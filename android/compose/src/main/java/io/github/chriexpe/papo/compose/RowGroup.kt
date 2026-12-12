@@ -1,0 +1,219 @@
+// Rows in grouped blocks (papo-compose-design §3, §8.1; `docs/design.md` §8): every setting or
+// action is a row; rows in a group are one block, 2 apart, the block's outer corners 18 and the
+// inner
+// ones 4; a destructive row is last and separate. Owns the block, the row and the switch; what a
+// row
+// opens or changes is the caller's.
+
+package io.github.chriexpe.papo.compose
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/** The shape the enclosing [RowGroup] gives the row at this position. */
+private val LocalRowShape = staticCompositionLocalOf<Shape> { RoundedCornerShape(18.dp) }
+
+/** Collects a group's rows; each is laid out in the block with its position's corners. */
+internal class RowGroupScope {
+    internal val rows = mutableListOf<@Composable () -> Unit>()
+
+    fun row(content: @Composable () -> Unit) {
+        rows += content
+    }
+}
+
+/**
+ * One block of rows under an optional [label]. A destructive row goes in a group of its own after
+ * the others (§3).
+ */
+@Composable
+internal fun RowGroup(
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    content: RowGroupScope.() -> Unit,
+) {
+    val look = PapoTheme.look
+    val colors = PapoTheme.colors
+    val rows = RowGroupScope().apply(content).rows
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(look.spaceXs)) {
+        if (label != null)
+            Text(
+                label,
+                Modifier.padding(start = look.spaceMd, top = look.spaceMd, bottom = look.spaceXs),
+                style = look.type.captionMedium,
+                color = colors.textMuted,
+            )
+        rows.forEachIndexed { index, row ->
+            val outer = look.blockOuter
+            val inner = look.blockInner
+            val shape =
+                RoundedCornerShape(
+                    topStart = if (index == 0) outer else inner,
+                    topEnd = if (index == 0) outer else inner,
+                    bottomStart = if (index == rows.lastIndex) outer else inner,
+                    bottomEnd = if (index == rows.lastIndex) outer else inner,
+                )
+            CompositionLocalProvider(LocalRowShape provides shape) { row() }
+        }
+    }
+}
+
+/** What a row ends in (`docs/design.md` §8, Rows). */
+internal sealed interface RowEnd {
+    /** Opens a sub-page or a sheet: an optional value, then ›. */
+    data class Opens(val value: String? = null) : RowEnd
+
+    /** A choice that opens a sheet: the value, then ⌄. */
+    data class Choice(val value: String) : RowEnd
+
+    /** Flips at once. */
+    data class Switch(val on: Boolean, val onChange: (Boolean) -> Unit) : RowEnd
+
+    /** Runs at once, or the row's own content. */
+    data object Nothing : RowEnd
+}
+
+/**
+ * A setting or action row: an optional line [icon] in a circle, the [title], a one-line [summary]
+ * and its [end]. [danger] draws the title in danger for a destructive action. [target] marks the
+ * row a settings search can jump to.
+ */
+@Composable
+internal fun SettingRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    end: RowEnd = RowEnd.Nothing,
+    danger: Boolean = false,
+    target: String = "",
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    val shape = LocalRowShape.current
+    val interaction =
+        when {
+            end is RowEnd.Switch ->
+                Modifier.toggleable(end.on, role = Role.Switch, onValueChange = end.onChange)
+            onClick != null -> Modifier.clickable(onClick = onClick)
+            else -> Modifier
+        }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surfaceTile)
+            .then(settingTarget(target))
+            .then(interaction)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = look.spaceLg, vertical = look.spaceMd),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
+    ) {
+        if (icon != null)
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(colors.well),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, Modifier.size(20.dp), tint = colors.textSecondary)
+            }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(look.spaceXs)) {
+            Text(
+                title,
+                style = look.type.bodyMedium,
+                color = if (danger) colors.danger else colors.textPrimary,
+            )
+            if (summary != null)
+                Text(
+                    summary,
+                    style = look.type.small,
+                    color = colors.textMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+        }
+        trailing?.invoke(this)
+        when (end) {
+            is RowEnd.Opens -> {
+                end.value?.let { Text(it, style = look.type.small, color = colors.textSecondary) }
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    null,
+                    tint = colors.textMuted,
+                )
+            }
+            is RowEnd.Choice -> {
+                Text(end.value, style = look.type.small, color = colors.textSecondary)
+                Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = colors.textMuted)
+            }
+            is RowEnd.Switch -> PapoSwitch(end.on)
+            RowEnd.Nothing -> {}
+        }
+    }
+}
+
+/** The switch (§3): 48 × 28, flips at once, on is the accent. It draws only; its row toggles. */
+@Composable
+internal fun PapoSwitch(on: Boolean, modifier: Modifier = Modifier) {
+    val colors = PapoTheme.colors
+    val motion = PapoTheme.motion
+    val track by
+        animateColorAsState(
+            if (on) colors.accent else colors.lineStrong,
+            motion.fade(),
+            label = "track",
+        )
+    val knob by
+        animateColorAsState(
+            if (on) colors.accentOn else colors.textPrimary,
+            motion.fade(),
+            label = "knob",
+        )
+    val travel by animateDpAsState(if (on) 20.dp else 0.dp, motion.slide(), label = "switch")
+    Box(
+        modifier
+            .size(width = 48.dp, height = 28.dp)
+            .clip(RoundedCornerShape(50))
+            .background(track)
+            .semantics { stateDescription = if (on) ui(R.string.on) else ui(R.string.off) }
+            .padding(3.dp)
+    ) {
+        Box(Modifier.offset(x = travel).size(22.dp).clip(CircleShape).background(knob))
+    }
+}

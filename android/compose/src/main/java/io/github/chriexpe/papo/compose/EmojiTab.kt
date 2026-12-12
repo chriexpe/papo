@@ -179,9 +179,10 @@ internal fun EmojiTab(
 }
 
 /**
- * The sections, in the order Christian settled (2026-12-12): Frequently used, favourites, this
- * server's emoji under its name, then the Unicode categories. A search keeps the server's matches
- * before Unicode's (§16.2), without the categories.
+ * The sections in the order Christian settled (2026-12-12): Frequently used, this server's emoji
+ * under its name, then the Unicode categories. The favourite server emoji, which that order does
+ * not name, keep their place after Frequently used until he says where they go. A search keeps the
+ * server's matches before Unicode's (§16.2), without the categories.
  */
 @Composable
 private fun rememberSections(

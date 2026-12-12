@@ -14,4 +14,10 @@ runs:
         key: cargo-ndk-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
     - if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      run: cargo install cargo-ndk --locked --version "${{ inputs.version }}"
+      # The Rust cache can restore a cargo-ndk into ~/.cargo/bin when this cache was evicted;
+      # keep it when it is the pinned version, replace it otherwise.
+      run: |
+        if cargo ndk --version 2>/dev/null | grep -qx "cargo-ndk ${{ inputs.version }}"; then
+          exit 0
+        fi
+        cargo install cargo-ndk --locked --force --version "${{ inputs.version }}"

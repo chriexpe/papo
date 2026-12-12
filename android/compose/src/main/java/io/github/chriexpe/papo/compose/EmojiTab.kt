@@ -118,7 +118,8 @@ internal fun EmojiTab(
             onFocus = onSearchFocus,
         )
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val columns = (maxWidth / LEAST_CELL).toInt().coerceIn(1, MOST_COLUMNS)
+            val columns =
+                ((maxWidth - look.spaceMd * 2) / LEAST_CELL).toInt().coerceIn(1, MOST_COLUMNS)
             val grid = rememberLazyGridState()
             val coroutines = rememberCoroutineScope()
             // Each section's heading index, for the icon row's jumps and its current icon.
@@ -145,7 +146,8 @@ internal fun EmojiTab(
                 LazyVerticalGrid(
                     GridCells.Fixed(columns),
                     state = grid,
-                    modifier = Modifier.weight(1f).padding(horizontal = look.spaceXs),
+                    // The search well's inset: icons, headings and cells start at its edge.
+                    modifier = Modifier.weight(1f).padding(horizontal = look.spaceMd),
                     contentPadding = PaddingValues(bottom = look.spaceLg),
                 ) {
                     sections.forEach { section ->
@@ -318,7 +320,7 @@ private fun SectionIcons(sections: List<EmojiSection>, current: Int, onJump: (In
     val look = PapoTheme.look
     LazyRow(
         Modifier.fillMaxWidth().padding(vertical = look.spaceXs).testTag("emoji-sections"),
-        contentPadding = PaddingValues(horizontal = look.spaceXs),
+        contentPadding = PaddingValues(horizontal = look.spaceMd),
     ) {
         items(sections.size, key = { sections[it].key }) { index ->
             val section = sections[index]
@@ -353,9 +355,9 @@ private fun SectionIcons(sections: List<EmojiSection>, current: Int, onJump: (In
 private fun SectionHeading(section: EmojiSection) {
     val look = PapoTheme.look
     Row(
-        Modifier.fillMaxWidth()
-            .padding(start = look.spaceXs, top = look.spaceMd, bottom = look.spaceXs)
-            .semantics { heading() },
+        Modifier.fillMaxWidth().padding(top = look.spaceMd, bottom = look.spaceXs).semantics {
+            heading()
+        },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
     ) {

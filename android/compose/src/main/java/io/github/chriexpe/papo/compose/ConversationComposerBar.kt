@@ -106,7 +106,9 @@ internal fun BoxScope.ConversationComposerBar(
     LaunchedEffect(edit) {
         if (edit != null) {
             edit.load()
-            // While recording the field is the recorder: nothing to focus.
+            // While recording the field is the recorder: nothing to focus. The field is enabled
+            // again only once the text is in, so focus waits one frame for it.
+            withFrameNanos {}
             if (composer.recorder.shown == null) {
                 focusRequester.requestFocus()
                 keyboard?.show()
@@ -269,8 +271,7 @@ internal fun BoxScope.ConversationComposerBar(
                             // The slot stays one control while its face changes, so a hold on
                             // Mic still ends the recording when it lets go.
                             face?.let {
-                                // Level with Emoji and GIF, which sit inside the field's inset.
-                                Box(Modifier.padding(bottom = dimensions.surfaceInset)) {
+                                Box {
                                     ComposerSlot(
                                         it,
                                         enabled =

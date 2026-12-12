@@ -45,7 +45,9 @@ internal fun AdaptiveComposer(
                 )
             }
         }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(dimensions.surfaceInset)) {
+    // No inset above or below: the field is the pill's 48 (§6), so the slot's 40 face sits 4 from
+    // the pill's top, end and bottom, and the buttons centre on the same line.
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = dimensions.surfaceInset)) {
         val compactTextWidth =
             with(density) { (maxWidth - actionWidth - 22.dp).roundToPx().coerceAtLeast(1) }
         // Plain shortcode text is conservative while its inline drawable is still loading.

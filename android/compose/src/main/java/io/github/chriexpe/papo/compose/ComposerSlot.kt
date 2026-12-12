@@ -55,6 +55,12 @@ internal enum class SlotFace {
 /** The slot's side (§6). */
 private val SLOT = 40.dp
 
+/**
+ * The slot's box: the text pill's least height, so the 40 face sits 4 from the pill's top, end and
+ * bottom alike, and the press target is larger than the face.
+ */
+private val SLOT_BOX = 48.dp
+
 /** How long a press on Mic must last to record only while held. */
 private const val HOLD_MS = 350L
 
@@ -98,7 +104,7 @@ internal fun ComposerSlot(
             SlotFace.Stop -> ui(R.string.record_stop)
         }
     Box(
-        Modifier.size(44.dp)
+        Modifier.size(SLOT_BOX)
             .testTag("composer-slot")
             .semantics {
                 role = Role.Button

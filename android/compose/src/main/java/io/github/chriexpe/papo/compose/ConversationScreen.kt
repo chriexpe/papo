@@ -576,9 +576,12 @@ internal fun ConversationScreen(
                         Modifier.align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .fillMaxHeight()
-                            // One gap below the header pill and above the composer, as wide as
-                            // the composer.
-                            .padding(top = headerHeight + 8.dp, bottom = composerHeight)
+                            // As wide as the composer, and the same gap above it as at its sides:
+                            // the composer's height already holds its own top padding.
+                            .padding(
+                                top = headerHeight + 8.dp,
+                                bottom = composerHeight - LocalUiDimensions.current.composerPadding,
+                            )
                             .padding(LocalUiDimensions.current.composerPadding)
                             .zIndex(5f),
                 )

@@ -128,13 +128,14 @@ impl Updates {
 
     /// The newest release that is newer than the running build, of its kind (see
     /// [`UpdateSource::new`]), and carries this build's file and its `.sha256`; none when there
-    /// is no such release.
+    /// is no such release. Among the 100 newest releases (GitHub's largest page), so a run of
+    /// pre-releases doesn't hide a stable one from a stable build.
     /// # Errors
     /// [`UpdateError::Unavailable`] when GitHub can't be reached or refuses;
     /// [`UpdateError::InvalidRelease`] when its answer can't be read.
     pub async fn latest(&self) -> Result<Option<AvailableUpdate>, UpdateError> {
         let url = format!(
-            "https://api.github.com/repos/{}/releases?per_page=20",
+            "https://api.github.com/repos/{}/releases?per_page=100",
             self.source.repository
         );
         let response = self

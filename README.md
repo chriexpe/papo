@@ -19,7 +19,6 @@ Clientes nativos para o [Papo](https://github.com/Papo-Chat/papo-backend), sem E
 | `crates/sdk/` | SDK do cliente: `api` (REST e gateway), `core` (contas, sincronização, estado, cache), `ui` (listas e timelines para as interfaces), `ffi` (UniFFI), `test-server` |
 | `crates/papo-desktop/` | Cliente desktop |
 | `crates/papo-call/` | Chamadas WebRTC/GStreamer |
-| `crates/papo-core/`, `crates/papo-android/` | Núcleo antigo e sua ponte UniFFI, usados pelo Android até ele migrar para o SDK |
 | `android/compose/` | Cliente Android |
 
 ## Desenvolvimento

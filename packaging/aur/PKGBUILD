@@ -1,0 +1,55 @@
+# The AUR package of the desktop client: the build a release attaches
+# (`papo-<version>-x86_64.tar.zst`, made on Arch by packaging/aur/build-tarball.sh), so it
+# carries the release's GIPHY key. The release workflow fills in pkgver and the checksum
+# before publishing.
+
+pkgname=papo-bin
+pkgver=0.9.0
+pkgrel=1
+pkgdesc='Desktop client for Papo, a self-hosted text, voice and video chat'
+arch=('x86_64')
+url='https://github.com/chriexpe/papo-frontend'
+license=('AGPL-3.0-or-later')
+provides=('papo')
+conflicts=('papo')
+# Everything Papo can use is required, so it works here as it does in the Flatpak: players
+# (WPE WebKit), video editing (FFmpeg with x264), calls' echo cancellation (gst-plugins-bad's
+# webrtcdsp) and bandwidth estimation (gst-plugin-rsrtp), the keyring and colour emoji.
+depends=(
+  'ffmpeg'
+  'fontconfig'
+  'gcc-libs'
+  'glib2'
+  'glibc'
+  'gst-libav'
+  'gst-plugin-pipewire'
+  'gst-plugin-rsrtp'
+  'gst-plugins-bad'
+  'gst-plugins-bad-libs'
+  'gst-plugins-base'
+  'gst-plugins-base-libs'
+  'gst-plugins-good'
+  'gstreamer'
+  'hicolor-icon-theme'
+  'libnice'
+  'libx11'
+  'libxcursor'
+  'libxi'
+  'libxkbcommon'
+  'libxkbcommon-x11'
+  'libxrandr'
+  'noto-fonts-emoji'
+  'org.freedesktop.secrets'
+  'vulkan-icd-loader'
+  'wayland'
+  'wpewebkit'
+  'xdg-desktop-portal'
+)
+# The release binary is stripped already.
+options=('!strip' '!debug')
+source=("$url/releases/download/v$pkgver/papo-$pkgver-x86_64.tar.zst")
+sha256sums=('SKIP')
+
+package() {
+  cp -a usr "$pkgdir/"
+}

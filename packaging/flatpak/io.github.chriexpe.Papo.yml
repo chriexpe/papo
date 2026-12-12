@@ -164,12 +164,7 @@ modules:
     build-commands:
       - install -Dm644 packaging/flatpak/vendor/cargo-config.toml .cargo/config.toml
       - cargo build --release --locked --offline -p papo-desktop
-      - install -Dm755 target/release/papo-desktop /app/bin/papo-desktop
-      - install -Dm644 packaging/io.github.chriexpe.Papo.desktop
-        /app/share/applications/io.github.chriexpe.Papo.desktop
-      - install -Dm644 packaging/io.github.chriexpe.Papo.metainfo.xml
-        /app/share/metainfo/io.github.chriexpe.Papo.metainfo.xml
-      - install -Dm644 assets/icon.png /app/share/icons/hicolor/256x256/apps/io.github.chriexpe.Papo.png
+      - packaging/install.sh target/release/papo-desktop /app
     sources:
       - type: dir
         path: ../..

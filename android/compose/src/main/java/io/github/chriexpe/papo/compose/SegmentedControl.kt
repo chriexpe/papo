@@ -36,6 +36,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The control's height: 44, or 40 inside a pill (§3). It grows when a label takes two lines. */
+/**
+ * How many lines a short label in a fixed width may take: two when it has a space to wrap at, else
+ * one, so a large text size shrinks a single word (with the label's auto size) and never breaks it
+ * mid-word.
+ */
+internal fun labelLines(label: String): Int = if (' ' in label.trim()) 2 else 1
+
 internal enum class SegmentedSize(val height: Dp) {
     Standalone(44.dp),
     InPill(40.dp),
@@ -124,18 +131,20 @@ internal fun <T> SegmentedControl(
                     leading?.invoke(option)
                     // At large text a label wraps to two lines and, rather than break a word,
                     // shrinks no further than three quarters of its size.
+                    val words = label(option)
                     BasicText(
-                        label(option),
+                        words,
                         style =
                             look.type.bodyMedium.copy(
                                 color = text,
                                 fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
                                 textAlign = TextAlign.Center,
                             ),
-                        maxLines = 2,
+                        maxLines = labelLines(words),
                         autoSize =
                             TextAutoSize.StepBased(
-                                minFontSize = look.type.bodyMedium.fontSize * 0.75f,
+                                // Five segments at the largest text size need this much room.
+                                minFontSize = look.type.bodyMedium.fontSize * 0.6f,
                                 maxFontSize = look.type.bodyMedium.fontSize,
                             ),
                     )

@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,7 +43,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiDeleteAs
 import com.papo.sdk.generated.FfiMessagePresentation
@@ -269,10 +269,15 @@ private class Tile(val label: String, val icon: ImageVector, val onClick: () -> 
 private fun Tiles(tiles: List<Tile>) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(look.spaceSm)) {
+    // Equal tiles: one that wraps its label makes the row taller, not itself alone.
+    Row(
+        Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+    ) {
         tiles.forEach { tile ->
             Column(
                 Modifier.weight(1f)
+                    .fillMaxHeight()
                     .heightIn(min = 64.dp)
                     .clip(RoundedCornerShape(look.radiusPill))
                     .background(colors.surfaceTile)
@@ -283,12 +288,19 @@ private fun Tiles(tiles: List<Tile>) {
                     Arrangement.spacedBy(look.spaceXs, Alignment.CenterVertically),
             ) {
                 Icon(tile.icon, null, Modifier.size(20.dp), tint = colors.textSecondary)
-                Text(
+                androidx.compose.foundation.text.BasicText(
                     tile.label,
-                    style = look.type.smallMedium,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    style =
+                        look.type.smallMedium.copy(
+                            color = colors.textPrimary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        ),
+                    maxLines = labelLines(tile.label),
+                    autoSize =
+                        androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = look.type.smallMedium.fontSize * 0.75f,
+                            maxFontSize = look.type.smallMedium.fontSize,
+                        ),
                 )
             }
         }

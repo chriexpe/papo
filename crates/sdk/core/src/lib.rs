@@ -85,6 +85,11 @@ pub use papo_api::{
     Uuid,
 };
 mod observable;
+mod updates;
+pub use updates::{
+    AvailableUpdate, CHECK_INTERVAL as UPDATE_CHECK_INTERVAL,
+    RETRY_INTERVAL as UPDATE_RETRY_INTERVAL, UpdateError, UpdateSource, Updates,
+};
 pub mod operations;
 pub use operations::{OperationError, OperationReceipt, Operations, RefreshFault, RefreshStatus};
 mod outgoing;

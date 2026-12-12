@@ -6,6 +6,7 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,11 +19,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,8 +40,7 @@ import com.papo.sdk.generated.FfiAccountId
 import com.papo.sdk.generated.FfiClient
 import dev.chrisbanes.haze.hazeSource
 
-/** The bar's height and its distance from the screen's edges (§2.2, §10). */
-private val BAR_HEIGHT = 60.dp
+/** The bar's distance from the screen's edges (§10). */
 private val EDGE = 12.dp
 
 /** What the shell shows, from the app's state. */
@@ -75,13 +79,23 @@ internal fun AppShell(
     val client = state.client
     val shown = state.shown
     val scope = state.scope
-    var you by rememberSaveable { mutableStateOf(false) }
+    val serverId = shown.server.id
+    // Each overlay names the server it was opened for, so it never reopens for another.
+    var youFor by rememberSaveable { mutableStateOf<String?>(null) }
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
     var settingsTarget by rememberSaveable { mutableStateOf("") }
-    var serverSettings by rememberSaveable { mutableStateOf(false) }
-    val identity = rememberServerIdentity(client, shown)
+    var serverSettingsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    // Built once per server, whatever shows, so nothing restarts their observation.
+    val identities =
+        state.servers.associate { server ->
+            server.server.id to key(server.server.id) { rememberServerIdentity(client, server) }
+        }
+    val identity = identities[serverId] ?: rememberServerIdentity(client, shown)
     val serverName = scope?.metadata?.server?.name ?: addressLabel(shown.server.address)
+    val directs = rememberAllDirectMessages(state.scopes)
+    val current by rememberUpdatedState(state)
+    val badges by remember { derivedStateOf { tabBadges(current) } }
     // The bar grows with large text; lists keep clear of its measured height.
     var barHeight by remember { mutableStateOf(BAR_HEIGHT) }
     val density = LocalDensity.current
@@ -90,9 +104,15 @@ internal fun AppShell(
             barHeight +
             EDGE * 2
     val showServers = state.servers.size >= 2
+    val page = settingsPage.takeIf { scope != null }
 
+    // Activity reads the inboxes again each time it opens; here, so a swipe back that reveals it
+    // under a conversation does not.
+    LaunchedEffect(tab, state.inboxes) { if (tab == AppTab.Activity) state.inboxes.reload() }
+    // A conversation opened from elsewhere (a notification, a profile) closes a settings page.
+    LaunchedEffect(showingConversation) { if (showingConversation) settingsPage = null }
     // Back closes what is on top (§1): the sheets close themselves; then a page, then the tab.
-    BackHandler(settingsPage == null && !showingConversation && tab != AppTab.Chats) {
+    BackHandler(page == null && !showingConversation && tab != AppTab.Chats) {
         onTab(AppTab.Chats)
     }
     Box(Modifier.fillMaxSize()) {
@@ -101,12 +121,16 @@ internal fun AppShell(
                 shown,
                 identity,
                 scope,
-                onServer = { optionsFor = shown.server.id },
-                onYou = { you = true },
+                onServer = { optionsFor = serverId },
+                onYou = { youFor = serverId },
                 modifier = Modifier.statusBarsPadding().padding(horizontal = EDGE, vertical = 8.dp),
             )
         }
-        if (!showingConversation || revealingTabs)
+        val tabsShown = page == null && (!showingConversation || revealingTabs)
+        // The tab screens take the background colours' gradient (§8.2); a conversation keeps
+        // the first colour, its own background.
+        if (tabsShown) Box(Modifier.fillMaxSize().background(PapoTheme.colors.chrome))
+        if (tabsShown)
             when (tab) {
                 AppTab.Chats ->
                     if (scope != null)
@@ -116,6 +140,7 @@ internal fun AppShell(
                             ConversationList(
                                 scope,
                                 header = topPill,
+                                bottom = bottom,
                                 onOpen = { onOpen(scope.account, it, "") },
                                 onOpenMessage = { channel, message ->
                                     onOpen(scope.account, channel, message)
@@ -132,6 +157,7 @@ internal fun AppShell(
                 AppTab.Direct ->
                     state.conversationStates.SaveableStateProvider("direct") {
                         DirectTab(
+                            directs,
                             state.scopes,
                             state.serverNames,
                             showServers,
@@ -141,40 +167,58 @@ internal fun AppShell(
                         )
                     }
                 AppTab.Activity ->
-                    ActivityTab(
-                        state.inboxes,
-                        state.scopes,
-                        state.serverNames,
-                        showServers,
-                        bottom,
-                        onOpen = onOpen,
-                        onFailure = onFeedback,
-                    )
+                    state.conversationStates.SaveableStateProvider("activity") {
+                        ActivityTab(
+                            state.inboxes,
+                            state.scopes,
+                            state.serverNames,
+                            showServers,
+                            bottom,
+                            onOpen = onOpen,
+                            onFailure = onFeedback,
+                        )
+                    }
                 AppTab.Servers ->
-                    ServersTab(
-                        client,
-                        state.servers,
-                        state.scopes,
-                        shown.server.id,
-                        bottom,
-                        top = topPill,
-                        onSelect = {
-                            onSelectServer(it)
-                            onTab(AppTab.Chats)
-                        },
-                        onOptions = { optionsFor = it.server.id },
-                        onAdd = onAddServer,
-                    )
+                    state.conversationStates.SaveableStateProvider("servers") {
+                        ServersTab(
+                            state.servers,
+                            identities,
+                            state.scopes,
+                            serverId,
+                            bottom,
+                            top = topPill,
+                            onSelect = {
+                                onSelectServer(it)
+                                onTab(AppTab.Chats)
+                            },
+                            onOptions = { optionsFor = it.server.id },
+                            onAdd = onAddServer,
+                        )
+                    }
             }
-        if (!showingConversation && !WindowInsets.isImeVisible)
+        if (page == null && !showingConversation && !WindowInsets.isImeVisible)
             BottomBar(
                 tab,
                 onSelect = onTab,
-                badges = tabBadges(state),
+                badges = badges,
                 servers =
-                    serverTargets(state) { id ->
-                        onSelectServer(id)
-                        onTab(AppTab.Chats)
+                    state.servers.map { server ->
+                        val serverIdentity = identities[server.server.id] ?: identity
+                        HoldTarget(
+                            server.server.id,
+                            serverIdentity.name,
+                            leading = {
+                                ServerIcon(
+                                    serverIdentity.name,
+                                    serverIdentity.icon,
+                                    Modifier.size(28.dp),
+                                )
+                            },
+                            onPick = {
+                                onSelectServer(server.server.id)
+                                onTab(AppTab.Chats)
+                            },
+                        )
                     },
                 modifier =
                     Modifier.align(Alignment.BottomCenter)
@@ -183,63 +227,62 @@ internal fun AppShell(
                         .padding(bottom = EDGE)
                         .onSizeChanged { barHeight = with(density) { it.height.toDp() } },
             )
+        if (page != null && scope != null)
+            // Opaque: the page is a place of its own, nothing under it shows or takes taps.
+            Box(
+                Modifier.fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .hazeSource(LocalHaze.current)
+            ) {
+                ClientSettings(
+                    scope,
+                    serverName,
+                    page,
+                    settingsTarget,
+                    measure = { client.diskUsage() },
+                    // Every signed-in account's, as desktop clears them; a partial clear is a
+                    // failure the settings row reports.
+                    clearMedia = { check(client.clearSignedInMediaCache()) },
+                    onBack = {
+                        settingsPage = null
+                        youFor = serverId
+                    },
+                    onLogout = {
+                        settingsPage = null
+                        onLogout(scope.account)
+                    },
+                )
+            }
         conversation()
-        settingsPage?.let { page ->
-            if (scope != null)
-                Box(Modifier.fillMaxSize().hazeSource(LocalHaze.current)) {
-                    ClientSettings(
-                        scope,
-                        serverName,
-                        page,
-                        settingsTarget,
-                        measure = { client.diskUsage() },
-                        // Every signed-in account's, as desktop clears them; a partial clear is a
-                        // failure the settings row reports.
-                        clearMedia = { check(client.clearSignedInMediaCache()) },
-                        onBack = {
-                            settingsPage = null
-                            you = true
-                        },
-                        onLogout = {
-                            settingsPage = null
-                            onLogout(scope.account)
-                        },
-                    )
-                }
-            else settingsPage = null
-        }
     }
-    if (you && scope != null)
+    if (youFor == serverId && scope != null)
         YouSheet(
             scope,
             shown,
             serverName,
             onPage = { page, target ->
-                you = false
+                youFor = null
                 settingsTarget = target
                 settingsPage = page
             },
-            onDismiss = { you = false },
+            onDismiss = { youFor = null },
         )
-    optionsFor?.let { id ->
-        val target = state.servers.firstOrNull { it.server.id == id }
-        if (target == null) optionsFor = null
-        else
-            ServerOptionsSheet(
-                client,
-                target,
-                rememberServerIdentity(client, target),
-                target.account?.id?.let { state.scopes[it] },
-                onServerSettings = {
-                    optionsFor = null
-                    if (target.server.id != shown.server.id) onSelectServer(target.server.id)
-                    serverSettings = true
-                },
-                onDismiss = { optionsFor = null },
-            )
-    }
-    if (serverSettings && scope != null)
-        ServerSettings(scope, identity, shown.server.address) { serverSettings = false }
+    val optionsTarget = optionsFor?.let { id -> state.servers.firstOrNull { it.server.id == id } }
+    if (optionsTarget != null)
+        ServerOptionsSheet(
+            client,
+            optionsTarget,
+            identities[optionsTarget.server.id] ?: identity,
+            optionsTarget.account?.id?.let { state.scopes[it] },
+            onServerSettings = {
+                optionsFor = null
+                if (optionsTarget.server.id != serverId) onSelectServer(optionsTarget.server.id)
+                serverSettingsFor = optionsTarget.server.id
+            },
+            onDismiss = { optionsFor = null },
+        )
+    if (serverSettingsFor == serverId && scope != null)
+        ServerSettings(scope, identity, shown.server.address) { serverSettingsFor = null }
 }
 
 /** What each tab's badge shows (§2.2). */
@@ -250,24 +293,16 @@ private fun tabBadges(state: ShellState): Map<AppTab, TabBadge> {
                 ConversationBadge.of(account.badges(it.channelId)).unread
             }
         }
+    // Servers counts what happens on the servers not shown (§2.2).
     val others =
         state.servers
             .filter { it.server.id != state.shown.server.id }
             .mapNotNull { it.account?.id?.let(state.scopes::get)?.serverBadge() }
-    val mentions = others.filterIsInstance<ConversationBadge.Mentions>()
     val serversBadge =
-        when {
-            mentions.isNotEmpty() ->
-                TabBadge.Count(
-                    ConversationBadge.Mentions(
-                            mentions.sumOf { it.count },
-                            mentions.any { it.atLeast },
-                        )
-                        .label
-                        .orEmpty()
-                )
-            others.any { it.unread } -> TabBadge.Dot
-            else -> TabBadge.None
+        when (val combined = ConversationBadge.combine(others)) {
+            is ConversationBadge.Mentions -> TabBadge.Count(combined.label.orEmpty())
+            ConversationBadge.Unread -> TabBadge.Dot
+            ConversationBadge.Nothing -> TabBadge.None
         }
     val unread = state.inboxes.unread
     return mapOf(
@@ -278,18 +313,3 @@ private fun tabBadges(state: ShellState): Map<AppTab, TabBadge> {
         AppTab.Servers to serversBadge,
     )
 }
-
-/** The servers the Servers tab's hold offers, each switching to its server (§2.3). */
-@Composable
-private fun serverTargets(state: ShellState, onPick: (String) -> Unit): List<HoldTarget> =
-    state.servers.map { shown ->
-        key(shown.server.id) {
-            val identity = rememberServerIdentity(state.client, shown)
-            HoldTarget(
-                shown.server.id,
-                identity.name,
-                leading = { ServerIcon(identity.name, identity.icon, Modifier.size(28.dp)) },
-                onPick = { onPick(shown.server.id) },
-            )
-        }
-    }

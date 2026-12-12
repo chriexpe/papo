@@ -31,11 +31,11 @@ internal val LocalHaze = compositionLocalOf<HazeState> { error(ui(R.string.missi
 internal fun GlassPill(
     modifier: Modifier = Modifier,
     radius: Int = 32,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius.dp),
     content: @Composable () -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.surface
     val glass = LocalGlass.current
-    val shape = RoundedCornerShape(radius.dp)
     val haze = LocalHaze.current
     Box(
         modifier
@@ -106,7 +106,6 @@ internal fun Avatar(
     modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape = avatarShape(),
 ) {
-    val colors = PapoTheme.colors
     val initials =
         name
             .split(' ')
@@ -115,7 +114,7 @@ internal fun Avatar(
             .map { it.first() }
             .joinToString("")
             .uppercase()
-    val fill = remember(name, colors) { initialsFill(name, colors) }
+    val fill = initialsFill(INITIAL_HUES[(name.hashCode() and Int.MAX_VALUE) % INITIAL_HUES.size])
     Box(
         modifier.size(40.dp).clip(shape).background(fill),
         contentAlignment = Alignment.Center,
@@ -129,23 +128,23 @@ internal fun Avatar(
 }
 
 /**
- * The tile behind initials: a hue picked from the name, held where white initials keep 4.5:1 (the
- * role-name rule run toward white), so no colour is written by hand.
+ * The tile behind initials at [hue], held where white initials keep 4.5:1 (the role-name rule run
+ * toward white), so no colour is written by hand. Computed once per hue.
  */
-private fun initialsFill(name: String, colors: io.github.chriexpe.papo.compose.design.PapoColors) =
-    io.github.chriexpe.papo.compose.design
-        .reachFloor(
-            start = 0.55f,
-            chroma = 0.09f,
-            hueDegrees = INITIAL_HUES[(name.hashCode() and Int.MAX_VALUE) % INITIAL_HUES.size],
-            step = -0.002f,
-        ) {
-            io.github.chriexpe.papo.compose.design.contrast(
-                io.github.chriexpe.papo.compose.design.LinearColour.WHITE,
-                it,
-            ) >= 4.5f
-        }
-        .toCompose()
+private fun initialsFill(hue: Float) =
+    INITIAL_FILLS.getOrPut(hue) {
+        io.github.chriexpe.papo.compose.design
+            .reachFloor(start = 0.55f, chroma = 0.09f, hueDegrees = hue, step = -0.002f) {
+                io.github.chriexpe.papo.compose.design.contrast(
+                    io.github.chriexpe.papo.compose.design.LinearColour.WHITE,
+                    it,
+                ) >= 4.5f
+            }
+            .toCompose()
+    }
+
+/** The initials tiles' fills by hue; the main thread composes, so a plain map does. */
+private val INITIAL_FILLS = HashMap<Float, androidx.compose.ui.graphics.Color>()
 
 /** The hues initials tiles take, spread around the wheel. */
 private val INITIAL_HUES = floatArrayOf(250f, 45f, 290f, 160f, 20f, 200f)

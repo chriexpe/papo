@@ -51,9 +51,10 @@ private val TOP_PILL_CLEARANCE = 78.dp
 /**
  * A bottom sheet. [title] is 18/600 on the left; [onDone] adds Done on the right for a sheet that
  * holds controls; [onBack] adds ← for a step a row turned the sheet into (§4, one thing at a time).
- * [rows] puts it on the settings panel's surface, so row blocks on it show (§4). [stopAt], the
- * bottom of a pinned preview from the window's top, keeps the sheet and its scrim under it (§1);
- * the page then draws [SheetScrim] over what lies under the preview.
+ * System Back closes the whole sheet: Material's sheet window takes it first (§1, Back closes what
+ * is on top). [rows] puts it on the settings panel's surface, so row blocks on it show (§4).
+ * [stopAt], the bottom of a pinned preview from the window's top, keeps the sheet and its scrim
+ * under it (§1); the page then draws [SheetScrim] over what lies under the preview.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

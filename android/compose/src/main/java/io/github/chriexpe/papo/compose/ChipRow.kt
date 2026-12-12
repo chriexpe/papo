@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
@@ -141,7 +140,7 @@ private fun Chip(
             motion.fade(),
             label = "chip text",
         )
-    val shape = RoundedCornerShape(50)
+    val shape = look.pillShape
     Box(
         Modifier.heightIn(min = TARGET)
             .toggleable(

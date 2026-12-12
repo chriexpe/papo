@@ -1,8 +1,7 @@
-// Confirmations (papo-compose-design §4.1, Christian 2026-12-12): what loses something asks first,
-// in a bottom sheet with the question as its title, what will be lost unboxed, and two equal
-// buttons
-// across the full width, Cancel on the left and the action in danger on the right. From inside a
-// sheet the sheet itself turns into it ([ConfirmStep]). Dismissing always means Cancel.
+// Confirmations (papo-compose-design §4.1, Christian 2026-12-12): what loses something asks
+// first, in a bottom sheet with the question as its title, what will be lost unboxed, and two
+// equal buttons across the full width, Cancel on the left and the action in danger on the right.
+// From inside a sheet the sheet itself turns into it ([ConfirmStep]). Dismissing means Cancel.
 
 package io.github.chriexpe.papo.compose
 
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -143,7 +141,7 @@ internal fun SheetButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactions,
-        shape = RoundedCornerShape(50),
+        shape = look.pillShape,
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = container,

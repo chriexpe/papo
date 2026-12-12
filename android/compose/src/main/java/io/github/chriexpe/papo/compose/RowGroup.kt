@@ -1,9 +1,7 @@
 // Rows in grouped blocks (papo-compose-design §3, §8.1; `docs/design.md` §8): every setting or
 // action is a row; rows in a group are one block, 2 apart, the block's outer corners 18 and the
-// inner
-// ones 4; a destructive row is last and separate. Owns the block, the row and the switch; what a
-// row
-// opens or changes is the caller's.
+// inner ones 4; a destructive row is last and separate. Owns the block, the row and the switch;
+// what a row opens or changes is the caller's.
 
 package io.github.chriexpe.papo.compose
 
@@ -241,11 +239,16 @@ internal fun PapoSwitch(on: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(width = 48.dp, height = 28.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(PapoTheme.look.pillShape)
             .background(track)
             .semantics { stateDescription = if (on) ui(R.string.on) else ui(R.string.off) }
             .padding(3.dp)
     ) {
-        Box(Modifier.offset(x = travel).size(22.dp).clip(CircleShape).background(knob))
+        Box(
+            Modifier.offset(x = travel)
+                .size(22.dp)
+                .clip(PapoTheme.look.insidePill(3.dp))
+                .background(knob)
+        )
     }
 }

@@ -329,8 +329,14 @@ internal fun UserProfileSheet(
     if (recoveryLink) RecoveryLinkDialog(scope, id, name) { recoveryLink = false }
 }
 
+/** A presence mark; [ring] is the surface it sits on, so the dot reads as cut out of it. */
 @Composable
-internal fun PresenceDot(presence: FfiPresenceMark?, modifier: Modifier, small: Boolean = false) {
+internal fun PresenceDot(
+    presence: FfiPresenceMark?,
+    modifier: Modifier,
+    small: Boolean = false,
+    ring: androidx.compose.ui.graphics.Color? = null,
+) {
     val colors = PapoTheme.colors
     val (color, label) =
         when (presence) {
@@ -340,13 +346,17 @@ internal fun PresenceDot(presence: FfiPresenceMark?, modifier: Modifier, small: 
             else -> colors.presenceOffline to "Offline"
         }
     // A small dot sits on a 36 avatar in a pill; the large one on a profile card.
-    val (side, ring, inset) = if (small) Triple(12.dp, 2.dp, 0.dp) else Triple(18.dp, 3.dp, 4.dp)
+    val (side, width, inset) = if (small) Triple(12.dp, 2.dp, 0.dp) else Triple(18.dp, 3.dp, 4.dp)
     Box(
         modifier
             .padding(inset)
             .size(side)
             .background(color, CircleShape)
-            .border(ring, if (small) colors.surfacePill else colors.surfaceTile, CircleShape)
+            .border(
+                width,
+                ring ?: if (small) colors.surfacePill else colors.surfaceTile,
+                CircleShape,
+            )
             .semantics { contentDescription = uiLabel(label) }
     )
 }

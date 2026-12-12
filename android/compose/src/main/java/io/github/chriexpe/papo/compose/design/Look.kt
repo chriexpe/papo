@@ -1,12 +1,14 @@
-// Shape and type (`docs/design.md` §5; papo-compose-design §8.2): the starting points, the text
-// size, roundness and spacing multipliers, the type scale on Inter, the radius and space tokens,
-// and
-// glass. One [Look] per settings value, provided by `PapoTheme`; no screen reads a setting itself.
+// Shape and type (`docs/design.md` §5; papo-compose-design §8.2): the starting points, the
+// text size, roundness and spacing multipliers, the type scale on Inter, the radius and space
+// tokens, and glass. One [Look] per settings value, provided by `PapoTheme`; no screen reads a
+// setting itself.
 
 package io.github.chriexpe.papo.compose.design
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -20,6 +22,9 @@ import kotlin.math.abs
 
 /** `type.body` at the default text size, in sp; Android's own text scale multiplies it. */
 internal const val TYPE_BODY_SP = 14f
+
+/** A pill's corner over its height at Roundness ×1: the desktop's `radius.pill` 14 at a 36 pill. */
+private const val PILL_SHARE = 14f / 36f
 
 /** Text's line height as a multiple of its size. */
 private const val LINE_HEIGHT = 1.45f
@@ -164,6 +169,28 @@ internal class Look(val scale: Scale, val type: PapoType) {
     val sheetCorner
         get() = radius(28.dp)
 
+    /**
+     * A pill's shape (Christian, 2026-12-12): a squircle at the desktop's pill proportion,
+     * `radius.pill` 14 at a 36 pill, times Roundness, never past a capsule. Taken from the shorter
+     * side, so it fits a pill, a chip, a button or a switch of any size.
+     */
+    val pillShape: Shape
+        get() = RoundedCornerShape(percent = pillPercent())
+
+    /** The corner a pill [height] tall gets, in the same unit. */
+    fun pillCorner(height: Float): Float = minOf(height * PILL_SHARE * scale.roundness, height / 2)
+
+    /** The corner a pill [height] tall gets. */
+    fun pillCorner(height: Dp): Dp = minOf(height * PILL_SHARE * scale.roundness, height / 2)
+
+    /**
+     * A surface sitting [gap] inside a pill on every side (a thumb, a tab's highlight, a switch's
+     * knob): concentric with that pill (§5, nested corners), whatever its own size.
+     */
+    fun insidePill(gap: Dp): Shape = InsidePillShape(gap, scale.roundness)
+
+    private fun pillPercent(): Int = (PILL_SHARE * 100 * scale.roundness).toInt().coerceIn(0, 50)
+
     /** An avatar of [side]: `radius.avatar` scaled with it (11 at a 34 avatar). */
     fun avatarRadius(side: Dp): Dp = radiusAvatar * (side / 34.dp)
 
@@ -178,4 +205,26 @@ internal class Look(val scale: Scale, val type: PapoType) {
 
 internal val LocalLook = staticCompositionLocalOf {
     Look(Scale(), PapoType(TYPE_BODY_SP, Faces.Inter))
+}
+
+/** A shape [gap] inside a pill: its corner is the pill's corner less the gap. */
+private class InsidePillShape(private val gap: Dp, private val roundness: Float) : Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val inset = with(density) { gap.toPx() }
+        val outer = minOf(size.height, size.width) + inset * 2
+        val corner = (minOf(outer * PILL_SHARE * roundness, outer / 2) - inset).coerceAtLeast(0f)
+        return androidx.compose.ui.graphics.Outline.Rounded(
+            androidx.compose.ui.geometry.RoundRect(
+                0f,
+                0f,
+                size.width,
+                size.height,
+                androidx.compose.ui.geometry.CornerRadius(corner),
+            )
+        )
+    }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.papo.sdk.generated.FfiAccountId
@@ -237,10 +238,14 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                     (scopes[account]?.metadata?.server?.name ?: addressLabel(shown.server.address))
             }
             .toMap()
-    // The notification inbox of every account; Activity's badge shows its unread count, so it
-    // loads with the accounts, and again whenever Activity opens.
+    // The notification inbox of every account. Activity's badge shows its unread count, so it
+    // loads with the accounts, whenever the app comes back, and when Activity opens (the shell).
     val inboxes = remember(client) { AccountInboxes(client) }
     LaunchedEffect(inboxes, scopes.keys) { inboxes.reload() }
+    LifecycleResumeEffect(inboxes) {
+        val reload = coroutines.launch { inboxes.reload() }
+        onPauseOrDispose { reload.cancel() }
+    }
     // A tapped notification opens its message once the saved accounts are known; an account no
     // longer signed in here opens nothing.
     val notified by application.notified.collectAsStateWithLifecycle()
@@ -369,7 +374,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                 )
         }
         externalAuthor?.let { ExternalProfileSheet(it) { externalAuthor = null } }
-        if (feedback.isNotBlank() && signedIn)
+        // On the sign-in screen the form shows its own errors; elsewhere the pill does.
+        if (feedback.isNotBlank() && (signedIn || tab != AppTab.Chats))
             FeedbackPill(
                 feedback,
                 { feedback = "" },

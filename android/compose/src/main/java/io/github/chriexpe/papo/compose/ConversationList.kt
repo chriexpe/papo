@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.papo.sdk.generated.FfiChannelItem
@@ -55,6 +56,7 @@ import kotlinx.coroutines.launch
 internal fun ConversationList(
     scope: AccountScope,
     header: @Composable () -> Unit,
+    bottom: Dp,
     onOpen: (String) -> Unit,
     onOpenMessage: (channelId: String, messageId: String) -> Unit,
     onProfile: (String) -> Unit,
@@ -167,7 +169,7 @@ internal fun ConversationList(
                         Modifier.fillMaxSize()
                             .hazeSource(LocalHaze.current)
                             .testTag("conversation-results"),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 128.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottom),
                 ) {
                     if (searching) {
                         val channels = layout.filter {

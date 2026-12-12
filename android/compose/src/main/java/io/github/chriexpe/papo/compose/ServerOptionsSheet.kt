@@ -82,10 +82,16 @@ internal fun ServerOptionsSheet(
             OptionsStep.Notifications -> ui(R.string.notifications)
             OptionsStep.Remove -> ui(R.string.remove_server_named, identity.name)
         }
+    fun goTo(next: OptionsStep) {
+        step = next
+        error = ""
+    }
+    // Work under way finishes before the sheet can close: a half-saved set of channels or a
+    // removal cut short would leave no word of it.
     PapoSheet(
-        onDismiss = onDismiss,
+        onDismiss = { if (!busy) onDismiss() },
         title = title,
-        onBack = if (step == OptionsStep.Main) null else ({ step = OptionsStep.Main }),
+        onBack = if (step == OptionsStep.Main) null else ({ if (!busy) goTo(OptionsStep.Main) }),
         rows = step == OptionsStep.Main,
     ) {
         when (step) {
@@ -99,7 +105,7 @@ internal fun ServerOptionsSheet(
                                 icon = Icons.Outlined.NotificationsNone,
                                 end =
                                     RowEnd.Choice(sharedMode(scope)?.let { ui(it.labelId) } ?: "—"),
-                                onClick = { step = OptionsStep.Notifications },
+                                onClick = { goTo(OptionsStep.Notifications) },
                             )
                         }
                         row {
@@ -130,7 +136,7 @@ internal fun ServerOptionsSheet(
                         SettingRow(
                             ui(R.string.remove_server),
                             danger = true,
-                            onClick = { step = OptionsStep.Remove },
+                            onClick = { goTo(OptionsStep.Remove) },
                         )
                     }
                 }
@@ -169,7 +175,7 @@ internal fun ServerOptionsSheet(
                             client.removeServer(shown.server.id)
                         }
                     },
-                    onCancel = { step = OptionsStep.Main },
+                    onCancel = { goTo(OptionsStep.Main) },
                     busy = busy,
                     error = error,
                 )

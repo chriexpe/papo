@@ -13,7 +13,6 @@
     <string name="access_to_1_s">"Access to %1$s"</string>
     <string name="account">"Account"</string>
     <string name="account_recovery">"Account recovery"</string>
-    <string name="settings_scope_description">"Account settings apply to %1$s. Appearance and files are saved on this device."</string>
     <string name="active_sessions">"Active sessions"</string>
     <string name="add_a_role">"Add a role"</string>
     <string name="add_a_server">"Add a server"</string>
@@ -54,7 +53,6 @@
     <string name="back">"Back"</string>
     <string name="back_from_1_s">"Back from %1$s"</string>
     <string name="back_to_conversations">"Back to conversations"</string>
-    <string name="back_to_servers">"Back to servers"</string>
     <string name="back_to_sign_in">"Back to sign in"</string>
     <string name="background_delivery">"Background delivery"</string>
     <string name="ban">"Ban"</string>
@@ -98,13 +96,11 @@
     <string name="clear_server_settings_search">"Clear server settings search"</string>
     <string name="clear_settings_search">"Clear settings search"</string>
     <string name="clear_your_profile_s_cover_image">"Clear your profile’s cover image"</string>
-    <string name="client_settings">"Client settings"</string>
     <string name="close">"Close"</string>
     <string name="close_image">"Close image"</string>
     <string name="close_media">"Close media"</string>
     <string name="close_pinned_messages">"Close pinned messages"</string>
     <string name="close_profile">"Close profile"</string>
-    <string name="close_server_information">"Close server information"</string>
     <string name="close_server_settings">"Close server settings"</string>
     <string name="color">"Color"</string>
     <string name="community_members">"Community members"</string>
@@ -188,7 +184,6 @@
     <string name="diagnostics">"Diagnostics"</string>
     <string name="direct">"Direct"</string>
     <string name="direct_conversation_with_1_s">"Direct conversation with %1$s."</string>
-    <string name="direct_messages">"Direct messages"</string>
     <string name="disabled">"Disabled"</string>
     <string name="discard">"Discard"</string>
     <string name="discard_changes">"Discard changes?"</string>
@@ -293,7 +288,6 @@
     <string name="manage_signed_in_sessions">"Manage signed-in sessions"</string>
     <string name="manage_websites_that_open_without_confirmation">"Manage websites that open without confirmation"</string>
     <string name="mark_notification_as_read">"Mark notification as read"</string>
-    <string name="mark_server_as_read">"Mark server as read"</string>
     <string name="mark_channel_as_read">Mark channel as read</string>
     <string name="media">"Media"</string>
     <string name="media_cache">"Media cache"</string>
@@ -423,7 +417,6 @@
     <string name="profile_banner_updated">"Profile banner updated"</string>
     <string name="profile_on_1_s">"Profile on %1$s"</string>
     <string name="profile_photo_updated">"Profile photo updated"</string>
-    <string name="profile_presence_and_security">"Profile, presence and security"</string>
     <string name="profile_saved">"Profile saved"</string>
     <string name="public_or_password_protected">"Public or password protected"</string>
     <string name="public_server">"Public server"</string>
@@ -496,12 +489,10 @@
     <string name="search">"Search"</string>
     <string name="search_by_nickname_username_or_server_name">"Search by nickname, username or server name."</string>
     <string name="search_channels_people_messages">"Search channels, people, messages"</string>
-    <string name="search_for_someone_to_start_a_direct_message">"Search for someone to start a direct message."</string>
     <string name="search_gifs">"Search GIFs"</string>
     <string name="search_names_or_servers">"Search names or servers"</string>
     <string name="search_people">"Search people"</string>
     <string name="search_server_settings">"Search server settings"</string>
-    <string name="search_settings">"Search settings"</string>
     <string name="security">"Security"</string>
     <string name="see_who_reacted">"See who reacted"</string>
     <string name="select_the_server_this_recovery_link_belongs_to">"Select the server this recovery link belongs to"</string>
@@ -516,7 +507,6 @@
     <string name="server_access">"Server access"</string>
     <string name="server_access_and_moderation">"Server access and moderation"</string>
     <string name="server_address">"Server address"</string>
-    <string name="server_information">"Server information"</string>
     <string name="server_name">"Server name"</string>
     <string name="server_password">"Server password"</string>
     <string name="server_picture">"Server picture"</string>
@@ -695,11 +685,8 @@
     <string name="attachment_apply">"Apply"</string>
     <string name="edit_message_load_failed">"Couldn\'t open this message for editing. Close it and try again."</string>
     <string name="edit_message_save_failed">"Couldn\'t save this edit. Your changes are still here."</string>
-    <string name="forget_server">"Forget server"</string>
-    <string name="forget_server_title">"Forget %1$s?"</string>
     <string name="forget_server_description">"Removes this server and its local data from this device: saved sign-in, message and media caches, drafts, favorites and notification settings. Your account and messages on the server are not deleted. You can add the server again."</string>
     <string name="forget_server_failed">"Couldn\'t finish clearing this server. Try again; unfinished cleanup will also resume when the app restarts."</string>
-    <string name="server_actions_named">"Server options for %1$s"</string>
     <string name="manage_webhooks">"Manage webhooks"</string>
     <string name="delete_message_failed">"Could not delete this message. It may no longer be available, or your permission may have changed."</string>
     <string name="role_edit_requires_refresh">"Load current server permissions before editing this role."</string>

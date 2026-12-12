@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
@@ -78,7 +77,7 @@ internal fun <T> SegmentedControl(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .heightIn(min = size.height)
-            .clip(RoundedCornerShape(50))
+            .clip(look.pillShape)
             .background(colors.well)
             .drawBehind {
                 // The thumb, concentric with the well (§5, nested corners).
@@ -89,7 +88,7 @@ internal fun <T> SegmentedControl(
                     colors.accentSoft,
                     topLeft = Offset(inset + width * thumb, inset),
                     size = Size(width, height),
-                    cornerRadius = CornerRadius(height / 2),
+                    cornerRadius = CornerRadius(look.pillCorner(this.size.height) - inset),
                     alpha = thumbShown,
                 )
             }
@@ -108,7 +107,7 @@ internal fun <T> SegmentedControl(
             Box(
                 Modifier.weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(50))
+                    .clip(look.insidePill(INSET))
                     .selectable(
                         selected = chosen,
                         enabled = enabled,

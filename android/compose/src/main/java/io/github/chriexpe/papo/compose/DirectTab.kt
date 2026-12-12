@@ -40,7 +40,7 @@ import com.papo.sdk.generated.FfiDirectMessageItem
 import com.papo.sdk.generated.displayName
 import dev.chrisbanes.haze.hazeSource
 
-/** Shared by server-scoped and global lists; only the scope label changes. */
+/** One direct conversation in the Direct tab, with its server's name when several are saved. */
 @Composable
 internal fun DirectMessageItem(
     scope: AccountScope,
@@ -102,6 +102,7 @@ internal fun DirectMessageItem(
  */
 @Composable
 internal fun DirectTab(
+    directs: DirectMessageState,
     scopes: Map<FfiAccountId, AccountScope>,
     serverNames: Map<FfiAccountId, String>,
     showServers: Boolean,
@@ -110,24 +111,11 @@ internal fun DirectTab(
     onOpen: (FfiAccountId, String) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val owner = LocalLifecycleOwner.current
-    val sessions = scopes.values.map { it.session }
-    val state = remember(sessions) { DirectMessageState() }
-    DisposableEffect(state, owner) {
-        val collection =
-            directMessageDeliveries(sessions).collectWhileActive(owner, onFailure = {}) {
-                state.apply(it)
-            }
-        onDispose {
-            collection.cancel()
-            state.close()
-        }
-    }
     Column(Modifier.fillMaxSize().testTag("global-direct-messages")) {
         DirectHeader(query) { query = it }
         val needle = query.trim()
         val rows =
-            state.rows.items.filter { dm ->
+            directs.rows.items.filter { dm ->
                 needle.isEmpty() ||
                     listOf(dm.nickname, dm.username, serverNames[dm.account]).any {
                         it.orEmpty().contains(needle, true)
@@ -172,7 +160,7 @@ private fun DirectHeader(query: String, onQuery: (String) -> Unit) {
         Modifier.fillMaxWidth()
             .statusBarsPadding()
             .padding(horizontal = look.spaceLg, vertical = look.spaceMd),
-        radius = 27,
+        shape = RoundedCornerShape(look.pillCorner(54.dp)),
     ) {
         Column(
             Modifier.padding(look.spaceSm),
@@ -188,7 +176,7 @@ private fun DirectHeader(query: String, onQuery: (String) -> Unit) {
             Row(
                 Modifier.fillMaxWidth()
                     .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(50))
+                    .clip(look.pillShape)
                     .background(colors.well)
                     .padding(horizontal = look.spaceLg),
                 verticalAlignment = Alignment.CenterVertically,
@@ -222,4 +210,28 @@ private fun DirectHeader(query: String, onQuery: (String) -> Unit) {
             }
         }
     }
+}
+
+/**
+ * Every signed-in account's direct conversations, followed for as long as the shell shows: the
+ * Direct tab reads it, so revealing or reopening the tab never starts the list over.
+ */
+@Composable
+internal fun rememberAllDirectMessages(
+    scopes: Map<FfiAccountId, AccountScope>
+): DirectMessageState {
+    val owner = LocalLifecycleOwner.current
+    val sessions = scopes.values.map { it.session }
+    val state = remember(sessions) { DirectMessageState() }
+    DisposableEffect(state, owner) {
+        val collection =
+            directMessageDeliveries(sessions).collectWhileActive(owner, onFailure = {}) {
+                state.apply(it)
+            }
+        onDispose {
+            collection.cancel()
+            state.close()
+        }
+    }
+    return state
 }

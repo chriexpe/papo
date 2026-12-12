@@ -47,4 +47,9 @@ internal fun dayLabel(date: LocalDate): String {
 
 /** A time as the timeline writes it: 24-hour, the one format everywhere (§9). */
 internal fun timeLabel(atMillis: Long): String =
-    java.text.SimpleDateFormat("HH:mm", AppLanguage.locale).format(java.util.Date(atMillis))
+    TIME_OF_DAY.format(
+        java.time.Instant.ofEpochMilli(atMillis).atZone(java.time.ZoneId.systemDefault())
+    )
+
+/** Hours and minutes in digits, the same in every language Papo speaks. */
+private val TIME_OF_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")

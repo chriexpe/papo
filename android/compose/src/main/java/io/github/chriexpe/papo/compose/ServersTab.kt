@@ -42,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAccountId
-import com.papo.sdk.generated.FfiClient
 import dev.chrisbanes.haze.hazeSource
 
 /** A row's height and its tile (§2.3). */
@@ -55,8 +54,8 @@ private val TILE = 44.dp
  */
 @Composable
 internal fun ServersTab(
-    client: FfiClient,
     servers: List<ShownServer>,
+    identities: Map<String, ServerIdentity>,
     scopes: Map<FfiAccountId, AccountScope>,
     activeServerId: String?,
     bottom: Dp,
@@ -81,8 +80,8 @@ internal fun ServersTab(
             items(servers.reversed(), key = { it.server.id }) { shown ->
                 val scope = shown.account?.id?.let { scopes[it] }
                 ServerRow(
-                    client,
                     shown,
+                    identities[shown.server.id],
                     scope,
                     active = shown.server.id == activeServerId,
                     onSelect = { onSelect(shown.server.id) },
@@ -105,8 +104,8 @@ internal fun ServersTab(
 
 @Composable
 private fun ServerRow(
-    client: FfiClient,
     shown: ShownServer,
+    known: ServerIdentity?,
     scope: AccountScope?,
     active: Boolean,
     onSelect: () -> Unit,
@@ -114,7 +113,7 @@ private fun ServerRow(
 ) {
     val look = PapoTheme.look
     val colors = PapoTheme.colors
-    val identity = rememberServerIdentity(client, shown)
+    val name = known?.name ?: addressLabel(shown.server.address)
     val badge = scope?.serverBadge() ?: ConversationBadge.Nothing
     Row(
         Modifier.fillMaxWidth()
@@ -127,10 +126,10 @@ private fun ServerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
     ) {
-        ServerIcon(identity.name, identity.icon, Modifier.size(TILE))
+        ServerIcon(name, known?.icon, Modifier.size(TILE))
         Column(Modifier.weight(1f)) {
             Text(
-                identity.name,
+                name,
                 style = look.type.bodyStrong,
                 color = colors.textPrimary,
                 maxLines = 1,
@@ -151,7 +150,7 @@ private fun ServerRow(
         ) {
             Icon(
                 Icons.Outlined.MoreHoriz,
-                ui(R.string.server_options_named, identity.name),
+                ui(R.string.server_options_named, name),
                 tint = colors.textSecondary,
             )
         }
@@ -168,7 +167,7 @@ internal fun BadgeMark(badge: ConversationBadge) {
         label != null ->
             Box(
                 Modifier.heightIn(min = 20.dp)
-                    .clip(RoundedCornerShape(50))
+                    .clip(look.pillShape)
                     .background(colors.mention)
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,

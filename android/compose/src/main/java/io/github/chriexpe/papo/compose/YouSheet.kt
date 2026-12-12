@@ -126,7 +126,12 @@ private fun YouCard(scope: AccountScope, shown: ShownServer, onEdit: () -> Unit)
         ) {
             Box(Modifier.size(56.dp)) {
                 UserAvatar(me, name, Modifier.size(56.dp))
-                PresenceDot(scope.presence(me), Modifier.align(Alignment.BottomEnd), small = true)
+                PresenceDot(
+                    scope.presence(me),
+                    Modifier.align(Alignment.BottomEnd),
+                    small = true,
+                    ring = colors.surfaceTile,
+                )
             }
             Column(Modifier.weight(1f)) {
                 Text(name, style = look.type.title, color = colors.textPrimary, maxLines = 1)
@@ -200,7 +205,7 @@ private fun SettingsSearchField(query: String, onChange: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(look.pillShape)
             .background(colors.well)
             .padding(horizontal = look.spaceLg),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,7 +1,6 @@
-// The top pill (papo-compose-design §2.1) on Chats and Servers: the server on the left opens its
-// options, your avatar on the right opens You; a call running shows as its second row. Owns the
-// pill
-// and its two targets; the sheets they open and the call row are others'.
+// The top pill (papo-compose-design §2.1) on Chats and Servers: the server on the left opens
+// its options, your avatar on the right opens You; a call running shows as its second row.
+// Owns the pill and its two targets; the sheets they open and the call row are others'.
 
 package io.github.chriexpe.papo.compose
 
@@ -14,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
@@ -51,7 +50,11 @@ internal fun TopPill(
 ) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
-    GlassPill(modifier.fillMaxWidth().testTag("top-pill"), radius = 27) {
+    // Its corner is a one-row pill's, kept when the call row makes it taller.
+    GlassPill(
+        modifier.fillMaxWidth().testTag("top-pill"),
+        shape = RoundedCornerShape(look.pillCorner(PILL_HEIGHT)),
+    ) {
         Column {
             Row(
                 Modifier.fillMaxWidth()
@@ -62,7 +65,7 @@ internal fun TopPill(
                 Row(
                     Modifier.weight(1f)
                         .heightIn(min = PILL_HEIGHT - look.spaceSm * 2)
-                        .clip(CircleShape)
+                        .clip(look.insidePill(look.spaceSm))
                         .clickable(
                             role = Role.Button,
                             onClickLabel = ui(R.string.server_options_named, identity.name),
@@ -105,7 +108,7 @@ internal fun TopPill(
                         shown.account?.let { displayName(it.displayName, it.username) }.orEmpty()
                     Box(
                         Modifier.size(44.dp)
-                            .clip(CircleShape)
+                            .clip(look.insidePill(5.dp))
                             .clickable(role = Role.Button, onClick = onYou)
                             .testTag("you")
                             .semantics {

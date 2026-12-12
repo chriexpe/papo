@@ -35,6 +35,20 @@ internal sealed interface ConversationBadge {
     companion object {
         private const val MAX_SHOWN_COUNT = 99uL
 
+        /**
+         * Several badges as one: the sum of their mentions, "n+" when any count is a lower bound;
+         * else unread when any is; else nothing.
+         */
+        fun combine(badges: List<ConversationBadge>): ConversationBadge {
+            val mentions = badges.filterIsInstance<Mentions>()
+            return when {
+                mentions.isNotEmpty() ->
+                    Mentions(mentions.sumOf { it.count }, atLeast = mentions.any { it.atLeast })
+                badges.any { it.unread } -> Unread
+                else -> Nothing
+            }
+        }
+
         fun of(badges: FfiChannelBadges?): ConversationBadge {
             badges ?: return Nothing
             val mentions =
@@ -51,20 +65,6 @@ internal sealed interface ConversationBadge {
     }
 }
 
-/**
- * A server's badge from its channels' (§2.3): the sum of their mentions, "n+" when any count is a
- * lower bound; else unread when any channel is; else nothing.
- */
-internal fun AccountScope.serverBadge(): ConversationBadge {
-    val badges = channels.rows.items.map { ConversationBadge.of(it.badges) }
-    val mentions = badges.filterIsInstance<ConversationBadge.Mentions>()
-    return when {
-        mentions.isNotEmpty() ->
-            ConversationBadge.Mentions(
-                mentions.sumOf { it.count },
-                atLeast = mentions.any { it.atLeast },
-            )
-        badges.any { it.unread } -> ConversationBadge.Unread
-        else -> ConversationBadge.Nothing
-    }
-}
+/** A server's badge (§2.3): its channels' badges combined. */
+internal fun AccountScope.serverBadge(): ConversationBadge =
+    ConversationBadge.combine(channels.rows.items.map { ConversationBadge.of(it.badges) })

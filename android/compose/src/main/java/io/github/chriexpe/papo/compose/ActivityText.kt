@@ -16,14 +16,18 @@ import com.papo.sdk.generated.FfiMentionTarget
 import com.papo.sdk.generated.parseMessageContent
 
 /** How a preview draws a mention and a hidden spoiler. */
-internal class PreviewInk(val mention: Color, val mentionChip: Color, val concealed: Color)
+internal data class PreviewInk(val mention: Color, val mentionChip: Color, val concealed: Color)
+
+/** [source] parsed by the SDK, once per message: [previewText] lays it out. */
+internal fun previewBlocks(source: String): List<FfiBlock> = parseMessageContent(source).blocks()
 
 /**
- * [source] as one run of text: blocks joined by spaces, a user mention as "@name" ([nameOf], or
+ * [blocks] as one run of text: blocks joined by spaces, a user mention as "@name" ([nameOf], or
  * "Someone" when unknown) on [ink]'s chip, custom emoji by their `:name:`, spoilers concealed.
+ * Cheap: names are read each time, so a member list that arrives later names the mention.
  */
 internal fun previewText(
-    source: String,
+    blocks: List<FfiBlock>,
     nameOf: (String) -> String?,
     ink: PreviewInk,
 ): AnnotatedString = buildAnnotatedString {
@@ -56,19 +60,19 @@ internal fun previewText(
     }
     // Blocks after the first are set apart by one space.
     var started = false
-    fun blocks(list: List<FfiBlock>) {
+    fun walk(list: List<FfiBlock>) {
         for (block in list) {
             if (started) append(' ')
             started = true
             when (block) {
                 is FfiBlock.Paragraph -> inlines(block.inlines, hidden = false)
                 is FfiBlock.Heading -> inlines(block.inlines, hidden = false)
-                is FfiBlock.Quote -> blocks(block.blocks)
-                is FfiBlock.ListBlock -> block.items.forEach { blocks(it.blocks) }
+                is FfiBlock.Quote -> walk(block.blocks)
+                is FfiBlock.ListBlock -> block.items.forEach { walk(it.blocks) }
                 is FfiBlock.Code -> append(block.text.replace('\n', ' '))
                 else -> {}
             }
         }
     }
-    blocks(parseMessageContent(source).blocks())
+    walk(blocks)
 }

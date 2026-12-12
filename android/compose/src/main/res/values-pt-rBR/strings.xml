@@ -13,7 +13,6 @@
     <string name="access_to_1_s">"Acesso a %1$s"</string>
     <string name="account">"Conta"</string>
     <string name="account_recovery">"Recuperação da conta"</string>
-    <string name="settings_scope_description">"Os ajustes da conta valem em %1$s. Aparência e arquivos são salvos neste aparelho."</string>
     <string name="active_sessions">"Sessões abertas"</string>
     <string name="add_a_role">"Adicionar cargo"</string>
     <string name="add_a_server">"Adicionar um servidor"</string>
@@ -54,7 +53,6 @@
     <string name="back">"Voltar"</string>
     <string name="back_from_1_s">"Voltar de %1$s"</string>
     <string name="back_to_conversations">"Voltar para as conversas"</string>
-    <string name="back_to_servers">"Voltar para os servidores"</string>
     <string name="back_to_sign_in">"Voltar para entrar"</string>
     <string name="background_delivery">"Entrega em segundo plano"</string>
     <string name="ban">"Banir"</string>
@@ -98,13 +96,11 @@
     <string name="clear_server_settings_search">"Limpar busca nos ajustes do servidor"</string>
     <string name="clear_settings_search">"Limpar busca nos ajustes"</string>
     <string name="clear_your_profile_s_cover_image">"Limpar a imagem de capa do seu perfil"</string>
-    <string name="client_settings">"Ajustes do aplicativo"</string>
     <string name="close">"Fechar"</string>
     <string name="close_image">"Fechar imagem"</string>
     <string name="close_media">"Fechar mídia"</string>
     <string name="close_pinned_messages">"Fechar mensagens fixadas"</string>
     <string name="close_profile">"Fechar perfil"</string>
-    <string name="close_server_information">"Fechar informações do servidor"</string>
     <string name="close_server_settings">"Fechar ajustes do servidor"</string>
     <string name="color">"Cor"</string>
     <string name="community_members">"Membros da comunidade"</string>
@@ -188,7 +184,6 @@
     <string name="diagnostics">"Diagnóstico"</string>
     <string name="direct">"Diretas"</string>
     <string name="direct_conversation_with_1_s">"Conversa direta com %1$s."</string>
-    <string name="direct_messages">"Mensagens diretas"</string>
     <string name="disabled">"Desativado"</string>
     <string name="discard">"Descartar"</string>
     <string name="discard_changes">"Descartar alterações?"</string>
@@ -293,7 +288,6 @@
     <string name="manage_signed_in_sessions">"Gerenciar sessões abertas"</string>
     <string name="manage_websites_that_open_without_confirmation">"Gerenciar sites que abrem sem confirmação"</string>
     <string name="mark_notification_as_read">"Marcar aviso como lido"</string>
-    <string name="mark_server_as_read">"Marcar servidor como lido"</string>
     <string name="mark_channel_as_read">Marcar canal como lido</string>
     <string name="media">"Mídia"</string>
     <string name="media_cache">"Cache de mídia"</string>
@@ -423,7 +417,6 @@
     <string name="profile_banner_updated">"Banner do perfil atualizado"</string>
     <string name="profile_on_1_s">"Perfil em %1$s"</string>
     <string name="profile_photo_updated">"Foto de perfil atualizada"</string>
-    <string name="profile_presence_and_security">"Perfil, presença e segurança"</string>
     <string name="profile_saved">"Perfil salvo"</string>
     <string name="public_or_password_protected">"Público ou protegido por senha"</string>
     <string name="public_server">"Servidor público"</string>
@@ -496,12 +489,10 @@
     <string name="search">"Buscar"</string>
     <string name="search_by_nickname_username_or_server_name">"Busque por apelido, usuário ou nome do servidor."</string>
     <string name="search_channels_people_messages">"Buscar canais, pessoas e mensagens"</string>
-    <string name="search_for_someone_to_start_a_direct_message">"Busque alguém para iniciar uma mensagem direta."</string>
     <string name="search_gifs">"Buscar GIFs"</string>
     <string name="search_names_or_servers">"Buscar nomes ou servidores"</string>
     <string name="search_people">"Buscar pessoas"</string>
     <string name="search_server_settings">"Buscar nos ajustes do servidor"</string>
-    <string name="search_settings">"Buscar nos ajustes"</string>
     <string name="security">"Segurança"</string>
     <string name="see_who_reacted">"Ver quem reagiu"</string>
     <string name="select_the_server_this_recovery_link_belongs_to">"Selecione o servidor ao qual este link de recuperação pertence"</string>
@@ -516,7 +507,6 @@
     <string name="server_access">"Acesso ao servidor"</string>
     <string name="server_access_and_moderation">"Acesso ao servidor e moderação"</string>
     <string name="server_address">"Endereço do servidor"</string>
-    <string name="server_information">"Informações do servidor"</string>
     <string name="server_name">"Nome do servidor"</string>
     <string name="server_password">"Senha do servidor"</string>
     <string name="server_picture">"Imagem do servidor"</string>
@@ -695,11 +685,8 @@
     <string name="attachment_apply">"Aplicar"</string>
     <string name="edit_message_load_failed">"Não foi possível abrir a mensagem para editar. Feche e tente novamente."</string>
     <string name="edit_message_save_failed">"Não foi possível salvar a edição. Suas alterações continuam aqui."</string>
-    <string name="forget_server">"Esquecer servidor"</string>
-    <string name="forget_server_title">"Esquecer %1$s?"</string>
     <string name="forget_server_description">"Remove este servidor e seus dados locais deste dispositivo: acesso salvo, cache de mensagens e mídias, rascunhos, favoritos e ajustes de avisos. Sua conta e mensagens no servidor não são apagadas. Você pode adicionar o servidor novamente."</string>
     <string name="forget_server_failed">"Não foi possível concluir a limpeza do servidor. Tente novamente; a limpeza pendente também continuará ao reiniciar o app."</string>
-    <string name="server_actions_named">"Opções do servidor %1$s"</string>
     <string name="manage_webhooks">"Administrar webhooks"</string>
     <string name="delete_message_failed">"Não foi possível excluir esta mensagem. Ela pode não estar mais disponível ou sua permissão pode ter mudado."</string>
     <string name="role_edit_requires_refresh">"Carregue as permissões atuais do servidor antes de editar este cargo."</string>

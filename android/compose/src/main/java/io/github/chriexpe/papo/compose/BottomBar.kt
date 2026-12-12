@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Dns
@@ -68,8 +67,8 @@ internal sealed interface TabBadge {
     data class Count(val label: String) : TabBadge
 }
 
-/** The bar's height (§2.2). */
-private val BAR_HEIGHT = 60.dp
+/** The bar's height (§2.2) at ordinary text sizes. */
+internal val BAR_HEIGHT = 60.dp
 
 /** The most Android's text scale enlarges a tab's label. */
 private const val MAX_LABEL_SCALE = 1.5f
@@ -102,7 +101,7 @@ internal fun BottomBar(
         // As wide as its one tab: its content's width, never the row's.
         GlassPill(
             Modifier.fillMaxHeight().width(IntrinsicSize.Max).testTag("chats-navigation"),
-            radius = 30,
+            shape = look.pillShape,
         ) {
             Box(Modifier.padding(INSET)) {
                 Tab(
@@ -130,6 +129,7 @@ private fun AcrossServers(
     modifier: Modifier,
 ) {
     val colors = PapoTheme.colors
+    val look = PapoTheme.look
     val motion = PapoTheme.motion
     val tabs = listOf(AppTab.Direct, AppTab.Activity, AppTab.Servers)
     val index = tabs.indexOf(selected)
@@ -138,7 +138,7 @@ private fun AcrossServers(
         animateFloatAsState(index.coerceAtLeast(0).toFloat(), motion.slide(), label = "bar thumb")
     val shown by
         animateFloatAsState(if (index >= 0) 1f else 0f, motion.fade(), label = "bar thumb fade")
-    GlassPill(modifier.testTag("chat-navigation"), radius = 30) {
+    GlassPill(modifier.testTag("chat-navigation"), shape = look.pillShape) {
         Row(
             Modifier.fillMaxSize()
                 .drawBehind {
@@ -149,7 +149,7 @@ private fun AcrossServers(
                         colors.accentSoft,
                         topLeft = Offset(inset + width * position, inset),
                         size = Size(width, height),
-                        cornerRadius = CornerRadius(height / 2),
+                        cornerRadius = CornerRadius(look.pillCorner(size.height) - inset),
                         alpha = shown,
                     )
                 }
@@ -193,7 +193,7 @@ private fun Tab(
         )
     Box(
         modifier
-            .clip(RoundedCornerShape(50))
+            .clip(PapoTheme.look.insidePill(INSET))
             .background(fill)
             .selectable(selected = chosen, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -251,10 +251,7 @@ private fun TabBadgeMark(badge: TabBadge, modifier: Modifier) {
         TabBadge.Dot -> Box(modifier.size(8.dp).background(colors.mention, CircleShape))
         is TabBadge.Count ->
             Box(
-                modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(colors.mention)
-                    .padding(horizontal = 4.dp),
+                modifier.clip(look.pillShape).background(colors.mention).padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val cap = minOf(1f, MAX_LABEL_SCALE / LocalDensity.current.fontScale)

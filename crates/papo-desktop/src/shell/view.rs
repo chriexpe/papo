@@ -324,6 +324,7 @@ fn settings_panel(shell: &Shell, look: &Look, system_dark: bool, reduced_motion:
             tray_shown: shell.tray_shown(),
             start_at_login: shell.start_at_login(),
             at_login_note: shell.start_at_login_note(),
+            updates: shell.update_facts(),
         },
         voice: shell.voice_facts(),
         server: server.as_ref(),
@@ -516,6 +517,7 @@ fn header_panel(
 ) -> Option<El> {
     super::pins_panel::panel(shell, style, cx)
         .or_else(|| super::search_panel::panel(shell, title, style, cx))
+        .or_else(|| super::update_panel::panel(shell, style, cx))
         .or_else(|| {
             let height_pt = cx.layout_size("conversation").map_or(0.0, |size| size[1]);
             crate::members_pane::view::sheet(shell, height_pt, &style.look)

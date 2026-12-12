@@ -3,8 +3,10 @@
 //! host that is not trusted asks first, and whether new attachments start
 //! anonymized (shown under Privacy and security, §14.10), where Save puts
 //! media (§14.6), whether closing hides to the tray and a start at login
-//! opens hidden (General › System), and whether the tray counts
-//! (Notifications › Tray counter). All are this device's. The trusted
+//! opens hidden (General › System), whether the tray counts
+//! (Notifications › Tray counter), and whether a build that can checks for
+//! updates and which version was ignored (General › Updates, §18). All are
+//! this device's. The trusted
 //! domains are `links`' own list.
 //!
 //! Owns the values, their defaults and their keys in this device's
@@ -39,6 +41,10 @@ const START_IN_TRAY_KEY: &str = "start_in_tray";
 /// Inside Flatpak, what the Background portal last granted for "Start at
 /// login": the sandbox can't read the autostart entry the portal wrote.
 const AT_LOGIN_GRANTED_KEY: &str = "start_at_login_granted";
+/// General › Updates › "Check for updates" (§18).
+const CHECK_FOR_UPDATES_KEY: &str = "check_for_updates";
+/// The update version the person chose to ignore (§18).
+const IGNORED_UPDATE_KEY: &str = "ignored_update";
 
 /// Which language the interface speaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -77,6 +83,10 @@ pub(crate) struct GeneralSettings {
     /// as it last answered. Outside, the autostart entry says, and this is
     /// unused.
     pub(crate) at_login_granted: bool,
+    /// In a build that checks GitHub for updates, whether it does (§18).
+    pub(crate) check_for_updates: bool,
+    /// The release version Ignore this version hid; a newer one shows again.
+    pub(crate) ignored_update: Option<String>,
 }
 
 impl GeneralSettings {
@@ -101,6 +111,8 @@ impl Default for GeneralSettings {
             tray_counter: true,
             start_in_tray: true,
             at_login_granted: false,
+            check_for_updates: true,
+            ignored_update: None,
         }
     }
 }
@@ -151,6 +163,10 @@ impl GeneralStore {
             at_login_granted: prefs
                 .get(AT_LOGIN_GRANTED_KEY)
                 .unwrap_or(defaults.at_login_granted),
+            check_for_updates: prefs
+                .get(CHECK_FOR_UPDATES_KEY)
+                .unwrap_or(defaults.check_for_updates),
+            ignored_update: prefs.get::<String>(IGNORED_UPDATE_KEY),
         };
         GeneralStore {
             stored: Stored::new(settings),
@@ -221,6 +237,8 @@ fn entries(settings: &GeneralSettings) -> Vec<(&'static str, Value)> {
         (TRAY_COUNTER_KEY, json!(settings.tray_counter)),
         (START_IN_TRAY_KEY, json!(settings.start_in_tray)),
         (AT_LOGIN_GRANTED_KEY, json!(settings.at_login_granted)),
+        (CHECK_FOR_UPDATES_KEY, json!(settings.check_for_updates)),
+        (IGNORED_UPDATE_KEY, json!(settings.ignored_update)),
     ]
 }
 
@@ -284,6 +302,8 @@ mod tests {
         changed.save_media_to = Some("/data/papo".into());
         changed.confirm_links = false;
         changed.anonymize_new = true;
+        changed.check_for_updates = false;
+        changed.ignored_update = Some("2.0.1".to_owned());
         let written = store.change(changed.clone()).expect("a write");
         store.write_of(&written).run().unwrap();
         assert_eq!(store.written(written, true), None);

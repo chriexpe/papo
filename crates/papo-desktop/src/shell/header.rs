@@ -63,13 +63,27 @@ pub(super) fn header(shell: &Shell, title: &Title<'_>, look: &Look, cx: &Cx<Shel
         .map(|topic| shell.strip(topic, look));
     let title_pill = super::title::pill(title, strip, topic.is_some(), look);
     // An open panel takes the actions pill's place.
-    let panel_open = shell.shown_pins_panel().is_some() || shell.shown_search().is_some();
+    let panel_open = shell.shown_pins_panel().is_some()
+        || shell.shown_search().is_some()
+        || shell.app_update.notice.panel_open();
     let people = match dm_profile(shell, title) {
         Some(shown) => People::Profile(shown),
         None if shell.members_server().is_some() => People::Members(shell.members_shown()),
         None => People::None,
     };
     let actions = (!panel_open).then(|| actions_pill(false, people, look));
+    // The update pill (§18), one gap before the actions pill.
+    let docked = shell.sidebar_shown() == crate::sidebar::Shown::Docked;
+    let update = (!panel_open)
+        .then(|| super::update_panel::pill(shell, call.is_some(), docked, look))
+        .flatten();
+    let right = (actions.is_some() || update.is_some()).then(|| {
+        row()
+            .gap(look.space(SPACE_LG))
+            .center_y()
+            .children(update)
+            .children(actions)
+    });
     // The sidebar's pill leads, and the call pill follows the title pill; the title shrinks
     // before either does.
     let left = if opener.is_some() || call.is_some() {
@@ -88,7 +102,7 @@ pub(super) fn header(shell: &Shell, title: &Title<'_>, look: &Look, cx: &Cx<Shel
         .on_layout(|shell: &mut Shell, rect: [f32; 4]| shell.header_measured(rect))
         .justify_between()
         .child(left)
-        .children(actions);
+        .children(right);
     Some(header_column(Some(pills), stage))
 }
 

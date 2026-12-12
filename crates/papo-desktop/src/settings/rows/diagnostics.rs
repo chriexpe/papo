@@ -1,11 +1,12 @@
 //! The Diagnostics page (`docs/design.md` §8): Connection (Connected, with
 //! the heartbeat's round trip to the panel's server, and Reconnect), Cache
 //! (the media cache's size and Clear, which asks first) and About (the
-//! app's version).
+//! app's version, and Check now in a build that checks for updates, §18).
 //!
 //! Owns the page's rows; the facts are `diagnostics`' and the SDK's.
 
 use super::{Context, Group, Kind, Row};
+use crate::app_update::CheckNow;
 use crate::diagnostics::Link;
 use crate::settings::RowId;
 use crate::strings;
@@ -56,14 +57,35 @@ pub(super) fn diagnostics(cx: &Context<'_>) -> Vec<Group> {
     groups.push(storage_group(cx));
     groups.push(Group {
         title: Some(strings::settings_group_about().to_owned()),
-        rows: vec![Row {
-            id: RowId::Version,
-            title: strings::settings_version().to_owned(),
-            sub: None,
-            kind: Kind::Value(VERSION.to_owned()),
-        }],
+        rows: about(cx),
     });
     groups
+}
+
+/// About: the version, and in a build that checks for updates, Check now with its answer
+/// (`docs/design.md` §18; an update found opens the header's panel instead).
+fn about(cx: &Context<'_>) -> Vec<Row> {
+    let mut rows = vec![Row {
+        id: RowId::Version,
+        title: strings::settings_version().to_owned(),
+        sub: None,
+        kind: Kind::Value(VERSION.to_owned()),
+    }];
+    if let Some(check_now) = cx.system.updates {
+        let answer = match check_now {
+            CheckNow::Idle => None,
+            CheckNow::Checking => Some(strings::settings_check_now_checking()),
+            CheckNow::Newest => Some(strings::settings_check_now_newest()),
+            CheckNow::Failed => Some(strings::settings_check_now_failed()),
+        };
+        rows.push(Row {
+            id: RowId::CheckNow,
+            title: strings::settings_check_now().to_owned(),
+            sub: answer.map(str::to_owned),
+            kind: Kind::Action,
+        });
+    }
+    rows
 }
 
 fn storage_group(cx: &Context<'_>) -> Group {

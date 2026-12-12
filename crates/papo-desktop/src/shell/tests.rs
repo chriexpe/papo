@@ -86,6 +86,7 @@ mod tray;
 mod trimming;
 mod typing;
 mod unsent_audio;
+mod update_notice;
 mod video;
 mod voice;
 mod writing;

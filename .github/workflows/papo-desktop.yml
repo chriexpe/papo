@@ -14,6 +14,7 @@ on:
       - crates/sdk/ui/**
       - crates/papo-call/**
       - scripts/papo-desktop-check.sh
+      - scripts/deps.sh
       - .github/workflows/papo-desktop.yml
       - Cargo.toml
       - Cargo.lock
@@ -34,15 +35,22 @@ env:
 jobs:
   papo-desktop:
     runs-on: ubuntu-24.04
+    # Arch, the libraries the AUR package runs on (the Flatpak's SDK is as current): the tests
+    # see the GStreamer and the rest that users get, not the runner's.
+    container: archlinux:latest
     steps:
+      # git first, so the checkout is a real clone.
+      - name: Base packages
+        run: pacman -Syu --noconfirm --needed git curl
       - uses: actions/checkout@v5
+      - name: System packages
+        timeout-minutes: 15
+        # scripts/deps.sh prints "sudo pacman -S --needed <packages>" here; the container is root.
+        run: pacman -S --noconfirm --needed $(sh scripts/deps.sh --command | cut -d' ' -f5-)
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.CLIPPY_TOOLCHAIN }}
           components: clippy, rustfmt
-      - name: Dependências de sistema
-        timeout-minutes: 15
-        uses: ./.github/actions/install-linux-deps
       - uses: Swatinem/rust-cache@v2
         with:
           key: papo-desktop

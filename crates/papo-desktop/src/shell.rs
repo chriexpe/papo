@@ -48,6 +48,8 @@ pub(crate) struct Shell {
     pub(crate) conversations: crate::conversation_settings::ConversationStore,
     /// The General settings: the language and Confirm external links.
     pub(crate) general: crate::general_settings::GeneralStore,
+    /// The update notice and its checks (`docs/design.md` §18).
+    pub(crate) app_update: app_update::AppUpdate,
     /// The unsent message whose "Send again?" is open.
     resend: Option<outgoing::Resend>,
     /// The deletion waiting for its confirmation.
@@ -353,6 +355,7 @@ impl Default for Shell {
             local_ids: papo_sdk::Uuid::new_v4,
             conversations: crate::conversation_settings::ConversationStore::default(),
             general: crate::general_settings::GeneralStore::default(),
+            app_update: app_update::AppUpdate::default(),
             resend: None,
             deleting: None,
             sdk: None,
@@ -523,6 +526,7 @@ impl BridgeHost for Shell {
         let seen = self.seen.subscribe();
         sdk.watch(move |client, _updates| crate::notifier::tell_seen(client, seen));
         self.start_calls(&sdk);
+        self.start_update_checks(&sdk);
         self.sdk = Some(sdk);
         self.probe_shortcuts_anywhere();
         self.load_last_place();
@@ -621,6 +625,7 @@ mod accounts;
 pub(crate) use accounts::Selection;
 mod activity;
 mod app_keys;
+pub(crate) mod app_update;
 pub(crate) mod appearance;
 mod attaching;
 mod audio;
@@ -765,6 +770,7 @@ pub(crate) mod trim_editing;
 mod trim_input;
 mod unsent;
 mod unsent_audio;
+mod update_panel;
 mod video_bytes;
 pub(crate) mod video_editing;
 mod video_menus;

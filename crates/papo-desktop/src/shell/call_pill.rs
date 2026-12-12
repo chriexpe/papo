@@ -397,7 +397,8 @@ pub(super) fn pill_room(shell: &Shell, cx: &Cx<Shell>, look: &Look) -> PillRoom 
         actions_pt: cx
             .layout_with(super::header::ACTIONS_PILL_KEY, |rect| rect[2])
             .or_else(|| cx.layout_with(super::search::SEARCH_PANEL_KEY, |rect| rect[2]))
-            .or_else(|| cx.layout_with(super::pins::PINS_PANEL_KEY, |rect| rect[2])),
+            .or_else(|| cx.layout_with(super::pins::PINS_PANEL_KEY, |rect| rect[2]))
+            .or_else(|| cx.layout_with(super::update_panel::UPDATE_PANEL_KEY, |rect| rect[2])),
         pill: None,
     }
 }

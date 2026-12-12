@@ -1,5 +1,5 @@
-//! Where the SDK keeps this user's profile on disk, and where files opened through the system
-//! wait (a file card's Open).
+//! Where the SDK keeps this user's profile on disk, where files opened through the system
+//! wait (a file card's Open), and where a downloaded update waits for the installer.
 //!
 //! Owns only the choice of directories. The SDK creates it with private
 //! permissions, lays out its files and locks it against a second owner.
@@ -20,6 +20,18 @@ pub(crate) fn profile_dir() -> Option<PathBuf> {
 /// Where a file opened through the system is saved first, so its app can read it:
 /// `$XDG_CACHE_HOME/io.github.chriexpe.Papo/opened`, or `~/.cache/…` when that is unset.
 pub(crate) fn opened_files_dir() -> Option<PathBuf> {
+    Some(cache_dir()?.join("opened"))
+}
+
+/// Where a downloaded update waits for the system's installer (`docs/design.md` §18):
+/// `$XDG_CACHE_HOME/io.github.chriexpe.Papo/updates`, or `~/.cache/…` when that is unset. Only
+/// the newest download is kept there.
+pub(crate) fn updates_dir() -> Option<PathBuf> {
+    Some(cache_dir()?.join("updates"))
+}
+
+/// This app's cache directory, from `XDG_CACHE_HOME` or else `HOME`.
+fn cache_dir() -> Option<PathBuf> {
     let absolute = |value: OsString| Some(PathBuf::from(value)).filter(|path| path.is_absolute());
     let cache = std::env::var_os("XDG_CACHE_HOME")
         .and_then(absolute)
@@ -28,7 +40,7 @@ pub(crate) fn opened_files_dir() -> Option<PathBuf> {
                 .and_then(absolute)
                 .map(|home| home.join(".cache"))
         })?;
-    Some(cache.join(APP_ID).join("opened"))
+    Some(cache.join(APP_ID))
 }
 
 /// [`profile_dir`] for the given environment values. The XDG specification

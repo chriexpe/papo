@@ -34,6 +34,8 @@ impl Shell {
         self.language_in_effect(tx);
         // Tray counter shows or takes the badge at once.
         self.sync_tray_badge();
+        // Check for updates starts or stops the checks at once.
+        self.follow_update_setting(tx);
         super::appearance::keep_place(reading, tx);
     }
 
@@ -186,6 +188,7 @@ pub(super) fn applied(current: &GeneralSettings, change: &Change) -> Option<Gene
         Change::Switch(RowId::CloseToTray, on) => next.close_to_tray = on,
         Change::Switch(RowId::TrayCounter, on) => next.tray_counter = on,
         Change::Switch(RowId::StartInTray, on) => next.start_in_tray = on,
+        Change::Switch(RowId::CheckForUpdates, on) => next.check_for_updates = on,
         _ => return None,
     }
     Some(next)

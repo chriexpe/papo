@@ -16,6 +16,9 @@ pub(crate) struct SystemFacts {
     /// The line under Start at login while the system asks, or after the
     /// person said no.
     pub(crate) at_login_note: Option<AtLoginNote>,
+    /// In a build that checks for updates (`docs/design.md` §18), Check now's state; none in
+    /// other builds, which show neither Check for updates nor Check now.
+    pub(crate) updates: Option<crate::app_update::CheckNow>,
 }
 
 /// What the line under Start at login says.

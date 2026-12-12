@@ -445,9 +445,10 @@ internal fun ConversationScreen(
                 channelName = channelName,
                 contentPadding =
                     PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
+                highlighted = highlighted,
                 // The pressed message stays lit above its sheet (§5); the message replied to or
                 // edited while its bar is open (`docs/design.md` §4, highlight.selected).
-                highlighted = selected ?: editing?.id ?: composer.reply ?: highlighted,
+                lit = selected ?: editing?.id ?: composer.reply,
                 interactive = !overlayBlocking && viewedMedia == null,
                 activePlayer = activeMedia,
                 interactions = routed,

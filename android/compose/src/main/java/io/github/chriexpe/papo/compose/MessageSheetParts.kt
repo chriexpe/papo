@@ -63,6 +63,7 @@ internal fun SentActions(
     onResult: (MessageSheetResult) -> Unit,
     onReactions: () -> Unit,
     onDelete: () -> Unit,
+    onPin: (FfiPinChange) -> Unit,
     onDone: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -91,25 +92,11 @@ internal fun SentActions(
             )
         when (actions?.pin) {
             FfiPinChange.PIN ->
-                add(
-                    Tile(ui(R.string.tile_pin), Icons.Outlined.PushPin) {
-                        scope.work.launch {
-                            runCatching {
-                                scope.session.operations().pinMessage(channelId, message.id)
-                            }
-                        }
-                        onDone()
-                    }
-                )
+                add(Tile(ui(R.string.tile_pin), Icons.Outlined.PushPin) { onPin(FfiPinChange.PIN) })
             FfiPinChange.UNPIN ->
                 add(
                     Tile(ui(R.string.tile_unpin), Icons.Outlined.PushPin) {
-                        scope.work.launch {
-                            runCatching {
-                                scope.session.operations().unpinMessage(channelId, message.id)
-                            }
-                        }
-                        onDone()
+                        onPin(FfiPinChange.UNPIN)
                     }
                 )
             else -> {}
@@ -164,16 +151,18 @@ internal fun SentActions(
                     },
                 )
             }
-        row {
-            SettingRow(
-                ui(R.string.copy_id),
-                icon = Icons.Outlined.Tag,
-                onClick = {
-                    clipboard.setText(AnnotatedString(message.id))
-                    onDone()
-                },
-            )
-        }
+        // A message still on its way has only a local ID.
+        if (!message.pending)
+            row {
+                SettingRow(
+                    ui(R.string.copy_id),
+                    icon = Icons.Outlined.Tag,
+                    onClick = {
+                        clipboard.setText(AnnotatedString(message.id))
+                        onDone()
+                    },
+                )
+            }
         if (actions?.viewReactions == true && message.reactions.isNotEmpty())
             row {
                 SettingRow(

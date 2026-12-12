@@ -1065,4 +1065,5 @@
     <string name="composer_add">"Add a message"</string>
     <string name="editing_message">"Editing message"</string>
     <string name="cancel_edit">"Cancel editing"</string>
+    <string name="pin_failed">"Couldn\'t update this pin. Try again."</string>
 </resources>

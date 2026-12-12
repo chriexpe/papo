@@ -26,6 +26,7 @@ import com.papo.sdk.generated.FfiDeleteAs
 import com.papo.sdk.generated.FfiInline
 import com.papo.sdk.generated.FfiMessagePresentation
 import com.papo.sdk.generated.FfiMessageTarget
+import com.papo.sdk.generated.FfiPinChange
 import com.papo.sdk.generated.FfiReactionEmoji
 import com.papo.sdk.generated.FfiReactionIntent
 import java.util.UUID
@@ -130,6 +131,25 @@ internal fun MessageActionsSheet(
         onResult(result)
     }
     val deleteAs = presentation?.actions?.delete?.takeIf { it != FfiDeleteAs.UNSUPPORTED }
+    // Pinning waits for the server: the sheet closes once it took it, or says it couldn't.
+    fun pin(change: FfiPinChange) {
+        busy = true
+        error = ""
+        coroutines.launch {
+            try {
+                val operations = scope.session.operations()
+                if (change == FfiPinChange.PIN) operations.pinMessage(channelId, message.id)
+                else operations.unpinMessage(channelId, message.id)
+                onDismiss()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                error = ui(R.string.pin_failed)
+            } finally {
+                busy = false
+            }
+        }
+    }
     PapoSheet(
         onDismiss = { if (!busy) onDismiss() },
         title =
@@ -180,8 +200,19 @@ internal fun MessageActionsSheet(
                             cardIndex,
                             onResult = ::finish,
                             onReactions = { step = MessageStep.Reactions },
-                            onDelete = { step = MessageStep.Delete },
+                            onDelete = {
+                                error = ""
+                                step = MessageStep.Delete
+                            },
+                            onPin = ::pin,
                             onDone = onDismiss,
+                        )
+                    if (error.isNotBlank())
+                        Text(
+                            error,
+                            Modifier.padding(horizontal = PapoTheme.look.spaceXs),
+                            style = PapoTheme.look.type.small,
+                            color = PapoTheme.colors.danger,
                         )
                 }
             MessageStep.Reactions ->

@@ -42,6 +42,8 @@ internal fun MessageRow(
     canReply: Boolean,
     onReply: () -> Unit,
     highlight: Boolean,
+    /** Lit as selected (pressed, replied to, edited); unlike [highlight], not announced. */
+    lit: Boolean = false,
     joinPrevious: Boolean = false,
     joinNext: Boolean = false,
     onMention: (String) -> Unit,
@@ -99,7 +101,7 @@ internal fun MessageRow(
     val hasHighlight = message.highlightKind.isNotEmpty() && !message.mine
     val spotlight by
         animateColorAsState(
-            if (highlight) colors.surfaceSelected
+            if (highlight || lit) colors.surfaceSelected
             else if (hasHighlight) highlightColor else Color.Transparent,
             animationSpec = PapoTheme.motion.fade(),
             label = ui(R.string.original_message_highlight),

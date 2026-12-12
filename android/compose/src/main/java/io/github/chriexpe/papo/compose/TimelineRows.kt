@@ -110,6 +110,8 @@ internal fun ConversationRows(
     channelName: String,
     contentPadding: PaddingValues,
     highlighted: String?,
+    /** The message lit as selected: pressed, replied to or edited (§5). */
+    lit: String?,
     interactive: Boolean,
     activePlayer: String?,
     interactions: TimelineInteractions,
@@ -184,6 +186,7 @@ internal fun ConversationRows(
                         afterMedia = grouped && older?.hasMedia == true,
                         canReply = interactive,
                         highlighted = highlighted == message.id,
+                        lit = lit == message.id,
                         joinPrevious =
                             message.highlightKind.isNotBlank() &&
                                 older?.highlightKind == message.highlightKind,

@@ -104,6 +104,7 @@ internal fun ChannelActionsSheet(
         }
     }
 
+    var picked by remember(channel.id) { mutableStateOf<MuteLength?>(null) }
     val title =
         if (channel.kind == FfiChannelKind.VOICE) channel.name.orEmpty()
         else "#${channel.name.orEmpty()}"
@@ -127,9 +128,16 @@ internal fun ChannelActionsSheet(
             SheetLabel(ui(R.string.mute_for))
             SegmentedControl(
                 MuteLength.entries,
-                if (mute is FfiChannelMute.Indefinite) MuteLength.Always else null,
+                // The SDK keeps when a mute ends, not the length picked: the pick stays shown
+                // while the sheet is open, and the note says when it ends either way.
+                when (mute) {
+                    is FfiChannelMute.Indefinite -> MuteLength.Always
+                    is FfiChannelMute.Until -> picked
+                    else -> null
+                },
                 label = { ui(it.labelId) },
                 onSelect = { length ->
+                    picked = length
                     setMute(
                         length.ms?.let { FfiChannelMute.Until(nowMicros() + it * 1000) }
                             ?: FfiChannelMute.Indefinite

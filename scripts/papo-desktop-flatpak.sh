@@ -11,7 +11,8 @@
 # Usage: scripts/papo-desktop-flatpak.sh [--install] [--bundle FILE]
 #   --install      install the result into the user's Flatpak installation
 #   --bundle FILE  also write a single-file bundle that installs the runtime from Flathub
-# Set PAPO_FLATPAK_JOBS to limit parallel build jobs (WebKit needs about 2 GiB a job).
+# Set PAPO_FLATPAK_JOBS to limit parallel build jobs (WebKit needs about 2 GiB a job), and
+# PAPO_GIPHY_API_KEY to build with GIF search.
 
 set -euo pipefail
 
@@ -41,6 +42,10 @@ cd "$root"
 # `cargo vendor` prints the source replacement that points Cargo at the vendored copies.
 config="$(cargo vendor --locked --versioned-dirs "$vendor")"
 printf '%s\n' "$config" > "$vendor/cargo-config.toml"
+
+# GIF search needs a GIPHY key compiled in. The manifest can't name a secret, so the build reads
+# it from this file (empty without a key); it sits with the vendored crates, outside git.
+(umask 077 && printf '%s' "${PAPO_GIPHY_API_KEY:-}" > "$vendor/giphy-key")
 
 builder_args=(
     --user

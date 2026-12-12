@@ -1,3 +1,6 @@
+// The composer's Attach and its sources (photo picker, files, camera, a custom card), the tray of
+// picked files and each file's options. Staging the files is the composer's.
+
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package io.github.chriexpe.papo.compose

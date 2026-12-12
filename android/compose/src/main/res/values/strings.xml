@@ -1077,4 +1077,7 @@
     <string name="emoji_cat_flags">"Flags"</string>
     <string name="picker_emoji">"Emoji"</string>
     <string name="picker_gifs">"GIFs"</string>
+    <string name="mute_until_day">"Back on %1$s at %2$s"</string>
+    <string name="mute_until_tomorrow">"Back on tomorrow at %1$s"</string>
+    <string name="picker_unicode">"Unicode"</string>
 </resources>

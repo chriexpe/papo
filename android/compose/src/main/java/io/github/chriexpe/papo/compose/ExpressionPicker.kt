@@ -8,6 +8,8 @@ package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
@@ -29,7 +31,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -62,6 +68,28 @@ internal fun Modifier.emojiPickerHeight(heightPx: () -> Float): Modifier =
         layout(child.width, child.height) { child.placeRelative(0, 0) }
     }
 
+/**
+ * Closes the picker on a press between [below] and [above] (px from this layout's top): the
+ * conversation outside the panel, under the header. The press is only watched, never taken, so the
+ * timeline still scrolls and its rows still answer (§16.1: a press outside closes it).
+ */
+internal fun Modifier.closePickerOutside(
+    open: Boolean,
+    above: () -> Float,
+    below: () -> Float,
+    onClose: () -> Unit,
+): Modifier =
+    if (!open) this
+    else
+        pointerInput(Unit) {
+            awaitEachGesture {
+                val down =
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val y = down.position.y
+                if (y > below() && y < above()) onClose()
+            }
+        }
+
 /** A picked emoji as composer text: a server emoji's :name:, or the glyph. */
 internal fun FfiReactionEmoji.composerToken(scope: AccountScope): String =
     when (this) {
@@ -81,6 +109,8 @@ internal fun ExpressionPicker(
     onPickGif: (PickedGif) -> Unit,
     onDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Where the panel's top edge is in the window, as it moves. */
+    onPanelTop: (Float) -> Unit = {},
 ) {
     val look = PapoTheme.look
     val motion = PapoTheme.motion
@@ -143,13 +173,15 @@ internal fun ExpressionPicker(
                     if (height.dragging) pixels.coerceIn(peekPx, grownPx) else pixels
                 }
                 .nestedScroll(nestedScroll)
+                .onGloballyPositioned { onPanelTop(it.boundsInRoot().top) }
                 .testTag("expression-picker"),
             shape = RoundedCornerShape(look.blockOuter),
         ) {
             Column {
+                // The grabber's touch target is 44 tall, though it draws a 4 dp bar.
                 Box(
                     Modifier.fillMaxWidth()
-                        .height(20.dp)
+                        .height(44.dp)
                         .draggable(
                             state = drag,
                             orientation = Orientation.Vertical,

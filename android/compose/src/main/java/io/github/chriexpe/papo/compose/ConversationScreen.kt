@@ -6,7 +6,6 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.items
@@ -15,12 +14,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -69,6 +70,8 @@ internal fun ConversationScreen(
     // The composer's picker and its open tab, or none (papo-compose-design §5).
     var picker by remember(draftKey) { mutableStateOf<PickerTab?>(null) }
     var editing by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
+    // Editing happens in the composer, with its own draft (papo-compose-design §6).
+    val edit = remember(editing) { editing?.let { MessageEdit(scope, channelId, it) } }
     var pickerDetail by remember(draftKey) { mutableStateOf<String?>(null) }
     var reactingTo by remember(draftKey) { mutableStateOf<String?>(null) }
     var showingMembers by remember(draftKey) { mutableStateOf(false) }
@@ -158,9 +161,15 @@ internal fun ConversationScreen(
             focus.clearFocus()
         } else if (picker != null) picker = null
         // Back leaves an edit, the chat draft as it was.
-        else if (editing != null) editing = null else onBack()
+        else if (edit != null) {
+            // A save in flight finishes first: its end clears the edit.
+            if (!edit.busy) editing = null
+        } else onBack()
     }
     var headerHeight by remember { mutableStateOf(90.dp) }
+    // Where the conversation and the open picker's panel start, in the window, for a press outside.
+    var conversationTop by remember { mutableFloatStateOf(0f) }
+    var pickerTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     var composerHeight by remember { mutableStateOf(90.dp) }
     var highlighted by remember(draftKey) { mutableStateOf<String?>(null) }
     var viewportPhase by
@@ -184,8 +193,6 @@ internal fun ConversationScreen(
     var selected by remember(draftKey) { mutableStateOf<String?>(null) }
     // The custom card whose long press opened the actions: Edit then edits that card.
     var selectedEmbed by remember(draftKey) { mutableStateOf<String?>(null) }
-    // Editing happens in the composer, with its own draft (papo-compose-design §6).
-    val edit = remember(editing) { editing?.let { MessageEdit(scope, channelId, it) } }
     var editingEmbeds by remember(draftKey) { mutableStateOf<Pair<MessageItem, Int>?>(null) }
     var showingPins by remember(draftKey) { mutableStateOf(false) }
     var reactionPeople by
@@ -431,6 +438,14 @@ internal fun ConversationScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .imePadding()
                 .navigationBarsPadding()
+                .onGloballyPositioned { conversationTop = it.positionInRoot().y }
+                .closePickerOutside(
+                    open = picker != null,
+                    above = { pickerTop - conversationTop },
+                    below = { with(density) { headerHeight.toPx() } },
+                ) {
+                    picker = null
+                }
         ) {
             ConversationRows(
                 scope,
@@ -541,16 +556,6 @@ internal fun ConversationScreen(
                 onHeight = { composerHeight = it },
             )
             picker?.let { tab ->
-                // A tap outside closes it: on the timeline, not on the header or the composer,
-                // whose buttons keep working (Emoji and GIF are the picker's tabs).
-                Box(
-                    Modifier.fillMaxSize()
-                        .padding(top = headerHeight, bottom = composerHeight)
-                        .zIndex(4f)
-                        .pointerInput(Unit) {
-                            detectTapGestures { picker = null }
-                        }
-                )
                 ExpressionPicker(
                     scope,
                     tab,
@@ -566,6 +571,7 @@ internal fun ConversationScreen(
                         composer.sendGif(choice) { jumpToLatest() }
                     },
                     onDetail = { pickerDetail = it },
+                    onPanelTop = { pickerTop = it },
                     modifier =
                         Modifier.align(Alignment.BottomCenter)
                             .fillMaxWidth()

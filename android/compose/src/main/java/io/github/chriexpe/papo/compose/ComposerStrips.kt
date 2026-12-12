@@ -30,6 +30,7 @@ internal fun ComposerBar(
     onClose: () -> Unit,
     tag: String,
     modifier: Modifier = Modifier,
+    closeEnabled: Boolean = true,
 ) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
@@ -46,7 +47,7 @@ internal fun ComposerBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        IconButton(onClick = onClose) {
+        IconButton(onClick = onClose, enabled = closeEnabled) {
             Icon(Icons.Outlined.Close, closeLabel, Modifier.size(18.dp), tint = colors.textMuted)
         }
     }

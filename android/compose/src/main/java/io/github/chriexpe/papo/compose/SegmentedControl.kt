@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** The control's height: 44, or 40 inside a pill (§3). It grows when a label takes two lines. */
 /**
  * How many lines a short label in a fixed width may take: two when it has a space to wrap at, else
  * one, so a large text size shrinks a single word (with the label's auto size) and never breaks it
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.dp
  */
 internal fun labelLines(label: String): Int = if (' ' in label.trim()) 2 else 1
 
+/** The control's height: 44, or 40 inside a pill (§3). It grows when a label takes two lines. */
 internal enum class SegmentedSize(val height: Dp) {
     Standalone(44.dp),
     InPill(40.dp),

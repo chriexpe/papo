@@ -133,6 +133,7 @@ internal fun MessageActionsSheet(
     val deleteAs = presentation?.actions?.delete?.takeIf { it != FfiDeleteAs.UNSUPPORTED }
     // Pinning waits for the server: the sheet closes once it took it, or says it couldn't.
     fun pin(change: FfiPinChange) {
+        if (busy) return
         busy = true
         error = ""
         coroutines.launch {
@@ -151,7 +152,8 @@ internal fun MessageActionsSheet(
         }
     }
     PapoSheet(
-        onDismiss = { if (!busy) onDismiss() },
+        onDismiss = onDismiss,
+        dismissible = !busy,
         title =
             when (step) {
                 MessageStep.Main -> null
@@ -171,6 +173,7 @@ internal fun MessageActionsSheet(
                     Caption(message)
                     if (message.unsent)
                         UnsentActions(
+                            scope,
                             message,
                             onRetry = {
                                 if (message.operationDelivery == Delivery.Unknown)
@@ -205,6 +208,7 @@ internal fun MessageActionsSheet(
                                 step = MessageStep.Delete
                             },
                             onPin = ::pin,
+                            pinning = busy,
                             onDone = onDismiss,
                         )
                     if (error.isNotBlank())

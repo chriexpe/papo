@@ -193,13 +193,24 @@ private fun rememberSections(
         ServerIcon(serverName, identity?.icon, Modifier.size(20.dp))
     }
     val frequentTitle = ui(R.string.picker_frequent)
+    val unicodeTitle = ui(R.string.picker_unicode)
     val favoritesTitle = ui(R.string.favorites)
     val categoryTitles = EMOJI_CATEGORIES.map { ui(it.titleId) }
     val favorites =
         if (showFavorites)
             scope.favoriteStickers.filter { it in scope.emojis }.map { FfiReactionEmoji.Custom(it) }
         else emptyList()
-    return remember(scope, scope.emojis, trimmed, favorites, serverName, identity) {
+    // The titles are keys too: a language change redraws the headings.
+    return remember(
+        scope,
+        scope.emojis,
+        trimmed,
+        favorites,
+        serverName,
+        identity,
+        frequentTitle,
+        categoryTitles,
+    ) {
         val custom =
             scope.emojis.values
                 .filter { it.name.contains(trimmed, ignoreCase = true) }
@@ -216,9 +227,10 @@ private fun rememberSections(
                         ?.glyph
                         ?.let(FfiReactionEmoji::Unicode)
                 }
-            return@remember listOf(server, EmojiSection("unicode", "Unicode", {}, unicode)).filter {
-                it.emoji.isNotEmpty()
-            }
+            return@remember listOf(server, EmojiSection("unicode", unicodeTitle, {}, unicode))
+                .filter {
+                    it.emoji.isNotEmpty()
+                }
         }
         buildList {
             val frequent = scope.frequentEmoji(MOST_COLUMNS * 2)

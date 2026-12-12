@@ -49,7 +49,7 @@ internal fun ConfirmSheet(
     busy: Boolean = false,
     error: String = "",
 ) {
-    PapoSheet(onDismiss = { if (!busy) onCancel() }, title = confirmation.question) {
+    PapoSheet(onDismiss = onCancel, title = confirmation.question, dismissible = !busy) {
         ConfirmBody(confirmation, onConfirm, onCancel, busy, error)
     }
 }

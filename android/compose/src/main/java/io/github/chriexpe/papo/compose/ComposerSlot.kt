@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +103,7 @@ internal fun ComposerSlot(
             .semantics {
                 role = Role.Button
                 contentDescription = label
+                if (!enabled || busy) disabled()
                 // TalkBack's double tap is a tap: on Mic it records until Stop.
                 onClick(label) {
                     if (ready) tap(shownFace)
@@ -113,12 +115,15 @@ internal fun ComposerSlot(
                     val down = awaitFirstDown()
                     if (!ready) return@awaitEachGesture
                     val pressed = shownFace
-                    // Mic starts at the press; the others act when the press ends on them.
-                    if (pressed == SlotFace.Mic) record()
-                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-                    when (pressed) {
-                        SlotFace.Mic -> if (up.uptimeMillis - down.uptimeMillis >= HOLD_MS) stop()
-                        else -> tap(pressed)
+                    if (pressed == SlotFace.Mic) {
+                        // Mic starts at the press. A hold ends where the finger lifts, on the
+                        // slot or off it; a quick press keeps recording until Stop.
+                        record()
+                        val upAt = awaitLift()
+                        if (upAt - down.uptimeMillis >= HOLD_MS) stop()
+                    } else {
+                        // The other faces act when the press ends on them, as a button does.
+                        if (waitForUpOrCancellation() != null) tap(pressed)
                     }
                 }
             },
@@ -166,5 +171,13 @@ internal fun ComposerSlot(
                 }
             }
         }
+    }
+}
+
+/** Waits until every pointer of this gesture has lifted, wherever it went; the lift's time. */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awaitLift(): Long {
+    while (true) {
+        val event = awaitPointerEvent()
+        if (event.changes.all { !it.pressed }) return event.changes.first().uptimeMillis
     }
 }

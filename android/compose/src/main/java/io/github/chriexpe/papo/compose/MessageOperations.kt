@@ -74,18 +74,39 @@ internal fun plainText(blocks: List<FfiBlock>, nameOf: (String) -> String?): Str
                 }
         }
     }
-    fun walk(list: List<FfiBlock>) {
+    // Only a leaf block starts a line, so a quote, a list or a table adds no blank line of its own.
+    fun newLine() {
+        if (isNotEmpty()) append('\n')
+    }
+    fun walk(list: List<FfiBlock>, prefix: String = "") {
         for (block in list) {
-            if (isNotEmpty()) append('\n')
             when (block) {
-                is FfiBlock.Paragraph -> inlines(block.inlines)
-                is FfiBlock.Heading -> inlines(block.inlines)
-                is FfiBlock.Quote -> walk(block.blocks)
-                is FfiBlock.ListBlock -> block.items.forEach { walk(it.blocks) }
-                is FfiBlock.Code -> append(block.text.trimEnd('\n'))
+                is FfiBlock.Paragraph -> {
+                    newLine()
+                    append(prefix)
+                    inlines(block.inlines)
+                }
+                is FfiBlock.Heading -> {
+                    newLine()
+                    append(prefix)
+                    inlines(block.inlines)
+                }
+                is FfiBlock.Code -> {
+                    newLine()
+                    append(block.text.trimEnd('\n'))
+                }
+                is FfiBlock.Quote -> walk(block.blocks, prefix)
+                // An ordered list keeps its numbers; the first block of an item carries it.
+                is FfiBlock.ListBlock ->
+                    block.items.forEachIndexed { index, item ->
+                        val start = block.start
+                        val marker = if (start != null) "${start + index.toULong()}. " else ""
+                        walk(item.blocks.take(1), marker)
+                        walk(item.blocks.drop(1))
+                    }
                 is FfiBlock.Table ->
                     (listOf(block.header) + block.rows).forEach { row ->
-                        if (isNotEmpty()) append('\n')
+                        newLine()
                         row.cells.forEachIndexed { index, cell ->
                             if (index > 0) append('\t')
                             inlines(cell.inlines)

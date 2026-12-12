@@ -103,7 +103,8 @@ internal fun ServerOptionsSheet(
     // Work under way finishes before the sheet can close: a half-saved set of channels or a
     // removal cut short would leave no word of it.
     PapoSheet(
-        onDismiss = { if (!busy) onDismiss() },
+        onDismiss = onDismiss,
+        dismissible = !busy,
         title = title,
         onBack =
             when (step) {

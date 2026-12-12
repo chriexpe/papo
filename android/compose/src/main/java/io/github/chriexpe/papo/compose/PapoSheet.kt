@@ -28,11 +28,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +56,8 @@ private val TOP_PILL_CLEARANCE = 78.dp
  * System Back closes the whole sheet: Material's sheet window takes it first (§1, Back closes what
  * is on top). [rows] puts it on the settings panel's surface, so row blocks on it show (§4).
  * [stopAt], the bottom of a pinned preview from the window's top, keeps the sheet and its scrim
- * under it (§1); the page then draws [SheetScrim] over what lies under the preview.
+ * under it (§1); the page then draws [SheetScrim] over what lies under the preview. While
+ * [dismissible] is false (work in flight) the scrim, a drag down and Back leave it open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,16 +68,23 @@ internal fun PapoSheet(
     onBack: (() -> Unit)? = null,
     rows: Boolean = false,
     stopAt: Dp? = null,
+    dismissible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val canDismiss by rememberUpdatedState(dismissible)
+    // A dismissal refused only in the callback would leave the sheet slid away but still open.
+    val state =
+        rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = { it != SheetValue.Hidden || canDismiss },
+        )
     val window = LocalConfiguration.current.screenHeightDp.dp
     val statusBar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
     val top = maxOf(stopAt ?: 0.dp, statusBar + TOP_PILL_CLEARANCE)
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (canDismiss) onDismiss() },
         sheetState = state,
         shape = RoundedCornerShape(topStart = look.sheetCorner, topEnd = look.sheetCorner),
         containerColor = if (rows) colors.surfacePanel else colors.surfacePill,

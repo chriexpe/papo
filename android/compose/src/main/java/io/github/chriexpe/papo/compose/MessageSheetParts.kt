@@ -62,6 +62,8 @@ internal fun SentActions(
     onReactions: () -> Unit,
     onDelete: () -> Unit,
     onPin: (FfiPinChange) -> Unit,
+    /** A pin is in flight: the tiles wait and Pin shows progress. */
+    pinning: Boolean,
     onDone: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -90,10 +92,14 @@ internal fun SentActions(
             )
         when (actions?.pin) {
             FfiPinChange.PIN ->
-                add(Tile(ui(R.string.tile_pin), Icons.Outlined.PushPin) { onPin(FfiPinChange.PIN) })
+                add(
+                    Tile(ui(R.string.tile_pin), Icons.Outlined.PushPin, busy = pinning) {
+                        onPin(FfiPinChange.PIN)
+                    }
+                )
             FfiPinChange.UNPIN ->
                 add(
-                    Tile(ui(R.string.tile_unpin), Icons.Outlined.PushPin) {
+                    Tile(ui(R.string.tile_unpin), Icons.Outlined.PushPin, busy = pinning) {
                         onPin(FfiPinChange.UNPIN)
                     }
                 )
@@ -107,7 +113,7 @@ internal fun SentActions(
                 }
             )
     }
-    if (tiles.isNotEmpty()) Tiles(tiles)
+    if (tiles.isNotEmpty()) Tiles(tiles, enabled = !pinning)
     val links =
         remember(message.blocks) { message.blocks.links().filter(::isPublicLink).distinct() }
     RowGroup {
@@ -180,21 +186,24 @@ internal fun SentActions(
 /** An unsent message's short sheet: Retry, Copy text, then Discard apart. */
 @Composable
 internal fun UnsentActions(
+    scope: AccountScope,
     message: MessageItem,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
     onDone: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
+    // Plain text, as a sent message's Copy text (`docs/design.md` §10).
+    val text = remember(message.blocks) { plainText(message.blocks) { scope.memberName(it) } }
     RowGroup {
         row { SettingRow(ui(R.string.retry), icon = Icons.Outlined.Refresh, onClick = onRetry) }
-        if (message.source.isNotBlank())
+        if (text.isNotBlank())
             row {
                 SettingRow(
                     ui(R.string.copy_text),
                     icon = Icons.Outlined.ContentCopy,
                     onClick = {
-                        clipboard.setText(AnnotatedString(message.source))
+                        clipboard.setText(AnnotatedString(text))
                         onDone()
                     },
                 )
@@ -253,7 +262,7 @@ private fun ReactionCell(
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(look.radiusPill))
             .background(if (mine) colors.accentSoft else colors.surfaceTile)
-            .clickable(onClickLabel = label, onClick = onClick)
+            .clickable(onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -262,11 +271,16 @@ private fun ReactionCell(
 }
 
 /** One of the sheet's equal tiles. */
-private class Tile(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+private class Tile(
+    val label: String,
+    val icon: ImageVector,
+    val busy: Boolean = false,
+    val onClick: () -> Unit,
+)
 
 /** Up to four equal tiles (§5): icon over label. */
 @Composable
-private fun Tiles(tiles: List<Tile>) {
+private fun Tiles(tiles: List<Tile>, enabled: Boolean) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     // Equal tiles: one that wraps its label makes the row taller, not itself alone.
@@ -281,13 +295,18 @@ private fun Tiles(tiles: List<Tile>) {
                     .heightIn(min = 64.dp)
                     .clip(RoundedCornerShape(look.radiusPill))
                     .background(colors.surfaceTile)
-                    .clickable(onClick = tile.onClick)
+                    .clickable(enabled = enabled, onClick = tile.onClick)
                     .padding(vertical = look.spaceMd, horizontal = look.spaceXs),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement =
                     Arrangement.spacedBy(look.spaceXs, Alignment.CenterVertically),
             ) {
-                Icon(tile.icon, null, Modifier.size(20.dp), tint = colors.textSecondary)
+                if (tile.busy)
+                    androidx.compose.material3.CircularProgressIndicator(
+                        Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                    )
+                else Icon(tile.icon, null, Modifier.size(20.dp), tint = colors.textSecondary)
                 androidx.compose.foundation.text.BasicText(
                     tile.label,
                     style =

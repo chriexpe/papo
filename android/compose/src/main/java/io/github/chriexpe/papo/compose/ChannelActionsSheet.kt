@@ -1,3 +1,5 @@
+// A channel's long-press sheet: notifications, mute, mark as read. What each writes is the SDK's.
+
 @file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3Api::class,
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
@@ -39,8 +41,9 @@ internal fun FfiChannelNotificationMode.backend(): String =
     }
 
 /**
- * A channel's long-press sheet, in the established layout: its notification mode on the server
- * (desktop's server card writes it the same way) and a timed mute on this phone, both the SDK's.
+ * A channel's long-press sheet (papo-compose-design §3): its notification mode on the server
+ * (desktop's server card writes it the same way) and a timed mute on this phone, both the SDK's, as
+ * segmented controls, then Unmute and Mark as read as rows.
  */
 @Composable
 internal fun ChannelActionsSheet(
@@ -146,8 +149,7 @@ internal fun ChannelActionsSheet(
                 modifier = Modifier.testTag("channel-mute"),
             )
             when (mute) {
-                is FfiChannelMute.Until ->
-                    MuteNote(ui(R.string.mute_until, timeLabel(mute.expiresAtUs / 1000)))
+                is FfiChannelMute.Until -> MuteNote(muteEnds(mute.expiresAtUs / 1000))
                 null -> {}
                 else -> MuteNote(ui(R.string.mute_stays))
             }
@@ -186,6 +188,21 @@ internal fun SheetLabel(text: String) {
         style = PapoTheme.look.type.captionMedium,
         color = PapoTheme.colors.textMuted,
     )
+}
+
+/** When a timed mute ends: its time today, tomorrow's, or the day and time after that. */
+private fun muteEnds(atMillis: Long): String {
+    val day =
+        java.time.Instant.ofEpochMilli(atMillis)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+    val today = java.time.LocalDate.now()
+    val time = timeLabel(atMillis)
+    return when (day) {
+        today -> ui(R.string.mute_until, time)
+        today.plusDays(1) -> ui(R.string.mute_until_tomorrow, time)
+        else -> ui(R.string.mute_until_day, dayLabel(day), time)
+    }
 }
 
 /** What a mute does: when it ends, or that it stays (§13 `mute.until`, `mute.stays`). */

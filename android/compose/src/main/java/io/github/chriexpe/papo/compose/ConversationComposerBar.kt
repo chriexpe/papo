@@ -106,8 +106,11 @@ internal fun BoxScope.ConversationComposerBar(
     LaunchedEffect(edit) {
         if (edit != null) {
             edit.load()
-            focusRequester.requestFocus()
-            keyboard?.show()
+            // While recording the field is the recorder: nothing to focus.
+            if (composer.recorder.shown == null) {
+                focusRequester.requestFocus()
+                keyboard?.show()
+            }
         }
     }
     if (embedEditor)
@@ -135,13 +138,14 @@ internal fun BoxScope.ConversationComposerBar(
         when {
             recording != null -> SlotFace.Stop
             edit != null -> SlotFace.Save
-            composer.canSend -> SlotFace.Send
+            // Send stays, with its progress, while files are still being read in.
+            composer.canSend || composer.unsettled > 0 -> SlotFace.Send
             appearance.voiceMessages -> SlotFace.Mic
             // Voice messages off and nothing to send: the slot is left out (§6).
             else -> null
         }
     // GIF steps aside while there is text or a tile, and while editing (§6); Emoji stays.
-    val showGif = edit == null && draft.text.isEmpty() && composer.tiles.isEmpty()
+    val showGif = edit == null && draft.text.isBlank() && composer.tiles.isEmpty()
     Column(
         Modifier.align(Alignment.BottomCenter)
             .fillMaxWidth()
@@ -178,6 +182,8 @@ internal fun BoxScope.ConversationComposerBar(
                                     ui(R.string.cancel_edit),
                                     onClose = onEditDone,
                                     tag = "composer-edit",
+                                    // A save in flight finishes first: its end clears the edit.
+                                    closeEnabled = !edit.busy,
                                 )
                             composer.reply != null ->
                                 ReplyBar(scope, composer, rows, onOpenOriginal)
@@ -230,7 +236,10 @@ internal fun BoxScope.ConversationComposerBar(
                                                     if (it) onFieldFocus()
                                                 },
                                                 animationsAllowed = appearance.animations,
-                                                enabled = edit?.busy != true,
+                                                // An edit's field waits for the message's text,
+                                                // and holds still while it saves.
+                                                enabled =
+                                                    edit == null || (edit.loaded && !edit.busy),
                                                 // As before: only where everyone can be
                                                 // mentioned, never in a direct conversation.
                                                 highlightEveryone =
@@ -264,7 +273,12 @@ internal fun BoxScope.ConversationComposerBar(
                                 Box(Modifier.padding(bottom = dimensions.surfaceInset)) {
                                     ComposerSlot(
                                         it,
-                                        enabled = composer.unsettled == 0 && edit?.busy != true,
+                                        enabled =
+                                            when {
+                                                recording != null -> true
+                                                edit != null -> edit.canSave
+                                                else -> composer.unsettled == 0
+                                            },
                                         busy = composer.unsettled > 0,
                                         onSend = ::requestSend,
                                         onSave = { edit?.save(onEditDone) },

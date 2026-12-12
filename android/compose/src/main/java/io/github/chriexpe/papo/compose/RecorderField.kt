@@ -1,21 +1,20 @@
+// The voice recorder in the composer: the field while it records, and how full a level bar is.
+
 package io.github.chriexpe.papo.compose
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,7 +25,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -40,13 +38,15 @@ internal fun levelShare(levelDbov: Byte): Float =
     ((levelDbov - FLOOR_DBOV) / -FLOOR_DBOV).coerceIn(0f, 1f)
 
 /**
- * The composer while a voice message records, in the established layout: Discard, the time, the
- * microphone's levels as the SDK measures them (newest at the right), and Send, which stops the
- * recording and sends the message once the file is in. Back, or the app going to the background,
- * stops and keeps the recording in the tray unsent.
+ * The field while a voice message records (papo-compose-design §6): ✕ to discard, a red dot, the
+ * time in mono, the microphone's levels as the SDK measures them (newest at the right). The slot's
+ * Stop ends it and keeps it in the tray; nothing is sent until Send. Back, or the app going to the
+ * background, stops and keeps it too.
  */
 @Composable
-internal fun RecorderBar(recorder: VoiceRecorder, shown: RecorderShown, onSent: () -> Unit) {
+internal fun RecorderField(recorder: VoiceRecorder, shown: RecorderShown, modifier: Modifier) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     BackHandler { recorder.stop() }
     DisposableEffect(recorder, lifecycle) {
@@ -63,28 +63,24 @@ internal fun RecorderBar(recorder: VoiceRecorder, shown: RecorderShown, onSent: 
             RecorderShown.Starting -> 0L
         }
     val seconds = elapsedMs / 1000
-    val finishing = shown is RecorderShown.Finishing
     Row(
-        Modifier.fillMaxWidth().padding(6.dp).testTag("voice-recorder"),
+        modifier.testTag("voice-recorder"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
     ) {
-        IconButton(onClick = recorder::discard, enabled = !finishing) {
-            Icon(
-                Icons.Outlined.DeleteOutline,
-                ui(R.string.discard_recording),
-                tint = MaterialTheme.colorScheme.error,
-            )
+        IconButton(onClick = recorder::discard, enabled = shown !is RecorderShown.Finishing) {
+            Icon(Icons.Outlined.Close, ui(R.string.record_discard), tint = colors.textSecondary)
         }
+        Box(Modifier.size(8.dp).background(colors.danger, CircleShape))
         Text(
             "%d:%02d".format(seconds / 60, seconds % 60),
-            style = MaterialTheme.typography.labelLarge,
-            fontFamily = FontFamily.Monospace,
+            style = look.type.mono,
+            color = colors.textPrimary,
         )
         val levels = (shown as? RecorderShown.Recording)?.levels.orEmpty()
-        val color = MaterialTheme.colorScheme.primary
+        val color = colors.textSecondary
         Canvas(
-            Modifier.weight(1f).height(28.dp).semantics {
+            Modifier.weight(1f).height(24.dp).semantics {
                 contentDescription = ui(R.string.live_microphone_waveform)
             }
         ) {
@@ -102,14 +98,6 @@ internal fun RecorderBar(recorder: VoiceRecorder, shown: RecorderShown, onSent: 
                     StrokeCap.Round,
                 )
             }
-        }
-        FilledIconButton(
-            onClick = { recorder.stop(onSent) },
-            enabled = shown is RecorderShown.Recording,
-            modifier = Modifier.size(48.dp),
-        ) {
-            if (finishing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Icon(Icons.Outlined.ArrowUpward, ui(R.string.send_recording))
         }
     }
 }

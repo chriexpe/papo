@@ -107,6 +107,12 @@ internal class ClientPreferences(
     val enterToSend
         get() = boolean("enter-to-send", false)
 
+    /**
+     * Voice messages: the composer's Mic (papo-compose-design §6); this device's, on by default.
+     */
+    val voiceMessages
+        get() = boolean("voice-messages")
+
     val catchUpHourglass
         get() = boolean("catch-up-hourglass")
 

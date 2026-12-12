@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -20,6 +21,8 @@ import androidx.compose.ui.unit.dp
 internal fun AdaptiveComposer(
     draft: ComposerDraft,
     editor: @Composable (Modifier, List<ComposerMarkdownSpan>) -> Unit,
+    /** The width the buttons beside the field take (they change: GIF steps aside with text). */
+    actionWidth: Dp,
     actions: @Composable () -> Unit,
 ) {
     val dimensions = LocalUiDimensions.current
@@ -43,7 +46,6 @@ internal fun AdaptiveComposer(
             }
         }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(dimensions.surfaceInset)) {
-        val actionWidth = dimensions.touchSize * 3
         val compactTextWidth =
             with(density) { (maxWidth - actionWidth - 22.dp).roundToPx().coerceAtLeast(1) }
         // Plain shortcode text is conservative while its inline drawable is still loading.

@@ -2,70 +2,56 @@
 
 package io.github.chriexpe.papo.compose
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -79,18 +65,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The composer's attach button: a press opens the photo picker; a long press shows Choose files and
- * Camera above it, as before. Picked files go to the composer's tray.
+ * The composer's Attach (papo-compose-design §6): a tap opens the photo picker, which needs no
+ * media permission; a hold grows File, Camera, Photos and videos and Embed above it (hold, slide,
+ * let go). A corner mark says a hold has more; TalkBack offers every source as an action. Picked
+ * files go to the composer's tray; Embed opens the custom card editor ([onEmbed]).
  */
 @Composable
-internal fun AttachmentActions(
+internal fun AttachButton(
     composer: ConversationComposer,
     enabled: Boolean,
+    onEmbed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
-    var expanded by remember(composer) { mutableStateOf(false) }
     var cameraPath by rememberSaveable { mutableStateOf("") }
     var cameraName by rememberSaveable { mutableStateOf("") }
     fun keep(uris: List<Uri>) {
@@ -129,128 +117,99 @@ internal fun AttachmentActions(
                 )
             else file.delete()
         }
-    val microphone =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-            if (allowed) composer.recorder.start()
-            else composer.note(ui(R.string.microphone_permission_description))
+    fun openGallery() {
+        runCatching {
+            gallery.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+            )
         }
-    BackHandler(expanded) { expanded = false }
-    Box(modifier.size(LocalUiDimensions.current.attachmentSize)) {
-        Column(
-            Modifier.align(Alignment.BottomStart)
-                .offset(y = (-72).dp)
-                .wrapContentSize(Alignment.BottomStart, unbounded = true)
-        ) {
-            AnimatedVisibility(
-                expanded && enabled,
-                enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.width(184.dp),
-                ) {
-                    AttachmentAction(ui(R.string.record_audio), Icons.Outlined.Mic) {
-                        expanded = false
-                        val granted =
-                            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                                PackageManager.PERMISSION_GRANTED
-                        if (granted) composer.recorder.start()
-                        else microphone.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                    AttachmentAction(ui(R.string.choose_files), Icons.Outlined.AttachFile) {
-                        expanded = false
-                        runCatching { files.launch(arrayOf("*/*")) }
-                            .onFailure {
-                                composer.note(
-                                    ui(R.string.no_file_picker_is_available_on_this_device)
-                                )
-                            }
-                    }
-                    AttachmentAction("Camera", Icons.Outlined.PhotoCamera) {
-                        expanded = false
-                        coroutines.launch {
-                            val file =
-                                withContext(Dispatchers.IO) {
-                                    File(context.cacheDir, "captures")
-                                        .apply { mkdirs() }
-                                        .let { File.createTempFile("photo-", ".jpg", it) }
-                                }
-                            cameraPath = file.absolutePath
-                            cameraName = captureName("Photo", "jpg")
-                            try {
-                                camera.launch(
-                                    FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.files",
-                                        file,
-                                    )
-                                )
-                            } catch (_: Exception) {
-                                file.delete()
-                                cameraPath = ""
-                                composer.note(
-                                    ui(R.string.no_camera_app_is_available_on_this_device)
-                                )
-                            }
-                        }
-                    }
+    }
+    fun openFiles() {
+        runCatching { files.launch(arrayOf("*/*")) }
+            .onFailure { composer.note(ui(R.string.no_file_picker_is_available_on_this_device)) }
+    }
+    fun openCamera() {
+        coroutines.launch {
+            val file =
+                withContext(Dispatchers.IO) {
+                    File(context.cacheDir, "captures")
+                        .apply { mkdirs() }
+                        .let { File.createTempFile("photo-", ".jpg", it) }
                 }
+            cameraPath = file.absolutePath
+            cameraName = captureName("Photo", "jpg")
+            try {
+                camera.launch(
+                    FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.files",
+                        file,
+                    )
+                )
+            } catch (_: Exception) {
+                file.delete()
+                cameraPath = ""
+                composer.note(ui(R.string.no_camera_app_is_available_on_this_device))
             }
         }
-        GlassPill(Modifier.fillMaxSize(), radius = 20) {
+    }
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    val icon: @Composable (ImageVector) -> Unit = { image ->
+        Icon(image, null, Modifier.size(20.dp), tint = colors.textSecondary)
+    }
+    val sources =
+        listOf(
+            HoldTarget("file", ui(R.string.attach_file), { icon(Icons.Outlined.Description) }) {
+                openFiles()
+            },
+            HoldTarget("camera", ui(R.string.attach_camera), { icon(Icons.Outlined.PhotoCamera) }) {
+                openCamera()
+            },
+            HoldTarget("gallery", ui(R.string.attach_gallery), { icon(Icons.Outlined.Image) }) {
+                openGallery()
+            },
+            HoldTarget("embed", ui(R.string.attach_embed), { icon(Icons.Outlined.ViewAgenda) }) {
+                onEmbed()
+            },
+        )
+    HoldStackButton(
+        sources,
+        onTap = ::openGallery,
+        tapLabel = ui(R.string.attach_label),
+        modifier = modifier.size(ATTACH_SIDE).testTag("composer-attach"),
+        enabled = enabled,
+    ) { open ->
+        GlassPill(Modifier.fillMaxSize(), shape = look.pillShape) {
             Box(
                 Modifier.fillMaxSize()
-                    .clip(RoundedCornerShape(20.dp))
-                    .combinedClickable(
-                        enabled = enabled,
-                        role = Role.Button,
-                        onClickLabel = ui(R.string.open_gallery),
-                        onLongClickLabel = ui(R.string.more_attachment_options),
-                        onClick = {
-                            expanded = false
-                            runCatching {
-                                gallery.launch(
-                                    PickVisualMediaRequest(
-                                        ActivityResultContracts.PickVisualMedia.ImageAndVideo
-                                    )
-                                )
-                            }
-                        },
-                        onLongClick = { expanded = !expanded },
-                    )
-                    .semantics {
-                        contentDescription = ui(R.string.open_gallery)
-                        stateDescription =
-                            if (expanded) ui(R.string.expanded) else ui(R.string.collapsed)
-                    },
+                    .background(if (open) colors.accentSoft else Color.Transparent),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.PhotoLibrary,
+                    Icons.Outlined.Image,
                     null,
-                    tint =
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f),
+                    Modifier.size(22.dp),
+                    tint = if (enabled) colors.textSecondary else colors.textMuted,
                 )
+                // The corner mark: the keyboard's sign that a hold has more (§6).
+                Canvas(Modifier.align(Alignment.BottomEnd).padding(9.dp).size(6.dp)) {
+                    val path =
+                        androidx.compose.ui.graphics.Path().apply {
+                            moveTo(size.width, 0f)
+                            lineTo(size.width, size.height)
+                            lineTo(0f, size.height)
+                            close()
+                        }
+                    drawPath(path, colors.textMuted)
+                }
             }
         }
     }
 }
 
-@Composable
-private fun AttachmentAction(label: String, icon: ImageVector, onClick: () -> Unit) {
-    GlassPill(Modifier.fillMaxWidth(), radius = 20) {
-        TextButton(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-        ) {
-            Icon(icon, null, Modifier.size(24.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(label, Modifier.weight(1f))
-        }
-    }
-}
+/** Attach's side: a 48 squircle beside the text pill (§6). */
+internal val ATTACH_SIDE = 48.dp
 
 /** The tray: one tile per file, in order; a tile opens its options, its ✕ removes it. */
 @Composable

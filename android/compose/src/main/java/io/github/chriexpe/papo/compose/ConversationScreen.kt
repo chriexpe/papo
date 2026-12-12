@@ -187,6 +187,8 @@ internal fun ConversationScreen(
     // The custom card whose long press opened the actions: Edit then edits that card.
     var selectedEmbed by remember(draftKey) { mutableStateOf<String?>(null) }
     var editing by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
+    // Editing happens in the composer, with its own draft (papo-compose-design §6).
+    val edit = remember(editing) { editing?.let { MessageEdit(scope, channelId, it) } }
     var editingEmbeds by remember(draftKey) { mutableStateOf<Pair<MessageItem, Int>?>(null) }
     var showingPins by remember(draftKey) { mutableStateOf(false) }
     var reactionPeople by
@@ -200,7 +202,6 @@ internal fun ConversationScreen(
             !windowFocused ||
             viewedMedia != null ||
             selected != null ||
-            editing != null ||
             editingEmbeds != null ||
             reactionPeople != null ||
             showingPins ||
@@ -444,8 +445,9 @@ internal fun ConversationScreen(
                 channelName = channelName,
                 contentPadding =
                     PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
-                // The pressed message stays lit above its sheet (§5).
-                highlighted = selected ?: highlighted,
+                // The pressed message stays lit above its sheet (§5); the message replied to or
+                // edited while its bar is open (`docs/design.md` §4, highlight.selected).
+                highlighted = selected ?: editing?.id ?: composer.reply ?: highlighted,
                 interactive = !overlayBlocking && viewedMedia == null,
                 activePlayer = activeMedia,
                 interactions = routed,
@@ -522,6 +524,8 @@ internal fun ConversationScreen(
                 opening = openingNewer,
                 seeking = seeking,
                 focusRequester = composerFocus,
+                edit = edit,
+                onEditDone = { editing = null },
                 onCancelOpening = { jumpToLatest() },
                 onOpenOriginal = ::openOriginal,
                 onSent = { jumpToLatest() },
@@ -582,7 +586,6 @@ internal fun ConversationScreen(
                 }
             }
     }
-    editing?.let { EditMessageSheet(scope, channelId, it) { editing = null } }
     editingEmbeds?.let { (message, index) ->
         EditMessageEmbeds(scope, channelId, message, index) { editingEmbeds = null }
     }

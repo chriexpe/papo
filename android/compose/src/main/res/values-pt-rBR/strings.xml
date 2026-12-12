@@ -83,7 +83,6 @@
     <string name="channels">"Canais"</string>
     <string name="chats">"Conversas"</string>
     <string name="choose_a_new_password_for_this_server">"Escolha uma nova senha para este servidor"</string>
-    <string name="choose_files">"Escolher arquivos"</string>
     <string name="choose_sound_vibration_and_lock_screen_visibility">"Escolher som, vibração e visibilidade na tela de bloqueio"</string>
     <string name="language_description">"Escolha o idioma do Papo. Mensagens e conteúdo do servidor mantêm o idioma original."</string>
     <string name="clear_cache">"Limpar cache"</string>
@@ -185,7 +184,6 @@
     <string name="discard">"Descartar"</string>
     <string name="discard_changes">"Descartar alterações?"</string>
     <string name="discard_profile_changes">"Descartar alterações do perfil?"</string>
-    <string name="discard_recording">"Descartar gravação"</string>
     <string name="could_not_restore_message">"Não foi possível restaurar a mensagem junto com o que você digitou"</string>
     <string name="restore_unsent_message">"Restaurar mensagem"</string>
     <string name="discard_unsent_message">"Descartar mensagem não enviada"</string>
@@ -207,7 +205,6 @@
     <string name="edit">"Editar"</string>
     <string name="edit_channel">"Editar canal"</string>
     <string name="edit_image">"Editar imagem"</string>
-    <string name="edit_message">"Editar mensagem"</string>
     <string name="edit_role">"Editar cargo"</string>
     <string name="emoji">"Emojis"</string>
     <string name="emoji_and_stickers">"Emojis e figurinhas"</string>
@@ -302,7 +299,6 @@
     <string name="microphone_permission_description">"É preciso permitir o microfone para gravar áudio. Você pode ativá-lo nos ajustes do Android."</string>
     <string name="missing_content_layer">"Camada de conteúdo ausente"</string>
     <string name="missing_media_viewer">"Visualizador de mídia ausente"</string>
-    <string name="more_attachment_options">"Mais opções de anexo"</string>
     <string name="more_gifs">"Mais GIFs"</string>
     <string name="move_1_s_down">"Mover %1$s para baixo"</string>
     <string name="move_1_s_up">"Mover %1$s para cima"</string>
@@ -367,7 +363,6 @@
     <string name="open_at_newest_message">"Abrir na mensagem mais nova"</string>
     <string name="open_external_link">"Abrir link externo?"</string>
     <string name="open_external_profile">"Abrir perfil externo"</string>
-    <string name="open_gallery">"Abrir galeria"</string>
     <string name="open_link">"Abrir link"</string>
     <string name="open_notification_message">"Abrir mensagem do aviso"</string>
     <string name="open_original">"Abrir original"</string>
@@ -424,7 +419,6 @@
     <string name="recent">"Recentes"</string>
     <string name="reconnect">"Reconectar"</string>
     <string name="reconnecting">"Reconectando…"</string>
-    <string name="record_audio">"Gravar áudio"</string>
     <string name="recovery_link">"Link de recuperação"</string>
     <string name="recovery_link_ready">"Link de recuperação pronto"</string>
     <string name="refresh_sessions">"Atualizar sessões"</string>
@@ -493,7 +487,6 @@
     <string name="send_attachments">"Enviar anexos"</string>
     <string name="send_message">"Enviar mensagem"</string>
     <string name="send_messages">"Enviar mensagens"</string>
-    <string name="send_recording">"Enviar gravação"</string>
     <string name="sending">"Enviando…"</string>
     <string name="sensitive_media">"Mídia sensível"</string>
     <string name="server_access">"Acesso ao servidor"</string>
@@ -838,8 +831,6 @@
     <string name="embed_url">"URL do link"</string>
     <string name="embed_use_attachment">"Usar imagem anexada"</string>
     <string name="embed_video">"URL do vídeo (HTTPS)"</string>
-    <string name="embed_manage">"Criar ou editar embeds"</string>
-    <string name="embed_message_options">"Opções da mensagem"</string>
     <string name="edit_embed">"Editar embed"</string>
     <string name="embed_provider_author">"%1$s · %2$s"</string>
     <string name="couldn_t_load_these_messages">"Não foi possível carregar estas mensagens"</string>
@@ -1063,4 +1054,15 @@
     <string name="tile_edit">"Editar"</string>
     <string name="tile_pin">"Fixar"</string>
     <string name="tile_unpin">"Desafixar"</string>
+    <string name="attach_file">"Arquivo"</string>
+    <string name="attach_camera">"Câmera"</string>
+    <string name="attach_gallery">"Fotos e vídeos"</string>
+    <string name="attach_embed">"Cartão"</string>
+    <string name="attach_label">"Fotos e vídeos. Segure para câmera e arquivos"</string>
+    <string name="record_start">"Gravar uma mensagem de voz"</string>
+    <string name="record_stop">"Parar a gravação"</string>
+    <string name="record_discard">"Descartar a gravação"</string>
+    <string name="composer_add">"Adicionar uma mensagem"</string>
+    <string name="editing_message">"Editando mensagem"</string>
+    <string name="cancel_edit">"Cancelar edição"</string>
 </resources>

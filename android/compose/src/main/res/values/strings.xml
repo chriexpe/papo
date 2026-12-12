@@ -83,7 +83,6 @@
     <string name="channels">"Channels"</string>
     <string name="chats">"Chats"</string>
     <string name="choose_a_new_password_for_this_server">"Choose a new password for this server"</string>
-    <string name="choose_files">"Choose files"</string>
     <string name="choose_sound_vibration_and_lock_screen_visibility">"Choose sound, vibration and lock-screen visibility"</string>
     <string name="language_description">"Choose the language used by Papo. Messages and server content keep their original language."</string>
     <string name="clear_cache">"Clear cache"</string>
@@ -185,7 +184,6 @@
     <string name="discard">"Discard"</string>
     <string name="discard_changes">"Discard changes?"</string>
     <string name="discard_profile_changes">"Discard profile changes?"</string>
-    <string name="discard_recording">"Discard recording"</string>
     <string name="could_not_restore_message">"Couldn’t restore the message together with what you’ve typed"</string>
     <string name="restore_unsent_message">"Restore message"</string>
     <string name="discard_unsent_message">"Discard unsent message"</string>
@@ -207,7 +205,6 @@
     <string name="edit">"Edit"</string>
     <string name="edit_channel">"Edit channel"</string>
     <string name="edit_image">"Edit image"</string>
-    <string name="edit_message">"Edit message"</string>
     <string name="edit_role">"Edit role"</string>
     <string name="emoji">"Emoji"</string>
     <string name="emoji_and_stickers">"Emoji and stickers"</string>
@@ -302,7 +299,6 @@
     <string name="microphone_permission_description">"Microphone permission is needed to record audio. You can enable it in Android settings."</string>
     <string name="missing_content_layer">"Missing content layer"</string>
     <string name="missing_media_viewer">"Missing media viewer"</string>
-    <string name="more_attachment_options">"More attachment options"</string>
     <string name="more_gifs">"More GIFs"</string>
     <string name="move_1_s_down">"Move %1$s down"</string>
     <string name="move_1_s_up">"Move %1$s up"</string>
@@ -367,7 +363,6 @@
     <string name="open_at_newest_message">"Open at newest message"</string>
     <string name="open_external_link">"Open external link?"</string>
     <string name="open_external_profile">"Open external profile"</string>
-    <string name="open_gallery">"Open gallery"</string>
     <string name="open_link">"Open link"</string>
     <string name="open_notification_message">"Open notification message"</string>
     <string name="open_original">"Open original"</string>
@@ -424,7 +419,6 @@
     <string name="recent">"Recent"</string>
     <string name="reconnect">"Reconnect"</string>
     <string name="reconnecting">"Reconnecting…"</string>
-    <string name="record_audio">"Record audio"</string>
     <string name="recovery_link">"Recovery link"</string>
     <string name="recovery_link_ready">"Recovery link ready"</string>
     <string name="refresh_sessions">"Refresh sessions"</string>
@@ -493,7 +487,6 @@
     <string name="send_attachments">"Send attachments"</string>
     <string name="send_message">"Send message"</string>
     <string name="send_messages">"Send messages"</string>
-    <string name="send_recording">"Send recording"</string>
     <string name="sending">"Sending…"</string>
     <string name="sensitive_media">"Sensitive media"</string>
     <string name="server_access">"Server access"</string>
@@ -838,8 +831,6 @@
     <string name="embed_url">"Link URL"</string>
     <string name="embed_use_attachment">"Use attached image"</string>
     <string name="embed_video">"Video URL (HTTPS)"</string>
-    <string name="embed_manage">"Create or edit embeds"</string>
-    <string name="embed_message_options">"Message options"</string>
     <string name="edit_embed">"Edit embed"</string>
     <string name="embed_provider_author">"%1$s · %2$s"</string>
     <string name="couldn_t_load_these_messages">"Couldn’t load these messages"</string>
@@ -1063,4 +1054,15 @@
     <string name="tile_edit">"Edit"</string>
     <string name="tile_pin">"Pin"</string>
     <string name="tile_unpin">"Unpin"</string>
+    <string name="attach_file">"File"</string>
+    <string name="attach_camera">"Camera"</string>
+    <string name="attach_gallery">"Photos and videos"</string>
+    <string name="attach_embed">"Embed"</string>
+    <string name="attach_label">"Photos and videos. Hold for camera and files"</string>
+    <string name="record_start">"Record a voice message"</string>
+    <string name="record_stop">"Stop recording"</string>
+    <string name="record_discard">"Discard the recording"</string>
+    <string name="composer_add">"Add a message"</string>
+    <string name="editing_message">"Editing message"</string>
+    <string name="cancel_edit">"Cancel editing"</string>
 </resources>

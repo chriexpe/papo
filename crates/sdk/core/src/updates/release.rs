@@ -34,6 +34,30 @@ pub struct AvailableUpdate {
     pub(super) checksum_url: Url,
 }
 
+#[cfg(any(test, feature = "test-support"))]
+impl AvailableUpdate {
+    /// A release of `version` with a made-up file on GitHub, for clients' tests.
+    /// # Panics
+    /// Never: the addresses are fixed and valid.
+    #[must_use]
+    pub fn for_test(version: &str) -> Self {
+        let file_name = format!("Papo-{version}-linux-x86_64.flatpak");
+        let base = "https://github.com/chriexpe/papo-frontend/releases/download";
+        let url = |name: &str| {
+            #[expect(clippy::expect_used, reason = "a fixed, valid address")]
+            Url::parse(&format!("{base}/v{version}/{name}")).expect("a valid address")
+        };
+        Self {
+            version: version.to_owned(),
+            notes: format!("Notes for {version}"),
+            file_url: url(&file_name),
+            checksum_url: url(&format!("{file_name}.sha256")),
+            file_name,
+            size_bytes: 70_000_000,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct WireRelease {
     tag_name: String,

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Papo
+GenericName=Chat
+Comment=Chat on your Papo servers
+Comment[pt_BR]=Converse nos seus servidores Papo
+Exec=papo-desktop
+Icon=io.github.chriexpe.Papo
+Terminal=false
+Categories=Network;InstantMessaging;
+Keywords=messaging;conversation;voice;video;
+Keywords[pt_BR]=chat;mensagem;conversa;voz;vídeo;
+StartupNotify=true
+StartupWMClass=io.github.chriexpe.Papo
+SingleMainWindow=true

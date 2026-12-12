@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.PeopleOutline
+import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,9 +36,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.papo.sdk.generated.FfiAccountId
 import com.papo.sdk.generated.FfiChannelKind
 import com.papo.sdk.generated.FfiChannelNotificationMode
 import com.papo.sdk.generated.FfiClient
+import com.papo.sdk.generated.FfiSavedAccount
 import com.papo.sdk.generated.FfiUpdateChannelUserSettingRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -43,6 +49,8 @@ import kotlinx.coroutines.launch
 private enum class OptionsStep {
     Main,
     Notifications,
+    Accounts,
+    SignOut,
     Remove,
 }
 
@@ -52,10 +60,14 @@ internal fun ServerOptionsSheet(
     shown: ShownServer,
     identity: ServerIdentity,
     scope: AccountScope?,
+    accounts: List<FfiSavedAccount>,
+    onSignOut: (FfiAccountId) -> Unit,
+    onAddAccount: () -> Unit,
     onServerSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var step by remember { mutableStateOf(OptionsStep.Main) }
+    var leaving by remember { mutableStateOf<FfiSavedAccount?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val coroutines = rememberCoroutineScope()
@@ -80,6 +92,8 @@ internal fun ServerOptionsSheet(
         when (step) {
             OptionsStep.Main -> null
             OptionsStep.Notifications -> ui(R.string.notifications)
+            OptionsStep.Accounts -> ui(R.string.server_accounts)
+            OptionsStep.SignOut -> ui(R.string.sign_out_of_server, identity.name)
             OptionsStep.Remove -> ui(R.string.remove_server_named, identity.name)
         }
     fun goTo(next: OptionsStep) {
@@ -91,8 +105,13 @@ internal fun ServerOptionsSheet(
     PapoSheet(
         onDismiss = { if (!busy) onDismiss() },
         title = title,
-        onBack = if (step == OptionsStep.Main) null else ({ if (!busy) goTo(OptionsStep.Main) }),
-        rows = step == OptionsStep.Main,
+        onBack =
+            when (step) {
+                OptionsStep.Main -> null
+                OptionsStep.SignOut -> ({ if (!busy) goTo(OptionsStep.Accounts) })
+                else -> ({ if (!busy) goTo(OptionsStep.Main) })
+            },
+        rows = step == OptionsStep.Main || step == OptionsStep.Accounts,
     ) {
         when (step) {
             OptionsStep.Main -> {
@@ -120,6 +139,18 @@ internal fun ServerOptionsSheet(
                             )
                         }
                     }
+                    if (accounts.isNotEmpty())
+                        row {
+                            SettingRow(
+                                ui(R.string.server_accounts),
+                                icon = Icons.Outlined.PeopleOutline,
+                                end =
+                                    RowEnd.Opens(
+                                        accounts.firstOrNull { it.active }?.let(::accountName)
+                                    ),
+                                onClick = { goTo(OptionsStep.Accounts) },
+                            )
+                        }
                     if (scope?.mayOpenServerSettings == true)
                         row {
                             SettingRow(
@@ -163,6 +194,34 @@ internal fun ServerOptionsSheet(
                 )
                 SheetError(error)
             }
+            OptionsStep.Accounts ->
+                AccountsStep(
+                    accounts,
+                    busy,
+                    onSwitch = { account ->
+                        run(R.string.account_switch_failed, onDismiss) {
+                            client.setActiveAccount(shown.server.id, account.id)
+                        }
+                    },
+                    onSignOut = { account ->
+                        leaving = account
+                        goTo(OptionsStep.SignOut)
+                    },
+                    onAdd = onAddAccount,
+                )
+            OptionsStep.SignOut ->
+                leaving?.let { account ->
+                    ConfirmStep(
+                        Confirmation(
+                            question = ui(R.string.sign_out_of_server, identity.name),
+                            message =
+                                ui(R.string.sign_out_ends_session, account.username, identity.name),
+                            action = ui(R.string.sign_out_confirm),
+                        ),
+                        onConfirm = { onSignOut(account.id) },
+                        onCancel = { goTo(OptionsStep.Accounts) },
+                    )
+                }
             OptionsStep.Remove ->
                 ConfirmStep(
                     Confirmation(
@@ -285,3 +344,57 @@ private suspend fun saveEveryChannel(scope: AccountScope, mode: FfiChannelNotifi
         )
     }
 }
+
+/**
+ * The server's accounts (§2.4; `docs/design.md` §8, Accounts): each signed in here, the active one
+ * ticked. A row switches to its account; its own button signs it out; Add account is last.
+ */
+@Composable
+private fun AccountsStep(
+    accounts: List<FfiSavedAccount>,
+    busy: Boolean,
+    onSwitch: (FfiSavedAccount) -> Unit,
+    onSignOut: (FfiSavedAccount) -> Unit,
+    onAdd: () -> Unit,
+) {
+    val colors = PapoTheme.colors
+    RowGroup {
+        accounts.forEach { account ->
+            row {
+                SettingRow(
+                    accountName(account),
+                    summary = "@${account.username}",
+                    onClick = { if (!busy && !account.active) onSwitch(account) },
+                    trailing = {
+                        if (account.active)
+                            Icon(
+                                Icons.Outlined.Check,
+                                ui(R.string.account_active),
+                                tint = colors.link,
+                            )
+                        IconButton(onClick = { onSignOut(account) }, enabled = !busy) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.Logout,
+                                ui(R.string.sign_out_named, account.username),
+                                tint = colors.textSecondary,
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
+    RowGroup {
+        row {
+            SettingRow(
+                ui(R.string.add_account),
+                icon = Icons.Outlined.PersonAddAlt,
+                onClick = onAdd,
+            )
+        }
+    }
+}
+
+/** An account's name as its rows show it: the display name, else the username. */
+private fun accountName(account: FfiSavedAccount): String =
+    account.displayName?.takeIf { it.isNotBlank() } ?: account.username

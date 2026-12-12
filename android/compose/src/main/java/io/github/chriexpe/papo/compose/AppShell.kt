@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAccountId
 import com.papo.sdk.generated.FfiClient
+import com.papo.sdk.generated.FfiSavedAccount
 import dev.chrisbanes.haze.hazeSource
 
 /** The bar's distance from the screen's edges (§10). */
@@ -47,6 +48,8 @@ private val EDGE = 12.dp
 internal class ShellState(
     val client: FfiClient,
     val servers: List<ShownServer>,
+    /** Every saved account, each on its server; one per server is active. */
+    val accounts: List<FfiSavedAccount>,
     val shown: ShownServer,
     val scope: AccountScope?,
     val scopes: Map<FfiAccountId, AccountScope>,
@@ -73,6 +76,7 @@ internal fun AppShell(
     onOpen: (FfiAccountId, String, String) -> Unit,
     onProfile: (FfiAccountId, String) -> Unit,
     onLogout: (FfiAccountId) -> Unit,
+    onAddAccount: (String) -> Unit,
     onFeedback: (String) -> Unit,
     conversation: @Composable () -> Unit,
 ) {
@@ -274,6 +278,15 @@ internal fun AppShell(
             optionsTarget,
             identities[optionsTarget.server.id] ?: identity,
             optionsTarget.account?.id?.let { state.scopes[it] },
+            accounts = state.accounts.filter { it.id.serverId == optionsTarget.server.id },
+            onSignOut = { account ->
+                optionsFor = null
+                onLogout(account)
+            },
+            onAddAccount = {
+                optionsFor = null
+                onAddAccount(optionsTarget.server.id)
+            },
             onServerSettings = {
                 optionsFor = null
                 if (optionsTarget.server.id != serverId) onSelectServer(optionsTarget.server.id)

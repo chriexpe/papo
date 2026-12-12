@@ -1053,4 +1053,13 @@
     <string name="activity_direct">"Diretas"</string>
     <string name="activity_in">"em #%1$s"</string>
     <string name="activity_dm">"mensagem direta"</string>
+    <string name="server_accounts">"Contas neste servidor"</string>
+    <string name="add_account">"Adicionar conta"</string>
+    <string name="account_row">"%1$s, @%2$s"</string>
+    <string name="sign_out_of_server">"Sair de %1$s?"</string>
+    <string name="sign_out_ends_session">"Encerra a sessão de @%1$s em %2$s"</string>
+    <string name="sign_out_confirm">"Sair"</string>
+    <string name="sign_out_named">"Sair de @%1$s"</string>
+    <string name="account_switch_failed">"Não deu para trocar de conta."</string>
+    <string name="account_active">"Conta ativa"</string>
 </resources>

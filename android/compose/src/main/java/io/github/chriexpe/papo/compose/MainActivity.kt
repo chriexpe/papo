@@ -183,6 +183,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
         }
     }
     var adding by rememberSaveable { mutableStateOf(false) }
+    // A server getting another account: its sign-in screen, over everything, until done.
+    var addingAccountTo by rememberSaveable { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableStateOf(AppTab.Chats) }
     val setup = entry.setup
     var authRenewal by remember { mutableIntStateOf(0) }
@@ -198,6 +200,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
     var conversationId by rememberSaveable { mutableStateOf("") }
     // A message to open the conversation at (a search hit); empty opens it as usual.
     var conversationFocus by rememberSaveable { mutableStateOf("") }
+    val addingAccount = servers.firstOrNull { it.server.id == addingAccountTo }?.server
     val showingConversation =
         conversationId.isNotEmpty() &&
             scope != null &&
@@ -310,6 +313,10 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                 onRecovery = { application.offerRecovery("") },
                 onSignedIn = { authRenewal++ },
             )
+        } else if (addingAccount != null) {
+            AddAccount(client, addingAccount, onDone = { addingAccountTo = null }) {
+                application.offerRecovery("")
+            }
         } else if (shown != null) {
             CompositionLocalProvider(
                 LocalAccountScope provides scope,
@@ -320,6 +327,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                     ShellState(
                         client,
                         servers,
+                        registry.list.accounts.items,
                         shown,
                         scope,
                         scopes,
@@ -341,6 +349,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                     },
                     onProfile = { account, user -> profileOf = account to user },
                     onLogout = ::signOut,
+                    onAddAccount = { addingAccountTo = it },
                     onFeedback = { feedback = it },
                 ) {
                     if (showingConversation && scope != null)
@@ -468,6 +477,38 @@ private fun SignIn(
                 onSignedIn()
             }
         },
+    )
+}
+
+/**
+ * Another account for [server] (papo-compose-design §2.4, Accounts on this server): the server's
+ * own sign-in, which makes the new account the active one. Back or a sign-in ends it.
+ */
+@Composable
+private fun AddAccount(
+    client: FfiClient,
+    server: com.papo.sdk.generated.FfiSavedServer,
+    onDone: () -> Unit,
+    onRecovery: () -> Unit,
+) {
+    val fresh = ShownServer(server, account = null)
+    val auth = rememberAuth(client, fresh)
+    if (auth == null) {
+        // The server's sign-in could not open: nothing to show, so the screen ends.
+        LaunchedEffect(Unit) { onDone() }
+        return
+    }
+    val state by auth.stateWithLifecycle()
+    BackHandler(onBack = onDone)
+    SignIn(
+        client,
+        fresh,
+        auth,
+        state,
+        onBack = onDone,
+        onSwitch = onDone,
+        onRecovery = onRecovery,
+        onSignedIn = onDone,
     )
 }
 

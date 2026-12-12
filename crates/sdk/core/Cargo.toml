@@ -30,6 +30,9 @@ chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 sha2 = "0.10.9"
+# App updates (`updates`): release versions compared by semantic-version precedence, so
+# pre-releases order correctly; the version Cargo.lock already holds.
+semver = "1.0.28"
 thiserror = "2"
 url = "2.5"
 # Separate cookie-free provider/media transport; reuse the locked reqwest version.

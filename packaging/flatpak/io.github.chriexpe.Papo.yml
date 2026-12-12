@@ -1,0 +1,179 @@
+# The desktop client as a Flatpak. Build it with `scripts/papo-desktop-flatpak.sh`, which
+# vendors the crates `Cargo.lock` names first: the build itself runs without the network.
+#
+# The runtime brings GStreamer, FFmpeg (with x264 and AAC through codecs-extra) and every
+# GStreamer element the app and calls make. WPE WebKit, which provider players load when the
+# app runs (`web_view/library.rs`), is in no runtime, so it is built here.
+id: io.github.chriexpe.Papo
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+# Start at login asks the Background portal to run exactly this (`autostart.rs`).
+command: papo-desktop
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Playback, voice messages and calls.
+  - --socket=pulseaudio
+  # The microphone and its device list are read through PipeWire (`pipewiresrc`); the
+  # PulseAudio socket alone doesn't reach it. Cameras and screens come through their portals.
+  - --filesystem=xdg-run/pipewire-0
+  # The tray icon registers under its connection's unique name, so reaching the watcher is
+  # enough.
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # Reconnecting after the machine wakes (logind's PrepareForSleep).
+  - --system-talk-name=org.freedesktop.login1
+  # Where Save puts media unless the user picks another folder through the portal.
+  - --filesystem=xdg-download
+
+modules:
+  # WebKit runs Ruby generators while it builds, and they read YAML; the SDK has neither Ruby
+  # nor libyaml. Both are for the build only. libyaml is static, so Ruby's psych carries it.
+  - name: libyaml
+    buildsystem: autotools
+    build-options:
+      prefix: /app/ruby
+    config-opts:
+      - --disable-shared
+      - --with-pic
+    cleanup:
+      - '*'
+    sources:
+      - type: archive
+        url: https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz
+        sha256: c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4
+
+  - name: ruby
+    buildsystem: autotools
+    build-options:
+      prefix: /app/ruby
+    config-opts:
+      - --disable-install-doc
+      - --disable-install-rdoc
+      - --disable-install-capi
+      - --with-libyaml-dir=/app/ruby
+    # Ruby leaves out an extension it can't build without failing; WebKit needs this one.
+    post-install:
+      - /app/ruby/bin/ruby -e 'require "psych"'
+    cleanup:
+      - '*'
+    sources:
+      - type: archive
+        url: https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.9.tar.xz
+        sha256: 4231c54072601a171faed1699f105985e9971c94cd382b78feb4eb44eec2dd1a
+
+  # Web fonts in WOFF2, which provider pages use; not in the runtime.
+  - name: woff2
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_SHARED_LIBS=ON
+      # woff2 1.0.2 asks for a CMake older than 3.5, which CMake 4 refuses.
+      - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    cleanup:
+      - /bin
+      - /include
+      - /lib/pkgconfig
+    sources:
+      - type: archive
+        url: https://github.com/google/woff2/archive/refs/tags/v1.0.2.tar.gz
+        sha256: add272bb09e6384a4833ffca4896350fdb16e0ca22df68c0384773c67a175594
+      # 1.0.2's public header uses uint8_t without including <cstdint>, which GCC's
+      # headers no longer bring in on their own.
+      - type: shell
+        commands:
+          - "sed -i '/#include <string>/a #include <cstdint>' include/woff2/output.h"
+
+  # Only what the players use: the WPE 2.0 API on WPEPlatform's headless display. Inside
+  # Flatpak, WebKit puts its web processes in a sandbox of their own through
+  # `flatpak-spawn --sandbox`, so its bubblewrap launcher isn't built.
+  - name: wpewebkit
+    buildsystem: cmake-ninja
+    build-options:
+      append-path: /app/ruby/bin
+      # With the SDK's -g, libWPEWebKit's debug info passes the 4 GiB the linker can address
+      # ("relocation truncated to fit"). -g0 comes after the SDK's flags, so it wins, and the
+      # SDK's optimisation and hardening flags stay.
+      cflags: -g0
+      cxxflags: -g0
+      no-debuginfo: true
+    config-opts:
+      - -DPORT=WPE
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DENABLE_WPE_PLATFORM=ON
+      - -DENABLE_WPE_PLATFORM_HEADLESS=ON
+      - -DENABLE_WPE_PLATFORM_DRM=OFF
+      - -DENABLE_WPE_PLATFORM_WAYLAND=OFF
+      - -DENABLE_WPE_LEGACY_API=OFF
+      - -DENABLE_BUBBLEWRAP_SANDBOX=OFF
+      - -DENABLE_DOCUMENTATION=OFF
+      - -DENABLE_INTROSPECTION=OFF
+      - -DENABLE_WEBDRIVER=OFF
+      - -DENABLE_GAMEPAD=OFF
+      - -DENABLE_SPELLCHECK=OFF
+      - -DENABLE_SPEECH_SYNTHESIS=OFF
+      - -DENABLE_MINIBROWSER=OFF
+      - -DENABLE_API_TESTS=OFF
+      - -DUSE_FLITE=OFF
+      - -DUSE_LIBBACKTRACE=OFF
+      - -DUSE_LIBHYPHEN=OFF
+      # The SDK has neither; WebKit carries its own copies.
+      - -DUSE_SYSTEM_SYSPROF_CAPTURE=OFF
+      - -DUSE_SYSTEM_UNIFDEF=OFF
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - /share/wpe-webkit-2.0
+    sources:
+      - type: archive
+        url: https://wpewebkit.org/releases/wpewebkit-2.54.4.tar.xz
+        sha256: 1c26f099933666c14a87424907a67b0cb08263e8ea7c7065af644817c05051f7
+
+  # The workspace needs Rust 1.99 and Flathub's rust-stable extension for 26.08 has 1.98, so
+  # the official toolchain is unpacked for the build and removed from the app afterwards. It
+  # comes right before the one module that uses it, so a toolchain bump never rebuilds WebKit.
+  - name: rust
+    buildsystem: simple
+    only-arches:
+      - x86_64
+    build-options:
+      # flatpak-builder's debug-info pass breaks the prebuilt libLLVM ("no loadable segments").
+      no-debuginfo: true
+    build-commands:
+      - ./install.sh --prefix=/app/rust --components=rustc,cargo,rust-std-x86_64-unknown-linux-gnu
+        --disable-ldconfig
+    cleanup:
+      - '*'
+    sources:
+      - type: archive
+        url: https://static.rust-lang.org/dist/rust-1.99.1-x86_64-unknown-linux-gnu.tar.xz
+        sha256: 231fcae47ee950621374725b5fc3b5441d2fbda2955ac45dd7dc816d8876cfe7
+
+  - name: papo-desktop
+    buildsystem: simple
+    build-options:
+      append-path: /app/rust/bin
+      # The release profile strips the binary already.
+      no-debuginfo: true
+      env:
+        CARGO_HOME: /run/build/papo-desktop/cargo
+    build-commands:
+      - install -Dm644 packaging/flatpak/vendor/cargo-config.toml .cargo/config.toml
+      - cargo build --release --locked --offline -p papo-desktop
+      - install -Dm755 target/release/papo-desktop /app/bin/papo-desktop
+      - install -Dm644 packaging/io.github.chriexpe.Papo.desktop
+        /app/share/applications/io.github.chriexpe.Papo.desktop
+      - install -Dm644 packaging/io.github.chriexpe.Papo.metainfo.xml
+        /app/share/metainfo/io.github.chriexpe.Papo.metainfo.xml
+      - install -Dm644 assets/icon.png /app/share/icons/hicolor/256x256/apps/io.github.chriexpe.Papo.png
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - target
+          - android

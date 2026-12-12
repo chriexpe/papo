@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -92,6 +93,9 @@ internal fun RowGroup(
     }
 }
 
+/** Android's text scale from which a row's value moves under its title. */
+private const val LARGE_TEXT_SCALE = 1.5f
+
 /** What a row ends in (`docs/design.md` §8, Rows). */
 internal sealed interface RowEnd {
     /** Opens a sub-page or a sheet: an optional value, then ›. */
@@ -127,6 +131,14 @@ internal fun SettingRow(
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     val shape = LocalRowShape.current
+    // With large text a value beside the title would break both mid-word: it goes under it.
+    val valueUnder = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val value =
+        when (end) {
+            is RowEnd.Choice -> end.value
+            is RowEnd.Opens -> end.value
+            else -> null
+        }
     val interaction =
         when {
             end is RowEnd.Switch ->
@@ -167,11 +179,23 @@ internal fun SettingRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+            if (valueUnder && value != null)
+                Text(value, style = look.type.small, color = colors.textSecondary)
         }
         trailing?.invoke(this)
         when (end) {
             is RowEnd.Opens -> {
-                end.value?.let { Text(it, style = look.type.small, color = colors.textSecondary) }
+                end.value
+                    ?.takeUnless { valueUnder }
+                    ?.let {
+                        Text(
+                            it,
+                            Modifier.weight(1f, fill = false),
+                            style = look.type.small,
+                            color = colors.textSecondary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        )
+                    }
                 Icon(
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     null,
@@ -179,7 +203,15 @@ internal fun SettingRow(
                 )
             }
             is RowEnd.Choice -> {
-                Text(end.value, style = look.type.small, color = colors.textSecondary)
+                // The value shares the row with the title instead of squeezing it.
+                if (!valueUnder)
+                    Text(
+                        end.value,
+                        Modifier.weight(1f, fill = false),
+                        style = look.type.small,
+                        color = colors.textSecondary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    )
                 Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = colors.textMuted)
             }
             is RowEnd.Switch -> PapoSwitch(end.on)

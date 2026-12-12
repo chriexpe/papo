@@ -32,7 +32,6 @@ import com.papo.sdk.generated.FfiClient
 import com.papo.sdk.generated.FfiOperationValue
 import com.papo.sdk.holdInteractiveWhileActive
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -183,8 +182,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
         }
     }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableStateOf("Chats") }
-    var settingsOrigin by rememberSaveable { mutableStateOf("Chats") }
+    var tab by rememberSaveable { mutableStateOf(AppTab.Chats) }
     val setup = entry.setup
     var authRenewal by remember { mutableIntStateOf(0) }
     val auth = shown?.let { rememberAuth(client, it, authRenewal) }
@@ -210,7 +208,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
      * remains.
      */
     fun signOut(account: FfiAccountId) {
-        tab = "Servers"
+        tab = AppTab.Servers
         conversationId = ""
         coroutines.launch {
             runCatching { client.accountAuth(account).logout() }
@@ -224,7 +222,9 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
         conversationServer = account.serverId
         conversationUser = account.userId
         conversationId = channelId
-        tab = if (tab == "Direct" || tab == "GlobalDirect") "Direct" else "Chats"
+        // Leaving the conversation returns to the tab it was opened from; the server list has
+        // none of its own, so it lands on Chats.
+        if (tab == AppTab.Servers) tab = AppTab.Chats
     }
     val leaveConversation: () -> Unit = { conversationId = "" }
     // Each signed-in account's server name, for rows that mix accounts: the server's own name
@@ -237,11 +237,10 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                     (scopes[account]?.metadata?.server?.name ?: addressLabel(shown.server.address))
             }
             .toMap()
-    // The notification inbox of every account; the Servers tab shows its unread count.
+    // The notification inbox of every account; Activity's badge shows its unread count, so it
+    // loads with the accounts, and again whenever Activity opens.
     val inboxes = remember(client) { AccountInboxes(client) }
-    LaunchedEffect(inboxes, tab == "Servers", scopes.keys) {
-        if (tab == "Servers") inboxes.reload()
-    }
+    LaunchedEffect(inboxes, scopes.keys) { inboxes.reload() }
     // A tapped notification opens its message once the saved accounts are known; an account no
     // longer signed in here opens nothing.
     val notified by application.notified.collectAsStateWithLifecycle()
@@ -261,14 +260,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
 
     // Child dialogs, sheets and the IME consume Back first. Keep the activity alive until
     // navigation reaches the conversation list.
-    BackHandler(showingConversation || tab != "Chats" || adding) {
-        when {
-            adding -> adding = false
-            showingConversation -> leaveConversation()
-            tab == "GlobalDirect" || tab == "GlobalNotifications" -> tab = "Servers"
-            tab == "Settings" -> tab = settingsOrigin
-            else -> tab = "Chats"
-        }
+    BackHandler(showingConversation || adding) {
+        if (adding) adding = false else leaveConversation()
     }
     Box(Modifier.fillMaxSize()) {
         if (!registry.loaded) {
@@ -284,7 +277,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                 error = entry.error,
                 onBack = {
                     entry.abandonSetup()
-                    tab = "Servers"
+                    tab = AppTab.Servers
                 },
                 onSwitch = { adding = true },
                 onRecovery = { application.offerRecovery("") },
@@ -301,131 +294,50 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
             ) {
                 addServer(it)
             }
-        } else if (
-            shown != null &&
-                auth != null &&
-                !signedIn &&
-                tab !in listOf("Servers", "GlobalDirect", "GlobalNotifications")
-        ) {
+        } else if (shown != null && auth != null && !signedIn && tab == AppTab.Chats) {
             SignIn(
                 client,
                 shown,
                 auth,
                 authState,
-                onBack = { tab = "Servers" },
+                onBack = { tab = AppTab.Servers },
                 onSwitch = { adding = true },
                 onRecovery = { application.offerRecovery("") },
                 onSignedIn = { authRenewal++ },
             )
-        } else {
-            Box(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(
-                    LocalAccountScope provides scope,
-                    LocalOpenProfile provides { id -> scope?.let { profileOf = it.account to id } },
-                    LocalOpenExternalProfile provides { externalAuthor = it },
+        } else if (shown != null) {
+            CompositionLocalProvider(
+                LocalAccountScope provides scope,
+                LocalOpenProfile provides { id -> scope?.let { profileOf = it.account to id } },
+                LocalOpenExternalProfile provides { externalAuthor = it },
+            ) {
+                AppShell(
+                    ShellState(
+                        client,
+                        servers,
+                        shown,
+                        scope,
+                        scopes,
+                        serverNames,
+                        inboxes,
+                        conversationStates,
+                    ),
+                    tab,
+                    onTab = { tab = it },
+                    showingConversation = showingConversation,
+                    revealingTabs = revealingChannels,
+                    onSelectServer = {
+                        conversationId = ""
+                        entry.select(it)
+                    },
+                    onAddServer = { adding = true },
+                    onOpen = { account, channel, message ->
+                        enterConversation(account, channel, message)
+                    },
+                    onProfile = { account, user -> profileOf = account to user },
+                    onLogout = ::signOut,
+                    onFeedback = { feedback = it },
                 ) {
-                    if (!showingConversation || revealingChannels)
-                        when (tab) {
-                            "Chats",
-                            "Direct" ->
-                                if (scope != null && shown != null)
-                                    conversationStates.SaveableStateProvider(
-                                        "${scope.account.serverId}/${scope.account.userId}/$tab"
-                                    ) {
-                                        ConversationList(
-                                            scope,
-                                            shown,
-                                            rememberServerIdentity(client, shown),
-                                            appError = feedback,
-                                            direct = tab == "Direct",
-                                            onSettings = {
-                                                settingsOrigin = tab
-                                                tab = "Settings"
-                                            },
-                                            onOpen = { enterConversation(scope.account, it) },
-                                            onOpenMessage = { channel, message ->
-                                                enterConversation(scope.account, channel, message)
-                                            },
-                                            onProfile = { profileOf = scope.account to it },
-                                        )
-                                    }
-                                else if (shown?.account != null)
-                                    // The SDK opens an account once the server confirms it; until
-                                    // then there is nothing of it to show.
-                                    AccountConnecting { client.reconnectAccount(shown.account.id) }
-                            "Servers" ->
-                                ServerList(
-                                    client,
-                                    servers,
-                                    shown?.server?.id,
-                                    directCount =
-                                        scopes.values.sumOf { account ->
-                                            account.directs.rows.items.count {
-                                                ConversationBadge.of(account.badges(it.channelId))
-                                                    .unread
-                                            }
-                                        },
-                                    notificationCount = inboxes.unread,
-                                    onAdd = { adding = true },
-                                    onSelect = {
-                                        conversationId = ""
-                                        entry.select(it)
-                                        tab = "Chats"
-                                    },
-                                    onDirect = { tab = "GlobalDirect" },
-                                    onNotifications = { tab = "GlobalNotifications" },
-                                )
-                            "GlobalNotifications" ->
-                                GlobalNotifications(
-                                    inboxes,
-                                    scopes,
-                                    serverNames,
-                                    onBack = { tab = "Servers" },
-                                    onOpen = ::enterConversation,
-                                )
-                            "GlobalDirect" ->
-                                conversationStates.SaveableStateProvider("global/direct") {
-                                    GlobalDirectMessages(
-                                        scopes,
-                                        serverNames,
-                                        onBack = { tab = "Servers" },
-                                        onProfile = { account, user ->
-                                            profileOf = account to user
-                                        },
-                                        onOpen = ::enterConversation,
-                                    )
-                                }
-                            "Settings" ->
-                                if (scope != null)
-                                    ClientSettings(
-                                        scope,
-                                        scope.metadata?.server?.name
-                                            ?: shown
-                                                ?.server
-                                                ?.address
-                                                ?.let(::addressLabel)
-                                                .orEmpty(),
-                                        measure = { client.diskUsage() },
-                                        clearMedia = {
-                                            // Every signed-in account's, as desktop clears them; a
-                                            // partial clear is a failure the settings row reports.
-                                            check(client.clearSignedInMediaCache())
-                                        },
-                                        onBack = { tab = settingsOrigin },
-                                        onLogout = { signOut(scope.account) },
-                                    )
-                                else LaunchedEffect(Unit) { tab = settingsOrigin }
-                            else -> Box(Modifier.fillMaxSize().hazeSource(LocalHaze.current))
-                        }
-                    if (tab != "Settings" && !showingConversation)
-                        FloatingNavigation(
-                            if (tab == "GlobalDirect" || tab == "GlobalNotifications") "Servers"
-                            else tab,
-                            onSelect = { tab = it },
-                            Modifier.align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .padding(16.dp),
-                        )
                     if (showingConversation && scope != null)
                         ConversationRoute(
                             scope,
@@ -472,15 +384,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
             )
     }
     if (adding)
-        ModalBottomSheet(onDismissRequest = { adding = false }) {
-            AddServerForm(
-                entry.opening,
-                entry.error,
-                modifier = Modifier.padding(horizontal = 24.dp).navigationBarsPadding(),
-            ) {
-                addServer(it) { adding = false }
-            }
-            Spacer(Modifier.height(24.dp))
+        PapoSheet(onDismiss = { adding = false }) {
+            AddServerForm(entry.opening, entry.error) { addServer(it) { adding = false } }
         }
 }
 
@@ -582,7 +487,7 @@ private fun ConversationRoute(
 
 /** An account whose server has not confirmed it yet: say so, and offer to try again now. */
 @Composable
-private fun AccountConnecting(onRetry: () -> Unit) {
+internal fun AccountConnecting(onRetry: () -> Unit) {
     Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)

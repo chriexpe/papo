@@ -50,3 +50,21 @@ internal sealed interface ConversationBadge {
         }
     }
 }
+
+/**
+ * A server's badge from its channels' (§2.3): the sum of their mentions, "n+" when any count is a
+ * lower bound; else unread when any channel is; else nothing.
+ */
+internal fun AccountScope.serverBadge(): ConversationBadge {
+    val badges = channels.rows.items.map { ConversationBadge.of(it.badges) }
+    val mentions = badges.filterIsInstance<ConversationBadge.Mentions>()
+    return when {
+        mentions.isNotEmpty() ->
+            ConversationBadge.Mentions(
+                mentions.sumOf { it.count },
+                atLeast = mentions.any { it.atLeast },
+            )
+        badges.any { it.unread } -> ConversationBadge.Unread
+        else -> ConversationBadge.Nothing
+    }
+}

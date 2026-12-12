@@ -6,7 +6,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -16,9 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -89,13 +86,27 @@ internal fun EmptyState(title: String, detail: String) {
     }
 }
 
+/**
+ * An avatar's shape: a rounded square (papo-compose-design §3), `radius.avatar` (11 at a 34 avatar)
+ * scaled with the avatar's side and the Roundness setting, so it is the same share of any size.
+ */
+@Composable
+internal fun avatarShape(): androidx.compose.ui.graphics.Shape =
+    RoundedCornerShape(
+        percent = (AVATAR_RADIUS_SHARE * PapoTheme.look.scale.roundness).toInt().coerceIn(0, 50)
+    )
+
+/** `radius.avatar` over the avatar's side, in percent: 11 / 34. */
+private const val AVATAR_RADIUS_SHARE = 100f * 11f / 34f
+
+/** A person's or server's initials on a tile; the tile's colour comes from the name. */
 @Composable
 internal fun Avatar(
     name: String,
     modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = CircleShape,
+    shape: androidx.compose.ui.graphics.Shape = avatarShape(),
 ) {
-    val colors = listOf(Color(0xFF305C88), Color(0xFF76503C), Color(0xFF5B537E), Color(0xFF386858))
+    val colors = PapoTheme.colors
     val initials =
         name
             .split(' ')
@@ -104,16 +115,40 @@ internal fun Avatar(
             .map { it.first() }
             .joinToString("")
             .uppercase()
+    val fill = remember(name, colors) { initialsFill(name, colors) }
     Box(
-        modifier
-            .size(40.dp)
-            .clip(shape)
-            .background(colors[(name.hashCode() and Int.MAX_VALUE) % colors.size]),
+        modifier.size(40.dp).clip(shape).background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        Text(initials, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            initials,
+            color = androidx.compose.ui.graphics.Color.White,
+            style = PapoTheme.look.type.bodyStrong,
+        )
     }
 }
+
+/**
+ * The tile behind initials: a hue picked from the name, held where white initials keep 4.5:1 (the
+ * role-name rule run toward white), so no colour is written by hand.
+ */
+private fun initialsFill(name: String, colors: io.github.chriexpe.papo.compose.design.PapoColors) =
+    io.github.chriexpe.papo.compose.design
+        .reachFloor(
+            start = 0.55f,
+            chroma = 0.09f,
+            hueDegrees = INITIAL_HUES[(name.hashCode() and Int.MAX_VALUE) % INITIAL_HUES.size],
+            step = -0.002f,
+        ) {
+            io.github.chriexpe.papo.compose.design.contrast(
+                io.github.chriexpe.papo.compose.design.LinearColour.WHITE,
+                it,
+            ) >= 4.5f
+        }
+        .toCompose()
+
+/** The hues initials tiles take, spread around the wheel. */
+private val INITIAL_HUES = floatArrayOf(250f, 45f, 290f, 160f, 20f, 200f)
 
 @Composable
 internal fun ConnectionBanner(connection: String, onRetry: () -> Unit) {

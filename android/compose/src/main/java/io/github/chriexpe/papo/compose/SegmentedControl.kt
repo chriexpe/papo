@@ -7,6 +7,7 @@ package io.github.chriexpe.papo.compose
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -44,24 +46,33 @@ internal enum class SegmentedSize(val height: Dp) {
 private val INSET = 3.dp
 
 /**
- * A segmented control over [options], [selected] chosen. Each segment says [label]; [onSelect] is
- * called with the tapped value (also the chosen one, which does nothing).
+ * A segmented control over [options], [selected] chosen; null chooses none (values that differ,
+ * such as channels with different modes), and the thumb hides. Each segment says [label];
+ * [onSelect] is called with the tapped value.
  */
 @Composable
 internal fun <T> SegmentedControl(
     options: List<T>,
-    selected: T,
+    selected: T?,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     size: SegmentedSize = SegmentedSize.Standalone,
     enabled: Boolean = true,
+    leading: (@Composable (T) -> Unit)? = null,
 ) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     val motion = PapoTheme.motion
-    val index = options.indexOf(selected).coerceAtLeast(0)
-    val thumb by animateFloatAsState(index.toFloat(), motion.slide(), label = "segment thumb")
+    val index = options.indexOf(selected)
+    val thumb by
+        animateFloatAsState(
+            index.coerceAtLeast(0).toFloat(),
+            motion.slide(),
+            label = "segment thumb",
+        )
+    val thumbShown by
+        animateFloatAsState(if (index >= 0) 1f else 0f, motion.fade(), label = "segment thumb fade")
     Row(
         modifier
             .fillMaxWidth()
@@ -79,6 +90,7 @@ internal fun <T> SegmentedControl(
                     topLeft = Offset(inset + width * thumb, inset),
                     size = Size(width, height),
                     cornerRadius = CornerRadius(height / 2),
+                    alpha = thumbShown,
                 )
             }
             .padding(INSET)
@@ -106,14 +118,29 @@ internal fun <T> SegmentedControl(
                     .padding(horizontal = look.spaceSm, vertical = look.spaceXs),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    label(option),
-                    style = look.type.bodyMedium,
-                    fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
-                    color = text,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+                ) {
+                    leading?.invoke(option)
+                    // At large text a label wraps to two lines and, rather than break a word,
+                    // shrinks no further than three quarters of its size.
+                    BasicText(
+                        label(option),
+                        style =
+                            look.type.bodyMedium.copy(
+                                color = text,
+                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                            ),
+                        maxLines = 2,
+                        autoSize =
+                            TextAutoSize.StepBased(
+                                minFontSize = look.type.bodyMedium.fontSize * 0.75f,
+                                maxFontSize = look.type.bodyMedium.fontSize,
+                            ),
+                    )
+                }
             }
         }
     }

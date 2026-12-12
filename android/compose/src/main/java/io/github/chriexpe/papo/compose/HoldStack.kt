@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +107,9 @@ internal fun HoldStackButton(
     var button by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val bounds = remember { mutableStateMapOf<String, Rect>() }
     val haptics = LocalHapticFeedback.current
+    // The gesture outlives recompositions; it reads the latest targets and tap action.
+    val currentTargets by rememberUpdatedState(targets)
+    val currentTap by rememberUpdatedState(onTap)
     BackHandler(open) { open = false }
     fun pick(target: HoldTarget) {
         open = false
@@ -128,7 +132,7 @@ internal fun HoldStackButton(
                     }
                 }
             }
-            .pointerInput(targets, enabled) {
+            .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -140,7 +144,7 @@ internal fun HoldStackButton(
                     }
                     when (press) {
                         Press.Tapped -> {
-                            if (open) open = false else onTap()
+                            if (open) open = false else currentTap()
                             return@awaitEachGesture
                         }
                         Press.Cancelled -> return@awaitEachGesture
@@ -160,7 +164,7 @@ internal fun HoldStackButton(
                         }
                         if (!change.pressed) break
                     }
-                    val chosen = targets.firstOrNull { it.key == hovered }
+                    val chosen = currentTargets.firstOrNull { it.key == hovered }
                     val onButton =
                         button?.let {
                             Rect(Offset.Zero, it.size.toSize()).contains(position)

@@ -37,8 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.papo.sdk.generated.FfiAvatarOwner
-import java.text.SimpleDateFormat
-import java.util.Date
 
 @Composable
 internal fun MessageRow(
@@ -88,7 +86,7 @@ internal fun MessageRow(
         )
     val time =
         remember(message.atMillis, AppLanguage.locale) {
-            SimpleDateFormat("HH:mm", AppLanguage.locale).format(Date(message.atMillis))
+            timeLabel(message.atMillis)
         }
     val highlightColor =
         when (message.highlightKind) {

@@ -3,7 +3,6 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -31,7 +30,7 @@ internal fun UserAvatar(
     id: String,
     name: String,
     modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = CircleShape,
+    shape: androidx.compose.ui.graphics.Shape = avatarShape(),
 ) {
     // The shown account's picture of this person; null keeps the letter tile.
     val image = LocalAccountScope.current?.avatar(id)

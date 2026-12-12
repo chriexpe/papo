@@ -35,7 +35,7 @@ private val MUTE_LENGTHS_MS: List<Pair<Int, Long?>> =
     )
 
 /** The backend's spelling of a mode, for `updateChannelSettings` (desktop's `NotifyMode`). */
-private fun FfiChannelNotificationMode.backend(): String =
+internal fun FfiChannelNotificationMode.backend(): String =
     when (this) {
         FfiChannelNotificationMode.ALL -> "all"
         FfiChannelNotificationMode.MENTIONS -> "only_mentions"

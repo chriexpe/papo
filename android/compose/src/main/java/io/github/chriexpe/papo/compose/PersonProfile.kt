@@ -330,20 +330,23 @@ internal fun UserProfileSheet(
 }
 
 @Composable
-private fun PresenceDot(presence: FfiPresenceMark?, modifier: Modifier) {
+internal fun PresenceDot(presence: FfiPresenceMark?, modifier: Modifier, small: Boolean = false) {
+    val colors = PapoTheme.colors
     val (color, label) =
         when (presence) {
-            FfiPresenceMark.AVAILABLE -> Color(0xFF50B77B) to "Online"
-            FfiPresenceMark.AWAY -> Color(0xFFF0B63F) to "Away"
-            FfiPresenceMark.BUSY -> Color(0xFFDC6666) to "Busy"
-            else -> MaterialTheme.colorScheme.outline to "Offline"
+            FfiPresenceMark.AVAILABLE -> colors.presenceOnline to "Online"
+            FfiPresenceMark.AWAY -> colors.presenceAway to "Away"
+            FfiPresenceMark.BUSY -> colors.presenceBusy to "Busy"
+            else -> colors.presenceOffline to "Offline"
         }
+    // A small dot sits on a 36 avatar in a pill; the large one on a profile card.
+    val (side, ring, inset) = if (small) Triple(12.dp, 2.dp, 0.dp) else Triple(18.dp, 3.dp, 4.dp)
     Box(
         modifier
-            .padding(4.dp)
-            .size(18.dp)
+            .padding(inset)
+            .size(side)
             .background(color, CircleShape)
-            .border(3.dp, MaterialTheme.colorScheme.surfaceContainerLow, CircleShape)
+            .border(ring, if (small) colors.surfacePill else colors.surfaceTile, CircleShape)
             .semantics { contentDescription = uiLabel(label) }
     )
 }

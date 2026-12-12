@@ -37,8 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -56,11 +54,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ConversationList(
     scope: AccountScope,
-    shown: ShownServer,
-    identity: ServerIdentity,
-    appError: String,
-    direct: Boolean,
-    onSettings: () -> Unit,
+    header: @Composable () -> Unit,
     onOpen: (String) -> Unit,
     onOpenMessage: (channelId: String, messageId: String) -> Unit,
     onProfile: (String) -> Unit,
@@ -93,35 +87,7 @@ internal fun ConversationList(
     var channelActions by remember(scope) { mutableStateOf<String?>(null) }
     val coroutines = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-        Row(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = dimensions.screenPadding)
-                .padding(top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(dimensions.contentGap),
-        ) {
-            ServerHeader(scope, identity, shown.server.address, appError, Modifier.weight(1f))
-            GlassPill(Modifier.size(dimensions.headerHeight), radius = 20) {
-                Box(
-                    Modifier.fillMaxSize()
-                        .clickable(
-                            onClickLabel = ui(R.string.client_settings),
-                            onClick = onSettings,
-                        )
-                        .testTag("account-settings")
-                        .semantics { contentDescription = ui(R.string.client_settings) }
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    UserAvatar(
-                        scope.account.userId,
-                        shown.account?.let { displayName(it.displayName, it.username) }.orEmpty(),
-                        Modifier.fillMaxSize(),
-                        shape = RoundedCornerShape(16.dp),
-                    )
-                }
-            }
-        }
+        header()
         if (connection != null && connection !is FfiConnectionState.Online)
             ConnectionBanner(
                 if (connection is FfiConnectionState.Offline) "offline" else "connecting"
@@ -297,40 +263,25 @@ internal fun ConversationList(
                                 }
                             }
                     } else {
-                        if (direct) item { SearchHeading(ui(R.string.direct_messages)) }
-                        val conversations: List<Any> =
-                            if (direct) scope.directs.rows.items else layout
-                        if (conversations.isEmpty())
+                        if (layout.isEmpty())
                             item {
                                 EmptyState(
                                     ui(R.string.a_little_quiet_here),
-                                    if (direct)
-                                        ui(R.string.search_for_someone_to_start_a_direct_message)
-                                    else ui(R.string.your_text_channels_will_appear_here),
+                                    ui(R.string.your_text_channels_will_appear_here),
                                 )
                             }
-                        if (direct)
-                            items(scope.directs.rows.items, key = { it.channelId }) { dm ->
-                                DirectMessageItem(
-                                    scope,
-                                    dm,
-                                    onOpen = { onOpen(dm.channelId) },
-                                    onProfile = { onProfile(dm.userId) },
+                        items(layout, key = { it.id }) { channel ->
+                            if (channel.kind == FfiChannelKind.CATEGORY)
+                                SearchHeading(channel.name.orEmpty().uppercase())
+                            else
+                                ChannelItem(
+                                    channel,
+                                    scope.badgeOf(channel),
+                                    onOpen,
+                                    onSettings = { channelActions = it },
+                                    muted = scope.channelMute(channel.id) != null,
                                 )
-                            }
-                        else
-                            items(layout, key = { it.id }) { channel ->
-                                if (channel.kind == FfiChannelKind.CATEGORY)
-                                    SearchHeading(channel.name.orEmpty().uppercase())
-                                else
-                                    ChannelItem(
-                                        channel,
-                                        scope.badgeOf(channel),
-                                        onOpen,
-                                        onSettings = { channelActions = it },
-                                        muted = scope.channelMute(channel.id) != null,
-                                    )
-                            }
+                        }
                     }
                 }
                 selectedResult?.let { (channelId, message) ->

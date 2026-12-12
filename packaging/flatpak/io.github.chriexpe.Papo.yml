@@ -163,9 +163,8 @@ modules:
         CARGO_HOME: /run/build/papo-desktop/cargo
     build-commands:
       - install -Dm644 packaging/flatpak/vendor/cargo-config.toml .cargo/config.toml
-      # The GIPHY key, when the build has one (scripts/papo-desktop-flatpak.sh writes the file).
-      - PAPO_GIPHY_API_KEY="$(cat packaging/flatpak/vendor/giphy-key)" cargo build --release --locked
-        --offline -p papo-desktop
+      # Values the manifest can't name (scripts/papo-desktop-flatpak.sh writes the file).
+      - . packaging/flatpak/vendor/build-env && cargo build --release --locked --offline -p papo-desktop
       - packaging/install.sh target/release/papo-desktop /app
     sources:
       - type: dir

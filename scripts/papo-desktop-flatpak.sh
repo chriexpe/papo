@@ -12,7 +12,8 @@
 #   --install      install the result into the user's Flatpak installation
 #   --bundle FILE  also write a single-file bundle that installs the runtime from Flathub
 # Set PAPO_FLATPAK_JOBS to limit parallel build jobs (WebKit needs about 2 GiB a job), and
-# PAPO_GIPHY_API_KEY to build with GIF search.
+# PAPO_GIPHY_API_KEY to build with GIF search, and PAPO_UPDATES_FROM=github for the build the
+# release attaches (it checks GitHub for updates).
 
 set -euo pipefail
 
@@ -43,9 +44,21 @@ cd "$root"
 config="$(cargo vendor --locked --versioned-dirs "$vendor")"
 printf '%s\n' "$config" > "$vendor/cargo-config.toml"
 
-# GIF search needs a GIPHY key compiled in. The manifest can't name a secret, so the build reads
-# it from this file (empty without a key); it sits with the vendored crates, outside git.
-(umask 077 && printf '%s' "${PAPO_GIPHY_API_KEY:-}" > "$vendor/giphy-key")
+# Values compiled in that the manifest can't name: the GIPHY key (a secret) and
+# PAPO_UPDATES_FROM (set only by the release CI, so only its build checks for updates). The build
+# sources this file; it sits with the vendored crates, outside git, readable by this user only.
+build_env="$vendor/build-env"
+(umask 077 && : > "$build_env")
+for name in PAPO_GIPHY_API_KEY PAPO_UPDATES_FROM; do
+    value="${!name:-}"
+    [ -n "$value" ] || continue
+    # Plain words only, so the file needs no quoting; the value itself is never printed.
+    if [[ ! "$value" =~ ^[A-Za-z0-9_-]+$ ]]; then
+        echo "$name holds characters a build value can't" >&2
+        exit 2
+    fi
+    printf 'export %s=%s\n' "$name" "$value" >> "$build_env"
+done
 
 builder_args=(
     --user

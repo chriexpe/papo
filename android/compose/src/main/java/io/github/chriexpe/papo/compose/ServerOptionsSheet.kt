@@ -305,14 +305,14 @@ private fun SheetError(error: String) {
         )
 }
 
-private val NOTIFY_MODES =
+internal val NOTIFY_MODES =
     listOf(
         FfiChannelNotificationMode.ALL,
         FfiChannelNotificationMode.MENTIONS,
         FfiChannelNotificationMode.OFF,
     )
 
-private val FfiChannelNotificationMode.labelId: Int
+internal val FfiChannelNotificationMode.labelId: Int
     get() =
         when (this) {
             FfiChannelNotificationMode.ALL -> R.string.all_messages

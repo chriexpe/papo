@@ -108,7 +108,8 @@ private fun ConfirmBody(
             ui(R.string.cancel),
             onClick = onCancel,
             enabled = !busy,
-            container = colors.surfaceTile,
+            // The pill's pressed step: visible on either sheet surface, the text floors held.
+            container = colors.surfacePillHover,
             content = colors.textPrimary,
             modifier = Modifier.weight(1f),
         )

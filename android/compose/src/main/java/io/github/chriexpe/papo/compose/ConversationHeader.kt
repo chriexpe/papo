@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -20,8 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,11 +69,16 @@ internal fun BoxScope.ConversationHeader(
                 onHeight(measuredHeight + dimensions.floatingPadding * 2 + 8.dp)
             }
     ) {
-        GlassPill(Modifier.fillMaxWidth()) {
+        val look = PapoTheme.look
+        // A one-row pill's corner, kept as the topic grows it (§5).
+        GlassPill(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(look.pillCorner(dimensions.headerHeight)),
+        ) {
             Column(
                 Modifier.fillMaxWidth()
                     .testTag("channel-header")
-                    .animateContentSize()
+                    .animateContentSize(PapoTheme.motion.grow())
                     .clickable(
                         role = Role.Button,
                         onClickLabel =
@@ -93,24 +97,20 @@ internal fun BoxScope.ConversationHeader(
                     Modifier.fillMaxWidth().padding(dimensions.surfaceInset),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        Modifier.width(96.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.Outlined.ArrowBack,
-                                ui(R.string.back_to_conversations),
-                            )
-                        }
-                        UpdateIndicator()
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Outlined.ArrowBack, ui(R.string.back_to_conversations))
                     }
+                    UpdateIndicator()
+                    // Left-aligned after ←, 16/600 (§5).
                     Text(
                         channelName,
                         modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style =
+                            look.type.bodyStrong.copy(
+                                fontSize = look.type.bodyStrong.fontSize * (16f / 14f),
+                                lineHeight = look.type.bodyStrong.lineHeight * (16f / 14f),
+                            ),
+                        color = PapoTheme.colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -132,11 +132,10 @@ internal fun BoxScope.ConversationHeader(
                         },
                         modifier =
                             Modifier.fillMaxWidth()
-                                .padding(horizontal = 20.dp)
+                                .padding(start = 56.dp, end = 20.dp)
                                 .padding(top = 2.dp, bottom = 18.dp)
                                 .heightIn(max = 160.dp)
                                 .verticalScroll(rememberScrollState()),
-                        textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -145,7 +144,7 @@ internal fun BoxScope.ConversationHeader(
         }
         val connection = scope.connection
         if (connection != null && connection !is com.papo.sdk.generated.FfiConnectionState.Online)
-            GlassPill(Modifier.padding(top = 8.dp), radius = 24) {
+            GlassPill(Modifier.padding(top = 8.dp), shape = PapoTheme.look.pillShape) {
                 ConnectionBanner(
                     if (connection is com.papo.sdk.generated.FfiConnectionState.Offline) "offline"
                     else "connecting"

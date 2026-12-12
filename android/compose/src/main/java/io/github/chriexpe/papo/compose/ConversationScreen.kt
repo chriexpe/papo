@@ -6,7 +6,6 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.items
@@ -20,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -190,8 +188,6 @@ internal fun ConversationScreen(
     var selectedEmbed by remember(draftKey) { mutableStateOf<String?>(null) }
     var editing by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
     var editingEmbeds by remember(draftKey) { mutableStateOf<Pair<MessageItem, Int>?>(null) }
-    var deleting by remember(draftKey) { mutableStateOf<MessageSheetResult.Delete?>(null) }
-    var retrying by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
     var showingPins by remember(draftKey) { mutableStateOf(false) }
     var reactionPeople by
         remember(draftKey) { mutableStateOf<Pair<String, FfiReactionEmoji?>?>(null) }
@@ -206,8 +202,6 @@ internal fun ConversationScreen(
             selected != null ||
             editing != null ||
             editingEmbeds != null ||
-            deleting != null ||
-            retrying != null ||
             reactionPeople != null ||
             showingPins ||
             emojiPicker ||
@@ -450,7 +444,8 @@ internal fun ConversationScreen(
                 channelName = channelName,
                 contentPadding =
                     PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
-                highlighted = highlighted,
+                // The pressed message stays lit above its sheet (§5).
+                highlighted = selected ?: highlighted,
                 interactive = !overlayBlocking && viewedMedia == null,
                 activePlayer = activeMedia,
                 interactions = routed,
@@ -573,7 +568,7 @@ internal fun ConversationScreen(
                 scope,
                 channelId,
                 message,
-                pins,
+                pins.pinned(message.id),
                 embed = selectedEmbed,
                 onDismiss = { selected = null },
             ) { result ->
@@ -583,9 +578,6 @@ internal fun ConversationScreen(
                     is MessageSheetResult.Edit -> editing = result.message
                     is MessageSheetResult.EditEmbeds ->
                         editingEmbeds = result.message to result.index
-                    is MessageSheetResult.Delete -> deleting = result
-                    is MessageSheetResult.Retry -> retrying = result.message
-                    is MessageSheetResult.Reactions -> reactionPeople = result.message.id to null
                     is MessageSheetResult.MoreReactions -> reactingTo = result.id
                 }
             }
@@ -594,8 +586,6 @@ internal fun ConversationScreen(
     editingEmbeds?.let { (message, index) ->
         EditMessageEmbeds(scope, channelId, message, index) { editingEmbeds = null }
     }
-    deleting?.let { DeleteMessageDialog(scope, channelId, it.message, it.by) { deleting = null } }
-    retrying?.let { RetrySendingDialog(scope, it) { retrying = null } }
     pickerDetail?.let { id -> StickerDetails(scope, id) { pickerDetail = null } }
     if (showingMembers)
         MembersSheet(
@@ -636,18 +626,4 @@ internal fun ConversationScreen(
             MediaViewer(media) { viewedMedia = null }
         }
     }
-}
-
-@Composable
-internal fun SheetAction(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(icon, null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
-    )
 }

@@ -123,7 +123,6 @@
     <string name="copied">"Copiado"</string>
     <string name="copied_address">"Endereço copiado"</string>
     <string name="copied_name">"Nome copiado"</string>
-    <string name="copied_url">"URL copiada"</string>
     <string name="copied_username">"Nome de usuário copiado"</string>
     <string name="copy">"Copiar"</string>
     <string name="copy_code">"Copiar código"</string>
@@ -131,7 +130,6 @@
     <string name="copy_name">"Copiar nome"</string>
     <string name="copy_server_address">"Copiar endereço do servidor"</string>
     <string name="copy_text">"Copiar texto"</string>
-    <string name="copy_url_1_s">"Copiar URL: %1$s"</string>
     <string name="copy_username">"Copiar nome de usuário"</string>
     <string name="could_not_complete_action">"Não foi possível concluir a ação"</string>
     <string name="could_not_open_server">"Não foi possível abrir o servidor"</string>
@@ -159,7 +157,6 @@
     <string name="couldn_t_save_this_gif">"Não foi possível salvar este GIF"</string>
     <string name="couldn_t_save_this_image">"Não foi possível salvar esta imagem"</string>
     <string name="couldn_t_update_this_favorite_try_again">"Não foi possível atualizar este favorito. Tente novamente."</string>
-    <string name="couldn_t_update_this_pin_try_again">"Não foi possível atualizar esta mensagem fixada. Tente novamente."</string>
     <string name="couldn_t_use_that_folder">"Não foi possível usar essa pasta"</string>
     <string name="create_account">"Criar conta"</string>
     <string name="create_category">"Criar categoria"</string>
@@ -288,7 +285,6 @@
     <string name="manage_signed_in_sessions">"Gerenciar sessões abertas"</string>
     <string name="manage_websites_that_open_without_confirmation">"Gerenciar sites que abrem sem confirmação"</string>
     <string name="mark_notification_as_read">"Marcar aviso como lido"</string>
-    <string name="mark_channel_as_read">Marcar canal como lido</string>
     <string name="media">"Mídia"</string>
     <string name="media_cache">"Cache de mídia"</string>
     <string name="media_cache_cleared">"Cache de mídia limpo"</string>
@@ -308,7 +304,6 @@
     <string name="missing_media_viewer">"Visualizador de mídia ausente"</string>
     <string name="more_attachment_options">"Mais opções de anexo"</string>
     <string name="more_gifs">"Mais GIFs"</string>
-    <string name="more_reactions">"Mais reações"</string>
     <string name="move_1_s_down">"Mover %1$s para baixo"</string>
     <string name="move_1_s_up">"Mover %1$s para cima"</string>
     <string name="move_channels_and_categories">"Mover canais e categorias"</string>
@@ -401,7 +396,6 @@
     <string name="person">"Pessoa"</string>
     <string name="person_banned">"Pessoa banida"</string>
     <string name="person_unbanned">"Banimento removido"</string>
-    <string name="pin_message">"Fixar mensagem"</string>
     <string name="pin_messages">"Fixar mensagens"</string>
     <string name="pinned">"Fixada"</string>
     <string name="pinned_message">"Mensagem fixada"</string>
@@ -457,8 +451,6 @@
     <string name="restore_this_person_s_server_access">"Restaurar o acesso desta pessoa ao servidor."</string>
     <string name="retry">"Tentar novamente"</string>
     <string name="retry_loading_reactions">"Tentar carregar as reações novamente"</string>
-    <string name="retry_sending">"Tentar enviar novamente"</string>
-    <string name="retry_sending_2">"Tentar enviar novamente?"</string>
     <string name="return_to_the_default_android_download_folder">"Voltar para a pasta padrão de downloads do Android"</string>
     <string name="return_to_the_default_android_folder">"Voltar para a pasta padrão do Android"</string>
     <string name="review_and_end_signed_in_sessions">"Conferir e encerrar sessões abertas"</string>
@@ -573,7 +565,6 @@
     <string name="trending">"Em alta"</string>
     <string name="trusted_domains">"Domínios confiáveis"</string>
     <string name="try_again">"Tentar novamente"</string>
-    <string name="try_sending_this_message_again">"Tente enviar esta mensagem novamente."</string>
     <string name="turn_off_motion_while_keeping_images_visible">"Desativar o movimento mantendo as imagens visíveis"</string>
     <string name="turn_off_to_return_to_where_you_left_off">"Desative para voltar aonde parou"</string>
     <string name="type">"Tipo"</string>
@@ -581,7 +572,6 @@
     <string name="typing_phrase">"Frase de digitação"</string>
     <string name="unban">"Desbanir"</string>
     <string name="unlock_server">"Desbloquear servidor"</string>
-    <string name="unpin_message">"Desafixar mensagem"</string>
     <string name="unsupported_pcm_encoding">"Codificação PCM não suportada"</string>
     <string name="up_to_32_characters">"Até 32 caracteres"</string>
     <string name="up_to_32_letters_numbers_or">"Até 32 letras, números, _ ou -"</string>
@@ -758,13 +748,6 @@
     <string name="local_network_permission_error">Permita o acesso à rede local nos ajustes do aplicativo no Android para conectar aos servidores da sua rede.</string>
 
     <string name="channel_settings">Opções do canal</string>
-    <string name="notification_policy_nothing">Nada</string>
-    <string name="mute_channel">Silenciar canal</string>
-    <string name="mute_15_minutes">15 minutos</string>
-    <string name="mute_1_hour">1 hora</string>
-    <string name="mute_8_hours">8 horas</string>
-    <string name="mute_24_hours">24 horas</string>
-    <string name="mute_until_unmuted">Até reativar</string>
     <string name="unmute_channel">Reativar notificações</string>
     <string name="channel_muted_state">Silenciado</string>
 
@@ -1062,4 +1045,22 @@
     <string name="sign_out_named">"Sair de @%1$s"</string>
     <string name="account_switch_failed">"Não deu para trocar de conta."</string>
     <string name="account_active">"Conta ativa"</string>
+    <string name="mute_for">"Silenciar por"</string>
+    <string name="mute_15_min">"15 min"</string>
+    <string name="mute_1_h">"1 h"</string>
+    <string name="mute_8_h">"8 h"</string>
+    <string name="mute_24_h">"24 h"</string>
+    <string name="mute_always">"Sempre"</string>
+    <string name="mute_until">"Volta às %1$s"</string>
+    <string name="mute_stays">"Fica silenciado até você reativar"</string>
+    <string name="mark_as_read">"Marcar como lido"</string>
+    <string name="message_caption">"%1$s · %2$s às %3$s"</string>
+    <string name="copy_as_markdown">"Copiar como Markdown"</string>
+    <string name="copy_id">"Copiar ID"</string>
+    <string name="view_reactions">"Ver reações"</string>
+    <string name="more_emoji">"Mais emojis"</string>
+    <string name="retry_sending_question">"Enviar de novo?"</string>
+    <string name="tile_edit">"Editar"</string>
+    <string name="tile_pin">"Fixar"</string>
+    <string name="tile_unpin">"Desafixar"</string>
 </resources>

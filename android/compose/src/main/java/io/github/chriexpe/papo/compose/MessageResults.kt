@@ -12,11 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -27,13 +25,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -51,7 +45,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -62,18 +55,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.papo.sdk.generated.FfiConnectionState
-import com.papo.sdk.generated.FfiDeleteAs
-import com.papo.sdk.generated.FfiMessagePresentation
-import com.papo.sdk.generated.FfiPinChange
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -239,10 +227,7 @@ internal fun MessageResultCard(
     }
 }
 
-/**
- * A standalone message's actions: Copy text, its links, Pin or Unpin and Delete, each only when the
- * SDK allows it, as in the conversation's sheet.
- */
+/** A standalone message's actions (search, pins): the conversation's sheet, standalone. */
 @Composable
 internal fun ResultMessageActions(
     scope: AccountScope,
@@ -251,51 +236,7 @@ internal fun ResultMessageActions(
     pinned: Boolean?,
     onDismiss: () -> Unit,
 ) {
-    var deleting by remember(message.id) { mutableStateOf<FfiDeleteAs?>(null) }
-    deleting?.let { by ->
-        DeleteMessageDialog(scope, channelId, message, by, onDismiss = onDismiss)
-        return
-    }
-    val clipboard = LocalClipboardManager.current
-    val presentation by
-        produceState<FfiMessagePresentation?>(null, message.message, pinned) {
-            val source = message.message
-            value = source?.let {
-                runCatching { scope.session.messagePresentation(it, pinned) }.getOrNull()
-            }
-        }
-    val actions = presentation?.actions
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.navigationBarsPadding()
-                .heightIn(max = 640.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-        ) {
-            Text(
-                message.authorName(),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(16.dp),
-            )
-            if (message.source.isNotBlank())
-                SheetAction(ui(R.string.copy_text), Icons.Outlined.ContentCopy) {
-                    clipboard.setText(AnnotatedString(message.source))
-                    onDismiss()
-                }
-            MessageLinks(message)
-            when (val pin = actions?.pin) {
-                FfiPinChange.PIN,
-                FfiPinChange.UNPIN -> PinAction(scope, channelId, message.id, pin, onDismiss)
-                else -> {}
-            }
-            val deleteAs = actions?.delete
-            if (deleteAs != null && deleteAs != FfiDeleteAs.UNSUPPORTED)
-                SheetAction(ui(R.string.delete_message), Icons.Outlined.DeleteOutline) {
-                    deleting = deleteAs
-                }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
+    MessageActionsSheet(scope, channelId, message, pinned, standalone = true, onDismiss = onDismiss)
 }
 
 /** The conversation's pinned messages, newest pin first as the SDK lists them. */

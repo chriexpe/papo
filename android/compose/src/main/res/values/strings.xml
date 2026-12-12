@@ -123,7 +123,6 @@
     <string name="copied">"Copied"</string>
     <string name="copied_address">"Copied address"</string>
     <string name="copied_name">"Copied name"</string>
-    <string name="copied_url">"Copied URL"</string>
     <string name="copied_username">"Copied username"</string>
     <string name="copy">"Copy"</string>
     <string name="copy_code">"Copy code"</string>
@@ -131,7 +130,6 @@
     <string name="copy_name">"Copy name"</string>
     <string name="copy_server_address">"Copy server address"</string>
     <string name="copy_text">"Copy text"</string>
-    <string name="copy_url_1_s">"Copy URL: %1$s"</string>
     <string name="copy_username">"Copy username"</string>
     <string name="could_not_complete_action">"Could not complete action"</string>
     <string name="could_not_open_server">"Could not open server"</string>
@@ -159,7 +157,6 @@
     <string name="couldn_t_save_this_gif">"Couldn’t save this GIF"</string>
     <string name="couldn_t_save_this_image">"Couldn’t save this image"</string>
     <string name="couldn_t_update_this_favorite_try_again">"Couldn’t update this favorite. Try again."</string>
-    <string name="couldn_t_update_this_pin_try_again">"Couldn’t update this pin. Try again."</string>
     <string name="couldn_t_use_that_folder">"Couldn’t use that folder"</string>
     <string name="create_account">"Create account"</string>
     <string name="create_category">"Create category"</string>
@@ -288,7 +285,6 @@
     <string name="manage_signed_in_sessions">"Manage signed-in sessions"</string>
     <string name="manage_websites_that_open_without_confirmation">"Manage websites that open without confirmation"</string>
     <string name="mark_notification_as_read">"Mark notification as read"</string>
-    <string name="mark_channel_as_read">Mark channel as read</string>
     <string name="media">"Media"</string>
     <string name="media_cache">"Media cache"</string>
     <string name="media_cache_cleared">"Media cache cleared"</string>
@@ -308,7 +304,6 @@
     <string name="missing_media_viewer">"Missing media viewer"</string>
     <string name="more_attachment_options">"More attachment options"</string>
     <string name="more_gifs">"More GIFs"</string>
-    <string name="more_reactions">"More reactions"</string>
     <string name="move_1_s_down">"Move %1$s down"</string>
     <string name="move_1_s_up">"Move %1$s up"</string>
     <string name="move_channels_and_categories">"Move channels and categories"</string>
@@ -401,7 +396,6 @@
     <string name="person">"Person"</string>
     <string name="person_banned">"Person banned"</string>
     <string name="person_unbanned">"Person unbanned"</string>
-    <string name="pin_message">"Pin message"</string>
     <string name="pin_messages">"Pin messages"</string>
     <string name="pinned">"Pinned"</string>
     <string name="pinned_message">"Pinned message"</string>
@@ -457,8 +451,6 @@
     <string name="restore_this_person_s_server_access">"Restore this person’s server access."</string>
     <string name="retry">"Retry"</string>
     <string name="retry_loading_reactions">"Retry loading reactions"</string>
-    <string name="retry_sending">"Retry sending"</string>
-    <string name="retry_sending_2">"Retry sending?"</string>
     <string name="return_to_the_default_android_download_folder">"Return to the default Android download folder"</string>
     <string name="return_to_the_default_android_folder">"Return to the default Android folder"</string>
     <string name="review_and_end_signed_in_sessions">"Review and end signed-in sessions"</string>
@@ -573,7 +565,6 @@
     <string name="trending">"Trending"</string>
     <string name="trusted_domains">"Trusted domains"</string>
     <string name="try_again">"Try again"</string>
-    <string name="try_sending_this_message_again">"Try sending this message again."</string>
     <string name="turn_off_motion_while_keeping_images_visible">"Turn off motion while keeping images visible"</string>
     <string name="turn_off_to_return_to_where_you_left_off">"Turn off to return to where you left off"</string>
     <string name="type">"Type"</string>
@@ -581,7 +572,6 @@
     <string name="typing_phrase">"Typing phrase"</string>
     <string name="unban">"Unban"</string>
     <string name="unlock_server">"Unlock server"</string>
-    <string name="unpin_message">"Unpin message"</string>
     <string name="unsupported_pcm_encoding">"Unsupported PCM encoding"</string>
     <string name="up_to_32_characters">"Up to 32 characters"</string>
     <string name="up_to_32_letters_numbers_or">"Up to 32 letters, numbers, _ or -"</string>
@@ -758,13 +748,6 @@
     <string name="local_network_permission_error">Allow local network access in Android app settings to connect to servers on your network.</string>
 
     <string name="channel_settings">Channel options</string>
-    <string name="notification_policy_nothing">Nothing</string>
-    <string name="mute_channel">Mute channel</string>
-    <string name="mute_15_minutes">15 minutes</string>
-    <string name="mute_1_hour">1 hour</string>
-    <string name="mute_8_hours">8 hours</string>
-    <string name="mute_24_hours">24 hours</string>
-    <string name="mute_until_unmuted">Until unmuted</string>
     <string name="unmute_channel">Unmute channel</string>
     <string name="channel_muted_state">Muted</string>
 
@@ -1062,4 +1045,22 @@
     <string name="sign_out_named">"Sign out @%1$s"</string>
     <string name="account_switch_failed">"Couldn\'t switch account."</string>
     <string name="account_active">"Active account"</string>
+    <string name="mute_for">"Mute for"</string>
+    <string name="mute_15_min">"15 min"</string>
+    <string name="mute_1_h">"1 h"</string>
+    <string name="mute_8_h">"8 h"</string>
+    <string name="mute_24_h">"24 h"</string>
+    <string name="mute_always">"Always"</string>
+    <string name="mute_until">"Back on at %1$s"</string>
+    <string name="mute_stays">"Stays muted until you turn it back on"</string>
+    <string name="mark_as_read">"Mark as read"</string>
+    <string name="message_caption">"%1$s · %2$s at %3$s"</string>
+    <string name="copy_as_markdown">"Copy as Markdown"</string>
+    <string name="copy_id">"Copy ID"</string>
+    <string name="view_reactions">"View reactions"</string>
+    <string name="more_emoji">"More emoji"</string>
+    <string name="retry_sending_question">"Send it again?"</string>
+    <string name="tile_edit">"Edit"</string>
+    <string name="tile_pin">"Pin"</string>
+    <string name="tile_unpin">"Unpin"</string>
 </resources>

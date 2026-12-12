@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds only papo-core + its UniFFI adapter, then the native Compose UI.
+# Builds the SDK's Android native library and the native Compose UI through Gradle.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"

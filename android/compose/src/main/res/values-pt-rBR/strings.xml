@@ -1021,4 +1021,19 @@
     <string name="video_unreadable">"Este vídeo não pode ser editado neste aparelho."</string>
     <string name="preparation_try_again">"Tentar de novo"</string>
     <string name="preparation_use_original">"Usar original"</string>
+    <string name="preset_compact">"Compacto"</string>
+    <string name="preset_balanced">"Equilibrado"</string>
+    <string name="preset_airy">"Amplo"</string>
+    <string name="theme_graphite">"Grafite"</string>
+    <string name="theme_oled">"OLED"</string>
+    <string name="theme_light">"Claro"</string>
+    <string name="theme_soft_light">"Claro suave"</string>
+    <string name="theme_follow">"Seguir o sistema"</string>
+    <string name="theme_follow_sub">"Claro de dia, seu tema escuro à noite"</string>
+    <string name="accent_blue">"Azul"</string>
+    <string name="accent_indigo">"Índigo"</string>
+    <string name="accent_teal">"Petróleo"</string>
+    <string name="accent_green">"Verde"</string>
+    <string name="accent_pink">"Rosa"</string>
+    <string name="accent_orange">"Laranja"</string>
 </resources>

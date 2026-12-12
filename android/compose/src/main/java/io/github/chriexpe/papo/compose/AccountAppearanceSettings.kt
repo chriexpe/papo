@@ -182,7 +182,9 @@ internal fun AccountMessagePreview(
     showAvatars: Boolean,
     showTimestamps: Boolean,
 ) {
-    val typography = remember(appearance.font) { messageTypography(appearance.font) }
+    val family = io.github.chriexpe.papo.compose.design.LocalLook.current.type.family
+    val typography =
+        remember(appearance.textScale, family) { messageTypography(appearance.textScale, family) }
     val content =
         listOf(
             ui(R.string.a_little_more_like_you),

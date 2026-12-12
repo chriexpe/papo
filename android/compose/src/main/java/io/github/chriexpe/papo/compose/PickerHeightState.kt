@@ -37,7 +37,10 @@ internal class PickerHeightState(initialHeight: Float) {
         return released
     }
 
-    suspend fun animateTo(targetHeight: Float) {
-        if (!dragging) animation.animateTo(targetHeight, animationSpec = spring())
+    suspend fun animateTo(
+        targetHeight: Float,
+        spec: androidx.compose.animation.core.AnimationSpec<Float> = spring(),
+    ) {
+        if (!dragging) animation.animateTo(targetHeight, animationSpec = spec)
     }
 }

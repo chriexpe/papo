@@ -5,16 +5,17 @@
 
 package io.github.chriexpe.papo.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -25,7 +26,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiTimelineItem
@@ -53,8 +56,10 @@ internal fun BoxScope.ConversationComposerBar(
     onCancelOpening: () -> Unit,
     onOpenOriginal: (String) -> Unit,
     onSent: () -> Unit,
-    onEmoji: () -> Unit,
-    onGif: () -> Unit,
+    /** The picker's open tab, if it is open; its buttons show it. */
+    pickerTab: PickerTab?,
+    onPicker: (PickerTab) -> Unit,
+    onFieldFocus: () -> Unit,
     onHeight: (Dp) -> Unit,
 ) {
     val dimensions = LocalUiDimensions.current
@@ -97,8 +102,6 @@ internal fun BoxScope.ConversationComposerBar(
             keyboard?.hide()
         }
     }
-    // Back leaves an edit, the chat draft as it was.
-    androidx.activity.compose.BackHandler(edit != null) { onEditDone() }
     // An edit fills the field with the message once it is read, and takes the keyboard.
     LaunchedEffect(edit) {
         if (edit != null) {
@@ -222,7 +225,10 @@ internal fun BoxScope.ConversationComposerBar(
                                                     if (appearance.enterToSend && edit == null)
                                                         ({ requestSend() })
                                                     else null,
-                                                onFocusChange = { focused = it },
+                                                onFocusChange = {
+                                                    focused = it
+                                                    if (it) onFieldFocus()
+                                                },
                                                 animationsAllowed = appearance.animations,
                                                 enabled = edit?.busy != true,
                                                 // As before: only where everyone can be
@@ -235,15 +241,19 @@ internal fun BoxScope.ConversationComposerBar(
                                         actions = {
                                             ActionButton(
                                                 Icons.Outlined.SentimentSatisfiedAlt,
-                                                ui(R.string.emoji_and_stickers),
-                                                onEmoji,
-                                            )
+                                                ui(R.string.picker_emoji),
+                                                open = pickerTab == PickerTab.Emoji,
+                                            ) {
+                                                onPicker(PickerTab.Emoji)
+                                            }
                                             if (showGif)
                                                 ActionButton(
                                                     Icons.Outlined.GifBox,
-                                                    ui(R.string.gif_picker),
-                                                    onGif,
-                                                )
+                                                    ui(R.string.picker_gifs),
+                                                    open = pickerTab == PickerTab.Gif,
+                                                ) {
+                                                    onPicker(PickerTab.Gif)
+                                                }
                                         },
                                     )
                             }
@@ -306,137 +316,28 @@ private fun placeholder(
         else -> ui(R.string.message_to, if (direct) channelName else "#$channelName")
     }
 
+/** Emoji or GIF: a picker tab. The open one is the link colour on accent.soft (§16.1). */
 @Composable
-private fun ActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(ACTION)) {
-        Icon(icon, label, Modifier.size(22.dp), tint = PapoTheme.colors.textSecondary)
-    }
-}
-
-/** A bar on top of the field (reply, edit): its icon, its line, and ✕. */
-@Composable
-private fun ComposerBar(
-    icon: ImageVector,
-    text: String,
-    closeLabel: String,
-    onClose: () -> Unit,
-    tag: String,
-    modifier: Modifier = Modifier,
-) {
+private fun ActionButton(icon: ImageVector, label: String, open: Boolean, onClick: () -> Unit) {
     val colors = PapoTheme.colors
-    val look = PapoTheme.look
-    Row(
-        modifier.fillMaxWidth().testTag(tag).padding(start = 16.dp, top = look.spaceXs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, Modifier.size(16.dp), tint = colors.link)
-        Text(
-            text,
-            Modifier.weight(1f).padding(start = look.spaceMd),
-            style = look.type.smallMedium,
-            color = colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        IconButton(onClick = onClose) {
-            Icon(Icons.Outlined.Close, closeLabel, Modifier.size(18.dp), tint = colors.textMuted)
-        }
-    }
-}
-
-/** The reply bar: "Reply to name: text"; a tap opens the original. */
-@Composable
-private fun ReplyBar(
-    scope: AccountScope,
-    composer: ConversationComposer,
-    rows: List<FfiTimelineItem>,
-    onOpenOriginal: (String) -> Unit,
-) {
-    val reply = composer.reply ?: return
-    val original =
-        remember(rows.size, reply) {
-            rows.firstNotNullOfOrNull { row ->
-                (row as? FfiTimelineItem.Message)
-                    ?.takeIf { it.id == reply }
-                    ?.let { scope.replyLine(it) }
-            }
-        }
-    ComposerBar(
-        Icons.AutoMirrored.Outlined.Reply,
-        original ?: ui(R.string.reply_to_message),
-        ui(R.string.cancel_reply),
-        onClose = { composer.replyTo(null) },
-        tag = "composer-reply",
-        modifier =
-            Modifier.clickable(
-                role = Role.Button,
-                onClickLabel = ui(R.string.open_original_message),
-            ) {
-                onOpenOriginal(reply)
-            },
-    )
-}
-
-/** The custom cards waiting with the message, and whether they need attention. */
-@Composable
-private fun EmbedsChip(composer: ConversationComposer, onOpen: () -> Unit) {
-    if (composer.embeds.isEmpty()) return
-    val valid = embedIssues(composer.embeds, composer.tiles.embedFiles()).isEmpty()
-    val label =
-        uiQuantity(
-            if (valid) R.plurals.embed_draft_count else R.plurals.embed_draft_needs_attention,
-            composer.embeds.size,
-        )
-    ChipRow(
-        Modifier.testTag("composer-embeds"),
-        contentPadding = PaddingValues(horizontal = 12.dp),
-    ) {
-        chip(
-            "embeds",
-            label = { label },
-            selected = false,
-            onClick = onOpen,
-            size = ChipSize.InPicker,
-            leading = {
-                Icon(
-                    if (valid) Icons.Outlined.ViewAgenda else Icons.Outlined.WarningAmber,
-                    null,
-                    Modifier.size(16.dp),
-                    tint = if (valid) PapoTheme.colors.textSecondary else PapoTheme.colors.warning,
-                )
-            },
-        )
-    }
-}
-
-/** Loading earlier unread messages, or opening an original: progress with Cancel. */
-@Composable
-private fun OpeningPill(seeking: Boolean, onCancel: () -> Unit) {
-    val look = PapoTheme.look
-    GlassPill(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = look.pillShape) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text(
-                if (seeking) ui(R.string.loading_earlier_unread_messages)
-                else ui(R.string.opening_original_message),
-                style = look.type.small,
-                modifier = Modifier.weight(1f),
+    Box(
+        Modifier.size(ACTION)
+            .clip(PapoTheme.look.pillShape)
+            .background(
+                if (open) colors.accentSoft else androidx.compose.ui.graphics.Color.Transparent
             )
-            TextButton(onClick = onCancel) {
-                Text(ui(R.string.cancel), color = PapoTheme.colors.link)
-            }
-        }
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                selected = open
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            null,
+            Modifier.size(22.dp),
+            tint = if (open) colors.link else colors.textSecondary,
+        )
     }
-}
-
-/** The reply strip's "Reply to name: text" line for a message in this window. */
-private fun AccountScope.replyLine(row: FfiTimelineItem.Message): String {
-    val item = messageItem(row)
-    val author =
-        if (item.personAuthor) memberName(item.authorId) ?: ui(R.string.someone) else item.author
-    return ui(R.string.reply_to_1_s_2_s, author, snippetText(row.message.snippet(row.content)))
 }

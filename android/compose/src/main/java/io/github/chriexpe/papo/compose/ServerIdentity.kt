@@ -31,6 +31,13 @@ import kotlinx.coroutines.withContext
  * What a server row shows: its name and, when it has one, its icon. `private` is discovery's answer
  * for a server nobody is signed in to: it needs its shared password before sign-in.
  */
+/**
+ * Every server's name and icon, by server id, for what is drawn inside a conversation (the emoji
+ * picker's server section); empty outside the app shell.
+ */
+internal val LocalServerIdentities =
+    androidx.compose.runtime.staticCompositionLocalOf<Map<String, ServerIdentity>> { emptyMap() }
+
 internal data class ServerIdentity(
     val name: String,
     val icon: CachedImage?,

@@ -37,25 +37,15 @@ internal fun AdministrationEmojiPicker(
     modifier: Modifier = Modifier,
 ) {
     var open by remember(scope) { mutableStateOf(false) }
-    var query by remember(scope) { mutableStateOf("") }
-    var searching by remember(scope) { mutableStateOf(false) }
     var detail by remember(scope) { mutableStateOf<String?>(null) }
-    fun close() {
-        open = false
-        query = ""
-        searching = false
-    }
-
+    // Back or the emoji button closes it, as the composer's picker.
+    androidx.activity.compose.BackHandler(open && enabled) { open = false }
     Box(modifier) {
-        if (open && enabled) {
-            FloatingEmojiPicker(
-                scope = scope,
-                query = query,
-                onQueryChange = { query = it },
-                searchFocusRequested = searching,
-                onSearchFocus = { searching = true },
-                onClose = ::close,
-                onPick = { picked ->
+        if (open && enabled)
+            ExpressionPicker(
+                scope,
+                PickerTab.Emoji,
+                onPickEmoji = { picked ->
                     when (picked) {
                         is com.papo.sdk.generated.FfiReactionEmoji.Custom ->
                             scope.emojis[picked.emojiId]?.let {
@@ -65,24 +55,24 @@ internal fun AdministrationEmojiPicker(
                             onPick(EmojiChoice(picked.glyph))
                     }
                 },
+                onPickGif = {},
                 onDetail = { detail = it },
                 modifier =
                     Modifier.align(Alignment.BottomCenter)
                         .fillMaxSize()
-                        .padding(bottom = 8.dp)
+                        .padding(start = 8.dp, end = 8.dp, bottom = 80.dp)
                         .testTag("admin-floating-emoji-picker"),
             )
-        } else if (enabled) {
+        if (enabled)
             SmallFloatingActionButton(
-                onClick = { open = true },
+                onClick = { open = !open },
                 modifier =
                     Modifier.align(Alignment.BottomEnd)
                         .padding(end = 20.dp, bottom = 20.dp)
                         .testTag("admin-emoji-button"),
             ) {
-                Icon(Icons.Outlined.SentimentSatisfiedAlt, ui(R.string.emoji_and_stickers))
+                Icon(Icons.Outlined.SentimentSatisfiedAlt, ui(R.string.picker_emoji))
             }
-        }
     }
     detail?.let { id -> StickerDetails(scope, id, onDismiss = { detail = null }) }
 }

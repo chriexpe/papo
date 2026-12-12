@@ -140,8 +140,6 @@
     <string name="couldn_t_edit_this_image">"Couldn’t edit this image"</string>
     <string name="couldn_t_end_session">"Couldn’t end session"</string>
     <string name="couldn_t_finish_the_download">"Couldn’t finish the download"</string>
-    <string name="couldn_t_load_gifs">"Couldn’t load GIFs"</string>
-    <string name="couldn_t_load_more_gifs">"Couldn’t load more GIFs"</string>
     <string name="couldn_t_load_pins_try_again">"Couldn’t load pins. Try again."</string>
     <string name="couldn_t_load_sessions">"Couldn’t load sessions"</string>
     <string name="couldn_t_load_the_audit_log">"Couldn’t load the audit log"</string>
@@ -207,7 +205,6 @@
     <string name="edit_image">"Edit image"</string>
     <string name="edit_role">"Edit role"</string>
     <string name="emoji">"Emoji"</string>
-    <string name="emoji_and_stickers">"Emoji and stickers"</string>
     <string name="enabled">"Enabled"</string>
     <string name="end_session">"End session"</string>
     <string name="end_this_account_s_session_on_1_s">"End this account’s session on %1$s"</string>
@@ -223,14 +220,12 @@
     <string name="favorited">"Favorited"</string>
     <string name="favorites">"Favorites"</string>
     <string name="files">"Files"</string>
-    <string name="find_an_emoji_or_sticker">"Find an emoji or sticker"</string>
     <string name="frosted_controls">"Frosted controls"</string>
     <string name="general">"General"</string>
     <string name="recovery_generate_description">"Generate a single-use password-reset link for this member. A previous unused link will be replaced."</string>
     <string name="generate_link">"Generate link"</string>
     <string name="generate_recovery_link">"Generate recovery link?"</string>
     <string name="generate_recovery_link_2">"Generate recovery link"</string>
-    <string name="gif_picker">"GIF picker"</string>
     <string name="gifs">"GIFs"</string>
     <string name="go_to_first_new_message">"Go to first new message"</string>
     <string name="go_to_oldest_unread_message_in_catch_up_block">"Go to oldest unread message in catch-up block"</string>
@@ -299,7 +294,6 @@
     <string name="microphone_permission_description">"Microphone permission is needed to record audio. You can enable it in Android settings."</string>
     <string name="missing_content_layer">"Missing content layer"</string>
     <string name="missing_media_viewer">"Missing media viewer"</string>
-    <string name="more_gifs">"More GIFs"</string>
     <string name="move_1_s_down">"Move %1$s down"</string>
     <string name="move_1_s_up">"Move %1$s up"</string>
     <string name="move_channels_and_categories">"Move channels and categories"</string>
@@ -327,14 +321,12 @@
     <string name="no_channel_description_yet">"No channel description yet."</string>
     <string name="no_channels_yet_create_a_text_channel_to_get_started">"No channels yet. Create a text channel to get started."</string>
     <string name="no_direct_messages_yet">"No direct messages yet"</string>
-    <string name="no_emoji_found_try_another_name">"No emoji found. Try another name."</string>
     <string name="no_file_picker_is_available_on_this_device">"No file picker is available on this device."</string>
     <string name="no_gifs_found_try_another_search">"No GIFs found. Try another search."</string>
     <string name="no_matching_activity_in_these_entries">"No matching activity in these entries."</string>
     <string name="no_matching_conversations">"No matching conversations"</string>
     <string name="no_matching_messages">"No matching messages."</string>
     <string name="no_matching_people">"No matching people"</string>
-    <string name="no_matching_server_emoji">"No matching server emoji."</string>
     <string name="no_matching_settings">"No matching settings"</string>
     <string name="no_permissions">"No permissions"</string>
     <string name="no_pinned_messages_yet">"No pinned messages yet."</string>
@@ -475,7 +467,6 @@
     <string name="search">"Search"</string>
     <string name="search_by_nickname_username_or_server_name">"Search by nickname, username or server name."</string>
     <string name="search_channels_people_messages">"Search channels, people, messages"</string>
-    <string name="search_gifs">"Search GIFs"</string>
     <string name="search_names_or_servers">"Search names or servers"</string>
     <string name="search_people">"Search people"</string>
     <string name="search_server_settings">"Search server settings"</string>
@@ -831,7 +822,6 @@
     <string name="embed_url">"Link URL"</string>
     <string name="embed_use_attachment">"Use attached image"</string>
     <string name="embed_video">"Video URL (HTTPS)"</string>
-    <string name="edit_embed">"Edit embed"</string>
     <string name="embed_provider_author">"%1$s · %2$s"</string>
     <string name="couldn_t_load_these_messages">"Couldn’t load these messages"</string>
     <string name="couldn_t_search_messages">"Couldn’t search messages. Try again."</string>
@@ -1066,4 +1056,25 @@
     <string name="editing_message">"Editing message"</string>
     <string name="cancel_edit">"Cancel editing"</string>
     <string name="pin_failed">"Couldn\'t update this pin. Try again."</string>
+    <string name="picker_frequent">"Frequently used"</string>
+    <string name="picker_search_emoji">"Search emoji"</string>
+    <string name="picker_search_gifs">"Search GIPHY"</string>
+    <string name="picker_no_emoji">"No emoji match “%1$s”"</string>
+    <string name="picker_no_gifs">"No GIFs for “%1$s”"</string>
+    <string name="picker_recent">"Recent"</string>
+    <string name="picker_trending">"Trending"</string>
+    <string name="picker_failed">"Couldn\'t reach GIPHY."</string>
+    <string name="picker_loading_more">"Loading more"</string>
+    <string name="picker_gif_tile">"GIF, %1$s"</string>
+    <string name="picker_clear">"Clear search"</string>
+    <string name="emoji_cat_smileys">"Smileys and people"</string>
+    <string name="emoji_cat_nature">"Animals and nature"</string>
+    <string name="emoji_cat_food">"Food and drink"</string>
+    <string name="emoji_cat_activities">"Activities"</string>
+    <string name="emoji_cat_travel">"Travel and places"</string>
+    <string name="emoji_cat_objects">"Objects"</string>
+    <string name="emoji_cat_symbols">"Symbols"</string>
+    <string name="emoji_cat_flags">"Flags"</string>
+    <string name="picker_emoji">"Emoji"</string>
+    <string name="picker_gifs">"GIFs"</string>
 </resources>

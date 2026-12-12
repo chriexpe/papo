@@ -257,7 +257,10 @@ internal fun AppShell(
                     },
                 )
             }
-        conversation()
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalServerIdentities provides identities,
+            content = conversation,
+        )
     }
     if (youFor == serverId && scope != null)
         YouSheet(

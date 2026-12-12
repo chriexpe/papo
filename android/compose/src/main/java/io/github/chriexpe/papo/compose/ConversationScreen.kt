@@ -6,6 +6,7 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.items
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -64,18 +66,12 @@ internal fun ConversationScreen(
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val openProfile = LocalOpenProfile.current
     val serverName = scope.metadata?.server?.name.orEmpty()
-    var emojiPicker by remember(draftKey) { mutableStateOf(false) }
-    var pickerSearch by remember(draftKey) { mutableStateOf("") }
-    var pickerSearchRequested by remember(draftKey) { mutableStateOf(false) }
+    // The composer's picker and its open tab, or none (papo-compose-design §5).
+    var picker by remember(draftKey) { mutableStateOf<PickerTab?>(null) }
+    var editing by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
     var pickerDetail by remember(draftKey) { mutableStateOf<String?>(null) }
     var reactingTo by remember(draftKey) { mutableStateOf<String?>(null) }
-    var gifPicker by remember(draftKey) { mutableStateOf(false) }
     var showingMembers by remember(draftKey) { mutableStateOf(false) }
-    fun closeEmojiPicker() {
-        emojiPicker = false
-        pickerSearchRequested = false
-        pickerSearch = ""
-    }
 
     // The window: what to open and how many times a new one was asked for.
     val savedPosition =
@@ -160,7 +156,9 @@ internal fun ConversationScreen(
         if (keyboardVisible || imeInsets.getBottom(density) > 0) {
             keyboard?.hide()
             focus.clearFocus()
-        } else if (emojiPicker) closeEmojiPicker() else onBack()
+        } else if (picker != null) picker = null
+        // Back leaves an edit, the chat draft as it was.
+        else if (editing != null) editing = null else onBack()
     }
     var headerHeight by remember { mutableStateOf(90.dp) }
     var composerHeight by remember { mutableStateOf(90.dp) }
@@ -186,7 +184,6 @@ internal fun ConversationScreen(
     var selected by remember(draftKey) { mutableStateOf<String?>(null) }
     // The custom card whose long press opened the actions: Edit then edits that card.
     var selectedEmbed by remember(draftKey) { mutableStateOf<String?>(null) }
-    var editing by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
     // Editing happens in the composer, with its own draft (papo-compose-design §6).
     val edit = remember(editing) { editing?.let { MessageEdit(scope, channelId, it) } }
     var editingEmbeds by remember(draftKey) { mutableStateOf<Pair<MessageItem, Int>?>(null) }
@@ -205,8 +202,7 @@ internal fun ConversationScreen(
             editingEmbeds != null ||
             reactionPeople != null ||
             showingPins ||
-            emojiPicker ||
-            gifPicker ||
+            picker != null ||
             showingMembers ||
             reactingTo != null
     val currentBlocked by rememberUpdatedState(readingBlocked)
@@ -530,37 +526,57 @@ internal fun ConversationScreen(
                 onCancelOpening = { jumpToLatest() },
                 onOpenOriginal = ::openOriginal,
                 onSent = { jumpToLatest() },
-                onEmoji = {
-                    keyboard?.hide()
-                    emojiPicker = true
+                pickerTab = picker,
+                // A tab's button opens the picker on it, and closes it when it is the open one.
+                // Opening lowers the keyboard (§5); the field taking focus closes the picker.
+                onPicker = { tab ->
+                    if (picker == tab) picker = null
+                    else {
+                        keyboard?.hide()
+                        focus.clearFocus()
+                        picker = tab
+                    }
                 },
-                onGif = {
-                    keyboard?.hide()
-                    gifPicker = true
-                },
+                onFieldFocus = { picker = null },
                 onHeight = { composerHeight = it },
             )
-            if (emojiPicker)
-                FloatingEmojiPicker(
-                    scope = scope,
-                    query = pickerSearch,
-                    onQueryChange = { pickerSearch = it },
-                    searchFocusRequested = pickerSearchRequested,
-                    onSearchFocus = { pickerSearchRequested = true },
-                    onClose = ::closeEmojiPicker,
-                    onPick = { emoji ->
+            picker?.let { tab ->
+                // A tap outside closes it: on the timeline, not on the header or the composer,
+                // whose buttons keep working (Emoji and GIF are the picker's tabs).
+                Box(
+                    Modifier.fillMaxSize()
+                        .padding(top = headerHeight, bottom = composerHeight)
+                        .zIndex(4f)
+                        .pointerInput(Unit) {
+                            detectTapGestures { picker = null }
+                        }
+                )
+                ExpressionPicker(
+                    scope,
+                    tab,
+                    onPickEmoji = { emoji ->
                         val token = emoji.composerToken(scope)
-                        if (token.isNotEmpty()) composer.update(composer.draft.insert(token))
+                        val edited = edit
+                        if (token.isEmpty()) Unit
+                        else if (edited != null) edited.draft = edited.draft.insert(token)
+                        else composer.update(composer.draft.insert(token))
+                    },
+                    onPickGif = { choice ->
+                        picker = null
+                        composer.sendGif(choice) { jumpToLatest() }
                     },
                     onDetail = { pickerDetail = it },
                     modifier =
                         Modifier.align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .fillMaxHeight()
-                            // Equal 8 dp gaps below the header pill and above the composer.
-                            .padding(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp)
+                            // One gap below the header pill and above the composer, as wide as
+                            // the composer.
+                            .padding(top = headerHeight + 8.dp, bottom = composerHeight)
+                            .padding(LocalUiDimensions.current.composerPadding)
                             .zIndex(5f),
                 )
+            }
         }
     }
     selected?.let { id ->
@@ -598,13 +614,8 @@ internal fun ConversationScreen(
             onDismiss = { showingMembers = false },
             onProfile = { openProfile(it) },
         )
-    if (gifPicker)
-        GifPicker(scope, onDismiss = { gifPicker = false }) { choice ->
-            gifPicker = false
-            composer.sendGif(choice) { jumpToLatest() }
-        }
     reactingTo?.let { id ->
-        EmojiPicker(scope, onDismiss = { reactingTo = null }) { emoji ->
+        ReactionEmojiSheet(scope, onDismiss = { reactingTo = null }) { emoji ->
             reactingTo = null
             scope.work.launch { scope.setReaction(channelId, id, emoji, add = true) }
         }

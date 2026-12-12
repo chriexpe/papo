@@ -10,6 +10,7 @@ class PapoApplication : Application() {
     internal val updates: AppUpdates by lazy { AppUpdates(this) }
     internal val sdk: AppSdk by lazy { AppSdk(this) }
     internal val notifications: AppNotifications by lazy { AppNotifications(this, sdk) }
+    internal val calls: AppCalls by lazy { AppCalls(this, sdk) }
 
     // A recovery link offered by an intent or an in-app link, until its dialog consumes it. The
     // token lives only in memory.
@@ -41,6 +42,8 @@ class PapoApplication : Application() {
         AppLanguage.update(this)
         // Deliveries are shown whenever the process runs, not only while a screen is open.
         notifications.start()
+        // A call outlives its screens: the service and audio follow the SDK's call lease.
+        calls.start()
         BackgroundSyncWorker.schedule(this)
     }
 }

@@ -30,6 +30,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 @Composable
 internal fun ProviderPlayer(url: String, onPlayer: (String?) -> Unit) {
@@ -221,6 +223,20 @@ private fun ProviderPlayerContent(url: String, onPlayer: (String?) -> Unit, visi
             webView.onPause()
             webView.destroy()
         }
+    }
+    // A call starting pauses the provider's video. Played again during the call, the WebView takes
+    // audio focus itself, which turns the call's microphone off as any other focus loss does.
+    val calls = (context.applicationContext as PapoApplication).calls
+    LaunchedEffect(webView) {
+        calls.lease
+            .map { it != null }
+            .distinctUntilChanged()
+            .collect { running ->
+                if (running) {
+                    fullscreen.hide()
+                    pauseProviderMedia(webView)
+                }
+            }
     }
     LaunchedEffect(webView, visible) {
         if (visible) webView.onResume()

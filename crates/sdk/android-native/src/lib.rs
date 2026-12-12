@@ -2,6 +2,7 @@
 //! JNI handles are private adapter transport: each is a cloned generated handle consumed once.
 //! No engine registry, independent SDK image, decoded frame array or domain JSON crosses JNI.
 mod destination;
+mod devices;
 #[cfg(feature = "integration-proof")]
 mod integration_proof;
 mod plugins;
@@ -76,7 +77,10 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeServices(
         if !*INITIALIZED.get_or_init(plugins::initialize) {
             return Err("native media tools unavailable");
         }
-        let factory = Arc::new(papo_call::GstreamerMediaFactory::default());
+        let factory = Arc::new(papo_call::GstreamerMediaFactory::new(
+            Arc::new(devices::AndroidDevices),
+            papo_call::ReceiveSlots::default(),
+        ));
         let config = papo_sdk::ClientConfig {
             media_engine: Some(factory.clone()),
             voice_recorder: Some(factory),

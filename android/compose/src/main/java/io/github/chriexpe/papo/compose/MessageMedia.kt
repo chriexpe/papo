@@ -215,6 +215,7 @@ internal fun BoxScope.PlayButton(title: String, play: () -> Unit) {
 internal class PlaybackHandle(
     val player: ExoPlayer,
     initialPlayIntent: Boolean = true,
+    private val calls: CallPlaybackYield? = null,
     private val save: (PlaybackBookmark) -> Unit = {},
 ) {
     private val owners = mutableMapOf<Any, Boolean>()
@@ -230,6 +231,7 @@ internal class PlaybackHandle(
 
     init {
         player.addListener(intentListener)
+        calls?.follow(player)
     }
 
     private var view: PlayerView? = null
@@ -300,6 +302,7 @@ internal class PlaybackHandle(
             inlineHost = null
             fullscreenHost = null
             player.removeListener(intentListener)
+            calls?.forget(player)
             player.release()
         } else applyVisibility()
     }
@@ -539,7 +542,11 @@ private fun BoxScope.PlayableMediaContent(
                                 playWhenReady = false
                                 prepare()
                             }
-                    PlaybackHandle(player, bookmark?.playWhenVisible ?: true) {
+                    PlaybackHandle(
+                        player,
+                        bookmark?.playWhenVisible ?: true,
+                        (context.applicationContext as PapoApplication).calls.playback,
+                    ) {
                         bookmarks?.save(id, it)
                     }
                 }

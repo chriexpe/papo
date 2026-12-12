@@ -1,0 +1,226 @@
+package io.github.chriexpe.papo.compose
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Person
+import android.app.Service
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
+import android.os.IBinder
+import android.os.PowerManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps a running call alive while the app is in the background, as the SDK's client call lease
+ * says: it starts when [AppCalls] binds an attempt and stops once the SDK reports the call over.
+ * Its notification opens the app, mutes and hangs up; each action names its exact attempt, and one
+ * made for an earlier attempt does nothing. It never restarts a call after the process died.
+ */
+class VoiceCallService : Service() {
+    companion object {
+        private const val CHANNEL = "calls"
+        private const val ID = 125
+
+        /** Whether the service is up; [AppCalls] starts it again when it is not. Main thread. */
+        internal var running = false
+            private set
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    /** The foreground types promised so far; 0 before the first promise. */
+    private var promisedTypes = 0
+
+    /** The attempt this instance last showed, the only one its destruction may end. */
+    private var shownTarget: CallControlTarget? = null
+
+    /** Android refused the microphone type to this instance; it is not asked again. */
+    private var microphoneRefused = false
+
+    /** Set when the service stopped itself because the call ended: nothing to tell the SDK. */
+    private var stopRequested = false
+
+    private val calls
+        get() = (application as PapoApplication).calls
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    // Bounded by the call: released in onDestroy, which the end of the call brings.
+    @SuppressLint("WakelockTimeout")
+    override fun onCreate() {
+        super.onCreate()
+        running = true
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL,
+                    ui(R.string.call_notification_channel),
+                    NotificationManager.IMPORTANCE_LOW,
+                )
+            )
+        // Android requires the foreground promise to be kept before anything else, even when the
+        // call has already ended by the time the service runs.
+        publish(calls.lease.value, calls.place.value)
+        wakeLock =
+            getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:call")
+                .apply { acquire() }
+        scope.launch {
+            combine(calls.lease, calls.place, ::Pair).collect { (lease, place) ->
+                if (lease == null) stopForCallEnd() else publish(lease, place)
+            }
+        }
+    }
+
+    private fun stopForCallEnd() {
+        if (stopRequested) return
+        stopRequested = true
+        // A call starting from here on needs a new service: this one is going away.
+        running = false
+        stopSelf()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val control = CallControl.of(intent?.action)
+        val target = CallControlTarget.from(intent?.data)
+        if (control != null && target != null) calls.control(target, control)
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        if (!stopRequested) running = false
+        scope.cancel()
+        if (wakeLock?.isHeld == true) wakeLock?.release()
+        wakeLock = null
+        // Destroyed by Android while its own call still runs: the SDK hears that the host ended it.
+        // Never for a later attempt another instance is starting to carry.
+        val ended = shownTarget
+        if (!stopRequested && ended != null && calls.lease.value?.target == ended) {
+            calls.hostTerminated(ended)
+        }
+        super.onDestroy()
+    }
+
+    private fun publish(lease: CallLease?, place: CallPlace) {
+        if (stopRequested) return
+        shownTarget = lease?.target ?: shownTarget
+        val title =
+            listOfNotNull(place.channel, place.server).joinToString(" · ").ifEmpty {
+                ui(R.string.app_name)
+            }
+        val detail =
+            when {
+                lease == null || !lease.connected -> ui(R.string.call_connecting)
+                lease.speaking != null -> ui(R.string.call_person_speaking, lease.speaking)
+                else -> uiQuantity(R.plurals.call_people_in_room, lease.people)
+            }
+        val open =
+            PendingIntent.getActivity(
+                this,
+                ID,
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        val notification =
+            Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_call_notification)
+                .setContentTitle(title)
+                .setContentText(detail)
+                .setContentIntent(open)
+                .setCategory(Notification.CATEGORY_CALL)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+        if (lease != null) {
+            notification.setStyle(
+                Notification.CallStyle.forOngoingCall(
+                    Person.Builder().setName(title).build(),
+                    action(lease.target, CallControl.Leave),
+                )
+            )
+            notification.addAction(
+                Notification.Action.Builder(
+                        Icon.createWithResource(
+                            this,
+                            if (lease.microphoneOn) R.drawable.ic_mic_notification
+                            else R.drawable.ic_mic_off_notification,
+                        ),
+                        ui(if (lease.microphoneOn) R.string.call_mute else R.string.call_unmute),
+                        action(lease.target, CallControl.ToggleMute),
+                    )
+                    .build()
+            )
+        }
+        show(notification.build())
+    }
+
+    /**
+     * Keeps the foreground promise once, and again only when the types change (the microphone
+     * permission was granted or taken back); later updates only replace the notification. Android
+     * refuses the microphone type while the app may not use it (from the background): the call then
+     * stays foreground for its sound, and a refused start ends this service.
+     */
+    private fun show(notification: Notification) {
+        val types = foregroundTypes()
+        if (types == promisedTypes) {
+            getSystemService(NotificationManager::class.java).notify(ID, notification)
+            return
+        }
+        try {
+            startForeground(ID, notification, types)
+            promisedTypes = types
+        } catch (refused: SecurityException) {
+            android.util.Log.w("PapoCall", "microphone type refused: ${refused::class.simpleName}")
+            microphoneRefused = true
+            promise(notification, foregroundTypes())
+        } catch (refused: IllegalStateException) {
+            // ForegroundServiceStartNotAllowedException: Android will not let this run now.
+            android.util.Log.w("PapoCall", "call service refused: ${refused::class.simpleName}")
+            stopForCallEnd()
+        }
+    }
+
+    private fun promise(notification: Notification, types: Int) {
+        try {
+            startForeground(ID, notification, types)
+            promisedTypes = types
+        } catch (refused: IllegalStateException) {
+            android.util.Log.w("PapoCall", "call service refused: ${refused::class.simpleName}")
+            stopForCallEnd()
+        }
+    }
+
+    /** Only the types whose permission is held now: Android refuses the start otherwise. */
+    private fun foregroundTypes(): Int {
+        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        if (
+            !microphoneRefused &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+        )
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        return types
+    }
+
+    private fun action(target: CallControlTarget, control: CallControl): PendingIntent =
+        PendingIntent.getService(
+            this,
+            0,
+            Intent(this, VoiceCallService::class.java)
+                .setAction(control.action)
+                .setData(target.uri(control)),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+}

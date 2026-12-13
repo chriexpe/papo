@@ -137,3 +137,97 @@ async fn an_acknowledged_heartbeat_measures_the_round_trip() {
     );
     assert_eq!(gateway.take_round_trip(), None);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_check_sends_a_heartbeat_now_and_a_silent_socket_ends_at_its_deadline() {
+    let (mut gateway, mut peer) = pair().await;
+    tokio::time::advance(Duration::from_secs(3)).await;
+    gateway.check_now(Duration::from_secs(5)).await.unwrap();
+    assert!(matches!(
+        peer.next().await.unwrap().unwrap(),
+        Message::Text(text) if text == HEARTBEAT
+    ));
+    let mut next = Box::pin(gateway.next());
+    tokio::time::advance(Duration::from_secs(4)).await;
+    assert!(poll!(next.as_mut()).is_pending());
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert!(matches!(next.await, Err(Error::HeartbeatTimeout)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_check_answered_in_time_keeps_the_socket() {
+    let (mut gateway, mut peer) = pair().await;
+    gateway.check_now(Duration::from_secs(5)).await.unwrap();
+    assert!(matches!(
+        peer.next().await.unwrap().unwrap(),
+        Message::Text(_)
+    ));
+    peer.send(Message::text(r#"{"type":"heartbeat_ack"}"#))
+        .await
+        .unwrap();
+    assert_eq!(
+        gateway.next().await.unwrap().unwrap().kind(),
+        "heartbeat_ack"
+    );
+    // The deadline passes with the check answered: a regular heartbeat goes, nothing ends.
+    let mut next = Box::pin(gateway.next());
+    tokio::time::advance(Duration::from_secs(5)).await;
+    assert!(poll!(next.as_mut()).is_pending());
+    assert!(matches!(
+        peer.next().await.unwrap().unwrap(),
+        Message::Text(_)
+    ));
+    tokio::time::advance(Duration::from_secs(20)).await;
+    assert!(poll!(next.as_mut()).is_pending());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_second_check_never_grants_a_silent_socket_more_time() {
+    let (mut gateway, mut peer) = pair().await;
+    gateway.check_now(Duration::from_secs(5)).await.unwrap();
+    assert!(matches!(
+        peer.next().await.unwrap().unwrap(),
+        Message::Text(_)
+    ));
+    tokio::time::advance(Duration::from_secs(3)).await;
+    gateway.check_now(Duration::from_secs(5)).await.unwrap();
+    let mut next = Box::pin(gateway.next());
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert!(poll!(next.as_mut()).is_pending());
+    // Due 5 s after the first check, not 5 s after the second.
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert!(matches!(next.await, Err(Error::HeartbeatTimeout)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_from_before_the_check_does_not_pass_it() {
+    let (mut gateway, mut peer) = pair().await;
+    let mut next = Box::pin(gateway.next());
+    tokio::time::advance(Duration::from_secs(25)).await;
+    assert!(poll!(next.as_mut()).is_pending());
+    assert!(matches!(
+        peer.next().await.unwrap().unwrap(),
+        Message::Text(_)
+    ));
+    drop(next);
+    // The scheduled heartbeat's answer is already on its way when the check comes.
+    peer.send(Message::text(r#"{"type":"heartbeat_ack"}"#))
+        .await
+        .unwrap();
+    gateway.check_now(Duration::from_secs(5)).await.unwrap();
+    assert!(
+        matches!(peer.next().await.unwrap().unwrap(), Message::Text(text) if text == HEARTBEAT)
+    );
+    assert_eq!(
+        gateway.next().await.unwrap().unwrap().kind(),
+        "heartbeat_ack"
+    );
+    assert_eq!(
+        gateway.take_round_trip(),
+        None,
+        "the check's own heartbeat still waits"
+    );
+    let next = Box::pin(gateway.next());
+    tokio::time::advance(Duration::from_secs(5)).await;
+    assert!(matches!(next.await, Err(Error::HeartbeatTimeout)));
+}

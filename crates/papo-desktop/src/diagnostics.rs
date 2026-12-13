@@ -77,9 +77,15 @@ pub(crate) async fn clear_media(client: ClientHandle) -> (bool, Option<StorageUs
     (cleared, storage_usage(client).await)
 }
 
-/// Starts a new connection for `account`.
+/// Starts a new connection for `account`, even one whose socket still answers: the person
+/// asked for it. An account without a verified session yet isn't online, so the hint path
+/// (`reconnect_account`) reconnects it now as well.
 pub(crate) fn reconnect(client: &ClientHandle, account: AccountId) {
-    match client.reconnect_account(account) {
+    let result = match client.session(account) {
+        Ok(session) => session.reconnect(),
+        Err(_) => client.reconnect_account(account),
+    };
+    match result {
         Ok(()) => log::info!("Diagnostics: reconnecting an account"),
         Err(error) => log::info!("Diagnostics: an account did not reconnect: {error}"),
     }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DirectionsCar
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,11 +71,11 @@ import com.papo.sdk.generated.searchUnicodeEmoji
 import com.papo.sdk.generated.unicodeEmojis
 import kotlinx.coroutines.launch
 
-/** The most columns the grid takes (Christian, 2026-12-12). */
-private const val MOST_COLUMNS = 8
-
-/** A cell is never under the touch target, so a narrow phone takes fewer columns. */
-private val LEAST_CELL = 44.dp
+/**
+ * The grid's columns at every width (Christian, 2026-12-12). On a 360 dp phone a cell is 41 dp,
+ * under the 44 dp target: he chose eight there over seven.
+ */
+private const val COLUMNS = 8
 
 /** The Unicode table and its alias search are the SDK's; a large search stays bounded. */
 private const val UNICODE_SEARCH_LIMIT = 400u
@@ -117,9 +119,7 @@ internal fun EmojiTab(
             ui(R.string.picker_search_emoji),
             onFocus = onSearchFocus,
         )
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val columns =
-                ((maxWidth - look.spaceMd * 2) / LEAST_CELL).toInt().coerceIn(1, MOST_COLUMNS)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             val grid = rememberLazyGridState()
             val coroutines = rememberCoroutineScope()
             // Each section's heading index, for the icon row's jumps and its current icon.
@@ -132,6 +132,18 @@ internal fun EmojiTab(
                         start
                     }
                 }
+            // A section that arrives above the top one (Frequently used, once the usage loads)
+            // shows at the top instead of pushing the view down, unless you have scrolled.
+            var topKey by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(sections) {
+                val oldTop = sections.indexOfFirst { it.key == topKey }
+                topKey = sections.firstOrNull()?.key
+                val atOldTop =
+                    grid.firstVisibleItemScrollOffset == 0 &&
+                        (grid.firstVisibleItemIndex == 0 ||
+                            grid.firstVisibleItemIndex == starts.getOrNull(oldTop))
+                if (oldTop > 0 && atOldTop) grid.scrollToItem(0)
+            }
             val current by
                 remember(starts) {
                     derivedStateOf {
@@ -144,7 +156,7 @@ internal fun EmojiTab(
                         coroutines.launch { grid.scrollToItem(starts[index]) }
                     }
                 LazyVerticalGrid(
-                    GridCells.Fixed(columns),
+                    GridCells.Fixed(COLUMNS),
                     state = grid,
                     // The search well's inset: icons, headings and cells start at its edge.
                     modifier = Modifier.weight(1f).padding(horizontal = look.spaceMd),
@@ -179,9 +191,8 @@ internal fun EmojiTab(
 }
 
 /**
- * The sections in the order Christian settled (2026-12-12): Frequently used, this server's emoji
- * under its name, then the Unicode categories. The favourite server emoji, which that order does
- * not name, keep their place after Frequently used until he says where they go. A search keeps the
+ * The sections in the order Christian settled (2026-12-12): Frequently used, the favourite server
+ * emoji, this server's emoji under its name, then the Unicode categories. A search keeps the
  * server's matches before Unicode's (§16.2), without the categories.
  */
 @Composable
@@ -203,11 +214,14 @@ private fun rememberSections(
         if (showFavorites)
             scope.favoriteStickers.filter { it in scope.emojis }.map { FfiReactionEmoji.Custom(it) }
         else emptyList()
+    // Derived, so the section appears when the catalog or the usage arrives after the picker opens.
+    val frequent by remember(scope) { derivedStateOf { scope.frequentEmoji(COLUMNS * 2) } }
     // The titles are keys too: a language change redraws the headings.
     return remember(
         scope,
         scope.emojis,
         trimmed,
+        frequent,
         favorites,
         serverName,
         identity,
@@ -236,7 +250,6 @@ private fun rememberSections(
                 }
         }
         buildList {
-            val frequent = scope.frequentEmoji(MOST_COLUMNS * 2)
             if (frequent.isNotEmpty())
                 add(
                     EmojiSection("frequent", frequentTitle, icon(Icons.Outlined.Schedule), frequent)
@@ -319,8 +332,18 @@ private val EMOJI_CATEGORIES =
 private fun SectionIcons(sections: List<EmojiSection>, current: Int, onJump: (Int) -> Unit) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
+    val row = rememberLazyListState()
+    // The current section's icon stays whole in view, as the grid scrolls or a section arrives.
+    LaunchedEffect(current, sections) {
+        val info = row.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == current }
+        val whole =
+            item != null && item.offset >= 0 && item.offset + item.size <= info.viewportEndOffset
+        if (!whole) row.scrollToItem(current)
+    }
     LazyRow(
         Modifier.fillMaxWidth().padding(vertical = look.spaceXs).testTag("emoji-sections"),
+        state = row,
         contentPadding = PaddingValues(horizontal = look.spaceMd),
     ) {
         items(sections.size, key = { sections[it].key }) { index ->

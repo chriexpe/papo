@@ -33,6 +33,8 @@ import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -224,7 +226,8 @@ private fun QuickReactions(
 ) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
-    val quick = remember(scope) { scope.quickReactions(QUICK_REACTIONS) }
+    // Derived, so the row fills in when the catalog arrives after the sheet opens.
+    val quick by remember(scope) { derivedStateOf { scope.quickReactions(QUICK_REACTIONS) } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(look.spaceSm)) {
         quick.forEach { emoji ->
             val mine = chips.any { it.emoji == emoji && it.mine }

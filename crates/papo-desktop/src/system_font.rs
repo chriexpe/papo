@@ -113,6 +113,10 @@ pub(crate) async fn run(_client: ClientHandle, updates: Updates<Shell>) {
 
 /// The family the desktop names, if it names one.
 async fn desktop_font() -> Option<String> {
+    if !crate::desktop_bus::PRESENT {
+        // No settings portal: the OS's font API answers for `system-ui`.
+        return None;
+    }
     let bus = zbus::connection::Builder::session()
         .build()
         .await

@@ -33,6 +33,11 @@ enum Hint {
 /// Runs until the client closes: watches the hint sources and reconnects
 /// every signed-in account on each hint.
 pub(crate) async fn run(client: ClientHandle) {
+    if !crate::desktop_bus::PRESENT {
+        // No logind or network monitor to hear from: the SDK's own backoff and heartbeat
+        // reconnect.
+        return;
+    }
     let (hints, mut heard) = mpsc::unbounded_channel();
     let sources = async move {
         let system = connect("system", zbus::connection::Builder::system()).await;

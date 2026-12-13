@@ -51,6 +51,7 @@ mod config_dir;
 mod confirm;
 mod conversation_settings;
 mod design;
+mod desktop_bus;
 mod device_settings;
 mod diagnostics;
 mod direct_list;

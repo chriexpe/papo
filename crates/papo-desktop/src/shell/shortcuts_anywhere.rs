@@ -89,13 +89,16 @@ impl Shell {
         self.anywhere.probing = true;
         let updates = sdk.updates();
         sdk.run(move |_client| async move {
-            let present = match zbus::Connection::session().await {
-                Ok(connection) => global_shortcuts::available(&connection).await.is_some(),
-                Err(error) => {
-                    log::info!("no session bus for shortcuts anywhere: {error}");
-                    false
-                }
-            };
+            // Without the bus there is no portal: the page shows the line for a desktop
+            // without one.
+            let present = crate::desktop_bus::PRESENT
+                && match zbus::Connection::session().await {
+                    Ok(connection) => global_shortcuts::available(&connection).await.is_some(),
+                    Err(error) => {
+                        log::info!("no session bus for shortcuts anywhere: {error}");
+                        false
+                    }
+                };
             updates.send(move |shell| shell.shortcuts_anywhere_probed(present));
         });
     }

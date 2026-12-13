@@ -49,6 +49,8 @@ pub(crate) use conversations::{
     keep_playing_name, size_name,
 };
 pub(crate) use general::{general_summary, language_name};
+#[cfg(target_os = "macos")]
+pub(crate) use notifications::dock_badge_name;
 pub(crate) use notifications::notifications_summary;
 pub(crate) use voice::{
     AnywhereFacts, CameraPreview, Meter, VoiceFacts, call_controls_name, device_kind, device_name,

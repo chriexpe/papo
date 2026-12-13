@@ -2,7 +2,7 @@
 //! Notify mentions, Show the message in the notification and Sound, which
 //! follow the account (`notifications.*`, as the server confirmed them),
 //! then Channel notifications, which opens the server card where each
-//! channel's mode is; and Tray counter, this device's.
+//! channel's mode is; and Tray counter, this device's, with Dock badge beside it on macOS.
 //!
 //! Owns this page's rows; saving a switch is the shell's
 //! (`shell/settings_notifications`).
@@ -54,14 +54,17 @@ pub(super) fn notifications(cx: &Context<'_>) -> Vec<Group> {
             rows: switches(account),
         });
     }
+    let tray_counter = Row {
+        id: RowId::TrayCounter,
+        title: strings::settings_tray_counter().to_owned(),
+        sub: Some(strings::settings_tray_counter_sub().to_owned()),
+        kind: Kind::Switch(cx.general.tray_counter),
+    };
     groups.push(Group {
         title: None,
-        rows: vec![Row {
-            id: RowId::TrayCounter,
-            title: strings::settings_tray_counter().to_owned(),
-            sub: Some(strings::settings_tray_counter_sub().to_owned()),
-            kind: Kind::Switch(cx.general.tray_counter),
-        }],
+        rows: std::iter::once(tray_counter)
+            .chain(dock_badge(cx))
+            .collect(),
     });
     groups.push(Group {
         title: None,
@@ -122,4 +125,38 @@ fn switches(account: &AccountFacts) -> Vec<Row> {
             kind: Kind::Note,
         },
     ]
+}
+
+/// Dock badge, on macOS only: the Dock is the Mac's.
+#[cfg_attr(
+    target_os = "macos",
+    expect(clippy::unnecessary_wraps, reason = "no Dock badge row off macOS")
+)]
+fn dock_badge(cx: &Context<'_>) -> Option<Row> {
+    #[cfg(target_os = "macos")]
+    {
+        Some(Row {
+            id: RowId::DockBadge,
+            title: strings::settings_dock_badge().to_owned(),
+            sub: None,
+            kind: Kind::Choice(dock_badge_name(cx.general.dock_badge).to_owned()),
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = cx;
+        None
+    }
+}
+
+/// A Dock badge choice's name, as its row and menu write it (macOS).
+#[cfg(target_os = "macos")]
+pub(crate) fn dock_badge_name(choice: crate::dock_badge::DockBadge) -> &'static str {
+    use crate::dock_badge::DockBadge;
+    match choice {
+        DockBadge::CountElseDot => strings::settings_dock_badge_count_else_dot(),
+        DockBadge::CountOnly => strings::settings_dock_badge_count_only(),
+        DockBadge::DotOnly => strings::settings_dock_badge_dot_only(),
+        DockBadge::Off => strings::settings_dock_badge_off(),
+    }
 }

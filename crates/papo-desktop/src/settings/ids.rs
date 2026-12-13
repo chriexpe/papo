@@ -179,6 +179,9 @@ pub(crate) enum RowId {
     StartInTray,
     /// Notifications › Tray counter.
     TrayCounter,
+    /// macOS: Notifications › Dock badge.
+    #[cfg(target_os = "macos")]
+    DockBadge,
     Language,
     ConfirmLinks,
     Trusted,
@@ -308,6 +311,9 @@ pub(crate) enum Change {
     KeepPlaying(crate::keep_playing::KeepPlaying),
     /// Compact videos' menu.
     CompactVideos(crate::compact_videos::CompactVideos),
+    /// macOS: Dock badge's menu.
+    #[cfg(target_os = "macos")]
+    DockBadge(crate::dock_badge::DockBadge),
     /// Noise suppression level's menu.
     NoiseSuppressionLevel(papo_sdk::NoiseSuppressionLevel),
     /// Call controls' menu.
@@ -331,6 +337,8 @@ impl Change {
             Change::Presence(_) => RowId::Presence,
             Change::KeepPlaying(_) => RowId::KeepPlaying,
             Change::CompactVideos(_) => RowId::CompactVideos,
+            #[cfg(target_os = "macos")]
+            Change::DockBadge(_) => RowId::DockBadge,
             Change::NoiseSuppressionLevel(_) => RowId::NoiseSuppressionLevel,
             Change::CallControls(_) => RowId::CallControls,
             Change::LeavingCall(_) => RowId::LeavingCall,

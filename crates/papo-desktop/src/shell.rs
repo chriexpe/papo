@@ -677,6 +677,8 @@ pub(crate) mod deleting;
 mod description;
 pub(crate) mod device_menu;
 pub(crate) mod direct;
+#[cfg(target_os = "macos")]
+mod dock_badge;
 mod draft_writes;
 mod editing;
 mod emoji_decode;

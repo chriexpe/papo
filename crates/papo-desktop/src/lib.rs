@@ -55,6 +55,7 @@ mod device_settings;
 mod diagnostics;
 mod direct_list;
 mod direct_pane;
+mod dock_badge;
 mod drop_card;
 mod embedded_players;
 mod emoji_images;

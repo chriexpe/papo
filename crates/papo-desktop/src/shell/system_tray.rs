@@ -39,6 +39,9 @@ pub(crate) struct TrayState {
     menu: Option<(bool, Option<TrayCall>)>,
     /// The badge the icon carries now, and whether the tooltip says a call.
     mark: Option<(Mark, bool)>,
+    /// macOS: what the Dock's badge shows, as Papo last set it (`dock_badge`).
+    #[cfg(target_os = "macos")]
+    pub(super) dock: super::dock_badge::DockShown,
 }
 
 /// Papo's tray icon.
@@ -81,8 +84,11 @@ impl Shell {
     /// Keeps the icon's badge and tooltip in step with what every account
     /// has unread (mentions and direct messages counted, else a dot), while
     /// Tray counter is on, and the tooltip with a call under way. The icon
-    /// is set only when its badge changes.
+    /// is set only when its badge changes. On macOS the Dock's badge follows
+    /// too, with or without the menu bar's icon.
     pub(crate) fn sync_tray_badge(&mut self) {
+        #[cfg(target_os = "macos")]
+        self.sync_dock_badge();
         let Some(tray) = self.tray.tray() else {
             return;
         };

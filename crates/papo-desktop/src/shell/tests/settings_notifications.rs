@@ -140,3 +140,21 @@ fn a_refusal_by_the_system_shows_its_line_with_open_system_settings_until_allowe
     assert!(!tree(&rt).contains("Notifications are off for Papo"));
     assert!(rt.find(&RowId::OpenNotificationSettings.key()).is_none());
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn on_macos_dock_badge_shows_its_choice_and_a_pick_saves_it() {
+    use crate::dock_badge::DockBadge;
+    use crate::shell::SettingChoice;
+    let mut rt = notifications_page();
+    let shown = tree(&rt);
+    assert!(shown.contains("Dock badge"), "{shown}");
+    assert!(shown.contains("Count, else dot"), "the default: {shown}");
+    rt.update(|shell, tx| {
+        shell.settings_chosen(SettingChoice::DockBadge(DockBadge::DotOnly), tx);
+    });
+    rt.frame(FRAME_S);
+    assert_eq!(rt.state.general.settings().dock_badge, DockBadge::DotOnly);
+    let shown = tree(&rt);
+    assert!(shown.contains("Dot only"), "{shown}");
+}

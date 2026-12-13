@@ -163,6 +163,8 @@ pub(crate) enum RowId {
     CompactVideos,
     /// Media › Keep playing when hidden.
     KeepPlaying,
+    /// Media › Video storage.
+    VideoStorage,
     /// Files › Save media to.
     SaveMediaTo,
     /// System › Close to tray (not on macOS: closing hides to the Dock there).
@@ -311,6 +313,8 @@ pub(crate) enum Change {
     KeepPlaying(crate::keep_playing::KeepPlaying),
     /// Compact videos' menu.
     CompactVideos(crate::compact_videos::CompactVideos),
+    /// Video storage's menu.
+    VideoStorage(crate::video_storage::VideoStorage),
     /// macOS: Dock badge's menu.
     #[cfg(target_os = "macos")]
     DockBadge(crate::dock_badge::DockBadge),
@@ -337,6 +341,7 @@ impl Change {
             Change::Presence(_) => RowId::Presence,
             Change::KeepPlaying(_) => RowId::KeepPlaying,
             Change::CompactVideos(_) => RowId::CompactVideos,
+            Change::VideoStorage(_) => RowId::VideoStorage,
             #[cfg(target_os = "macos")]
             Change::DockBadge(_) => RowId::DockBadge,
             Change::NoiseSuppressionLevel(_) => RowId::NoiseSuppressionLevel,

@@ -26,9 +26,11 @@ use crate::icons::PLAY;
 use crate::message_media::received::{MediaAt, MediaStyle, MediaSurface, Shown, picture_cell};
 use crate::message_media::video::{self, VideoCell};
 use crate::message_media::{inner_edge, single_box};
+use crate::playback::PlaybackFailure;
 use crate::strings;
 use crate::timeline::TimelineHost;
 use crate::timeline::content::Press;
+use crate::video_store::Reading;
 
 /// `message`'s previews at `at` (the message's place; each preview's follows its
 /// attachments), one under the other at the parent's gap; none when it draws none.
@@ -284,6 +286,15 @@ fn picture<S: TimelineHost>(
     let boxed = card_box(card, bounds)?;
     let base = single_box(boxed, look);
     if let Some((key, CardVideo::Clip { .. })) = clip_of(at.account, preview) {
+        let gone = style
+            .videos
+            .get(key)
+            .is_some_and(|shown| shown.reading == Reading::Failed(PlaybackFailure::Gone));
+        if gone {
+            return Some(super::refused::refused_clip::<S>(
+                base, at, preview, style, look,
+            ));
+        }
         let cell = VideoCell {
             at,
             key,

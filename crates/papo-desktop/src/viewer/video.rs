@@ -172,7 +172,7 @@ pub(crate) fn failure(failure: PlaybackFailure, look: &Look) -> El {
             let (said, save) = strings::video_unsupported();
             (said, Some(save))
         }
-        PlaybackFailure::Broken | PlaybackFailure::Unavailable => {
+        PlaybackFailure::Broken | PlaybackFailure::Unavailable | PlaybackFailure::Gone => {
             (strings::video_failed().to_owned(), None)
         }
     };

@@ -26,6 +26,7 @@ use crate::timeline::TimelineHost;
 use crate::web_view::{PageInput, PageTarget, PointerButton};
 
 mod overlays;
+pub(super) use overlays::{failure_panel, panel_button};
 
 use overlays::{ask, failed, glass_button, note, ring};
 

@@ -218,11 +218,11 @@ impl Shell {
                         Some(source) => {
                             super::video_bytes::streamed(&client, job.key.account, source).await
                         }
-                        None => None,
+                        None => Err(crate::playback::PlaybackFailure::Broken),
                     };
                     match opened {
-                        None => Err(crate::playback::PlaybackFailure::Broken),
-                        Some(bytes) => {
+                        Err(failure) => Err(failure),
+                        Ok(bytes) => {
                             tokio::task::spawn_blocking(move || engine.probe(bytes, job.box_px))
                                 .await
                                 .unwrap_or(Err(crate::playback::PlaybackFailure::Unavailable))
@@ -352,13 +352,13 @@ impl Shell {
         });
     }
 
-    /// A player for video `key` opened (or its bytes couldn't be read).
+    /// A player for video `key` opened, or its bytes couldn't be read (`failure`).
     pub(super) fn video_opened(
         &mut self,
         key: MediaKey,
         serial: u64,
         applied: Desired,
-        player: Option<Box<dyn Player>>,
+        player: Result<Box<dyn Player>, crate::playback::PlaybackFailure>,
     ) {
         if self.videos.opening.get(&key) != Some(&serial) {
             // No longer wanted, or superseded: dropping it stops it.
@@ -366,20 +366,19 @@ impl Shell {
         }
         self.videos.opening.remove(&key);
         let box_px = self.videos.opening_box.remove(&key).flatten();
-        if let Some(player) = player {
-            self.videos.players.insert(
-                key,
-                Live {
-                    player,
-                    applied,
-                    serial,
-                    box_px,
-                },
-            );
-        } else {
-            self.videos
-                .store
-                .player_failed(key, crate::playback::PlaybackFailure::Broken);
+        match player {
+            Ok(player) => {
+                self.videos.players.insert(
+                    key,
+                    Live {
+                        player,
+                        applied,
+                        serial,
+                        box_px,
+                    },
+                );
+            }
+            Err(failure) => self.videos.store.player_failed(key, failure),
         }
         // The store may have moved on while it opened.
         self.reconcile_videos();

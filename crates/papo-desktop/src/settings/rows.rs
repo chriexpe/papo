@@ -46,7 +46,7 @@ pub(crate) use appearance::{
 };
 pub(crate) use conversations::{
     HIGHLIGHT_HUES, compact_videos_name, compact_videos_sub, conversations_summary,
-    keep_playing_name, size_name,
+    keep_playing_name, size_name, video_storage_name,
 };
 pub(crate) use general::{general_summary, language_name};
 #[cfg(target_os = "macos")]

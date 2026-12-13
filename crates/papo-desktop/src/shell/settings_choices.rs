@@ -29,6 +29,8 @@ pub(crate) enum SettingChoice {
     KeepPlaying(crate::keep_playing::KeepPlaying),
     /// Compact videos' value.
     CompactVideos(crate::compact_videos::CompactVideos),
+    /// Video storage's value.
+    VideoStorage(crate::video_storage::VideoStorage),
     /// macOS: Dock badge's value.
     #[cfg(target_os = "macos")]
     DockBadge(crate::dock_badge::DockBadge),
@@ -72,6 +74,7 @@ impl Shell {
         } else {
             self.server_choice_items(row)
                 .or_else(|| super::settings_voice::voice_choice_items(self.voice_settings(), row))
+                .or_else(|| self.conversation_choice_items(row))
         };
         if let Some(items) = own_menu {
             self.open_choice_menu(row, items, tx);
@@ -141,24 +144,25 @@ impl Shell {
                     .collect()
             }
             RowId::Photo | RowId::Banner => self.picture_menu(row),
-            RowId::ImageSize => size_items(SizeSetting::Images(
-                self.conversations.settings().image_size,
-            )),
-            RowId::VideoSize => size_items(SizeSetting::Videos(
-                self.conversations.settings().video_size,
-            )),
-            RowId::EmbedSize => size_items(SizeSetting::Embeds(
-                self.conversations.settings().embed_size,
-            )),
-            RowId::KeepPlaying => keep_playing_items(self.conversations.settings().keep_playing),
-            RowId::CompactVideos => {
-                compact_videos_items(self.conversations.settings().compact_videos)
-            }
             #[cfg(target_os = "macos")]
             RowId::DockBadge => dock_badge_items(self.general.settings().dock_badge),
             _ => return,
         };
         self.open_choice_menu(row, items, tx);
+    }
+
+    /// A Conversations choice row's menu, the current value ticked; none for another row.
+    fn conversation_choice_items(&self, row: RowId) -> Option<Vec<MenuItem>> {
+        let settings = self.conversations.settings();
+        Some(match row {
+            RowId::ImageSize => size_items(SizeSetting::Images(settings.image_size)),
+            RowId::VideoSize => size_items(SizeSetting::Videos(settings.video_size)),
+            RowId::EmbedSize => size_items(SizeSetting::Embeds(settings.embed_size)),
+            RowId::KeepPlaying => keep_playing_items(settings.keep_playing),
+            RowId::CompactVideos => compact_videos_items(settings.compact_videos),
+            RowId::VideoStorage => video_storage_items(settings.video_storage),
+            _ => return None,
+        })
     }
 
     /// `row`'s menu of `items`, under it.
@@ -183,6 +187,7 @@ impl Shell {
             SettingChoice::MediaSize(size) => Change::MediaSize(size),
             SettingChoice::KeepPlaying(choice) => Change::KeepPlaying(choice),
             SettingChoice::CompactVideos(choice) => Change::CompactVideos(choice),
+            SettingChoice::VideoStorage(choice) => Change::VideoStorage(choice),
             #[cfg(target_os = "macos")]
             SettingChoice::DockBadge(choice) => Change::DockBadge(choice),
             SettingChoice::NoiseSuppressionLevel(level) => Change::NoiseSuppressionLevel(level),
@@ -224,6 +229,22 @@ fn keep_playing_items(current: crate::keep_playing::KeepPlaying) -> Vec<MenuItem
                 &format!("settings-keep-playing-{}", choice.saved()),
                 crate::settings::rows::keep_playing_name(choice),
                 MenuAction::Setting(SettingChoice::KeepPlaying(choice)),
+                false,
+            )
+            .with_radio(choice == current)
+        })
+        .collect()
+}
+
+/// Video storage's menu: each choice, `current` ticked.
+fn video_storage_items(current: crate::video_storage::VideoStorage) -> Vec<MenuItem> {
+    crate::video_storage::VideoStorage::ALL
+        .into_iter()
+        .map(|choice| {
+            MenuItem::plain(
+                &format!("settings-video-storage-{}", choice.saved()),
+                crate::settings::rows::video_storage_name(choice),
+                MenuAction::Setting(SettingChoice::VideoStorage(choice)),
                 false,
             )
             .with_radio(choice == current)

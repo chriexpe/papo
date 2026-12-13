@@ -23,6 +23,7 @@ use crate::compact_videos::CompactVideos;
 use crate::design::{MENTION_HIGHLIGHT_HUE_DEGREES, REPLY_HIGHLIGHT_HUE_DEGREES};
 use crate::device_settings::{SettingsFile, Stored, Write};
 use crate::keep_playing::KeepPlaying;
+use crate::video_storage::VideoStorage;
 
 mod saved_size;
 use saved_size::{SavedSize, saved_size};
@@ -63,6 +64,8 @@ const LINK_PREVIEWS_KEY: &str = "link_previews";
 const COMPACT_VIDEOS_KEY: &str = "compact_videos_mode";
 /// The earlier switch, on meaning Keep quality.
 const COMPACT_VIDEOS_SWITCH_KEY: &str = "compact_videos";
+/// Media › Video storage: "off", "256mb", "512mb" or "1gb".
+const VIDEO_STORAGE_KEY: &str = "video_storage";
 
 /// Everything the Conversations page holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -111,6 +114,8 @@ pub(crate) struct ConversationSettings {
     /// What videos attached from now on carry (D7d): off by default. Never retroactive: a
     /// draft keeps each tile's own choice.
     pub(crate) compact_videos: CompactVideos,
+    /// The space videos watched to the end are kept in, apart from the media cache.
+    pub(crate) video_storage: VideoStorage,
 }
 
 impl ConversationSettings {
@@ -149,6 +154,7 @@ impl Default for ConversationSettings {
             embed_size: EmbedSizeSetting::Medium,
             link_previews: true,
             compact_videos: CompactVideos::Off,
+            video_storage: VideoStorage::default(),
         }
     }
 }
@@ -215,6 +221,10 @@ impl ConversationStore {
                     })
                 })
                 .unwrap_or(defaults.compact_videos),
+            video_storage: prefs
+                .get::<String>(VIDEO_STORAGE_KEY)
+                .and_then(|saved| VideoStorage::of_saved(&saved))
+                .unwrap_or(defaults.video_storage),
         };
         ConversationStore {
             stored: Stored::new(settings),
@@ -302,6 +312,7 @@ fn entries(settings: &ConversationSettings) -> Vec<(&'static str, Value)> {
         ),
         (LINK_PREVIEWS_KEY, json!(settings.link_previews)),
         (COMPACT_VIDEOS_KEY, json!(settings.compact_videos.saved())),
+        (VIDEO_STORAGE_KEY, json!(settings.video_storage.saved())),
     ]
 }
 

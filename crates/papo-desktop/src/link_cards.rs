@@ -18,6 +18,7 @@ use crate::provider_players::PlayerKey;
 
 pub(crate) mod player;
 pub(crate) mod provider_marks;
+mod refused;
 mod track;
 pub(crate) mod view;
 

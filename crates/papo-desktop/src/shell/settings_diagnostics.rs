@@ -120,6 +120,9 @@ impl Shell {
             RowId::SaveMediaTo => self.choose_media_folder(tx),
             RowId::ChannelNotifications => self.open_channel_notifications(tx),
             RowId::TestSound => self.play_test_sound(),
+            RowId::CheckNow => {
+                self.update_event(crate::app_update::Event::CheckNowPressed, tx);
+            }
             _ => {}
         }
     }

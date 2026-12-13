@@ -132,6 +132,13 @@ pub(crate) unsafe fn take_error(error: *mut GError) -> String {
     }
 }
 
+/// Sets GLib's program name to `name`. GLib takes it once: call before any thread starts.
+pub(crate) fn set_program_name(name: &str) {
+    let name = c_string(name);
+    // SAFETY: GLib copies the string; it's a valid C string for the call.
+    unsafe { glib_sys::g_set_prgname(name.as_ptr()) };
+}
+
 /// `text` as a C string, with any NUL cut out (an address never has one).
 pub(crate) fn c_string(text: &str) -> CString {
     CString::new(text.replace('\0', "")).unwrap_or_default()

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.chriexpe.Papo</id>
+  <launchable type="desktop-id">io.github.chriexpe.Papo.desktop</launchable>
+
+  <name>Papo</name>
+  <summary>Chat on your Papo servers</summary>
+  <summary xml:lang="pt-BR">Converse nos seus servidores Papo</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+
+  <description>
+    <p>Papo is a self-hosted chat with text, voice and video. This is its desktop client.</p>
+    <p xml:lang="pt-BR">Papo é um chat self-hosted de texto, voz e vídeo. Este é o seu cliente para desktop.</p>
+    <ul>
+      <li>Several servers at once, each with its own accounts</li>
+      <li xml:lang="pt-BR">Vários servidores ao mesmo tempo, cada um com as suas contas</li>
+      <li>Formatted messages, replies, reactions and custom emoji</li>
+      <li xml:lang="pt-BR">Mensagens formatadas, respostas, reações e emoji próprios</li>
+      <li>Pictures, GIFs, video and audio in the conversation; attachments cropped and cleaned of their metadata before they are sent</li>
+      <li xml:lang="pt-BR">Imagens, GIFs, vídeo e áudio na conversa; anexos recortados e limpos dos seus metadados antes do envio</li>
+      <li>Voice and video calls with screen sharing</li>
+      <li xml:lang="pt-BR">Chamadas de voz e vídeo com compartilhamento de tela</li>
+      <li>Notifications, and a tray icon with your unread count</li>
+      <li xml:lang="pt-BR">Notificações e um ícone na bandeja com o que falta ler</li>
+    </ul>
+  </description>
+
+  <categories>
+    <category>Network</category>
+    <category>InstantMessaging</category>
+  </categories>
+
+  <keywords>
+    <keyword>chat</keyword>
+    <keyword>messaging</keyword>
+    <keyword>self-hosted</keyword>
+  </keywords>
+
+  <developer id="io.github.chriexpe">
+    <name>chriexpe</name>
+  </developer>
+
+  <url type="homepage">https://github.com/chriexpe/papo-frontend</url>
+  <url type="bugtracker">https://github.com/chriexpe/papo-frontend/issues</url>
+  <url type="vcs-browser">https://github.com/chriexpe/papo-frontend</url>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+  </content_rating>
+</component>

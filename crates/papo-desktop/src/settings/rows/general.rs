@@ -2,7 +2,7 @@
 //! (`docs/design.md` §8, §15.7): Language; Links (Confirm external links,
 //! Trusted domains, Embedded players), the domains themselves with a field
 //! that adds one, and the players' switch and sites; Files (Save media to);
-//! System (Close to tray).
+//! System (Close to tray); Updates (Check for updates, in a build that checks, §18).
 //!
 //! Owns these pages' rows; the settings are `general_settings`',
 //! `trusted_domains`' and `embedded_players`'.
@@ -16,7 +16,7 @@ use papo_sdk_ui::PlayerProvider;
 
 pub(super) fn general(cx: &Context<'_>) -> Vec<Group> {
     let settings = cx.general;
-    vec![
+    let mut groups = vec![
         Group {
             title: None,
             rows: vec![Row {
@@ -62,7 +62,19 @@ pub(super) fn general(cx: &Context<'_>) -> Vec<Group> {
             title: Some(strings::settings_group_system().to_owned()),
             rows: system(cx),
         },
-    ]
+    ];
+    if cx.system.updates.is_some() {
+        groups.push(Group {
+            title: Some(strings::settings_group_updates().to_owned()),
+            rows: vec![Row {
+                id: RowId::CheckForUpdates,
+                title: strings::settings_check_for_updates().to_owned(),
+                sub: Some(strings::settings_check_for_updates_summary().to_owned()),
+                kind: Kind::Switch(settings.check_for_updates),
+            }],
+        });
+    }
+    groups
 }
 
 /// General › System: Close to tray; Start at login where it can be set;

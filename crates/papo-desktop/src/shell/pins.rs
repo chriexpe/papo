@@ -112,7 +112,8 @@ impl Shell {
     pub(crate) fn worked_outside(&mut self) -> bool {
         let search = self.search_worked_outside();
         let picker = self.picker_worked_outside();
-        self.pins_worked_outside() || search || picker
+        let update = self.update_worked_outside();
+        self.pins_worked_outside() || search || picker || update
     }
 
     fn pins_worked_outside(&mut self) -> bool {
@@ -271,13 +272,14 @@ impl Shell {
 
 /// What Escape closes, top first (`docs/design.md` §12, Close what is on
 /// top). Menus and dialogs take it themselves, as modals; under them, the
-/// pins panel, then the search. Only then does
+/// pins panel, then the search, then the update panel (§18). Only then does
 /// Escape do its own work where the keyboard is (end a reply or an edit,
 /// leave a message for the composer).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum OnTop {
     PinsPanel,
     Search,
+    UpdatePanel,
 }
 
 impl Shell {
@@ -286,7 +288,12 @@ impl Shell {
         if self.shown_pins_panel().is_some() {
             return Some(OnTop::PinsPanel);
         }
-        self.shown_search().is_some().then_some(OnTop::Search)
+        if self.shown_search().is_some() {
+            return Some(OnTop::Search);
+        }
+        // Only while it is drawn: over a shown conversation.
+        (self.app_update.notice.panel_open() && self.tabs.shown().is_some())
+            .then_some(OnTop::UpdatePanel)
     }
 
     /// Escape where the keyboard is: closes what is on top, keeping the
@@ -298,6 +305,11 @@ impl Shell {
                 self.cancel_opening();
             }
             Some(OnTop::Search) => self.fold_search(),
+            Some(OnTop::UpdatePanel) => {
+                self.app_update
+                    .notice
+                    .step(crate::app_update::Event::PanelClosed);
+            }
             None => return false,
         }
         true

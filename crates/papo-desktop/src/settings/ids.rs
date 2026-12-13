@@ -167,6 +167,8 @@ pub(crate) enum RowId {
     SaveMediaTo,
     /// System › Close to tray.
     CloseToTray,
+    /// General › Updates (§18).
+    CheckForUpdates,
     /// System › Start at login.
     StartAtLogin,
     /// System › Start in the tray.
@@ -253,6 +255,8 @@ pub(crate) enum RowId {
     ProviderStorage,
     ClearCache,
     Version,
+    /// Diagnostics › About's Check now (§18).
+    CheckNow,
     Field,
     Strength,
     Grain,

@@ -1,6 +1,5 @@
 [workspace]
 members = [
-    "crates/papo-core",
     "crates/papo-call",
     "crates/papo-desktop",
     "crates/sdk/api",

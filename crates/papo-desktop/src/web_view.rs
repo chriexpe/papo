@@ -40,6 +40,16 @@ mod sites;
 
 use keys::KeyPress;
 
+/// Gives the process its app ID as GLib's program name. Without a `GApplication`, WebKit takes
+/// its application ID from that name, else makes up `org.webkit.app-<hash>`. Inside Flatpak it
+/// names each web process's accessibility bus name after it, the Flatpak portal refuses a name
+/// outside the app's ID, and WebKit then aborts the whole app as the page opens. GLib takes the
+/// name once: call before any thread starts.
+#[cfg(target_os = "linux")]
+pub(crate) fn name_program(app_id: &str) {
+    glib::set_program_name(app_id);
+}
+
 /// A page, numbered by its opener.
 pub(crate) type PageId = u64;
 

@@ -41,6 +41,7 @@ fn context(appearance: &Appearance) -> Context<'_> {
             tray_shown: true,
             start_at_login: Some(false),
             at_login_note: None,
+            updates: None,
         },
         voice: super::rows::VoiceFacts {
             settings: &VOICE,

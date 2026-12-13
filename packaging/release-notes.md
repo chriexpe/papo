@@ -1,0 +1,57 @@
+## Installing on Linux / Instalando no Linux
+
+- **Flatpak**, for every distribution: download `Papo-<version>-linux-x86_64.flatpak` and open it with your software center, or run `flatpak install --user Papo-<version>-linux-x86_64.flatpak`. This build tells you when a new version is out.
+- **Arch Linux**: the AUR package `papo-bin`.
+- There are no `.deb`, `.rpm` or AppImage packages: Ubuntu, Fedora and other distributions lack parts Papo needs (players, call echo cancellation, video encoding) at the versions it needs, so they use the Flatpak, which brings them.
+
+- **Flatpak**, para qualquer distribuição: baixe `Papo-<versão>-linux-x86_64.flatpak` e abra na sua central de programas, ou rode `flatpak install --user Papo-<versão>-linux-x86_64.flatpak`. Esta versão avisa quando sai uma nova.
+- **Arch Linux**: o pacote do AUR `papo-bin`.
+- Não há pacotes `.deb`, `.rpm` nem AppImage: o Ubuntu, o Fedora e outras distribuições não têm, nas versões necessárias, partes de que o Papo precisa (players, cancelamento de eco nas chamadas, codificação de vídeo); nelas, use o Flatpak, que as traz.
+
+## Known limitations / Limitações conhecidas
+
+Messages and conversations
+- Every reply notifies the person you reply to; there is no switch to reply without mentioning yet.
+- There is no notifications inbox yet.
+- "Copy message link" and a picture's "Copy link" aren't available.
+- Attachments can't be marked as spoilers yet.
+- Voice messages show as audio files, without a speed control.
+- A custom emoji deleted on the server disappears from the picker only after Papo reconnects.
+
+Search
+- The words you searched for aren't highlighted in the results, and the number of results isn't shown.
+- `has:image` and `has:video` aren't available (`has:file` finds any attachment), and you can't search all of one person's direct messages at once.
+
+Links and players
+- Links to pictures other than GIFs stay links.
+- Video posters from other sites don't show the video's length.
+- Vimeo videos open in the browser.
+
+People and calls
+- The members list shows people online and offline, not grouped by role, and a name takes the colour of its oldest coloured role.
+- There are no calls in direct messages.
+- You can't see when someone else turned their sound off, or how long a call has been going.
+- On AMD graphics, camera and screen video are encoded by the processor, not the graphics card.
+
+Mensagens e conversas
+- Toda resposta notifica a pessoa respondida; ainda não há como responder sem mencionar.
+- Ainda não há uma caixa de notificações.
+- "Copiar link da mensagem" e o "Copiar link" de uma imagem não estão disponíveis.
+- Ainda não dá para marcar anexos como spoiler.
+- Mensagens de voz aparecem como arquivos de áudio, sem controle de velocidade.
+- Um emoji próprio apagado no servidor some do seletor só depois que o Papo reconecta.
+
+Busca
+- As palavras buscadas não aparecem destacadas nos resultados, e o número de resultados não é mostrado.
+- `has:image` e `has:video` não estão disponíveis (`has:file` encontra qualquer anexo), e não dá para buscar em todas as mensagens diretas de uma pessoa de uma vez.
+
+Links e players
+- Links para imagens que não sejam GIFs continuam como links.
+- As capas de vídeos de outros sites não mostram a duração.
+- Vídeos do Vimeo abrem no navegador.
+
+Pessoas e chamadas
+- A lista de membros mostra quem está online e offline, sem grupos por cargo, e um nome fica com a cor do seu cargo colorido mais antigo.
+- Não há chamadas em mensagens diretas.
+- Não dá para ver quando outra pessoa desligou o som, nem há quanto tempo a chamada está rolando.
+- Em placas AMD, o vídeo da câmera e da tela é codificado pelo processador, não pela placa de vídeo.

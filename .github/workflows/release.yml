@@ -1,8 +1,11 @@
 name: release
 
-# A `v*` tag builds the signed Android APK and publishes it. Desktop packages
-# return with the Rune client's packaging slice. A manual run builds the APK
-# without publishing.
+# A `v*` tag builds the signed Android APK and the desktop's Linux packages
+# (the Flatpak bundle and the tarball the AUR's papo-bin installs) and
+# publishes them, with packaging/release-notes.md (installing on Linux, known
+# limitations) leading the notes. A manual run builds everything without
+# publishing; run it on main to prime the Flatpak's module cache, which tags
+# can read but not save for each other.
 on:
   push:
     tags: ['v*']
@@ -117,17 +120,90 @@ jobs:
             ${{ env.ANDROID_APK }}
             ${{ env.ANDROID_APK }}.sha256
 
+  desktop-flatpak:
+    needs: version
+    runs-on: ubuntu-24.04
+    # WPE WebKit alone takes hours on a fresh cache.
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v5
+      - name: Free disk space for WebKit's build
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      # `cargo vendor` runs on the runner; the build itself uses the manifest's toolchain.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+      - name: Install Flatpak tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      # flatpak-builder's module cache: an unchanged WebKit is not built again.
+      - uses: actions/cache@v4
+        with:
+          path: target/flatpak/state
+          key: flatpak-${{ hashFiles('packaging/flatpak/io.github.chriexpe.Papo.yml', 'Cargo.lock') }}
+          restore-keys: flatpak-
+      - name: Build the Flatpak bundle
+        env:
+          PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
+          # This bundle, downloaded from the release, checks GitHub for newer ones.
+          PAPO_UPDATES_FROM: github
+          PAPO_FLATPAK_JOBS: "4"
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)"
+          bundle="Papo-$version-linux-x86_64.flatpak"
+          scripts/papo-desktop-flatpak.sh --bundle "$bundle"
+          sha256sum "$bundle" > "$bundle.sha256"
+          echo "FLATPAK_BUNDLE=$bundle" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: papo-linux-flatpak
+          path: |
+            ${{ env.FLATPAK_BUNDLE }}
+            ${{ env.FLATPAK_BUNDLE }}.sha256
+
+  desktop-arch:
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the Arch tarball
+        env:
+          PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
+        run: scripts/papo-desktop-arch.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: papo-linux-arch
+          path: |
+            target/arch/papo-*.tar.zst
+            target/arch/papo-*.tar.zst.sha256
+
   publish:
-    needs: android
+    needs: [android, desktop-flatpak, desktop-arch]
     runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
+      # The notes every release starts with: installing on Linux and the known limitations.
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: packaging/release-notes.md
+          sparse-checkout-cone-mode: false
+          path: source
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          # GitHub's generated list of changes follows these notes.
+          body_path: source/packaging/release-notes.md
           files: |
             *.apk
             *.apk.sha256
+            *.flatpak
+            *.flatpak.sha256
+            *.tar.zst
+            *.tar.zst.sha256
           generate_release_notes: true

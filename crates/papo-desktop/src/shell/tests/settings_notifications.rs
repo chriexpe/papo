@@ -114,3 +114,29 @@ fn channel_notifications_closes_the_panel_and_opens_the_server_card() {
     assert!(rt.state.settings().is_none());
     assert!(rt.find(GROWN_CARD_KEY).is_some(), "{}", tree(&rt));
 }
+
+#[test]
+fn a_refusal_by_the_system_shows_its_line_with_open_system_settings_until_allowed() {
+    let mut rt = notifications_page();
+    let before = tree(&rt);
+    assert!(
+        !before.contains("Notifications are off for Papo"),
+        "{before}"
+    );
+    rt.update(|shell, _tx| {
+        assert!(shell.notification_permission_read(rune_notify::Permission::Denied));
+    });
+    rt.frame(FRAME_S);
+    let refused = tree(&rt);
+    assert!(
+        refused.contains("Notifications are off for Papo in macOS."),
+        "{refused}"
+    );
+    assert!(rt.find(&RowId::OpenNotificationSettings.key()).is_some());
+    rt.update(|shell, _tx| {
+        assert!(shell.notification_permission_read(rune_notify::Permission::Allowed));
+    });
+    rt.frame(FRAME_S);
+    assert!(!tree(&rt).contains("Notifications are off for Papo"));
+    assert!(rt.find(&RowId::OpenNotificationSettings.key()).is_none());
+}

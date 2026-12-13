@@ -321,6 +321,9 @@ impl Shell {
         if !focused {
             // Keys pressed in Papo come up elsewhere, unheard.
             self.call_keys_lost();
+        } else if self.settings.is_some() {
+            // Back from System Settings, perhaps with notifications turned on.
+            self.read_notification_permission();
         }
         self.sync_seen_channel();
     }

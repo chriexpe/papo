@@ -19,6 +19,9 @@ pub(crate) struct SystemFacts {
     /// In a build that checks for updates (`docs/design.md` §18), Check now's state; none in
     /// other builds, which show neither Check for updates nor Check now.
     pub(crate) updates: Option<crate::app_update::CheckNow>,
+    /// macOS refused Papo's notifications: Notifications says so, with Open System
+    /// Settings.
+    pub(crate) notifications_refused: bool,
 }
 
 /// What the line under Start at login says.

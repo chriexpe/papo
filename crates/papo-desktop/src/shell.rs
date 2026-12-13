@@ -152,6 +152,8 @@ pub(crate) struct Shell {
     /// The channel seen now (`sync_seen_channel`), which the notifier tells
     /// each account's session.
     seen: tokio::sync::watch::Sender<Option<crate::timeline::TimelineKey>>,
+    /// Whether the system refused Papo's notifications (Settings › Notifications' line).
+    notification_permission: notification_permission::NotificationPermission,
     /// The notifications shown this run, for a click to open.
     notified: Arc<crate::notifier::Shown>,
     /// A clicked notification waiting for its account to be shown.
@@ -406,6 +408,7 @@ impl Default for Shell {
                 quitting: false,
             },
             seen: tokio::sync::watch::channel(None).0,
+            notification_permission: notification_permission::NotificationPermission::default(),
             notified: Arc::default(),
             waiting_notified: None,
             clicked_before_sdk: None,
@@ -699,6 +702,7 @@ mod message_menu;
 mod message_open;
 mod navigate;
 mod new_message;
+mod notification_permission;
 mod notified;
 mod outgoing;
 mod own_pictures;

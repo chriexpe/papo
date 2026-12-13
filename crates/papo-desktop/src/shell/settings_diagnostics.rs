@@ -116,6 +116,7 @@ impl Shell {
                 );
             }
             RowId::ClearCache => self.clear_media_cache(tx),
+            RowId::OpenNotificationSettings => self.open_notification_settings(),
             RowId::SignOut => self.sign_out_subject(),
             RowId::SaveMediaTo => self.choose_media_folder(tx),
             RowId::ChannelNotifications => self.open_channel_notifications(tx),

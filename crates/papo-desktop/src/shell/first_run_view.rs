@@ -36,6 +36,7 @@ pub(super) fn view(shell: &Shell, look: &Look, cx: &Cx<Shell>) -> El {
                 start_at_login: shell.start_at_login(),
                 at_login_note: shell.start_at_login_note(),
                 updates: shell.update_facts(),
+                notifications_refused: shell.notifications_refused(),
             },
             voice: shell.voice_facts(),
             server: None,

@@ -325,6 +325,7 @@ fn settings_panel(shell: &Shell, look: &Look, system_dark: bool, reduced_motion:
             start_at_login: shell.start_at_login(),
             at_login_note: shell.start_at_login_note(),
             updates: shell.update_facts(),
+            notifications_refused: shell.notifications_refused(),
         },
         voice: shell.voice_facts(),
         server: server.as_ref(),

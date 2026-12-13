@@ -380,6 +380,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                         enterConversation(account, channel, message)
                     },
                     onProfile = { account, user -> profileOf = account to user },
+                    onMessage = ::messagePerson,
                     onLogout = ::signOut,
                     onAddAccount = { addingAccountTo = it },
                     onFeedback = { feedback = it },

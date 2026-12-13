@@ -1154,4 +1154,6 @@
     <string name="video_storage">"Video storage"</string>
     <string name="video_storage_summary">"Space for videos you\'ve watched. Bigger videos still play."</string>
     <string name="video_storage_off">"Off"</string>
+    <string name="find_someone">"Find someone"</string>
+    <string name="no_one_found">"No one found"</string>
 </resources>

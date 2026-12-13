@@ -1,11 +1,6 @@
 package io.github.chriexpe.papo.compose
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,12 +29,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,23 +40,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 
 /** The call screen's two sides (papo-compose-design §7.4). */
 internal enum class CallSide {
     Chat,
     Call,
 }
-
-/** How long a notice stays (docs/design.md §17.6). */
-private const val NOTICE_MS = 4_000L
 
 /**
  * A call channel's screen (papo-compose-design §7.4, §7.6): its header with Chat · Call, then the
@@ -79,8 +66,7 @@ internal fun CallScreen(
     onRevealingChannels: (Boolean) -> Unit,
     focusMessage: String? = null,
 ) {
-    val calls = appCalls()
-    val context = LocalContext.current
+    val devices = LocalCallDevices.current
     val image by callImageState()
     val joined = image?.takeIf { it.isIn(scope, channelId) }
     val people = joined?.people ?: scope.voice.people(channelId)
@@ -90,86 +76,24 @@ internal fun CallScreen(
         }
     var joinMicrophone by rememberSaveable(channelId) { mutableStateOf(true) }
     var joinCamera by rememberSaveable(channelId) { mutableStateOf(false) }
-    var notice by remember { mutableStateOf<String?>(null) }
-    var soundSheet by remember { mutableStateOf(false) }
     var peopleSheet by remember { mutableStateOf(false) }
+    var personSheet by remember { mutableStateOf<String?>(null) }
     val openProfile = LocalOpenProfile.current
-    // A device problem the call reports comes up once, as a notice (docs/design.md §17.6).
-    val notices = joined?.notices.orEmpty()
-    var told by remember { mutableStateOf(emptySet<CallNotice>()) }
-    LaunchedEffect(notices) {
-        (notices - told).firstOrNull()?.let { notice = ui(it.text) }
-        told = notices
-    }
-    LaunchedEffect(notice) {
-        if (notice != null) {
-            delay(NOTICE_MS)
-            notice = null
-        }
-    }
-
-    val current by rememberUpdatedState(joined)
-    fun join() {
-        val microphone = joinMicrophone && context.holds(Manifest.permission.RECORD_AUDIO)
-        val camera = joinCamera && context.holds(Manifest.permission.CAMERA)
-        if (calls?.join(scope.session, channelId, microphone, camera) == false)
-            notice = ui(R.string.call_failed)
-    }
-    val joinPermissions =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            // Joining never waits for a device: what was refused stays off (§17.6).
-            if (joinMicrophone && !context.holds(Manifest.permission.RECORD_AUDIO))
-                notice = ui(R.string.microphone_permission_description)
-            else if (joinCamera && !context.holds(Manifest.permission.CAMERA))
-                notice = ui(R.string.call_camera_permission)
-            join()
-        }
-    val microphonePermission =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-            val call = current ?: return@rememberLauncherForActivityResult
-            if (allowed) calls?.setMicrophone(call.target, true)
-            else notice = ui(R.string.microphone_permission_description)
-        }
-    val cameraPermission =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-            val call = current ?: return@rememberLauncherForActivityResult
-            if (allowed) calls?.setCamera(call.target, true)
-            else notice = ui(R.string.call_camera_permission)
-        }
+    val navigation = LocalCallNavigation.current
+    val calls = appCalls()
+    val join = { devices?.join(scope.session, channelId, joinMicrophone, joinCamera) }
     val actions =
         CallStageActions(
             onJoinMicrophone = { joinMicrophone = !joinMicrophone },
             onJoinCamera = { joinCamera = !joinCamera },
-            onJoin = {
-                val missing = buildList {
-                    if (joinMicrophone && !context.holds(Manifest.permission.RECORD_AUDIO))
-                        add(Manifest.permission.RECORD_AUDIO)
-                    if (joinCamera && !context.holds(Manifest.permission.CAMERA))
-                        add(Manifest.permission.CAMERA)
-                }
-                if (missing.isEmpty()) join() else joinPermissions.launch(missing.toTypedArray())
-            },
-            onMicrophone = {
-                joined?.let { call ->
-                    val on = !call.microphoneOn
-                    if (on && !context.holds(Manifest.permission.RECORD_AUDIO))
-                        microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-                    else calls?.setMicrophone(call.target, on)
-                }
-            },
-            onCamera = {
-                joined?.let { call ->
-                    val on = !call.cameraOn
-                    if (on && !context.holds(Manifest.permission.CAMERA))
-                        cameraPermission.launch(Manifest.permission.CAMERA)
-                    else calls?.setCamera(call.target, on)
-                }
-            },
-            onSound = { soundSheet = true },
-            onLeave = { joined?.let { calls?.leave(it.target) } },
-            onTryAgain = ::join,
-            onPerson = openProfile,
-            onDismissNotice = { notice = null },
+            onJoin = { join() },
+            onMicrophone = { joined?.let { devices?.microphone(it) } },
+            onCamera = { joined?.let { devices?.camera(it) } },
+            onSound = { joined?.let { devices?.sound(it) } },
+            onLeave = { joined?.let { devices?.leave(it) } },
+            onTryAgain = { join() },
+            onPerson = { personSheet = it },
+            onDismissNotice = { devices?.notice = null },
         )
 
     val channelName = scope.channels.rows.items.firstOrNull { it.id == channelId }?.name.orEmpty()
@@ -197,6 +121,7 @@ internal fun CallScreen(
             )
         CallSide.Call -> {
             BackHandler(onBack = onBack)
+            HostsCallNotice(devices)
             var top by remember { mutableStateOf(90.dp) }
             Box(Modifier.fillMaxSize().background(PapoTheme.colors.surfaceContent)) {
                 CallStage(
@@ -209,7 +134,7 @@ internal fun CallScreen(
                     mayJoin = scope.voice.mayJoin(channelId),
                     joinMicrophone = joinMicrophone,
                     joinCamera = joinCamera,
-                    notice = notice,
+                    notice = devices?.notice,
                     actions = actions,
                     top = top,
                 )
@@ -218,22 +143,29 @@ internal fun CallScreen(
         }
     }
 
-    if (soundSheet && joined != null) {
-        val outputs by
-            (calls?.outputs ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) })
-                .collectAsState()
-        val output by
-            (calls?.output ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) })
-                .collectAsState()
-        CallSoundSheet(
-            soundOff = joined.soundOff,
-            outputs = outputs,
-            current = output,
-            onSoundOff = { off -> calls?.setSoundOff(joined.target, off) },
-            onOutput = { calls?.route(it) },
-            onDismiss = { soundSheet = false },
-        )
-    } else soundSheet = false
+    people
+        .firstOrNull { it.userId == personSheet }
+        ?.let { person ->
+            CallPersonSheet(
+                person,
+                onVolume =
+                    joined?.let { call ->
+                        { volume -> calls?.setVolume(call.target, person.userId, volume) }
+                    },
+                onProfile = {
+                    personSheet = null
+                    openProfile(person.userId)
+                },
+                onMessage =
+                    navigation?.let { nav ->
+                        {
+                            personSheet = null
+                            nav.message(scope.account.serverId, scope.account.userId, person.userId)
+                        }
+                    },
+                onDismiss = { personSheet = null },
+            )
+        }
     if (peopleSheet)
         CallPeopleSheet(
             people,
@@ -286,54 +218,58 @@ private fun BoxScope.CallHeader(
             Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(PapoTheme.look.pillCorner(dimensions.headerHeight)),
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(dimensions.surfaceInset),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                IconButton(onClick = onBack) {
-                    if (joined) Icon(Icons.Outlined.ExpandMore, ui(R.string.call_minimise))
-                    else Icon(Icons.Outlined.ArrowBack, ui(R.string.back_to_conversations))
-                }
-                SegmentedControl(
-                    CallSide.entries,
-                    side,
-                    label = {
-                        ui(
-                            if (it == CallSide.Chat) R.string.call_tab_chat
-                            else R.string.call_tab_call
-                        )
-                    },
-                    onSelect = onSide,
-                    modifier = Modifier.weight(1f),
-                    size = SegmentedSize.InPill,
-                    leading = {
-                        Icon(
-                            if (it == CallSide.Chat) Icons.Outlined.ChatBubbleOutline
-                            else Icons.Outlined.VolumeUp,
-                            null,
-                            Modifier.size(16.dp),
-                        )
-                    },
-                )
+            Column {
                 Row(
-                    Modifier.heightIn(min = 44.dp)
-                        .clip(PapoTheme.look.pillShape)
-                        .clickable(role = Role.Button, onClick = onPeople)
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = ui(R.string.call_people)
-                        }
-                        .padding(horizontal = 10.dp),
+                    Modifier.fillMaxWidth().padding(dimensions.surfaceInset),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(Icons.Outlined.PeopleOutline, null, Modifier.size(20.dp))
-                    Text(
-                        count.toString(),
-                        style = PapoTheme.look.type.smallMedium,
-                        color = colors.textPrimary,
+                    IconButton(onClick = onBack) {
+                        if (joined) Icon(Icons.Outlined.ExpandMore, ui(R.string.call_minimise))
+                        else Icon(Icons.Outlined.ArrowBack, ui(R.string.back_to_conversations))
+                    }
+                    SegmentedControl(
+                        CallSide.entries,
+                        side,
+                        label = {
+                            ui(
+                                if (it == CallSide.Chat) R.string.call_tab_chat
+                                else R.string.call_tab_call
+                            )
+                        },
+                        onSelect = onSide,
+                        modifier = Modifier.weight(1f),
+                        size = SegmentedSize.InPill,
+                        leading = {
+                            Icon(
+                                if (it == CallSide.Chat) Icons.Outlined.ChatBubbleOutline
+                                else Icons.Outlined.VolumeUp,
+                                null,
+                                Modifier.size(16.dp),
+                            )
+                        },
                     )
+                    Row(
+                        Modifier.heightIn(min = 44.dp)
+                            .clip(PapoTheme.look.pillShape)
+                            .clickable(role = Role.Button, onClick = onPeople)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = ui(R.string.call_people)
+                            }
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Outlined.PeopleOutline, null, Modifier.size(20.dp))
+                        Text(
+                            count.toString(),
+                            style = PapoTheme.look.type.smallMedium,
+                            color = colors.textPrimary,
+                        )
+                    }
                 }
+                // On the Chat side the call's controls are the header's second row (§7.4).
+                if (side == CallSide.Chat) CallRowSlot()
             }
         }
     }
@@ -369,14 +305,3 @@ private fun CallPeopleSheet(
             }
     }
 }
-
-private fun Context.holds(permission: String): Boolean =
-    checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-
-private val CallNotice.text: Int
-    get() =
-        when (this) {
-            CallNotice.NoMicrophone -> R.string.call_no_mic
-            CallNotice.CameraBusy -> R.string.call_camera_busy
-            CallNotice.CameraFailed -> R.string.call_camera_failed
-        }

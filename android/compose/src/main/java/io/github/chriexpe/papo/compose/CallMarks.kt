@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The talking ring's width and its gap from the avatar (docs/design.md §17.1, §17.2). */
-private val RING = 2.dp
+internal val CALL_RING = 2.dp
 
 /**
  * [person]'s avatar at [size], ringed in `call.speaking` outside it, 2 away, while they talk. The
@@ -30,9 +30,9 @@ internal fun CallAvatar(person: CallPerson, size: Dp, modifier: Modifier = Modif
     val shape = avatarShape()
     Box(
         modifier
-            .size(size + RING * 4)
+            .size(size + CALL_RING * 4)
             .then(
-                if (person.talking) Modifier.border(RING, PapoTheme.colors.callSpeaking, shape)
+                if (person.talking) Modifier.border(CALL_RING, PapoTheme.colors.callSpeaking, shape)
                 else Modifier
             ),
         contentAlignment = Alignment.Center,

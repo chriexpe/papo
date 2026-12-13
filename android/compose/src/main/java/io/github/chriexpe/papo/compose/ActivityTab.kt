@@ -187,41 +187,46 @@ private fun ActivityHeader(
             .padding(horizontal = look.spaceLg, vertical = look.spaceMd),
         shape = RoundedCornerShape(look.pillCorner(54.dp)),
     ) {
-        Column(Modifier.padding(look.spaceSm)) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = look.spaceMd),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    ui(R.string.nav_activity),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = look.type.title,
-                    color = colors.textPrimary,
-                )
-                IconButton(
-                    onClick = onMarkAll,
-                    enabled = canMarkAll,
-                    modifier =
-                        Modifier.testTag("mark-loaded-notifications").semantics {
-                            contentDescription = uiQuantity(R.plurals.inbox_mark_loaded, unread)
-                        },
+        Column {
+            Column(Modifier.padding(look.spaceSm)) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = look.spaceMd),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (marking) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else
-                        Icon(
-                            Icons.Outlined.DoneAll,
-                            null,
-                            tint = if (canMarkAll) colors.textSecondary else colors.textMuted,
-                        )
+                    Text(
+                        ui(R.string.nav_activity),
+                        Modifier.weight(1f).semantics { heading() },
+                        style = look.type.title,
+                        color = colors.textPrimary,
+                    )
+                    IconButton(
+                        onClick = onMarkAll,
+                        enabled = canMarkAll,
+                        modifier =
+                            Modifier.testTag("mark-loaded-notifications").semantics {
+                                contentDescription = uiQuantity(R.plurals.inbox_mark_loaded, unread)
+                            },
+                    ) {
+                        if (marking)
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else
+                            Icon(
+                                Icons.Outlined.DoneAll,
+                                null,
+                                tint = if (canMarkAll) colors.textSecondary else colors.textMuted,
+                            )
+                    }
                 }
+                SegmentedControl(
+                    ActivityFilter.entries,
+                    filter,
+                    label = { ui(it.labelId) },
+                    onSelect = onFilter,
+                    size = SegmentedSize.InPill,
+                )
             }
-            SegmentedControl(
-                ActivityFilter.entries,
-                filter,
-                label = { ui(it.labelId) },
-                onSelect = onFilter,
-                size = SegmentedSize.InPill,
-            )
+            // The call's place on this tab (papo-compose-design §2.1).
+            CallRowSlot()
         }
     }
 }

@@ -75,71 +75,75 @@ internal fun BoxScope.ConversationHeader(
             Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(look.pillCorner(dimensions.headerHeight)),
         ) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .testTag("channel-header")
-                    .animateContentSize(PapoTheme.motion.grow())
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel =
-                            if (descriptionExpanded) ui(R.string.hide_channel_description)
-                            else ui(R.string.show_channel_description),
-                    ) {
-                        onToggleDescription()
-                    }
-                    .semantics {
-                        stateDescription =
-                            if (descriptionExpanded) ui(R.string.expanded)
-                            else ui(R.string.collapsed)
-                    }
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(dimensions.surfaceInset),
-                    verticalAlignment = Alignment.CenterVertically,
+            Column {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .testTag("channel-header")
+                        .animateContentSize(PapoTheme.motion.grow())
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel =
+                                if (descriptionExpanded) ui(R.string.hide_channel_description)
+                                else ui(R.string.show_channel_description),
+                        ) {
+                            onToggleDescription()
+                        }
+                        .semantics {
+                            stateDescription =
+                                if (descriptionExpanded) ui(R.string.expanded)
+                                else ui(R.string.collapsed)
+                        }
                 ) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, ui(R.string.back_to_conversations))
+                    Row(
+                        Modifier.fillMaxWidth().padding(dimensions.surfaceInset),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Outlined.ArrowBack, ui(R.string.back_to_conversations))
+                        }
+                        UpdateIndicator()
+                        // Left-aligned after ←, 16/600 (§5).
+                        Text(
+                            channelName,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                            style =
+                                look.type.bodyStrong.copy(
+                                    fontSize = look.type.bodyStrong.fontSize * (16f / 14f),
+                                    lineHeight = look.type.bodyStrong.lineHeight * (16f / 14f),
+                                ),
+                            color = PapoTheme.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        IconButton(onClick = onPins) {
+                            Icon(Icons.Outlined.PushPin, ui(R.string.pinned_messages))
+                        }
+                        IconButton(onClick = onMembers) {
+                            Icon(
+                                Icons.Outlined.PeopleOutline,
+                                ui(R.string.community_members),
+                            )
+                        }
                     }
-                    UpdateIndicator()
-                    // Left-aligned after ←, 16/600 (§5).
-                    Text(
-                        channelName,
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                        style =
-                            look.type.bodyStrong.copy(
-                                fontSize = look.type.bodyStrong.fontSize * (16f / 14f),
-                                lineHeight = look.type.bodyStrong.lineHeight * (16f / 14f),
-                            ),
-                        color = PapoTheme.colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    IconButton(onClick = onPins) {
-                        Icon(Icons.Outlined.PushPin, ui(R.string.pinned_messages))
-                    }
-                    IconButton(onClick = onMembers) {
-                        Icon(
-                            Icons.Outlined.PeopleOutline,
-                            ui(R.string.community_members),
+                    if (descriptionExpanded) {
+                        Text(
+                            channelTopic.ifBlank {
+                                if (direct) ui(R.string.direct_conversation_with_1_s, channelName)
+                                else ui(R.string.no_channel_description_yet)
+                            },
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .padding(start = 56.dp, end = 20.dp)
+                                    .padding(top = 2.dp, bottom = 18.dp)
+                                    .heightIn(max = 160.dp)
+                                    .verticalScroll(rememberScrollState()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                if (descriptionExpanded) {
-                    Text(
-                        channelTopic.ifBlank {
-                            if (direct) ui(R.string.direct_conversation_with_1_s, channelName)
-                            else ui(R.string.no_channel_description_yet)
-                        },
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .padding(start = 56.dp, end = 20.dp)
-                                .padding(top = 2.dp, bottom = 18.dp)
-                                .heightIn(max = 160.dp)
-                                .verticalScroll(rememberScrollState()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                // The call, when there is one, is this pill's second row (§5, §7).
+                CallRowSlot()
             }
         }
         val connection = scope.connection

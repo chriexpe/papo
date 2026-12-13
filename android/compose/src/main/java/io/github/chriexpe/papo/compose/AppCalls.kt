@@ -7,6 +7,7 @@ import com.papo.sdk.ChannelState
 import com.papo.sdk.channelDeliveries
 import com.papo.sdk.clientCalls
 import com.papo.sdk.generated.FfiActiveCallData
+import com.papo.sdk.generated.FfiAudioSource
 import com.papo.sdk.generated.FfiCall
 import com.papo.sdk.generated.FfiCallEndReason
 import com.papo.sdk.generated.FfiCallPhase
@@ -46,8 +47,16 @@ internal data class CallLease(
 /** The names a call is shown under, as far as they are known yet. */
 internal data class CallPlace(val channel: String? = null, val server: String? = null)
 
-/** How the last attempt ended, for the words the call screens show. */
-internal data class CallEnd(val target: CallControlTarget, val reason: FfiCallEndReason)
+/**
+ * How the last attempt ended, for the words the call screens show: which call it was ([channelId],
+ * and its name when it was known) and why it ended.
+ */
+internal data class CallEnd(
+    val target: CallControlTarget,
+    val reason: FfiCallEndReason,
+    val channelId: String,
+    val channelName: String?,
+)
 
 /**
  * The process's one follower of the SDK's client call lease (desktop's call owner, for Android):
@@ -65,6 +74,10 @@ internal class AppCalls(private val application: Application, private val sdk: A
     private var heard: FfiTalkers? = null
     private var shown: Pair<CallControlTarget, FfiActiveCallData>? = null
     private var redraw: Job? = null
+    // Each person's kept volume, given to the attempt once when they are first seen in it.
+    private val volumes =
+        CallVolumes(application.getSharedPreferences(VOLUMES, android.content.Context.MODE_PRIVATE))
+    private val volumesGiven = mutableSetOf<String>()
 
     private val mutableLease = MutableStateFlow<CallLease?>(null)
     private val mutablePlace = MutableStateFlow(CallPlace())
@@ -101,6 +114,11 @@ internal class AppCalls(private val application: Application, private val sdk: A
         }
     }
 
+    /** Forgets how the last call ended, once the person has moved on from it. */
+    fun forgetEnd() {
+        mutableEnd.value = null
+    }
+
     /** Sends the call's sound to [target]. */
     fun route(target: CallAudioOutput): Boolean = audio.route(target)
 
@@ -133,6 +151,15 @@ internal class AppCalls(private val application: Application, private val sdk: A
     /** Turns [target]'s camera on or off. The caller holds the camera permission. */
     fun setCamera(target: CallControlTarget, on: Boolean): Boolean =
         withCall(target, "camera") { it.setCamera(on) }
+
+    /**
+     * Sets how loud [userId]'s voice is for you in [target]'s call, and keeps it on this phone for
+     * every later call they are in.
+     */
+    fun setVolume(target: CallControlTarget, userId: String, volume: Volume): Boolean {
+        volumes.set(userId, volume)
+        return withCall(target, "volume") { it.play(userId, volume) }
+    }
 
     /** Leaves [target]'s call; never asks (docs/design.md §17.3). */
     fun leave(target: CallControlTarget): Boolean = withCall(target, "leave") { it.leave() }
@@ -186,14 +213,25 @@ internal class AppCalls(private val application: Application, private val sdk: A
                     if (replaced) bind(client, target, data)
                     else if (call == null) attach(client, target)
                     mutableLease.value = lease(target, data)
+                    giveVolumes(target, data)
                     val history = heard ?: FfiTalkers().also { heard = it }
                     show(target, data, history.observeActive(active))
                     if (replaced || !VoiceCallService.running) startService()
                 }
             is FfiClientCallView.Ended -> {
+                // The name goes with the attempt: keep it for "You left {channel}".
+                val target = CallControlTarget(view.account, view.attempt)
+                val name =
+                    mutablePlace.value.channel
+                        ?: mutableEnd.value?.takeIf { it.target == target }?.channelName
                 unbind()
                 mutableEnd.value =
-                    CallEnd(CallControlTarget(view.account, view.attempt), view.reason)
+                    CallEnd(
+                        target,
+                        view.reason,
+                        view.channelId,
+                        name,
+                    )
             }
             FfiClientCallView.None,
             FfiClientCallView.Unrecognized -> unbind()
@@ -254,7 +292,18 @@ internal class AppCalls(private val application: Application, private val sdk: A
         }
     }
 
+    /** Gives the attempt the kept volume of each person it shows for the first time. */
+    private fun giveVolumes(target: CallControlTarget, data: FfiActiveCallData) {
+        val running = runningFor(target) ?: return
+        for (person in data.participants) {
+            if (!volumesGiven.add(person.userId)) continue
+            val kept = volumes.of(person.userId)
+            if (!kept.plain) attempt("volume") { running.play(person.userId, kept) }
+        }
+    }
+
     private fun releaseAttempt() {
+        volumesGiven.clear()
         redraw?.cancel()
         redraw = null
         shown = null
@@ -344,6 +393,15 @@ internal class AppCalls(private val application: Application, private val sdk: A
 
     private companion object {
         const val TAG = "PapoCall"
+        const val VOLUMES = "call-volumes"
+
+        fun FfiCall.play(userId: String, volume: Volume) =
+            setPlayback(
+                userId,
+                FfiAudioSource.MICROPHONE,
+                volume.percent.toUShort(),
+                volume.muted,
+            )
 
         fun lease(target: CallControlTarget, data: FfiActiveCallData): CallLease {
             val speaking =

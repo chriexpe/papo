@@ -1130,4 +1130,16 @@
     <string name="call_no_mic">"No microphone found. You can listen."</string>
     <string name="call_camera_busy">"Another app is using the camera."</string>
     <string name="call_camera_failed">"The camera couldn’t start."</string>
+    <string name="call_talking">"%1$s is talking · %2$d here"</string>
+    <string name="call_here">"%1$d here"</string>
+    <string name="call_left">"You left %1$s"</string>
+    <string name="call_rejoin">"Rejoin"</string>
+    <string name="call_open">"Open call"</string>
+    <string name="call_details">"Call details"</string>
+    <string name="call_group">"Call in %1$s, %2$s"</string>
+    <string name="call_dismiss">"Dismiss"</string>
+    <string name="call_volume">"Volume"</string>
+    <string name="call_volume_sub">"Kept on this phone for every call"</string>
+    <string name="call_mute_for_me">"Mute for me"</string>
+    <string name="call_view_profile">"View profile"</string>
 </resources>

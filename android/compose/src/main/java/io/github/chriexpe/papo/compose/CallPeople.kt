@@ -23,6 +23,8 @@ internal data class CallPerson(
     val sharing: Boolean,
     /** The signed-in account itself. */
     val you: Boolean,
+    /** Their voice as you hear it; known only inside a call you are in. */
+    val volume: Volume = Volume(),
 )
 
 /** How far the call has got, as the row's line and the call screen say it (§7.5). */
@@ -70,6 +72,10 @@ internal fun roomPerson(item: FfiRoomParticipantItem, ringed: Set<String>, you: 
 
 internal fun callPerson(item: FfiCallParticipantItem, ringed: Set<String>, you: String) =
     person(item.userId, item.nickname, item.username, item.device, ringed, you)
+        .copy(
+            volume =
+                Volume(item.microphonePlayback.gainPercent.toInt(), item.microphonePlayback.muted)
+        )
 
 /** The pictures [item] publishes that a surface may ask for. */
 internal fun videosOf(item: FfiCallParticipantItem): List<CallVideo> =

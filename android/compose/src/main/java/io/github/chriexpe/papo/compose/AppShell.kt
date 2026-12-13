@@ -128,6 +128,8 @@ internal fun AppShell(
                 onServer = { optionsFor = serverId },
                 onYou = { youFor = serverId },
                 modifier = Modifier.statusBarsPadding().padding(horizontal = EDGE, vertical = 8.dp),
+                // The call's place on these tabs (papo-compose-design §2.1, §7).
+                secondRow = { CallRowSlot() },
             )
         }
         val tabsShown = page == null && (!showingConversation || revealingTabs)

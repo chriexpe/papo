@@ -237,6 +237,28 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
         if (tab == AppTab.Servers) tab = AppTab.Chats
     }
     val leaveConversation: () -> Unit = { conversationId = "" }
+    // Opens a direct conversation with [user] as [account], as a profile's Message does.
+    fun messagePerson(account: FfiAccountId, user: String) {
+        val owner = scopes[account] ?: return
+        coroutines.launch {
+            runCatching { owner.session.operations().openDirectConversation(user) }
+                .getOrNull()
+                ?.let { it.value as? FfiOperationValue.Direct }
+                ?.let { enterConversation(account, it.value.id) }
+        }
+    }
+    val callDevices = rememberCallDevices()
+    val callNavigation =
+        CallNavigation(
+            openCall = { server, user, channel ->
+                enterConversation(FfiAccountId(server, user), channel)
+            },
+            session = { server, user -> scopes[FfiAccountId(server, user)]?.session },
+            message = { server, user, person -> messagePerson(FfiAccountId(server, user), person) },
+        )
+    // "You left {channel}" stays until the person moves on (docs/design.md §17.3).
+    val calls = application.calls
+    LaunchedEffect(tab, conversationId) { calls.forgetEnd() }
     // Each signed-in account's server name, for rows that mix accounts: the server's own name
     // once its account is open here, else its address.
     val serverNames =
@@ -328,6 +350,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                 LocalAccountScope provides scope,
                 LocalOpenProfile provides { id -> scope?.let { profileOf = it.account to id } },
                 LocalOpenExternalProfile provides { externalAuthor = it },
+                LocalCallDevices provides callDevices,
+                LocalCallNavigation provides callNavigation,
             ) {
                 AppShell(
                     ShellState(
@@ -379,16 +403,22 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                     onDismiss = { profileOf = null },
                     onMessage = { user ->
                         profileOf = null
-                        coroutines.launch {
-                            runCatching { owner.session.operations().openDirectConversation(user) }
-                                .getOrNull()
-                                ?.let { it.value as? FfiOperationValue.Direct }
-                                ?.let { enterConversation(account, it.value.id) }
-                        }
+                        messagePerson(account, user)
                     },
                 )
         }
         externalAuthor?.let { ExternalProfileSheet(it) { externalAuthor = null } }
+        CallSoundSheetHost(callDevices)
+        // A call's notice where no call surface shows it, as the app's other notices.
+        callDevices.notice
+            ?.takeIf { callDevices.noticeHosts == 0 }
+            ?.let { notice ->
+                FeedbackPill(
+                    notice,
+                    { callDevices.notice = null },
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp),
+                )
+            }
         // On the sign-in screen the form shows its own errors; elsewhere the pill does.
         if (feedback.isNotBlank() && (signedIn || tab != AppTab.Chats))
             FeedbackPill(

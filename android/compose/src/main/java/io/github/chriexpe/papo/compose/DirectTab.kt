@@ -162,52 +162,60 @@ private fun DirectHeader(query: String, onQuery: (String) -> Unit) {
             .padding(horizontal = look.spaceLg, vertical = look.spaceMd),
         shape = RoundedCornerShape(look.pillCorner(54.dp)),
     ) {
-        Column(
-            Modifier.padding(look.spaceSm),
-            verticalArrangement = Arrangement.spacedBy(look.spaceXs),
-        ) {
-            Text(
-                ui(R.string.nav_direct),
-                Modifier.padding(start = look.spaceMd, top = look.spaceSm, bottom = look.spaceXs)
-                    .semantics { heading() },
-                style = look.type.title,
-                color = colors.textPrimary,
-            )
-            Row(
-                Modifier.fillMaxWidth()
-                    .heightIn(min = 44.dp)
-                    .clip(look.pillShape)
-                    .background(colors.well)
-                    .padding(horizontal = look.spaceLg),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
+        Column {
+            Column(
+                Modifier.padding(look.spaceSm),
+                verticalArrangement = Arrangement.spacedBy(look.spaceXs),
             ) {
-                Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = colors.textMuted)
-                Box(Modifier.weight(1f)) {
-                    if (query.isEmpty())
-                        Text(
-                            ui(R.string.search_names_or_servers),
-                            style = look.type.body,
-                            color = colors.textMuted,
+                Text(
+                    ui(R.string.nav_direct),
+                    Modifier.padding(
+                            start = look.spaceMd,
+                            top = look.spaceSm,
+                            bottom = look.spaceXs,
                         )
-                    BasicTextField(
-                        query,
-                        onQuery,
-                        Modifier.fillMaxWidth().testTag("direct-search"),
-                        singleLine = true,
-                        textStyle = look.type.body.copy(color = colors.textPrimary),
-                        cursorBrush = SolidColor(colors.accent),
-                    )
-                }
-                if (query.isNotEmpty())
-                    IconButton(onClick = { onQuery("") }) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            ui(R.string.clear_direct_search),
-                            tint = colors.textMuted,
+                        .semantics { heading() },
+                    style = look.type.title,
+                    color = colors.textPrimary,
+                )
+                Row(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clip(look.pillShape)
+                        .background(colors.well)
+                        .padding(horizontal = look.spaceLg),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
+                ) {
+                    Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = colors.textMuted)
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty())
+                            Text(
+                                ui(R.string.search_names_or_servers),
+                                style = look.type.body,
+                                color = colors.textMuted,
+                            )
+                        BasicTextField(
+                            query,
+                            onQuery,
+                            Modifier.fillMaxWidth().testTag("direct-search"),
+                            singleLine = true,
+                            textStyle = look.type.body.copy(color = colors.textPrimary),
+                            cursorBrush = SolidColor(colors.accent),
                         )
                     }
+                    if (query.isNotEmpty())
+                        IconButton(onClick = { onQuery("") }) {
+                            Icon(
+                                Icons.Outlined.Close,
+                                ui(R.string.clear_direct_search),
+                                tint = colors.textMuted,
+                            )
+                        }
+                }
             }
+            // The call's place on this tab (papo-compose-design §2.1).
+            CallRowSlot()
         }
     }
 }

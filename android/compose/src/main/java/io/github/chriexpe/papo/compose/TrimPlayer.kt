@@ -107,7 +107,10 @@ internal fun rememberTrimPlayer(
     var original by remember(tile.key) { mutableStateOf<Pair<FfiStagedAttachment, Boolean>?>(null) }
     LaunchedEffect(tile.key) { original = tile.stagedOriginal() }
     DisposableEffect(original) {
-        onDispose { original?.let { (file, made) -> if (made) file.close() } }
+        // The handle this effect was given, not the state's current one: when the handle
+        // arrives, the effect that held none is disposed, and must not close the new one.
+        val held = original
+        onDispose { held?.let { (file, made) -> if (made) file.close() } }
     }
     val staged = original?.first
     val session = scope?.session

@@ -89,7 +89,7 @@ pub(super) fn chips<S: TimelineHost>(
                 .label(strings::action_add_reaction())
                 .tooltip::<S>(chip_add_key(id), strings::action_add_reaction(), &[])
                 .group_opacity(0.0, 1.0)
-                .on_press_tx(move |host: &mut S, tx| {
+                .on_press(move |host: &mut S, tx: &mut rune::Tx| {
                     let from = crate::emoji_picker::ReactFrom::Chips;
                     host.bar_pressed(key, id, super::hover_bar::BarPress::AddReaction(from), tx);
                 })
@@ -176,9 +176,8 @@ fn chip_cell<S: TimelineHost>(key: TimelineKey, id: Uuid, chip: &Chip, look: &Lo
         cell = cell.opacity(WAITING_OPACITY).busy(true);
     } else if chip.toggles {
         let emoji = shown.emoji.clone();
-        cell = cell
-            .hover(look.palette.surface_hover)
-            .on_press_tx(move |host: &mut S, tx| {
+        cell = cell.hover(look.palette.surface_hover).on_press(
+            move |host: &mut S, tx: &mut rune::Tx| {
                 host.bar_pressed(
                     key,
                     id,
@@ -187,7 +186,8 @@ fn chip_cell<S: TimelineHost>(key: TimelineKey, id: Uuid, chip: &Chip, look: &Lo
                     },
                     tx,
                 );
-            });
+            },
+        );
     }
     cell
 }

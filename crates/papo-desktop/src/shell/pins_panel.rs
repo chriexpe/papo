@@ -107,7 +107,7 @@ pub(super) fn panel(shell: &Shell, style: &Style, cx: &Cx<Shell>) -> Option<El> 
                 }
             })
             // A press on the shrunk panel stretches it back.
-            .on_background_press_tx(|shell: &mut Shell, tx| {
+            .on_background_press(|shell: &mut Shell, tx: &mut rune::Tx| {
                 if shell.shown_pins_panel().is_some_and(|panel| panel.peek) {
                     shell.pins_pressed(false, tx);
                 }
@@ -331,7 +331,9 @@ fn pin_row(open: &OpenTimeline, pin: &Pin, unpin: bool, marked: bool, style: &St
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
             .hover_group()
-            .on_press_tx(move |shell: &mut Shell, tx| shell.open_pin(key, id, false, tx))
+            .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
+                shell.open_pin(key, id, false, tx);
+            })
             .on_key(move |shell: &mut Shell, event: &KeyEvent, tx| {
                 if event.key != rune::Key::Enter {
                     return false;

@@ -108,7 +108,7 @@ fn search(picker: &EmojiPicker, look: &Look, padding: f32) -> El {
             .radius(11.0)
             .role("button")
             .label(strings::picker_clear())
-            .on_press_tx(|shell: &mut Shell, tx| shell.emoji_search_cleared(tx))
+            .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.emoji_search_cleared(tx))
             .hover(look.on_pill(look.palette.surface_pill_hover))
             .child(icon(&X, 14.0).color(look.palette.text_secondary))
     });
@@ -148,7 +148,9 @@ fn strip(picker: &EmojiPicker, given: &PickerLook<'_>, padding: f32) -> El {
             .hover_group()
             .hover(look.on_pill(look.palette.surface_pill_hover))
             // Its heading lands on the list's top edge.
-            .on_press_tx(move |_: &mut Shell, tx| tx.scroll_key_to(block_key(section), 0.0))
+            .on_press(move |_: &mut Shell, tx: &mut rune::Tx| {
+                tx.scroll_key_to(block_key(section), 0.0);
+            })
             .child(glyph)
     });
     row()

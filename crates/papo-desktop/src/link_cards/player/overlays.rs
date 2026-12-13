@@ -3,7 +3,7 @@
 //! a released poster and the failure. Pure; which shows when is `player`'s.
 
 use rune::edit::KeyEvent;
-use rune::{Color, El, LoopSpec, col, el, icon, row, text};
+use rune::{Color, El, LoopSpec, Tx, col, el, icon, row, text};
 
 use super::{Consent, PlayerEvent, ask_play_key, page_key, pressed_by_keys};
 use crate::design::{
@@ -37,7 +37,7 @@ pub(super) fn ask<S: TimelineHost>(at: MediaAt, key: PlayerKey, provider: &str, 
             .focusable(true)
             .label(label.clone())
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| {
+            .on_press(move |host: &mut S, tx: &mut Tx| {
                 host.player_event(at, key, PlayerEvent::Consent(consent), tx);
             })
             .child(text(label).font(look.font(TYPE_SMALL_MEDIUM)).color(ink));
@@ -145,7 +145,7 @@ pub(super) fn glass_button<S: TimelineHost>(
         .label(label)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |host: &mut S, tx| host.player_event(at, key, event, tx))
+        .on_press(move |host: &mut S, tx: &mut Tx| host.player_event(at, key, event, tx))
         .child(icon(shape, PLAYER_GLASS_ICON_PT).color(Color::WHITE));
     pressed_by_keys::<S>(button, at, key, event)
 }
@@ -187,7 +187,7 @@ pub(super) fn failed<S: TimelineHost>(at: MediaAt, key: PlayerKey, look: &Look) 
             .focusable(true)
             .label(label)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| host.player_event(at, key, event, tx));
+            .on_press(move |host: &mut S, tx: &mut Tx| host.player_event(at, key, event, tx));
         if let Some(shape) = shape {
             button = button.child(icon(shape, 14.0).color(look.palette.text_primary));
         }

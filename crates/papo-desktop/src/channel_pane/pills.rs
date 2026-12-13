@@ -61,7 +61,7 @@ pub(super) fn server_row(
     let options = settings.then(|| {
         pill_button(SERVER_OPTIONS_KEY, &GEAR, look)
             .label(strings::server_settings_title())
-            .on_press_tx(Shell::toggle_server_settings)
+            .on_press(Shell::toggle_server_settings)
     });
     let body = row()
         .key(SERVER_BODY_KEY)
@@ -77,7 +77,7 @@ pub(super) fn server_row(
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .radius(pill_button_radius(look))
-        .on_press_tx(Shell::toggle_card)
+        .on_press(Shell::toggle_card)
         .child(avatar(&server.name, image.map(Image::pixels), look))
         .child(names);
     pill_row(look)
@@ -116,7 +116,7 @@ pub(crate) fn switch_button(
     let mut button = pill_button(key, &SWITCH, look)
         .label(badge.label(strings::switch_account()))
         .expanded(open)
-        .on_press_tx(toggle);
+        .on_press(toggle);
     if open {
         button = button.fill(look.on_pill(look.palette.surface_pill_selected));
     } else if let Some(marker) = corner_marker(badge, look) {
@@ -186,7 +186,7 @@ pub(crate) fn account_pill(
 ) -> El {
     let settings = pill_button(crate::settings::SETTINGS_BUTTON_KEY, &GEAR, look)
         .label(strings::settings_title())
-        .on_press_tx(|shell: &mut Shell, tx| shell.toggle_settings(tx));
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.toggle_settings(tx));
     let names = col()
         .grow(1.0)
         .min_w(0.0)

@@ -111,7 +111,9 @@ impl Actions {
             .label(strings::card_message())
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |shell: &mut Shell, tx| shell.menu_picked(action.clone(), tx))
+            .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
+                shell.menu_picked(action.clone(), tx);
+            })
             .child(icon(&DIRECT, ROW_ICON_PT).color(look.palette.accent_on))
             .child(
                 text(strings::card_message())
@@ -150,7 +152,9 @@ impl Actions {
                 .label(label.to_owned())
                 .focusable(true)
                 .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-                .on_press_tx(move |shell: &mut Shell, tx| shell.menu_picked(action.clone(), tx))
+                .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
+                    shell.menu_picked(action.clone(), tx);
+                })
                 .child(
                     text(label.to_owned())
                         .font(look.font(TYPE_BODY))

@@ -64,7 +64,7 @@ pub(crate) fn picture_cell<S: MediaHost>(
             .role("button")
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| host.media_press(at, press, tx))
+            .on_press(move |host: &mut S, tx: &mut Tx| host.media_press(at, press, tx))
             .on_secondary_press(move |host: &mut S, press, tx| {
                 host.media_press(at, MediaPress::Menu(Some([press.x, press.y])), tx);
             })
@@ -76,7 +76,7 @@ pub(crate) fn picture_cell<S: MediaHost>(
             .color(look.palette.link)
             .role("button")
             .focusable(true)
-            .on_press_tx(move |host: &mut S, tx| host.media_press(at, MediaPress::Retry, tx));
+            .on_press(move |host: &mut S, tx: &mut Tx| host.media_press(at, MediaPress::Retry, tx));
         cell = cell.child(failed(retry, look));
     }
     if shown.gif {

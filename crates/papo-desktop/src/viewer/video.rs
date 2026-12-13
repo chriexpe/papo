@@ -161,7 +161,7 @@ fn button(
         .tooltip::<Shell>(key, label, &[])
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.viewer_video_press(press, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.viewer_video_press(press, tx))
         .child(icon(glyph, PILL_ICON_PT).color(look.palette.text_primary))
 }
 
@@ -193,6 +193,6 @@ pub(crate) fn failure(failure: PlaybackFailure, look: &Look) -> El {
                 .key("viewer-video-save")
                 .role("button")
                 .focusable(true)
-                .on_press_tx(Shell::viewer_save)
+                .on_press(Shell::viewer_save)
         }))
 }

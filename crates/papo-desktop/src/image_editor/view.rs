@@ -355,7 +355,7 @@ fn foot(shown: &Shown<'_>, look: &Look) -> El {
     let save = crate::confirm::action_button("editor-save", strings::editor_save(), false, look);
     // Unavailable, it looks it and does nothing; `editor_save` still checks.
     let save = if ready {
-        save.on_press_tx(Shell::editor_save)
+        save.on_press(Shell::editor_save)
     } else {
         save.disabled(true)
             .opacity(crate::design::BUTTON_DISABLED_OPACITY)

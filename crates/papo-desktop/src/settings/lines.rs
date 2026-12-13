@@ -45,7 +45,7 @@ pub(super) fn failed_line(setting_id: RowId, look: &Look) -> El {
                 .role("button")
                 .focusable(true)
                 .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-                .on_press_tx(|shell: &mut Shell, tx| shell.settings_retry(tx)),
+                .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.settings_retry(tx)),
         )
 }
 

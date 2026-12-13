@@ -153,7 +153,7 @@ pub(crate) fn player<S: MediaHost>(
             })
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| host.audio_press(at, key, press, tx))
+            .on_press(move |host: &mut S, tx: &mut rune::Tx| host.audio_press(at, key, press, tx))
     } else {
         disc.a11y_hidden()
     };

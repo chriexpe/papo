@@ -135,7 +135,9 @@ fn more_place(key: &'static str, rest: usize, side_pt: f32, ink: &StageInk, look
         .label(strings::call_more_people(rest))
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.call_more_pressed(key.to_owned(), tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
+            shell.call_more_pressed(key.to_owned(), tx);
+        })
         .center()
         .child(
             text(format!("+{rest}"))

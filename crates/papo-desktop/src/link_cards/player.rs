@@ -210,7 +210,7 @@ pub(super) fn poster_press<S: TimelineHost>(at: MediaAt, key: PlayerKey, loadabl
     el().key(format!("{}-poster", page_key(key)))
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .a11y_hidden()
-        .on_background_press_tx(move |host: &mut S, tx| host.player_event(at, key, event, tx))
+        .on_background_press(move |host: &mut S, tx: &mut Tx| host.player_event(at, key, event, tx))
 }
 
 /// `button`'s Enter and Space press it, before the message around it takes them (Enter opens
@@ -275,7 +275,7 @@ pub(super) fn play_disc_of<S: TimelineHost>(
         .focusable(true)
         .label(label)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |host: &mut S, tx| host.player_event(at, key, event, tx))
+        .on_press(move |host: &mut S, tx: &mut Tx| host.player_event(at, key, event, tx))
         .child(icon(&PLAY, icon_side).color(Color::WHITE));
     let disc = pressed_by_keys::<S>(disc, at, key, event);
     el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))

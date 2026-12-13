@@ -167,7 +167,7 @@ fn slot(id: RowId, picture: Option<&DraftPicture>, full: bool, look: &Look) -> E
     slot.hover(look.palette.surface_hover)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(|shell: &mut Shell, tx| shell.pick_emoji_picture(tx))
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.pick_emoji_picture(tx))
 }
 
 /// The server's emoji as tiles that wrap at the row's width.
@@ -271,5 +271,5 @@ fn remove(row_id: RowId, written: &str, usable: bool, tile_key: &str, look: &Loo
         .hover(look.palette.surface_pill_hover)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_ask(row_id, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.settings_ask(row_id, tx))
 }

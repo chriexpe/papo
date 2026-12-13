@@ -65,7 +65,7 @@ fn person_row(
     )
     .pl(PARTICIPANT_INDENT_PT)
     .pr(look.space(SPACE_MD))
-    .on_press_tx(move |shell: &mut Shell, tx| {
+    .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
         let (account, channel, user, key) = pressed.clone();
         shell.call_person_pressed(account, &channel, user, key, tx);
     })
@@ -87,7 +87,7 @@ fn more_row(channel: &str, rest: usize, look: &Look) -> El {
         .label(strings::call_more(rest))
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.select_channel(&id, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.select_channel(&id, tx))
         .child(
             text(strings::call_more(rest))
                 .font(look.font(TYPE_SMALL))

@@ -135,7 +135,7 @@ fn filter_chip(chip: AuditChip, word: &str, set: bool, look: &Look) -> El {
         face = face.child(icon(&CHEVRON_DOWN, ROW_ICON_PT * 0.75).color(ink));
     }
     let drawn = look.theme();
-    face.on_press_tx(move |shell: &mut Shell, tx| match chip {
+    face.on_press(move |shell: &mut Shell, tx: &mut rune::Tx| match chip {
         AuditChip::Deleted => shell.audit_toggle_deleted(),
         AuditChip::Clear => shell.audit_clear(),
         _ => shell.settings_choice(row_id, drawn, tx),

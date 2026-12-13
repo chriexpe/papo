@@ -93,7 +93,9 @@ pub(super) fn list_view(
                 // The list is read again at the press: the text may have
                 // changed since it was drawn.
                 .children(rows.into_iter().enumerate().map(|(index, row)| {
-                    row.on_press_tx(move |shell: &mut Shell, tx| shell.search_picked(index, tx))
+                    row.on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
+                        shell.search_picked(index, tx);
+                    })
                 })),
         )
 }

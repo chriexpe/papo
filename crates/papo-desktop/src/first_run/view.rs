@@ -77,7 +77,7 @@ pub(crate) fn back_to_appearance(look: &Look) -> El {
         .label(strings::first_run_back_to_appearance())
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(|shell: &mut Shell, tx| shell.first_run_back(tx))
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.first_run_back(tx))
         .child(
             icon(&ARROW_LEFT, ROW_ICON_PT)
                 .color(look.palette.text_secondary)

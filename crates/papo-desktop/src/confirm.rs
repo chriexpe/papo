@@ -60,7 +60,7 @@ pub(crate) fn confirm(
         question.danger,
         look,
     )
-    .on_press_tx(confirm);
+    .on_press(confirm);
     let frame = col()
         .key(question.key)
         .w(CONFIRM_WIDTH_PT)

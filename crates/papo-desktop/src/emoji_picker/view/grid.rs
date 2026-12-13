@@ -240,7 +240,7 @@ fn cell(at: usize, section: Section, choice: &EmojiChoice, keyboard: bool, draw:
         .label(label)
         .hover(tint)
         .on_hover_change(move |shell: &mut Shell, on, _tx| shell.emoji_hovered(at, on))
-        .on_press_tx(move |shell: &mut Shell, tx| {
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
             let keep = tx.mods().shift;
             shell.emoji_cell_pressed(at, keep, tx);
         })

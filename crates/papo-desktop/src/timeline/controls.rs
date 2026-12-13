@@ -67,7 +67,7 @@ pub(super) fn jump_stack<S: TimelineHost>(open: &OpenTimeline, style: &Style) ->
             action.to_owned()
         };
         let mut button = round_button("down", &ARROW_DOWN, &label, look)
-            .on_press_tx(move |host: &mut S, tx| host.down_pressed(key, tx));
+            .on_press(move |host: &mut S, tx: &mut rune::Tx| host.down_pressed(key, tx));
         if arrivals > 0 {
             let badge = count_pill(
                 Count::exact(arrivals),
@@ -161,7 +161,7 @@ pub(crate) fn saved_pill<S: TimelineHost>(name: &str, below_pt: f32, look: &Look
         .focusable(true)
         .radius(look.radius(RADIUS_CONTROL))
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(|host: &mut S, tx| host.saved_pill_shown(tx));
+        .on_press(|host: &mut S, tx: &mut rune::Tx| host.saved_pill_shown(tx));
     let pill = row()
         .key("saved-pill")
         .h(look.space(HEADER_PILL_HEIGHT))

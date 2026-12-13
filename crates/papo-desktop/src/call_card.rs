@@ -15,7 +15,7 @@
 pub(crate) mod person_menu;
 
 use papo_sdk::{AudioDeviceKind, Uuid};
-use rune::{El, ScrollSpec, col, el, icon, row, text};
+use rune::{El, ScrollSpec, Tx, col, el, icon, row, text};
 
 use crate::account_switch::{choice, divider, section};
 use crate::avatar_photos::AvatarPhotos;
@@ -279,7 +279,7 @@ fn person_row(shown: &ShownCard<'_>, person: &Person, look: &Look) -> El {
         let user = person.user;
         row = row
             .role("button")
-            .on_press_tx(move |shell: &mut Shell, tx| {
+            .on_press(move |shell: &mut Shell, tx: &mut Tx| {
                 shell.call_card_person_pressed(user, key.clone(), tx);
             });
     }
@@ -319,7 +319,7 @@ fn actions(shown: &ShownCard<'_>, look: &Look) -> El {
     let go = choice(CARD_GO_KEY.to_owned(), look)
         .role("button")
         .label(words.as_str())
-        .on_press_tx(|shell: &mut Shell, tx| shell.call_card_go_pressed(tx))
+        .on_press(|shell: &mut Shell, tx: &mut Tx| shell.call_card_go_pressed(tx))
         .child(icon(&JUMP, ROW_ICON_PT).color(look.palette.text_secondary))
         .child(action_words(&words, look));
     section(look)
@@ -360,7 +360,7 @@ fn device_row(kind: CardDevice, device: &str, look: &Look) -> El {
     choice(key.to_owned(), look)
         .role("button")
         .label(format!("{title}, {device}"))
-        .on_press_tx(move |shell: &mut Shell, tx| match kind {
+        .on_press(move |shell: &mut Shell, tx: &mut Tx| match kind {
             CardDevice::Audio(kind) => shell.open_device_menu(kind, key.to_owned(), tx),
             CardDevice::Camera => shell.open_camera_menu(key.to_owned(), tx),
         })

@@ -141,7 +141,7 @@ pub(super) fn bar<S: MediaHost>(
         .px(VIDEO_BAR_PAD_PT.1)
         .gradient(Color::TRANSPARENT, Color::BLACK.alpha(VIDEO_SCRIM_ALPHA))
         // A press on the bar's gaps is not a press on the picture.
-        .on_press_tx(|_: &mut S, _| {})
+        .on_press(|_: &mut S, _: &mut Tx| {})
         .child(controls);
     if shown_always {
         bar
@@ -167,7 +167,7 @@ fn button<S: MediaHost>(
         .label(label)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(press)
+        .on_press(press)
         .child(icon(glyph, VIDEO_ICON_PT).color(Color::WHITE))
 }
 
@@ -346,7 +346,7 @@ pub(super) fn play_mark<S: MediaHost>(
             .label(strings::video_play())
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(press),
+            .on_press(press),
         None => disc.a11y_hidden(),
     };
     el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))

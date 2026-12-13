@@ -200,7 +200,7 @@ fn glass_at_zero_opens_solid_and_reduced_motion_crossfades_glass() {
     // Rune's Reduce Motion turns presence motion into a crossfade; the glass crossfades as it
     // fades, out of layers.
     let mut rt = running_runtime();
-    rt.reduced_motion = true;
+    rt.set_system_reduced_motion(true);
     rt.update(Shell::toggle_settings);
     assert_fades(
         &until_rest(&mut rt),

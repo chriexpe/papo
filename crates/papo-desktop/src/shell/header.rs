@@ -186,7 +186,7 @@ fn members_button(shown: bool, look: &Look) -> El {
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(Shell::toggle_members)
+        .on_press(Shell::toggle_members)
         .child(icon(&crate::icons::MEMBERS, PILL_ICON_PT).color(tone))
 }
 
@@ -220,6 +220,6 @@ pub(super) fn pins_button(open: bool, look: &Look) -> El {
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(|shell: &mut Shell, tx| shell.pins_pressed(false, tx))
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.pins_pressed(false, tx))
         .child(icon(&crate::icons::PIN, PILL_ICON_PT).color(tone))
 }

@@ -256,7 +256,7 @@ fn with_caret(button: El, caret: Caret, tone: Tone, ink: &StageInk, look: &Look)
         .label(label)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| match caret {
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| match caret {
             Caret::Devices => shell.open_stage_devices(tx),
             Caret::Cameras => shell.open_camera_menu(STAGE_CAMERAS_KEY.to_owned(), tx),
         })

@@ -6,7 +6,7 @@
 //! Owns the parts' look and widths; which parts show is `call_pill`'s.
 
 use papo_sdk::LocalAudio;
-use rune::{El, LoopSpec, el, icon, row, text};
+use rune::{El, LoopSpec, Tx, el, icon, row, text};
 
 use super::button_radius;
 use crate::avatar_photos::AvatarPhotos;
@@ -206,7 +206,7 @@ fn body(
         .expanded(expanded)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(|shell: &mut Shell, tx| shell.call_pill_body_pressed(tx))
+        .on_press(|shell: &mut Shell, tx: &mut Tx| shell.call_pill_body_pressed(tx))
         .children(inner)
 }
 
@@ -311,14 +311,14 @@ pub(super) fn views(call: &PillCall, prefix: &str, side_pt: f32, look: &Look) ->
     // There is no pill in the call's own channel: Go to the call always has somewhere to go.
     let go = view_button(format!("{prefix}-go"), &JUMP, false, side_pt, look)
         .label(strings::call_go_to_call())
-        .on_press_tx(|shell: &mut Shell, tx| shell.call_card_go_pressed(tx));
+        .on_press(|shell: &mut Shell, tx: &mut Tx| shell.call_card_go_pressed(tx));
     let mark = crate::shell::call_layout_menu::layout_icon(call.stage_layout);
     let on = call.elsewhere != Elsewhere::Pill;
     let key = format!("{prefix}-view");
     let trigger = key.clone();
     let view = view_button(key, mark, on, side_pt, look)
         .label(strings::call_view_menu())
-        .on_press_tx(move |shell: &mut Shell, tx| {
+        .on_press(move |shell: &mut Shell, tx: &mut Tx| {
             shell.open_call_view_menu(trigger.clone(), tx);
         });
     vec![go, view]

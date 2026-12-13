@@ -353,7 +353,7 @@ fn open_disc<S: TimelineHost>(at: MediaAt, style: &MediaStyle, look: &Look) -> E
             .label(strings::embed_open_browser())
             .hover(Color::BLACK.alpha(PROVIDER_PLAY_HOVER_ALPHA))
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| {
+            .on_press(move |host: &mut S, tx: &mut rune::Tx| {
                 host.card_pressed(at, CardPress::OpenInBrowser, tx);
             });
     } else {

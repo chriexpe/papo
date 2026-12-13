@@ -84,7 +84,9 @@ impl Backend for Keychain {
 
     async fn delete(&mut self, key: SecretKey) -> Result<(), SecretStoreError> {
         let service = service(key);
-        self.run(move |store| store.delete(&service)).await
+        // Whether there was an entry to remove doesn't matter: absent is success.
+        self.run(move |store| store.delete(&service).map(|_removed| ()))
+            .await
     }
 }
 

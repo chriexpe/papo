@@ -202,7 +202,7 @@ fn target_row(shell: &Shell, target: &JumpTarget, chosen: bool, look: &Look) -> 
         ))
         .role("option")
         .label(badge.label(&spoken))
-        .on_press_tx(move |shell: &mut Shell, tx| shell.jump_picked(&picked, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.jump_picked(&picked, tx))
         .child(lead)
         .child(
             col()

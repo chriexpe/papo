@@ -262,7 +262,7 @@ fn swatch(
             .focusable(true)
             .focus_selected(chosen)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |shell: &mut Shell, tx| match pick {
+            .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| match pick {
                 Pick::Colour(role, colour) => shell.role_colour_pick(role, colour),
                 Pick::Custom(role) => shell.settings_page(PageId::ServerRoleColour(role), tx),
             })
@@ -292,7 +292,7 @@ pub(super) fn role_item(
     super::controls::pressable(line, look)
         .role("link")
         .label(format!("{spoken}, {count}"))
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_page(page, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.settings_page(page, tx))
         .child(role_dot(colour, look))
         .child(super::controls::value_text(count, look))
         .child(icon(&CHEVRON_RIGHT, ROW_ICON_PT).color(look.palette.text_muted))

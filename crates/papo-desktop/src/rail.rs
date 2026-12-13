@@ -142,7 +142,7 @@ impl Tile<'_> {
             .focusable(true)
             .focus_selected(self.selected)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |shell: &mut Shell, tx| shell.select_server(id, tx))
+            .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.select_server(id, tx))
             .on_drag(move |shell: &mut Shell, drag: &mut Drag, tx| shell.drag_server(id, drag, tx))
             .on_key(move |shell: &mut Shell, key: &KeyEvent, _tx| move_key(shell, id, key))
             .on_secondary_press(move |shell: &mut Shell, _press, _tx| {
@@ -256,7 +256,7 @@ fn direct_tile(shown: bool, badge: Badge, look: &Look) -> El {
         .focusable(true)
         .focus_selected(shown)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(|shell: &mut Shell, tx| shell.select_direct(tx))
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.select_direct(tx))
         .child(icon(&DIRECT, RAIL_ICON_PT).color(look.palette.text_secondary));
     let face = with_mentions(face, badge, true, look);
     place("rail-place-direct".to_owned(), shown, badge, look).child(face)

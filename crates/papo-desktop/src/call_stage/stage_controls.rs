@@ -48,7 +48,7 @@ pub(super) fn layout_control(layout: CallLayout, ink: &StageInk, look: &Look) ->
         .tooltip::<Shell>(LAYOUT_KEY, strings::call_layout(layout), &[])
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(|shell: &mut Shell, tx| {
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| {
             shell.open_call_layout(LayoutSurface::Stage, None, LAYOUT_KEY.to_owned(), tx);
         })
         .child(
@@ -78,7 +78,7 @@ pub(super) fn leading(extra: ControlsExtra, ink: &StageInk, look: &Look) -> Vec<
     let full_screen = extra.full_screen.then(|| {
         control(FULL_SCREEN_KEY, &FULLSCREEN, Tone::Rest, ink, look)
             .label(strings::call_full_screen())
-            .on_press_tx(|shell: &mut Shell, tx| {
+            .on_press(|shell: &mut Shell, tx: &mut rune::Tx| {
                 shell.call_stage_full_screen_pressed(FULL_SCREEN_KEY.to_owned(), tx);
             })
     });

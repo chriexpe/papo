@@ -253,7 +253,7 @@ fn row_frame(choice: Choice, label: String, selected: bool, look: &Look) -> El {
         ))
         .role("option")
         .label(label)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.suggestion_picked(&choice, tx));
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.suggestion_picked(&choice, tx));
     // The chosen row in the pill's selected tone, the one under the pointer in its hover tone.
     if selected {
         line.fill(look.on_pill(look.palette.surface_pill_selected))

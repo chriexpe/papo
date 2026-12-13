@@ -3,7 +3,7 @@
 //! and "No GIFs". The search and the chips are `view`'s.
 
 use papo_sdk_ui::MediaFit;
-use rune::{Anim, El, LoopSpec, ScrollSpec, col, el, icon, row, text};
+use rune::{Anim, El, LoopSpec, ScrollSpec, Tx, col, el, icon, row, text};
 
 use super::super::masonry::{self, GAP_PT, Placed};
 use super::super::{GifPicker, Giphy, Shelf};
@@ -103,7 +103,7 @@ fn tile(picker: &GifPicker, placed: Placed, width_pt: f32, given: &GifLook<'_>) 
         .label(label)
         .hover_group()
         .hover_motion(Anim::INSTANT, Anim::INSTANT)
-        .on_press_tx(move |shell: &mut Shell, tx| {
+        .on_press(move |shell: &mut Shell, tx: &mut Tx| {
             let keep = tx.mods().shift;
             shell.gif_pressed(at, keep, tx);
         })
@@ -113,7 +113,7 @@ fn tile(picker: &GifPicker, placed: Placed, width_pt: f32, given: &GifLook<'_>) 
             .font(look.font(TYPE_CAPTION))
             .color(look.palette.link)
             .role("button")
-            .on_press_tx(move |shell: &mut Shell, _tx| shell.gif_tile_retry(key));
+            .on_press(move |shell: &mut Shell, _tx: &mut Tx| shell.gif_tile_retry(key));
         tile = tile.child(failed(retry, look));
     }
     if keyboard {
@@ -210,7 +210,7 @@ fn unreachable(look: &Look) -> El {
                     .focusable(true)
                     .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
                     .hover(look.on_pill(look.palette.surface_pill_hover))
-                    .on_press_tx(|shell: &mut Shell, tx| shell.gif_try_again(tx))
+                    .on_press(|shell: &mut Shell, tx: &mut Tx| shell.gif_try_again(tx))
                     .child(
                         text(strings::picker_try_again())
                             .font(look.font(TYPE_SMALL_MEDIUM))

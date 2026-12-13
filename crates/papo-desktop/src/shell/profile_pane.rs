@@ -67,7 +67,7 @@ pub(super) fn button(shown: bool, look: &Look) -> El {
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(Shell::toggle_dm_profile)
+        .on_press(Shell::toggle_dm_profile)
         .child(icon(&USER, PILL_ICON_PT).color(tone))
 }
 

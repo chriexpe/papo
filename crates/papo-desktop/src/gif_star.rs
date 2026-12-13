@@ -66,7 +66,7 @@ pub(crate) fn star<S: crate::tooltip::TooltipHost>(
         .preserve_focus_on_press(true)
         .hover(look.on_pill(look.palette.surface_pill_hover))
         .hover_group()
-        .on_press_tx(press)
+        .on_press(press)
         .child(icon(shape, STAR_PT).color(ink).group_color(hover_ink));
     // Its own wrapper takes the GIF's group: the disc is a group of its own, for its icon.
     let mut holder = el()

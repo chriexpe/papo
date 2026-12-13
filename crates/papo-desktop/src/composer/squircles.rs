@@ -43,7 +43,7 @@ fn paperclip(look: &Look) -> El {
             strings::attach_button(),
             &[strings::shortcut_attach()],
         )
-        .on_press_tx(|shell: &mut Shell, tx| shell.attach_pressed(tx))
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.attach_pressed(tx))
         .child(
             icon(&PAPERCLIP, PILL_ICON_PT)
                 .color(look.palette.text_secondary)
@@ -56,7 +56,7 @@ fn microphone(look: &Look) -> El {
     squircle(RECORD_KEY, look)
         .label(strings::record_button())
         .tooltip::<Shell>(RECORD_KEY, strings::record_button(), &[])
-        .on_press_tx(Shell::record_pressed)
+        .on_press(Shell::record_pressed)
         .child(
             icon(&MIC, PILL_ICON_PT)
                 .color(look.palette.text_secondary)
@@ -77,7 +77,7 @@ fn stop(shown: &RecorderShown, look: &Look) -> El {
                 .fill(look.palette.danger),
         );
     if shown.stoppable() {
-        button.on_press_tx(Shell::record_pressed)
+        button.on_press(Shell::record_pressed)
     } else {
         button.disabled(true)
     }

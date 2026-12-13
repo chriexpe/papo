@@ -37,7 +37,7 @@ pub(super) fn history_handlers<S: TimelineHost>(message: El, key: TimelineKey, i
         // A press anywhere on the message that nothing in it took
         // (text, a link, the bar): the conversation was pressed.
         // The row stays a list item, and still takes the keyboard.
-        .on_background_press_tx(move |host: &mut S, _tx| host.message_pressed(key))
+        .on_background_press(move |host: &mut S, _tx: &mut rune::Tx| host.message_pressed(key))
         .focusable(true)
         // Only the keyboard focuses a message (Christian,
         // 2026-11-22): a click leaves the keyboard where it was.

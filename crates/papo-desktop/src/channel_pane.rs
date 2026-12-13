@@ -149,8 +149,9 @@ fn channels(
         let is_selected = selected == Some(channel.id.as_str());
         let id = channel.id.clone();
         rows.push(
-            channel_row(channel, people.len(), is_selected, look)
-                .on_press_tx(move |shell: &mut Shell, tx| shell.select_channel(&id, tx)),
+            channel_row(channel, people.len(), is_selected, look).on_press(
+                move |shell: &mut Shell, tx: &mut rune::Tx| shell.select_channel(&id, tx),
+            ),
         );
         if let Some(account) = account.filter(|_| !people.is_empty()) {
             rows.extend(participants::rows(

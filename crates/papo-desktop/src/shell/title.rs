@@ -151,7 +151,7 @@ pub(super) fn pill(title: &Title<'_>, strip: Option<El>, described: bool, look: 
                 false
             })
             .focusable(true)
-            .on_press_tx(|shell: &mut Shell, tx| shell.open_description(tx));
+            .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.open_description(tx));
     }
     match title {
         Title::Channel { name, call } => {

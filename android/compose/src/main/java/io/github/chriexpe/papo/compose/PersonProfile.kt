@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,7 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -411,56 +409,58 @@ internal fun PersonBlockDialog(
     val coroutines = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    PapoSheet(
+        onDismiss = onDismiss,
+        title =
+            ui(if (blocked) R.string.unblock_person_title else R.string.block_person_title, name),
+        dismissible = !busy,
+    ) {
+        Text(
+            ui(
+                if (blocked) R.string.unblock_person_explanation
+                else R.string.block_person_explanation
+            ),
+            Modifier.padding(horizontal = look.spaceXs),
+            style = look.type.body,
+            color = colors.textSecondary,
+        )
+        if (error.isNotBlank())
             Text(
-                ui(
-                    if (blocked) R.string.unblock_person_title else R.string.block_person_title,
-                    name,
-                )
+                error,
+                Modifier.padding(horizontal = look.spaceXs),
+                style = look.type.small,
+                color = colors.danger,
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    ui(
-                        if (blocked) R.string.unblock_person_explanation
-                        else R.string.block_person_explanation
-                    )
-                )
-                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !busy,
-                onClick = {
-                    busy = true
-                    error = ""
-                    coroutines.launch {
-                        try {
-                            if (blocked) scope.session.operations().unblockUser(id)
-                            else scope.session.operations().blockUser(id)
-                            onDismiss()
-                        } catch (cancellation: CancellationException) {
-                            throw cancellation
-                        } catch (_: Exception) {
-                            error = ui(R.string.sign_in_error_failed)
-                        } finally {
-                            busy = false
-                        }
+        // Blocking hides the conversation from both people: danger. Unblocking restores, so it
+        // takes the accent.
+        SheetButtonPair(
+            ui(if (blocked) R.string.unblock_person else R.string.block_person),
+            onAction = {
+                busy = true
+                error = ""
+                coroutines.launch {
+                    try {
+                        if (blocked) scope.session.operations().unblockUser(id)
+                        else scope.session.operations().blockUser(id)
+                        onDismiss()
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (_: Exception) {
+                        error = ui(R.string.sign_in_error_failed)
+                    } finally {
+                        busy = false
                     }
-                },
-                modifier = Modifier.testTag("confirm-person-block"),
-            ) {
-                Text(ui(if (blocked) R.string.unblock_person else R.string.block_person))
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text(ui(R.string.cancel)) }
-        },
-    )
+                }
+            },
+            onCancel = onDismiss,
+            container = if (blocked) colors.accent else colors.danger,
+            content = if (blocked) colors.accentOn else colors.dangerOn,
+            busy = busy,
+            modifier = Modifier.testTag("confirm-person-block"),
+        )
+    }
 }
 
 /** A bridged or app author's card: who they are, where from, their page and Copy name. */

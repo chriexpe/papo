@@ -26,7 +26,6 @@
     <string name="allow_android_notifications">"Allow Android notifications"</string>
     <string name="allow_android_notifications_to_receive_alerts">"Allow Android notifications to receive alerts."</string>
     <string name="already_have_an_account_sign_in">"Already have an account? Sign in"</string>
-    <string name="always_trust_1_s">"Always trust %1$s"</string>
     <string name="android_app_settings">"Android app settings"</string>
     <string name="android_notification_settings">"Android notification settings"</string>
     <string name="android_notifications_allowed">"Android notifications allowed"</string>
@@ -326,9 +325,7 @@
     <string name="online">"Online"</string>
     <string name="open_1_s_profile">"Open %1$s profile"</string>
     <string name="open_at_newest_message">"Open at newest message"</string>
-    <string name="open_external_link">"Open external link?"</string>
     <string name="open_external_profile">"Open external profile"</string>
-    <string name="open_link">"Open link"</string>
     <string name="open_notification_message">"Open notification message"</string>
     <string name="open_original">"Open original"</string>
     <string name="open_original_message">"Open original message"</string>
@@ -493,7 +490,6 @@
     <string name="this_channel_no_longer_exists">"This channel no longer exists."</string>
     <string name="this_identity_is_provided_by_an_app_integration">"This identity is provided by an app integration."</string>
     <string name="this_link_belongs_to_1_s">"This link belongs to %1$s"</string>
-    <string name="this_link_opens_outside_papo">"This link opens outside Papo."</string>
     <string name="this_permanently_deletes_the_channel_and_its_messages">"This permanently deletes the channel and its messages."</string>
     <string name="ban_member_confirmation">"This person will lose access to this server. Their messages remain in the conversation."</string>
     <string name="this_removes_the_category_other_channels_remain_available">"This removes the category. Other channels remain available."</string>
@@ -1089,4 +1085,10 @@
     <string name="custom_colour">"Custom colour"</string>
     <string name="members">"Members"</string>
     <string name="clear_filters">"Clear filters"</string>
+    <string name="open_this_link">"Open this link?"</string>
+    <string name="always_open_links_from_1_s">"Always open links from %1$s"</string>
+    <string name="open">"Open"</string>
+    <string name="open_link">"Open link"</string>
+    <string name="passwords_do_not_match">"The passwords don’t match."</string>
+    <string name="not_a_recovery_link">"This isn’t a recovery link."</string>
 </resources>

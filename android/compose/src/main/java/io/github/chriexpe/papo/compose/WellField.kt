@@ -1,6 +1,7 @@
 // A text field on the well colour (papo-compose-design §3: the well behind search fields, sliders
 // and segmented controls), for the forms that live in sheets and on settings pages: the password,
-// a domain, the profile's texts. Owns the drawing; what the text means is the caller's.
+// a domain, the profile's texts; and a value shown on the well to read or copy whole. Owns the
+// drawing; what the text means is the caller's.
 
 package io.github.chriexpe.papo.compose
 
@@ -14,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -135,4 +137,19 @@ internal fun WellField(
             }
         },
     )
+}
+
+/** A value to read or copy whole (a token, an address): mono on the well, selectable. */
+@Composable
+internal fun WellText(text: String, modifier: Modifier = Modifier) {
+    val look = PapoTheme.look
+    SelectionContainer(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(look.blockInner))
+            .background(PapoTheme.colors.well)
+            .padding(horizontal = look.spaceLg, vertical = look.spaceMd)
+    ) {
+        Text(text, style = look.type.mono, color = PapoTheme.colors.textPrimary)
+    }
 }

@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +52,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.SecureFlagPolicy
 
 /** The grabber's height with its padding (10 + 4 + 6). */
 private val GRABBER_HEIGHT = 20.dp
@@ -65,7 +67,8 @@ private val TOP_PILL_CLEARANCE = 78.dp
  * is on top). [rows] puts it on the settings panel's surface, so row blocks on it show (§4).
  * [stopAt], the bottom of a pinned preview from the window's top, keeps the sheet and its scrim
  * under it (§1); the page then draws [SheetScrim] over what lies under the preview. While
- * [dismissible] is false (work in flight) the scrim, a drag down and Back leave it open.
+ * [dismissible] is false (work in flight) the scrim, a drag down and Back leave it open. A [secure]
+ * sheet (a secret shown once) is kept out of screenshots and the recent apps.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +80,7 @@ internal fun PapoSheet(
     rows: Boolean = false,
     stopAt: Dp? = null,
     dismissible: Boolean = true,
+    secure: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = PapoTheme.colors
@@ -108,6 +112,10 @@ internal fun PapoSheet(
         // push
         // the sheet over the top pill; the content pads for both inside the limit instead.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        properties =
+            ModalBottomSheetProperties(
+                securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
+            ),
     ) {
         Column(
             Modifier.fillMaxWidth()

@@ -5,33 +5,18 @@
 
 package io.github.chriexpe.papo.compose
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.PersistableBundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.papo.sdk.generated.FfiCreatedWebhook
 import com.papo.sdk.generated.FfiUpdateWebhookIdentityRequest
-import com.papo.sdk.generated.webhookPostUrl
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -223,73 +208,4 @@ internal fun ServerWebhookIdentity(
             calls.note(ui(R.string.webhook_identity_saved))
         }
     }
-}
-
-/**
- * A new webhook's token, shown once: never saved, closed when the app leaves the screen, kept out
- * of screenshots, and copied as sensitive.
- */
-@Composable
-internal fun WebhookTokenDialog(
-    address: String,
-    created: FfiCreatedWebhook,
-    onDismiss: () -> Unit,
-) {
-    val token = remember(created) { String(created.token.copyBytes()) }
-    var copied by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val dismiss by rememberUpdatedState(onDismiss)
-    DisposableEffect(lifecycle, created) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) dismiss()
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        modifier = Modifier.testTag("webhook-token-dialog"),
-        title = { Text(ui(R.string.webhook_token_title, created.webhook.name.orEmpty())) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(ui(R.string.webhook_token_warning))
-                Text(token, fontFamily = FontFamily.Monospace)
-                FilledTonalButton(
-                    enabled = token.isNotBlank(),
-                    modifier = Modifier.testTag("copy-webhook-token"),
-                    onClick = {
-                        val clip = ClipData.newPlainText(ui(R.string.webhook_token), token)
-                        clip.description.extras =
-                            PersistableBundle().apply {
-                                putBoolean("android.content.extra.IS_SENSITIVE", true)
-                            }
-                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                            .setPrimaryClip(clip)
-                        copied = true
-                    },
-                ) {
-                    Text(ui(if (copied) R.string.copied else R.string.copy_token))
-                }
-                Text(
-                    ui(R.string.webhook_execution_endpoint),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    runCatching { webhookPostUrl(address, created.webhook.id.orEmpty()) }
-                        .getOrDefault(""),
-                    fontFamily = FontFamily.Monospace,
-                )
-                Text(
-                    ui(R.string.webhook_token_header_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(ui(R.string.done)) } },
-    )
 }

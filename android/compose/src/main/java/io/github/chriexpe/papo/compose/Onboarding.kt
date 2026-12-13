@@ -358,9 +358,12 @@ private fun OnboardingScreen(
     )
 }
 
-/** The centred column both screens share: its width kept, scrolling when the text is large. */
+/**
+ * The centred column the screens before an account share (Welcome, the account steps, account
+ * recovery): its width kept, scrolling when the text is large.
+ */
 @Composable
-private fun OnboardingColumn(content: @Composable ColumnScope.() -> Unit) {
+internal fun OnboardingColumn(content: @Composable ColumnScope.() -> Unit) {
     Box(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.Center,
@@ -377,7 +380,7 @@ private fun OnboardingColumn(content: @Composable ColumnScope.() -> Unit) {
 
 /** The step's one line of feedback, in danger. */
 @Composable
-private fun FeedbackLine(text: String) {
+internal fun FeedbackLine(text: String) {
     Text(
         text,
         Modifier.fillMaxWidth(),

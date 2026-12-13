@@ -100,8 +100,34 @@ private fun ConfirmBody(
             color = colors.textMuted,
         )
     }
+    SheetButtonPair(
+        confirmation.action,
+        onConfirm,
+        onCancel,
+        container = colors.danger,
+        content = colors.dangerOn,
+        busy = busy,
+    )
+}
+
+/**
+ * A sheet's two equal buttons across its width: Cancel on the left, the action on the right in
+ * [container] (danger for what loses something, the accent otherwise). Both wait while [busy].
+ */
+@Composable
+internal fun SheetButtonPair(
+    action: String,
+    onAction: () -> Unit,
+    onCancel: () -> Unit,
+    container: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color,
+    busy: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     Row(
-        Modifier.fillMaxWidth().padding(top = look.spaceMd),
+        modifier.fillMaxWidth().padding(top = look.spaceMd),
         horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
     ) {
         SheetButton(
@@ -114,11 +140,11 @@ private fun ConfirmBody(
             modifier = Modifier.weight(1f),
         )
         SheetButton(
-            confirmation.action,
-            onClick = onConfirm,
+            action,
+            onClick = onAction,
             enabled = !busy,
-            container = colors.danger,
-            content = colors.dangerOn,
+            container = container,
+            content = content,
             busy = busy,
             modifier = Modifier.weight(1f),
         )

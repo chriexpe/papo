@@ -26,7 +26,6 @@
     <string name="allow_android_notifications">"Permitir notificações do Android"</string>
     <string name="allow_android_notifications_to_receive_alerts">"Permita as notificações do Android para receber avisos."</string>
     <string name="already_have_an_account_sign_in">"Já tem uma conta? Entre"</string>
-    <string name="always_trust_1_s">"Sempre confiar em %1$s"</string>
     <string name="android_app_settings">"Ajustes do aplicativo no Android"</string>
     <string name="android_notification_settings">"Ajustes de notificações do Android"</string>
     <string name="android_notifications_allowed">"Notificações do Android permitidas"</string>
@@ -326,9 +325,7 @@
     <string name="online">"Online"</string>
     <string name="open_1_s_profile">"Abrir controles da chamada de %1$s"</string>
     <string name="open_at_newest_message">"Abrir na mensagem mais nova"</string>
-    <string name="open_external_link">"Abrir link externo?"</string>
     <string name="open_external_profile">"Abrir perfil externo"</string>
-    <string name="open_link">"Abrir link"</string>
     <string name="open_notification_message">"Abrir mensagem do aviso"</string>
     <string name="open_original">"Abrir original"</string>
     <string name="open_original_message">"Abrir mensagem original"</string>
@@ -493,7 +490,6 @@
     <string name="this_channel_no_longer_exists">"Este canal não existe mais."</string>
     <string name="this_identity_is_provided_by_an_app_integration">"Esta identidade é fornecida por uma integração de aplicativo."</string>
     <string name="this_link_belongs_to_1_s">"Este link pertence a %1$s"</string>
-    <string name="this_link_opens_outside_papo">"Este link abre fora do Papo."</string>
     <string name="this_permanently_deletes_the_channel_and_its_messages">"Isso exclui permanentemente o canal e suas mensagens."</string>
     <string name="ban_member_confirmation">"Esta pessoa perderá acesso a este servidor. Suas mensagens continuam na conversa."</string>
     <string name="this_removes_the_category_other_channels_remain_available">"Isso remove a categoria. Os outros canais continuam disponíveis."</string>
@@ -1089,4 +1085,10 @@
     <string name="custom_colour">"Cor personalizada"</string>
     <string name="members">"Membros"</string>
     <string name="clear_filters">"Limpar filtros"</string>
+    <string name="open_this_link">"Abrir este link?"</string>
+    <string name="always_open_links_from_1_s">"Sempre abrir links de %1$s"</string>
+    <string name="open">"Abrir"</string>
+    <string name="open_link">"Abrir link"</string>
+    <string name="passwords_do_not_match">"As senhas não são iguais."</string>
+    <string name="not_a_recovery_link">"Isso não é um link de recuperação."</string>
 </resources>

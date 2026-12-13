@@ -17,6 +17,7 @@ import com.papo.sdk.ChannelState
 import com.papo.sdk.DirectMessageState
 import com.papo.sdk.MemberGroupState
 import com.papo.sdk.blockDeliveries
+import com.papo.sdk.callViews
 import com.papo.sdk.channelDeliveries
 import com.papo.sdk.collectWhileActive
 import com.papo.sdk.connectionStates
@@ -228,6 +229,15 @@ internal class AccountScope(val session: FfiSession, private val owner: Lifecycl
     /** The server's roles in the SDK's order; empty until read. */
     val roles: List<com.papo.sdk.generated.FfiRoleLabel>
         get() = rolesStart.value.rows.items
+
+    private val voiceStart = lazy {
+        VoiceRooms(account.userId, work).also { rooms ->
+            start(session.callViews(), rooms::apply)
+        }
+    }
+
+    /** Who is in each of this server's calls, and whether this account may join them. */
+    val voice: VoiceRooms by voiceStart
 
     private var capabilityImage by mutableStateOf<FfiAccountCapabilityView?>(null)
     private val capabilityObservation by lazy {
@@ -488,6 +498,7 @@ internal class AccountScope(val session: FfiSession, private val owner: Lifecycl
         if (blocksStart.isInitialized()) blocksStart.value.close()
         if (rosterStart.isInitialized()) rosterStart.value.close()
         if (rolesStart.isInitialized()) rolesStart.value.close()
+        if (voiceStart.isInitialized()) voiceStart.value.close()
         if (phoneNotifications.isInitialized()) phoneNotifications.value.release()
     }
 }

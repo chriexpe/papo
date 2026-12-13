@@ -60,6 +60,12 @@ internal class PapoColors(val palette: Palette) {
     val presenceBusy = palette.presenceBusy.toCompose()
     val presenceOffline = palette.presenceOffline.toCompose()
     val callSpeaking = palette.callSpeaking.toCompose()
+
+    /** Leave: solid `danger` at L 0.64 in every theme, the one solid red (docs/design.md §17.2). */
+    val callLeave = oklch(0.64f, 0.16f, 25f).toCompose()
+
+    /** Off where you expect on (mic, sound): `danger` washed at 16 % (docs/design.md §17.2). */
+    val callOff = danger.copy(alpha = 0.16f)
     val searchMatch = palette.searchMatch.toCompose()
     val scrim = palette.scrim.toCompose()
 

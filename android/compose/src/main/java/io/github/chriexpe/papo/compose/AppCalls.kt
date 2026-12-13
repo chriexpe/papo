@@ -13,13 +13,17 @@ import com.papo.sdk.generated.FfiCallPhase
 import com.papo.sdk.generated.FfiClient
 import com.papo.sdk.generated.FfiClientCallView
 import com.papo.sdk.generated.FfiLocalAudio
+import com.papo.sdk.generated.FfiSession
 import com.papo.sdk.generated.FfiSpeakingState
+import com.papo.sdk.generated.FfiTalkerView
+import com.papo.sdk.generated.FfiTalkers
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +36,8 @@ internal data class CallLease(
     val channelId: String,
     val connected: Boolean,
     val microphoneOn: Boolean,
+    /** The call's camera is on: the service then keeps the camera type. */
+    val cameraOn: Boolean,
     val people: Int,
     /** The name of whoever the server says is speaking, when someone is. */
     val speaking: String?,
@@ -55,10 +61,15 @@ internal class AppCalls(private val application: Application, private val sdk: A
     private var started = false
     private var call: FfiCall? = null
     private var placeJob: Job? = null
+    // The attempt's talking history (rings and recent talkers), and the redraw a hold's end needs.
+    private var heard: FfiTalkers? = null
+    private var shown: Pair<CallControlTarget, FfiActiveCallData>? = null
+    private var redraw: Job? = null
 
     private val mutableLease = MutableStateFlow<CallLease?>(null)
     private val mutablePlace = MutableStateFlow(CallPlace())
     private val mutableEnd = MutableStateFlow<CallEnd?>(null)
+    private val mutableImage = MutableStateFlow<CallImage?>(null)
 
     /** The attempt running now; null when the client has no call. */
     val lease: StateFlow<CallLease?> = mutableLease.asStateFlow()
@@ -68,6 +79,9 @@ internal class AppCalls(private val application: Application, private val sdk: A
 
     /** How the latest attempt ended, until another starts. */
     val end: StateFlow<CallEnd?> = mutableEnd.asStateFlow()
+
+    /** The running call as the call row and the call screen draw it; null without a call. */
+    val image: StateFlow<CallImage?> = mutableImage.asStateFlow()
 
     /** In-app players, which give way while a call runs. */
     val playback = CallPlaybackYield()
@@ -91,22 +105,47 @@ internal class AppCalls(private val application: Application, private val sdk: A
     fun route(target: CallAudioOutput): Boolean = audio.route(target)
 
     /**
+     * Joins [channelId]'s call as [session]'s account, arriving with the microphone and camera as
+     * the join controls say (docs/design.md §17.2). The SDK leaves any other call first. False when
+     * the SDK refused; the call itself then follows through [image] and [end].
+     */
+    fun join(
+        session: FfiSession,
+        channelId: String,
+        microphone: Boolean,
+        camera: Boolean,
+    ): Boolean =
+        attempt("join") { session.joinCall(channelId, joinSettings(microphone, camera)).close() }
+
+    /** Turns [target]'s microphone on or off; on asks for audio focus again first. */
+    fun setMicrophone(target: CallControlTarget, on: Boolean): Boolean =
+        withCall(target, "microphone") { running ->
+            // Turning the microphone back on is the moment to ask for focus a phone call or
+            // another app took for good.
+            if (on) audio.reclaim()
+            running.setMuted(!on)
+        }
+
+    /** Turns [target]'s sound off (the microphone with it) or back on (§7.5). */
+    fun setSoundOff(target: CallControlTarget, off: Boolean): Boolean =
+        withCall(target, "sound") { it.setSoundOff(off) }
+
+    /** Turns [target]'s camera on or off. The caller holds the camera permission. */
+    fun setCamera(target: CallControlTarget, on: Boolean): Boolean =
+        withCall(target, "camera") { it.setCamera(on) }
+
+    /** Leaves [target]'s call; never asks (docs/design.md §17.3). */
+    fun leave(target: CallControlTarget): Boolean = withCall(target, "leave") { it.leave() }
+
+    /**
      * Runs [control] for the attempt [target] names, and only for it: false when that attempt is no
      * longer the one running, or the SDK refused.
      */
     fun control(target: CallControlTarget, control: CallControl): Boolean {
-        val running = runningFor(target) ?: return false
-        val lease = mutableLease.value ?: return false
-        return attempt("control") {
-            when (control) {
-                CallControl.ToggleMute -> {
-                    // Turning the microphone back on is the moment to ask for focus a phone call
-                    // or another app took for good.
-                    if (!lease.microphoneOn) audio.reclaim()
-                    running.setMuted(lease.microphoneOn)
-                }
-                CallControl.Leave -> running.leave()
-            }
+        val lease = mutableLease.value?.takeIf { it.target == target } ?: return false
+        return when (control) {
+            CallControl.ToggleMute -> setMicrophone(target, !lease.microphoneOn)
+            CallControl.Leave -> leave(target)
         }
     }
 
@@ -139,15 +178,18 @@ internal class AppCalls(private val application: Application, private val sdk: A
 
     private fun apply(client: FfiClient, view: FfiClientCallView) {
         when (view) {
-            is FfiClientCallView.Active -> {
-                val data = view.call.use { it.data() }
-                val target = CallControlTarget(data.account, data.attempt)
-                val replaced = mutableLease.value?.target != target
-                if (replaced) bind(client, target, data)
-                else if (call == null) attach(client, target)
-                mutableLease.value = lease(target, data)
-                if (replaced || !VoiceCallService.running) startService()
-            }
+            is FfiClientCallView.Active ->
+                view.call.use { active ->
+                    val data = active.data()
+                    val target = CallControlTarget(data.account, data.attempt)
+                    val replaced = mutableLease.value?.target != target
+                    if (replaced) bind(client, target, data)
+                    else if (call == null) attach(client, target)
+                    mutableLease.value = lease(target, data)
+                    val history = heard ?: FfiTalkers().also { heard = it }
+                    show(target, data, history.observeActive(active))
+                    if (replaced || !VoiceCallService.running) startService()
+                }
             is FfiClientCallView.Ended -> {
                 unbind()
                 mutableEnd.value =
@@ -195,10 +237,29 @@ internal class AppCalls(private val application: Application, private val sdk: A
         releaseAttempt()
         playback.callRunning(false)
         mutableLease.value = null
+        mutableImage.value = null
         mutablePlace.value = CallPlace()
     }
 
+    /** Publishes the attempt's image, and redraws it when a talking hold ends on its own. */
+    private fun show(target: CallControlTarget, data: FfiActiveCallData, talking: FfiTalkerView) {
+        shown = target to data
+        mutableImage.value = callImage(target, data, talking)
+        redraw?.cancel()
+        val due = talking.nextChangeMs ?: return
+        redraw = scope.launch {
+            delay(due.toLong())
+            val (latest, latestData) = shown ?: return@launch
+            heard?.let { show(latest, latestData, it.snapshot()) }
+        }
+    }
+
     private fun releaseAttempt() {
+        redraw?.cancel()
+        redraw = null
+        shown = null
+        heard?.close()
+        heard = null
         placeJob?.cancel()
         placeJob = null
         audio.release()
@@ -208,6 +269,15 @@ internal class AppCalls(private val application: Application, private val sdk: A
 
     private fun runningFor(target: CallControlTarget): FfiCall? = call?.takeIf {
         mutableLease.value?.target == target
+    }
+
+    private inline fun withCall(
+        target: CallControlTarget,
+        what: String,
+        control: (FfiCall) -> Unit,
+    ): Boolean {
+        val running = runningFor(target) ?: return false
+        return attempt(what) { control(running) }
     }
 
     private fun listenerFor(target: CallControlTarget) =
@@ -283,6 +353,7 @@ internal class AppCalls(private val application: Application, private val sdk: A
                 channelId = data.channelId,
                 connected = data.phase is FfiCallPhase.Connected,
                 microphoneOn = data.settings.audio is FfiLocalAudio.Live,
+                cameraOn = data.settings.cameraOn,
                 people = data.participants.size,
                 speaking = speaking?.let { it.nickname ?: it.username },
             )

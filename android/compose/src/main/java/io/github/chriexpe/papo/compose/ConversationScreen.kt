@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -41,7 +42,8 @@ import kotlinx.coroutines.launch
 /**
  * One open conversation: its SDK timeline window, reading overlay and composer, with the
  * established layout (floating header, read markers, shortcut pills, composer). A jump, a return to
- * the latest messages or a catch-up opens a new window; the old one is released.
+ * the latest messages or a catch-up opens a new window; the old one is released. A call channel's
+ * Chat side passes its own [header], which reports its height.
  */
 @Composable
 internal fun ConversationScreen(
@@ -50,6 +52,7 @@ internal fun ConversationScreen(
     onBack: () -> Unit,
     onRevealingChannels: (Boolean) -> Unit = {},
     focusMessage: String? = null,
+    header: (@Composable BoxScope.(onHeight: (Dp) -> Unit) -> Unit)? = null,
 ) {
     val channelRow = scope.channels.rows.items.firstOrNull { it.id == channelId }
     val directRow = scope.directs.rows.items.firstOrNull { it.channelId == channelId }
@@ -479,28 +482,30 @@ internal fun ConversationScreen(
                 appearance.avatars && !LocalMessageAppearance.current.extraCompact,
             )
 
-            ConversationHeader(
-                scope,
-                channelName,
-                channelTopic,
-                direct,
-                descriptionExpanded,
-                onToggleDescription = {
-                    descriptionTouched = true
-                    descriptionExpanded = !descriptionExpanded
-                },
-                onBack = onBack,
-                onPins = {
-                    keyboard?.hide()
-                    focus.clearFocus()
-                    showingPins = true
-                },
-                onMembers = {
-                    keyboard?.hide()
-                    showingMembers = true
-                },
-                onHeight = { headerHeight = it },
-            )
+            if (header != null) header { headerHeight = it }
+            else
+                ConversationHeader(
+                    scope,
+                    channelName,
+                    channelTopic,
+                    direct,
+                    descriptionExpanded,
+                    onToggleDescription = {
+                        descriptionTouched = true
+                        descriptionExpanded = !descriptionExpanded
+                    },
+                    onBack = onBack,
+                    onPins = {
+                        keyboard?.hide()
+                        focus.clearFocus()
+                        showingPins = true
+                    },
+                    onMembers = {
+                        keyboard?.hide()
+                        showingMembers = true
+                    },
+                    onHeight = { headerHeight = it },
+                )
             val clearsCatchUp =
                 appearance.catchUpHourglass &&
                     nearBottom &&

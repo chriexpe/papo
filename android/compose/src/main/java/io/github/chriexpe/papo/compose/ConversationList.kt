@@ -62,6 +62,7 @@ internal fun ConversationList(
     onProfile: (String) -> Unit,
 ) {
     val dimensions = LocalUiDimensions.current
+    val runningCall by callImageState()
     // A server owns its search; changing accounts never leaks terms.
     var query by
         rememberSaveable(scope.account, stateSaver = TextFieldValue.Saver) {
@@ -276,14 +277,30 @@ internal fun ConversationList(
                         items(layout, key = { it.id }) { channel ->
                             if (channel.kind == FfiChannelKind.CATEGORY)
                                 SearchHeading(channel.name.orEmpty().uppercase())
-                            else
+                            else {
+                                val call =
+                                    if (channel.kind == FfiChannelKind.VOICE)
+                                        ChannelCall(
+                                            scope.voice.people(channel.id),
+                                            youHere = runningCall?.isIn(scope, channel.id) == true,
+                                        )
+                                    else null
                                 ChannelItem(
                                     channel,
                                     scope.badgeOf(channel),
                                     onOpen,
                                     onSettings = { channelActions = it },
                                     muted = scope.channelMute(channel.id) != null,
+                                    call = call,
                                 )
+                                if (!call?.people.isNullOrEmpty())
+                                    CallChannelPeople(
+                                        call.people,
+                                        indent = channelNameIndent(),
+                                        onPerson = onProfile,
+                                        onMore = { onOpen(channel.id) },
+                                    )
+                            }
                         }
                     }
                 }
@@ -354,8 +371,19 @@ internal fun ChannelItem(
     onOpen: (String) -> Unit,
     onSettings: ((String) -> Unit)? = null,
     muted: Boolean = false,
+    call: ChannelCall? = null,
 ) {
     val topic = channel.topic.orEmpty()
+    val colors = PapoTheme.colors
+    val here = call?.youHere == true
+    // A call channel says whether you are in it, else its topic, else that nobody is there.
+    val line =
+        when {
+            here -> ui(R.string.call_you_here)
+            topic.isNotBlank() -> topic
+            call != null && call.people.isEmpty() -> ui(R.string.call_nobody)
+            else -> null
+        }
     DensityListItem(
         headlineContent = {
             Text(
@@ -365,15 +393,15 @@ internal fun ChannelItem(
             )
         },
         supportingContent =
-            if (topic.isNotBlank())
-                ({
+            line?.let { text ->
+                {
                     Text(
-                        topic,
+                        text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                })
-            else null,
+                }
+            },
         leadingContent = {
             Box(
                 Modifier.size(LocalUiDimensions.current.listIcon)
@@ -385,7 +413,8 @@ internal fun ChannelItem(
                     Icon(
                         Icons.Outlined.VolumeUp,
                         ui(R.string.voice_channel),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // The call you are in: its speaker in `call.speaking` (§7.5).
+                        tint = if (here) colors.callSpeaking else colors.textSecondary,
                     )
                 else Text("#", fontSize = 23.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -393,6 +422,14 @@ internal fun ChannelItem(
         trailingContent = {
             if (muted) Icon(Icons.Outlined.NotificationsOff, ui(R.string.channel_muted_state))
             else if (badge.label != null) Badge { Text(badge.label!!) }
+            else if (!call?.people.isNullOrEmpty())
+                // Everyone in the call (docs/design.md §17.1).
+                Text(
+                    call.people.size.toString(),
+                    Modifier.padding(end = 8.dp),
+                    style = PapoTheme.look.type.small,
+                    color = colors.textMuted,
+                )
             else if (badge.unread)
                 Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
             else
@@ -404,6 +441,7 @@ internal fun ChannelItem(
         },
         modifier =
             Modifier.clip(RoundedCornerShape(18.dp))
+                .then(if (here) Modifier.background(colors.surfaceSelected) else Modifier)
                 .combinedClickable(
                     onClick = { onOpen(channel.id) },
                     onLongClick = onSettings?.let { action -> { action(channel.id) } },
@@ -411,3 +449,13 @@ internal fun ChannelItem(
                 ),
     )
 }
+
+/** Where a channel row's name starts, less the talking ring's room, for the rows under it. */
+@Composable
+private fun channelNameIndent(): Dp {
+    val dimensions = LocalUiDimensions.current
+    return dimensions.rowPadding + dimensions.listIcon + dimensions.contentGap - 4.dp
+}
+
+/** A call channel's call as its row shows it: who is in it, and whether you are. */
+internal data class ChannelCall(val people: List<CallPerson>, val youHere: Boolean)

@@ -527,14 +527,27 @@ private fun ConversationRoute(
     onBack: () -> Unit,
     onRevealingChannels: (Boolean) -> Unit,
 ) {
+    val voice =
+        scope.channels.rows.items.firstOrNull { it.id == channelId }?.kind ==
+            com.papo.sdk.generated.FfiChannelKind.VOICE
     key(scope, channelId, focus) {
-        ConversationScreen(
-            scope,
-            channelId,
-            onBack,
-            onRevealingChannels,
-            focusMessage = focus.ifEmpty { null },
-        )
+        // A call channel opens as the call screen (papo-compose-design §7.4, §7.6).
+        if (voice)
+            CallScreen(
+                scope,
+                channelId,
+                onBack,
+                onRevealingChannels,
+                focusMessage = focus.ifEmpty { null },
+            )
+        else
+            ConversationScreen(
+                scope,
+                channelId,
+                onBack,
+                onRevealingChannels,
+                focusMessage = focus.ifEmpty { null },
+            )
     }
 }
 

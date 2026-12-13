@@ -163,7 +163,7 @@ class VoiceCallService : Service() {
                     .build()
             )
         }
-        show(notification.build())
+        show(notification.build(), camera = lease?.cameraOn == true)
     }
 
     /**
@@ -172,8 +172,8 @@ class VoiceCallService : Service() {
      * refuses the microphone type while the app may not use it (from the background): the call then
      * stays foreground for its sound, and a refused start ends this service.
      */
-    private fun show(notification: Notification) {
-        val types = foregroundTypes()
+    private fun show(notification: Notification, camera: Boolean) {
+        val types = foregroundTypes(camera)
         if (types == promisedTypes) {
             getSystemService(NotificationManager::class.java).notify(ID, notification)
             return
@@ -184,7 +184,7 @@ class VoiceCallService : Service() {
         } catch (refused: SecurityException) {
             android.util.Log.w("PapoCall", "microphone type refused: ${refused::class.simpleName}")
             microphoneRefused = true
-            promise(notification, foregroundTypes())
+            promise(notification, foregroundTypes(camera))
         } catch (refused: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException: Android will not let this run now.
             android.util.Log.w("PapoCall", "call service refused: ${refused::class.simpleName}")
@@ -202,8 +202,11 @@ class VoiceCallService : Service() {
         }
     }
 
-    /** Only the types whose permission is held now: Android refuses the start otherwise. */
-    private fun foregroundTypes(): Int {
+    /**
+     * Only the types whose permission is held now: Android refuses the start otherwise. The camera
+     * type comes while the call's camera is on, so it keeps sending from the background.
+     */
+    private fun foregroundTypes(camera: Boolean): Int {
         var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         if (
             !microphoneRefused &&
@@ -211,6 +214,11 @@ class VoiceCallService : Service() {
                     PackageManager.PERMISSION_GRANTED
         )
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        if (
+            camera &&
+                checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
         return types
     }
 

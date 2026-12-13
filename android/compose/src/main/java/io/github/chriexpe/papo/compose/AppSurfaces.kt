@@ -116,6 +116,9 @@ internal fun avatarShape(): androidx.compose.ui.graphics.Shape =
 /** `radius.avatar` over the avatar's side, in percent: 11 / 34. */
 private const val AVATAR_RADIUS_SHARE = 100f * 11f / 34f
 
+/** The largest initials a tile takes, as a share of its side. */
+private const val INITIALS_SHARE = 0.42f
+
 /** A person's or server's initials on a tile; the tile's colour comes from the name. */
 @Composable
 internal fun Avatar(
@@ -132,14 +135,24 @@ internal fun Avatar(
             .joinToString("")
             .uppercase()
     val fill = initialsFill(INITIAL_HUES[(name.hashCode() and Int.MAX_VALUE) % INITIAL_HUES.size])
-    Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.size(40.dp).clip(shape).background(fill),
         contentAlignment = Alignment.Center,
     ) {
+        val style = PapoTheme.look.type.bodyStrong
+        // A small tile (a call's 20 to 26 avatars) keeps its initials inside it.
+        val fitting =
+            with(androidx.compose.ui.platform.LocalDensity.current) {
+                (maxWidth * INITIALS_SHARE).toSp()
+            }
         Text(
             initials,
             color = androidx.compose.ui.graphics.Color.White,
-            style = PapoTheme.look.type.bodyStrong,
+            style =
+                if (fitting < style.fontSize)
+                    style.copy(fontSize = fitting, lineHeight = fitting * 1.2f)
+                else style,
+            maxLines = 1,
         )
     }
 }

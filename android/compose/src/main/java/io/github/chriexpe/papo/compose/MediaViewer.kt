@@ -58,6 +58,8 @@ internal data class ViewerMedia(
     val media: SdkMedia? = null,
     val poster: SdkMedia? = null,
     val playback: PlaybackHandle? = null,
+    /** A link card's relayed clip: where it comes from, for its refusal (`VideoFailure`). */
+    val source: VideoSource? = null,
 )
 
 internal val LocalMediaViewer =
@@ -258,6 +260,7 @@ internal fun MediaViewer(
                                     fullscreen = true,
                                     onFullscreen = { onClose() },
                                     onControlsVisible = { controlsVisible = it },
+                                    source = media.source,
                                 )
                             } else ViewerImage(media, onRatio = { ratio = it })
                         }

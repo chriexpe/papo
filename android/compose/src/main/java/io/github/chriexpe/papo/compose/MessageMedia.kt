@@ -74,6 +74,7 @@ internal fun BoxScope.VideoPreview(
                     frame?.reportVideoRatio(it)
                 },
                 onFullscreen = { viewer(media.copy(playback = it)) },
+                source = media.source,
             )
         }
     }
@@ -401,6 +402,7 @@ internal fun BoxScope.PlayableMedia(
     fullscreen: Boolean = false,
     onFullscreen: ((PlaybackHandle) -> Unit)? = null,
     onControlsVisible: (Boolean) -> Unit = {},
+    source: VideoSource? = null,
 ) {
     val activity = rememberMediaActivity()
     Box(Modifier.fillMaxSize().then(activity.modifier)) {
@@ -422,6 +424,7 @@ internal fun BoxScope.PlayableMedia(
             onFullscreen,
             activity.visible,
             onControlsVisible,
+            source,
         )
     }
 }
@@ -446,6 +449,7 @@ private fun BoxScope.PlayableMediaContent(
     onFullscreen: ((PlaybackHandle) -> Unit)?,
     mediaVisible: Boolean,
     onControlsVisible: (Boolean) -> Unit,
+    source: VideoSource?,
 ) {
     var initialSeek by remember(id) { mutableStateOf<Float?>(null) }
     if (!active) {
@@ -507,7 +511,7 @@ private fun BoxScope.PlayableMediaContent(
     }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var error by remember(id) { mutableStateOf("") }
+    var failure by remember(id) { mutableStateOf<VideoFailure?>(null) }
     var ready by
         remember(id) {
             mutableStateOf(
@@ -567,7 +571,7 @@ private fun BoxScope.PlayableMediaContent(
                 }
 
                 override fun onPlayerError(e: PlaybackException) {
-                    error = ui(R.string.playback_failed_tap_to_retry)
+                    failure = e.videoFailure()
                 }
 
                 override fun onPlaybackStateChanged(state: Int) {
@@ -655,27 +659,21 @@ private fun BoxScope.PlayableMediaContent(
                     modifier = Modifier.fillMaxSize(),
                 )
         }
-    if (error.isNotBlank())
-        Column(
-            Modifier.align(Alignment.Center)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(error, style = MaterialTheme.typography.bodySmall)
-            TextButton(
-                onClick = {
-                    error = ""
-                    if (player == null) retry++
-                    else {
-                        player.prepare()
-                        player.play()
-                    }
+    failure?.let { shown ->
+        VideoFailurePanel(
+            shown,
+            source,
+            onRetry = {
+                failure = null
+                if (player == null) retry++
+                else {
+                    player.prepare()
+                    player.play()
                 }
-            ) {
-                Text(ui(R.string.retry))
-            }
-        }
+            },
+            Modifier.align(Alignment.Center),
+        )
+    }
 }
 
 /** Audio has its own controls and never creates a video surface. */

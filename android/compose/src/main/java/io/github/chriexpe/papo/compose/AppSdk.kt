@@ -1,6 +1,7 @@
 package io.github.chriexpe.papo.compose
 
 import android.app.Application
+import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
 import com.papo.sdk.AndroidSdkClient
@@ -42,7 +43,17 @@ internal class AppSdk(private val application: Application) {
     private val mutableOpening = MutableStateFlow<SdkOpening>(SdkOpening.Opening)
     val opening: StateFlow<SdkOpening> = mutableOpening.asStateFlow()
 
+    // Video storage's space as the device preferences hold it; only the latest matters.
+    private val preferences = application.getSharedPreferences(PREFERENCES_FILE, 0)
+    private val videoSpace = MutableStateFlow(preferences.videoStorage().bytes)
+    // Held here: the preferences keep their listeners weakly.
+    private val videoStorageListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { stored, key ->
+            if (key == VIDEO_STORAGE) videoSpace.value = stored.videoStorage().bytes
+        }
+
     init {
+        preferences.registerOnSharedPreferenceChangeListener(videoStorageListener)
         open()
         application
             .getSystemService(ConnectivityManager::class.java)
@@ -84,7 +95,7 @@ internal class AppSdk(private val application: Application) {
     private fun open() {
         mutableOpening.value = SdkOpening.Opening
         scope.launch {
-            mutableOpening.value =
+            val opened =
                 try {
                     SdkOpening.Ready(NativeVideo.openClient(application, configuration()))
                 } catch (cancellation: CancellationException) {
@@ -92,6 +103,25 @@ internal class AppSdk(private val application: Application) {
                 } catch (failure: Exception) {
                     SdkOpening.Failed(failure)
                 }
+            if (opened is SdkOpening.Ready) applyVideoSpace(opened.client)
+            mutableOpening.value = opened
+        }
+    }
+
+    /**
+     * Hands Video storage's space to the SDK once the client opens and after each change, one call
+     * at a time: a change made while one is applied replaces any still waiting, so only the latest
+     * is sent. A refused call leaves the SDK's last space; the next change tries again.
+     */
+    private fun applyVideoSpace(client: FfiClient) {
+        scope.launch(Dispatchers.IO) {
+            videoSpace.collect { bytes ->
+                try {
+                    client.setVideoSpace(bytes.toULong())
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {}
+            }
         }
     }
 

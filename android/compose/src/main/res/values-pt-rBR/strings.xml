@@ -1,9 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="a_little_more_like_you">"Um pouco mais a sua cara."</string>
-    <string name="a_little_privacy">"Um pouco de privacidade."</string>
     <string name="a_little_quiet_here">"Está um pouco quieto por aqui."</string>
-    <string name="welcome_description">"Um lugar para sua turma. Conecte-se a um servidor Papo e sinta-se em casa."</string>
     <string name="a_short_message_on_your_profile">"Uma mensagem curta no seu perfil"</string>
     <string name="about">"Sobre"</string>
     <string name="about_2">"SOBRE"</string>
@@ -17,7 +15,6 @@
     <string name="add_a_server">"Adicionar um servidor"</string>
     <string name="add_animated_or_static_stickers">"Adicionar figurinhas animadas ou estáticas"</string>
     <string name="add_my_reaction">"Adicionar minha reação"</string>
-    <string name="add_server">"Adicionar servidor"</string>
     <string name="add_sticker">"Adicionar figurinha"</string>
     <string name="adjust_banner">"Ajustar banner"</string>
     <string name="adjust_profile_photo">"Ajustar foto de perfil"</string>
@@ -177,7 +174,6 @@
     <string name="could_not_restore_message">"Não foi possível restaurar a mensagem junto com o que você digitou"</string>
     <string name="restore_unsent_message">"Restaurar mensagem"</string>
     <string name="discard_unsent_message">"Descartar mensagem não enviada"</string>
-    <string name="dismiss_error">"Dispensar erro"</string>
     <string name="dismiss_notification">"Dispensar aviso"</string>
     <string name="display_name">"Apelido"</string>
     <string name="display_the_time_beside_each_author">"Exibir o horário ao lado de cada autor"</string>
@@ -200,7 +196,6 @@
     <string name="end_this_account_s_session_on_1_s">"Encerrar a sessão desta conta em %1$s"</string>
     <string name="end_this_session">"Encerrar esta sessão?"</string>
     <string name="enter_a_new_password">"Digite uma nova senha"</string>
-    <string name="enter_the_address_shared_by_your_community">"Digite o endereço compartilhado pela sua comunidade."</string>
     <string name="everyone">"Todos"</string>
     <string name="everyone_can_access_this_channel">"Todos podem acessar este canal."</string>
     <string name="expand_it_for_six_seconds_tap_to_keep_it_open">"Expandir por seis segundos; toque para mantê-la aberta"</string>
@@ -255,7 +250,6 @@
     <string name="loading">"Carregando…"</string>
     <string name="loading_earlier_unread_messages">"Carregando mensagens não lidas anteriores…"</string>
     <string name="loading_waveform">"Carregando forma de onda"</string>
-    <string name="make_it_yours">"Deixe com a sua cara."</string>
     <string name="manage_channels">"Administrar canais"</string>
     <string name="manage_permission_sound_and_notification_channels">"Gerenciar permissão, som e canais de notificação"</string>
     <string name="manage_roles">"Administrar cargos"</string>
@@ -529,7 +523,6 @@
     <string name="use_at_least_eight_characters">"Use pelo menos oito caracteres"</string>
     <string name="change_password_description">"Use pelo menos oito caracteres. Isso altera sua senha em %1$s."</string>
     <string name="use_downloads_papo">"Usar Downloads/Papo"</string>
-    <string name="use_the_address_shared_by_your_community">"Use o endereço compartilhado pela sua comunidade."</string>
     <string name="use_the_single_use_link_provided_by_your_server_owner">"Use o link de uso único fornecido pelo dono do servidor."</string>
     <string name="username">"Usuário"</string>
     <string name="video">"Vídeo"</string>
@@ -537,7 +530,6 @@
     <string name="voice_channel">"Canal de voz"</string>
     <string name="waveform_ready">"Forma de onda pronta"</string>
     <string name="waveform_unavailable">"Forma de onda indisponível"</string>
-    <string name="welcome_to_1_s">"Boas-vindas a\n%1$s"</string>
     <string name="when_you_type">"Ao digitar"</string>
     <string name="who_changed_what">"Quem mudou o quê"</string>
     <string name="write">"Escrever"</string>

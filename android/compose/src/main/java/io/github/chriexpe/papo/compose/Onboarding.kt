@@ -1,35 +1,69 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+// The screens before an account (`docs/design.md` §7): Welcome with the address of a first server,
+// and the account steps (server password, sign in or create an account, name a new server). One
+// centred column on the app's background: no cards, no step counter, no explanatory paragraphs;
+// feedback is one short line in danger, and a busy step keeps its fields and spins in its button.
+// What each step does is `AccountShell`'s and the SDK's.
 
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.hazeSource
 
-private val Blue = Color(0xFF0A84FF)
+/** The column's widest: the screen keeps it in both its hosts (`docs/design.md` §7). */
+private val COLUMN_WIDTH = 340.dp
+
+/** The brand mark's side on Welcome, and the server's picture on the account steps. */
+private val MARK = 56.dp
+
+/** A link's touch target. */
+private val LINK_HEIGHT = 44.dp
+
+/** The headline against the display style: the one large text before an account. */
+private const val HEADLINE_RATIO = 1.45f
 
 @Composable
 internal fun Welcome(
@@ -39,155 +73,130 @@ internal fun Welcome(
     onRecovery: () -> Unit,
     onConnect: (String) -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().imePadding()) {
-        Box(Modifier.fillMaxSize().hazeSource(LocalHaze.current)) {
-            Canvas(Modifier.fillMaxSize()) {
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(Blue.copy(alpha = 0.14f), Color.Transparent),
-                        center = Offset(size.width * .8f, size.height * .18f),
-                        radius = size.width * .8f,
-                    ),
-                    radius = size.width,
-                    center = Offset(size.width * .8f, size.height * .18f),
-                )
-            }
-        }
-        Column(
-            Modifier.fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 28.dp)
-                .verticalScrollCompat(),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                BrandMark()
-                Text(
-                    "papo",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1).sp,
-                )
-            }
-            var choosingLanguage by remember { mutableStateOf(false) }
-            TextButton(onClick = { choosingLanguage = true }) {
-                Icon(Icons.Outlined.Language, null)
-                Spacer(Modifier.width(8.dp))
-                Text(ui(R.string.language))
-            }
-            if (choosingLanguage) LanguageSheet { choosingLanguage = false }
-            Spacer(Modifier.height(32.dp))
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    var choosingLanguage by remember { mutableStateOf(false) }
+    OnboardingScreen(Modifier.hazeSource(LocalHaze.current)) {
+        OnboardingColumn {
+            BrandMark()
+            Spacer(Modifier.height(look.spaceXl))
+            val display = look.type.display
             Text(
                 ui(R.string.good_conversations_start_here),
-                fontSize = 38.sp,
-                lineHeight = 43.sp,
-                letterSpacing = (-1.5).sp,
-                fontWeight = FontWeight.SemiBold,
+                style =
+                    display.copy(
+                        fontSize = display.fontSize * HEADLINE_RATIO,
+                        lineHeight = display.lineHeight * HEADLINE_RATIO,
+                    ),
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(look.spaceMd))
             Text(
-                ui(R.string.welcome_description),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ui(R.string.your_server_your_community),
+                style = look.type.body,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(40.dp))
-            AddServerForm(opening, error, showHeading = false, onConnect = onConnect)
-            TextButton(onClick = onRecovery, Modifier.align(Alignment.CenterHorizontally)) {
-                Text(ui(R.string.use_a_recovery_link))
-            }
-            if (error.isNotBlank())
-                TextButton(onClick = clearError) { Text(ui(R.string.dismiss_error)) }
-            Spacer(Modifier.height(40.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.Lock,
-                    null,
-                    Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    ui(R.string.your_server_your_community),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(look.spaceXl * 2))
+            AddServerForm(
+                opening,
+                error,
+                showHeading = false,
+                onEdit = clearError,
+                onConnect = onConnect,
+            )
+            Spacer(Modifier.height(look.spaceMd))
+            OnboardingLink(ui(R.string.use_a_recovery_link), onRecovery)
+        }
+        // The language comes first: it is chosen before anything else needs reading.
+        Row(
+            Modifier.align(Alignment.TopEnd)
+                .padding(look.spaceMd)
+                .clip(look.pillShape)
+                .clickable(role = Role.Button) { choosingLanguage = true }
+                .heightIn(min = LINK_HEIGHT)
+                .padding(horizontal = look.spaceMd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+        ) {
+            Icon(Icons.Outlined.Language, null, Modifier.size(18.dp), tint = colors.textSecondary)
+            Text(ui(R.string.language), style = look.type.smallMedium, color = colors.textSecondary)
         }
     }
+    if (choosingLanguage) LanguageSheet { choosingLanguage = false }
 }
 
+/** Papo's mark: the accent squircle with its line icon. */
 @Composable
 private fun BrandMark() {
+    val colors = PapoTheme.colors
     Box(
-        Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Blue),
+        Modifier.size(MARK)
+            .clip(RoundedCornerShape(PapoTheme.look.pillCorner(MARK)))
+            .background(colors.accent),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.Forum, null, Modifier.size(26.dp), Color.White)
+        Icon(Icons.Outlined.Forum, null, Modifier.size(28.dp), tint = colors.accentOn)
     }
 }
 
+/**
+ * The server's address and Connect. On Welcome it follows the headline; in the app it fills the Add
+ * server sheet under its title. The feedback line sits under the field; [onEdit] lets the host
+ * clear it as the address changes.
+ */
 @Composable
 internal fun AddServerForm(
     opening: Boolean,
     error: String,
     modifier: Modifier = Modifier,
     showHeading: Boolean = true,
+    onEdit: () -> Unit = {},
     onConnect: (String) -> Unit,
 ) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     var address by rememberSaveable { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (showHeading) {
+    val ready = address.isNotBlank() && !opening
+    val connect = {
+        keyboard?.hide()
+        onConnect(address.trim())
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(look.spaceMd)) {
+        if (showHeading)
             Text(
                 ui(R.string.add_a_server),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = look.type.sheetTitle,
+                color = colors.textPrimary,
             )
-            Text(
-                ui(R.string.enter_the_address_shared_by_your_community),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        OutlinedTextField(
+        WellField(
             address,
-            { address = it },
-            label = { Text(ui(R.string.server_address)) },
-            supportingText = { Text(ui(R.string.use_the_address_shared_by_your_community)) },
-            leadingIcon = { Icon(Icons.Outlined.Dns, null) },
-            singleLine = true,
-            keyboardOptions =
-                KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth(),
+            {
+                address = it
+                onEdit()
+            },
+            ui(R.string.server_address),
             enabled = !opening,
+            keyboard =
+                KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Go,
+                ),
+            actions = KeyboardActions(onGo = { if (ready) connect() }),
         )
-        if (error.isNotBlank())
-            Text(
-                error,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        Button(
-            onClick = { onConnect(address.trim()) },
-            enabled = address.isNotBlank() && !opening,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            contentPadding = PaddingValues(16.dp),
-        ) {
-            if (opening) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else {
-                Icon(Icons.Outlined.Add, null, Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(ui(R.string.add_server))
-            }
-        }
+        if (error.isNotBlank()) FeedbackLine(error)
+        SheetButton(
+            ui(R.string.connect),
+            onClick = connect,
+            container = colors.accent,
+            content = colors.accentOn,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = ready,
+            busy = opening,
+        )
     }
 }
 
@@ -205,127 +214,193 @@ internal fun Authentication(
     onCreateServer: (name: String) -> Unit,
     onSignIn: (username: String, password: String, register: Boolean) -> Unit,
 ) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     val locked = step == AuthStep.Locked
+    val naming = step == AuthStep.NameServer
     // The server name starts empty rather than keeping the username typed on the step before.
-    var username by rememberSaveable(address, step == AuthStep.NameServer) { mutableStateOf("") }
+    var username by rememberSaveable(address, naming) { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var revealed by remember { mutableStateOf(false) }
     var register by rememberSaveable(address) { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxSize()
-            .imePadding()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(24.dp)
-            .verticalScrollCompat(),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        BrandMark()
-        Spacer(Modifier.height(32.dp))
-        Text(
-            if (locked) ui(R.string.a_little_privacy)
-            else if (step == AuthStep.NameServer) ui(R.string.make_it_yours)
-            else ui(R.string.welcome_to_1_s, name),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            address,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 12.dp),
-        )
-        if (step == AuthStep.Starting) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 20.dp))
-            Text(
-                ui(R.string.connecting_to_your_server),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            if (!locked)
-                OutlinedTextField(
-                    username,
-                    { username = it },
-                    label = {
-                        Text(
-                            if (step == AuthStep.NameServer) ui(R.string.server_name)
-                            else ui(R.string.username)
-                        )
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy,
-                    shape = RoundedCornerShape(16.dp),
-                )
-            if (step != AuthStep.NameServer)
-                OutlinedTextField(
-                    password,
-                    { password = it },
-                    label = {
-                        Text(if (locked) ui(R.string.server_password) else ui(R.string.password))
-                    },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    enabled = !busy,
-                    shape = RoundedCornerShape(16.dp),
-                )
-            if (error.isNotBlank())
-                Text(
-                    error,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
-            Button(
-                onClick = {
-                    when {
-                        locked -> onUnlock(password)
-                        step == AuthStep.NameServer -> onCreateServer(username)
-                        else -> onSignIn(username, password, register)
-                    }
-                    password = ""
-                },
-                enabled =
-                    !busy &&
-                        (if (locked) password.isNotBlank()
-                        else if (step == AuthStep.NameServer) username.isNotBlank()
-                        else username.isNotBlank() && password.isNotBlank()),
-                modifier = Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 52.dp),
-            ) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else
-                    Text(
-                        if (locked) ui(R.string.unlock_server)
-                        else if (step == AuthStep.NameServer) ui(R.string.create_server)
-                        else if (register) ui(R.string.create_account) else ui(R.string.sign_in)
-                    )
+    val ready =
+        !busy &&
+            when {
+                locked -> password.isNotBlank()
+                naming -> username.isNotBlank()
+                else -> username.isNotBlank() && password.isNotBlank()
             }
-            if (step == AuthStep.Credentials)
-                TextButton(
-                    onClick = { register = !register },
-                    Modifier.align(Alignment.CenterHorizontally),
+    val submit = {
+        when {
+            locked -> onUnlock(password)
+            naming -> onCreateServer(username)
+            else -> onSignIn(username, password, register)
+        }
+        password = ""
+    }
+    OnboardingScreen {
+        OnboardingColumn {
+            Avatar(name, Modifier.size(MARK))
+            Spacer(Modifier.height(look.spaceMd))
+            Text(
+                name,
+                style = look.type.display,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                address,
+                style = look.type.small,
+                color = colors.textMuted,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(look.spaceXl * 2))
+            if (step == AuthStep.Starting) {
+                CircularProgressIndicator(
+                    Modifier.size(24.dp),
+                    color = colors.accent,
+                    strokeWidth = 2.dp,
+                )
+                Spacer(Modifier.height(look.spaceMd))
+                Text(
+                    ui(R.string.connecting_to_your_server),
+                    style = look.type.small,
+                    color = colors.textSecondary,
+                )
+            } else
+                Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(look.spaceMd),
                 ) {
-                    Text(
-                        if (register) ui(R.string.already_have_an_account_sign_in)
-                        else ui(R.string.new_here_create_an_account)
+                    if (!locked)
+                        WellField(
+                            username,
+                            { username = it },
+                            ui(if (naming) R.string.server_name else R.string.username),
+                            enabled = !busy,
+                            keyboard =
+                                KeyboardOptions(
+                                    autoCorrectEnabled = false,
+                                    imeAction = if (naming) ImeAction.Done else ImeAction.Next,
+                                ),
+                            actions = KeyboardActions(onDone = { if (ready) submit() }),
+                        )
+                    if (!naming)
+                        WellField(
+                            password,
+                            { password = it },
+                            ui(if (locked) R.string.server_password else R.string.password),
+                            enabled = !busy,
+                            password = !revealed,
+                            keyboard =
+                                KeyboardOptions(
+                                    keyboardType = KeyboardType.Password,
+                                    imeAction = ImeAction.Done,
+                                ),
+                            actions = KeyboardActions(onDone = { if (ready) submit() }),
+                            trailing = {
+                                OnboardingLink(
+                                    uiLabel(if (revealed) "Hide" else "Show"),
+                                    {
+                                        revealed = !revealed
+                                    },
+                                )
+                            },
+                        )
+                    if (error.isNotBlank()) FeedbackLine(error)
+                    SheetButton(
+                        when {
+                            locked -> ui(R.string.unlock_server)
+                            naming -> ui(R.string.create_server)
+                            register -> ui(R.string.create_account)
+                            else -> ui(R.string.sign_in)
+                        },
+                        onClick = submit,
+                        container = colors.accent,
+                        content = colors.accentOn,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = ready,
+                        busy = busy,
                     )
                 }
-        }
-        if (step == AuthStep.Credentials)
-            TextButton(onClick = onRecovery, Modifier.align(Alignment.CenterHorizontally)) {
-                Text(ui(R.string.use_a_recovery_link))
+            Spacer(Modifier.height(look.spaceMd))
+            if (step == AuthStep.Credentials) {
+                OnboardingLink(
+                    ui(
+                        if (register) R.string.already_have_an_account_sign_in
+                        else R.string.new_here_create_an_account
+                    ),
+                    { register = !register },
+                )
+                OnboardingLink(ui(R.string.use_a_recovery_link), onRecovery)
             }
-        TextButton(
-            onClick = onSwitch,
-            Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp),
-        ) {
-            Text(ui(R.string.connect_to_another_server))
-        }
-        TextButton(onClick = onBack, Modifier.align(Alignment.CenterHorizontally)) {
-            Text(ui(R.string.your_servers))
+            Spacer(Modifier.height(look.spaceXl))
+            OnboardingLink(ui(R.string.connect_to_another_server), onSwitch, quiet = true)
+            OnboardingLink(ui(R.string.your_servers), onBack, quiet = true)
         }
     }
 }
 
+/** The whole window on the conversation background, clear of the bars and the keyboard. */
 @Composable
-private fun Modifier.verticalScrollCompat(): Modifier =
-    this.then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))
+private fun OnboardingScreen(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    Box(
+        Modifier.fillMaxSize()
+            .background(PapoTheme.colors.surfaceContent)
+            .then(modifier)
+            .imePadding()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        content = content,
+    )
+}
+
+/** The centred column both screens share: its width kept, scrolling when the text is large. */
+@Composable
+private fun OnboardingColumn(content: @Composable ColumnScope.() -> Unit) {
+    Box(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = COLUMN_WIDTH)
+                .fillMaxWidth()
+                .padding(horizontal = PapoTheme.look.spaceXl, vertical = 64.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
+}
+
+/** The step's one line of feedback, in danger. */
+@Composable
+private fun FeedbackLine(text: String) {
+    Text(
+        text,
+        Modifier.fillMaxWidth(),
+        style = PapoTheme.look.type.small,
+        color = PapoTheme.colors.danger,
+        textAlign = TextAlign.Center,
+    )
+}
+
+/** A secondary action as a link: in the link colour, or [quiet] in the secondary text. */
+@Composable
+private fun OnboardingLink(text: String, onClick: () -> Unit, quiet: Boolean = false) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    Text(
+        text,
+        Modifier.clip(look.pillShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = LINK_HEIGHT)
+            .padding(horizontal = look.spaceLg)
+            .wrapContentHeight(Alignment.CenterVertically),
+        style = look.type.smallMedium,
+        color = if (quiet) colors.textSecondary else colors.link,
+        textAlign = TextAlign.Center,
+    )
+}

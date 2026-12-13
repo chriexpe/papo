@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,8 +38,9 @@ private val FIELD_HEIGHT = 48.dp
 
 /**
  * A field showing [placeholder] while empty, which is also its spoken name. [password] hides what
- * is typed. A field of one line is a squircle; a taller one keeps the one-line corner. A field that
- * opens with text puts the cursor after it, ready to add or delete.
+ * is typed; [keyboard] replaces the keyboard it asks for, and [actions] answers its action key. A
+ * field of one line is a squircle; a taller one keeps the one-line corner. A field that opens with
+ * text puts the cursor after it, ready to add or delete.
  */
 @Composable
 internal fun WellField(
@@ -51,6 +53,9 @@ internal fun WellField(
     singleLine: Boolean = true,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else 6,
+    keyboard: KeyboardOptions? = null,
+    actions: KeyboardActions = KeyboardActions.Default,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     // The selection is kept as the text comes back from [onChange].
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
@@ -68,6 +73,9 @@ internal fun WellField(
         singleLine,
         minLines,
         maxLines,
+        keyboard,
+        actions,
+        trailing,
     )
 }
 
@@ -85,6 +93,8 @@ internal fun WellField(
     singleLine: Boolean = true,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else 6,
+    keyboard: KeyboardOptions? = null,
+    actions: KeyboardActions = KeyboardActions.Default,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = PapoTheme.colors
@@ -107,8 +117,10 @@ internal fun WellField(
         visualTransformation =
             if (password) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions =
-            if (password) KeyboardOptions(keyboardType = KeyboardType.Password)
-            else KeyboardOptions.Default,
+            keyboard
+                ?: if (password) KeyboardOptions(keyboardType = KeyboardType.Password)
+                else KeyboardOptions.Default,
+        keyboardActions = actions,
         decorationBox = { inner ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(

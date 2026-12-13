@@ -1,9 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="a_little_more_like_you">"A little more like you."</string>
-    <string name="a_little_privacy">"A little privacy."</string>
     <string name="a_little_quiet_here">"A little quiet here."</string>
-    <string name="welcome_description">"A place for your people. Connect to a Papo server to make yourself at home."</string>
     <string name="a_short_message_on_your_profile">"A short message on your profile"</string>
     <string name="about">"About"</string>
     <string name="about_2">"ABOUT"</string>
@@ -17,7 +15,6 @@
     <string name="add_a_server">"Add a server"</string>
     <string name="add_animated_or_static_stickers">"Add animated or static stickers"</string>
     <string name="add_my_reaction">"Add my reaction"</string>
-    <string name="add_server">"Add server"</string>
     <string name="add_sticker">"Add sticker"</string>
     <string name="adjust_banner">"Adjust banner"</string>
     <string name="adjust_profile_photo">"Adjust profile photo"</string>
@@ -177,7 +174,6 @@
     <string name="could_not_restore_message">"Couldn’t restore the message together with what you’ve typed"</string>
     <string name="restore_unsent_message">"Restore message"</string>
     <string name="discard_unsent_message">"Discard unsent message"</string>
-    <string name="dismiss_error">"Dismiss error"</string>
     <string name="dismiss_notification">"Dismiss notification"</string>
     <string name="display_name">"Display name"</string>
     <string name="display_the_time_beside_each_author">"Display the time beside each author"</string>
@@ -200,7 +196,6 @@
     <string name="end_this_account_s_session_on_1_s">"End this account’s session on %1$s"</string>
     <string name="end_this_session">"End this session?"</string>
     <string name="enter_a_new_password">"Enter a new password"</string>
-    <string name="enter_the_address_shared_by_your_community">"Enter the address shared by your community."</string>
     <string name="everyone">"Everyone"</string>
     <string name="everyone_can_access_this_channel">"Everyone can access this channel."</string>
     <string name="expand_it_for_six_seconds_tap_to_keep_it_open">"Expand it for six seconds; tap to keep it open"</string>
@@ -255,7 +250,6 @@
     <string name="loading">"Loading…"</string>
     <string name="loading_earlier_unread_messages">"Loading earlier unread messages…"</string>
     <string name="loading_waveform">"Loading waveform"</string>
-    <string name="make_it_yours">"Make it yours."</string>
     <string name="manage_channels">"Manage channels"</string>
     <string name="manage_permission_sound_and_notification_channels">"Manage permission, sound and notification channels"</string>
     <string name="manage_roles">"Manage roles"</string>
@@ -529,7 +523,6 @@
     <string name="use_at_least_eight_characters">"Use at least eight characters"</string>
     <string name="change_password_description">"Use at least eight characters. This changes your password on %1$s."</string>
     <string name="use_downloads_papo">"Use Downloads/Papo"</string>
-    <string name="use_the_address_shared_by_your_community">"Use the address shared by your community."</string>
     <string name="use_the_single_use_link_provided_by_your_server_owner">"Use the single-use link provided by your server owner."</string>
     <string name="username">"Username"</string>
     <string name="video">"Video"</string>
@@ -537,7 +530,6 @@
     <string name="voice_channel">"Voice channel"</string>
     <string name="waveform_ready">"Waveform ready"</string>
     <string name="waveform_unavailable">"Waveform unavailable"</string>
-    <string name="welcome_to_1_s">"Welcome to\n%1$s"</string>
     <string name="when_you_type">"When you type"</string>
     <string name="who_changed_what">"Who changed what"</string>
     <string name="write">"Write"</string>

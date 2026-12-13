@@ -28,6 +28,26 @@ pub(crate) fn notifications_summary(cx: &Context<'_>) -> String {
 
 pub(super) fn notifications(cx: &Context<'_>) -> Vec<Group> {
     let mut groups = Vec::new();
+    // macOS refused them: said first, with the way to fix it (D12).
+    if cx.system.notifications_refused {
+        groups.push(Group {
+            title: None,
+            rows: vec![
+                Row {
+                    id: RowId::NotificationsRefused,
+                    title: strings::settings_notifications_refused().to_owned(),
+                    sub: None,
+                    kind: Kind::Info,
+                },
+                Row {
+                    id: RowId::OpenNotificationSettings,
+                    title: strings::settings_open_system_settings().to_owned(),
+                    sub: None,
+                    kind: Kind::Action,
+                },
+            ],
+        });
+    }
     if let Some(account) = cx.account {
         groups.push(Group {
             title: None,

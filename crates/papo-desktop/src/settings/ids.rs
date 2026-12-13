@@ -253,6 +253,10 @@ pub(crate) enum RowId {
     JoinMicOff,
     Connected,
     Reconnect,
+    /// Notifications › macOS refused them: the line.
+    NotificationsRefused,
+    /// Notifications › Open System Settings.
+    OpenNotificationSettings,
     Cache,
     ProfileStorage,
     AttachmentStaging,

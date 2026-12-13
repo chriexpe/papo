@@ -42,6 +42,7 @@ fn context(appearance: &Appearance) -> Context<'_> {
             start_at_login: Some(false),
             at_login_note: None,
             updates: None,
+            notifications_refused: false,
         },
         voice: super::rows::VoiceFacts {
             settings: &VOICE,

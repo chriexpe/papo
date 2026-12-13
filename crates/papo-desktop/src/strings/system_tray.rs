@@ -162,3 +162,13 @@ pub(crate) fn tray_quit_papo() -> &'static str {
 pub(crate) fn call_tray_body_menu_bar(channel: &str) -> String {
     template!("call.tray_body_menu_bar", "channel" => channel)
 }
+
+/// Notifications, when macOS refused them.
+pub(crate) fn settings_notifications_refused() -> &'static str {
+    text!("settings.notifications_refused")
+}
+
+/// Notifications › Open System Settings.
+pub(crate) fn settings_open_system_settings() -> &'static str {
+    text!("settings.open_system_settings")
+}

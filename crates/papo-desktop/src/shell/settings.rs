@@ -41,6 +41,7 @@ impl Shell {
         }
         self.close_settings();
         self.settings = Some(SettingsPanel::new());
+        self.read_notification_permission();
         self.refresh_showroom();
         self.recording_follows_view();
         tx.focus(SEARCH_KEY, true);

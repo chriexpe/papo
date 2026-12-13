@@ -925,6 +925,8 @@
   "settings.notifications_summary_tray": "On · tray counter",
   "settings.menu_bar_counter": "Menu bar counter",
   "settings.notifications_summary_menu_bar": "On · menu bar counter",
+  "settings.notifications_refused": "Notifications are off for Papo in macOS.",
+  "settings.open_system_settings": "Open System Settings",
   "channels.group": "CHANNELS",
   "call.join": "Join",
   "call.join_label.on": "Join the call, microphone on, camera off",

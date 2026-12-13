@@ -69,6 +69,7 @@ internal fun BoxScope.ConversationComposerBar(
         else
             AttachmentOptions(
                 tile,
+                composer,
                 onApply = { changed -> composer.change(key) { changed } },
                 onDismiss = { options = null },
             )

@@ -5,6 +5,7 @@ import android.net.Uri
 import com.papo.sdk.generated.FfiAnonymize
 import com.papo.sdk.generated.FfiAttachmentEdit
 import com.papo.sdk.generated.FfiAttachmentPayload
+import com.papo.sdk.generated.compactVideosSize
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -22,11 +23,13 @@ internal fun ConversationComposer.attach(
     name: String? = null,
     ownedFile: java.io.File? = null,
 ) {
-    val edit = newAttachmentEdit(storedClientPreferences(context))
+    val preferences = storedClientPreferences(context)
+    val edit = newAttachmentEdit(preferences)
     uris.forEach { uri ->
         val picked = context.describe(uri).let { if (name != null) it.copy(name = name) else it }
         val input = runCatching { session.beginAttachmentInput() }.getOrNull() ?: return@forEach
         val key = UUID.randomUUID().toString()
+        val room = roomFor(key)
         // The capture is also the tile's preview (and the image editor's source), so it stays
         // until the tile leaves the tray.
         ownedFile?.let { ownedFiles[key] = it }
@@ -38,7 +41,7 @@ internal fun ConversationComposer.attach(
                 picked.sizeBytes,
                 uri,
                 FfiAttachmentPayload.Pending(input.pending()),
-                edit = edit,
+                edit = compactedEdit(edit, preferences.compactVideos, picked, room),
                 copying = true,
             )
         )
@@ -90,6 +93,27 @@ internal fun ConversationComposer.attach(
 /** The edit a newly attached file starts with, from the device's preferences. */
 internal fun newAttachmentEdit(preferences: ClientPreferences): FfiAttachmentEdit =
     unchangedEdit().copy(anonymize = newAttachmentAnonymize(preferences))
+
+/**
+ * A new tile's [edit] with the size Compact videos gives a video (`docs` §14.10; desktop's
+ * `new_tile_edit`): the SDK's, held to the [roomBytes] its message has left and the attachment
+ * limit. Anything else, or Off, keeps the edit as it is.
+ */
+internal fun compactedEdit(
+    edit: FfiAttachmentEdit,
+    level: CompactVideos,
+    picked: PickedFile,
+    roomBytes: Long,
+): FfiAttachmentEdit {
+    if (!picked.mime.startsWith("video/") || picked.sizeBytes < 0) return edit
+    val size =
+        compactVideosSize(
+            level.sdk,
+            picked.sizeBytes.toULong(),
+            roomBytes.coerceAtLeast(0).toULong(),
+        ) ?: return edit
+    return edit.copy(size = size)
+}
 
 /** Whether a newly attached file starts anonymized: "Anonymize new attachments". */
 internal fun newAttachmentAnonymize(preferences: ClientPreferences): FfiAnonymize =

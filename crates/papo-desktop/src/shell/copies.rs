@@ -244,12 +244,11 @@ impl Shell {
     /// export unchanged.
     fn new_tile_edit(&self, kind: &TileKind, size_bytes: u64, room_bytes: u64) -> AttachmentEdit {
         let edit = self.new_attachment_edit();
-        let room = room_bytes.min(papo_sdk::MAX_ATTACHMENT_BYTES);
-        let oversized = size_bytes > papo_sdk::MAX_ATTACHMENT_BYTES;
-        if *kind != TileKind::Video || oversized && room < MIN_FIT_ROOM_BYTES {
+        if *kind != TileKind::Video {
             return edit;
         }
-        match self.conversations.settings().compact_videos.size(room) {
+        let compact = self.conversations.settings().compact_videos.sdk();
+        match compact.new_video_size(size_bytes, room_bytes) {
             Some(size) => AttachmentEdit { size, ..edit },
             None => edit,
         }
@@ -307,10 +306,6 @@ impl Shell {
         self.copies_started(key, Vec::new(), None, tx)
     }
 }
-
-/// The least room an oversized video is prepared to fit into on its own, in bytes: under it a
-/// fit would only fail, so it waits for the sender's trim or size.
-const MIN_FIT_ROOM_BYTES: u64 = 1 << 20;
 
 /// What a tile just attached holds of its message's room: its size, or for an oversized video
 /// its ceiling (none without one: it can't be sent until edited).

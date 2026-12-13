@@ -43,6 +43,13 @@ pub enum FfiPlanningError {
         reason: FfiError,
     },
 }
+impl FfiExportInspection {
+    /// The probe this capability holds.
+    pub(crate) const fn inner(&self) -> &sdk::ExportInspection {
+        &self.inner
+    }
+}
+
 #[uniffi::export]
 impl FfiExportInspection {
     /// Return a value snapshot of the immutable original probe facts.

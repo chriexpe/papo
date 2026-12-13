@@ -104,6 +104,7 @@ pub use media_export::{
     VideoFacts, VideoRate,
 };
 pub mod trim_selection;
+pub mod video_choices;
 pub mod video_plan;
 pub use images::{
     Anonymize, AttachmentEdit, CropRect, FixedImage, FrameRateChoice, ImageError, ImageFormat,

@@ -193,6 +193,8 @@ pub mod timeline_reading;
 pub mod timeline_records;
 pub mod trim_selection;
 pub mod unresolved_reactions;
+pub mod video_choices;
+pub mod video_outcome;
 pub mod waveform;
 
 pub mod native_services;

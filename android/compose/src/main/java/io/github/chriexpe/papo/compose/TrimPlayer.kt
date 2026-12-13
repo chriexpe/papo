@@ -18,11 +18,17 @@ import kotlinx.coroutines.isActive
  * player does (`CallPlaybackYield`). Owned by the editor: released when it leaves.
  */
 @Stable
-internal class TrimPlayer(private val player: ExoPlayer, private val selection: FfiTrimSelection) {
+internal class TrimPlayer(
+    /** The player itself, for a video's preview to show. */
+    val player: ExoPlayer,
+    private val selection: FfiTrimSelection,
+) {
     var playing by mutableStateOf(false)
         private set
 
     fun play() {
+        // Playing moves it; the next stop shows wherever it stands.
+        shownMs = -1L
         val from = selection.playFromUs()
         player.seekTo((from / 1000uL).toLong())
         player.play()
@@ -32,6 +38,18 @@ internal class TrimPlayer(private val player: ExoPlayer, private val selection: 
     fun stop() {
         player.pause()
         playing = false
+    }
+
+    /** The playhead last shown, in milliseconds: a drag that leaves it seeks nothing. */
+    private var shownMs = -1L
+
+    /** Stopped, shows the frame at the playhead (a video's preview follows the stage). */
+    fun showPlayhead() {
+        stop()
+        val atMs = (selection.playheadUs() / 1000uL).toLong()
+        if (atMs == shownMs) return
+        shownMs = atMs
+        player.seekTo(atMs)
     }
 
     /** Follows the player's position into the playhead; stops at the end handle. */
@@ -53,7 +71,10 @@ internal class TrimPlayer(private val player: ExoPlayer, private val selection: 
     }
 }
 
-/** A [TrimPlayer] for [tile]'s staged sound; [onTick] runs as its playhead moves. */
+/**
+ * A [TrimPlayer] for [tile]'s staged sound or video, paused at the playhead (the kept part's start
+ * when it opens); [onTick] runs as its playhead moves.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun rememberTrimPlayer(
@@ -99,7 +120,7 @@ internal fun rememberTrimPlayer(
             exo.release()
         }
     }
-    val player = remember(exo, selection) { TrimPlayer(exo, selection) }
+    val player = remember(exo, selection) { TrimPlayer(exo, selection).also { it.showPlayhead() } }
     val tick by rememberUpdatedState(onTick)
     LaunchedEffect(player) {
         while (isActive) {

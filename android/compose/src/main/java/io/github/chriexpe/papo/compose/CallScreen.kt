@@ -249,6 +249,7 @@ private fun BoxScope.CallHeader(
                             )
                         },
                     )
+                    CallCapsule()
                     Row(
                         Modifier.heightIn(min = 44.dp)
                             .clip(PapoTheme.look.pillShape)

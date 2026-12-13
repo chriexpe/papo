@@ -482,30 +482,35 @@ internal fun ConversationScreen(
                 appearance.avatars && !LocalMessageAppearance.current.extraCompact,
             )
 
-            if (header != null) header { headerHeight = it }
-            else
-                ConversationHeader(
-                    scope,
-                    channelName,
-                    channelTopic,
-                    direct,
-                    descriptionExpanded,
-                    onToggleDescription = {
-                        descriptionTouched = true
-                        descriptionExpanded = !descriptionExpanded
-                    },
-                    onBack = onBack,
-                    onPins = {
-                        keyboard?.hide()
-                        focus.clearFocus()
-                        showingPins = true
-                    },
-                    onMembers = {
-                        keyboard?.hide()
-                        showingMembers = true
-                    },
-                    onHeight = { headerHeight = it },
-                )
+            // The call row tucks into its capsule while reading older messages or typing (§7.2).
+            val typing = WindowInsets.ime.getBottom(density) > 0
+            val tuck = rememberCallTuck(away = !nearBottom || typing)
+            CompositionLocalProvider(LocalCallTuck provides tuck) {
+                if (header != null) header { headerHeight = it }
+                else
+                    ConversationHeader(
+                        scope,
+                        channelName,
+                        channelTopic,
+                        direct,
+                        descriptionExpanded,
+                        onToggleDescription = {
+                            descriptionTouched = true
+                            descriptionExpanded = !descriptionExpanded
+                        },
+                        onBack = onBack,
+                        onPins = {
+                            keyboard?.hide()
+                            focus.clearFocus()
+                            showingPins = true
+                        },
+                        onMembers = {
+                            keyboard?.hide()
+                            showingMembers = true
+                        },
+                        onHeight = { headerHeight = it },
+                    )
+            }
             val clearsCatchUp =
                 appearance.catchUpHourglass &&
                     nearBottom &&

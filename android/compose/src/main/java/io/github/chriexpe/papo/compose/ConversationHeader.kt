@@ -115,6 +115,7 @@ internal fun BoxScope.ConversationHeader(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        CallCapsule()
                         IconButton(onClick = onPins) {
                             Icon(Icons.Outlined.PushPin, ui(R.string.pinned_messages))
                         }

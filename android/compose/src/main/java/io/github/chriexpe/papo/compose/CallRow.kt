@@ -89,36 +89,55 @@ internal fun CallRowSlot() {
         if (session != null)
             devices?.join(session, ended.channelId, microphone = true, camera = false)
     }
+    // In a conversation, reading older messages or typing tucks the row into the title row's
+    // capsule (§7.2).
+    val tucked = LocalCallTuck.current?.tucked == true
+    if (tucked) expanded = false
     if (call != null) {
-        CallRow(
-            call,
-            channelName = place.channel.orEmpty(),
-            serverName = place.server.orEmpty(),
-            expanded = expanded,
-            onBody = { expanded = !expanded },
-            onMicrophone = { devices?.microphone(call) },
-            onLeave = {
-                expanded = false
-                devices?.leave(call)
-            },
-        )
         AnimatedVisibility(
-            expanded,
+            !tucked,
             enter = expandVertically(PapoTheme.motion.grow()) + fadeIn(PapoTheme.motion.fade()),
             exit = shrinkVertically(PapoTheme.motion.exit()) + fadeOut(PapoTheme.motion.exit()),
         ) {
-            CallActionTiles(
-                call,
-                onCamera = { devices?.camera(call) },
-                onSound = { devices?.sound(call) },
-                onOpenCall =
-                    navigation?.let { nav ->
-                        {
-                            expanded = false
-                            nav.openCall(call.target.serverId, call.target.userId, call.channelId)
-                        }
+            Column {
+                CallRow(
+                    call,
+                    channelName = place.channel.orEmpty(),
+                    serverName = place.server.orEmpty(),
+                    expanded = expanded,
+                    onBody = { expanded = !expanded },
+                    onMicrophone = { devices?.microphone(call) },
+                    onLeave = {
+                        expanded = false
+                        devices?.leave(call)
                     },
-            )
+                )
+                AnimatedVisibility(
+                    expanded,
+                    enter =
+                        expandVertically(PapoTheme.motion.grow()) + fadeIn(PapoTheme.motion.fade()),
+                    exit =
+                        shrinkVertically(PapoTheme.motion.exit()) +
+                            fadeOut(PapoTheme.motion.exit()),
+                ) {
+                    CallActionTiles(
+                        call,
+                        onCamera = { devices?.camera(call) },
+                        onSound = { devices?.sound(call) },
+                        onOpenCall =
+                            navigation?.let { nav ->
+                                {
+                                    expanded = false
+                                    nav.openCall(
+                                        call.target.serverId,
+                                        call.target.userId,
+                                        call.channelId,
+                                    )
+                                }
+                            },
+                    )
+                }
+            }
         }
         return
     }

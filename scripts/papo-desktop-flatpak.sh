@@ -44,6 +44,15 @@ cd "$root"
 config="$(cargo vendor --locked --versioned-dirs "$vendor")"
 printf '%s\n' "$config" > "$vendor/cargo-config.toml"
 
+# rune-paint's build script reads Rune's shaders from its sibling `../rune-render/`, or from its
+# own `shaders/` as a published crate has them. Vendored, the siblings sit in versioned folders
+# (`rune-render-0.0.1`), so the shaders go into rune-paint's own folder. Cargo checks only the
+# files a vendored crate's checksum lists, so the added ones pass.
+for paint in "$vendor"/rune-paint-*/; do
+    mkdir -p "$paint/shaders"
+    cp "$vendor"/rune-render-*/src/shaders/*.wgsl "$paint/shaders/"
+done
+
 # Values compiled in that the manifest can't name: the GIPHY key (a secret) and
 # PAPO_UPDATES_FROM (set only by the release CI, so only its build checks for updates). The build
 # sources this file; it sits with the vendored crates, outside git, readable by this user only.

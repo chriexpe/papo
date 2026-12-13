@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiRolePermissions
 import io.github.chriexpe.papo.compose.design.BackgroundColour
@@ -152,9 +154,12 @@ internal fun RoleColourSheet(
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     val coroutines = rememberCoroutineScope()
-    var hex by remember {
-        mutableStateOf(initial.ifEmpty { ROLE_SWATCHES[4] }.uppercase(Locale.ROOT))
+    // The field keeps its selection while what is typed turns upper case.
+    var field by remember {
+        val start = initial.ifEmpty { ROLE_SWATCHES[4] }.uppercase(Locale.ROOT)
+        mutableStateOf(TextFieldValue(start, TextRange(start.length)))
     }
+    val hex = field.text
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val valid = HEX_COLOR.matches(hex)
@@ -165,14 +170,17 @@ internal fun RoleColourSheet(
                     listOf(fieldPlace(if (valid) hex else ROLE_SWATCHES[4])),
                     0,
                     onSelect = {},
-                    onMove = { _, colour -> hex = hexOf(fieldColour(colour)) },
+                    onMove = { _, colour ->
+                        val moved = hexOf(fieldColour(colour))
+                        field = TextFieldValue(moved, TextRange(moved.length))
+                    },
                     modifier = Modifier.widthIn(max = FIELD_MOST).fillMaxWidth(),
                 )
             }
             WellField(
-                hex,
+                field,
                 {
-                    hex = it.uppercase(Locale.ROOT)
+                    field = it.copy(text = it.text.uppercase(Locale.ROOT))
                     error = ""
                 },
                 ui(R.string.hex_color),

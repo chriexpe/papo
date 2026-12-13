@@ -14,9 +14,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -28,33 +28,42 @@ import com.papo.sdk.generated.FfiUpdateChannelPermissionsRequest
 import com.papo.sdk.generated.newChannelRoleAccess
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ServerChannelAccess(scope: AccountScope, calls: AdminCalls, id: String) {
     val colors = PapoTheme.colors
     var rules by remember(id) { mutableStateOf<List<FfiChannelPermissionEntry>?>(null) }
-    var reload by remember(id) { mutableIntStateOf(0) }
+    var failed by remember(id) { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
-    LaunchedEffect(id, reload) {
-        rules =
-            try {
-                val result = scope.session.operations().channelPermissions(id)
-                (result.value as? FfiOperationValue.ChannelPermissions)
-                    ?.value
-                    ?.permissions
-                    .orEmpty()
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                calls.error = ui(R.string.couldn_t_load_channel_access)
-                emptyList()
-            }
+    val coroutines = rememberCoroutineScope()
+    // The rules as the server has them, or null when they could not be read: a failed read is
+    // never shown as an open channel.
+    suspend fun read(): List<FfiChannelPermissionEntry>? =
+        try {
+            (scope.session.operations().channelPermissions(id).value
+                    as? FfiOperationValue.ChannelPermissions)
+                ?.value
+                ?.permissions
+                .orEmpty()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            null
+        }
+    suspend fun load() {
+        val read = read()
+        failed = read == null
+        if (read != null) rules = read
     }
+    LaunchedEffect(id) { load() }
     val voice = scope.channels.rows.items.firstOrNull { it.id == id }?.kind == FfiChannelKind.VOICE
     val roles = scope.roles
     val known = rules
+    // The rules are read again inside the call, so every switch waits for the one before it and
+    // the next change starts from what the server holds.
     fun save(roleId: String, permissions: FfiChannelPermissions) =
-        calls.run(ui(R.string.channel_access_saved), done = { reload++ }) {
+        calls.run(ui(R.string.channel_access_saved)) {
             scope.session
                 .operations()
                 .updateChannelPermissions(
@@ -62,16 +71,22 @@ internal fun ServerChannelAccess(scope: AccountScope, calls: AdminCalls, id: Str
                     roleId,
                     FfiUpdateChannelPermissionsRequest(permissions),
                 )
+            load()
         }
     SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-channel-access")) {
         SettingsNote(ui(R.string.channel_access_description))
-        if (known == null)
+        if (failed)
+            SettingsError(ui(R.string.couldn_t_load_channel_access)) {
+                coroutines.launch { load() }
+            }
+        if (known == null && !failed)
             LinearProgressIndicator(
                 Modifier.fillMaxWidth(),
                 color = colors.accent,
                 trackColor = colors.well,
             )
-        else if (known.isEmpty()) SettingsNote(ui(R.string.everyone_can_access_this_channel))
+        else if (known != null && known.isEmpty())
+            SettingsNote(ui(R.string.everyone_can_access_this_channel))
         known.orEmpty().forEach { rule ->
             val roleId = rule.roleId ?: return@forEach
             // A rule the server sent without its switches reads as all off.
@@ -121,8 +136,9 @@ internal fun ServerChannelAccess(scope: AccountScope, calls: AdminCalls, id: Str
                         icon = Icons.Outlined.RemoveCircleOutline,
                         danger = true,
                         onClick = {
-                            calls.run(ui(R.string.role_rule_removed), done = { reload++ }) {
+                            calls.run(ui(R.string.role_rule_removed)) {
                                 scope.session.operations().removeChannelRole(id, roleId)
+                                load()
                             }
                         },
                     )

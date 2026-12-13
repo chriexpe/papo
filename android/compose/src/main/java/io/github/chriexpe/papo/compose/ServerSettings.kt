@@ -119,6 +119,8 @@ internal fun ServerSettings(
     val subject = route.substringAfter('/', "")
     fun pop() {
         holder.removeState(route)
+        // A failure belongs to the page it happened on.
+        calls.error = ""
         if (pages.size > 1) pages = pages.dropLast(1) else onDismiss()
     }
     fun back() {
@@ -128,6 +130,7 @@ internal fun ServerSettings(
     }
     fun open(next: ServerPage, id: String = "", field: String = "") {
         target = field
+        calls.error = ""
         pages = pages + route(next, id)
     }
     // A page the account may no longer use closes, and with none left the panel does.

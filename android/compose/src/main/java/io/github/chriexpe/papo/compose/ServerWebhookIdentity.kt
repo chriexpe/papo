@@ -197,12 +197,13 @@ internal fun ServerWebhookIdentity(
                             onRevoked()
                         },
                     ) {
+                        // The Webhooks page reads the list again as it shows.
                         scope.session.operations().deleteWebhook(id)
-                        list.reload()
                     }
                 },
                 onCancel = close,
                 busy = calls.busy,
+                error = calls.error,
             )
         null -> {}
     }

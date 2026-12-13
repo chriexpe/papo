@@ -168,6 +168,7 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
             ui(R.string.delete_named, ":${sticker?.name.orEmpty()}:"),
             ui(R.string.delete_sticker_confirmation),
             calls.busy,
+            calls.error,
             { delete = null },
         ) {
             calls.run(ui(R.string.sticker_deleted), done = { delete = null }) {

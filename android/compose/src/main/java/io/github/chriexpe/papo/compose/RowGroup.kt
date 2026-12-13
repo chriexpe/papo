@@ -117,7 +117,8 @@ internal fun <T> LazyListScope.rowGroupItems(
     label: String? = null,
     row: @Composable (T) -> Unit,
 ) {
-    if (label != null)
+    // A label never stands over an empty group.
+    if (label != null && items.isNotEmpty())
         item(key = "label/$label") {
             Text(
                 label,

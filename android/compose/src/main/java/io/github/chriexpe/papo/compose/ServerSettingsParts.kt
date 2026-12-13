@@ -14,6 +14,7 @@ internal fun AdministrationDelete(
     title: String,
     text: String,
     busy: Boolean,
+    error: String,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -22,5 +23,6 @@ internal fun AdministrationDelete(
         onConfirm = onDelete,
         onCancel = onDismiss,
         busy = busy,
+        error = error,
     )
 }

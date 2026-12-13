@@ -26,6 +26,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -37,6 +38,7 @@ import com.papo.sdk.generated.FfiRolePermissions
 import com.papo.sdk.generated.FfiRoleReplacement
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** A role name's longest length, in characters (the backend's). */
 private const val ROLE_NAME_MOST = 32
@@ -174,7 +176,9 @@ internal fun ServerRoleEditor(
     openPeople: (String) -> Unit,
 ) {
     val colors = PapoTheme.colors
-    LaunchedEffect(definitions) { if (definitions.roles == null) definitions.reload() }
+    // Read as the page opens: another admin may have changed the role, and every save sends it
+    // whole.
+    LaunchedEffect(id) { definitions.reload() }
     val known = definitions.roles
     if (known == null) {
         SettingsColumn {
@@ -197,6 +201,7 @@ internal fun ServerRoleEditor(
     val color = role.color.orEmpty()
     val permissions = role.permissions.complete()
     var sheet by remember { mutableStateOf<RoleSheet?>(null) }
+    val coroutines = rememberCoroutineScope()
     /** The role as confirmed, with one setting changed; read back so the page shows the result. */
     suspend fun replace(
         newName: String = name,
@@ -209,6 +214,11 @@ internal fun ServerRoleEditor(
         definitions.reload()
     }
     SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-role-editor")) {
+        // A read that failed leaves the role as last read; saving would send that.
+        if (definitions.failed)
+            SettingsError(ui(R.string.role_edit_requires_refresh)) {
+                coroutines.launch { definitions.reload() }
+            }
         RowGroup {
             row {
                 SettingRow(
@@ -216,7 +226,7 @@ internal fun ServerRoleEditor(
                     summary = name,
                     end = RowEnd.Edit,
                     target = "role-name",
-                    onClick = { sheet = RoleSheet.Name },
+                    onClick = { if (!calls.busy) sheet = RoleSheet.Name },
                 )
             }
         }
@@ -295,6 +305,7 @@ internal fun ServerRoleEditor(
                 ui(R.string.delete_named, name),
                 ui(R.string.delete_role_confirmation),
                 calls.busy,
+                calls.error,
                 close,
             ) {
                 calls.run(
@@ -304,8 +315,8 @@ internal fun ServerRoleEditor(
                         onDeleted()
                     },
                 ) {
+                    // The Roles list follows the SDK's roles; a role page reads them as it opens.
                     scope.session.operations().deleteRole(id)
-                    definitions.reload()
                 }
             }
         null -> {}

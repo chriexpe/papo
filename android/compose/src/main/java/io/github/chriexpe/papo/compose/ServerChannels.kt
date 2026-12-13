@@ -314,7 +314,7 @@ internal fun ServerChannelEditor(
                     summary = name,
                     end = RowEnd.Edit,
                     target = "channel-name",
-                    onClick = { sheet = ChannelSheet.Name },
+                    onClick = { if (!calls.busy) sheet = ChannelSheet.Name },
                 )
             }
             if (!category)
@@ -324,7 +324,7 @@ internal fun ServerChannelEditor(
                         summary = topic.ifBlank { ui(R.string.not_set) },
                         end = RowEnd.Edit,
                         target = "channel-topic",
-                        onClick = { sheet = ChannelSheet.Description },
+                        onClick = { if (!calls.busy) sheet = ChannelSheet.Description },
                     )
                 }
             row {
@@ -394,6 +394,7 @@ internal fun ServerChannelEditor(
                 if (category) ui(R.string.this_removes_the_category_other_channels_remain_available)
                 else ui(R.string.this_permanently_deletes_the_channel_and_its_messages),
                 calls.busy,
+                calls.error,
                 close,
             ) {
                 calls.run(

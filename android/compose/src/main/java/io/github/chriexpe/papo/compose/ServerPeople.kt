@@ -143,6 +143,7 @@ internal fun ServerPeople(scope: AccountScope, calls: AdminCalls) {
             },
             onCancel = { banning = null },
             busy = calls.busy,
+            error = calls.error,
         )
     }
 }

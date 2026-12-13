@@ -4,7 +4,6 @@
     <string name="a_little_quiet_here">"Está um pouco quieto por aqui."</string>
     <string name="a_short_message_on_your_profile">"Uma mensagem curta no seu perfil"</string>
     <string name="about">"Sobre"</string>
-    <string name="about_2">"SOBRE"</string>
     <string name="about_you">"Sobre você"</string>
     <string name="channel_access_description">"O acesso é salvo no servidor e vale em todos os aparelhos. Sem regras de cargos, o canal fica aberto para todos."</string>
     <string name="access_to_1_s">"Acesso a %1$s"</string>
@@ -13,9 +12,9 @@
     <string name="active_sessions">"Sessões abertas"</string>
     <string name="add_a_role">"Adicionar cargo"</string>
     <string name="add_a_server">"Adicionar um servidor"</string>
-    <string name="add_animated_or_static_stickers">"Adicionar figurinhas animadas ou estáticas"</string>
+    <string name="add_animated_or_static_emoji">"Adicionar emojis animados ou estáticos"</string>
     <string name="add_my_reaction">"Adicionar minha reação"</string>
-    <string name="add_sticker">"Adicionar figurinha"</string>
+    <string name="add_emoji">"Adicionar emoji"</string>
     <string name="adjust_banner">"Ajustar banner"</string>
     <string name="adjust_profile_photo">"Ajustar foto de perfil"</string>
     <string name="adjust_server_picture">"Ajustar imagem do servidor"</string>
@@ -29,7 +28,7 @@
     <string name="android_app_settings">"Ajustes do aplicativo no Android"</string>
     <string name="android_notification_settings">"Ajustes de notificações do Android"</string>
     <string name="android_notifications_allowed">"Notificações do Android permitidas"</string>
-    <string name="animate_gifs_and_stickers">"Animar GIFs e figurinhas"</string>
+    <string name="animate_gifs_and_emoji">"Animar GIFs e emojis"</string>
     <string name="appearance">"Aparência"</string>
     <string name="download_folder_description">"Vale para o botão de download do visualizador de mídia compartilhado. O Android gerencia o acesso à pasta escolhida."</string>
     <string name="are_typing">"estão digitando…"</string>
@@ -89,7 +88,6 @@
     <string name="close">"Fechar"</string>
     <string name="close_image">"Fechar imagem"</string>
     <string name="close_media">"Fechar mídia"</string>
-    <string name="close_profile">"Fechar perfil"</string>
     <string name="close_server_settings">"Fechar ajustes do servidor"</string>
     <string name="color">"Cor"</string>
     <string name="community_members">"Membros da comunidade"</string>
@@ -104,7 +102,7 @@
     <string name="connecting_to_your_server">"Conectando ao seu servidor…"</string>
     <string name="connection">"Conexão"</string>
     <string name="connection_media_cache_and_app_info">"Conexão, cache de mídia e informações do app"</string>
-    <string name="contains_stickers_1_s">"Contém figurinhas: %1$s"</string>
+    <string name="contains_custom_emoji_1_s">"Contém emojis: %1$s"</string>
     <string name="continued_message_from_1_s_at_2_s">"Continuação da mensagem de %1$s às %2$s"</string>
     <string name="conversation_unavailable">"Conversa indisponível"</string>
     <string name="conversations">"Conversas"</string>
@@ -159,7 +157,7 @@
     <string name="delete_message">"Excluir mensagem"</string>
     <string name="delete_messages">"Excluir mensagens"</string>
     <string name="delete_role">"Excluir cargo"</string>
-    <string name="delete_sticker_1_s">"Excluir figurinha %1$s"</string>
+    <string name="delete_emoji_1_s">"Excluir emoji %1$s"</string>
     <string name="delete_this_message">"Excluir esta mensagem?"</string>
     <string name="deleted_messages">"Mensagens excluídas"</string>
     <string name="delivery_unconfirmed_tap_to_retry">"Entrega não confirmada · toque em ⋯ para tentar novamente"</string>
@@ -199,7 +197,7 @@
     <string name="expand_it_for_six_seconds_tap_to_keep_it_open">"Expandir por seis segundos; toque para mantê-la aberta"</string>
     <string name="favorite">"Favoritar"</string>
     <string name="favorite_gif">"Favoritar GIF"</string>
-    <string name="favorite_stickers_stay_in_your_quick_reactions">"Figurinhas favoritas ficam nas suas reações rápidas."</string>
+    <string name="favorite_emoji_stay_in_your_quick_reactions">"Emojis favoritos ficam nas suas reações rápidas."</string>
     <string name="favorited">"Favoritado"</string>
     <string name="favorites">"Favoritos"</string>
     <string name="files">"Arquivos"</string>
@@ -289,7 +287,7 @@
     <string name="new_messages">"Novas mensagens ↓"</string>
     <string name="new_password">"Nova senha"</string>
     <string name="new_role">"Novo cargo"</string>
-    <string name="new_sticker">"Nova figurinha"</string>
+    <string name="new_emoji">"Novo emoji"</string>
     <string name="next">"Avançar"</string>
     <string name="no_app_is_available_to_open_this_link">"Nenhum app disponível para abrir este link."</string>
     <string name="no_audio_track">"Sem faixa de áudio"</string>
@@ -308,7 +306,7 @@
     <string name="no_roles_yet_roles_control_permissions_and_nickname_colors">"Ainda não há cargos. Os cargos controlam permissões e cores dos apelidos."</string>
     <string name="no_saved_messages_yet">"Ainda não há mensagens salvas."</string>
     <string name="no_server_activity_yet">"Ainda não há atividade no servidor."</string>
-    <string name="no_server_stickers_yet">"Este servidor ainda não tem figurinhas."</string>
+    <string name="no_server_emoji_yet">"Este servidor ainda não tem emojis."</string>
     <string name="no_trusted_domains_yet">"Ainda não há domínios confiáveis."</string>
     <string name="not_sent_tap_to_retry">"Não enviada · toque em ⋯ para tentar novamente"</string>
     <string name="notifications">"Avisos"</string>
@@ -356,7 +354,7 @@
     <string name="pinned_message">"Mensagem fixada"</string>
     <string name="pinned_messages">"Mensagens fixadas"</string>
     <string name="playback_failed_tap_to_retry">"Falha na reprodução. Toque para tentar novamente."</string>
-    <string name="sticker_upload_description">"PNG, JPEG, WebP ou GIF. Recorte e confira antes de enviar. Figurinhas animadas mantêm a animação."</string>
+    <string name="emoji_upload_description">"PNG, JPEG, WebP ou GIF. Recorte e confira antes de enviar. Emojis animados mantêm a animação."</string>
     <string name="portugu_s_brasil_and_english">"Português (Brasil) e inglês"</string>
     <string name="powered_by_giphy">"Oferecido por GIPHY"</string>
     <string name="private_servers_require_a_server_password">"Servidores privados exigem uma senha de servidor"</string>
@@ -413,12 +411,11 @@
     <string name="role_removed">"Cargo removido"</string>
     <string name="role_rule_removed">"Regra de cargo removida"</string>
     <string name="role_saved">"Cargo salvo"</string>
-    <string name="roles">"CARGOS"</string>
     <string name="roles_2">"Cargos"</string>
     <string name="roles_3">"cargos"</string>
     <string name="save">"Salvar"</string>
     <string name="save_media_to">"Salvar mídia em"</string>
-    <string name="save_sticker">"Salvar figurinha"</string>
+    <string name="save_emoji">"Salvar emoji"</string>
     <string name="clear_cache_keeps_account_data">"Downloads salvos, mensagens, rascunhos e contas conectadas são mantidos."</string>
     <string name="saved_to_1_s">"Salvo em %1$s"</string>
     <string name="saving">"Salvando…"</string>
@@ -447,8 +444,8 @@
     <string name="server_picture_updated">"Imagem do servidor atualizada"</string>
     <string name="server_saved">"Servidor salvo"</string>
     <string name="server_settings">"Ajustes do servidor"</string>
-    <string name="server_sticker">"Figurinha do servidor"</string>
-    <string name="server_stickers">"Figurinhas do servidor"</string>
+    <string name="server_emoji">"Emoji do servidor"</string>
+    <string name="custom_emoji">"Emojis personalizados"</string>
     <string name="servers">"Servidores"</string>
     <string name="end_session_confirmation">"A sessão …%1$s será encerrada. Se pertencer a este app, você precisará entrar novamente."</string>
     <string name="session_ended">"Sessão encerrada"</string>
@@ -470,10 +467,9 @@
     <string name="star_a_gif_in_chat_to_keep_it_here">"Marque um GIF com a estrela na conversa para guardá-lo aqui."</string>
     <string name="direct_messages_empty_description">"Inicie uma conversa com alguém pela busca ou pelo perfil em um servidor."</string>
     <string name="status_message">"Recado"</string>
-    <string name="sticker_added">"Figurinha adicionada"</string>
-    <string name="sticker_deleted">"Figurinha excluída"</string>
-    <string name="sticker_name">"Nome da figurinha"</string>
-    <string name="stickers">"Figurinhas"</string>
+    <string name="emoji_added">"Emoji adicionado"</string>
+    <string name="emoji_deleted">"Emoji excluído"</string>
+    <string name="emoji_name">"Nome do emoji"</string>
     <string name="system">"Sistema"</string>
     <string name="text">"Texto"</string>
     <string name="text_and_voice_channels">"Canais de texto e voz"</string>
@@ -482,7 +478,7 @@
     <string name="message_retry_confirmation">"O servidor pode já ter recebido esta mensagem. Tentar novamente pode enviá-la duas vezes."</string>
     <string name="sessions_metadata_description">"O servidor fornece os IDs e as datas das sessões, mas não identifica os aparelhos nem qual sessão é esta."</string>
     <string name="the_server_returned_no_active_sessions">"O servidor não retornou sessões ativas."</string>
-    <string name="sticker_rename_description">"O servidor permite adicionar e excluir figurinhas. Para mudar o nome, envie uma nova figurinha com esse nome."</string>
+    <string name="emoji_rename_description">"O servidor permite adicionar e excluir emojis. Para mudar o nome, envie um novo emoji com esse nome."</string>
     <string name="the_start_of_something_good">"O começo de uma boa conversa."</string>
     <string name="theme">"Tema"</string>
     <string name="push_unavailable_description">"Esta versão usa verificações periódicas em segundo plano. O Android pode atrasá-las; o push instantâneo exige uma versão com Firebase ativado."</string>
@@ -494,10 +490,10 @@
     <string name="this_removes_the_category_other_channels_remain_available">"Isso remove a categoria. Os outros canais continuam disponíveis."</string>
     <string name="this_removes_the_message_for_everyone_you_can_t_undo_it">"Isso remove a mensagem para todos. Não é possível desfazer."</string>
     <string name="delete_role_confirmation">"Isso remove o cargo de todos e exclui suas regras de canais."</string>
-    <string name="delete_sticker_confirmation">"Isso remove a figurinha do seletor do servidor. Mensagens existentes podem deixar de exibi-la."</string>
+    <string name="delete_emoji_confirmation">"Isso remove o emoji do seletor do servidor. Mensagens existentes podem deixar de exibi-lo."</string>
     <string name="this_role_no_longer_exists">"Este cargo não existe mais."</string>
     <string name="this_server_hasn_t_added_emoji_yet">"Este servidor ainda não adicionou emojis."</string>
-    <string name="this_sticker_is_no_longer_available">"Esta figurinha não está mais disponível."</string>
+    <string name="this_emoji_is_no_longer_available">"Este emoji não está mais disponível."</string>
     <string name="today">"Hoje"</string>
     <string name="topic_channel">"tópico canal"</string>
     <string name="trending">"Em alta"</string>
@@ -556,8 +552,8 @@
     <string name="member_avatar">"Avatar de %1$s"</string>
     <string name="color_value">"Cor %1$s"</string>
     <string name="emoji_value">"Emoji %1$s"</string>
-    <string name="insert_sticker">"Inserir :%1$s:"</string>
-    <string name="sticker_name_accessibility">"Figurinha :%1$s:"</string>
+    <string name="insert_custom_emoji">"Inserir :%1$s:"</string>
+    <string name="custom_emoji_name_accessibility">"Emoji :%1$s:"</string>
     <string name="recent_gifs_hint">"GIFs que você enviar aparecerão aqui."</string>
     <string name="channel">"Canal"</string>
     <string name="date">"Data"</string>
@@ -831,7 +827,7 @@
     <string name="audit_someone_else">"alguém"</string>
     <string name="audit_something">"algo"</string>
     <string name="couldn_t_save_this_media_try_again">"Não foi possível salvar esta mídia. Tente novamente."</string>
-    <string name="images_avatars_stickers_audio_and_video_can_be_fetched_again">"Imagens, avatares, figurinhas, áudio e vídeo podem ser baixados novamente"</string>
+    <string name="images_avatars_emoji_audio_and_video_can_be_fetched_again">"Imagens, avatares, emojis, áudio e vídeo podem ser baixados novamente"</string>
     <string name="call_notification_channel">"Chamadas"</string>
     <string name="call_connecting">"Conectando…"</string>
     <string name="call_person_speaking">"%1$s está falando"</string>

@@ -90,7 +90,6 @@ internal fun uiLabel(value: String): String =
         "General" -> ui(R.string.general)
         "Channels" -> ui(R.string.channels)
         "Roles" -> ui(R.string.roles_2)
-        "Stickers" -> ui(R.string.stickers)
         "Webhooks" -> ui(R.string.webhooks)
         "New webhook" -> ui(R.string.create_webhook)
         "Audit" -> ui(R.string.audit)

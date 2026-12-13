@@ -1,5 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
+// Server settings › Emoji (docs/design.md §8: what the backend calls custom emoji; "stickers" in
+// the old client): Add emoji, and the server's emoji with Delete. Cropping is the image editor's.
+
 package io.github.chriexpe.papo.compose
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -8,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -17,17 +21,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** A sticker name the backend takes. */
-private val STICKER_NAME = Regex("[A-Za-z0-9_+\\-]{1,32}")
+/** An emoji name the backend takes. */
+private val EMOJI_NAME = Regex("[A-Za-z0-9_+\\-]{1,32}")
 
-/** A sticker name from a file's: its stem, lowercased, other characters as dashes (as before). */
-private fun stickerName(file: String) =
+/** An emoji name from a file's: its stem, lowercased, other characters as dashes (as before). */
+private fun emojiName(file: String) =
     file
         .substringBeforeLast('.')
         .lowercase()
@@ -35,16 +40,15 @@ private fun stickerName(file: String) =
         .joinToString("")
         .trim('-')
         .take(32)
-        .ifBlank { "sticker" }
+        .ifBlank { "emoji" }
 
 /**
- * The server's stickers (custom emoji): Add sticker as a row, then the stickers as tiles, each with
- * Delete, which asks first. Add sticker frames a still picture in the image editor with its name
- * and how it will look, an animated GIF only takes a name (the SDK keeps it as it is, desktop's
- * rule), and each sticker can be deleted.
+ * The server's custom emoji: Add emoji as a row, then the emoji as tiles, each with Delete, which
+ * asks first. Add emoji frames a still picture in the image editor with its name and how it will
+ * look; an animated GIF only takes a name (the SDK keeps it as it is, desktop's rule).
  */
 @Composable
-internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
+internal fun ServerEmoji(scope: AccountScope, calls: AdminCalls) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
     var picture by remember { mutableStateOf<EditorPicture?>(null) }
@@ -66,16 +70,16 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
                 }
             }
         }
-    val stickers = scope.emojis.values.sortedBy { it.name.lowercase() }
+    val emoji = scope.emojis.values.sortedBy { it.name.lowercase() }
     val colors = PapoTheme.colors
     val look = PapoTheme.look
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-stickers")) {
+    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-emoji")) {
         item {
             RowGroup {
                 row {
                     SettingRow(
-                        ui(R.string.add_sticker),
-                        summary = ui(R.string.sticker_upload_description),
+                        ui(R.string.add_emoji),
+                        summary = ui(R.string.emoji_upload_description),
                         icon = Icons.Outlined.AddPhotoAlternate,
                         onClick = {
                             if (!calls.busy && !opening)
@@ -95,13 +99,13 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
                     trackColor = colors.well,
                 )
             }
-        if (stickers.isEmpty()) item { SettingsNote(ui(R.string.no_server_stickers_yet)) }
-        items(stickers.chunked(3), key = { it.first().id }) { row ->
+        if (emoji.isEmpty()) item { SettingsNote(ui(R.string.no_server_emoji_yet)) }
+        items(emoji.chunked(3), key = { it.first().id }) { row ->
             Row(
                 Modifier.fillMaxWidth().padding(top = look.spaceSm),
                 horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
             ) {
-                row.forEach { sticker ->
+                row.forEach { one ->
                     Column(
                         Modifier.weight(1f)
                             .clip(RoundedCornerShape(look.blockOuter))
@@ -113,19 +117,19 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
                             Modifier.height(72.dp).fillMaxWidth(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CustomEmojiGlyph(sticker.id, ":${sticker.name}:", 56)
+                            CustomEmojiGlyph(one.id, ":${one.name}:", 56)
                         }
                         Text(
-                            ":${sticker.name}:",
+                            ":${one.name}:",
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             style = look.type.small,
                             color = colors.textSecondary,
                         )
-                        IconButton(enabled = !calls.busy, onClick = { delete = sticker.id }) {
+                        IconButton(enabled = !calls.busy, onClick = { delete = one.id }) {
                             Icon(
                                 Icons.Outlined.DeleteOutline,
-                                ui(R.string.delete_sticker_1_s, sticker.name),
+                                ui(R.string.delete_emoji_1_s, one.name),
                                 tint = colors.textMuted,
                             )
                         }
@@ -134,11 +138,11 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        item { SettingsNote(ui(R.string.sticker_rename_description)) }
+        item { SettingsNote(ui(R.string.emoji_rename_description)) }
     }
     picture?.let { chosen ->
-        var name by remember(chosen) { mutableStateOf(stickerName(chosen.name)) }
-        val valid = STICKER_NAME.matches(name)
+        var name by remember(chosen) { mutableStateOf(emojiName(chosen.name)) }
+        val valid = EMOJI_NAME.matches(name)
         val close = {
             picture = null
             chosen.staged.release()
@@ -147,40 +151,40 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
             scope.session
                 .operations()
                 .createEmojiFromImage(name, chosen.staged, edit.turns.toUByte(), edit.crop)
-            calls.note(ui(R.string.sticker_added))
+            calls.note(ui(R.string.emoji_added))
         }
         ImageEditor(
             chosen,
             ImageUse.Emoji,
             onDismiss = close,
             details = { crop, aspect, turns ->
-                StickerDetails(scope, chosen, crop, aspect, turns, name) { name = it }
+                AddEmojiDetails(scope, chosen, crop, aspect, turns, name) { name = it }
             },
             canSave = valid,
-            saveLabel = ui(R.string.save_sticker),
+            saveLabel = ui(R.string.save_emoji),
         ) { edit ->
             create(edit)
         }
     }
     delete?.let { id ->
-        val sticker = scope.emojis[id]
+        val doomed = scope.emojis[id]
         AdministrationDelete(
-            ui(R.string.delete_named, ":${sticker?.name.orEmpty()}:"),
-            ui(R.string.delete_sticker_confirmation),
+            ui(R.string.delete_named, ":${doomed?.name.orEmpty()}:"),
+            ui(R.string.delete_emoji_confirmation),
             calls.busy,
             calls.error,
             { delete = null },
         ) {
-            calls.run(ui(R.string.sticker_deleted), done = { delete = null }) {
+            calls.run(ui(R.string.emoji_deleted), done = { delete = null }) {
                 scope.session.operations().deleteEmoji(id)
             }
         }
     }
 }
 
-/** A sticker's name, and how it will look in a message and in the picker (as before). */
+/** A new emoji's name, and how it will look in a message and in the picker (as before). */
 @Composable
-private fun ColumnScope.StickerDetails(
+private fun ColumnScope.AddEmojiDetails(
     scope: AccountScope,
     picture: EditorPicture,
     crop: CropFrame,
@@ -191,28 +195,37 @@ private fun ColumnScope.StickerDetails(
 ) {
     val me = scope.account.userId
     val myName = scope.memberName(me).orEmpty()
-    OutlinedTextField(
-        name,
-        onName,
-        Modifier.fillMaxWidth().testTag("sticker-name"),
-        label = { Text(ui(R.string.sticker_name)) },
-        prefix = { Text(":") },
-        suffix = { Text(":") },
-        singleLine = true,
-        isError = !STICKER_NAME.matches(name),
-        supportingText = { Text(ui(R.string.up_to_32_letters_numbers_or)) },
-    )
+    val look = PapoTheme.look
+    val colors = PapoTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(look.spaceXs)) {
+        WellField(
+            name,
+            onName,
+            ui(R.string.emoji_name),
+            Modifier.testTag("emoji-name"),
+            keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+        )
+        // The rule, in `danger` once the name breaks it.
+        SettingsNote(
+            ui(R.string.up_to_32_letters_numbers_or),
+            color = if (EMOJI_NAME.matches(name)) colors.textMuted else colors.danger,
+        )
+    }
     Column(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(PapoTheme.look.blockOuter))
-            .background(PapoTheme.colors.surfaceTile)
+            .clip(RoundedCornerShape(look.blockOuter))
+            .background(colors.surfaceTile)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(ui(R.string.in_conversation), style = MaterialTheme.typography.labelLarge)
+            Text(
+                ui(R.string.in_conversation),
+                style = look.type.captionMedium,
+                color = colors.textMuted,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 UserAvatar(me, myName)
                 Column {
-                    Text(myName, style = MaterialTheme.typography.titleSmall)
+                    Text(myName, style = look.type.bodyStrong, color = colors.textPrimary)
                     CroppedPicture(
                         picture.preview,
                         crop,
@@ -221,7 +234,11 @@ private fun ColumnScope.StickerDetails(
                         turns = turns,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(ui(R.string.like_this))
+                        Text(
+                            ui(R.string.like_this),
+                            style = look.type.body,
+                            color = colors.textPrimary,
+                        )
                         CroppedPicture(
                             picture.preview,
                             crop,
@@ -233,7 +250,11 @@ private fun ColumnScope.StickerDetails(
                     }
                 }
             }
-            Text(ui(R.string.in_the_picker), style = MaterialTheme.typography.labelLarge)
+            Text(
+                ui(R.string.in_the_picker),
+                style = look.type.captionMedium,
+                color = colors.textMuted,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CroppedPicture(
                     picture.preview,
@@ -245,7 +266,8 @@ private fun ColumnScope.StickerDetails(
                 Text(
                     ":$name:",
                     Modifier.align(Alignment.CenterVertically),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = look.type.small,
+                    color = colors.textSecondary,
                 )
             }
         }

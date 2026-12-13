@@ -16,9 +16,9 @@
         <item quantity="one">%d new message</item>
         <item quantity="other">%d new messages</item>
     </plurals>
-    <plurals name="server_sticker_count">
-        <item quantity="one">%d server sticker</item>
-        <item quantity="other">%d server stickers</item>
+    <plurals name="server_emoji_count">
+        <item quantity="one">%d server emoji</item>
+        <item quantity="other">%d server emoji</item>
     </plurals>
     <plurals name="role_count">
         <item quantity="one">%d role</item>

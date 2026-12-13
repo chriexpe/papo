@@ -132,9 +132,9 @@ private fun ComposerSuggestionRow(suggestion: ComposerSuggestion, onClick: () ->
             val emoji = suggestion.emoji
             SuggestionRow(
                 ":${emoji.name}:",
-                ui(R.string.server_sticker),
+                ui(R.string.server_emoji),
                 { CustomEmojiGlyph(emoji.id, ":${emoji.name}:", 36) },
-                ui(R.string.insert_sticker, emoji.name),
+                ui(R.string.insert_custom_emoji, emoji.name),
                 onClick,
             )
         }

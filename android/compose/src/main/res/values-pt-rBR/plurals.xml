@@ -20,10 +20,10 @@
         <item quantity="other">%d mensagens novas</item>
         <item quantity="many">%d mensagens novas</item>
     </plurals>
-    <plurals name="server_sticker_count">
-        <item quantity="one">%d figurinha do servidor</item>
-        <item quantity="other">%d figurinhas do servidor</item>
-        <item quantity="many">%d figurinhas do servidor</item>
+    <plurals name="server_emoji_count">
+        <item quantity="one">%d emoji do servidor</item>
+        <item quantity="other">%d emojis do servidor</item>
+        <item quantity="many">%d emojis do servidor</item>
     </plurals>
     <plurals name="role_count">
         <item quantity="one">%d cargo</item>

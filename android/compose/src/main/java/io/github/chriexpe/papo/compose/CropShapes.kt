@@ -6,7 +6,7 @@ import androidx.compose.ui.platform.testTag
 
 /*
  * The image editor's frame shapes to choose from: an attachment's (Original, Free, Square, 16:9,
- * the last Android's own) and a sticker's (Square, Original). One small piece, so the choice's
+ * the last Android's own) and a server emoji's (Square, Original). One small piece, so the choice's
  * control can change without touching the editor.
  */
 
@@ -14,8 +14,8 @@ import androidx.compose.ui.platform.testTag
 internal val ATTACHMENT_SHAPES =
     listOf(FrameShape.Original, FrameShape.Free, FrameShape.Square, FrameShape.Wide)
 
-/** A sticker's shapes: square first, as it starts. */
-internal val STICKER_SHAPES = listOf(FrameShape.Square, FrameShape.Original)
+/** A server emoji's shapes: square first, as it starts. */
+internal val EMOJI_SHAPES = listOf(FrameShape.Square, FrameShape.Original)
 
 /**
  * [shapes] as a segmented control (`docs/design.md` §14.10), [chosen] marked; [onChoose] gets the

@@ -1,53 +1,32 @@
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
-)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+// Someone's profile as a sheet (papo-compose-design §15, from docs/design.md's profile card): the
+// card (`ProfileCard`), then Roles and About, Message, and the rows that act on the person. What
+// the SDK says about them is the SDK's; blocking, the DM and the recovery link are its operations.
 
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonOff
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,15 +40,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -85,7 +61,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun PersonBanner(scope: AccountScope, media: String?, modifier: Modifier) {
     val context = LocalContext.current
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Box(modifier.background(PapoTheme.colors.surfacePillHover)) {
         if (media != null)
             AsyncImage(
                 remember(media) {
@@ -102,9 +78,9 @@ internal fun PersonBanner(scope: AccountScope, media: String?, modifier: Modifie
 }
 
 /**
- * Someone's profile card, in the established layout: banner, avatar with presence, status, name and
- * username, roles, about and member since, then Message, Block or Unblock and Copy username.
- * Everything comes from the SDK's people projections.
+ * Someone's profile: the card, Roles, About with Member since, Message (the accent button, unless
+ * it is you or someone you blocked), then Copy username, Block or Unblock (at once, Christian
+ * 2026-12-13) and, for those who may, Generate recovery link.
  */
 @Composable
 internal fun UserProfileSheet(
@@ -120,142 +96,44 @@ internal fun UserProfileSheet(
     val clipboard = LocalClipboardManager.current
     val mine = id == scope.account.userId
     val blocked = scope.blocked(id)
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     LaunchedEffect(scope, id) { scope.loadProfile(id) }
-    // Block and Unblock apply at once, each undone the same way (`docs/design.md` §8); the button
-    // turns into the other when the SDK's block list follows.
+    // The button turns into the other when the SDK's block list follows.
     var blocking by remember(id) { mutableStateOf(false) }
     var blockError by remember(id) { mutableStateOf("") }
     val coroutines = rememberCoroutineScope()
     var recoveryLink by remember(id) { mutableStateOf(false) }
     var copied by remember(id) { mutableStateOf(false) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        dragHandle = null,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        LazyColumn(
-            Modifier.fillMaxWidth()
-                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .88f)
-                .testTag("user-profile"),
-            contentPadding = PaddingValues(bottom = 24.dp),
+    PapoSheet(onDismiss, rows = true) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("user-profile"),
+            verticalArrangement = Arrangement.spacedBy(look.spaceMd),
         ) {
-            item {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val bannerHeight = maxWidth / 3
-                    PersonBanner(
-                        scope,
-                        profile?.bannerMedia,
-                        Modifier.fillMaxWidth().height(bannerHeight),
-                    )
-                    Box(
-                        Modifier.align(Alignment.TopCenter)
-                            .padding(top = 8.dp)
-                            .size(32.dp, 4.dp)
-                            .background(
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = .3f),
-                                CircleShape,
-                            )
-                    )
-                    GlassPill(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Outlined.Close, ui(R.string.close_profile))
-                        }
-                    }
-                    Row(
-                        Modifier.padding(top = bannerHeight - 36.dp, start = 20.dp, end = 20.dp),
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(Modifier.size(88.dp)) {
-                            UserAvatar(
-                                id,
-                                name,
-                                Modifier.size(88.dp)
-                                    // The ring takes the picture's own rounded square (§3).
-                                    .border(
-                                        4.dp,
-                                        MaterialTheme.colorScheme.surfaceContainerLow,
-                                        avatarShape(),
-                                    )
-                                    .padding(4.dp),
-                            )
-                            PresenceDot(scope.presence(id), Modifier.align(Alignment.BottomEnd))
-                        }
-                        val status = profile?.statusMessage
-                        if (!status.isNullOrBlank())
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.padding(bottom = 6.dp).weight(1f, fill = false),
-                            ) {
-                                Text(
-                                    status,
-                                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                    }
-                }
-                Column(
-                    Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    SelectionContainer {
-                        Text(
-                            name,
-                            color = userNameColor(id),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    if (username.isNotBlank())
-                        Text(
-                            "@$username",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                }
-            }
+            val banner = profile?.bannerMedia
+            ProfileCard(
+                banner = banner?.let { media -> { PersonBanner(scope, media, it) } },
+                picture = { UserAvatar(id, name, it) },
+                presence = scope.presence(id),
+                name = name,
+                handle = username.takeIf { it.isNotBlank() }?.let { "@$it" },
+                status = profile?.statusMessage,
+            )
             val roles = person?.roles.orEmpty()
             if (roles.isNotEmpty())
-                item {
-                    ProfileSection(ui(R.string.roles)) {
+                RowGroup(label = ui(R.string.roles_2)) {
+                    row {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ProfileBlock(),
+                            horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+                            verticalArrangement = Arrangement.spacedBy(look.spaceSm),
                         ) {
                             roles.forEach { role ->
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                ) {
-                                    Row(
-                                        Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        val colour = role.rgb
-                                        Box(
-                                            Modifier.size(8.dp)
-                                                .background(
-                                                    if (colour != null)
-                                                        Color(
-                                                            colour.red.toInt(),
-                                                            colour.green.toInt(),
-                                                            colour.blue.toInt(),
-                                                        )
-                                                    else MaterialTheme.colorScheme.primary,
-                                                    CircleShape,
-                                                )
-                                        )
-                                        Text(
-                                            role.name.orEmpty(),
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
+                                val colour =
+                                    role.rgb?.let {
+                                        Color(it.red.toInt(), it.green.toInt(), it.blue.toInt())
                                     }
-                                }
+                                RoleChip(role.name.orEmpty(), colour)
                             }
                         }
                     }
@@ -273,87 +151,118 @@ internal fun UserProfileSheet(
                         .getOrNull()
                 }
             if (!description.isNullOrBlank() || since != null)
-                item {
-                    ProfileSection(ui(R.string.about_2)) {
-                        if (!description.isNullOrBlank())
-                            SelectionContainer {
-                                Text(description, style = MaterialTheme.typography.bodyMedium)
+                RowGroup(label = ui(R.string.about)) {
+                    row {
+                        Column(
+                            ProfileBlock(),
+                            verticalArrangement = Arrangement.spacedBy(look.spaceXs),
+                        ) {
+                            if (!description.isNullOrBlank())
+                                SelectionContainer {
+                                    Text(
+                                        description,
+                                        style = look.type.body,
+                                        color = colors.textPrimary,
+                                    )
+                                }
+                            since?.let {
+                                Text(
+                                    ui(R.string.member_since_1_s, it),
+                                    style = look.type.small,
+                                    color = colors.textMuted,
+                                )
                             }
-                        since?.let {
-                            Text(
-                                ui(R.string.member_since_1_s, it),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                     }
                 }
-            item {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)
+            if (!mine && !blocked)
+                SheetButton(
+                    ui(R.string.message_person, if (username.isBlank()) name else "@$username"),
+                    onClick = { onMessage(id) },
+                    container = colors.accent,
+                    content = colors.accentOn,
+                    modifier = Modifier.fillMaxWidth().testTag("profile-message"),
                 )
-                Column(Modifier.padding(horizontal = 12.dp).navigationBarsPadding()) {
-                    if (!mine && !blocked)
-                        ProfileAction(
-                            ui(
-                                R.string.message_person,
-                                if (username.isBlank()) name else "@$username",
-                            ),
-                            Icons.Outlined.ChatBubbleOutline,
-                            trailing = true,
-                        ) {
-                            onMessage(id)
-                        }
-                    if (!mine)
-                        ProfileAction(
-                            ui(if (blocked) R.string.unblock_person else R.string.block_person),
-                            if (blocked) Icons.Outlined.PersonAdd else Icons.Outlined.PersonOff,
-                            tag = "profile-block-person",
-                            color = if (blocked) PapoTheme.colors.link else null,
-                        ) {
-                            if (!blocking) {
-                                blocking = true
-                                blockError = ""
-                                coroutines.launch {
-                                    try {
-                                        if (blocked) scope.session.operations().unblockUser(id)
-                                        else scope.session.operations().blockUser(id)
-                                    } catch (cancellation: CancellationException) {
-                                        throw cancellation
-                                    } catch (_: Exception) {
-                                        blockError = ui(R.string.sign_in_error_failed)
-                                    } finally {
-                                        blocking = false
-                                    }
-                                }
-                            }
-                        }
-                    if (blockError.isNotBlank())
-                        Text(
-                            blockError,
-                            Modifier.padding(horizontal = 16.dp),
-                            style = PapoTheme.look.type.small,
-                            color = PapoTheme.colors.danger,
-                        )
-                    if (!mine && scope.serverCapabilities?.resetOtherPassword == true)
-                        ProfileAction(ui(R.string.generate_recovery_link_2), Icons.Outlined.Key) {
-                            recoveryLink = true
-                        }
-                    if (username.isNotBlank())
-                        ProfileAction(
+            RowGroup {
+                if (username.isNotBlank())
+                    row {
+                        SettingRow(
                             if (copied) ui(R.string.copied_username)
                             else ui(R.string.copy_username),
-                            Icons.Outlined.ContentCopy,
-                        ) {
-                            clipboard.setText(AnnotatedString(username))
-                            copied = true
-                        }
-                }
+                            icon = Icons.Outlined.ContentCopy,
+                            onClick = {
+                                clipboard.setText(AnnotatedString(username))
+                                copied = true
+                            },
+                        )
+                    }
+                if (!mine)
+                    row {
+                        SettingRow(
+                            ui(if (blocked) R.string.unblock_person else R.string.block_person),
+                            Modifier.testTag("profile-block-person"),
+                            icon =
+                                if (blocked) Icons.Outlined.PersonAdd else Icons.Outlined.PersonOff,
+                            titleColor = if (blocked) colors.link else null,
+                            onClick = {
+                                if (!blocking) {
+                                    blocking = true
+                                    blockError = ""
+                                    coroutines.launch {
+                                        try {
+                                            if (blocked) scope.session.operations().unblockUser(id)
+                                            else scope.session.operations().blockUser(id)
+                                        } catch (cancellation: CancellationException) {
+                                            throw cancellation
+                                        } catch (_: Exception) {
+                                            blockError = ui(R.string.sign_in_error_failed)
+                                        } finally {
+                                            blocking = false
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                if (!mine && scope.serverCapabilities?.resetOtherPassword == true)
+                    row {
+                        SettingRow(
+                            ui(R.string.generate_recovery_link_2),
+                            icon = Icons.Outlined.Key,
+                            onClick = { recoveryLink = true },
+                        )
+                    }
             }
+            if (blockError.isNotBlank()) SettingsNote(blockError, color = colors.danger)
         }
     }
     if (recoveryLink) RecoveryLinkDialog(scope, id, name) { recoveryLink = false }
 }
+
+/** A role: its colour as a dot (the accent without one) and its name, on the well. */
+@Composable
+private fun RoleChip(name: String, colour: Color?) {
+    val look = PapoTheme.look
+    val colors = PapoTheme.colors
+    Row(
+        Modifier.clip(look.pillShape)
+            .background(colors.well)
+            .padding(horizontal = look.spaceMd, vertical = look.spaceSm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+    ) {
+        Box(Modifier.size(8.dp).background(colour ?: colors.accent, CircleShape))
+        Text(name, style = look.type.small, color = colors.textPrimary)
+    }
+}
+
+/** A block of a [RowGroup] drawn by hand: the row's shape and backing, with the rows' padding. */
+@Composable
+internal fun ProfileBlock(padding: Dp = PapoTheme.look.spaceLg): Modifier =
+    Modifier.fillMaxWidth()
+        .clip(rowShape())
+        .background(PapoTheme.colors.surfaceTile)
+        .padding(padding)
 
 /** A presence mark; [ring] is the surface it sits on, so the dot reads as cut out of it. */
 @Composable
@@ -385,140 +294,4 @@ internal fun PresenceDot(
             )
             .semantics { contentDescription = uiLabel(label) }
     )
-}
-
-@Composable
-private fun ProfileAction(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    trailing: Boolean = false,
-    tag: String = "",
-    color: Color? = null,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(label, color = color ?: Color.Unspecified) },
-        leadingContent = { Icon(icon, null, tint = color ?: LocalContentColor.current) },
-        trailingContent =
-            if (trailing) {
-                { Icon(Icons.Outlined.ChevronRight, null) }
-            } else null,
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier =
-            Modifier.clip(RoundedCornerShape(18.dp))
-                .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier)
-                .clickable(onClick = onClick),
-    )
-}
-
-@Composable
-private fun ProfileSection(label: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        content()
-    }
-}
-
-/** A bridged or app author's card: who they are, where from, their page and Copy name. */
-@Composable
-internal fun ExternalProfileSheet(message: MessageItem, onDismiss: () -> Unit) {
-    val author = message.external ?: return
-    val name = author.name ?: ui(R.string.someone)
-    val uriHandler = LocalUriHandler.current
-    val clipboard = LocalClipboardManager.current
-    var copied by remember(author) { mutableStateOf(false) }
-    val page = author.profileUrl?.let { markdownHref("", it) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        dragHandle = null,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        LazyColumn(
-            Modifier.fillMaxWidth()
-                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .88f)
-                .testTag("external-profile"),
-            contentPadding = PaddingValues(bottom = 24.dp),
-        ) {
-            item {
-                Box(
-                    Modifier.fillMaxWidth()
-                        .height(112.dp)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = .16f))
-                ) {
-                    GlassPill(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Outlined.Close, ui(R.string.close_profile))
-                        }
-                    }
-                }
-                WebhookAvatar(
-                    message,
-                    Modifier.padding(start = 20.dp)
-                        .offset(y = (-36).dp)
-                        .size(88.dp)
-                        .border(4.dp, MaterialTheme.colorScheme.surfaceContainerLow, avatarShape())
-                        .padding(4.dp),
-                )
-                Column(
-                    Modifier.offset(y = (-24).dp).padding(horizontal = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        SelectionContainer(Modifier.weight(1f, fill = false)) {
-                            Text(
-                                name,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        AppBadge()
-                    }
-                    author.source?.let {
-                        Text(
-                            ui(R.string.via_provider, it),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f)
-                )
-                Text(
-                    ui(R.string.this_identity_is_provided_by_an_app_integration),
-                    Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            item {
-                Column(Modifier.padding(horizontal = 12.dp).navigationBarsPadding()) {
-                    if (page != null)
-                        ProfileAction(
-                            ui(R.string.open_external_profile),
-                            Icons.AutoMirrored.Outlined.OpenInNew,
-                        ) {
-                            runCatching { uriHandler.openUri(page) }
-                        }
-                    ProfileAction(
-                        if (copied) ui(R.string.copied_name) else ui(R.string.copy_name),
-                        Icons.Outlined.ContentCopy,
-                    ) {
-                        clipboard.setText(AnnotatedString(name))
-                        copied = true
-                    }
-                }
-            }
-        }
-    }
 }

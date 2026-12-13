@@ -30,7 +30,7 @@ internal enum class ServerPage(val allowed: (FfiServerCapabilities) -> Boolean) 
     Role({ it.manageRoles }),
     RolePeople({ it.manageRoles }),
     People({ it.banNonowner }),
-    Stickers({ it.manageServer }),
+    Emoji({ it.manageServer }),
     Webhooks({ it.manageWebhooks }),
     Webhook({ it.manageWebhooks }),
     Audit({ it.manageServer }),
@@ -219,7 +219,7 @@ internal fun ServerSettings(
                                     }
                                 ServerPage.RolePeople -> ServerRolePeople(scope, calls, subject)
                                 ServerPage.People -> ServerPeople(scope, calls)
-                                ServerPage.Stickers -> ServerStickers(scope, calls)
+                                ServerPage.Emoji -> ServerEmoji(scope, calls)
                                 ServerPage.Audit -> ServerAudit(scope)
                                 ServerPage.Webhooks ->
                                     ServerWebhooks(scope, calls, webhooks) {

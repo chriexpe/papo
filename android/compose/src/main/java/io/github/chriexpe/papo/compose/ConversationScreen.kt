@@ -630,7 +630,7 @@ internal fun ConversationScreen(
     editingEmbeds?.let { (message, index) ->
         EditMessageEmbeds(scope, channelId, message, index) { editingEmbeds = null }
     }
-    pickerDetail?.let { id -> StickerDetails(scope, id) { pickerDetail = null } }
+    pickerDetail?.let { id -> EmojiDetails(scope, id) { pickerDetail = null } }
     if (showingMembers)
         MembersSheet(
             scope,

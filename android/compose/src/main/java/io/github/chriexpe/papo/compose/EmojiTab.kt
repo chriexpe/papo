@@ -402,7 +402,10 @@ private fun EmojiCell(
     val label =
         when (emoji) {
             is FfiReactionEmoji.Custom ->
-                ui(R.string.sticker_name_accessibility, scope.emojis[emoji.emojiId]?.name.orEmpty())
+                ui(
+                    R.string.custom_emoji_name_accessibility,
+                    scope.emojis[emoji.emojiId]?.name.orEmpty(),
+                )
             is FfiReactionEmoji.Unicode -> ui(R.string.emoji_value, emoji.glyph)
         }
     BoxWithConstraints(

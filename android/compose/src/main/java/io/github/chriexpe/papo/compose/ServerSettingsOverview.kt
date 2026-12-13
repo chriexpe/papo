@@ -82,12 +82,12 @@ internal fun ServerSettingsOverview(
                     )
                     .takeIf { ServerPage.People.allowed(can) },
                 OverviewRow(
-                        ServerPage.Stickers,
-                        uiLabel("Stickers"),
-                        uiQuantity(R.plurals.server_sticker_count, scope.emojis.size),
+                        ServerPage.Emoji,
+                        uiLabel("Emoji"),
+                        uiQuantity(R.plurals.server_emoji_count, scope.emojis.size),
                         Icons.Outlined.EmojiEmotions,
                     )
-                    .takeIf { ServerPage.Stickers.allowed(can) },
+                    .takeIf { ServerPage.Emoji.allowed(can) },
                 OverviewRow(
                         ServerPage.Webhooks,
                         ui(R.string.webhooks),

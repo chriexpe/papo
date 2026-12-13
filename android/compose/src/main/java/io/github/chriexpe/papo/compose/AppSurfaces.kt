@@ -2,7 +2,6 @@
 
 package io.github.chriexpe.papo.compose
 
-import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,60 +15,62 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
+import kotlin.math.sqrt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/**
- * Glass, 0–1 (Shape and type's slider): 0 is solid. Above it, Android 13 and later get the lens
- * (`GlassLens`) and Android 12 a frost that clears as it rises (papo-compose-design §8.3).
- */
+/** Glass, 0–1 (Shape and type's slider): 0 is solid; above it, the clearer the glass. */
 internal val LocalGlass = compositionLocalOf { 0.5f }
-
-/** Android 12's frost: its tint at Glass 0+ and how much clearer at 100 %; 50 % keeps 0.78. */
-private const val FROST_TINT = 0.98f
-private const val FROST_CLEARING = 0.40f
 
 internal val LocalHaze = compositionLocalOf<HazeState> { error(ui(R.string.missing_content_layer)) }
 
-/** One content capture, sampled only behind floating controls. */
+/** The veil of the surface's colour at full glass: never thinner, so text keeps a surface. */
+private const val VEIL_LEAST = 0.35f
+
+/** How far the colours split at the rim at full glass (the desktop's lens). */
+private const val DISPERSION = 0.08f
+
+/**
+ * A floating surface: liquid glass over what [LocalHaze]'s sources draw behind it (`docs/design.md`
+ * §5, Glass; papo-compose-design §8.3), from Haze's glass. Android 13 and later get refraction at
+ * the rim and the colour split; Android 12 the frost and tone (Haze's own fallback). At Glass 0 it
+ * is the solid surface. Every term follows the desktop: the veil of the surface's colour thins
+ * along the square root of the setting to a 35 % floor, the colours split further at the rim as it
+ * rises, and the glass draws no light of its own (Christian, 2026-11-23).
+ */
 @Composable
 internal fun GlassPill(
     modifier: Modifier = Modifier,
     radius: Int = 32,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius.dp),
+    shape: Shape = RoundedCornerShape(radius.dp),
     content: @Composable () -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.surface
-    val level = LocalGlass.current
+    val level = LocalGlass.current.coerceIn(0f, 1f)
     val haze = LocalHaze.current
+    val glass =
+        remember(color, level, shape) {
+            val veil = 1f - (1f - VEIL_LEAST) * sqrt(level)
+            GlassStyle.regular.then {
+                (shape as? RoundedCornerShape)?.let(::shape)
+                tint(color.copy(alpha = veil))
+                fallbackColor(color)
+                chromaticAberrationStrength(DISPERSION * level)
+                specularIntensity(0f)
+            }
+        }
     Box(
         modifier
             .clip(shape)
             .then(
-                when {
-                    level <= 0f -> Modifier.background(color)
-                    Build.VERSION.SDK_INT >= 33 -> Modifier.glassLens(haze, level, color, shape)
-                    else ->
-                        Modifier.hazeEffect(
-                            haze,
-                            style =
-                                HazeStyle(
-                                    backgroundColor = MaterialTheme.colorScheme.background,
-                                    tint =
-                                        HazeTint(
-                                            color.copy(alpha = FROST_TINT - FROST_CLEARING * level)
-                                        ),
-                                    blurRadius = 24.dp,
-                                    noiseFactor = 0.035f,
-                                    fallbackTint = HazeTint(color),
-                                ),
-                        )
-                }
+                if (level <= 0f) Modifier.background(color)
+                else Modifier.hazeGlass(HazeInput.Backdrop(haze), glass)
             )
             .border(
                 BorderStroke(0.7.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),

@@ -74,6 +74,14 @@ pub(crate) enum Record {
     Channel(AccountId, Uuid),
 }
 
+impl LastPlaceState {
+    /// A notification's click goes somewhere else: the restored conversation
+    /// no longer opens when Direct's list holds it.
+    pub(super) fn give_way(&mut self) {
+        self.conversation = None;
+    }
+}
+
 impl Shell {
     /// Reads the remembered place (`sdk_opened`).
     pub(super) fn load_last_place(&mut self) {

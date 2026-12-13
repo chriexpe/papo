@@ -89,7 +89,7 @@ fn picking_the_shown_account_after_a_notification_wins_in_the_reopened_registry(
     Ok(())
 }
 
-async fn seed_accounts(
+pub(super) async fn seed_accounts(
     handle: papo_sdk::ClientHandle,
     address: &str,
 ) -> Result<(AccountId, AccountId), papo_sdk::ClientError> {

@@ -12,6 +12,7 @@ use rune::Tx;
 
 use super::Shell;
 use crate::notifier::Notified;
+use crate::notifier::route::Route;
 use crate::timeline::TimelineKey;
 
 pub(super) struct Click {
@@ -24,23 +25,23 @@ pub(super) struct Click {
 
 impl Shell {
     /// Notification `id` was clicked: what it opens is checked on the
-    /// account's connection now, then opened. Returns whether the view
-    /// changed.
-    pub(crate) fn notification_clicked(&mut self, id: &str) -> bool {
+    /// account's connection now, then opened. A notification this run didn't
+    /// post (macOS keeps them after Papo quits) opens by the `route` it
+    /// carries. Returns whether the view changed.
+    pub(crate) fn notification_clicked(&mut self, id: &str, route: Option<Route>) -> bool {
         let Some(notified) = self.notified.get(id) else {
+            if let Some(route) = route {
+                self.open_restored(route);
+            }
             return false;
         };
+        if self.sdk.is_none() {
+            return false;
+        }
+        let ticket = self.start_click();
         let Some(sdk) = &self.sdk else {
             return false;
         };
-        if let Some(previous) = self
-            .waiting_notified
-            .take()
-            .and_then(|click| click.selection)
-        {
-            previous.cancel();
-        }
-        let ticket = self.notification_requests.issue();
         let updates = sdk.updates();
         sdk.run(move |client| async move {
             if let Ok(session) = client.session(notified.target.account) {
@@ -55,6 +56,56 @@ impl Shell {
             }
         });
         false
+    }
+
+    /// Opens the message a notification from an earlier run names, once the
+    /// SDK is open (a click can launch Papo) and the account's connection is
+    /// up; a message its account can no longer read, or that takes longer than
+    /// [`RESTORED_WAIT`], opens nothing.
+    pub(super) fn open_restored(&mut self, route: Route) {
+        if self.sdk.is_none() {
+            self.clicked_before_sdk = Some(route);
+            return;
+        }
+        let ticket = self.start_click();
+        // At start the last place may still be waiting to reopen a direct
+        // message; picking it would cancel this click, which came after.
+        self.last_place.give_way();
+        let Some(sdk) = &self.sdk else {
+            return;
+        };
+        let updates = sdk.updates();
+        sdk.run(move |client| async move {
+            let restored = tokio::time::timeout(RESTORED_WAIT, restored(&client, &route)).await;
+            let Ok(Some((session, target))) = restored else {
+                log::debug!("a notification from an earlier run opens nothing");
+                return;
+            };
+            let click = Click {
+                notified: Notified {
+                    target,
+                    at: route.at,
+                    direct: route.direct,
+                },
+                owner: Some(session),
+                ticket,
+                waiting_for_editor: false,
+                selection: None,
+            };
+            updates.send_tx(move |shell, tx| shell.apply_notification(click, tx));
+        });
+    }
+
+    /// A new click supersedes the one waiting: its account switch is cancelled.
+    fn start_click(&mut self) -> crate::sdk_bridge::Ticket {
+        if let Some(previous) = self
+            .waiting_notified
+            .take()
+            .and_then(|click| click.selection)
+        {
+            previous.cancel();
+        }
+        self.notification_requests.issue()
     }
 
     /// Opens `notified`: once its account is the one its server shows, else
@@ -195,6 +246,8 @@ impl Shell {
     /// A newer navigation supersedes both a posted click and one waiting for its account.
     pub(super) fn cancel_notification_navigation(&mut self) {
         self.notification_requests.issue();
+        // The person went somewhere before the SDK opened: that wins.
+        self.clicked_before_sdk = None;
         if let Some(previous) = self
             .waiting_notified
             .take()
@@ -270,5 +323,38 @@ impl Shell {
             self.call_keys_lost();
         }
         self.sync_seen_channel();
+    }
+}
+
+/// How long a notification from an earlier run waits for its account to
+/// restore and connect.
+const RESTORED_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// `route`'s account session and the target at its current connection, once
+/// the session exists, is online and its resources hold the channel.
+pub(super) async fn restored(
+    client: &papo_sdk::ClientHandle,
+    route: &Route,
+) -> Option<(papo_sdk::Session, papo_sdk::NotificationTarget)> {
+    // Ends at once for an account no longer saved or that must sign in again.
+    let session = client.wait_for_session(route.account).await.ok()?;
+    let mut connection = session.subscribe_connection();
+    let mut resources = session.subscribe_resources();
+    loop {
+        let online = connection
+            .wait_for(|status| status.state == papo_sdk::ConnectionState::Online)
+            .await
+            .is_ok();
+        if !online {
+            return None;
+        }
+        if let Ok(target) = session
+            .notifications()
+            .restored_target(route.channel, route.message)
+        {
+            return Some((session, target));
+        }
+        // The channel may come with the connection's next resources.
+        resources.changed().await.ok()?;
     }
 }

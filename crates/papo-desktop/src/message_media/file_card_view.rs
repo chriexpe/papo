@@ -57,7 +57,7 @@ pub(crate) fn file_card_of<S: MediaHost>(
     if idle {
         // A press anywhere on the card saves, as Save does; Enter too.
         built = built
-            .on_press_tx(move |host: &mut S, tx| host.media_press(at, MediaPress::Save, tx))
+            .on_press(move |host: &mut S, tx: &mut Tx| host.media_press(at, MediaPress::Save, tx))
             .on_key(move |host: &mut S, event, tx| {
                 let plain = !(event.mods.ctrl || event.mods.alt || event.mods.cmd);
                 if plain && event.key == Key::Enter {
@@ -166,7 +166,7 @@ fn end_button<S: MediaHost>(
         .tooltip::<S>(format!("{}-{press:?}", media_element_key(at)), label, &[])
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |host: &mut S, tx: &mut Tx| host.media_press(at, press, tx))
+        .on_press(move |host: &mut S, tx: &mut Tx| host.media_press(at, press, tx))
         .child(icon(glyph, ROW_ICON_PT).color(look.palette.text_secondary))
 }
 
@@ -186,6 +186,8 @@ fn failed_line<S: MediaHost>(at: MediaAt, look: &Look) -> El {
                 .color(look.palette.danger)
                 .role("button")
                 .focusable(true)
-                .on_press_tx(move |host: &mut S, tx| host.media_press(at, MediaPress::Save, tx)),
+                .on_press(move |host: &mut S, tx: &mut Tx| {
+                    host.media_press(at, MediaPress::Save, tx);
+                }),
         )
 }

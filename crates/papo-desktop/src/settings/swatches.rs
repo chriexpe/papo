@@ -43,7 +43,7 @@ pub(super) fn accents(current: Accent, look: &Look) -> El {
                 .focusable(true)
                 .focus_selected(chosen)
                 .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-                .on_press_tx(move |shell: &mut Shell, tx| {
+                .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
                     shell.settings_change(Change::Accent(accent), tx);
                 })
         }))
@@ -81,7 +81,7 @@ pub(super) fn hues(id: RowId, name: &str, current: f32, look: &Look) -> El {
                 .focusable(true)
                 .focus_selected(chosen)
                 .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-                .on_press_tx(move |shell: &mut Shell, tx| {
+                .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
                     shell.settings_change(Change::Hue(id, hue), tx);
                 })
         }))

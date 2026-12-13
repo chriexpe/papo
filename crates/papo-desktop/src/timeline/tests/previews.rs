@@ -237,7 +237,14 @@ fn at_the_bottom_a_late_preview_keeps_the_newest_in_view() {
 }
 
 /// Frames until message `n`'s row stops changing height after a preview arrives on it.
-fn frames_to_grow(reduced_motion: bool) -> usize {
+/// How a late preview grows: the frame the row comes within a point of its full height
+/// (what a person sees), and the frame it stops moving.
+struct Growth {
+    shown: usize,
+    rests: usize,
+}
+
+fn growth(reduced_motion: bool) -> Growth {
     let mut rt = runtime(history(10), MessageLayout::default());
     rt.set_system_reduced_motion(reduced_motion);
     rt.update(move |host, _tx| host.media.reduced_motion = reduced_motion);
@@ -250,24 +257,44 @@ fn frames_to_grow(reduced_motion: bool) -> usize {
         9,
         with_embeds(1_009, 0, "a line of words", &json!([article(1)])),
     );
-    let mut last = height(&rt);
-    for frame in 1..=60 {
+    let mut heights = vec![height(&rt)];
+    for _ in 1..=60 {
         rt.frame(FRAME_S);
         let now = height(&rt);
+        let last = *heights.last().unwrap();
+        heights.push(now);
         if (now - last).abs() < 0.01 && now > start + 40.0 {
-            return frame;
+            let full = now;
+            let shown = heights
+                .iter()
+                .position(|height| full - height < 1.0)
+                .unwrap();
+            return Growth {
+                shown,
+                rests: heights.len() - 1,
+            };
         }
-        last = now;
     }
     panic!("the row never settled");
 }
 
 #[test]
 fn a_late_preview_grows_in_160_ms_and_at_once_under_reduced_motion() {
-    let animated = frames_to_grow(false);
-    assert!((6..=20).contains(&animated), "{animated} frames at 60 fps");
-    let reduced = frames_to_grow(true);
-    assert!(reduced <= 2, "{reduced} frames under reduced motion");
+    let animated = growth(false);
+    assert!(
+        (6..=20).contains(&animated.shown),
+        "{} frames at 60 fps to show",
+        animated.shown
+    );
+    // Since `a75c68af` Rune lands a growth smoothly to 1/16 pt instead of jumping the last
+    // point, so it rests about 7 frames after it shows (by design, anomalyco/rune#6767).
+    assert!(animated.rests <= 30, "{} frames to rest", animated.rests);
+    let reduced = growth(true);
+    assert!(
+        reduced.rests <= 2,
+        "{} frames under reduced motion",
+        reduced.rests
+    );
 }
 
 #[test]

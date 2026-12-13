@@ -34,7 +34,7 @@ pub(super) fn chip(
     face(key, word, spoken, tone, look)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(press)
+        .on_press(press)
 }
 
 /// A chip that can't be pressed now (another call runs): dimmed, and read as unavailable.

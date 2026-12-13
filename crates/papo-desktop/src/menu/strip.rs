@@ -77,7 +77,7 @@ pub(super) fn view(strip: &Strip, first: bool, images: &EmojiLooks, look: &Look)
             ))
             .a11y_hidden()
             .hover(look.on_pill(look.palette.surface_pill_hover))
-            .on_press_tx(move |shell: &mut Shell, tx| {
+            .on_press(move |shell: &mut Shell, tx: &mut Tx| {
                 if let Some(action) = action.clone() {
                     shell.menu_picked(action, tx);
                 }
@@ -138,7 +138,7 @@ pub(super) fn view(strip: &Strip, first: bool, images: &EmojiLooks, look: &Look)
         .label(label)
         .focusable(true)
         .focus_selected(first)
-        .on_press_tx(move |shell: &mut Shell, tx| {
+        .on_press(move |shell: &mut Shell, tx: &mut Tx| {
             if let Some(action) = action.clone() {
                 shell.menu_picked(action, tx);
             }

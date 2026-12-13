@@ -385,7 +385,7 @@ fn remove_button(tile: &Tile, current: bool, look: &Look) -> El {
         .hover(look.palette.surface_pill_hover)
         .role("button")
         .label(strings::tray_remove(&tile.name))
-        .on_press_tx(move |shell: &mut Shell, tx| {
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
             shell.remove_tile(id, tx);
         })
         .child(icon(&X, TILE_REMOVE_ICON_PT).color(look.palette.text_secondary));

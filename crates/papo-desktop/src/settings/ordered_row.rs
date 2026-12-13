@@ -24,7 +24,7 @@ pub(super) fn view(
     super::controls::pressable(line, look)
         .role("link")
         .label(format!("{spoken}, {value}"))
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_page(page, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.settings_page(page, tx))
         .child(super::controls::value_text(value, look))
         .child(move_button(id, title, -1, up, look))
         .child(move_button(id, title, 1, down, look))
@@ -58,6 +58,6 @@ fn move_button(id: RowId, name: &str, by: i8, can: bool, look: &Look) -> El {
         .label(label)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_move(id, by, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.settings_move(id, by, tx))
         .child(icon(shape, ROW_ICON_PT).color(look.palette.text_secondary))
 }

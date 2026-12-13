@@ -235,7 +235,7 @@ fn collapsed(call: &PillCall, shown: &ShownPill<'_>, look: &Look) -> El {
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(|shell: &mut Shell, tx| shell.call_pill_body_pressed(tx))
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.call_pill_body_pressed(tx))
         .child(parts::call_mark(call, look));
     if call.ringed {
         pill = pill.outline(PILL_ICON_RING_PT, 0.0, look.palette.call_speaking);

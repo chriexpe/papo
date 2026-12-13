@@ -8,7 +8,7 @@
 
 use papo_sdk::AvailableUpdate;
 use papo_sdk_ui::message_content::MessageContent;
-use rune::{Cx, El, KeyEvent, ScrollSpec, col, el, icon, row, text};
+use rune::{Cx, El, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text};
 
 use super::Shell;
 use crate::app_update::{Event, Phase};
@@ -78,7 +78,7 @@ pub(super) fn pill(
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
             .hover(look.on_pill(look.palette.surface_pill_hover))
-            .on_press_tx(|shell: &mut Shell, tx| {
+            .on_press(|shell: &mut Shell, tx: &mut Tx| {
                 shell.update_event(Event::PillPressed, tx);
             })
             .child(icon(&crate::icons::DOWNLOAD, PILL_ICON_PT).color(look.palette.accent))
@@ -224,8 +224,8 @@ fn actions(phase: &Phase, look: &Look) -> El {
                             .grow(1.0),
                     )
                     .child(
-                        plain_button("update-cancel", strings::update_cancel(), look).on_press_tx(
-                            |shell: &mut Shell, tx| {
+                        plain_button("update-cancel", strings::update_cancel(), look).on_press(
+                            |shell: &mut Shell, tx: &mut Tx| {
                                 shell.update_event(Event::CancelPressed, tx);
                             },
                         ),
@@ -248,7 +248,7 @@ fn actions(phase: &Phase, look: &Look) -> El {
                 false,
                 look,
             )
-            .on_press_tx(|shell: &mut Shell, tx| {
+            .on_press(|shell: &mut Shell, tx: &mut Tx| {
                 shell.update_event(Event::OpenInstallerPressed, tx);
             }),
         ]),
@@ -262,8 +262,8 @@ fn actions(phase: &Phase, look: &Look) -> El {
                 .color(look.palette.danger)
                 .grow(1.0),
             ignore_button(look),
-            plain_button("update-retry", strings::update_retry(), look).on_press_tx(
-                |shell: &mut Shell, tx| {
+            plain_button("update-retry", strings::update_retry(), look).on_press(
+                |shell: &mut Shell, tx: &mut Tx| {
                     shell.update_event(Event::DownloadPressed, tx);
                 },
             ),
@@ -272,16 +272,16 @@ fn actions(phase: &Phase, look: &Look) -> El {
 }
 
 fn download_button(look: &Look) -> El {
-    action_button("update-download", strings::update_download(), false, look).on_press_tx(
-        |shell: &mut Shell, tx| {
+    action_button("update-download", strings::update_download(), false, look).on_press(
+        |shell: &mut Shell, tx: &mut Tx| {
             shell.update_event(Event::DownloadPressed, tx);
         },
     )
 }
 
 fn ignore_button(look: &Look) -> El {
-    plain_button("update-ignore", strings::update_ignore(), look).on_press_tx(
-        |shell: &mut Shell, tx| {
+    plain_button("update-ignore", strings::update_ignore(), look).on_press(
+        |shell: &mut Shell, tx: &mut Tx| {
             shell.update_event(Event::IgnorePressed, tx);
         },
     )
@@ -299,7 +299,7 @@ fn close_button(look: &Look) -> El {
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(|shell: &mut Shell, tx| {
+        .on_press(|shell: &mut Shell, tx: &mut Tx| {
             shell.update_event(Event::PanelClosed, tx);
         })
         .child(icon(&crate::icons::X, PILL_ICON_PT).color(look.palette.text_secondary))

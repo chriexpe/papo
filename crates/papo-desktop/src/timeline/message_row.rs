@@ -374,7 +374,7 @@ fn author_press<S: TimelineHost>(
         (papo_sdk_ui::AuthorIdentity::Person(user), true) => {
             let user = *user;
             part.key(anchor.clone())
-                .on_press_tx(move |host: &mut S, tx| {
+                .on_press(move |host: &mut S, tx: &mut rune::Tx| {
                     host.author_pressed(key, user, anchor.clone(), tx);
                 })
         }

@@ -3,7 +3,7 @@
 //!
 //! Owns the buttons; the tile is `tiles`'.
 
-use rune::{El, el, icon, row};
+use rune::{El, Tx, el, icon, row};
 
 use super::tiles::Tile;
 use crate::call_layouts::LayoutSurface;
@@ -34,7 +34,7 @@ pub(super) fn buttons(
         &strings::call_full_screen_of(name),
         ink,
     )
-    .on_press_tx(move |shell: &mut Shell, tx| {
+    .on_press(move |shell: &mut Shell, tx: &mut Tx| {
         shell.call_full_screen_pressed(key, from.clone(), tx);
     });
     let spotlight = (!in_viewer).then(|| {
@@ -60,14 +60,16 @@ pub(super) fn buttons(
         &strings::call_layouts_of(name),
         ink,
     )
-    .on_press_tx(move |shell: &mut Shell, tx| {
+    .on_press(move |shell: &mut Shell, tx: &mut Tx| {
         shell.open_call_layout(surface, Some(key), trigger.clone(), tx);
     });
     let more = (!drawn.person.you && !in_viewer).then(|| {
         let more_key = format!("{element_key}-more");
         let anchor = more_key.clone();
-        tile_button(more_key, &MORE, &strings::call_person_menu(name), ink).on_press_tx(
-            move |shell: &mut Shell, tx| shell.call_tile_person_pressed(key, anchor.clone(), tx),
+        tile_button(more_key, &MORE, &strings::call_person_menu(name), ink).on_press(
+            move |shell: &mut Shell, tx: &mut Tx| {
+                shell.call_tile_person_pressed(key, anchor.clone(), tx);
+            },
         )
     });
     row()

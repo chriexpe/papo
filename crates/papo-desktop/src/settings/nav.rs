@@ -260,7 +260,7 @@ fn search_field(panel: &SettingsPanel, look: &Look) -> El {
                 .label(strings::settings_search_clear())
                 .focusable(true)
                 .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-                .on_press_tx(|shell: &mut Shell, tx| shell.settings_clear_search(tx))
+                .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.settings_clear_search(tx))
                 .child(icon(&X, ROW_ICON_PT).color(look.palette.text_muted)),
         );
     }
@@ -315,7 +315,7 @@ fn nav_entry(page: PageId, name: &str, summary: &str, current: bool, lead: El, l
         .focusable(true)
         .focus_highlight(look.on_panel(look.palette.surface_hover))
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_page(page, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.settings_page(page, tx))
         .child(lead.a11y_hidden())
         .child(
             col()

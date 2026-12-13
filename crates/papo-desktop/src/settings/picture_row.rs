@@ -91,6 +91,6 @@ pub(super) fn view(
     }
     let drawn = look.theme();
     pressable(line, look)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_choice(id, drawn, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.settings_choice(id, drawn, tx))
         .child(icon(&CHEVRON_DOWN, ROW_ICON_PT).color(look.palette.text_muted))
 }

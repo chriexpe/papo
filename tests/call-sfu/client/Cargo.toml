@@ -22,7 +22,7 @@ gstreamer-app = "0.24"
 # for; the versions papo-call already builds.
 gstreamer-sdp = "0.24"
 gstreamer-webrtc = { version = "0.24", features = ["v1_20"] }
-rune = { git = "https://github.com/anomalyco/rune", rev = "4b84c8bbf28fae5a517e664e49d7aac341456a0a", optional = true }
+rune = { git = "https://github.com/anomalyco/rune", rev = "a75c68af4d2df3d65bfa095c5145a4c4af1cdbfc", optional = true }
 log = "0.4"
 papo-api = { path = "../../../crates/sdk/api" }
 papo-call = { path = "../../../crates/papo-call" }

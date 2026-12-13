@@ -246,7 +246,9 @@ impl<'a> Shown<'a> {
             .focus_selected(self.picked)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
             .hover_group()
-            .on_press_tx(move |shell: &mut Shell, tx| shell.pick_dm(Arc::clone(&open), tx))
+            .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
+                shell.pick_dm(Arc::clone(&open), tx);
+            })
             .on_key(
                 move |shell: &mut Shell, event: &KeyEvent, tx| match event.key {
                     Key::Enter => {
@@ -320,7 +322,7 @@ impl<'a> Shown<'a> {
                 Some(look.space(SPACE_SM)),
                 None,
             )
-            .on_press_tx(move |shell: &mut Shell, tx| shell.close_dm(&item, tx))
+            .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.close_dm(&item, tx))
             .child(icon(&X, PILL_ICON_PT).color(look.palette.text_secondary))
     }
 }

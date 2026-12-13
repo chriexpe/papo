@@ -90,8 +90,9 @@ pub(crate) fn rows(shown: &ShownAccountPill<'_>, prefix: &str, look: &Look) -> [
             .expanded(shown.card_open)
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(|shell: &mut Shell, tx| shell.call_account_body_pressed(tx));
-        line = line.on_press_tx(|shell: &mut Shell, tx| shell.call_account_body_pressed(tx));
+            .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.call_account_body_pressed(tx));
+        line = line
+            .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.call_account_body_pressed(tx));
     }
     [
         row()

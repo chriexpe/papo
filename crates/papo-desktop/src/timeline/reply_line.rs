@@ -187,7 +187,9 @@ fn content<S: TimelineHost>(key: TimelineKey, line: &ReplyLine, look: &Look) -> 
             .label(strings::reply_open(&spoken))
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| host.reply_line_pressed(key, original, tx));
+            .on_press(move |host: &mut S, tx: &mut rune::Tx| {
+                host.reply_line_pressed(key, original, tx);
+            });
     }
     content
 }

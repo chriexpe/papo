@@ -10,7 +10,7 @@ use papo_sdk::{Message, Uuid};
 use papo_sdk_ui::TimelineItem;
 use papo_sdk_ui::message_content::MessageContent;
 use rune::clipboard::memory;
-use rune::{Key, KeyEvent, Mods, Runtime};
+use rune::{Key, KeyEvent, Runtime};
 
 use super::{Host, assert_near, find_part, key, message, part, runtime, until_idle};
 use crate::design::{
@@ -38,11 +38,7 @@ fn copy(rt: &mut Runtime<Host>, key: &str) -> String {
     until_idle(rt);
     rt.key(KeyEvent {
         key: Key::Command('c'),
-        mods: Mods {
-            cmd: true,
-            ctrl: true,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::primary_mods(),
     });
     until_idle(rt);
     clipboard

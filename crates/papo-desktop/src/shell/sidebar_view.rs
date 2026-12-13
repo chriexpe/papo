@@ -148,7 +148,7 @@ pub(super) fn opener(shell: &Shell, look: &Look) -> Option<El> {
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
             .hover(look.on_pill(look.palette.surface_pill_hover))
-            .on_press_tx(Shell::sidebar_pill_pressed)
+            .on_press(Shell::sidebar_pill_pressed)
             .child(face)
             .children(words),
     )

@@ -95,7 +95,7 @@ pub(super) fn destructive(setting: Row, look: &Look) -> El {
     pressable(line, look)
         .role("button")
         .label(spoken)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_ask(id, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.settings_ask(id, tx))
         .child(words)
 }
 

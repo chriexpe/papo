@@ -79,7 +79,7 @@ pub(crate) fn ring(done: Option<f32>, side: f32, track: Color, ink: Color) -> El
     let mut ring = el()
         .size(side, side)
         .a11y_hidden()
-        .child(icon(&TRACK, side).absolute(0.0, 0.0).color(track));
+        .child(icon(&*TRACK, side).absolute(0.0, 0.0).color(track));
     if let Some(done) = done {
         ring = ring.child(
             icon(&ARCS[step_of(done)], side)

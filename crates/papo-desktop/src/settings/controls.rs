@@ -8,7 +8,7 @@
 //! Owns how a row looks and what its input asks for (a `Change`, a page, a
 //! menu); the shell carries them out.
 
-use rune::{El, col, el, icon, row, text};
+use rune::{El, Tx, col, el, icon, row, text};
 
 use super::rows::{AtLoginNote, Kind, Row, direction_name};
 use super::{Change, RowId};
@@ -108,16 +108,16 @@ pub(super) fn plain_row(setting: Row, look: &Look) -> El {
             .role("switch")
             .checked(on)
             .label(spoken)
-            .on_press_tx(move |shell: &mut Shell, tx| {
+            .on_press(move |shell: &mut Shell, tx: &mut Tx| {
                 shell.settings_change(Change::Switch(id, !on), tx);
             })
             .child(switch(on, look)),
         Kind::Choice(value) => pressable(line, look)
             .role("button")
             .label(format!("{spoken}, {value}"))
-            .on_press_tx({
+            .on_press({
                 let drawn = look.theme();
-                move |shell: &mut Shell, tx| shell.settings_choice(id, drawn, tx)
+                move |shell: &mut Shell, tx: &mut Tx| shell.settings_choice(id, drawn, tx)
             })
             .child(value_text(&value, look))
             .child(icon(&CHEVRON_DOWN, ROW_ICON_PT).color(look.palette.text_muted)),
@@ -158,7 +158,7 @@ pub(super) fn plain_row(setting: Row, look: &Look) -> El {
         Kind::Action | Kind::Opens => pressable(line, look)
             .role("button")
             .label(spoken)
-            .on_press_tx(move |shell: &mut Shell, tx| shell.settings_action(id, tx))
+            .on_press(move |shell: &mut Shell, tx: &mut Tx| shell.settings_action(id, tx))
             .children(
                 opens.then(|| icon(&CHEVRON_RIGHT, ROW_ICON_PT).color(look.palette.text_muted)),
             ),
@@ -202,7 +202,7 @@ fn key_row(id: RowId, line: El, spoken: &str, value: &str, listening: bool, look
     pressable(line, look)
         .role("button")
         .label(format!("{spoken}, {value}"))
-        .on_press_tx(move |shell: &mut Shell, _tx| shell.settings_key_row_pressed(id))
+        .on_press(move |shell: &mut Shell, _tx: &mut Tx| shell.settings_key_row_pressed(id))
         .child(shown)
         .child(icon(&CHEVRON_RIGHT, ROW_ICON_PT).color(look.palette.text_muted))
 }
@@ -220,7 +220,7 @@ fn sub_page(line: El, spoken: &str, page: super::PageId, value: &str, look: &Loo
     pressable(line, look)
         .role("link")
         .label(format!("{spoken}, {value}"))
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_page(page, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut Tx| shell.settings_page(page, tx))
         .child(value_text(value, look))
         .child(icon(&CHEVRON_RIGHT, ROW_ICON_PT).color(look.palette.text_muted))
 }
@@ -230,7 +230,7 @@ fn folder(line: El, spoken: &str, id: RowId, look: &Look) -> El {
     pressable(line, look)
         .role("button")
         .label(format!("{spoken}, {}", strings::settings_change()))
-        .on_press_tx(move |shell: &mut Shell, tx| shell.settings_action(id, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut Tx| shell.settings_action(id, tx))
         .child(
             text(strings::settings_change())
                 .font(look.font(TYPE_BODY_MEDIUM))
@@ -314,7 +314,7 @@ pub(super) fn directions(setting: &Row, current: Option<Direction>, look: &Look)
                     .focusable(true)
                     .focus_selected(chosen)
                     .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-                    .on_press_tx(move |shell: &mut Shell, tx| {
+                    .on_press(move |shell: &mut Shell, tx: &mut Tx| {
                         shell.settings_change(Change::Direction(direction), tx);
                     })
                     .child(

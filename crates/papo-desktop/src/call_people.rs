@@ -75,5 +75,7 @@ fn row(list: CallPeople, person: &Person, photos: &AvatarPhotos, look: &Look) ->
             .hover(rune::Color::TRANSPARENT);
     }
     let user = person.user;
-    row.on_press_tx(move |shell: &mut Shell, tx| shell.call_people_row_pressed(list, user, tx))
+    row.on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
+        shell.call_people_row_pressed(list, user, tx);
+    })
 }

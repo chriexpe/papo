@@ -44,7 +44,7 @@ pub(super) fn new_message_button(open: bool, look: &Look) -> El {
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(Shell::new_message_pressed)
+        .on_press(Shell::new_message_pressed)
         .child(icon(&NEW_MESSAGE, PILL_ICON_PT).color(tone))
 }
 
@@ -172,7 +172,7 @@ fn candidate_row(shell: &Shell, index: usize, look: &Look) -> El {
         ))
         .role("option")
         .label(label)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.person_picked(index, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.person_picked(index, tx))
         .child(person_avatar(
             &candidate.name,
             shell

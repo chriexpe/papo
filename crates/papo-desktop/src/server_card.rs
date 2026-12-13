@@ -149,7 +149,7 @@ fn about(server: &ServerEntry, facts: &CardFacts, look: &Look) -> El {
     let copy = choice(COPY_ADDRESS_KEY.to_owned(), look)
         .role("button")
         .label(strings::badge_labelled(copy_label, &server.address))
-        .on_press_tx(|shell: &mut Shell, tx| shell.copy_server_address(tx))
+        .on_press(|shell: &mut Shell, tx: &mut rune::Tx| shell.copy_server_address(tx))
         .child(address)
         .child(
             icon(copy_icon, ROW_ICON_PT)

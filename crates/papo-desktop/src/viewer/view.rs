@@ -9,8 +9,8 @@
 //! Pure: the state is `Viewer`'s, the handlers the shell's.
 
 use rune::{
-    Align, Color, Curve, Easing, El, Icon, Image, NativeSurface, SurfaceFit, Transition, col, el,
-    icon, row, text,
+    Align, Color, Curve, Easing, El, Icon, Image, NativeSurface, SurfaceFit, Transition, Tx, col,
+    el, icon, row, text,
 };
 
 use super::video::VideoShown;
@@ -186,7 +186,7 @@ fn stage(shown: &Shown<'_>, look: &Look) -> El {
             shell.viewer_wheel(wheel.dy, wheel.precise, [wheel.x, wheel.y])
         })
         .on_drag(|shell: &mut Shell, drag, _tx| shell.viewer_drag(drag))
-        .on_background_press_tx(|shell: &mut Shell, tx| shell.close_viewer(tx))
+        .on_background_press(|shell: &mut Shell, tx: &mut Tx| shell.close_viewer(tx))
         .child(picture);
     if shown.hidden {
         stage = stage.child(hidden_mark());
@@ -206,7 +206,7 @@ fn stage(shown: &Shown<'_>, look: &Look) -> El {
             .key("viewer-retry")
             .role("button")
             .focusable(true)
-            .on_press_tx(|shell: &mut Shell, tx| shell.viewer_retry(tx));
+            .on_press(|shell: &mut Shell, tx: &mut Tx| shell.viewer_retry(tx));
         stage = stage.child(failed(retry, look));
     }
     stage
@@ -361,7 +361,7 @@ pub(crate) fn button_with(
     glyph: &'static Icon,
     label: String,
     look: &Look,
-    press: impl Fn(&mut Shell, &mut rune::Tx) + 'static,
+    press: impl Fn(&mut Shell, &mut Tx) + 'static,
 ) -> El {
     el().size(VIEWER_BUTTON_PT, VIEWER_BUTTON_PT)
         .center()
@@ -377,7 +377,7 @@ pub(crate) fn button_with(
         .tooltip::<Shell>(key, label, &[])
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(press)
+        .on_press(press)
         .child(icon(glyph, PILL_ICON_PT).color(look.palette.text_secondary))
 }
 
@@ -387,7 +387,7 @@ pub(crate) fn button(
     glyph: &'static Icon,
     label: &'static str,
     look: &Look,
-    press: impl Fn(&mut Shell, &mut rune::Tx) + 'static,
+    press: impl Fn(&mut Shell, &mut Tx) + 'static,
 ) -> El {
     el().size(VIEWER_BUTTON_PT, VIEWER_BUTTON_PT)
         .center()
@@ -403,7 +403,7 @@ pub(crate) fn button(
         .tooltip::<Shell>(key, label, &[])
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(press)
+        .on_press(press)
         .child(icon(glyph, PILL_ICON_PT).color(look.palette.text_secondary))
 }
 
@@ -423,7 +423,7 @@ fn arrow(glyph: &'static Icon, label: &'static str, by: isize, side: Align, look
         )
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| {
+        .on_press(move |shell: &mut Shell, tx: &mut Tx| {
             shell.viewer_step_tx(by, tx);
         })
         .child(icon(glyph, PILL_ICON_PT).color(look.palette.text_primary));

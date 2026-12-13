@@ -325,7 +325,7 @@ fn tab_button(
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
         .hover_group()
-        .on_press_tx(press)
+        .on_press(press)
         .child(icon(glyph, PILL_ICON_PT).color(ink).group_color(hover_ink))
 }
 
@@ -353,7 +353,7 @@ fn save_button(enabled: bool, look: &Look) -> El {
         button
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(Shell::composer_send)
+            .on_press(Shell::composer_send)
     } else {
         button.opacity(SEND_IDLE_OPACITY)
     }
@@ -376,7 +376,7 @@ fn send_button(enabled: bool, look: &Look) -> El {
         button
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(Shell::composer_send)
+            .on_press(Shell::composer_send)
     } else {
         button.opacity(SEND_IDLE_OPACITY)
     }

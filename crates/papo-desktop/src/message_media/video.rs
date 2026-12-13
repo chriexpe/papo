@@ -88,7 +88,7 @@ pub(crate) fn single<S: MediaHost>(
         built = built
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| host.media_press(at, press, tx))
+            .on_press(move |host: &mut S, tx: &mut Tx| host.media_press(at, press, tx))
             .on_secondary_press(move |host: &mut S, press, tx| {
                 host.media_press(at, MediaPress::Menu(Some([press.x, press.y])), tx);
             })
@@ -162,7 +162,7 @@ pub(crate) fn album_cell<S: MediaHost>(
         built = built
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| host.media_press(at, press, tx))
+            .on_press(move |host: &mut S, tx: &mut Tx| host.media_press(at, press, tx))
             .on_secondary_press(move |host: &mut S, press, tx| {
                 host.media_press(at, MediaPress::Menu(Some([press.x, press.y])), tx);
             })
@@ -244,7 +244,7 @@ fn rest_marks<S: MediaHost>(
             .label(strings::video_unmute())
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(move |host: &mut S, tx| {
+            .on_press(move |host: &mut S, tx: &mut Tx| {
                 host.video_press(at, key, VideoPress::Sound(true), tx);
             })
             .child(icon(&VOLUME_OFF, VIDEO_ICON_PT).color(Color::WHITE)),
@@ -311,7 +311,7 @@ fn failure_block<S: MediaHost>(
         .role("button")
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |host: &mut S, tx| {
+        .on_press(move |host: &mut S, tx: &mut Tx| {
             if unsupported {
                 host.media_press(at, MediaPress::Save, tx);
             } else {

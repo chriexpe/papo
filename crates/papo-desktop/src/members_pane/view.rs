@@ -224,7 +224,7 @@ fn header(group: MemberGroup, count: usize, folded: bool, draw: &Draw) -> El {
         .expanded(!folded)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.member_group_pressed(group, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.member_group_pressed(group, tx))
         .child(
             text(title.to_uppercase())
                 .font(look.font(TYPE_CAPTION_MEDIUM))
@@ -322,7 +322,7 @@ fn member_row(member: &ListedMember, photo: Option<&AvatarPhoto>, draw: &Draw) -
         .label(spoken)
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| shell.member_pressed(user, tx))
+        .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| shell.member_pressed(user, tx))
         .child(avatar);
     if let Some(status) = &member.status_message {
         line = line.description(status.as_str());

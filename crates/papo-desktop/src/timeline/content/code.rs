@@ -104,7 +104,7 @@ fn copy_button<S: TimelineHost>(run: &Run, draw: &Draw<'_>, copied: bool) -> El 
         .label(strings::copy_code_label())
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |host: &mut S, tx| {
+        .on_press(move |host: &mut S, tx: &mut rune::Tx| {
             tx.copy(code.clone());
             host.code_copied(key, message, index, tx);
         })

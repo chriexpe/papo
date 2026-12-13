@@ -270,7 +270,7 @@ fn full_screen(tile: TileKey, ink: &TileInk) -> El {
             .label(strings::call_full_screen())
             .focusable(true)
             .press_on_return()
-            .on_press_tx(move |shell: &mut Shell, tx| {
+            .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
                 shell.call_full_screen_pressed(tile, from.clone(), tx);
             })
             .child(

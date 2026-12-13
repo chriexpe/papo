@@ -8,7 +8,7 @@
 
 use papo_sdk::{FilterValue, SearchProblem};
 use papo_sdk_ui::{SearchCount, SearchResults};
-use rune::{Cx, El, KeyEvent, col, el, icon, row, text};
+use rune::{Cx, El, KeyEvent, Tx, col, el, icon, row, text};
 
 use super::Shell;
 use super::search::{
@@ -53,7 +53,7 @@ pub(super) fn search_button(open: bool, look: &Look) -> El {
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(|shell: &mut Shell, tx| shell.search_pressed(false, tx))
+        .on_press(|shell: &mut Shell, tx: &mut Tx| shell.search_pressed(false, tx))
         .child(icon(&crate::icons::SEARCH, PILL_ICON_PT).color(tone))
 }
 
@@ -109,7 +109,7 @@ pub(super) fn panel(shell: &Shell, title: &Title<'_>, style: &Style, cx: &Cx<She
                     shell.search_left();
                 }
             })
-            .on_background_press_tx(|shell: &mut Shell, tx| {
+            .on_background_press(|shell: &mut Shell, tx: &mut Tx| {
                 shell.search_hovered(tx);
             })
             .child(head)
@@ -201,7 +201,7 @@ fn head(
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
             .hover(look.on_pill(look.palette.surface_pill_hover))
-            .on_press_tx(|shell: &mut Shell, tx| shell.clear_search(tx))
+            .on_press(|shell: &mut Shell, tx: &mut Tx| shell.clear_search(tx))
             .child(icon(&crate::icons::X, PILL_ICON_PT).color(look.palette.text_secondary))
     });
     row()
@@ -314,7 +314,7 @@ fn scope_button(scope: Scope, look: &Look) -> El {
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(|shell: &mut Shell, tx| shell.open_scope_menu(tx))
+        .on_press(|shell: &mut Shell, tx: &mut Tx| shell.open_scope_menu(tx))
         .child(
             text(label)
                 .font(look.font(TYPE_SMALL))
@@ -347,7 +347,7 @@ fn nothing_found(shell: &Shell, search: &Search, look: &Look) -> El {
             .label(strings::search_clear_filters())
             .focusable(true)
             .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-            .on_press_tx(|shell: &mut Shell, tx| shell.search_clear_filters(tx))
+            .on_press(|shell: &mut Shell, tx: &mut Tx| shell.search_clear_filters(tx))
             .child(
                 text(strings::search_clear_filters())
                     .font(look.font(TYPE_SMALL))

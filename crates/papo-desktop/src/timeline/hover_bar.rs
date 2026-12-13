@@ -205,7 +205,9 @@ fn button<S: TimelineHost>(
         ))
         .role("button")
         .hover(look.on_pill(look.palette.surface_pill_hover))
-        .on_press_tx(move |host: &mut S, tx| host.bar_pressed(key, id, press.clone(), tx))
+        .on_press(move |host: &mut S, tx: &mut rune::Tx| {
+            host.bar_pressed(key, id, press.clone(), tx);
+        })
 }
 
 #[expect(

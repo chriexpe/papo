@@ -5,7 +5,7 @@
 //! Owns how they look and what they ask for (a `ColourChange`); the field
 //! itself is `colour_field`'s, and the shell applies the change.
 
-use rune::{Color, El, el, icon, row};
+use rune::{Color, El, Tx, el, icon, row};
 
 use super::colour_field::{ColourChange, SHOWN_LIGHTNESS, shown};
 use super::{Change, ColourState};
@@ -42,7 +42,7 @@ pub(super) fn tools(appearance: &Appearance, look: &Look) -> El {
             button = button
                 .focusable(true)
                 .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-                .on_press_tx(move |shell: &mut Shell, tx| {
+                .on_press(move |shell: &mut Shell, tx: &mut Tx| {
                     shell.settings_change(Change::Colours(change), tx);
                 });
         } else {
@@ -92,25 +92,27 @@ pub(super) fn presets(appearance: &Appearance, state: ColourState, look: &Look) 
     let pages = PRESETS.len().div_ceil(PRESETS_PER_PAGE);
     let page = state.preset_page.min(pages - 1);
     let current = Preset::matching(&appearance.background).map(|preset| preset.id);
-    let arrow =
-        |key: &'static str, shape: &'static rune::Icon, label: &'static str, to: Option<usize>| {
-            let mut button = el()
-                .key(key)
-                .size(TOOL_PT, PRESET_PT)
-                .center()
-                .role("button")
-                .label(label)
-                .child(icon(shape, PILL_ICON_PT).color(look.palette.text_secondary));
-            if let Some(to) = to {
-                button = button
-                    .focusable(true)
-                    .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-                    .on_press_tx(move |shell: &mut Shell, _tx| shell.settings_preset_page(to));
-            } else {
-                button = button.disabled(true).opacity(BUTTON_DISABLED_OPACITY);
-            }
-            button
-        };
+    let arrow = |key: &'static str,
+                 shape: &'static rune::Icon,
+                 label: &'static str,
+                 to: Option<usize>| {
+        let mut button = el()
+            .key(key)
+            .size(TOOL_PT, PRESET_PT)
+            .center()
+            .role("button")
+            .label(label)
+            .child(icon(shape, PILL_ICON_PT).color(look.palette.text_secondary));
+        if let Some(to) = to {
+            button = button
+                .focusable(true)
+                .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
+                .on_press(move |shell: &mut Shell, _tx: &mut Tx| shell.settings_preset_page(to));
+        } else {
+            button = button.disabled(true).opacity(BUTTON_DISABLED_OPACITY);
+        }
+        button
+    };
     let swatches = row()
         .grow(1.0)
         .gap(look.space(SPACE_SM))
@@ -175,7 +177,7 @@ fn preset_swatch(preset: &Preset, chosen: bool, look: &Look) -> El {
         .label(preset_name(id))
         .focusable(true)
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press_tx(move |shell: &mut Shell, tx| {
+        .on_press(move |shell: &mut Shell, tx: &mut Tx| {
             shell.settings_change(Change::Colours(ColourChange::Preset(id)), tx);
         });
     if stops.len() > 1 {

@@ -258,10 +258,6 @@ fn on_macos_system_offers_show_in_the_menu_bar_instead_of_close_to_tray() {
     let rows = system_rows(&mut rt);
     assert!(rows.contains("Show in the menu bar"), "{rows}");
     assert!(!rows.contains("Close to tray"), "{rows}");
-    assert!(
-        !rows.contains("Start at login"),
-        "until the login item: {rows}"
-    );
     rt.update(|shell, tx| {
         let mut settings = shell.general.settings().clone();
         settings.menu_bar_icon = false;
@@ -269,4 +265,37 @@ fn on_macos_system_offers_show_in_the_menu_bar_instead_of_close_to_tray() {
     });
     rt.update(|shell, tx| assert_eq!(shell.close_requested(tx), CloseResponse::Close));
     assert_eq!(rt.shell_request, None, "closing still hides to the Dock");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn on_macos_start_at_login_follows_the_system_s_login_item() {
+    use crate::autostart::Holds;
+    let mut rt = with_tray(true);
+    rt.update(|shell, _tx| {
+        shell.read_start_at_login();
+        shell.login_item_read(None);
+    });
+    let none = system_rows(&mut rt);
+    assert!(
+        !none.contains("Start at login"),
+        "nothing to register: {none}"
+    );
+    let mut rows_when = |holds: Option<Holds>| {
+        rt.update(move |shell, _tx| {
+            shell.login_item_read(holds);
+        });
+        rt.frame(FRAME_S);
+        tree(&rt)
+    };
+    let off = rows_when(Some(Holds::Off));
+    assert!(off.contains("Start at login"), "{off}");
+    assert!(!off.contains("Start with the window hidden"), "{off}");
+    let waiting = rows_when(Some(Holds::WaitingForApproval));
+    assert!(
+        waiting.contains("Waiting for the system to allow it"),
+        "{waiting}"
+    );
+    let on = rows_when(Some(Holds::On));
+    assert!(on.contains("Start with the window hidden"), "{on}");
 }

@@ -914,6 +914,7 @@
   "settings.start_at_login": "Abrir ao iniciar a sessão",
   "settings.start_in_tray": "Abrir na bandeja",
   "settings.start_in_tray_sub": "Quando aberto ao iniciar a sessão",
+  "settings.start_hidden": "Iniciar com a janela oculta",
   "settings.show_in_menu_bar": "Mostrar na barra de menus",
   "settings.show_in_menu_bar_sub": "O Papo fica no Dock de qualquer jeito; isto adiciona o ícone no alto da tela.",
   "tray.quit_papo": "Sair do Papo",

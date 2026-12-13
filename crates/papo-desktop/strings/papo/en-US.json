@@ -914,6 +914,7 @@
   "settings.start_at_login": "Start at login",
   "settings.start_in_tray": "Start in the tray",
   "settings.start_in_tray_sub": "When started at login",
+  "settings.start_hidden": "Start with the window hidden",
   "settings.show_in_menu_bar": "Show in the menu bar",
   "settings.show_in_menu_bar_sub": "Papo stays in the Dock either way; this adds its icon at the top of the screen.",
   "tray.quit_papo": "Quit Papo",

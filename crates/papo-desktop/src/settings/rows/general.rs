@@ -82,11 +82,6 @@ pub(super) fn general(cx: &Context<'_>) -> Vec<Group> {
 /// shown only then, never greyed), and not before the system allowed it.
 fn system(cx: &Context<'_>) -> Vec<Row> {
     let mut rows = vec![window_closing(cx)];
-    // macOS: Start at login comes with the login item (D12); the XDG entry
-    // `autostart` writes would do nothing there.
-    if cfg!(target_os = "macos") {
-        return rows;
-    }
     let Some(at_login) = cx.system.start_at_login else {
         return rows;
     };
@@ -121,12 +116,21 @@ fn window_closing(cx: &Context<'_>) -> Row {
     close_to_tray(cx)
 }
 
-/// Starting hidden at login, in the tray.
+/// Starting hidden at login: in the tray, or on macOS with the window hidden
+/// (the Dock and the menu bar open it).
 fn start_hidden(cx: &Context<'_>) -> Row {
+    let (title, sub) = if cfg!(target_os = "macos") {
+        (strings::settings_start_hidden(), None)
+    } else {
+        (
+            strings::settings_start_in_tray(),
+            Some(strings::settings_start_in_tray_sub().to_owned()),
+        )
+    };
     Row {
         id: RowId::StartInTray,
-        title: strings::settings_start_in_tray().to_owned(),
-        sub: Some(strings::settings_start_in_tray_sub().to_owned()),
+        title: title.to_owned(),
+        sub,
         kind: Kind::Switch(cx.general.start_in_tray),
     }
 }

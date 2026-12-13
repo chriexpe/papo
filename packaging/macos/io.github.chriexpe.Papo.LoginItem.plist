@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Papo's login item (Start at login on macOS, papo-desktop `autostart/login_item.rs`). The
+     .app carries it in Contents/Library/LaunchAgents/; SMAppService registers it. It starts
+     the bundle's own binary with Papo's at-login argument, so "Start with the window hidden"
+     applies to that launch alone. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.chriexpe.Papo.LoginItem</string>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>io.github.chriexpe.Papo</string>
+	</array>
+	<key>BundleProgram</key>
+	<string>Contents/MacOS/papo-desktop</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>papo-desktop</string>
+		<string>--at-login</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+</dict>
+</plist>

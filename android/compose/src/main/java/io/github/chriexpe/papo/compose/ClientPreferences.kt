@@ -93,8 +93,6 @@ internal class ClientPreferences(
                 grouped = boolean("message-grouped", true),
             )
 
-    fun setMessageFont(font: AccountFontSize) = set("message-font", font.value)
-
     fun setMessageDensity(density: MessageDensity) = set("message-density", density.value)
 
     fun setMessageStacked(enabled: Boolean) = set("message-stacked", enabled)

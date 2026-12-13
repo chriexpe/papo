@@ -143,8 +143,9 @@ internal fun <T> SegmentedControl(
                         maxLines = labelLines(words),
                         autoSize =
                             TextAutoSize.StepBased(
-                                // Five segments at the largest text size need this much room.
-                                minFontSize = look.type.bodyMedium.fontSize * 0.6f,
+                                // Four segments with a long word ("Comfortable") at the largest
+                                // text size need this much room.
+                                minFontSize = look.type.bodyMedium.fontSize * 0.5f,
                                 maxFontSize = look.type.bodyMedium.fontSize,
                             ),
                     )

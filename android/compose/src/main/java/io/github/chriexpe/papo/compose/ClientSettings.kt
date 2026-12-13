@@ -224,27 +224,54 @@ internal fun settingsEntries(
             "theme",
             SettingsPages.APPEARANCE,
             ui(R.string.theme),
-            uiLabel(prefs.theme),
-            "light dark system colors",
+            prefs.themeChoice.label,
+            "light dark system colors graphite oled",
         )
     )
     add(
         SettingEntry(
-            "glass",
+            "background",
             SettingsPages.APPEARANCE,
-            ui(R.string.frosted_controls),
-            if (prefs.glass) ui(R.string.on_glass_on_floating_bars_and_pills)
-            else ui(R.string.off_opaque_bars_and_pills),
-            ui(R.string.translucency_transparency_blur),
+            ui(R.string.background_colour),
+            ui(R.string.colour_strength),
+            "tint hue preset harmony color cor fundo",
         )
     )
     add(
         SettingEntry(
-            "ui-density",
+            "accent",
             SettingsPages.APPEARANCE,
-            ui(R.string.ui_density),
-            prefs.uiDensity.label,
-            "interface layout spacing compact comfortable density",
+            ui(R.string.accent),
+            ui(prefs.accent.labelId),
+            "color colour cor destaque",
+        )
+    )
+    // The sliders live in the Shape and type sheet: a hit lands on the row that opens it.
+    listOf(
+            R.string.shape_and_type,
+            R.string.account_text_size,
+            R.string.roundness,
+            R.string.spacing,
+            R.string.glass,
+        )
+        .forEach { title ->
+            add(
+                SettingEntry(
+                    "shape",
+                    SettingsPages.APPEARANCE,
+                    ui(title),
+                    ui(R.string.shape_and_type),
+                    "font size density compact airy balanced translucency blur",
+                )
+            )
+        }
+    add(
+        SettingEntry(
+            "system-font",
+            SettingsPages.APPEARANCE,
+            ui(R.string.use_system_font),
+            ui(R.string.use_system_font_sub),
+            "inter typeface fonte",
         )
     )
     conversationSwitches.forEach { item ->
@@ -266,23 +293,22 @@ internal fun settingsEntries(
             "mention reply role colour color destaque",
         )
     )
-    val accountAppearance = prefs.messageAppearance
-    add(
-        SettingEntry(
-            "text-size",
-            SettingsPages.APPEARANCE,
-            ui(R.string.account_text_size),
-            ui(accountAppearance.font.labelId),
-            "font small normal large texto tamanho fonte",
-        )
-    )
     add(
         SettingEntry(
             "message-density",
             SettingsPages.APPEARANCE,
             ui(R.string.message_density),
-            ui(accountAppearance.density.labelId),
+            ui(prefs.messageAppearance.density.labelId),
             "extra compact messages normal comfortable spacing espaçamento mensagens compactas",
+        )
+    )
+    add(
+        SettingEntry(
+            "message-grouped",
+            SettingsPages.APPEARANCE,
+            ui(R.string.message_grouping),
+            ui(R.string.message_grouping_description),
+            "group consecutive agrupar",
         )
     )
     add(

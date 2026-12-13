@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -46,6 +47,11 @@ import androidx.compose.ui.unit.dp
 
 /** The shape the enclosing [RowGroup] gives the row at this position. */
 private val LocalRowShape = staticCompositionLocalOf<Shape> { RoundedCornerShape(18.dp) }
+
+/**
+ * The shape the enclosing [RowGroup] gives a row drawn by hand, for a row [SettingRow] cannot be.
+ */
+@Composable internal fun rowShape(): Shape = LocalRowShape.current
 
 /** Collects a group's rows; each is laid out in the block with its position's corners. */
 internal class RowGroupScope {
@@ -91,6 +97,12 @@ internal fun RowGroup(
         }
     }
 }
+
+/**
+ * The most a value beside its title takes, so it sits at the row's end and a long one is cut
+ * instead of squeezing the title.
+ */
+private val VALUE_WIDTH = 168.dp
 
 /** Android's text scale from which a row's value moves under its title. */
 private const val LARGE_TEXT_SCALE = 1.5f
@@ -195,10 +207,12 @@ internal fun SettingRow(
                     ?.let {
                         Text(
                             it,
-                            Modifier.weight(1f, fill = false),
+                            Modifier.widthIn(max = VALUE_WIDTH),
                             style = look.type.small,
                             color = colors.textSecondary,
                             textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 Icon(
@@ -212,10 +226,12 @@ internal fun SettingRow(
                 if (!valueUnder)
                     Text(
                         end.value,
-                        Modifier.weight(1f, fill = false),
+                        Modifier.widthIn(max = VALUE_WIDTH),
                         style = look.type.small,
                         color = colors.textSecondary,
                         textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = colors.textMuted)
             }

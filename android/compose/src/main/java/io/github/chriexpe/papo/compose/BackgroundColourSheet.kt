@@ -1,0 +1,204 @@
+// Settings › Appearance › Background colour (papo-compose-design §8.2; `docs/design.md` §4): up
+// to three colours on the field, with add, remove and the harmony step beside it; presets as
+// swatches; and Colour strength. The presets and harmonies are the desktop's, in its order. Grain
+// is
+// left out: the phone does not draw it yet.
+
+package io.github.chriexpe.papo.compose
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.chriexpe.papo.compose.design.Background
+import io.github.chriexpe.papo.compose.design.BackgroundColour
+import io.github.chriexpe.papo.compose.design.oklch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** A ready-made background: its name, colours as (hue°, vividness), and strength. */
+private class BackgroundPreset(
+    val nameId: Int,
+    colours: List<Pair<Float, Float>>,
+    strength: Float,
+) {
+    val background = Background(colours.map { BackgroundColour(it.first, it.second) }, strength)
+}
+
+/** The desktop's first page of presets, in its order (the mock shows these seven). */
+private val PRESETS =
+    listOf(
+        BackgroundPreset(R.string.preset_neutral, emptyList(), 0f),
+        BackgroundPreset(R.string.preset_ink, listOf(255f to 0.45f), 0.40f),
+        BackgroundPreset(R.string.preset_slate, listOf(235f to 0.25f), 0.55f),
+        BackgroundPreset(R.string.preset_moss, listOf(135f to 0.55f), 0.45f),
+        BackgroundPreset(R.string.preset_teal, listOf(190f to 0.55f), 0.45f),
+        BackgroundPreset(R.string.preset_plum, listOf(320f to 0.55f), 0.45f),
+        BackgroundPreset(R.string.preset_rose, listOf(10f to 0.50f), 0.40f),
+    )
+
+/**
+ * The harmony step's arrangements, in the order it goes through them: the extra colours' hue
+ * offsets from the first (opposite, three evenly spaced, neighbours, split opposite).
+ */
+private val HARMONIES =
+    listOf(listOf(180f), listOf(120f, 240f), listOf(30f, -30f), listOf(150f, 210f))
+
+/** The field's widest. */
+private val DISC_MAX = 240.dp
+
+@Composable
+internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
+    val prefs = LocalClientPreferences.current
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    val background = prefs.background
+    val colours = background.colours
+    var selected by remember { mutableIntStateOf(0) }
+    var harmony by remember { mutableIntStateOf(0) }
+    val chosen = colours.getOrNull(selected) ?: colours.firstOrNull()
+    PapoSheet(
+        onDismiss = onDismiss,
+        title = ui(R.string.background_colour),
+        onDone = onDismiss,
+        // No row blocks here: on the pill the wells and the buttons show (§4).
+        rows = false,
+        stopAt = stopAt,
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).testTag("background-sheet"),
+            verticalArrangement = Arrangement.spacedBy(look.spaceMd),
+        ) {
+            Text(
+                chosen?.let {
+                    ui(
+                        R.string.background_vivid,
+                        it.hueDegrees.roundToInt(),
+                        (it.vividness * 100).roundToInt(),
+                    )
+                } ?: ui(R.string.preset_neutral),
+                style = look.type.mono,
+                color = colors.textSecondary,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
+            ) {
+                ColourDisc(
+                    colours,
+                    selected.coerceAtMost((colours.size - 1).coerceAtLeast(0)),
+                    onSelect = { selected = it },
+                    onMove = { index, colour ->
+                        prefs.setBackgroundColours(
+                            colours.mapIndexed { at, old -> if (at == index) colour else old }
+                        )
+                    },
+                    modifier = Modifier.weight(1f).widthIn(max = DISC_MAX),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(look.spaceSm)) {
+                    // Each is left out where it cannot act (§1), never greyed.
+                    if (colours.size < Background.MAX_COLOURS)
+                        DiscButton(Icons.Outlined.Add, ui(R.string.add_colour)) {
+                            val first = colours.firstOrNull()
+                            val added =
+                                if (first == null) Background.Default.colours.first()
+                                else BackgroundColour(first.hueDegrees + 180f, first.vividness)
+                            prefs.setBackgroundColours(colours + added)
+                            selected = colours.size
+                        }
+                    if (colours.isNotEmpty())
+                        DiscButton(Icons.Outlined.Remove, ui(R.string.remove_colour)) {
+                            val at = selected.coerceIn(0, colours.size - 1)
+                            prefs.setBackgroundColours(colours.filterIndexed { i, _ -> i != at })
+                            selected = (at - 1).coerceAtLeast(0)
+                        }
+                    if (colours.isNotEmpty())
+                        DiscButton(Icons.Outlined.Shuffle, ui(R.string.harmony)) {
+                            val first = colours.first()
+                            prefs.setBackgroundColours(
+                                listOf(first) +
+                                    HARMONIES[harmony % HARMONIES.size].map {
+                                        BackgroundColour(first.hueDegrees + it, first.vividness)
+                                    }
+                            )
+                            harmony++
+                        }
+                }
+            }
+            SwatchRow(
+                PRESETS.map { preset ->
+                    val first = preset.background.first
+                    if (first == null) Swatch.Solid(colors.textMuted, ui(preset.nameId))
+                    else Swatch.Solid(fieldColour(first), ui(preset.nameId))
+                },
+                selected =
+                    PRESETS.indexOfFirst { it.background.sameAs(background) }.takeIf { it >= 0 },
+                onSelect = {
+                    prefs.setBackground(PRESETS[it].background)
+                    selected = 0
+                },
+            )
+            val tint = chosen?.let { fieldColour(it) } ?: colors.textMuted
+            PapoSlider(
+                ui(R.string.colour_strength),
+                background.strength,
+                0f..1f,
+                step = 0.05f,
+                valueLabel = "${(background.strength * 100).roundToInt()} %",
+                onChange = prefs::setBackgroundStrength,
+                track =
+                    Brush.horizontalGradient(
+                        listOf(oklch(0.6f, 0f, 0f).toCompose().copy(alpha = 0.5f), tint)
+                    ),
+            )
+        }
+    }
+}
+
+/** One of the buttons beside the field: a 44 circle on the well colour. */
+@Composable
+private fun DiscButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val colors = PapoTheme.colors
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.well),
+    ) {
+        Icon(icon, label, tint = colors.textSecondary)
+    }
+}
+
+/** The same colours and strength as [other], as a preset matches what is set. */
+private fun Background.sameAs(other: Background): Boolean {
+    if (colours.size != other.colours.size) return false
+    if (colours.isEmpty()) return true
+    return abs(strength - other.strength) < 0.005f &&
+        colours.zip(other.colours).all { (a, b) ->
+            val apart = (a.hueDegrees - b.hueDegrees).mod(360f)
+            minOf(apart, 360f - apart) < 0.5f && abs(a.vividness - b.vividness) < 0.005f
+        }
+}

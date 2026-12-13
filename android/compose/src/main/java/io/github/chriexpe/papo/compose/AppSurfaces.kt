@@ -23,7 +23,12 @@ import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-internal val LocalGlass = compositionLocalOf { true }
+/** Glass, 0–1 (Shape and type's slider): 0 is solid; above it, the more, the clearer the frost. */
+internal val LocalGlass = compositionLocalOf { 0.5f }
+
+/** The frost's tint at Glass 0+ and how much clearer it gets at 100 %: 50 % keeps 0.78. */
+private const val FROST_TINT = 0.98f
+private const val FROST_CLEARING = 0.40f
 internal val LocalHaze = compositionLocalOf<HazeState> { error(ui(R.string.missing_content_layer)) }
 
 /** One content capture, sampled only behind floating controls. */
@@ -35,19 +40,22 @@ internal fun GlassPill(
     content: @Composable () -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.surface
-    val glass = LocalGlass.current
+    val level = LocalGlass.current
     val haze = LocalHaze.current
     Box(
         modifier
             .clip(shape)
             .then(
-                if (glass)
+                if (level > 0f)
                     Modifier.hazeEffect(
                         haze,
                         style =
                             HazeStyle(
                                 backgroundColor = MaterialTheme.colorScheme.background,
-                                tint = HazeTint(color.copy(alpha = 0.78f)),
+                                tint =
+                                    HazeTint(
+                                        color.copy(alpha = FROST_TINT - FROST_CLEARING * level)
+                                    ),
                                 blurRadius = 24.dp,
                                 noiseFactor = 0.035f,
                                 fallbackTint = HazeTint(color),

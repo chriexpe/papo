@@ -115,9 +115,11 @@ fun PapoApp() {
             LocalHaze provides haze,
             LocalAppUpdates provides updates,
             LocalClientPreferences provides appearance,
-            LocalUiDimensions provides UiDimensions(appearance.uiDensity),
+            // The old Interface density now lives in Shape and type's Spacing, which `scale`
+            // starts from; its own dimensions stay at Normal so it never counts twice.
+            LocalUiDimensions provides UiDimensions(),
             LocalMessageAppearance provides messageAppearance,
-            LocalGlass provides (appearance.scale.glass > 0f),
+            LocalGlass provides appearance.scale.glass,
         ) {
             ExternalLinkHost(application::offerRecovery) {
                 val opening by application.sdk.opening.collectAsStateWithLifecycle()

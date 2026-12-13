@@ -92,14 +92,23 @@ internal val ClientPreferences.background: Background
         return Background(colours, float("background-strength") ?: Background.Default.strength)
     }
 
+/** A preset or a harmony: the colours and their strength together. */
 internal fun ClientPreferences.setBackground(background: Background) {
+    setBackgroundColours(background.colours)
+    setBackgroundStrength(background.strength)
+}
+
+/** The colours alone, as a drag on the field moves them. */
+internal fun ClientPreferences.setBackgroundColours(colours: List<BackgroundColour>) {
     val items = JSONArray()
-    background.colours.forEach {
+    colours.forEach {
         items.put(JSONArray().put(it.hueDegrees.toDouble()).put(it.vividness.toDouble()))
     }
     set("background-colours", items.toString())
-    set("background-strength", background.strength)
 }
+
+internal fun ClientPreferences.setBackgroundStrength(strength: Float) =
+    set("background-strength", strength)
 
 /** Grain, 0–1 (`docs/design.md` §4). */
 internal val ClientPreferences.grain: Float

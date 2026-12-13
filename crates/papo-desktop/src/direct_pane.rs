@@ -250,7 +250,8 @@ impl<'a> Shown<'a> {
                 shell.pick_dm(Arc::clone(&open), tx);
             })
             .on_key(move |shell: &mut Shell, event: &KeyEvent, tx| {
-                if crate::key_chords::deletes(event) {
+                // Delete with any modifier, as ever; on macOS ⌫ and ⌘⌫ too.
+                if event.key == Key::Delete || crate::key_chords::deletes(event) {
                     shell.close_dm(&close, tx);
                     return true;
                 }

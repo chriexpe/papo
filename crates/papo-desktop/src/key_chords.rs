@@ -151,13 +151,13 @@ pub(crate) fn full_screen(key: &KeyEvent) -> bool {
     key.key == Key::Function(11) && key.mods == Mods::default()
 }
 
-/// Delete on a focused message or a list row: Delete alone, and on macOS ⌫ or ⌘⌫ too, as Mac
+/// Delete on a focused message: Delete (Shift aside), and on macOS ⌫ or ⌘⌫ too, as Mac
 /// keyboards have no Delete key of their own (fn+⌫ makes it) and Finder deletes with ⌘⌫.
 pub(crate) fn deletes(key: &KeyEvent) -> bool {
-    let bare = key.mods == Mods::default();
+    let mods = key.mods;
     match key.key {
-        Key::Delete => bare,
-        Key::Backspace => MAC && (bare || primary_only(key.mods)),
+        Key::Delete => !(mods.cmd || mods.ctrl || mods.alt || mods.logo),
+        Key::Backspace => MAC && (mods == Mods::default() || primary_only(mods)),
         _ => false,
     }
 }
@@ -366,6 +366,11 @@ mod tests {
     #[test]
     fn delete_deletes_and_on_a_mac_backspace_too() {
         assert!(deletes(&key(Key::Delete, Mods::default())));
+        let shift = Mods {
+            shift: true,
+            ..Mods::default()
+        };
+        assert!(deletes(&key(Key::Delete, shift)), "Shift aside");
         assert!(!deletes(&key(Key::Delete, primary_mods())));
         assert_eq!(deletes(&key(Key::Backspace, Mods::default())), MAC);
         assert_eq!(deletes(&key(Key::Backspace, primary_mods())), MAC);

@@ -110,6 +110,17 @@ serde_json = "1"
 tempfile = "3"
 env_logger = "0.11"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Provider players on macOS: a WKWebView per page (`web_view::webkit`), written in Rust
+# through the objc2 bindings, so the macOS cross-check reads all of it. The objc2 family
+# at the versions Rune already locks; objc2-web-kit is the one new crate.
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSEvent", "NSGraphicsContext", "NSMenu", "NSResponder", "NSView"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSDate", "NSDictionary", "NSError", "NSObject", "NSProcessInfo", "NSString", "NSURL", "NSURLAuthenticationChallenge", "NSURLCredential", "NSURLError", "NSURLProtectionSpace", "NSURLRequest", "NSURLResponse", "NSURLSession", "NSUUID", "NSValue"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKContentWorld", "WKFrameInfo", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKNavigationResponse", "WKOpenPanelParameters", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKSecurityOrigin", "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataRecord", "WKWebsiteDataStore", "WKWindowFeatures"] }
+
 # Off macOS only: macOS keeps sign-in in the Keychain (`rune::credentials`) and
 # writes the menu bar's count beside its glyph.
 [target.'cfg(not(target_os = "macos"))'.dependencies]

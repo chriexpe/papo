@@ -19,7 +19,7 @@ use super::classes;
 use super::frames::Frames;
 use super::glib::{Context, Value, c_string, new_object};
 use super::library::{Object, Wpe};
-use super::{Events, PageEvent, PageId, PageSpec, WebEvent};
+use super::{Events, PageEvent, PageId, PageSpec, REFERER, WebEvent};
 
 mod input;
 
@@ -27,10 +27,6 @@ mod input;
 /// Chromium-based clients present themselves, so the player offers its desktop controls.
 const USER_AGENT: &std::ffi::CStr = c"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
-/// The page that embeds the player, as players ask (`YouTube` refuses to play without one):
-/// Papo's own identity, never a real site.
-const REFERER: &std::ffi::CStr = c"https://io.github.chriexpe.papo/";
-
 const AUTOPLAY_ALLOW: i32 = 0;
 const TOPLEVEL_ACTIVE: u32 = 1 << 2;
 

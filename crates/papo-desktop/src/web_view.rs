@@ -2,7 +2,8 @@
 //! Linux, WPE WebKit found when the app runs, rendering each page into dmabufs that Rune draws
 //! in the page's box, so a player scrolls and clips with its row, under the glass pills, with
 //! menus, dialogs and the viewer drawn above it. Everything WPE does runs on one thread of its
-//! own with its own GLib main loop, so nothing here polls the window's frames.
+//! own with its own GLib main loop, so nothing here polls the window's frames. On macOS, a
+//! `WKWebView` hosted beneath Rune's canvas in the page's box (`webkit`), on the main thread.
 //!
 //! Owns the WebView side: opening, sizing, input, sound and closing pages, and each site's
 //! stored data. Which players are live, consent, budgets and drawing are the player's
@@ -10,7 +11,7 @@
 //!
 //! Without WPE WebKit (not installed, too old, or no GPU that imports dmabufs) the thread
 //! reports [`WebEvent::Unavailable`] and the players stay off (§15.7); nothing else changes.
-//! Other platforms have no WebView adapter yet, so they report the same.
+//! Other platforms (Windows) have no WebView adapter yet, so they report the same.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -28,6 +29,8 @@ mod glib;
 pub(crate) mod keys;
 #[cfg(target_os = "linux")]
 mod library;
+#[cfg(any(target_os = "macos", test))]
+mod navigation;
 #[cfg(target_os = "linux")]
 mod page;
 #[cfg(target_os = "linux")]
@@ -37,6 +40,12 @@ mod runtime;
 pub(crate) mod site_storage;
 #[cfg(target_os = "linux")]
 mod sites;
+#[cfg(target_os = "macos")]
+#[cfg_attr(
+    test,
+    expect(dead_code, reason = "unit tests use a recorder, not WebKit")
+)]
+mod webkit;
 
 use keys::KeyPress;
 
@@ -90,6 +99,15 @@ pub(crate) fn show(page: El, target: &PageTarget) -> El {
     }
 }
 
+/// The page that embeds a player, as players ask (`YouTube` refuses to play without one):
+/// Papo's own identity, never a real site. Sent with the player's document.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg_attr(
+    all(test, target_os = "macos"),
+    expect(dead_code, reason = "unit tests use a recorder, not WebKit")
+)]
+const REFERER: &std::ffi::CStr = c"https://io.github.chriexpe.papo/";
+
 /// A page, numbered by its opener.
 pub(crate) type PageId = u64;
 
@@ -100,7 +118,10 @@ pub(crate) type Events = Arc<dyn Fn(WebEvent) + Send + Sync>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
     not(target_os = "linux"),
-    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+    expect(
+        dead_code,
+        reason = "the storage sweep is WPE's; macOS unit tests use a recorder, not WebKit"
+    )
 )]
 pub(crate) enum WebEvent {
     /// Pages can be opened.
@@ -119,7 +140,10 @@ pub(crate) enum WebEvent {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
     not(target_os = "linux"),
-    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+    expect(
+        dead_code,
+        reason = "the page's cursor is WPE's (AppKit shows WebKit's); macOS unit tests use a recorder"
+    )
 )]
 pub(crate) enum PageEvent {
     /// Its first frame is drawn: the player is up.
@@ -134,13 +158,26 @@ pub(crate) enum PageEvent {
     OpenInBrowser(String),
     /// The cursor the page wants over it, by CSS name.
     Cursor(String),
+    /// The person pressed or typed in the page (macOS, where the page hears `AppKit`'s input
+    /// itself; on Linux the shell sees the input it forwards).
+    #[cfg_attr(
+        target_os = "linux",
+        expect(
+            dead_code,
+            reason = "WKWebView hears its own input; WPE's is forwarded"
+        )
+    )]
+    Used,
 }
 
 /// What a page opens with.
 #[derive(Clone)]
 #[cfg_attr(
     not(target_os = "linux"),
-    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+    expect(
+        dead_code,
+        reason = "WPE renders at the box's size; a WKWebView takes its container's"
+    )
 )]
 pub(crate) struct PageSpec {
     /// The player's address (the SDK's `ProviderPlayer::address`).
@@ -206,6 +243,10 @@ pub(crate) trait PageHost {
     fn focus(&self, id: PageId, focused: bool);
     /// Mutes or unmutes page `id`.
     fn mute(&self, id: PageId, muted: bool);
+    /// Page `id` is in the viewer, or back in its row: the wheel over it is the page's only in
+    /// the viewer. WPE hears the wheel the shell forwards (`player_viewer_wheel`); a
+    /// `WKWebView` hears `AppKit`'s own and passes it on while in a row.
+    fn in_viewer(&self, id: PageId, in_viewer: bool);
     /// Closes page `id`.
     fn close(&self, id: PageId);
     /// Reports whether `site` has data stored ([`WebEvent::SiteData`]).
@@ -217,29 +258,33 @@ pub(crate) trait PageHost {
 /// The WebView thread and the pages on it.
 #[cfg_attr(
     all(test, not(target_os = "linux")),
-    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+    expect(dead_code, reason = "unit tests use a recorder, not WebKit")
 )]
 pub(crate) struct WebViews {
     #[cfg(target_os = "linux")]
     thread: runtime::Thread,
+    /// macOS: the pages, when WebKit could start (on the main thread).
+    #[cfg(target_os = "macos")]
+    pages: Option<webkit::Pages>,
 }
 
 #[cfg_attr(
-    not(target_os = "linux"),
+    not(any(target_os = "linux", target_os = "macos")),
     expect(
         clippy::needless_pass_by_value,
         clippy::unused_self,
-        reason = "WPE only, until the macOS WebKit adapter (D12)"
+        reason = "no WebView on this platform yet"
     )
 )]
 #[cfg_attr(
     all(test, not(target_os = "linux")),
-    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+    expect(dead_code, reason = "unit tests use a recorder, not WebKit")
 )]
 impl WebViews {
     /// Starts the WebView thread: it opens WPE WebKit and its display on the GPU at
     /// `render_node` (the one Rune draws on, R-013), keeping sites' data under `root`, then
-    /// reports [`WebEvent::Ready`] or [`WebEvent::Unavailable`] to `events`.
+    /// reports [`WebEvent::Ready`] or [`WebEvent::Unavailable`] to `events`. On macOS WebKit
+    /// runs on the calling (main) thread and reports at once.
     pub(crate) fn start(root: PathBuf, render_node: Option<String>, events: Events) -> WebViews {
         Self::with_storage_target(root, render_node, events, site_storage::TARGET_BYTES)
     }
@@ -256,7 +301,23 @@ impl WebViews {
                 thread: runtime::Thread::start(root, render_node, events, target_bytes),
             }
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
+        {
+            // No GPU to pick, and WebKit sizes its own caches.
+            let _ = (render_node, target_bytes);
+            let report = Arc::clone(&events);
+            match webkit::Pages::start(root, events) {
+                Ok(pages) => {
+                    report(WebEvent::Ready);
+                    WebViews { pages: Some(pages) }
+                }
+                Err(reason) => {
+                    report(WebEvent::Unavailable(reason));
+                    WebViews { pages: None }
+                }
+            }
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
             let _ = (root, render_node, target_bytes);
             events(WebEvent::Unavailable(
@@ -266,66 +327,110 @@ impl WebViews {
         }
     }
 
+    #[cfg(target_os = "linux")]
     fn call(&self, id: PageId, call: PageCall) {
-        #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.call(id, call));
-        #[cfg(not(target_os = "linux"))]
-        let _ = (id, call);
+    }
+
+    /// macOS: the pages, when WebKit started.
+    #[cfg(target_os = "macos")]
+    fn pages(&self) -> Option<&webkit::Pages> {
+        self.pages.as_ref()
     }
 }
 
+// On macOS Rune sizes the page's view with its box, AppKit gives it the pointer and keys, and
+// Rune moves the keyboard into it: resize, input and focus have nothing to do there.
 impl PageHost for WebViews {
     fn open(&self, id: PageId, spec: PageSpec) {
         #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.open(id, spec));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
+        if let Some(pages) = self.pages() {
+            pages.open(id, &spec);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let _ = (id, spec);
     }
 
     fn resize(&self, id: PageId, size_pt: [f32; 2], scale: f32) {
+        #[cfg(target_os = "linux")]
         self.call(id, PageCall::Resize { size_pt, scale });
+        #[cfg(not(target_os = "linux"))]
+        let _ = (id, size_pt, scale);
     }
 
     fn input(&self, id: PageId, input: PageInput) {
+        #[cfg(target_os = "linux")]
         self.call(id, PageCall::Input(input));
+        #[cfg(not(target_os = "linux"))]
+        let _ = (id, input);
     }
 
     fn focus(&self, id: PageId, focused: bool) {
+        #[cfg(target_os = "linux")]
         self.call(id, PageCall::Focus(focused));
+        #[cfg(not(target_os = "linux"))]
+        let _ = (id, focused);
     }
 
     fn mute(&self, id: PageId, muted: bool) {
+        #[cfg(target_os = "linux")]
         self.call(id, PageCall::Mute(muted));
+        #[cfg(target_os = "macos")]
+        if let Some(pages) = self.pages() {
+            pages.mute(id, muted);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        let _ = (id, muted);
+    }
+
+    fn in_viewer(&self, id: PageId, in_viewer: bool) {
+        #[cfg(target_os = "macos")]
+        if let Some(pages) = self.pages() {
+            pages.in_viewer(id, in_viewer);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (id, in_viewer);
     }
 
     fn close(&self, id: PageId) {
         #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.close(id));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
+        if let Some(pages) = self.pages() {
+            pages.close(id);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let _ = id;
     }
 
     fn report_site(&self, site: String) {
         #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.report_site(&site));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
+        if let Some(pages) = self.pages() {
+            pages.report_site(&site);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let _ = site;
     }
 
     fn clear_site(&self, site: String) {
         #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.clear_site(&site));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
+        if let Some(pages) = self.pages() {
+            pages.clear_site(&site);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let _ = site;
     }
 }
 
-/// A change to an open page.
+/// A change to an open page (WPE).
 #[derive(Clone, Copy, Debug)]
-#[cfg_attr(
-    not(target_os = "linux"),
-    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
-)]
+#[cfg(target_os = "linux")]
 enum PageCall {
     Resize { size_pt: [f32; 2], scale: f32 },
     Input(PageInput),

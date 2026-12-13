@@ -221,7 +221,7 @@ impl Shell {
 
     /// The person used player `key`: it goes last in line for release, and a quieted one
     /// sounds again, quieting other media.
-    fn player_used(&mut self, key: PlayerKey) {
+    pub(super) fn player_used(&mut self, key: PlayerKey) {
         let change = self.players.store.unquiet(key);
         if change.quiet_others {
             self.quiet_other_media();

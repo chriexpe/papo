@@ -58,6 +58,10 @@ impl PageHost for Recorder {
     fn mute(&self, id: Page, muted: bool) {
         record(format!("mute {id} {muted}"));
     }
+
+    fn in_viewer(&self, id: Page, in_viewer: bool) {
+        record(format!("viewer {id} {in_viewer}"));
+    }
     fn close(&self, id: Page) {
         record(format!("close {id}"));
     }
@@ -285,9 +289,23 @@ fn o_opens_the_viewer_with_the_same_page_and_escape_gives_it_back() {
         .iter()
         .filter(|call| call.starts_with("resize"))
         .count();
+    assert!(
+        calls().iter().any(|call| call == "viewer 1 true"),
+        "the page knows the viewer has it: {:?}",
+        calls()
+    );
     press(&mut rt, Key::Escape);
     settle(&mut rt);
     assert_eq!(rt.state.players.store.viewer(), None);
+    let seen = calls();
+    let entered = seen.iter().position(|call| call == "viewer 1 true");
+    let left = seen.iter().rposition(|call| call == "viewer 1 false");
+    assert!(
+        entered
+            .zip(left)
+            .is_some_and(|(entered, left)| entered < left),
+        "the page knows the viewer gave it back: {seen:?}"
+    );
     assert_eq!(opened().len(), 1, "the same page, never loaded again");
     assert!(
         calls()

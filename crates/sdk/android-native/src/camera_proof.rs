@@ -1,5 +1,7 @@
 //! Opt-in Android instrumentation input for the call camera: runs `papocamerasrc` (the real
-//! Camera2 host, the real source) into an `appsink` for a while and reports what came through.
+//! Camera2 host, the real source) through the elements papo-call's capture puts after a camera
+//! (`camera_capture.rs`: a queue, conversion, scaling, rate) into an `appsink` for a while, and
+//! reports what came through.
 //! Linked only into the proof APK's image; no call, SDK or engine is involved, so what it shows
 //! is the source itself: it opens, delivers upright frames at the size it declared, and lets the
 //! device go when closed.
@@ -40,8 +42,21 @@ fn capture(front: bool, run: Duration) -> [jint; 4] {
         .max_buffers(2)
         .drop(true)
         .build();
+    let capture = ["queue", "videoconvert", "videoscale", "videorate"]
+        .into_iter()
+        .map(|name| gst::ElementFactory::make(name).build())
+        .collect::<Result<Vec<_>, _>>();
+    let Ok(capture) = capture else {
+        return [NOT_RUN, 0, 0, 0];
+    };
+    let chain: Vec<&gst::Element> = std::iter::once(&source)
+        .chain(capture.iter())
+        .chain(std::iter::once(sink.upcast_ref()))
+        .collect();
     let pipeline = gst::Pipeline::new();
-    if pipeline.add_many([&source, sink.upcast_ref()]).is_err() || source.link(&sink).is_err() {
+    if pipeline.add_many(chain.iter().copied()).is_err()
+        || gst::Element::link_many(chain.iter().copied()).is_err()
+    {
         return [NOT_RUN, 0, 0, 0];
     }
     if pipeline.set_state(gst::State::Playing).is_err() {

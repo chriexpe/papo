@@ -22,6 +22,8 @@ const PLUGINS: &[&str] = &[
     "srtp",
     "vpx",
     "videoconvertscale",
+    // papo-call's camera capture paces frames with `videorate`.
+    "videorate",
     "typefindfunctions",
     "ogg",
     "opensles",

@@ -10,19 +10,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -81,27 +90,72 @@ internal fun SettingsPage(
                 preview()
             }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                Modifier.fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = look.spaceLg)
-                    .padding(bottom = look.spaceXl),
-                // Groups apart enough that two without a label still read as two blocks.
-                verticalArrangement = Arrangement.spacedBy(look.spaceMd),
-            ) {
-                content(if (preview != null) previewBottom else null)
-            }
+            SettingsColumn { content(if (preview != null) previewBottom else null) }
             // Without a preview the sheet draws its own scrim over the whole window.
             if (preview != null) SheetScrim(sheetOpen)
         }
     }
 }
 
-/** The page's header pill: ←, the name left-aligned, and the scope at the end. */
+/**
+ * A page's body that scrolls under its header: row groups apart enough that two without a label
+ * still read as two blocks, clear of the keyboard and the navigation bar.
+ */
 @Composable
-private fun SettingsPageHeader(title: String, scope: String?, onBack: () -> Unit) {
+internal fun SettingsColumn(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val look = PapoTheme.look
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .navigationBarsPadding()
+            .padding(horizontal = look.spaceLg)
+            .padding(bottom = look.spaceXl),
+        verticalArrangement = Arrangement.spacedBy(look.spaceMd),
+        content = content,
+    )
+}
+
+/** [SettingsColumn] for a long list (people, the audit log), laid out lazily. */
+@Composable
+internal fun SettingsLazyColumn(
+    modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
+    content: LazyListScope.() -> Unit,
+) {
+    val look = PapoTheme.look
+    LazyColumn(
+        modifier.fillMaxSize().imePadding(),
+        state = state,
+        contentPadding =
+            PaddingValues(
+                start = look.spaceLg,
+                end = look.spaceLg,
+                bottom =
+                    look.spaceXl +
+                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            ),
+        verticalArrangement = Arrangement.spacedBy(look.spaceXs),
+        content = content,
+    )
+}
+
+/**
+ * A page's header pill: ← (✕ when [close], for a panel's first page), the name left-aligned, the
+ * scope at the end, and [trailing] (a call's progress) after it.
+ */
+@Composable
+internal fun SettingsPageHeader(
+    title: String,
+    scope: String?,
+    onBack: () -> Unit,
+    close: Boolean = false,
+    trailing: @Composable () -> Unit = {},
+) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     GlassPill(
@@ -117,8 +171,9 @@ private fun SettingsPageHeader(title: String, scope: String?, onBack: () -> Unit
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    ui(R.string.back_from_1_s, title),
+                    if (close) Icons.Outlined.Close else Icons.AutoMirrored.Outlined.ArrowBack,
+                    if (close) ui(R.string.close_server_settings)
+                    else ui(R.string.back_from_1_s, title),
                     tint = colors.textPrimary,
                 )
             }
@@ -141,6 +196,7 @@ private fun SettingsPageHeader(title: String, scope: String?, onBack: () -> Unit
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End,
             )
+            trailing()
         }
     }
 }

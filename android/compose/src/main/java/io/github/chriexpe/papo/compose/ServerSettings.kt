@@ -86,10 +86,12 @@ internal class AdminCalls(
 }
 
 /**
- * Server settings, in the established full-screen layout: an overview with the pages the account
- * may use (desktop's capability rules), and a page stack with Back. A page's facts come from the
- * account's SDK observations; its changes go through the SDK's operations. While capabilities are
- * unknown (a reconnect) the last known ones hold; a page the account may no longer use closes.
+ * Server settings (papo-compose-design §8.1): a full screen on the settings panel's surface, an
+ * overview with the pages the account may use (desktop's capability rules), and a page stack with
+ * Back, each page under the header pill with the server's name as its scope. A page's facts come
+ * from the account's SDK observations; its changes go through the SDK's operations. While
+ * capabilities are unknown (a reconnect) the last known ones hold; a page the account may no longer
+ * use closes.
  */
 @Composable
 internal fun ServerSettings(
@@ -150,7 +152,7 @@ internal fun ServerSettings(
             LocalAccountScope provides scope,
             LocalSettingTarget provides target,
         ) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Surface(Modifier.fillMaxSize(), color = PapoTheme.colors.surfacePanel) {
                 Box(
                     Modifier.fillMaxSize()
                         .navigationBarsPadding()
@@ -158,7 +160,7 @@ internal fun ServerSettings(
                         .testTag("server-settings")
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        SettingsHeader(
+                        SettingsPageHeader(
                             when (page) {
                                 ServerPage.Overview -> ui(R.string.server_settings)
                                 ServerPage.Channel ->
@@ -176,13 +178,14 @@ internal fun ServerSettings(
                                     else ui(R.string.webhook_edit_identity)
                                 else -> uiLabel(page.name)
                             },
-                            ::back,
+                            scope = identity.name,
+                            onBack = ::back,
                             close = page == ServerPage.Overview,
-                            enabled = !calls.busy,
                         ) {
                             if (calls.busy)
                                 CircularProgressIndicator(
-                                    Modifier.padding(12.dp).size(24.dp),
+                                    Modifier.padding(horizontal = 12.dp).size(20.dp),
+                                    color = PapoTheme.colors.textSecondary,
                                     strokeWidth = 2.dp,
                                 )
                         }
@@ -200,8 +203,7 @@ internal fun ServerSettings(
                                     ) {
                                         open(it)
                                     }
-                                ServerPage.General ->
-                                    GeneralServerSettings(scope, identity, calls, dirty, ::pop)
+                                ServerPage.General -> GeneralServerSettings(scope, identity, calls)
                                 ServerPage.Channels ->
                                     ServerChannelList(scope, calls) { open(ServerPage.Channel, it) }
                                 ServerPage.Channel ->

@@ -94,7 +94,7 @@ internal fun YouSheet(
         ) {
             YouCard(scope, shown) { onPage(SettingsPages.PROFILE, "") }
             PresenceChoice(scope)
-            SettingsSearchField(query) { query = it }
+            SettingsSearchField(query, { query = it })
             if (query.isBlank()) SettingsGroups(serverName, onPage)
             else
                 SettingsHits(
@@ -212,13 +212,20 @@ private val FfiPresenceMark.labelId: Int
             else -> R.string.presence_available
         }
 
-/** The settings search: a 48 field on the well. */
+/** A settings search: a 48 field on the well, saying [placeholder] while empty. */
 @Composable
-private fun SettingsSearchField(query: String, onChange: (String) -> Unit) {
+internal fun SettingsSearchField(
+    query: String,
+    onChange: (String) -> Unit,
+    placeholder: String = ui(R.string.you_search),
+    clearLabel: String = ui(R.string.clear_settings_search),
+    modifier: Modifier = Modifier,
+) {
     val look = PapoTheme.look
     val colors = PapoTheme.colors
     Row(
-        Modifier.fillMaxWidth()
+        modifier
+            .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(look.pillShape)
             .background(colors.well)
@@ -228,8 +235,7 @@ private fun SettingsSearchField(query: String, onChange: (String) -> Unit) {
     ) {
         Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = colors.textMuted)
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty())
-                Text(ui(R.string.you_search), style = look.type.body, color = colors.textMuted)
+            if (query.isEmpty()) Text(placeholder, style = look.type.body, color = colors.textMuted)
             BasicTextField(
                 query,
                 onChange,
@@ -243,7 +249,7 @@ private fun SettingsSearchField(query: String, onChange: (String) -> Unit) {
             IconButton(onClick = { onChange("") }) {
                 Icon(
                     Icons.Outlined.Close,
-                    ui(R.string.clear_settings_search),
+                    clearLabel,
                     tint = colors.textMuted,
                 )
             }

@@ -43,6 +43,7 @@ internal fun TextSettingSheet(
     modifier: Modifier = Modifier,
     note: String? = null,
     multiline: Boolean = false,
+    secret: Boolean = false,
     stopAt: Dp? = null,
     onDraft: (String) -> Unit = {},
     validate: (String) -> String? = { null },
@@ -82,6 +83,7 @@ internal fun TextSettingSheet(
                 placeholder,
                 Modifier.focusRequester(focus).testTag("text-setting-field"),
                 enabled = !busy,
+                password = secret,
                 singleLine = !multiline,
                 minLines = if (multiline) 3 else 1,
             )

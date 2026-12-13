@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -104,6 +106,44 @@ internal fun RowGroup(
  * instead of squeezing the title.
  */
 private val VALUE_WIDTH = 168.dp
+
+/**
+ * A [RowGroup] laid out lazily, for a long list: [label] over [items], each drawn by [row] with its
+ * position's corners.
+ */
+internal fun <T> LazyListScope.rowGroupItems(
+    items: List<T>,
+    key: (T) -> Any,
+    label: String? = null,
+    row: @Composable (T) -> Unit,
+) {
+    if (label != null)
+        item(key = "label/$label") {
+            Text(
+                label,
+                Modifier.padding(
+                    start = PapoTheme.look.spaceMd,
+                    top = PapoTheme.look.spaceMd,
+                    bottom = PapoTheme.look.spaceXs,
+                ),
+                style = PapoTheme.look.type.captionMedium,
+                color = PapoTheme.colors.textMuted,
+            )
+        }
+    itemsIndexed(items, key = { _, it -> key(it) }) { index, entry ->
+        val look = PapoTheme.look
+        val outer = look.blockOuter
+        val inner = look.blockInner
+        val shape =
+            RoundedCornerShape(
+                topStart = if (index == 0) outer else inner,
+                topEnd = if (index == 0) outer else inner,
+                bottomStart = if (index == items.lastIndex) outer else inner,
+                bottomEnd = if (index == items.lastIndex) outer else inner,
+            )
+        CompositionLocalProvider(LocalRowShape provides shape) { row(entry) }
+    }
+}
 
 /** Android's text scale from which a row's value moves under its title. */
 private const val LARGE_TEXT_SCALE = 1.5f

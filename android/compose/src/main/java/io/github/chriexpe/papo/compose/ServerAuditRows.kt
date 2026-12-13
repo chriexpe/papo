@@ -1,17 +1,22 @@
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
-)
+// The audit log's pieces (`docs/design.md` §8, Audit log): an entry's time and day, the deleted
+// text a server kept, an entry as a row of its day's block, and a filter's choices in a sheet.
 
 package io.github.chriexpe.papo.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -45,9 +50,15 @@ internal fun deletedText(entry: FfiAuditEntry): String {
     return (value as? FfiAuditValueView.Text)?.value.orEmpty()
 }
 
+/**
+ * One audit event as a row of its day's block: the family's line icon in a circle (danger for what
+ * removes something), the sentence in the desktop's words, the deleted text the server kept, and
+ * the time.
+ */
 @Composable
 internal fun AuditEntryRow(entry: FfiAuditEntry, sentence: List<AuditPiece>) {
-    val primary = MaterialTheme.colorScheme.primary
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     val deed = entry.event.deed
     val icon =
         when (entry.event.family) {
@@ -64,23 +75,25 @@ internal fun AuditEntryRow(entry: FfiAuditEntry, sentence: List<AuditPiece>) {
         }
     val danger = entry.event.removes
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("audit-entry-${entry.id}"),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth()
+            .clip(rowShape())
+            .background(colors.surfaceTile)
+            .padding(horizontal = look.spaceLg, vertical = look.spaceMd)
+            .testTag("audit-entry-${entry.id}"),
+        horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(colors.well),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 icon,
                 null,
-                Modifier.padding(10.dp).size(20.dp),
-                tint =
-                    if (danger) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.size(20.dp),
+                tint = if (danger) colors.danger else colors.textSecondary,
             )
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(look.spaceXs)) {
             val text = buildAnnotatedString {
                 sentence.forEach { piece ->
                     when (piece) {
@@ -90,7 +103,9 @@ internal fun AuditEntryRow(entry: FfiAuditEntry, sentence: List<AuditPiece>) {
                                 append(piece.name)
                             }
                         is AuditPiece.Channel ->
-                            withStyle(SpanStyle(color = primary, fontWeight = FontWeight.Medium)) {
+                            withStyle(
+                                SpanStyle(color = colors.link, fontWeight = FontWeight.Medium)
+                            ) {
                                 append(piece.name)
                             }
                         is AuditPiece.Name ->
@@ -100,20 +115,17 @@ internal fun AuditEntryRow(entry: FfiAuditEntry, sentence: List<AuditPiece>) {
                     }
                 }
             }
-            SelectionContainer { Text(text, style = MaterialTheme.typography.bodyMedium) }
+            SelectionContainer {
+                Text(text, style = look.type.body, color = colors.textPrimary)
+            }
             val kept = deletedText(entry)
             if (kept.isNotBlank())
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    SelectionContainer {
-                        Text(
-                            kept,
-                            Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                SelectionContainer {
+                    Text(
+                        "“$kept”",
+                        style = look.type.small,
+                        color = colors.textSecondary,
+                    )
                 }
         }
         Text(
@@ -124,45 +136,48 @@ internal fun AuditEntryRow(entry: FfiAuditEntry, sentence: List<AuditPiece>) {
                         .withLocale(AppLanguage.locale)
                 )
                 .orEmpty(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = look.type.small,
+            color = colors.textMuted,
         )
     }
 }
 
+/**
+ * A filter's choices in a sheet (Christian, 2026-12-12: chip choices open a sheet): a checked list;
+ * a choice applies and closes the sheet.
+ */
 @Composable
-internal fun AuditChoiceChip(
+internal fun AuditChoiceSheet(
+    title: String,
     value: String,
-    label: String,
     choices: List<Pair<String, String>>,
     onChange: (String) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        AssistChip(
-            onClick = { expanded = true },
-            label = {
-                Text(
-                    ui(
-                        R.string.filter_label_value,
-                        label,
-                        choices.find { it.first == value }?.second ?: ui(R.string.unknown),
-                    ),
-                    maxLines = 1,
-                )
-            },
-            trailingIcon = { Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp)) },
-        )
-        DropdownMenu(expanded, { expanded = false }) {
-            choices.forEach { (id, text) ->
-                DropdownMenuItem(
-                    text = { Text(text) },
-                    leadingIcon = { if (value == id) Icon(Icons.Outlined.Check, null) },
-                    onClick = {
-                        expanded = false
-                        onChange(id)
-                    },
-                )
+    val colors = PapoTheme.colors
+    PapoSheet(onDismiss = onDismiss, title = title, rows = true) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            RowGroup {
+                choices.forEach { (id, text) ->
+                    row {
+                        SettingRow(
+                            text,
+                            selected = id == value,
+                            onClick = {
+                                onChange(id)
+                                onDismiss()
+                            },
+                        ) {
+                            if (id == value)
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    null,
+                                    Modifier.size(20.dp),
+                                    tint = colors.link,
+                                )
+                        }
+                    }
+                }
             }
         }
     }

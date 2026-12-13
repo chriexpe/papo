@@ -1117,4 +1117,5 @@
     <string name="server_name_rule">"A name, up to %1$d characters"</string>
     <string name="custom_colour">"Custom colour"</string>
     <string name="members">"Members"</string>
+    <string name="clear_filters">"Clear filters"</string>
 </resources>

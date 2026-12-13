@@ -4,6 +4,8 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
+use rune::NativeSurface;
+
 use super::*;
 
 /// WPE binds process-global state to its first UI thread. Production keeps that owner for
@@ -67,7 +69,7 @@ fn a_page_draws_its_first_frame_into_its_surface_at_the_boxs_pixels() {
             site: "test".into(),
             size_pt: [320.0, 180.0],
             scale: 2.0,
-            surface: surface.clone(),
+            target: surface.clone(),
             muted: true,
         },
     );
@@ -142,7 +144,7 @@ fn a_clicked_main_document_opens_in_the_browser_while_the_player_keeps_its_frame
             site: "fixture".into(),
             size_pt: [320.0, 180.0],
             scale: 1.0,
-            surface: NativeSurface::new(),
+            target: NativeSurface::new(),
             muted: true,
         },
     );

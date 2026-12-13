@@ -556,3 +556,39 @@ fn retry_after_the_source_disappeared_never_dispatches_an_unowned_native_close()
 }
 
 mod source_lifetime;
+
+/// On macOS a live page is a native view hosted under Rune's canvas (`El::native_view_under`),
+/// in the viewer and back in its row: Rune draws it there, placed under, and no isolated layer
+/// around the viewer or the row hides it.
+#[cfg(target_os = "macos")]
+#[test]
+fn on_macos_a_live_page_is_hosted_under_the_canvas_in_the_viewer_and_its_row() {
+    use rune::NativeViewPlacement;
+    let under = |rt: &Runtime<Shell>| {
+        rt.native_views()
+            .iter()
+            .filter(|draw| draw.placement == NativeViewPlacement::Under)
+            .count()
+    };
+    let mut rt = with_youtube();
+    let key = player_key(&rt);
+    rt.update(|shell, _tx| {
+        if let Some(settings) = shell.players.settings.allow(PlayerProvider::YouTube) {
+            shell.players.settings.written(settings, true);
+        }
+    });
+    focus_message(&mut rt);
+    press(&mut rt, Key::Text("o".to_owned()));
+    settle(&mut rt);
+    rt.update(|shell, tx| {
+        shell.web_event(WebEvent::Page(1, PageEvent::Painted), tx);
+    });
+    settle(&mut rt);
+    assert_eq!(rt.state.players.store.viewer(), Some(key));
+    assert_eq!(rt.state.players.store.phase(key), Some(Phase::Playing));
+    assert_eq!(under(&rt), 1, "in the viewer: {:?}", rt.native_views());
+    press(&mut rt, Key::Escape);
+    settle(&mut rt);
+    assert_eq!(rt.state.players.store.viewer(), None);
+    assert_eq!(under(&rt), 1, "back in its row: {:?}", rt.native_views());
+}

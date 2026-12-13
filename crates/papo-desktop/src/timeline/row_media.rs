@@ -254,7 +254,7 @@ pub(crate) fn received_signature(
                         shown.chrome,
                         std::mem::discriminant(&shown.cursor),
                         shown.in_viewer,
-                        shown.surface.is_some(),
+                        shown.target.is_some(),
                     )
                 }),
             });

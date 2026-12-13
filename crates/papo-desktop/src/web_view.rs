@@ -15,7 +15,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use rune::NativeSurface;
+use rune::El;
 
 #[cfg(target_os = "linux")]
 mod classes;
@@ -48,6 +48,46 @@ use keys::KeyPress;
 #[cfg(target_os = "linux")]
 pub(crate) fn name_program(app_id: &str) {
     glib::set_program_name(app_id);
+}
+
+/// Where a page's pixels go. On Linux, the frames WPE renders, drawn in the page's box as a
+/// `NativeSurface`: Rune draws them, so they scroll, clip and sit under the glass like any
+/// picture. On macOS, the container of the page's own `WKWebView`, hosted beneath Rune's canvas
+/// (`El::native_view_under`): Rune leaves the page's box transparent and draws everything that
+/// is above it over the view.
+#[cfg(not(target_os = "macos"))]
+pub(crate) type PageTarget = rune::NativeSurface;
+#[cfg(target_os = "macos")]
+pub(crate) type PageTarget = rune::NativeView;
+
+/// A target for a page opened now; on Linux, frames landing on it wake the window with `waker`.
+pub(crate) fn new_target(waker: Option<&rune::Waker>) -> PageTarget {
+    #[cfg(not(target_os = "macos"))]
+    {
+        let target = rune::NativeSurface::new();
+        if let Some(waker) = waker {
+            target.set_waker(Arc::clone(waker));
+        }
+        target
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // The view draws itself; nothing has to wake the window.
+        let _ = waker;
+        rune::NativeView::new()
+    }
+}
+
+/// `page` showing `target` across its box (its row's or the viewer's).
+pub(crate) fn show(page: El, target: &PageTarget) -> El {
+    #[cfg(not(target_os = "macos"))]
+    {
+        page.native_surface(target, rune::SurfaceFit::Fill)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        page.native_view_under(target)
+    }
 }
 
 /// A page, numbered by its opener.
@@ -113,8 +153,8 @@ pub(crate) struct PageSpec {
     pub(crate) size_pt: [f32; 2],
     /// Pixels a point.
     pub(crate) scale: f32,
-    /// Where its frames go.
-    pub(crate) surface: NativeSurface,
+    /// Where its pixels go.
+    pub(crate) target: PageTarget,
     /// Whether it starts without sound.
     pub(crate) muted: bool,
 }

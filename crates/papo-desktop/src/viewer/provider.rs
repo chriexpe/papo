@@ -6,7 +6,7 @@
 //! them. Esc closes; while the player has focus its own keys work. Spoken as a dialog named for
 //! the player. Pure: the state is the shell's.
 
-use rune::{Color, Cursor, El, NativeSurface, Transition, col, el, row, text};
+use rune::{Color, Cursor, El, Transition, col, el, row, text};
 
 use super::view::button;
 use super::{CLEAR_SIDE_PT, CLEAR_TOP_PT};
@@ -28,7 +28,7 @@ pub(crate) const PROVIDER_VIEWER_KEY: &str = "provider-viewer";
 pub(crate) struct ProviderShown<'a> {
     pub(crate) at: MediaAt,
     pub(crate) key: PlayerKey,
-    pub(crate) surface: &'a NativeSurface,
+    pub(crate) target: &'a crate::web_view::PageTarget,
     pub(crate) cursor: Cursor,
     /// The player's box, in points.
     pub(crate) size: [f32; 2],
@@ -47,7 +47,7 @@ pub(crate) fn view(shown: &ProviderShown<'_>, look: &Look) -> El {
     let player = page::<Shell>(
         shown.at,
         shown.key,
-        shown.surface,
+        shown.target,
         shown.cursor,
         strings::embed_player_label(shown.provider, shown.title),
         look,

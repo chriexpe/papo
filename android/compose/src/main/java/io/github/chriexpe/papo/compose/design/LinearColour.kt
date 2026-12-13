@@ -112,15 +112,6 @@ internal fun mixOklab(base: LinearColour, tint: LinearColour, share: Float): Lin
     )
 }
 
-/** [share] of the way from [base] to [tint] in linear light. */
-internal fun mixLinear(base: LinearColour, tint: LinearColour, share: Float) =
-    LinearColour(
-        base.r + (tint.r - base.r) * share,
-        base.g + (tint.g - base.g) * share,
-        base.b + (tint.b - base.b) * share,
-        base.a,
-    )
-
 /** Black or white, whichever contrasts more with [background]. */
 internal fun textOn(background: LinearColour): LinearColour =
     if (contrast(LinearColour.BLACK, background) >= contrast(LinearColour.WHITE, background))

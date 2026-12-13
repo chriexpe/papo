@@ -173,6 +173,8 @@ fn allocation_includes_database_wal_shm_and_counts_shared_bytes_once() {
             bytes: expected,
             ..DiskBudget::default()
         },
+        &std::collections::HashSet::new(),
+        0,
     )
     .unwrap();
     assert_eq!(report.allocated_bytes, expected);
@@ -183,10 +185,44 @@ fn allocation_includes_database_wal_shm_and_counts_shared_bytes_once() {
             DiskBudget {
                 bytes: expected - 1,
                 ..DiskBudget::default()
-            }
+            },
+            &std::collections::HashSet::new(),
+            0,
         )
         .unwrap()
         .pressure
+    );
+}
+
+#[test]
+fn kept_videos_and_partial_files_count_in_the_video_space_not_the_ordinary_budget() {
+    use std::io::Write;
+    let directory = tempfile::tempdir().unwrap();
+    let root = crate::DataRoot::new(directory.path());
+    let kept = root.media_content(&[0x11; 32]);
+    let picture = root.media_content(&[0x22; 32]);
+    let partial = root.media_content(&[0x33; 32]).with_extension("partial");
+    let mut sizes = Vec::new();
+    for path in [&kept, &picture, &partial] {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut file = std::fs::File::create(path).unwrap();
+        file.write_all(&[7; 8193]).unwrap();
+        file.sync_all().unwrap();
+        sizes.push(fs2::FileExt::allocated_size(&file).unwrap());
+    }
+    let report = measurement::measure(
+        &root,
+        DiskBudget::default(),
+        &std::collections::HashSet::from([[0x11; 32]]),
+        4096,
+    )
+    .unwrap();
+    assert_eq!(report.video_bytes, sizes[0] + sizes[2]);
+    assert_eq!(report.media_bytes, sizes[1]);
+    assert_eq!(report.video_budget_bytes, 4096);
+    assert_eq!(
+        report.ordinary_bytes,
+        report.allocated_bytes - report.video_bytes - report.outgoing_bytes
     );
 }
 

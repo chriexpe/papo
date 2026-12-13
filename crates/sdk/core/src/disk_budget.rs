@@ -9,6 +9,9 @@ mod victims;
 use crate::{ClientError, ClientHandle, MediaError};
 use std::{sync::Arc, time::Duration};
 
+/// The video space a client starts with (Christian, 2026-12-13: 512 MB by default).
+pub const DEFAULT_VIDEO_BYTES: u64 = 512 * 1024 * 1024;
+
 /// Profile-wide physical disk allocation ceiling, never multiplied by account count.
 #[derive(Clone, Copy, Debug)]
 pub struct DiskBudget {
@@ -16,6 +19,9 @@ pub struct DiskBudget {
     pub bytes: u64,
     /// Independent profile allowance for all outgoing blobs, transient copies and export scratch.
     pub staging_bytes: u64,
+    /// The video space at start: finished streams up to this size are kept, apart from the
+    /// ordinary allocation; zero keeps none. [`ClientHandle::set_video_space`] changes it.
+    pub video_bytes: u64,
     /// Minimum interval between automatic pressure checks; explicit trim calls are immediate.
     pub maintenance_interval: Duration,
 }
@@ -28,6 +34,7 @@ impl Default for DiskBudget {
                 1024 * 1024 * 1024
             },
             staging_bytes: 2 * 1024 * 1024 * 1024,
+            video_bytes: DEFAULT_VIDEO_BYTES,
             maintenance_interval: Duration::from_secs(30),
         }
     }
@@ -40,12 +47,17 @@ pub struct DiskReport {
     pub budget_bytes: u64,
     /// Physical allocation for databases, sidecars and encoded files, counted once.
     pub allocated_bytes: u64,
-    /// Physical allocation charged to ordinary media/history pressure. Excludes all outgoing files.
+    /// Physical allocation charged to ordinary media/history pressure. Excludes all outgoing
+    /// files and the video space.
     pub ordinary_bytes: u64,
     /// Database files plus exact WAL/SHM/journal sidecars, including state.sqlite.
     pub database_bytes: u64,
-    /// Shared encoded media files, including staging/orphans.
+    /// Shared encoded media files, including install staging and orphans; excludes the video space.
     pub media_bytes: u64,
+    /// The video space's physical allocation: kept videos and every stream's partial file.
+    pub video_bytes: u64,
+    /// The video space's size when measured; zero when it is off.
+    pub video_budget_bytes: u64,
     /// All physical outgoing allocation, including temporary copies and export scratch.
     pub outgoing_bytes: u64,
     /// Physical bytes of the outgoing bucket used by in-progress copies, oversized originals
@@ -74,12 +86,14 @@ impl DiskReport {
         self.allocated_bytes = self
             .database_bytes
             .checked_add(self.media_bytes)
+            .and_then(|n| n.checked_add(self.video_bytes))
             .and_then(|n| n.checked_add(self.outgoing_bytes))
             .and_then(|n| n.checked_add(self.profile_bytes))
             .ok_or(DiskError::Measurement)?;
         self.ordinary_bytes = self
             .allocated_bytes
             .checked_sub(self.outgoing_bytes)
+            .and_then(|n| n.checked_sub(self.video_bytes))
             .ok_or(DiskError::Measurement)?;
         self.pressure = self.ordinary_bytes > self.budget_bytes;
         Ok(())
@@ -145,6 +159,21 @@ impl ClientHandle {
             .await?
     }
 
+    /// Sets the video space to `bytes` (zero turns it off) and evicts kept videos, least recently
+    /// used first, until they fit. Later finished streams are kept only when they fit it alone.
+    /// # Errors
+    /// Returns revoked client, media index, filesystem or task failures.
+    pub async fn set_video_space(&self, bytes: u64) -> Result<(), DiskError> {
+        let client = self.clone();
+        self.dispatch(async move {
+            client.inner.media.video_space.set(bytes);
+            let _serial = client.inner.disk_serial.lock().await;
+            Ok(client.inner.media.trim_videos().await.map(drop))
+        })
+        .await?
+        .map_err(DiskError::from)
+    }
+
     /// Enforces the global physical ceiling: LRU media first, then oldest history in least recently opened channels.
     /// The report exposes remaining pressure from durable data, held readers or orphan grace; it never deletes intent.
     /// # Errors
@@ -159,13 +188,20 @@ impl ClientHandle {
 async fn measure(client: &ClientHandle) -> Result<DiskReport, DiskError> {
     let root = client.inner.media.root.clone();
     let budget = client.inner.config.disk;
+    let kept_before = client.inner.media.kept_videos().await?;
+    let video_space_bytes = client.inner.media.video_space.bytes();
     let lease = Arc::clone(&client.inner.registry.lease);
-    tokio::task::spawn_blocking(move || {
+    let walk = tokio::task::spawn_blocking(move || {
         let _lease = lease;
-        measurement::measure(&root, budget)
+        // Every media file is listed during the walk and classified after it, so a video
+        // kept meanwhile is classified as kept.
+        measurement::walk_profile(&root, budget, video_space_bytes)
     })
     .await
-    .map_err(|_| DiskError::Measurement)?
+    .map_err(|_| DiskError::Measurement)??;
+    let mut kept = client.inner.media.kept_videos().await?;
+    kept.extend(kept_before);
+    measurement::classify(walk, &kept)
 }
 
 async fn trim(client: &ClientHandle) -> Result<DiskReport, DiskError> {
@@ -177,6 +213,8 @@ async fn trim_at(
     now: std::time::SystemTime,
 ) -> Result<DiskReport, DiskError> {
     let _serial = client.inner.disk_serial.lock().await;
+    // A kept video a reader pinned past the last trim can go now.
+    client.inner.media.trim_videos().await?;
     let initial = measure(client).await?;
     let collection = client
         .inner
@@ -200,7 +238,12 @@ async fn trim_at(
     let mut media_evictions = 0;
     while report.pressure {
         let before_index = media_index_usage(client).await?;
-        let Some(removed_bytes) = client.inner.media.evict_one().await? else {
+        let Some(removed_bytes) = client
+            .inner
+            .media
+            .evict_one(crate::media::Space::Ordinary)
+            .await?
+        else {
             break;
         };
         media_evictions += 1;

@@ -50,7 +50,9 @@ pub use provisioning::{
 mod disk_budget;
 mod generation;
 pub use discovery::{AddedServer, DiscoveryFailure, MAX_ICON_BYTES, ServerDiscovery, ServerIcon};
-pub use disk_budget::{DiskBudget, DiskError, DiskFault, DiskReport, DiskStatus};
+pub use disk_budget::{
+    DEFAULT_VIDEO_BYTES, DiskBudget, DiskError, DiskFault, DiskReport, DiskStatus,
+};
 mod emoji_catalog;
 pub use emoji_catalog::{
     CustomEmoji, EmojiCatalog, EmojiCatalogError, EmojiCatalogService, EmojiCatalogUpdate,

@@ -1,9 +1,12 @@
 //! Rebuildable reference grants and physical-file LRU; network authorization belongs to `MediaService`.
 
 use super::{MediaError, MediaSource, MediaStore};
-use crate::{AccountId, Session, storage_worker::WorkerError};
-use rusqlite::{Connection, OptionalExtension, params};
+use crate::{AccountId, Session};
+use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
+
+mod schema;
+pub(super) use schema::initialize;
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Reference {
@@ -11,43 +14,6 @@ pub(super) struct Reference {
     pub content_type: Option<String>,
     #[serde(default)]
     pub range: Option<super::MediaRange>,
-}
-
-pub(super) fn initialize(connection: &mut Connection) -> Result<(), WorkerError> {
-    let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    if version == 1 {
-        for query in [
-            "SELECT digest,last_used FROM files LIMIT 0",
-            "SELECT account,source,digest,metadata FROM refs LIMIT 0",
-            "SELECT account,channel,opened_order FROM history_access LIMIT 0",
-        ] {
-            connection
-                .prepare(query)
-                .map_err(|_| WorkerError::IntegrityCheckFailed)?;
-        }
-        return Ok(());
-    }
-    if version != 0 {
-        return Err(WorkerError::IntegrityCheckFailed);
-    }
-    let tables: i64 = connection.query_row(
-        "SELECT count(*) FROM sqlite_schema WHERE type='table'",
-        [],
-        |row| row.get(0),
-    )?;
-    if tables != 0 {
-        return Err(WorkerError::IntegrityCheckFailed);
-    }
-    connection.execute_batch(
-        "CREATE TABLE files(digest BLOB PRIMARY KEY CHECK(length(digest)=32),last_used INTEGER NOT NULL);
-         CREATE TABLE refs(account BLOB NOT NULL,source BLOB NOT NULL,digest BLOB NOT NULL REFERENCES files(digest),metadata BLOB NOT NULL,PRIMARY KEY(account,source));
-         CREATE INDEX refs_digest ON refs(digest);
-         CREATE INDEX files_lru ON files(last_used,digest);
-         CREATE TABLE history_access(account BLOB NOT NULL,channel BLOB NOT NULL,opened_order INTEGER NOT NULL,PRIMARY KEY(account,channel));
-         CREATE INDEX history_access_order ON history_access(opened_order);
-         PRAGMA user_version=1;"
-    )?;
-    Ok(())
 }
 
 pub(super) fn account_key(account: AccountId) -> Vec<u8> {
@@ -286,6 +252,33 @@ impl MediaStore {
         source: MediaSource,
         reference: Reference,
     ) -> Result<(), MediaError> {
+        self.grant_in(session, generation, source, reference, None)
+            .await
+    }
+
+    /// Grants `reference` like [`Self::grant`], its file kept in the video space as
+    /// `length_bytes` long. A file already held stays where it is held.
+    pub(super) async fn grant_video(
+        &self,
+        session: Session,
+        generation: crate::Generation,
+        source: MediaSource,
+        reference: Reference,
+        length_bytes: u64,
+    ) -> Result<(), MediaError> {
+        let length_bytes = i64::try_from(length_bytes).map_err(|_| MediaError::TooLarge)?;
+        self.grant_in(session, generation, source, reference, Some(length_bytes))
+            .await
+    }
+
+    async fn grant_in(
+        &self,
+        session: Session,
+        generation: crate::Generation,
+        source: MediaSource,
+        reference: Reference,
+        video_bytes: Option<i64>,
+    ) -> Result<(), MediaError> {
         let account = account_key(session.account());
         let listeners = announcer(&session, &source);
         let source = source_key(&source)?;
@@ -302,11 +295,11 @@ impl MediaStore {
                             |row| row.get(0),
                         )?;
                         tx.execute(
-                            "INSERT INTO files(digest,last_used)
-                     VALUES(?1,?2)
+                            "INSERT INTO files(digest,last_used,video_bytes)
+                     VALUES(?1,?2,?3)
                      ON CONFLICT(digest)
                      DO UPDATE SET last_used=excluded.last_used",
-                            params![reference.digest.as_slice(), order],
+                            params![reference.digest.as_slice(), order, video_bytes],
                         )?;
                         let previous: Option<Vec<u8>> = tx
                             .query_row(
@@ -334,7 +327,7 @@ impl MediaStore {
             .await
     }
 
-    #[cfg(test)]
+    /// Marks `digest`'s file the most recently used, so eviction takes it last.
     pub(super) async fn touch(&self, digest: [u8; 32]) -> Result<(), MediaError> {
         self.writer
             .cache_write(move |tx| {

@@ -154,4 +154,13 @@ impl FfiClient {
     pub async fn trim_disk(&self) -> Result<FfiDiskReport, FfiDiskError> {
         Ok(self.handle.trim_disk().await?.into())
     }
+    /// Sets the space finished videos are kept in to `bytes` (zero keeps none) and evicts kept
+    /// videos, least recently used first, until they fit. A video larger than the space still
+    /// plays; it is just not kept. The client starts at the SDK's default, 512 MiB.
+    ///
+    /// # Errors
+    /// Preserves media and client/session failures.
+    pub async fn set_video_space(&self, bytes: u64) -> Result<(), FfiDiskError> {
+        Ok(self.handle.set_video_space(bytes).await?)
+    }
 }

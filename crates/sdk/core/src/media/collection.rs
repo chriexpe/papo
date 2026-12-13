@@ -244,7 +244,7 @@ impl MediaStore {
     }
 }
 
-fn parse_digest(raw: &str) -> Option<[u8; 32]> {
+pub(crate) fn parse_digest(raw: &str) -> Option<[u8; 32]> {
     if raw.len() != 64 || !raw.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }

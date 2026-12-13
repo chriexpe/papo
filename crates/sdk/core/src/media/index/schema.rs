@@ -1,0 +1,105 @@
+//! The media index's schema: creating it in an empty file and moving an older one forward.
+//! What the tables hold and how they are queried is `index`'s and its callers'.
+
+use crate::storage_worker::WorkerError;
+use rusqlite::Connection;
+
+/// The index's schema version: 2 added `files.video_bytes` (the video space).
+const SCHEMA_VERSION: i64 = 2;
+
+pub(in crate::media) fn initialize(connection: &mut Connection) -> Result<(), WorkerError> {
+    let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    match version {
+        0 => create(connection)?,
+        1 => add_video_bytes(connection)?,
+        SCHEMA_VERSION => {}
+        _ => return Err(WorkerError::IntegrityCheckFailed),
+    }
+    for query in [
+        "SELECT digest,last_used,video_bytes FROM files LIMIT 0",
+        "SELECT account,source,digest,metadata FROM refs LIMIT 0",
+        "SELECT account,channel,opened_order FROM history_access LIMIT 0",
+    ] {
+        connection
+            .prepare(query)
+            .map_err(|_| WorkerError::IntegrityCheckFailed)?;
+    }
+    Ok(())
+}
+
+/// Creates the current schema in an empty index.
+fn create(connection: &mut Connection) -> Result<(), WorkerError> {
+    let tables: i64 = connection.query_row(
+        "SELECT count(*) FROM sqlite_schema WHERE type='table'",
+        [],
+        |row| row.get(0),
+    )?;
+    if tables != 0 {
+        return Err(WorkerError::IntegrityCheckFailed);
+    }
+    connection.execute_batch(
+        "CREATE TABLE files(digest BLOB PRIMARY KEY CHECK(length(digest)=32),last_used INTEGER NOT NULL);
+         CREATE TABLE refs(account BLOB NOT NULL,source BLOB NOT NULL,digest BLOB NOT NULL REFERENCES files(digest),metadata BLOB NOT NULL,PRIMARY KEY(account,source));
+         CREATE INDEX refs_digest ON refs(digest);
+         CREATE INDEX files_lru ON files(last_used,digest);
+         CREATE TABLE history_access(account BLOB NOT NULL,channel BLOB NOT NULL,opened_order INTEGER NOT NULL,PRIMARY KEY(account,channel));
+         CREATE INDEX history_access_order ON history_access(opened_order);
+         PRAGMA user_version=1;"
+    )?;
+    add_video_bytes(connection)
+}
+
+/// Version 1 to 2: a file kept in the video space carries its length; every file already
+/// held stays in the ordinary cache.
+fn add_video_bytes(connection: &mut Connection) -> Result<(), WorkerError> {
+    let transaction = connection.transaction()?;
+    transaction.execute_batch(
+        "ALTER TABLE files ADD COLUMN video_bytes INTEGER CHECK(video_bytes IS NULL OR video_bytes>=0);
+         CREATE INDEX files_video_lru ON files(last_used,digest) WHERE video_bytes IS NOT NULL;",
+    )?;
+    transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    transaction.commit()?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    //! Moving a version 1 index forward, and refusing one from a newer build.
+    use super::*;
+
+    #[test]
+    fn a_version_1_index_gains_the_video_space_and_keeps_its_files_ordinary() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE files(digest BLOB PRIMARY KEY CHECK(length(digest)=32),last_used INTEGER NOT NULL);
+                 CREATE TABLE refs(account BLOB NOT NULL,source BLOB NOT NULL,digest BLOB NOT NULL REFERENCES files(digest),metadata BLOB NOT NULL,PRIMARY KEY(account,source));
+                 CREATE TABLE history_access(account BLOB NOT NULL,channel BLOB NOT NULL,opened_order INTEGER NOT NULL,PRIMARY KEY(account,channel));
+                 INSERT INTO files VALUES(zeroblob(32),7);
+                 PRAGMA user_version=1;",
+            )
+            .unwrap();
+        initialize(&mut connection).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, SCHEMA_VERSION);
+        let video_bytes: Option<i64> = connection
+            .query_row("SELECT video_bytes FROM files", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(video_bytes, None);
+        initialize(&mut connection).unwrap();
+    }
+
+    #[test]
+    fn an_index_from_a_newer_build_is_refused() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+            .unwrap();
+        assert!(matches!(
+            initialize(&mut connection),
+            Err(WorkerError::IntegrityCheckFailed)
+        ));
+    }
+}

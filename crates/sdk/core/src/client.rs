@@ -169,6 +169,7 @@ impl Client {
         let caches = storage.account_caches();
         pool.set_caches(caches.clone());
         let media = crate::media::MediaStore::new(&storage)?;
+        media.video_space.set(config.disk.video_bytes);
         pool.set_media(media.clone());
         let (tx, rx) = watch::channel(Arc::new(RegistrySnapshot::default()));
         let handle = ClientHandle {

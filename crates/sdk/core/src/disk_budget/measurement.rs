@@ -2,12 +2,60 @@
 
 use super::{DiskBudget, DiskError, DiskReport};
 use crate::DataRoot;
-use std::{fs, path::Path};
+use std::{collections::HashSet, fs, path::Path};
 
-pub(super) fn measure(root: &DataRoot, budget: DiskBudget) -> Result<DiskReport, DiskError> {
+/// Measures `root`'s allocation, `kept_videos` naming the content files in the video space.
+#[cfg(test)]
+pub(super) fn measure(
+    root: &DataRoot,
+    budget: DiskBudget,
+    kept_videos: &HashSet<[u8; 32]>,
+    video_space_bytes: u64,
+) -> Result<DiskReport, DiskError> {
+    classify(walk_profile(root, budget, video_space_bytes)?, kept_videos)
+}
+
+/// A walked profile before kept videos are told apart: every content file counts as ordinary
+/// media, and its digest and allocation are listed.
+pub(super) struct Walked {
+    report: DiskReport,
+    content: Vec<([u8; 32], u64)>,
+}
+
+/// Moves the content files `kept_videos` names into the video space, then sets the pressure.
+pub(super) fn classify(
+    walked: Walked,
+    kept_videos: &HashSet<[u8; 32]>,
+) -> Result<DiskReport, DiskError> {
+    let Walked {
+        mut report,
+        content,
+    } = walked;
+    for (digest, bytes) in content {
+        if kept_videos.contains(&digest) {
+            report.media_bytes = report
+                .media_bytes
+                .checked_sub(bytes)
+                .ok_or(DiskError::Measurement)?;
+            add(&mut report.video_bytes, bytes)?;
+        }
+    }
+    report.update_pressure()?;
+    Ok(report)
+}
+
+/// Walks `root`'s allocation. Every partial file (a stream's, or an install's for the moment it
+/// takes) counts in the video space; which content files do is [`classify`]'s.
+pub(super) fn walk_profile(
+    root: &DataRoot,
+    budget: DiskBudget,
+    video_space_bytes: u64,
+) -> Result<Walked, DiskError> {
+    let mut content = Vec::new();
     let mut report = DiskReport {
         budget_bytes: budget.bytes,
         staging_budget_bytes: budget.staging_bytes,
+        video_budget_bytes: video_space_bytes,
         ..DiskReport::default()
     };
     for name in [".lock", ".private-acl-v1"] {
@@ -37,7 +85,12 @@ pub(super) fn measure(root: &DataRoot, budget: DiskBudget) -> Result<DiskReport,
                 })
         {
             add(&mut report.database_bytes, bytes)
+        } else if is_partial(path) {
+            add(&mut report.video_bytes, bytes)
         } else {
+            if let Some(digest) = content_digest(path) {
+                content.push((digest, bytes));
+            }
             add(&mut report.media_bytes, bytes)
         }
     })?;
@@ -59,8 +112,16 @@ pub(super) fn measure(root: &DataRoot, budget: DiskBudget) -> Result<DiskReport,
         }
         add(&mut report.outgoing_bytes, bytes)
     })?;
-    report.update_pressure()?;
-    Ok(report)
+    Ok(Walked { report, content })
+}
+
+fn is_partial(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension == "partial")
+}
+
+fn content_digest(path: &Path) -> Option<[u8; 32]> {
+    crate::media::parse_digest(path.file_name()?.to_str()?)
 }
 
 pub(super) fn database(path: &Path) -> Result<u64, DiskError> {

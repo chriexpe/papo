@@ -190,7 +190,7 @@ fn held_read_allows_other_account_hits_and_survives_eviction_collection_and_ref_
                     .as_ref(),
                 b"independent encoded fixture"
             );
-            assert!(store.evict_one().await.unwrap().is_some());
+            assert!(store.evict_one(Space::Ordinary).await.unwrap().is_some());
             assert!(path.exists());
             assert!(matches!(
                 other.media().cached(other_source).await,

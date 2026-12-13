@@ -3,7 +3,9 @@
 //! read waiting far from that request (a seek) reopens it there; bytes already written are
 //! skipped, not asked for again. The first answer decides how: 206 means the server serves
 //! ranges, 200 means it sends the whole file, which is then read once from its start and never
-//! asked for again. Once every byte is in, the file is promoted under this account's reference.
+//! asked for again. Once every byte is in, the file is promoted under this account's reference
+//! into the video space, when it fits there (`videos`); else it is read in place until the stream
+//! drops, and goes with it.
 //!
 //! Owns the network side of one stream; the reader's side and opening are `stream`'s.
 
@@ -11,15 +13,19 @@ use super::{
     MediaStream, READ_AHEAD_BYTES, Shared, Wanted,
     staging::{self, Partial},
 };
-use crate::media::{MediaError, MediaSource, download::denied, flights::Flight, index::Reference};
+use crate::media::{MediaError, MediaSource, download::denied, flights::Flight};
 use crate::{Session, generation::Epoch};
 use papo_api::media::{BodyRoute, ByteRange, MediaBody};
 use std::sync::Arc;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-/// The largest file a stream downloads: the attachment limit.
-const MAX_STREAM_BYTES: u64 = crate::MAX_ATTACHMENT_BYTES;
+mod promotion;
+
+/// The largest file a stream downloads. A stream's partial file grows only as far as it is read,
+/// so this bounds the disk one video can take while it plays, not what a message may link: a
+/// relayed provider video is often well past the attachment limit.
+const MAX_STREAM_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 
 /// Opens `source`'s download from its start, holding `flight`: the first answer tells the file's
 /// length and whether the server serves ranges.
@@ -47,9 +53,7 @@ pub(super) async fn open(
         }
         _ => (first.length_bytes(), true),
     };
-    if total_bytes.is_some_and(|total| total > MAX_STREAM_BYTES) {
-        return Err(MediaError::TooLarge);
-    }
+    admit(total_bytes)?;
     let store = &session.client.inner.media;
     let seed = [
         crate::media::index::account_key(session.account()),
@@ -79,6 +83,14 @@ pub(super) async fn open(
         shared,
         _stop: Some(stop.drop_guard()),
     })
+}
+
+/// Refuses a file past [`MAX_STREAM_BYTES`] before any of it is written.
+fn admit(total_bytes: Option<u64>) -> Result<(), MediaError> {
+    if total_bytes.is_some_and(|total| total > MAX_STREAM_BYTES) {
+        return Err(MediaError::TooLarge);
+    }
+    Ok(())
 }
 
 /// The route `source`'s bytes are read from.
@@ -326,66 +338,22 @@ impl Download {
         self.length_bytes
             .is_some_and(|length| self.shared.lock().coverage.complete(length))
     }
+}
 
-    /// Every byte is in: hashed, then moved to its content path under this account's
-    /// reference, if the registration still stands. The reader reads on from the moved file, or
-    /// from the partial one when the move fails.
-    async fn promote(&mut self) -> Result<(), MediaError> {
-        let Some(path) = self
-            .shared
-            .lock()
-            .partial
-            .as_ref()
-            .map(|partial| partial.path().to_owned())
-        else {
-            return Ok(());
-        };
-        let digest = tokio::task::spawn_blocking(move || staging::hash_file(&path))
-            .await
-            .map_err(|_| MediaError::TaskStopped)??;
-        let store = self.session.client.inner.media.clone();
-        let _gate = Arc::clone(&store.gate).lock_owned().await;
-        let Some(flight) = self.flight.take() else {
-            return Ok(());
-        };
-        if !flight.is_current() {
-            // Invalidated meanwhile: the bytes stay out of the store, and go with the stream.
-            return Ok(());
-        }
-        self.session.inner.epochs.validate(self.epoch.generation)?;
-        let (root, pins, shared) = (
-            store.root.clone(),
-            store.pins.clone(),
-            Arc::clone(&self.shared),
-        );
-        let target = tokio::task::spawn_blocking(move || {
-            // Under the reader's lock, so a read finds the file where its path says. No collector
-            // runs meanwhile: this holds the media gate.
-            let mut state = shared.lock();
-            let partial = state.partial.as_mut().ok_or(MediaError::Unavailable)?;
-            let target = staging::promote(&root, partial, digest, &pins)?;
-            state.path.clone_from(&target);
-            state.pin = Some(pins.pin(digest));
-            Ok::<_, MediaError>(target)
-        })
-        .await
-        .map_err(|_| MediaError::TaskStopped)??;
-        store.verified.record(digest, &target);
-        let reference = Reference {
-            digest,
-            content_type: self.content_type.clone(),
-            range: None,
-        };
-        store
-            .grant(
-                self.session.clone(),
-                self.epoch.generation,
-                self.source.clone(),
-                reference,
-            )
-            .await?;
-        // Its waiters look again, and find the file held.
-        drop(flight);
-        Ok(())
+#[cfg(test)]
+mod tests {
+    //! Which lengths a stream opens for.
+    use super::{MAX_STREAM_BYTES, admit};
+    use crate::media::MediaError;
+
+    #[test]
+    fn a_stream_may_be_larger_than_an_attachment_but_not_past_its_own_limit() {
+        assert!(admit(Some(crate::MAX_ATTACHMENT_BYTES + 1)).is_ok());
+        assert!(admit(Some(MAX_STREAM_BYTES)).is_ok());
+        assert!(admit(None).is_ok());
+        assert!(matches!(
+            admit(Some(MAX_STREAM_BYTES + 1)),
+            Err(MediaError::TooLarge)
+        ));
     }
 }

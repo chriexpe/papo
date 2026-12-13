@@ -1,6 +1,7 @@
 //! Bounded reference retirement and physical unlink; source grants and fetch authorization live elsewhere.
+//! The ordinary cache and the video space evict separately: neither ever takes the other's files.
 
-use super::{MediaError, MediaStore, index::account_key};
+use super::{MediaError, MediaStore, index::account_key, videos::Space};
 use crate::AccountId;
 
 impl MediaStore {
@@ -76,9 +77,11 @@ impl MediaStore {
     }
 
     /// Remove all references before unlinking a victim. Cancellation can only leave an orphan.
-    pub(crate) async fn evict_one(&self) -> Result<Option<u64>, MediaError> {
+    /// Evicts the least recently used file of `space` that no reader pins and nothing durable
+    /// holds, returning its physical size; none when there is no such file.
+    pub(crate) async fn evict_one(&self, space: Space) -> Result<Option<u64>, MediaError> {
         let gate = std::sync::Arc::clone(&self.gate).lock_owned().await;
-        let Some(digest) = self.evictable().await? else {
+        let Some(digest) = self.evictable(space).await? else {
             return Ok(None);
         };
         loop {
@@ -116,7 +119,21 @@ impl MediaStore {
     }
 
     /// Walks bounded LRU batches because durable refs can protect more than a single read window.
-    async fn evictable(&self) -> Result<Option<[u8; 32]>, MediaError> {
+    async fn evictable(&self, space: Space) -> Result<Option<[u8; 32]>, MediaError> {
+        let query = match space {
+            Space::Ordinary => {
+                "SELECT last_used,digest FROM files
+                 WHERE video_bytes IS NULL
+                 AND (?1 IS NULL OR last_used>?1 OR (last_used=?1 AND digest>?2))
+                 ORDER BY last_used,digest LIMIT 100"
+            }
+            Space::Video => {
+                "SELECT last_used,digest FROM files
+                 WHERE video_bytes IS NOT NULL
+                 AND (?1 IS NULL OR last_used>?1 OR (last_used=?1 AND digest>?2))
+                 ORDER BY last_used,digest LIMIT 100"
+            }
+        };
         let mut cursor: Option<(i64, Vec<u8>)> = None;
         loop {
             let after = cursor.clone();
@@ -124,11 +141,7 @@ impl MediaStore {
                 .writer
                 .cache_write(move |tx| -> Result<Vec<(i64, Vec<u8>)>, MediaError> {
                     Ok(tx
-                        .prepare(
-                            "SELECT last_used,digest FROM files
-                     WHERE ?1 IS NULL OR last_used>?1 OR (last_used=?1 AND digest>?2)
-                     ORDER BY last_used,digest LIMIT 100",
-                        )?
+                        .prepare(query)?
                         .query_map(
                             rusqlite::params![
                                 after.as_ref().map(|value| value.0),

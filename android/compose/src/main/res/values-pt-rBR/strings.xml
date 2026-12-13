@@ -286,6 +286,7 @@
     <string name="new_message">"Nova mensagem"</string>
     <string name="new_messages">"Novas mensagens ↓"</string>
     <string name="new_password">"Nova senha"</string>
+    <string name="new_password_rule">"8+ caracteres, uma maiúscula e um símbolo"</string>
     <string name="new_role">"Novo cargo"</string>
     <string name="new_emoji">"Novo emoji"</string>
     <string name="next">"Avançar"</string>
@@ -511,7 +512,7 @@
     <string name="up_to_32_letters_numbers_or">"Até 32 letras, números, _ ou -"</string>
     <string name="use_a_recovery_link">"Usar link de recuperação"</string>
     <string name="use_at_least_eight_characters">"Use pelo menos oito caracteres"</string>
-    <string name="change_password_description">"Use pelo menos oito caracteres. Isso altera sua senha em %1$s."</string>
+    <string name="change_password_description">"Isso altera sua senha em %1$s."</string>
     <string name="use_downloads_papo">"Usar Downloads/Papo"</string>
     <string name="use_the_single_use_link_provided_by_your_server_owner">"Use o link de uso único fornecido pelo dono do servidor."</string>
     <string name="username">"Usuário"</string>

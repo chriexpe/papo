@@ -27,9 +27,6 @@ import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** The fewest characters a new password takes (the account screen's rule). */
-private const val PASSWORD_MIN = 8
-
 @Composable
 internal fun PrivacySettings(
     scope: AccountScope,
@@ -143,7 +140,7 @@ private fun PasswordSheet(
     var repeat by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    val valid = first.codePointCount(0, first.length) >= PASSWORD_MIN && first == repeat
+    val valid = newPasswordAccepted(first) && first == repeat
     PapoSheet(
         onDismiss = onClose,
         title = ui(R.string.change_password),
@@ -163,6 +160,7 @@ private fun PasswordSheet(
                 enabled = !busy,
                 password = true,
             )
+            NewPasswordRule()
             WellField(
                 repeat,
                 { repeat = it },

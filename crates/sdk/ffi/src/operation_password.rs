@@ -1,10 +1,20 @@
-//! Translation of the shared desktop-derived password-change flow; no native sequencing policy.
+//! Translation of the shared desktop-derived password-change flow and the backend's rule for a new
+//! password; no native sequencing policy.
 
 use crate::{
     operation_result::{FfiOperationError, FfiOperationResult, FfiOperationValue},
     operations::FfiOperations,
 };
-use papo_sdk_ui::sdk::ChangePasswordRequest;
+use papo_sdk_ui::sdk::{ChangePasswordRequest, operations::password};
+
+/// Whether `password` meets the backend's rule for a new password (at least eight characters, an
+/// uppercase letter and a symbol). [`FfiOperations::change_password`] refuses a password that
+/// fails it, and the backend refuses one at sign-up, so a form waits for it instead of failing.
+#[uniffi::export]
+#[must_use]
+pub fn new_password_rules_met(password: &str) -> bool {
+    password::password_rules_met(password)
+}
 
 #[uniffi::export]
 impl FfiOperations {

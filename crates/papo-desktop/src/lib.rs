@@ -82,6 +82,8 @@ mod media_store;
 mod member_folds;
 mod members_pane;
 mod menu;
+#[cfg(any(target_os = "macos", test))]
+mod menu_bar_icon;
 mod message_media;
 mod navigation;
 mod notice;
@@ -129,6 +131,7 @@ mod tabs;
 mod timeline;
 mod tooltip;
 mod tray_call_notice;
+#[cfg(not(target_os = "macos"))]
 mod tray_icon;
 mod trusted_domains;
 mod typing_line;
@@ -310,8 +313,21 @@ fn starts_hidden(prefs: &rune::prefs::Prefs) -> bool {
         .start_in_tray
 }
 
+/// Makes the menu bar's icon: `AppKit` makes status items on the main thread,
+/// where shell updates run (`shell/menu_bar`).
+#[cfg(target_os = "macos")]
+fn start_tray(
+    app: &rune::AppHandle<Shell>,
+    _quitting: Arc<std::sync::atomic::AtomicBool>,
+) -> Option<lifecycle::ExitWorker> {
+    let maker = app.clone();
+    app.update(move |shell, _tx| shell.start_menu_bar(&maker));
+    None
+}
+
 /// Makes the tray's icon off the main thread (it can wait seconds for the
 /// session bus) and hands it to the shell.
+#[cfg(not(target_os = "macos"))]
 fn start_tray(
     app: &rune::AppHandle<Shell>,
     quitting: Arc<std::sync::atomic::AtomicBool>,
@@ -334,6 +350,7 @@ fn start_tray(
 }
 
 /// Hands the tray's icon, or its absence, to the shell.
+#[cfg(not(target_os = "macos"))]
 fn adopt_tray(app: &rune::AppHandle<Shell>, tray: Option<rune::Tray>) {
     let handle = app.clone();
     app.update(move |shell, _tx| shell.adopt_tray(tray, &handle));

@@ -5,7 +5,9 @@
 //! process nobody can reach.
 //!
 //! The window hides to the tray only while a tray host shows the icon and
-//! Close to tray is on; a call goes on (§17.8). Quit always quits, through
+//! Close to tray is on; a call goes on (§17.8). On macOS the Dock reopens a
+//! hidden window, so closing always hides it and the menu bar's icon is
+//! optional (`menu_bar`). Quit always quits, through
 //! the exit fence (asking first while in a call or while an upload runs, in
 //! a window it shows for that). In a call the menu leads with the call's
 //! items and the tooltip says so (`call_quit`).
@@ -14,14 +16,21 @@ use rune::{AppHandle, Tray, TrayEvent, Tx};
 
 use super::{Presence, Shell};
 use crate::badges::Badge;
+use crate::badges::Mark;
 use crate::quit_ask::Leaving;
 use crate::system_tray::{Asked, TrayCall, asked, icon, menu, tooltip};
-use crate::tray_icon::Mark;
+
+/// Whether something other than the tray's icon reopens a hidden window: the
+/// Dock on macOS (Rune's default `on_reopen` shows the window it hid last).
+pub(crate) const DOCK_REOPENS: bool = cfg!(target_os = "macos");
 
 /// The tray as the shell holds it.
 #[derive(Default)]
 pub(crate) struct TrayState {
-    icon: Icon,
+    pub(super) icon: Icon,
+    /// What makes the menu bar's icon again when Show in the menu bar turns on.
+    #[cfg(target_os = "macos")]
+    pub(super) maker: Option<AppHandle<Shell>>,
     /// Whether a tray host shows the icon now (`lifecycle::tray_host`);
     /// none until the watch first answers.
     host: Option<bool>,
@@ -34,8 +43,9 @@ pub(crate) struct TrayState {
 
 /// Papo's tray icon.
 #[derive(Default)]
-enum Icon {
-    /// Being made, off the main thread.
+pub(super) enum Icon {
+    /// Being made: off the main thread, or on macOS by the first shell
+    /// update (`menu_bar`).
     #[default]
     Making,
     /// Made. A headless test has none to hold, only says one exists.
@@ -55,7 +65,7 @@ impl TrayState {
 }
 
 impl Shell {
-    /// Takes the tray's icon, once made (`lib::run`).
+    /// Takes the tray's icon, once made (`lib::run`; on macOS `menu_bar`).
     pub(crate) fn adopt_tray(&mut self, tray: Option<Tray>, app: &AppHandle<Shell>) {
         self.tray.icon = match tray {
             Some(tray) => Icon::Made(Some(tray)),
@@ -88,24 +98,31 @@ impl Shell {
         if before.is_some_and(|(shown, call)| *shown == mark && *call == in_call) {
             return;
         }
-        if before.is_none_or(|(shown, _)| *shown != mark)
-            && let Some(icon) = icon(&mark)
-            && let Err(error) = tray.set_icon(icon)
-        {
-            log::warn!("the tray icon was not changed: {error}");
+        if before.is_none_or(|(shown, _)| *shown != mark) {
+            if let Some(icon) = icon(&mark)
+                && let Err(error) = tray.set_icon(icon)
+            {
+                log::warn!("the tray icon was not changed: {error}");
+            }
+            // The count goes beside the menu bar's glyph, in its font.
+            #[cfg(target_os = "macos")]
+            tray.set_title(crate::menu_bar_icon::title(&mark));
         }
         tray.set_tooltip(tooltip(&mark, in_call));
         self.tray.mark = Some((mark, in_call));
     }
 
-    /// Whether closing the window hides it to the tray now.
+    /// Whether closing the window hides it to the tray (on macOS, the Dock) now.
     pub(crate) fn hides_to_tray(&self) -> bool {
-        self.tray_shown() && self.general.settings().close_to_tray
+        DOCK_REOPENS || (self.tray_shown() && self.general.settings().close_to_tray)
     }
 
-    /// Whether a tray host shows the icon now.
+    /// Whether a tray host shows the icon now. macOS shows every status item,
+    /// so there the icon is shown once made (the session-bus watch finds no
+    /// tray host on a Mac).
     pub(crate) fn tray_shown(&self) -> bool {
-        self.tray.host == Some(true) && matches!(self.tray.icon, Icon::Made(_))
+        let host = DOCK_REOPENS || self.tray.host == Some(true);
+        host && matches!(self.tray.icon, Icon::Made(_))
     }
 
     /// Opens the window when nothing could open it otherwise.
@@ -119,6 +136,9 @@ impl Shell {
     /// made, or no host shows it), so Papo would be a process nobody can
     /// reach. Until both are known, it is not.
     pub(crate) fn window_unreachable(&self) -> bool {
+        if DOCK_REOPENS {
+            return false;
+        }
         let no_icon = matches!(self.tray.icon, Icon::Missing);
         let no_host = self.tray.host == Some(false);
         self.window.presence == Presence::Closed && (no_icon || no_host)
@@ -216,10 +236,10 @@ impl Shell {
             .filter(|call| call.attempt == attempt)
     }
 
-    /// Hides the window to the tray, while one shows the icon; the app and
-    /// its accounts go on.
+    /// Hides the window to the tray, while one shows the icon (on macOS, to
+    /// the Dock); the app and its accounts go on.
     pub(crate) fn hide_to_tray(&mut self, tx: &mut Tx) {
-        if self.tray_shown() {
+        if DOCK_REOPENS || self.tray_shown() {
             tx.close_window();
         }
     }

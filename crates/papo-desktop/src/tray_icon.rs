@@ -1,5 +1,5 @@
-//! The tray icon's pixels (`docs/design.md` §8, D9 additions): Papo's icon,
-//! and with Tray counter on the rail's badge on its corner: a mention-red
+//! The tray icon's pixels off macOS (`docs/design.md` §8, D9 additions): Papo's
+//! coloured icon, and with Tray counter on the rail's badge on its corner: a mention-red
 //! pill with the count ("3", "3+", "99+") for mentions and direct messages,
 //! else a dot while something is unread.
 //!
@@ -9,16 +9,18 @@
 //! laid over the icon. Pure: what the badge says is `badges`'.
 
 use std::fmt::Write as _;
+use std::sync::LazyLock;
 
-use rune::Color;
+use rune::{Color, TrayIcon};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, MetadataProvider};
 
-use crate::badges::Badge;
+use crate::badges::Mark;
+use crate::design::{Accent, Background, MENTION_HIGHLIGHT_HUE_DEGREES, Palette, Theme};
 
 /// The icon's side, in pixels.
-pub(crate) const ICON_PX: u32 = 64;
+const ICON_PX: u32 = 64;
 /// The pill's height, and a one- or two-character pill's width.
 const PILL_PX: f32 = 34.0;
 /// The count's size: its em, in pixels.
@@ -28,26 +30,39 @@ const PILL_PAD_PX: f32 = 5.0;
 /// The unread dot's side.
 const DOT_PX: f32 = 22.0;
 
-/// What the tray's badge shows.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Mark {
-    /// Nothing unread, or the counter is off.
-    Nothing,
-    /// Something unread, nothing counted.
-    Dot,
-    /// Mentions and direct messages, as the badge writes them.
-    Count(String),
-}
-
-impl Mark {
-    /// The mark of `badge`.
-    pub(crate) fn of(badge: Badge) -> Mark {
-        match badge.mentions() {
-            Some(count) => Mark::Count(count.shown()),
-            None if badge.is_unread() => Mark::Dot,
-            None => Mark::Nothing,
+/// Papo's icon at [`ICON_PX`], straight RGBA; none when it can't be read.
+static ICON: LazyLock<Option<Vec<u8>>> = LazyLock::new(|| {
+    let decoded = image::load_from_memory_with_format(
+        include_bytes!("../../../assets/icon.png"),
+        image::ImageFormat::Png,
+    );
+    match decoded {
+        Ok(icon) => {
+            let pixels = icon
+                .resize_exact(ICON_PX, ICON_PX, image::imageops::FilterType::Lanczos3)
+                .to_rgba8();
+            Some(pixels.into_raw())
+        }
+        Err(error) => {
+            log::warn!("the tray icon was not read: {error}");
+            None
         }
     }
+});
+
+/// Papo's icon with `mark` on it, in the rail's mention red (Graphite's: the
+/// panel's colours are not the app's); none when the icon can't be read.
+pub(crate) fn icon(mark: &Mark) -> Option<TrayIcon> {
+    let base = ICON.as_ref()?;
+    let red = Palette::with(
+        Theme::Graphite,
+        Accent::default(),
+        &Background::default(),
+        MENTION_HIGHLIGHT_HUE_DEGREES,
+    )
+    .mention;
+    let pixels = badged(base, mark, red, Color::WHITE);
+    Some(TrayIcon::rgba(ICON_PX, ICON_PX, pixels))
 }
 
 /// `icon` (straight RGBA, [`ICON_PX`] square) with `mark` in `fill` on its

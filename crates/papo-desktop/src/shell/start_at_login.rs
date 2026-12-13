@@ -138,7 +138,9 @@ impl Shell {
 
     /// Where Start at login is set, for a headless test: an entry of the
     /// test's own.
+    // Only the Linux tests use these: Start at login waits for the login item on macOS.
     #[cfg(test)]
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn start_at_login_in(&mut self, path: std::path::PathBuf) {
         self.at_login = AtLogin {
             entry_enabled: autostart::entry_enabled(&path),
@@ -151,6 +153,7 @@ impl Shell {
     /// Start at login through the portal for a headless test, a request to
     /// set it `on` on its way, as `set_start_at_login` leaves it.
     #[cfg(test)]
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn start_at_login_asking_portal(&mut self, on: bool) {
         self.at_login = AtLogin {
             place: Some(Place::Portal),
@@ -162,6 +165,7 @@ impl Shell {
 
     /// The portal's answer for a headless test: what holds now.
     #[cfg(test)]
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn start_at_login_portal_answered(&mut self, holds: bool, tx: &mut Tx) {
         let Some(asked) = self.at_login.asking else {
             return;
@@ -171,6 +175,7 @@ impl Shell {
 
     /// The change for a headless test, without the SDK runtime: as it lands.
     #[cfg(test)]
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn set_start_at_login_now(&mut self, on: bool, tx: &mut Tx) {
         let Some(place) = self.at_login.place.clone() else {
             return;
@@ -182,6 +187,7 @@ impl Shell {
 
 /// Runs an entry write to its end: it never waits on anything.
 #[cfg(test)]
+#[cfg(not(target_os = "macos"))]
 fn block_on<T>(future: impl Future<Output = T>) -> T {
     tokio::runtime::Builder::new_current_thread()
         .build()

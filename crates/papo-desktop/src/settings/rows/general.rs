@@ -77,11 +77,16 @@ pub(super) fn general(cx: &Context<'_>) -> Vec<Group> {
     groups
 }
 
-/// General › System: Close to tray; Start at login where it can be set;
-/// Start in the tray while Start at login is on (§8: shown only then, never
-/// greyed), and not before the system allowed it.
+/// General › System: Close to tray (on macOS, Show in the menu bar); Start at
+/// login where it can be set; Start in the tray while Start at login is on (§8:
+/// shown only then, never greyed), and not before the system allowed it.
 fn system(cx: &Context<'_>) -> Vec<Row> {
-    let mut rows = vec![close_to_tray(cx)];
+    let mut rows = vec![window_closing(cx)];
+    // macOS: Start at login comes with the login item (D12); the XDG entry
+    // `autostart` writes would do nothing there.
+    if cfg!(target_os = "macos") {
+        return rows;
+    }
     let Some(at_login) = cx.system.start_at_login else {
         return rows;
     };
@@ -93,18 +98,42 @@ fn system(cx: &Context<'_>) -> Vec<Row> {
     });
     let allowed = at_login && cx.system.at_login_note != Some(AtLoginNote::Waiting);
     if allowed {
-        rows.push(Row {
-            id: RowId::StartInTray,
-            title: strings::settings_start_in_tray().to_owned(),
-            sub: Some(strings::settings_start_in_tray_sub().to_owned()),
-            kind: Kind::Switch(cx.general.start_in_tray),
-        });
+        rows.push(start_hidden(cx));
     }
     rows
 }
 
+/// What closing the window does. On macOS it always hides to the Dock, so
+/// the row is whether the menu bar shows Papo's icon (D12).
+#[cfg(target_os = "macos")]
+fn window_closing(cx: &Context<'_>) -> Row {
+    Row {
+        id: RowId::ShowInMenuBar,
+        title: strings::settings_show_in_menu_bar().to_owned(),
+        sub: Some(strings::settings_show_in_menu_bar_sub().to_owned()),
+        kind: Kind::Switch(cx.general.menu_bar_icon),
+    }
+}
+
+/// What closing the window does: Close to tray.
+#[cfg(not(target_os = "macos"))]
+fn window_closing(cx: &Context<'_>) -> Row {
+    close_to_tray(cx)
+}
+
+/// Starting hidden at login, in the tray.
+fn start_hidden(cx: &Context<'_>) -> Row {
+    Row {
+        id: RowId::StartInTray,
+        title: strings::settings_start_in_tray().to_owned(),
+        sub: Some(strings::settings_start_in_tray_sub().to_owned()),
+        kind: Kind::Switch(cx.general.start_in_tray),
+    }
+}
+
 /// Close to tray: a switch while a tray shows the icon; without one,
 /// closing quits, and the row says so instead (§8, D9 additions).
+#[cfg(not(target_os = "macos"))]
 fn close_to_tray(cx: &Context<'_>) -> Row {
     let (sub, kind) = if cx.system.tray_shown {
         (

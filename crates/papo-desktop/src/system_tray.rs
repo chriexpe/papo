@@ -5,20 +5,18 @@
 //! microphone and Leave call, and the tooltip says so. A primary click
 //! shows the window, or hides it when it shows and has the keyboard.
 //!
-//! Owns making the `rune::Tray` and its icon's pixels. Rune runs it on its
+//! Owns making the `rune::Tray`; its icon's pixels are `tray_icon`'s
+//! (`menu_bar_icon`'s on macOS). Rune runs it on its
 //! own thread (`StatusNotifierItem` and dbusmenu on Linux), so it answers while
 //! the window is hidden; what a click or a pick does is the shell's
 //! (`shell/system_tray`). Whether a tray shows it at all is
 //! `lifecycle::tray_host`'s.
 
-use std::sync::LazyLock;
+use rune::{AppHandle, Tray, TrayEvent, TrayIcon, TrayItem, TraySpec};
 
-use rune::{AppHandle, Color, Tray, TrayEvent, TrayIcon, TrayItem, TraySpec};
-
-use crate::design::{Accent, Background, MENTION_HIGHLIGHT_HUE_DEGREES, Palette, Theme};
+use crate::badges::Mark;
 use crate::shell::Shell;
 use crate::strings;
-use crate::tray_icon::{self, ICON_PX, Mark};
 use crate::window::APP_ID;
 
 /// The menu items' ids.
@@ -41,39 +39,18 @@ pub(crate) struct TrayCall {
     pub(crate) mic_on: bool,
 }
 
-/// Papo's icon at [`ICON_PX`], straight RGBA; none when it can't be read.
-static ICON: LazyLock<Option<Vec<u8>>> = LazyLock::new(|| {
-    let decoded = image::load_from_memory_with_format(
-        include_bytes!("../../../assets/icon.png"),
-        image::ImageFormat::Png,
-    );
-    match decoded {
-        Ok(icon) => {
-            let pixels = icon
-                .resize_exact(ICON_PX, ICON_PX, image::imageops::FilterType::Lanczos3)
-                .to_rgba8();
-            Some(pixels.into_raw())
-        }
-        Err(error) => {
-            log::warn!("the tray icon was not read: {error}");
-            None
-        }
-    }
-});
-
-/// The icon with `mark` on it, in the rail's mention red (Graphite's: the
-/// panel's colours are not the app's); none when the icon can't be read.
+/// The icon with `mark` on it: the menu bar's one-colour glyph on macOS
+/// (`menu_bar_icon`), Papo's coloured icon with its badge elsewhere
+/// (`tray_icon`); none when it can't be drawn.
 pub(crate) fn icon(mark: &Mark) -> Option<TrayIcon> {
-    let base = ICON.as_ref()?;
-    let red = Palette::with(
-        Theme::Graphite,
-        Accent::default(),
-        &Background::default(),
-        MENTION_HIGHLIGHT_HUE_DEGREES,
-    )
-    .mention;
-    let pixels = tray_icon::badged(base, mark, red, Color::WHITE);
-    Some(TrayIcon::rgba(ICON_PX, ICON_PX, pixels))
+    #[cfg(target_os = "macos")]
+    {
+        crate::menu_bar_icon::icon(mark)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        crate::tray_icon::icon(mark)
+    }
 }
 
 /// The tooltip for `mark`: "Papo", or with the count; in a call, "Papo · In a call" (the icon
@@ -115,7 +92,7 @@ pub(crate) fn menu(window_shown: bool, call: Option<&TrayCall>) -> Vec<TrayItem>
         TrayItem::action(OPEN_ID, strings::tray_open())
     });
     items.push(TrayItem::Separator);
-    items.push(TrayItem::action(QUIT_ID, strings::shortcuts_quit()));
+    items.push(TrayItem::action(QUIT_ID, quit_label()));
     items
 }
 
@@ -174,5 +151,14 @@ fn call_item(id: &str) -> Option<Asked> {
         CALL_MIC_ID => Some(Asked::CallMic(attempt)),
         CALL_LEAVE_ID => Some(Asked::CallLeave(attempt)),
         _ => None,
+    }
+}
+
+/// The menu's Quit: "Quit Papo" as every macOS menu says it, else "Quit".
+fn quit_label() -> &'static str {
+    if cfg!(target_os = "macos") {
+        strings::tray_quit_papo()
+    } else {
+        strings::shortcuts_quit()
     }
 }

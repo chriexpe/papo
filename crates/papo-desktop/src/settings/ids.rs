@@ -165,8 +165,12 @@ pub(crate) enum RowId {
     KeepPlaying,
     /// Files › Save media to.
     SaveMediaTo,
-    /// System › Close to tray.
+    /// System › Close to tray (not on macOS: closing hides to the Dock there).
+    #[cfg(not(target_os = "macos"))]
     CloseToTray,
+    /// macOS: Show in the menu bar.
+    #[cfg(target_os = "macos")]
+    ShowInMenuBar,
     /// General › Updates (§18).
     CheckForUpdates,
     /// System › Start at login.

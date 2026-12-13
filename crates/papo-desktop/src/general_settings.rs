@@ -34,6 +34,8 @@ const ANONYMIZE_NEW_KEY: &str = "anonymize_new_attachments";
 const SAVE_MEDIA_TO_KEY: &str = "save_media_to";
 /// General › System › "Close to tray".
 const CLOSE_TO_TRAY_KEY: &str = "close_to_tray";
+/// General › System › "Show in the menu bar" (macOS).
+const MENU_BAR_ICON_KEY: &str = "menu_bar_icon";
 /// Notifications › "Tray counter".
 const TRAY_COUNTER_KEY: &str = "tray_counter";
 /// General › System › "Start in the tray".
@@ -74,10 +76,13 @@ pub(crate) struct GeneralSettings {
     /// Closing the window hides it to the tray, while a tray shows the
     /// app's icon; off, or without a tray, closing quits.
     pub(crate) close_to_tray: bool,
+    /// macOS: Papo's icon shows in the menu bar. Closing hides the window to
+    /// the Dock either way, so Close to tray isn't offered there.
+    pub(crate) menu_bar_icon: bool,
     /// The tray's icon carries the unread count (Notifications' row).
     pub(crate) tray_counter: bool,
     /// A start at login opens hidden in the tray, while a tray shows the
-    /// icon.
+    /// icon (macOS: "Start with the window hidden", in the Dock).
     pub(crate) start_in_tray: bool,
     /// Inside Flatpak, whether the Background portal starts Papo at login,
     /// as it last answered. Outside, the autostart entry says, and this is
@@ -108,6 +113,7 @@ impl Default for GeneralSettings {
             anonymize_new: false,
             save_media_to: None,
             close_to_tray: true,
+            menu_bar_icon: true,
             tray_counter: true,
             start_in_tray: true,
             at_login_granted: false,
@@ -156,6 +162,9 @@ impl GeneralStore {
             close_to_tray: prefs
                 .get(CLOSE_TO_TRAY_KEY)
                 .unwrap_or(defaults.close_to_tray),
+            menu_bar_icon: prefs
+                .get(MENU_BAR_ICON_KEY)
+                .unwrap_or(defaults.menu_bar_icon),
             tray_counter: prefs.get(TRAY_COUNTER_KEY).unwrap_or(defaults.tray_counter),
             start_in_tray: prefs
                 .get(START_IN_TRAY_KEY)
@@ -234,6 +243,7 @@ fn entries(settings: &GeneralSettings) -> Vec<(&'static str, Value)> {
             ),
         ),
         (CLOSE_TO_TRAY_KEY, json!(settings.close_to_tray)),
+        (MENU_BAR_ICON_KEY, json!(settings.menu_bar_icon)),
         (TRAY_COUNTER_KEY, json!(settings.tray_counter)),
         (START_IN_TRAY_KEY, json!(settings.start_in_tray)),
         (AT_LOGIN_GRANTED_KEY, json!(settings.at_login_granted)),

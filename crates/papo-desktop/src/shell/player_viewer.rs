@@ -129,7 +129,7 @@ impl Shell {
 /// The provider viewer, while open; dark in every theme as the image viewer's pills are.
 pub(super) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> Option<El> {
     let key = shell.players.store.viewer()?;
-    let surface = shell.players.surface(key)?;
+    let target = shell.players.target(key)?;
     let source = shell.players.sources.get(&shell.players.store.page(key)?)?;
     let at = source.at;
     let (_, descriptor) = player_of(at, &source.preview)?;
@@ -164,7 +164,7 @@ pub(super) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> Option<El> {
     let shown = ProviderShown {
         at,
         key,
-        surface: &surface,
+        target: &target,
         cursor: shell.players.cursor(key),
         size: shell.player_viewer_box(),
         provider: descriptor.provider.name(),

@@ -123,7 +123,7 @@ impl Page {
             // SAFETY: the view has not yet been handed to a page.
             unsafe { gobject_sys::g_object_unref(web_view.cast()) };
         })?;
-        let frames = Frames::new(wpe, context, spec.surface.clone());
+        let frames = Frames::new(wpe, context, spec.target.clone());
         // Leaked here and taken back by `close` only: its address is the data of its view and
         // signal handlers, so the box must never move while they can run.
         let page: &Page = Box::leak(Box::new(Page {

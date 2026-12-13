@@ -1,22 +1,23 @@
 //! The shell's side of provider players (`docs/design.md` §15.3–§15.5, §15.7): the WebView
 //! thread, started lazily the first time a person presses play (or opens Embedded players in
 //! Settings, so scrolling past link cards pays zero WebKit memory), its events, the players'
-//! surfaces, where each box is (for the out-of-view rule), the ring's half-second, and one sound
+//! page targets, where each box is (for the out-of-view rule), the ring's half-second, and one sound
 //! at a time with D7c's media. The rules are `provider_players`'; presses, keys, menus and the
 //! viewer are `player_presses`'; the setting's page is `settings_players`'.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use papo_sdk_ui::PlayerProvider;
-use rune::{Cursor, NativeSurface};
+use rune::Cursor;
 
 use super::Shell;
 use crate::embedded_players::EmbeddedPlayers;
 use crate::link_cards::player::{PlayerShown, PlayersView};
 use crate::message_media::received::MediaAt;
 use crate::provider_players::{Command, PlayerKey, PlayerStore};
-use crate::web_view::{Events, PageHost, PageId, PageSpec};
+use crate::web_view::{Events, PageHost, PageId, PageSpec, PageTarget};
 
 /// What starts the WebViews (keeping sites' data under the first argument, on the GPU at the
 /// second): the WPE thread in the app, a recorder in tests.
@@ -39,8 +40,8 @@ pub(crate) struct Players {
     /// Settings › General › Embedded players.
     pub(crate) settings: EmbeddedPlayers,
     pub(super) web: Web,
-    /// Each live player's frames.
-    pub(super) surfaces: HashMap<PlayerKey, NativeSurface>,
+    /// Each live player's page target.
+    pub(super) targets: HashMap<PlayerKey, PageTarget>,
     /// Where each player's box was last drawn (window points).
     pub(super) rects: HashMap<PlayerKey, [f32; 4]>,
     /// The size and scale each live page was last given.
@@ -80,7 +81,7 @@ impl Players {
             store: PlayerStore::default(),
             settings: EmbeddedPlayers::default(),
             web: Web::NotStarted,
-            surfaces: HashMap::new(),
+            targets: HashMap::new(),
             rects: HashMap::new(),
             sent: HashMap::new(),
             ringing: HashSet::new(),
@@ -95,7 +96,7 @@ impl Players {
         }
     }
 
-    /// The window starts: frames landing on a surface redraw it.
+    /// The window starts: frames landing on a page's target redraw it (Linux).
     pub(crate) fn set_waker(&mut self, waker: rune::Waker) {
         self.waker = Some(waker);
     }
@@ -124,7 +125,7 @@ impl Players {
                     PlayerShown {
                         phase,
                         ring: self.ringing.contains(&key),
-                        surface: self.surfaces.get(&key).cloned(),
+                        target: self.targets.get(&key).cloned(),
                         chrome: self.hovered.contains(&key) || self.focused == Some(key),
                         cursor: self.cursors.get(&key).copied().unwrap_or_default(),
                         in_viewer: viewer == Some(key),
@@ -134,7 +135,7 @@ impl Players {
             .collect();
         PlayersView {
             loadable: self.loadable(),
-            shown: Arc::new(shown),
+            shown: Rc::new(shown),
         }
     }
 
@@ -147,9 +148,9 @@ impl Players {
         self.cursors.get(&key).copied().unwrap_or_default()
     }
 
-    /// The surface of `key`'s live player.
-    pub(crate) fn surface(&self, key: PlayerKey) -> Option<NativeSurface> {
-        self.surfaces.get(&key).cloned()
+    /// The page target of `key`'s live player.
+    pub(crate) fn target(&self, key: PlayerKey) -> Option<PageTarget> {
+        self.targets.get(&key).cloned()
     }
 }
 
@@ -231,10 +232,7 @@ impl Shell {
             self.run_player_commands(commands);
             return;
         };
-        let surface = NativeSurface::new();
-        if let Some(waker) = &self.players.waker {
-            surface.set_waker(Arc::clone(waker));
-        }
+        let target = crate::web_view::new_target(self.players.waker.as_ref());
         let (size_pt, _) = self.player_box(key);
         let kept = player.clone();
         views.open(
@@ -245,11 +243,11 @@ impl Shell {
                 site: player.provider.key().to_owned(),
                 size_pt,
                 scale: self.scale,
-                surface: surface.clone(),
+                target: target.clone(),
                 muted,
             },
         );
-        self.players.surfaces.insert(key, surface);
+        self.players.targets.insert(key, target);
         self.players.sent.insert(key, (size_pt, self.scale));
         self.players.cursors.remove(&key);
     }
@@ -267,7 +265,7 @@ impl Shell {
             .into_iter()
             .map(|(key, _)| key)
             .collect();
-        self.players.surfaces.retain(|key, _| live.contains(key));
+        self.players.targets.retain(|key, _| live.contains(key));
         self.players.ringing.retain(|key| live.contains(key));
         self.players.sent.retain(|key, _| live.contains(key));
         self.players.hovered.retain(|key| live.contains(key));

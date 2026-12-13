@@ -4,15 +4,15 @@
 //! glass buttons on hover or focus, the poster with its note once released, and the failure.
 //! Every state keeps the box reserved at Embed size, so no state moves the row. Pure.
 //!
-//! The live page is a `NativeSurface` element: it scrolls and clips with its row, under the
-//! pills, with menus and dialogs above it. It forwards the pointer and keys to the page (the
+//! The live page is its page target (`web_view::PageTarget`): it scrolls and clips with its
+//! row, under the pills, with menus and dialogs above it. It forwards the pointer and keys to the page (the
 //! first Esc stays Papo's) and reports where it is, for the out-of-view rule.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::rc::Rc;
 
 use rune::edit::KeyEvent;
-use rune::{Color, Cursor, El, NativeSurface, SurfaceFit, Tx, col, el, icon, row};
+use rune::{Color, Cursor, El, Tx, col, el, icon, row};
 
 use crate::design::{
     FOCUS_RING_PT, Look, PLAYER_DIM_ALPHA, PLAYER_GLASS_GAP_PT, PLAYER_GLASS_PT,
@@ -23,7 +23,7 @@ use crate::message_media::received::MediaAt;
 use crate::provider_players::{Phase, PlayerKey};
 use crate::strings;
 use crate::timeline::TimelineHost;
-use crate::web_view::{PageInput, PointerButton};
+use crate::web_view::{PageInput, PageTarget, PointerButton};
 
 mod overlays;
 
@@ -68,7 +68,9 @@ pub(crate) struct PlayersView {
     /// Players can load: switched on, and WPE WebKit was found (or isn't known missing yet).
     /// Without, the disc reads Open in browser and nothing is loaded.
     pub(crate) loadable: bool,
-    pub(crate) shown: Arc<HashMap<PlayerKey, PlayerShown>>,
+    /// One frame's look, shared by every box drawing it (`Rc`: a macOS page target is a
+    /// main-thread `NativeView`).
+    pub(crate) shown: Rc<HashMap<PlayerKey, PlayerShown>>,
 }
 
 /// One player's look.
@@ -77,8 +79,8 @@ pub(crate) struct PlayerShown {
     pub(crate) phase: Phase,
     /// Loading has taken half a second: the ring shows.
     pub(crate) ring: bool,
-    /// The live page's frames.
-    pub(crate) surface: Option<NativeSurface>,
+    /// The live page's target.
+    pub(crate) target: Option<PageTarget>,
     /// The pointer or keyboard is on it: its glass buttons show.
     pub(crate) chrome: bool,
     /// The cursor the page asked for.
@@ -149,10 +151,10 @@ pub(crate) fn player<S: TimelineHost>(
                     built
                 }
             }
-            Phase::Playing => match &state.surface {
-                Some(surface) => holder
+            Phase::Playing => match &state.target {
+                Some(target) => holder
                     .child(poster)
-                    .child(live::<S>(shown, state, surface, look)),
+                    .child(live::<S>(shown, state, target, look)),
                 None => holder.child(poster).child(dim::<S>()).child(chip),
             },
             Phase::Stopped => holder
@@ -165,7 +167,7 @@ pub(crate) fn player<S: TimelineHost>(
         },
     };
     let live = state.is_some_and(|state| {
-        state.phase == Phase::Playing && state.surface.is_some() && !state.in_viewer
+        state.phase == Phase::Playing && state.target.is_some() && !state.in_viewer
     });
     let mut column = col().w(PLAYER_GLASS_PT).gap(PLAYER_GLASS_GAP_PT);
     if live && state.is_some_and(|state| state.chrome) {
@@ -283,15 +285,15 @@ pub(super) fn play_disc_of<S: TimelineHost>(
         .child(disc)
 }
 
-/// The live page: its frames fill the box.
+/// The live page: it fills the box.
 fn live<S: TimelineHost>(
     shown: &PlayerBox<'_>,
     state: &PlayerShown,
-    surface: &NativeSurface,
+    target: &PageTarget,
     look: &Look,
 ) -> El {
     let label = strings::embed_player_label(shown.provider, shown.title);
-    let page = page::<S>(shown.at, shown.key, surface, state.cursor, label, look).pin(
+    let page = page::<S>(shown.at, shown.key, target, state.cursor, label, look).pin(
         Some(0.0),
         Some(0.0),
         Some(0.0),
@@ -303,13 +305,13 @@ fn live<S: TimelineHost>(
 }
 
 /// Player `key`'s page as an element, wherever it is drawn (its box or the viewer): its
-/// frames, its cursor, and the pointer, keys and focus forwarded to it (the first Esc and the
+/// target, its cursor, and the pointer, keys and focus forwarded to it (the first Esc and the
 /// Menu key stay Papo's); a secondary click opens the card's menu. Spoken as a region named
 /// `label`.
 pub(crate) fn page<S: TimelineHost>(
     at: MediaAt,
     key: PlayerKey,
-    surface: &NativeSurface,
+    target: &PageTarget,
     cursor: Cursor,
     label: String,
     look: &Look,
@@ -317,8 +319,7 @@ pub(crate) fn page<S: TimelineHost>(
     let send = move |host: &mut S, input: PageInput, tx: &mut Tx| {
         host.player_event(at, key, PlayerEvent::Input(input), tx);
     };
-    el().key(page_key(key))
-        .native_surface(surface, SurfaceFit::Fill)
+    crate::web_view::show(el().key(page_key(key)), target)
         .cursor(cursor)
         .focusable(true)
         .role("region")

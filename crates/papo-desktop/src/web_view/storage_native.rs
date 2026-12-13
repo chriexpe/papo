@@ -115,7 +115,7 @@ fn open(views: &WebViews, server: &Server, id: u64, site: &str, path: &str) {
             site: site.into(),
             size_pt: [320.0, 180.0],
             scale: 1.0,
-            surface: NativeSurface::new(),
+            target: NativeSurface::new(),
             muted: true,
         },
     );

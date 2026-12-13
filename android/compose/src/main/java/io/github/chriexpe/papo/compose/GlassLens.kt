@@ -120,6 +120,8 @@ internal fun Modifier.glassLens(
                 haze.areas
                     .sortedBy { it.zIndex }
                     .forEach { area ->
+                        // A capture this pill is inside is never drawn behind it (a cycle).
+                        if (HazeAreas.isDrawing(area)) return@forEach
                         val layer = area.contentLayer ?: return@forEach
                         translate(
                             area.positionOnScreen.x - onScreen.x,

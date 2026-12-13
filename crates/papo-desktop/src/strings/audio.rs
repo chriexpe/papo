@@ -43,6 +43,21 @@ pub(crate) fn settings_keep_playing_sub() -> &'static str {
     text!("settings.keep_playing_sub")
 }
 
+/// Video storage.
+pub(crate) fn settings_video_storage() -> &'static str {
+    text!("settings.video_storage")
+}
+
+/// Video storage's summary.
+pub(crate) fn settings_video_storage_sub() -> &'static str {
+    text!("settings.video_storage_sub")
+}
+
+/// Video storage: Off.
+pub(crate) fn settings_video_storage_off() -> &'static str {
+    text!("settings.video_storage_off")
+}
+
 /// Keep playing when hidden: Nothing.
 pub(crate) fn settings_keep_nothing() -> &'static str {
     text!("settings.keep_nothing")

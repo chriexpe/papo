@@ -6,9 +6,11 @@
 //! request from where reading is, written into a private partial file at the offsets it
 //! carries, running at most [`READ_AHEAD_BYTES`] ahead of the reader; a read past what that
 //! request fills (a seek) starts one request there, and bytes already written are not asked for
-//! again. Once every byte is in, the file is hashed and promoted into content-addressed storage
-//! under this account's reference, as a whole download would be. A server that answers a range
-//! request with the whole file (200) is read once, from its start, and never asked again.
+//! again. Once every byte is in, a file that fits the video space (`videos`) is hashed and
+//! promoted into content-addressed storage under this account's reference, kept apart from the
+//! ordinary cache; a larger one is read in place until the stream drops. A held file read again
+//! counts as used, so the space evicts the videos watched longest ago. A server that answers a
+//! range request with the whole file (200) is read once, from its start, and never asked again.
 //!
 //! A download holds the representation's flight registration (`flights`), so an invalidation
 //! during it keeps its bytes out of the store, and a whole fetch meanwhile waits on it. It takes
@@ -177,9 +179,9 @@ impl MediaService {
     /// this account's held file, else downloading as it is read. Disk first, like `fetch`.
     /// Admission happens when opening the stream. Bytes already available to that
     /// stream remain readable across later access changes. New opens and promotion
-    /// into the account cache are separately fenced.
+    /// into the video space are separately fenced.
     /// # Errors
-    /// Returns invalid data for another source, a file past the attachment limit as too large,
+    /// Returns invalid data for another source, a file past the stream limit as too large,
     /// and lifecycle, backend, filesystem or storage failures.
     pub async fn stream(&self, source: MediaSource) -> Result<Generated<MediaStream>, MediaError> {
         if !matches!(
@@ -258,6 +260,10 @@ async fn held(
             .await?;
         return Ok(None);
     };
+    // Watched again: the video space evicts it last. The file plays all the same if this fails.
+    if let Err(error) = store.touch(reference.digest).await {
+        log::debug!("a held video was not marked used: {error}");
+    }
     let mut coverage = Coverage::default();
     coverage.insert(0, total);
     Ok(Some(MediaStream {

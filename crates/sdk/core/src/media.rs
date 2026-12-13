@@ -22,6 +22,7 @@ mod service;
 mod stream;
 #[cfg(test)]
 mod tests;
+mod videos;
 
 use crate::{
     ClientError, DataRoot, StorageError,
@@ -31,12 +32,14 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
+pub(crate) use collection::parse_digest;
 pub use emojis::{EmojiMetadata, EmojiPage};
 pub(crate) use pins::ReadPin as OwnedMediaPin;
 pub use ranges::MediaRange;
 pub use save::{MediaSave, SaveFailure, SaveProgress, SaveState, SaveTarget};
 pub use service::MediaService;
 pub use stream::MediaStream;
+pub(crate) use videos::Space;
 
 /// An account-mediated remote representation or durably owned GIF.
 /// A local digest is deliberately not a retrieval capability.
@@ -165,6 +168,17 @@ impl MediaSource {
 }
 
 impl MediaError {
+    /// Whether asking again cannot help: the server refused or no longer has this media (403,
+    /// 404, 410, which a relay also answers when the site it relays refuses for good), or it is
+    /// past the size a client may read. A client offers no Retry for these.
+    #[must_use]
+    pub fn is_permanent(&self) -> bool {
+        matches!(
+            self,
+            Self::TooLarge | Self::Transport(papo_api::media::MediaError::TooLarge)
+        ) || download::denied(self)
+    }
+
     /// Whether this failure is the disk's (a media file or the media index), not the session's,
     /// the network's or shutdown's.
     pub(crate) fn is_disk_fault(&self) -> bool {
@@ -224,6 +238,8 @@ pub(crate) struct MediaStore {
     /// The credential-free HTTP client for provider media and catalogs, built once so its
     /// connections are reused.
     anonymous: Arc<std::sync::Mutex<Option<reqwest::Client>>>,
+    /// The size of the space finished streams are kept in.
+    pub(crate) video_space: videos::VideoSpace,
 }
 
 impl MediaStore {
@@ -247,6 +263,7 @@ impl MediaStore {
             verified: stream::Verified::default(),
             collection: Arc::default(),
             anonymous: Arc::default(),
+            video_space: videos::VideoSpace::default(),
         })
     }
 

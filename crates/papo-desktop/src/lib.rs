@@ -141,6 +141,7 @@ mod tray_icon;
 mod trusted_domains;
 mod typing_line;
 mod unsent_media;
+mod video_storage;
 mod video_store;
 mod video_surface;
 mod video_volume;

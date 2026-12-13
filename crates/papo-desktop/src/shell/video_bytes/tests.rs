@@ -1,4 +1,5 @@
-//! Exit while a native poster pipeline reads an admitted SDK stream whose next range is held.
+//! Exit while a native poster pipeline reads an admitted SDK stream whose next range is held,
+//! and which failures to open a stream can never be retried.
 
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
@@ -11,6 +12,7 @@ use papo_test_server::{Config, EncodedMedia, TestServer};
 use tokio_util::sync::CancellationToken;
 
 use super::ByteSource;
+use crate::playback::PlaybackFailure;
 
 /// Signals when appsrc enters a real SDK range read, forwarding the pipeline's stop token.
 struct Observed {
@@ -36,17 +38,14 @@ impl ByteSource for Observed {
     }
 }
 
-#[test]
-fn shutdown_releases_a_real_poster_probe_while_its_sdk_range_is_still_held()
--> Result<(), Box<dyn std::error::Error>> {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .build()?;
-    let server = runtime.block_on(TestServer::start(Config::default()))?;
-    let root = tempfile::tempdir()?;
-    let mut client = Client::open(
-        DataRoot::new(root.path()),
+/// A client in `root` with one account registered and signed in on `server`.
+fn signed_in(
+    runtime: &tokio::runtime::Runtime,
+    server: &TestServer,
+    root: &std::path::Path,
+) -> Result<(Client, papo_sdk::AccountId), Box<dyn std::error::Error>> {
+    let client = Client::open(
+        DataRoot::new(root),
         Arc::new(ScriptedSecretStore::default()),
         ClientConfig {
             insecure_loopback: true,
@@ -55,8 +54,6 @@ fn shutdown_releases_a_real_poster_probe_while_its_sdk_range_is_still_held()
         },
     )?;
     let handle = client.handle();
-    let attachment = Uuid::from_u128(701);
-    let path = format!("/attachments/{attachment}");
     let account = runtime.block_on(async {
         let server_id = handle
             .add_server(&server.base_url(), UnixMicros(0))
@@ -75,6 +72,61 @@ fn shutdown_releases_a_real_poster_probe_while_its_sdk_range_is_still_held()
             .await?;
         Ok::<_, papo_sdk::ClientError>(session.account())
     })?;
+    Ok((client, account))
+}
+
+fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+}
+
+#[test]
+fn a_stream_the_server_refuses_for_good_is_gone_and_one_it_fails_is_broken()
+-> Result<(), Box<dyn std::error::Error>> {
+    let runtime = runtime()?;
+    let server = runtime.block_on(TestServer::start(Config::default()))?;
+    let root = tempfile::tempdir()?;
+    let (mut client, account) = signed_in(&runtime, &server, root.path())?;
+    let handle = client.handle();
+    for (n, status, expected) in [
+        (702, 404, PlaybackFailure::Gone),
+        (703, 410, PlaybackFailure::Gone),
+        (704, 502, PlaybackFailure::Broken),
+    ] {
+        let attachment = Uuid::from_u128(n);
+        runtime.block_on(server.set_encoded_media(EncodedMedia {
+            path: format!("/attachments/{attachment}"),
+            bytes: Vec::new(),
+            status,
+            content_range: None,
+            users: [account.user().to_string()].into_iter().collect(),
+            etag: None,
+            ranges: false,
+        }))?;
+        let opened = runtime.block_on(super::streamed(
+            &handle,
+            account,
+            MediaSource::Attachment(attachment),
+        ));
+        assert_eq!(opened.err(), Some(expected), "status {status}");
+    }
+    client.shutdown()?;
+    runtime.block_on(server.shutdown())?;
+    Ok(())
+}
+
+#[test]
+fn shutdown_releases_a_real_poster_probe_while_its_sdk_range_is_still_held()
+-> Result<(), Box<dyn std::error::Error>> {
+    let runtime = runtime()?;
+    let server = runtime.block_on(TestServer::start(Config::default()))?;
+    let root = tempfile::tempdir()?;
+    let (mut client, account) = signed_in(&runtime, &server, root.path())?;
+    let handle = client.handle();
+    let attachment = Uuid::from_u128(701);
+    let path = format!("/attachments/{attachment}");
     runtime.block_on(server.set_encoded_media(EncodedMedia {
         path: path.clone(),
         bytes: vec![0],
@@ -91,7 +143,9 @@ fn shutdown_releases_a_real_poster_probe_while_its_sdk_range_is_still_held()
     });
     runtime.block_on(first.wait_started())?;
     first.release();
-    let source = runtime.block_on(read)?.ok_or("stream did not open")?;
+    let source = runtime
+        .block_on(read)?
+        .map_err(|failure| format!("stream did not open: {failure:?}"))?;
     runtime.block_on(rest.wait_started())?;
     let engine = crate::playback::engine(papo_call::LocalPlayback::new());
     let probe = Arc::clone(&engine);

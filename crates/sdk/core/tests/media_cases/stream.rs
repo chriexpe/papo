@@ -6,14 +6,20 @@
 use super::*;
 
 /// A video of `length` bytes whose every byte tells its offset.
-fn video(length: usize) -> Vec<u8> {
+pub(super) fn video(length: usize) -> Vec<u8> {
     (0..length)
         .map(|at| u8::try_from(at % 251).unwrap_or(0))
         .collect()
 }
 
 /// Serves `bytes` at attachment `id` for `session`, answering ranges when `ranges`.
-async fn serve(f: &Fixture, session: &Session, id: Uuid, bytes: Vec<u8>, ranges: bool) -> Result {
+pub(super) async fn serve(
+    f: &Fixture,
+    session: &Session,
+    id: Uuid,
+    bytes: Vec<u8>,
+    ranges: bool,
+) -> Result {
     let mut answer = encoded(
         format!("/attachments/{id}"),
         BTreeSet::from([session.account().user().to_string()]),
@@ -25,7 +31,7 @@ async fn serve(f: &Fixture, session: &Session, id: Uuid, bytes: Vec<u8>, ranges:
 }
 
 /// Reads all of `stream` front to back in `piece`-byte reads.
-async fn read_all(stream: &papo_sdk::MediaStream, piece: usize) -> Result<Vec<u8>> {
+pub(super) async fn read_all(stream: &papo_sdk::MediaStream, piece: usize) -> Result<Vec<u8>> {
     let mut read = Vec::new();
     loop {
         let bytes = stream.read(read.len() as u64, piece).await?;
@@ -37,7 +43,7 @@ async fn read_all(stream: &papo_sdk::MediaStream, piece: usize) -> Result<Vec<u8
 }
 
 /// `source` as this account holds it, once the stream that read it through has stored it.
-async fn kept(session: &Session, source: &MediaSource) -> Result<Vec<u8>> {
+pub(super) async fn kept(session: &Session, source: &MediaSource) -> Result<Vec<u8>> {
     for _ in 0..200 {
         if let Ok(held) = session.media().cached(source.clone()).await {
             return Ok(held.value.bytes.to_vec());
@@ -47,7 +53,7 @@ async fn kept(session: &Session, source: &MediaSource) -> Result<Vec<u8>> {
     Err("never kept".into())
 }
 
-fn partial_files(f: &Fixture) -> Result<usize> {
+pub(super) fn partial_files(f: &Fixture) -> Result<usize> {
     let mut found = 0;
     for prefix in std::fs::read_dir(f.profile.path().join("media"))? {
         let prefix = prefix?;

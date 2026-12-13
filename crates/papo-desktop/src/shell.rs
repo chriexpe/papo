@@ -192,6 +192,8 @@ pub(crate) struct Shell {
     /// The settings row that asked for each store's latest change: a write
     /// queued behind another reports to it.
     latest_rows: settings_file::LatestRows,
+    /// Video storage's latest choice, applied to the SDK one change at a time.
+    video_space: crate::video_storage::SpaceApplier,
     /// The shown channel's description strip.
     description: description::Description,
     /// The notice pill, while one shows.
@@ -431,6 +433,7 @@ impl Default for Shell {
             dm_access: std::collections::BTreeMap::new(),
             description: description::Description::default(),
             latest_rows: settings_file::LatestRows::default(),
+            video_space: crate::video_storage::SpaceApplier::default(),
             notice: None,
             tooltips: crate::tooltip::Tooltips::default(),
             drop_hover: false,
@@ -537,6 +540,7 @@ impl BridgeHost for Shell {
         self.start_calls(&sdk);
         self.start_update_checks(&sdk);
         self.sdk = Some(sdk);
+        self.apply_video_storage(self.conversations.settings().video_storage);
         if let Some(route) = self.clicked_before_sdk.take() {
             self.open_restored(route);
         }

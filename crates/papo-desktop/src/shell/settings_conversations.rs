@@ -11,6 +11,7 @@ use rune::Tx;
 use super::Shell;
 use crate::conversation_settings::ConversationSettings;
 use crate::settings::{Change, RowId, SizeChoice, SizeSetting, SizedMedia, Target};
+use crate::video_storage::VideoStorage;
 
 impl Shell {
     /// Shows `settings` and saves them, the message being read kept in its
@@ -23,6 +24,9 @@ impl Shell {
     ) {
         let reading = self.reading_place();
         self.latest_rows.conversations = row;
+        if settings.video_storage != self.conversations.settings().video_storage {
+            self.apply_video_storage(settings.video_storage);
+        }
         if let Some(next) = self.conversations.change(settings) {
             self.write_conversations(next, row, tx);
         }
@@ -31,6 +35,18 @@ impl Shell {
         self.show_gifs();
         self.want_emoji();
         super::appearance::keep_place(reading, tx);
+    }
+
+    /// Gives the SDK `choice`'s space for kept videos; a smaller one evicts at once. Applied
+    /// when the setting changes and when the SDK opens, not when the save lands: the space
+    /// follows what the row shows.
+    pub(crate) fn apply_video_storage(&self, choice: VideoStorage) {
+        self.video_space.want(choice);
+        let Some(sdk) = &self.sdk else {
+            return;
+        };
+        let applier = self.video_space.clone();
+        sdk.run(move |client| applier.apply(client));
     }
 
     fn write_conversations(
@@ -97,6 +113,7 @@ pub(super) fn applied(
         Change::CompactVideos(choice) => next.compact_videos = choice,
         Change::Switch(RowId::LinkPreviews, on) => next.link_previews = on,
         Change::KeepPlaying(choice) => next.keep_playing = choice,
+        Change::VideoStorage(choice) => next.video_storage = choice,
         Change::Slider { row, value, .. } => {
             let media = SizedMedia::of_slider(row)?;
             let current = match media {

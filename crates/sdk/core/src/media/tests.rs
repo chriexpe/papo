@@ -3,7 +3,7 @@
 use super::*;
 use crate::storage_tests::{Fixture, account, address};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashSet},
     time::{Duration, SystemTime},
 };
 
@@ -36,7 +36,10 @@ fn digest_deduplication_never_manufactures_another_accounts_reference() {
         store
             .writer
             .cache_write(move |tx| -> Result<(), MediaError> {
-                tx.execute("INSERT INTO files VALUES(?1,1)", [digest.as_slice()])?;
+                tx.execute(
+                    "INSERT INTO files(digest,last_used) VALUES(?1,1)",
+                    [digest.as_slice()],
+                )?;
                 tx.execute(
                     "INSERT INTO refs VALUES(?1,?2,?3,?4)",
                     rusqlite::params![index::account_key(first), key, digest.as_slice(), metadata],
@@ -138,7 +141,10 @@ fn corrupted_reference_metadata_cannot_redirect_a_granted_digest() {
         store
             .writer
             .cache_write(move |tx| -> Result<(), MediaError> {
-                tx.execute("INSERT INTO files VALUES(?1,1)", [digest.as_slice()])?;
+                tx.execute(
+                    "INSERT INTO files(digest,last_used) VALUES(?1,1)",
+                    [digest.as_slice()],
+                )?;
                 tx.execute(
                     "INSERT INTO refs VALUES(?1,?2,?3,?4)",
                     rusqlite::params![index::account_key(owner), key, digest.as_slice(), metadata],
@@ -166,7 +172,7 @@ fn global_media_eviction_uses_last_access_and_retires_all_shared_refs() {
             .cache_write(move |tx| -> Result<(), MediaError> {
                 for (digest, order) in [(first, 1), (second, 2)] {
                     tx.execute(
-                        "INSERT INTO files VALUES(?1,?2)",
+                        "INSERT INTO files(digest,last_used) VALUES(?1,?2)",
                         rusqlite::params![digest.as_slice(), order],
                     )?;
                 }
@@ -191,7 +197,7 @@ fn global_media_eviction_uses_last_access_and_retires_all_shared_refs() {
             .await
             .unwrap();
         store.touch(first).await.unwrap();
-        assert!(store.evict_one().await.unwrap().is_some());
+        assert!(store.evict_one(Space::Ordinary).await.unwrap().is_some());
         assert!(store.root.media_content(&first).exists());
         assert!(!store.root.media_content(&second).exists());
         assert_eq!(store.verified.usage().0, 1);
@@ -204,6 +210,42 @@ fn global_media_eviction_uses_last_access_and_retires_all_shared_refs() {
                     .is_none()
             );
         }
+    });
+}
+
+#[test]
+fn each_space_evicts_only_its_own_files() {
+    let fixture = Fixture::new();
+    let store = MediaStore::new(fixture.storage()).unwrap();
+    fixture.runtime().block_on(async {
+        let video = store.install(Arc::from(b"video".as_slice())).await.unwrap();
+        let picture = store
+            .install(Arc::from(b"picture".as_slice()))
+            .await
+            .unwrap();
+        store
+            .writer
+            .cache_write(move |tx| -> Result<(), MediaError> {
+                tx.execute(
+                    "INSERT INTO files(digest,last_used,video_bytes) VALUES(?1,1,5)",
+                    [video.as_slice()],
+                )?;
+                tx.execute(
+                    "INSERT INTO files(digest,last_used) VALUES(?1,2)",
+                    [picture.as_slice()],
+                )?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert_eq!(store.kept_videos().await.unwrap(), HashSet::from([video]));
+        // The video is the least recently used, yet the ordinary cache takes the picture.
+        assert!(store.evict_one(Space::Ordinary).await.unwrap().is_some());
+        assert!(store.evict_one(Space::Ordinary).await.unwrap().is_none());
+        assert!(store.root.media_content(&video).exists());
+        assert!(!store.root.media_content(&picture).exists());
+        assert!(store.evict_one(Space::Video).await.unwrap().is_some());
+        assert!(!store.root.media_content(&video).exists());
     });
 }
 

@@ -17,6 +17,7 @@ use crate::design::{Density, MENTION_HIGHLIGHT_HUE_DEGREES};
 use crate::keep_playing::KeepPlaying;
 use crate::settings::{PageId, RowId, SizeChoice, SizeSetting};
 use crate::strings;
+use crate::video_storage::VideoStorage;
 
 /// The hues a highlight's swatches offer, in OKLCH degrees: amber (the
 /// mention's default) first, then around the wheel.
@@ -155,7 +156,23 @@ fn media(cx: &Context<'_>) -> Vec<Row> {
         sub: Some(strings::settings_keep_playing_sub().to_owned()),
         kind: Kind::Choice(keep_playing_name(cx.conversations.keep_playing).to_owned()),
     });
+    rows.push(Row {
+        id: RowId::VideoStorage,
+        title: strings::settings_video_storage().to_owned(),
+        sub: Some(strings::settings_video_storage_sub().to_owned()),
+        kind: Kind::Choice(video_storage_name(cx.conversations.video_storage).to_owned()),
+    });
     rows
+}
+
+/// A Video storage choice's name.
+pub(crate) fn video_storage_name(choice: VideoStorage) -> &'static str {
+    match choice {
+        VideoStorage::Off => strings::settings_video_storage_off(),
+        VideoStorage::Small => "256 MB",
+        VideoStorage::Medium => "512 MB",
+        VideoStorage::Large => "1 GB",
+    }
 }
 
 /// A Compact videos choice's name.

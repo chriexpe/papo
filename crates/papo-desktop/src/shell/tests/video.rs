@@ -296,7 +296,7 @@ fn inline_seek_click_and_drag_seek_once_per_target() {
             key,
             1,
             desired,
-            Some(Box::new(SpyPlayer {
+            Ok(Box::new(SpyPlayer {
                 seeks: Arc::clone(&seeks),
                 position_ms: Arc::clone(&position_ms),
                 duration_ms: 20_000,

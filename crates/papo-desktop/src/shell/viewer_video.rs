@@ -168,8 +168,8 @@ impl Shell {
                     return false;
                 };
                 match player {
-                    Some(player) => video.player = Some(player),
-                    None => video.status.state = PlayerState::Failed(PlaybackFailure::Broken),
+                    Ok(player) => video.player = Some(player),
+                    Err(failure) => video.status.state = PlayerState::Failed(failure),
                 }
                 true
             });

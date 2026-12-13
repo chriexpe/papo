@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use papo_sdk::{AccountId, ClientHandle, MediaSource};
 
-use crate::playback::ByteSource;
+use crate::playback::{ByteSource, PlaybackFailure};
 
 /// A stream and the runtime its reads wait on.
 struct Streamed {
@@ -47,28 +47,38 @@ impl ByteSource for Streamed {
 
 /// `source` opened from `account`'s media for reading by ranges. Call it on the SDK's runtime:
 /// its reads wait there.
+/// # Errors
+/// [`PlaybackFailure::Gone`] when asking again cannot help (the SDK's permanent failures),
+/// else [`PlaybackFailure::Broken`].
 pub(super) async fn streamed(
     client: &ClientHandle,
     account: AccountId,
     source: MediaSource,
-) -> Option<Arc<dyn ByteSource>> {
+) -> Result<Arc<dyn ByteSource>, PlaybackFailure> {
     // A sample's clip is bundled (`crate::showroom`): held whole, a few dozen kilobytes.
     if crate::showroom::is_sample(account) {
         let (MediaSource::Attachment(id) | MediaSource::EmbedVideo(id)) = source else {
-            return None;
+            return Err(PlaybackFailure::Broken);
         };
         return crate::showroom::bytes_of(id)
-            .map(|bytes| crate::playback::in_memory(Arc::from(bytes)));
+            .map(|bytes| crate::playback::in_memory(Arc::from(bytes)))
+            .ok_or(PlaybackFailure::Broken);
     }
-    let session = client.session(account).ok()?;
-    let stream = session
-        .media()
-        .stream(source)
-        .await
-        .inspect_err(|error| log::debug!("a video was not opened: {error}"))
-        .ok()?
-        .value;
-    Some(Arc::new(Streamed {
+    let session = client
+        .session(account)
+        .map_err(|_| PlaybackFailure::Broken)?;
+    let stream = match session.media().stream(source).await {
+        Ok(stream) => stream.value,
+        Err(error) => {
+            log::debug!("a video was not opened: {error}");
+            return Err(if error.is_permanent() {
+                PlaybackFailure::Gone
+            } else {
+                PlaybackFailure::Broken
+            });
+        }
+    };
+    Ok(Arc::new(Streamed {
         stream,
         runtime: tokio::runtime::Handle::current(),
     }))

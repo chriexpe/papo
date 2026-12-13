@@ -288,8 +288,8 @@ fn corner_badge(words: String, look: &Look) -> El {
     super::length_badge(words, look)
 }
 
-/// A video that can't play: "This video's format isn't supported." with Save, or "Couldn't
-/// play this video" with Retry, in the box.
+/// A video that can't play: "This video's format isn't supported." with Save, "Couldn't play
+/// this video" with Retry, or, when asking again cannot help, the words alone, in the box.
 fn failure_block<S: MediaHost>(
     at: MediaAt,
     key: MediaKey,
@@ -297,27 +297,33 @@ fn failure_block<S: MediaHost>(
     look: &Look,
 ) -> El {
     let (said, action) = match failure {
-        PlaybackFailure::Unsupported => strings::video_unsupported(),
+        PlaybackFailure::Unsupported => {
+            let (said, save) = strings::video_unsupported();
+            (said, Some(save))
+        }
         PlaybackFailure::Broken | PlaybackFailure::Unavailable => (
             strings::video_failed().to_owned(),
-            strings::media_retry().to_owned(),
+            Some(strings::media_retry().to_owned()),
         ),
+        PlaybackFailure::Gone => (strings::video_failed().to_owned(), None),
     };
     let unsupported = failure == PlaybackFailure::Unsupported;
-    let action = text(action)
-        .font(look.font(TYPE_CAPTION_MEDIUM))
-        .color(look.palette.link)
-        .key(format!("{}-failure", media_element_key(at)))
-        .role("button")
-        .focusable(true)
-        .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
-        .on_press(move |host: &mut S, tx: &mut Tx| {
-            if unsupported {
-                host.media_press(at, MediaPress::Save, tx);
-            } else {
-                host.video_press(at, key, VideoPress::Retry, tx);
-            }
-        });
+    let action = action.map(|action| {
+        text(action)
+            .font(look.font(TYPE_CAPTION_MEDIUM))
+            .color(look.palette.link)
+            .key(format!("{}-failure", media_element_key(at)))
+            .role("button")
+            .focusable(true)
+            .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
+            .on_press(move |host: &mut S, tx: &mut Tx| {
+                if unsupported {
+                    host.media_press(at, MediaPress::Save, tx);
+                } else {
+                    host.video_press(at, key, VideoPress::Retry, tx);
+                }
+            })
+    });
     col()
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .center()
@@ -328,7 +334,7 @@ fn failure_block<S: MediaHost>(
                 .font(look.font(TYPE_CAPTION))
                 .color(look.palette.text_muted),
         )
-        .child(action)
+        .children(action)
 }
 
 /// A video spoken: "Video, 1:04, muted" (§14.5's strings).

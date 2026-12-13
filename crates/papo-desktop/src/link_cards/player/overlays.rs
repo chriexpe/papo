@@ -174,30 +174,33 @@ pub(super) fn note(look: &Look) -> El {
 /// Read in a polite live region.
 pub(super) fn failed<S: TimelineHost>(at: MediaAt, key: PlayerKey, look: &Look) -> El {
     let button = |name: &str, label: &'static str, shape: Option<&'static rune::Icon>, event| {
-        let mut button = row()
-            .key(format!("{}-{name}", page_key(key)))
-            .h(PLAYER_BUTTON_PT)
-            .px(PLAYER_BUTTON_PAD_PT)
-            .gap(PLAYER_BUTTON_GAP_PT * 0.75)
-            .items_center()
-            .radius(look.radius(RADIUS_CONTROL))
-            .fill(look.palette.surface_hover)
-            .border(1.0, look.palette.line_subtle)
-            .role("button")
-            .focusable(true)
-            .label(label)
-            .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
+        let button = panel_button(format!("{}-{name}", page_key(key)), label, shape, look)
             .on_press(move |host: &mut S, tx: &mut Tx| host.player_event(at, key, event, tx));
-        if let Some(shape) = shape {
-            button = button.child(icon(shape, 14.0).color(look.palette.text_primary));
-        }
-        let button = button.child(
-            text(label)
-                .font(look.font(TYPE_SMALL_MEDIUM))
-                .color(look.palette.text_primary),
-        );
         pressed_by_keys::<S>(button, at, key, event)
     };
+    failure_panel(
+        strings::embed_failed(),
+        row()
+            .gap(PLAYER_BUTTON_GAP_PT)
+            .child(button(
+                "retry",
+                strings::embed_retry(),
+                None,
+                PlayerEvent::Retry,
+            ))
+            .child(button(
+                "browser",
+                strings::embed_open_browser(),
+                Some(&EXTERNAL),
+                PlayerEvent::OpenInBrowser,
+            )),
+        look,
+    )
+}
+
+/// A failure over a card's media box: `image-off`, `message` (read in a polite live region) and
+/// `buttons`, centred on the code surface.
+pub(in crate::link_cards) fn failure_panel(message: &str, buttons: El, look: &Look) -> El {
     el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .fill(look.palette.surface_code)
         .center()
@@ -208,26 +211,41 @@ pub(super) fn failed<S: TimelineHost>(at: MediaAt, key: PlayerKey, look: &Look) 
                 .padding(16.0)
                 .child(icon(&IMAGE_OFF, PLAYER_FAIL_ICON_PT).color(look.palette.text_muted))
                 .child(
-                    text(strings::embed_failed())
+                    text(message)
                         .font(look.font(TYPE_SMALL))
                         .color(look.palette.text_muted)
                         .live_region(rune::LiveRegion::Polite),
                 )
-                .child(
-                    row()
-                        .gap(PLAYER_BUTTON_GAP_PT)
-                        .child(button(
-                            "retry",
-                            strings::embed_retry(),
-                            None,
-                            PlayerEvent::Retry,
-                        ))
-                        .child(button(
-                            "browser",
-                            strings::embed_open_browser(),
-                            Some(&EXTERNAL),
-                            PlayerEvent::OpenInBrowser,
-                        )),
-                ),
+                .child(buttons),
         )
+}
+
+/// A failure panel's button, keyed `key`, without its press.
+pub(in crate::link_cards) fn panel_button(
+    key: String,
+    label: &'static str,
+    shape: Option<&'static rune::Icon>,
+    look: &Look,
+) -> El {
+    let mut button = row()
+        .key(key)
+        .h(PLAYER_BUTTON_PT)
+        .px(PLAYER_BUTTON_PAD_PT)
+        .gap(PLAYER_BUTTON_GAP_PT * 0.75)
+        .items_center()
+        .radius(look.radius(RADIUS_CONTROL))
+        .fill(look.palette.surface_hover)
+        .border(1.0, look.palette.line_subtle)
+        .role("button")
+        .focusable(true)
+        .label(label)
+        .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring);
+    if let Some(shape) = shape {
+        button = button.child(icon(shape, 14.0).color(look.palette.text_primary));
+    }
+    button.child(
+        text(label)
+            .font(look.font(TYPE_SMALL_MEDIUM))
+            .color(look.palette.text_primary),
+    )
 }

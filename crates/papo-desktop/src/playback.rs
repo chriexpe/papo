@@ -38,6 +38,9 @@ pub(crate) enum PlaybackFailure {
     Broken,
     /// GStreamer itself couldn't start, or the audio device refused.
     Unavailable,
+    /// The server refuses its bytes for good or no longer has them, or it is past what a
+    /// stream may read: asking again cannot help, so nothing offers Retry.
+    Gone,
 }
 
 /// What a probe found in media.

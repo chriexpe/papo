@@ -98,6 +98,16 @@ pub(crate) fn embed_failed() -> &'static str {
     text!("embed.failed")
 }
 
+/// A relayed video the site refuses for good (§15.3's Refused).
+pub(crate) fn embed_refused(provider: &str) -> String {
+    template!("embed.refused", "provider" => provider)
+}
+
+/// A relayed video refused for good, from a site without a name.
+pub(crate) fn embed_refused_unnamed() -> &'static str {
+    text!("embed.refused_unnamed")
+}
+
 /// A failed player's Retry.
 pub(crate) fn embed_retry() -> &'static str {
     text!("embed.retry")

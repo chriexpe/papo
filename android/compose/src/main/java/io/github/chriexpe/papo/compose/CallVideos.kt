@@ -3,8 +3,8 @@ package io.github.chriexpe.papo.compose
 import android.graphics.SurfaceTexture
 import android.util.Log
 import android.view.Surface
+import androidx.compose.runtime.mutableStateMapOf
 import com.papo.sdk.NativeVideo
-import com.papo.sdk.VideoSize
 import com.papo.sdk.generated.FfiCall
 import com.papo.sdk.generated.FfiVideoDestination
 import com.papo.sdk.generated.FfiVideoTarget
@@ -31,6 +31,12 @@ internal class CallVideos(
     private var interest: Pair<CallControlTarget, Set<CallVideo>>? = null
     private var withdrawal: Job? = null
     private val attached = mutableSetOf<VideoAttachment>()
+    // Each picture's shape (width / height) once its frames have said it, kept across rebinds so a
+    // tile doesn't jump back to square while its picture binds again.
+    private val shapes = mutableStateMapOf<CallVideo, Float>()
+
+    /** [video]'s shape, width / height, once a frame of it has been shown; none until then. */
+    fun shapeOf(video: CallVideo): Float? = shapes[video]
 
     /** [owner] shows [videos] of [target]'s call; the SDK receives every picture someone shows. */
     fun want(owner: Any, target: CallControlTarget, videos: Set<CallVideo>) {
@@ -58,6 +64,7 @@ internal class CallVideos(
         withdrawal?.cancel()
         wanted.clear()
         interest = null
+        shapes.clear()
     }
 
     private fun push(target: CallControlTarget) {
@@ -82,9 +89,8 @@ internal class CallVideos(
         video: CallVideo,
         texture: SurfaceTexture,
         local: Boolean,
-        onSize: (VideoSize?) -> Unit,
     ): VideoAttachment {
-        val attachment = VideoAttachment(target, video, Surface(texture), texture, local, onSize)
+        val attachment = VideoAttachment(target, video, Surface(texture), texture, local)
         attached += attachment
         bind(attachment)
         return attachment
@@ -119,7 +125,10 @@ internal class CallVideos(
                 attachment.destination = destination
                 // The picture's real shape, once its first frame is drawn and on each change; until
                 // then the tile keeps the shape it had, so a rebind doesn't make the layout jump.
-                NativeVideo.shownSize(destination).filterNotNull().collect(attachment.onSize)
+                NativeVideo.shownSize(destination).filterNotNull().collect { size ->
+                    if (size.width > 0 && size.height > 0)
+                        shapes[attachment.video] = size.width.toFloat() / size.height
+                }
             } catch (cancellation: CancellationException) {
                 // Detached: a bind cut short released what it had made; a picture already bound
                 // (its destination set) is released by detach.
@@ -155,7 +164,7 @@ internal class CallVideos(
 
 /**
  * One picture of one attempt drawn on one texture, from [CallVideos.attach] to its detach: a
- * received one, or your own camera's preview when [local]. [onSize] hears its shown size.
+ * received one, or your own camera's preview when [local].
  */
 internal class VideoAttachment(
     val target: CallControlTarget,
@@ -163,7 +172,6 @@ internal class VideoAttachment(
     val surface: Surface,
     val texture: SurfaceTexture,
     val local: Boolean,
-    val onSize: (VideoSize?) -> Unit,
 ) {
     internal var binding: Job? = null
     internal var destination: FfiVideoDestination? = null

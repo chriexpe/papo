@@ -1,13 +1,14 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,12 +17,15 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiVideoKind
+import com.papo.sdk.generated.callTileAspect
+import com.papo.sdk.generated.callTileLayout
 
 /**
  * The tall stage's sizes (docs/design.md §17.12): a phone held upright is a tall surface. The grid
@@ -111,7 +115,7 @@ internal fun CallVideoLayout(
     if (alone) {
         // The picture alone, filling the screen (§7.6).
         val owner = call.people.firstOrNull { it.userId == spotlit.userId } ?: return
-        PlacedTile(call, Placed(owner, spotlit), tiles, Modifier.fillMaxSize())
+        TileRows(call, listOf(Placed(owner, spotlit)), tiles, Modifier.fillMaxSize())
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = TILE_GAP)) {
@@ -142,8 +146,6 @@ internal fun CallVideoLayout(
                 call,
                 pictures,
                 cells,
-                columns,
-                maxHeight,
                 TileActions(tiles.onTap, tiles.onHold, { null }, tiles.chrome, tiles.trailing),
                 onPerson,
                 onMore,
@@ -158,8 +160,6 @@ private fun GridLayout(
     call: CallImage,
     pictures: List<CallVideo>,
     cells: Int,
-    columns: Int,
-    height: Dp,
     tiles: TileActions,
     onPerson: (String) -> Unit,
     onMore: () -> Unit,
@@ -169,25 +169,8 @@ private fun GridLayout(
     val contenders = contenders(call, pictures, everyone)
     val placed = places(call, "grid", contenders, cells)
     val rest = call.people.filter { person -> placed.none { it.person.userId == person.userId } }
-    val rows = (placed.size + columns - 1) / columns
-    // The band stays while it carries the call's buttons, even with nobody left for it.
-    val band = if (rest.isEmpty() && tiles.trailing == null) 0.dp else tiles.band + TILE_GAP
-    val tile = ((height - band - TILE_GAP * (rows - 1)) / rows.coerceAtLeast(1))
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(TILE_GAP, Alignment.CenterVertically),
-    ) {
-        placed.chunked(columns).forEach { row ->
-            Row(
-                Modifier.fillMaxWidth().height(tile),
-                horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
-            ) {
-                row.forEach {
-                    PlacedTile(call, it, tiles, Modifier.weight(1f).fillMaxSize())
-                }
-                repeat(columns - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+        TileRows(call, placed, tiles, Modifier.fillMaxWidth().weight(1f))
         AvatarBand(call, rest, onPerson, onMore, tiles.trailing)
     }
 }
@@ -214,18 +197,44 @@ private fun SpotlightLayout(
     val below = places(call, "below", contenders, ROW_PLACES)
     val rest = others.people.filter { person -> below.none { it.person.userId == person.userId } }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-        PlacedTile(call, Placed(owner, spotlit), tiles, Modifier.fillMaxWidth().weight(1f))
+        TileRows(call, listOf(Placed(owner, spotlit)), tiles, Modifier.fillMaxWidth().weight(1f))
         if (below.isNotEmpty())
-            Row(
-                Modifier.fillMaxWidth().height(ROW_TILE),
-                horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
-            ) {
-                below.forEach {
-                    PlacedTile(call, it, tiles, Modifier.weight(1f).fillMaxSize())
-                }
-                if (below.size < ROW_PLACES) Box(Modifier.weight(1f))
-            }
+            TileRows(call, below, tiles, Modifier.fillMaxWidth().height(ROW_TILE))
         AvatarBand(call, rest, onPerson, onMore, tiles.trailing)
+    }
+}
+
+/**
+ * [placed] at their pictures' shapes, in rows as large as this room allows (docs/design.md §17.2,
+ * the SDK's call tile layout, shared with the desktop): a tile with no picture, or none shown yet,
+ * is square. Which people get tiles is the caller's.
+ */
+@Composable
+private fun TileRows(
+    call: CallImage,
+    placed: List<Placed>,
+    tiles: TileActions,
+    modifier: Modifier = Modifier,
+) {
+    val videos = appCalls()?.videos
+    BoxWithConstraints(modifier) {
+        val aspects = placed.map { tile -> callTileAspect(tile.video?.let { videos?.shapeOf(it) }) }
+        val layout =
+            remember(aspects, maxWidth, maxHeight) {
+                callTileLayout(aspects, maxWidth.value, maxHeight.value, TILE_GAP.value)
+            }
+        placed.forEachIndexed { index, tile ->
+            val place = layout.places.getOrNull(index) ?: return@forEachIndexed
+            // Keyed by whose picture it is, so a tile moving to another place keeps its surface.
+            key(tile.person.userId, tile.video) {
+                PlacedTile(
+                    call,
+                    tile,
+                    tiles,
+                    Modifier.offset(place.x.dp, place.y.dp).size(place.width.dp, place.height.dp),
+                )
+            }
+        }
     }
 }
 
@@ -291,16 +300,9 @@ private fun SpotlightBeside(
             Modifier.fillMaxWidth().weight(1f),
             horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
         ) {
-            PlacedTile(call, Placed(owner, spotlit), tiles, Modifier.weight(1f).fillMaxSize())
+            TileRows(call, listOf(Placed(owner, spotlit)), tiles, Modifier.weight(1f).fillMaxSize())
             if (beside.isNotEmpty())
-                Column(
-                    Modifier.width(BESIDE),
-                    verticalArrangement = Arrangement.spacedBy(TILE_GAP),
-                ) {
-                    beside.forEach {
-                        PlacedTile(call, it, tiles, Modifier.fillMaxWidth().height(tile))
-                    }
-                }
+                TileRows(call, beside, tiles, Modifier.width(BESIDE).fillMaxHeight())
         }
         AvatarBand(call, rest, onPerson, onMore, tiles.trailing)
     }

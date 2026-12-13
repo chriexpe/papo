@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,14 +41,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.papo.sdk.VideoSize
 import com.papo.sdk.generated.FfiCameraFacing
 import com.papo.sdk.generated.FfiVideoKind
-
-/** A picture's shape until its first frame says (most cameras' 16 : 9), and the bounds. */
-private const val PICTURE_ASPECT = 16f / 9f
-private const val TALLEST = 9f / 16f
-private const val WIDEST = 21f / 9f
+import com.papo.sdk.generated.callTileAspect
 
 /**
  * A tile's dark letterbox and its name chip's glass (docs/design.md §17.2: dark in every theme).
@@ -68,11 +62,13 @@ internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier =
     val local =
         video.kind == FfiVideoKind.CAMERA && call.people.any { it.you && it.userId == video.userId }
     val mirrored = local && call.cameraFacing == FfiCameraFacing.FRONT
-    var size by remember(call.target, video) { mutableStateOf<VideoSize?>(null) }
     BoxWithConstraints(modifier.background(LETTERBOX), contentAlignment = Alignment.Center) {
-        val aspect = pictureAspect(size)
-        val wide = maxHeight.value > 0f && maxWidth / maxHeight > aspect
         val videos = appCalls()?.videos ?: return@BoxWithConstraints
+        // The tile takes this shape too (callTileAspect), so the picture fills it; a picture past
+        // 9 : 16 or 21 : 9 is fitted inside it, with bars.
+        val shape = videos.shapeOf(video)
+        val aspect = shape ?: callTileAspect(null)
+        val wide = maxHeight.value > 0f && maxWidth / maxHeight > aspect
         val owner = remember { Any() }
         DisposableEffect(videos, call.target, video, local) {
             if (!local) videos.want(owner, call.target, setOf(video))
@@ -82,8 +78,7 @@ internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier =
             AndroidView(
                 factory = { context ->
                     TextureView(context).apply {
-                        surfaceTextureListener =
-                            PictureSurface(videos, call.target, video, local) { size = it }
+                        surfaceTextureListener = PictureSurface(videos, call.target, video, local)
                     }
                 },
                 modifier =
@@ -94,27 +89,17 @@ internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier =
     }
 }
 
-/**
- * A picture's shape from its shown [size] (docs/design.md §17.2: kept between 9 : 16 and 21 : 9, a
- * picture past them fitted with bars); 16 : 9 until its first frame says.
- */
-internal fun pictureAspect(size: VideoSize?): Float {
-    if (size == null || size.width <= 0 || size.height <= 0) return PICTURE_ASPECT
-    return (size.width.toFloat() / size.height).coerceIn(TALLEST, WIDEST)
-}
-
 /** Binds the picture when its texture comes, gives it back when the texture goes. */
 private class PictureSurface(
     private val videos: CallVideos,
     private val target: CallControlTarget,
     private val video: CallVideo,
     private val local: Boolean,
-    private val onSize: (VideoSize?) -> Unit,
 ) : TextureView.SurfaceTextureListener {
     private var attachment: VideoAttachment? = null
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-        attachment = videos.attach(target, video, texture, local, onSize)
+        attachment = videos.attach(target, video, texture, local)
     }
 
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) =

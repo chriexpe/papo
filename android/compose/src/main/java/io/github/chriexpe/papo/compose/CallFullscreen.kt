@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,8 +46,8 @@ private val PILL_WIDTH = 64.dp
 private val BUTTON = 48.dp
 
 /** The corner row's pill and its buttons: the avatars' size (Christian, 2026-12-13). */
-private val CORNER_PILL = 48.dp
-private val CORNER_BUTTON = 40.dp
+private val CORNER_PILL = 52.dp
+private val CORNER_BUTTON = 44.dp
 
 /** Whether the phone is on its side now. */
 @Composable
@@ -95,7 +96,11 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.type == PointerEventType.Press) touches++
+                    if (event.type != PointerEventType.Press) continue
+                    // A touch on faded controls only brings them back: it doesn't also press
+                    // what lies under it.
+                    if (!shown) event.changes.forEach { it.consume() }
+                    touches++
                 }
             }
         }
@@ -164,7 +169,9 @@ private fun CornerControls(call: CallImage, actions: CallStageActions) {
             CameraButton(call.cameraOn, actions.onCamera, button)
             if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, button)
             SoundButton(call.soundOff, actions.onSound, button)
-            LeaveButton(actions.onLeave, Modifier.width(52.dp).height(CORNER_BUTTON))
+            // Leave stands apart from the rest, so a slip from Sound doesn't end the call.
+            Spacer(Modifier.width(8.dp))
+            LeaveButton(actions.onLeave, Modifier.width(56.dp).height(CORNER_BUTTON))
         }
     }
 }

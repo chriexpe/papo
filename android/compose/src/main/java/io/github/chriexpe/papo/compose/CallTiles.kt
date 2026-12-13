@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.papo.sdk.VideoSize
+import com.papo.sdk.generated.FfiCameraFacing
 import com.papo.sdk.generated.FfiVideoKind
 
 /** A picture's shape until its first frame says (most cameras' 16 : 9), and the bounds. */
@@ -62,9 +63,11 @@ private val CHIP = Color.Black.copy(alpha = 0.55f)
  */
 @Composable
 internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier = Modifier) {
-    // Your own camera is its local preview, mirrored for you (docs/design.md §17.2); others see
-    // it the right way round. It is never asked of the server.
-    val local = call.people.any { it.you && it.userId == video.userId }
+    // Your own camera is its local preview, never asked of the server; the front camera's is
+    // mirrored for you as a mirror would show it (docs/design.md §17.2), the back one's is not.
+    val local =
+        video.kind == FfiVideoKind.CAMERA && call.people.any { it.you && it.userId == video.userId }
+    val mirrored = local && call.cameraFacing == FfiCameraFacing.FRONT
     var size by remember(call.target, video) { mutableStateOf<VideoSize?>(null) }
     BoxWithConstraints(modifier.background(LETTERBOX), contentAlignment = Alignment.Center) {
         val aspect = pictureAspect(size)
@@ -85,7 +88,7 @@ internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier =
                 },
                 modifier =
                     Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = wide)
-                        .then(if (local) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
+                        .then(if (mirrored) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
             )
         }
     }

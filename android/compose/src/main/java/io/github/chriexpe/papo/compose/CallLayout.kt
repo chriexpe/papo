@@ -72,12 +72,18 @@ internal fun CallVideoLayout(
     // §7.6: in the grid a tap on a picture switches to the spotlight, which follows whoever
     // talks; in the spotlight a tap on another picture brings it there, pinned, and a tap on the
     // spotlit one goes back to the grid. The pin, on the spotlit picture only, holds it there or
-    // lets the spotlight follow the talk again. Sideways, Full screen beside it shows it alone.
+    // lets the spotlight follow the talk again. Sideways, Full screen beside it shows it alone;
+    // there a tap only brings the controls back, and the corner buttons pin or leave it.
+    // Your own camera is never put in the spotlight.
     val tiles =
         TileActions(
             onTap = { placed ->
+                val own = placed.person.you && placed.video?.kind == FfiVideoKind.CAMERA
                 when {
                     placed.video == null -> onPerson(placed.person.userId)
+                    alone -> Unit
+                    now.choice == CallLayoutChoice.Automatic -> spotlight?.follow()
+                    own -> Unit
                     now.choice == CallLayoutChoice.Automatic -> spotlight?.follow()
                     placed.video == spotlit -> spotlight?.automatic()
                     else -> spotlight?.pin(placed.video)

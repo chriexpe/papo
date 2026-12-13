@@ -6,6 +6,7 @@ import android.net.Network
 import com.papo.sdk.AndroidSdkClient
 import com.papo.sdk.NativeVideo
 import com.papo.sdk.SecretBytes
+import com.papo.sdk.generated.FfiAccountId
 import com.papo.sdk.generated.FfiClient
 import com.papo.sdk.generated.ffiClientConfig
 import java.io.File
@@ -58,15 +59,16 @@ internal class AppSdk(private val application: Application) {
     /**
      * Asks every saved account to reconnect now, as desktop does after a resume or a network
      * change: an open socket may be dead without knowing it. The SDK keeps its own backoff; a hint
-     * only shortens the wait, and a signed-out account refuses it.
+     * only shortens the wait, and a signed-out account refuses it. [except] is left alone: the
+     * account in a call, whose connection the call shows alive and a reconnect would end.
      */
-    fun reconnectAll() {
+    fun reconnectAll(except: FfiAccountId? = null) {
         val client = (opening.value as? SdkOpening.Ready)?.client ?: return
         scope.launch(Dispatchers.IO) {
             val registry = runCatching { client.observeServers() }.getOrNull() ?: return@launch
             try {
                 registry.snapshot().accounts.forEach { account ->
-                    runCatching { client.reconnectAccount(account.id) }
+                    if (account.id != except) runCatching { client.reconnectAccount(account.id) }
                 }
             } finally {
                 registry.cancel()

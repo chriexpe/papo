@@ -11,7 +11,10 @@ import com.papo.sdk.generated.FfiNotificationPlace
 import com.papo.sdk.generated.FfiNotificationText
 import io.github.chriexpe.papo.notifications.MessageNotifications
 
-/** What a shown notification opens: the account, its conversation and the message in it. */
+/**
+ * What a shown notification opens: the account, its conversation and the message in it. An empty
+ * [messageId] opens the conversation as usual (the call notification opens its call's channel so).
+ */
 internal data class NotifiedMessage(
     val account: FfiAccountId,
     val channelId: String,

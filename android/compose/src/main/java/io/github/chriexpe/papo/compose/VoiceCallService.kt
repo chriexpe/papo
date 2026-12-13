@@ -14,6 +14,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.IBinder
 import android.os.PowerManager
+import com.papo.sdk.generated.FfiAccountId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -126,12 +127,24 @@ class VoiceCallService : Service() {
                 lease.speaking != null -> ui(R.string.call_person_speaking, lease.speaking)
                 else -> uiQuantity(R.plurals.call_people_in_room, lease.people)
             }
+        // A tap opens the call's own screen (papo-compose-design §7.4), as a message notification
+        // opens its conversation; without a call yet, the app.
+        val opens =
+            lease?.let { call ->
+                NotifiedMessage(
+                        FfiAccountId(call.target.serverId, call.target.userId),
+                        call.channelId,
+                        messageId = "",
+                    )
+                    .intent(this)
+            }
+                ?: Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val open =
             PendingIntent.getActivity(
                 this,
                 ID,
-                Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                opens,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         val notification =

@@ -57,8 +57,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Returning to the app is a reconnect hint, as on desktop after a resume.
-        application.sdk.reconnectAll()
+        // Returning to the app is a reconnect hint, as on desktop after a resume. Not for the
+        // account in a call: a reconnect starts a new connection, and the call would end with the
+        // old one.
+        val calling = application.calls.lease.value?.target
+        application.sdk.reconnectAll(except = calling?.let { FfiAccountId(it.serverId, it.userId) })
         application.updates.check()
     }
 

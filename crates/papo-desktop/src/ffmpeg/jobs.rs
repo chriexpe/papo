@@ -10,7 +10,7 @@ use super::run::{Run, RunError, Stdout};
 use super::{Tools, describe};
 use papo_sdk::{
     AudioCoding, ExportFailure, ExportJob, ExportKind, ExportProgress, ExportedFile, MediaFacts,
-    VideoCoding,
+    VideoCoding, export_check,
 };
 use std::ffi::OsString;
 use std::io::Read;
@@ -219,13 +219,13 @@ fn verify(
     stopped: &dyn Fn() -> bool,
 ) -> Result<(MediaFacts, u64), ExportFailure> {
     let output = probe(tools, job.output, stopped)?;
-    let bad = |mismatch: check::Mismatch| {
+    let bad = |mismatch: export_check::Mismatch| {
         log::warn!("an export's output failed its check: {mismatch:?}");
         ExportFailure::BadOutput
     };
-    check::compare(&probed.facts, &output.facts, job.range).map_err(bad)?;
+    export_check::compare(&probed.facts, &output.facts, job.range).map_err(bad)?;
     if let ExportKind::Encode(settings) = job.kind {
-        check::planned(&output.facts, &settings).map_err(bad)?;
+        export_check::planned(&output.facts, &settings).map_err(bad)?;
     }
     let packets = packet_entries("codec_type,pts_time,flags");
     let shown = ffprobe(
@@ -252,8 +252,9 @@ fn verify(
     } else {
         shown.clone()
     };
-    let slack = check::Slack::for_source(&probed.facts);
-    let lead_us = check::hidden(&shown, &stored, slack).map_err(bad)?;
+    let slack = export_check::Slack::for_source(&probed.facts);
+    let stored = check::packets(&stored).len();
+    let lead_us = export_check::hidden(&check::packets(&shown), stored, slack).map_err(bad)?;
     if tools.encode {
         decodes(tools, job.output, output.format, stopped)?;
     }

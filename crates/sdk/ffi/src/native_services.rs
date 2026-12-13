@@ -22,6 +22,12 @@ impl FfiNativeServices {
     pub fn from_sdk(config: papo_sdk_ui::sdk::ClientConfig) -> Arc<Self> {
         Arc::new(Self { config })
     }
+
+    /// The image's media exporter, for the loopback proof's client.
+    #[cfg(feature = "integration-proof")]
+    pub(crate) fn media_exporter(&self) -> Option<Arc<dyn papo_sdk_ui::sdk::MediaExporter>> {
+        self.config.media_exporter.clone()
+    }
 }
 
 #[uniffi::export]

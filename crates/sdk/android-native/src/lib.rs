@@ -3,6 +3,7 @@
 //! No engine registry, independent SDK image, decoded frame array or domain JSON crosses JNI.
 mod destination;
 mod devices;
+mod export;
 #[cfg(feature = "integration-proof")]
 mod integration_proof;
 mod plugins;
@@ -66,8 +67,8 @@ fn system_property(_name: &str) -> Option<String> {
 }
 
 /// Returns a generated owned native-services handle from this exact final image.
-/// The host initializes linked plugins before opening a client. Export tools stay explicitly
-/// unavailable until a host has a real SDK `MediaExporter` implementation to inject.
+/// The host initializes linked plugins before opening a client. The same image's `GStreamer`
+/// is the SDK's media exporter (probe, copy and re-encode).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeServices(
     mut env: JNIEnv<'_>,
@@ -84,6 +85,7 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeServices(
         let config = papo_sdk::ClientConfig {
             media_engine: Some(factory.clone()),
             voice_recorder: Some(factory),
+            media_exporter: Some(Arc::new(export::GstExporter::default())),
             insecure_loopback: dev_loopback(),
             ..Default::default()
         };

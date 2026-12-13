@@ -3,10 +3,12 @@
 //! `ClientConfig::media_exporter`, `FFmpeg` on the desktop). Pure Rust: no subprocess, codec
 //! library or client UI type.
 //!
-//! Owns the contract between the SDK and an exporter. Leaves what to ask for to `video_plan`,
+//! Owns the contract between the SDK and an exporter, and the check every exporter runs on its
+//! output (`export_check`). Leaves what to ask for to `video_plan`,
 //! and running a job (its slot, scratch space, staging, cleaning, verification and admission)
 //! to `outgoing::export`.
 
+pub mod export_check;
 mod facts;
 #[cfg(feature = "test-support")]
 mod fake;

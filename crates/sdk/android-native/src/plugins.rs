@@ -1,4 +1,5 @@
-//! Registers the native call, recording and CPU video plugins linked in this final image.
+//! Registers the native call, recording, CPU video and media export plugins linked in this final
+//! image.
 
 #[cfg(target_os = "android")]
 macro_rules! plugins {
@@ -29,6 +30,7 @@ plugins!(
     gst_plugin_level_register,
     gst_plugin_volume_register,
     gst_plugin_opus_register,
+    gst_plugin_opusparse_register,
     gst_plugin_rtp_register,
     gst_plugin_rtpmanager_register,
     gst_plugin_webrtc_register,
@@ -40,6 +42,13 @@ plugins!(
     gst_plugin_typefindfunctions_register,
     gst_plugin_ogg_register,
     gst_plugin_opensles_register,
+    gst_plugin_isomp4_register,
+    gst_plugin_matroska_register,
+    gst_plugin_videoparsersbad_register,
+    gst_plugin_audioparsers_register,
+    gst_plugin_libav_register,
+    gst_plugin_x264_register,
+    gst_plugin_voaacenc_register,
 );
 
 #[cfg(not(target_os = "android"))]

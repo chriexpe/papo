@@ -1,8 +1,11 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.papo.sdk.generated.FfiEmbedInput
 import com.papo.sdk.generated.FfiMessageTarget
@@ -34,12 +37,21 @@ internal fun EditMessageEmbeds(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     if (cards == null) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(ui(R.string.embed_editor_title)) },
-            text = { Text(ui(R.string.embed_protected_edit)) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(ui(R.string.cancel)) } },
-        )
+        PapoSheet(onDismiss = onDismiss, title = ui(R.string.embed_editor_title)) {
+            Text(
+                ui(R.string.embed_protected_edit),
+                Modifier.padding(horizontal = PapoTheme.look.spaceXs),
+                style = PapoTheme.look.type.body,
+                color = PapoTheme.colors.textSecondary,
+            )
+            SheetButton(
+                ui(R.string.ok),
+                onClick = onDismiss,
+                container = PapoTheme.colors.surfacePillHover,
+                content = PapoTheme.colors.textPrimary,
+                modifier = Modifier.fillMaxWidth().padding(top = PapoTheme.look.spaceMd),
+            )
+        }
         return
     }
     fun save(next: List<FfiEmbedInput>) {

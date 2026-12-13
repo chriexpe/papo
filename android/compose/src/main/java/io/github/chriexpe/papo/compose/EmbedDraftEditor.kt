@@ -1,10 +1,13 @@
+// The custom embed editor (`docs/design.md` §6, embeds): stages a message's cards and hands the
+// complete list to its owner. The rules are the SDK's (`embedIssues`).
+
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package io.github.chriexpe.papo.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -16,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -29,9 +34,9 @@ import com.papo.sdk.generated.FfiEmbedInputProblem
 private const val MAX_EMBEDS = 10
 
 /**
- * The custom embed editor, in the established layout: a chip per card, Edit and Preview, the
- * backend's rules from the SDK under the header. Cancel discards the staged list; Apply hands the
- * complete list to its owner at once.
+ * The custom embed editor: the header pill with Cancel and Apply, the cards as a chip row with Add
+ * card, Edit · Preview and the card's ← →, the backend's rules from the SDK under them. Cancel
+ * discards the staged list; Apply hands the complete list to its owner at once.
  */
 @Composable
 internal fun EmbedDraftEditor(
@@ -58,123 +63,118 @@ internal fun EmbedDraftEditor(
         if (drafts == original || (original.isEmpty() && drafts == listOf(newEmbed()))) onDismiss()
         else confirmDiscard = true
     }
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     Dialog(
         onDismissRequest = ::close,
         properties =
             DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize().background(colors.surfaceContent)) {
             Column(
-                Modifier.fillMaxSize().safeDrawingPadding().imePadding().testTag("embed-editor")
+                Modifier.fillMaxSize().navigationBarsPadding().imePadding().testTag("embed-editor")
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                SettingsPageHeader(
+                    ui(R.string.embed_editor_title),
+                    scope = null,
+                    onBack = ::close,
+                    close = true,
+                    closeLabel = ui(R.string.cancel),
                 ) {
-                    IconButton(onClick = ::close) {
-                        Icon(Icons.Outlined.Close, ui(R.string.cancel))
-                    }
-                    Text(
-                        ui(R.string.embed_editor_title),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
                     TextButton(
                         enabled = !saving && issues.isEmpty(),
                         onClick = { onApply(drafts) },
                     ) {
-                        Text(ui(if (editingMessage) R.string.save else R.string.embed_apply))
-                    }
-                }
-                LazyRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    itemsIndexed(drafts) { index, _ ->
-                        FilterChip(
-                            selected = current == index,
-                            onClick = { selected = index },
-                            label = { Text(ui(R.string.embed_number, index + 1)) },
+                        Text(
+                            ui(if (editingMessage) R.string.save else R.string.embed_apply),
+                            style = look.type.bodyStrong,
+                            color =
+                                if (!saving && issues.isEmpty()) colors.link else colors.textMuted,
                         )
                     }
-                    item {
-                        AssistChip(
-                            enabled = drafts.size < MAX_EMBEDS,
+                }
+                // The cards, then Add card: one row that scrolls sideways (§3 chips).
+                ChipRow {
+                    drafts.indices.forEach { index ->
+                        chip(
+                            "card/$index",
+                            { ui(R.string.embed_number, index + 1) },
+                            selected = current == index,
+                            onClick = { selected = index },
+                        )
+                    }
+                    if (drafts.size < MAX_EMBEDS)
+                        chip(
+                            "add",
+                            { ui(R.string.embed_add) },
+                            selected = false,
                             onClick = {
                                 replace(drafts + newEmbed())
                                 selected = drafts.size - 1
                                 preview = false
                             },
-                            label = { Text(ui(R.string.embed_add)) },
-                            leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                            leading = {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    null,
+                                    Modifier.size(18.dp),
+                                    tint = colors.textSecondary,
+                                )
+                            },
                         )
-                    }
                 }
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = look.spaceLg, vertical = look.spaceSm),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilterChip(
-                        !preview,
-                        onClick = { preview = false },
-                        label = { Text(ui(R.string.embed_edit_tab)) },
-                    )
-                    FilterChip(
+                    SegmentedControl(
+                        listOf(false, true),
                         preview,
-                        onClick = { preview = true },
-                        label = { Text(ui(R.string.embed_preview)) },
+                        label = {
+                            ui(if (it) R.string.embed_preview else R.string.embed_edit_tab)
+                        },
+                        onSelect = { preview = it },
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.weight(1f))
-                    if (drafts.isNotEmpty()) {
-                        IconButton(
-                            enabled = current > 0,
-                            onClick = {
-                                val next = drafts.toMutableList()
-                                java.util.Collections.swap(next, current, current - 1)
-                                replace(next)
-                                selected = current - 1
-                            },
+                    if (drafts.size > 1) {
+                        // Where a card cannot move, its arrow is left out; its place is kept.
+                        MoveButton(
+                            current > 0,
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            ui(R.string.embed_move_before),
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.ArrowBack,
-                                ui(R.string.embed_move_before),
-                            )
+                            val next = drafts.toMutableList()
+                            java.util.Collections.swap(next, current, current - 1)
+                            replace(next)
+                            selected = current - 1
                         }
-                        IconButton(
-                            enabled = current < drafts.lastIndex,
-                            onClick = {
-                                val next = drafts.toMutableList()
-                                java.util.Collections.swap(next, current, current + 1)
-                                replace(next)
-                                selected = current + 1
-                            },
+                        MoveButton(
+                            current < drafts.lastIndex,
+                            Icons.AutoMirrored.Outlined.ArrowForward,
+                            ui(R.string.embed_move_after),
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.ArrowForward,
-                                ui(R.string.embed_move_after),
-                            )
+                            val next = drafts.toMutableList()
+                            java.util.Collections.swap(next, current, current + 1)
+                            replace(next)
+                            selected = current + 1
                         }
                     }
                 }
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    Modifier.weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = look.spaceLg, vertical = look.spaceSm),
+                    verticalArrangement = Arrangement.spacedBy(look.spaceMd),
                 ) {
                     if (saveError.isNotEmpty())
-                        Text(saveError, color = MaterialTheme.colorScheme.error)
+                        Text(saveError, style = look.type.small, color = colors.danger)
                     issues.forEach {
-                        Text(
-                            embedIssueText(it),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Text(embedIssueText(it), style = look.type.small, color = colors.danger)
                     }
-                    if (drafts.isEmpty()) Text(ui(R.string.embed_no_cards))
+                    if (drafts.isEmpty()) SettingsNote(ui(R.string.embed_no_cards))
                     else if (preview) {
-                        Text(
-                            ui(R.string.embed_preview_note),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        SettingsNote(ui(R.string.embed_preview_note))
                         EmbedAuthoringPreview(drafts[current])
                     } else
                         key(current) {
@@ -185,49 +185,81 @@ internal fun EmbedDraftEditor(
                                     replace(drafts.toMutableList().also { it[current] = next })
                                 },
                             )
-                            OutlinedButton(
-                                onClick = {
-                                    replace(drafts.filterIndexed { index, _ -> index != current })
-                                    selected = (current - 1).coerceAtLeast(0)
+                            RowGroup {
+                                row {
+                                    SettingRow(
+                                        ui(R.string.embed_remove),
+                                        icon = Icons.Outlined.DeleteOutline,
+                                        danger = true,
+                                        onClick = {
+                                            replace(
+                                                drafts.filterIndexed { index, _ ->
+                                                    index != current
+                                                }
+                                            )
+                                            selected = (current - 1).coerceAtLeast(0)
+                                        },
+                                    )
                                 }
-                            ) {
-                                Icon(Icons.Outlined.DeleteOutline, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(ui(R.string.embed_remove))
                             }
                         }
                 }
             }
+            // Keep the staged cards mounted on failure, and hold edits and Back while the server
+            // mutation is pending. The owner's unsent chat draft is never involved.
+            if (saving)
+                Box(
+                    Modifier.fillMaxSize().background(colors.scrim).pointerInput(Unit) {
+                        awaitPointerEventScope { while (true) awaitPointerEvent() }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        Modifier.clip(look.pillShape)
+                            .background(colors.surfacePill)
+                            .padding(horizontal = look.spaceLg, vertical = look.spaceMd),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
+                    ) {
+                        CircularProgressIndicator(
+                            Modifier.size(20.dp),
+                            color = colors.accent,
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            ui(R.string.saving),
+                            style = look.type.body,
+                            color = colors.textPrimary,
+                        )
+                    }
+                }
         }
         if (confirmDiscard)
-            AlertDialog(
-                onDismissRequest = { confirmDiscard = false },
-                title = { Text(ui(R.string.embed_discard_title)) },
-                text = { Text(ui(R.string.embed_discard_description)) },
-                confirmButton = { TextButton(onClick = onDismiss) { Text(ui(R.string.discard)) } },
-                dismissButton = {
-                    TextButton(onClick = { confirmDiscard = false }) { Text(ui(R.string.cancel)) }
-                },
-            )
-        // Keep the staged cards mounted on failure, and hold edits and Back while the server
-        // mutation is pending. The owner's unsent chat draft is never involved.
-        if (saving)
-            AlertDialog(
-                onDismissRequest = {},
-                properties =
-                    DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-                confirmButton = {},
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        CircularProgressIndicator(Modifier.size(24.dp))
-                        Text(ui(R.string.saving))
-                    }
-                },
+            ConfirmSheet(
+                Confirmation(
+                    question = ui(R.string.embed_discard_title),
+                    message = ui(R.string.embed_discard_description),
+                    action = ui(R.string.discard),
+                ),
+                onConfirm = onDismiss,
+                onCancel = { confirmDiscard = false },
             )
     }
+}
+
+/** ← or → for the current card; one that cannot move keeps its place, empty. */
+@Composable
+private fun MoveButton(
+    enabled: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    if (enabled)
+        IconButton(onClick = onClick) {
+            Icon(icon, label, tint = PapoTheme.colors.textSecondary)
+        }
+    else Spacer(Modifier.size(48.dp))
 }
 
 /** One broken rule, as before: "Embed 2 · Title: at most 256 characters". */

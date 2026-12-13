@@ -101,6 +101,7 @@ internal fun AccountRecovery(
                     scope = null,
                     onBack = { if (!busy) onDismiss() },
                     close = true,
+                    closeLabel = ui(R.string.close),
                 )
             }
             Box(Modifier.weight(1f)) {

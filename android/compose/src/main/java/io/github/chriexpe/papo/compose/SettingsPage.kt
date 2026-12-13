@@ -154,6 +154,7 @@ internal fun SettingsPageHeader(
     scope: String?,
     onBack: () -> Unit,
     close: Boolean = false,
+    closeLabel: String? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = PapoTheme.colors
@@ -172,7 +173,7 @@ internal fun SettingsPageHeader(
             IconButton(onClick = onBack) {
                 Icon(
                     if (close) Icons.Outlined.Close else Icons.AutoMirrored.Outlined.ArrowBack,
-                    if (close) ui(R.string.close_server_settings)
+                    if (close) closeLabel ?: ui(R.string.close_server_settings)
                     else ui(R.string.back_from_1_s, title),
                     tint = colors.textPrimary,
                 )

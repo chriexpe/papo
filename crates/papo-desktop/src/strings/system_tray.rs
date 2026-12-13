@@ -172,3 +172,8 @@ pub(crate) fn settings_notifications_refused() -> &'static str {
 pub(crate) fn settings_open_system_settings() -> &'static str {
     text!("settings.open_system_settings")
 }
+
+/// macOS: General › System › Start with the window hidden.
+pub(crate) fn settings_start_hidden() -> &'static str {
+    text!("settings.start_hidden")
+}

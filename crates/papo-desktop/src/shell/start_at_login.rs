@@ -1,6 +1,9 @@
 //! Start at login from the shell's side (`docs/design.md` §8, General ›
 //! System): the row's value, and flipping it through `autostart` (the
-//! Background portal inside Flatpak, the XDG autostart entry outside),
+//! Background portal inside Flatpak, the XDG autostart entry outside, the
+//! system's login items on macOS, read when Settings opens and when the
+//! window takes the keyboard back, and waiting while the person must allow
+//! it in System Settings),
 //! the row showing what was asked until the answer comes. While the portal
 //! asks the person the row says it waits; when they say no it says so
 //! until the next change.
@@ -13,7 +16,7 @@
 use rune::Tx;
 
 use super::Shell;
-use crate::autostart::{self, Place};
+use crate::autostart::{self, Holds, Place};
 use crate::settings::rows::AtLoginNote;
 use crate::settings::{RowId, Target};
 
@@ -30,6 +33,9 @@ pub(crate) struct AtLogin {
     /// The person declined the portal's request to turn it on; cleared by
     /// the next change.
     declined: bool,
+    /// macOS: what the system holds, as last read; none until read, or
+    /// where Papo can't start at login (the row is hidden then).
+    login_item: Option<Holds>,
 }
 
 impl Shell {
@@ -39,14 +45,42 @@ impl Shell {
         let place = autostart::place();
         let entry_enabled = match &place {
             Some(Place::Entry(path)) => autostart::entry_enabled(path),
-            Some(Place::Portal) | None => false,
+            _ => false,
         };
         self.at_login = AtLogin {
             place,
             entry_enabled,
             asking: None,
             declined: false,
+            login_item: None,
         };
+    }
+
+    /// macOS: asks the system what it holds for the login item, off the UI
+    /// thread; the row follows the answer.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn read_login_item(&mut self) {
+        if self.at_login.place != Some(Place::LoginItem) || self.at_login.asking.is_some() {
+            return;
+        }
+        let Some(sdk) = &self.sdk else {
+            return;
+        };
+        let updates = sdk.updates();
+        sdk.run(move |_client| async move {
+            let Ok(holds) = tokio::task::spawn_blocking(autostart::read_login_item).await else {
+                return;
+            };
+            updates.send(move |shell| shell.login_item_read(holds));
+        });
+    }
+
+    /// What the system holds for the login item. Returns whether the row changed.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn login_item_read(&mut self, holds: Option<Holds>) -> bool {
+        let changed = self.at_login.login_item != holds;
+        self.at_login.login_item = holds;
+        changed
     }
 
     /// Start at login's row value; none where it can't be set.
@@ -58,6 +92,8 @@ impl Shell {
         match place {
             Place::Portal => Some(self.general.settings().at_login_granted),
             Place::Entry(_) => Some(self.at_login.entry_enabled),
+            #[cfg(target_os = "macos")]
+            Place::LoginItem => self.at_login.login_item.map(Holds::shown_on),
         }
     }
 
@@ -65,6 +101,10 @@ impl Shell {
     /// person to allow it, or they said no. Turning it off asks nothing, and
     /// an entry's write answers at once, so neither has a line.
     pub(crate) fn start_at_login_note(&self) -> Option<AtLoginNote> {
+        // macOS holds it until the person allows it in System Settings.
+        if self.at_login.login_item == Some(Holds::WaitingForApproval) {
+            return Some(AtLoginNote::Waiting);
+        }
         if self.at_login.place != Some(Place::Portal) {
             return None;
         }
@@ -108,8 +148,13 @@ impl Shell {
     }
 
     /// The change to `asked` landed with what holds now, or failed (none).
-    fn start_at_login_set(&mut self, asked: bool, holds: Option<bool>, tx: &mut Tx) {
+    fn start_at_login_set(&mut self, asked: bool, holds: Option<Holds>, tx: &mut Tx) {
         self.at_login.asking = None;
+        #[cfg(target_os = "macos")]
+        if self.at_login.place == Some(Place::LoginItem) && holds.is_some() {
+            self.at_login.login_item = holds;
+        }
+        let holds = holds.map(Holds::shown_on);
         // Only the portal can answer a request to turn it on with off: the
         // person said no.
         self.at_login.declined =
@@ -132,13 +177,13 @@ impl Shell {
                 // Its row hears if the write fails, and the store goes back.
                 self.set_general(settings, Some(RowId::StartAtLogin), tx);
             }
-            Some(Place::Portal) | None => {}
+            _ => {}
         }
     }
 
     /// Where Start at login is set, for a headless test: an entry of the
     /// test's own.
-    // Only the Linux tests use these: Start at login waits for the login item on macOS.
+    // Only the Linux tests use these: their places are the XDG entry and the portal.
     #[cfg(test)]
     #[cfg(not(target_os = "macos"))]
     pub(crate) fn start_at_login_in(&mut self, path: std::path::PathBuf) {
@@ -147,6 +192,7 @@ impl Shell {
             place: Some(Place::Entry(path)),
             asking: None,
             declined: false,
+            login_item: None,
         };
     }
 
@@ -160,6 +206,7 @@ impl Shell {
             entry_enabled: false,
             asking: Some(on),
             declined: false,
+            login_item: None,
         };
     }
 
@@ -170,6 +217,7 @@ impl Shell {
         let Some(asked) = self.at_login.asking else {
             return;
         };
+        let holds = if holds { Holds::On } else { Holds::Off };
         self.start_at_login_set(asked, Some(holds), tx);
     }
 

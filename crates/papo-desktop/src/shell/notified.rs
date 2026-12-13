@@ -324,6 +324,9 @@ impl Shell {
         } else if self.settings.is_some() {
             // Back from System Settings, perhaps with notifications turned on.
             self.read_notification_permission();
+            // Back from System Settings › Login Items, perhaps having allowed it.
+            #[cfg(target_os = "macos")]
+            self.read_login_item();
         }
         self.sync_seen_channel();
     }

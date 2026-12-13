@@ -9,7 +9,8 @@ import org.junit.Test
  * The port computes the desktop's colours, not only colours that pass the floors (a wrong constant
  * would still pass them, the fitting would hide it). The expected values were printed by the
  * desktop's own `design` module (`Palette::with`) on 2026-12-12; each channel may differ by one
- * step of 255, from `f32` rounding between Rust and the JVM.
+ * step of 255, from `f32` rounding between Rust and the JVM. The light themes' tile and panel are
+ * the phone's own: the pill and the sidebar, as on dark themes (Christian, 2026-12-12).
  */
 class PaletteParityTest {
     private class Golden(
@@ -99,8 +100,8 @@ class PaletteParityTest {
                     "pillSelected" to (palette.surfacePillSelected to "#e2ecfa"),
                     "selected" to (palette.surfaceSelected to "#e1eaf7"),
                     "code" to (palette.surfaceCode to "#f2f5f8"),
-                    "tile" to (palette.surfaceTile to "#fbfbfb"),
-                    "panel" to (palette.surfacePanel to "#ffffff"),
+                    "tile" to (palette.surfaceTile to "#ffffff"),
+                    "panel" to (palette.surfacePanel to "#f4f6f9"),
                     "lineSubtle" to (palette.lineSubtle to "#e1e4e8"),
                     "lineStrong" to (palette.lineStrong to "#c7cbcf"),
                     "linePill" to (palette.linePill to "#dde0e3"),
@@ -132,8 +133,8 @@ class PaletteParityTest {
                     "pillSelected" to (palette.surfacePillSelected to "#dbe5f3"),
                     "selected" to (palette.surfaceSelected to "#dae4f1"),
                     "code" to (palette.surfaceCode to "#eaedf0"),
-                    "tile" to (palette.surfaceTile to "#fbfbfb"),
-                    "panel" to (palette.surfacePanel to "#ffffff"),
+                    "tile" to (palette.surfaceTile to "#ffffff"),
+                    "panel" to (palette.surfacePanel to "#eceff2"),
                     "lineSubtle" to (palette.lineSubtle to "#dbdee2"),
                     "lineStrong" to (palette.lineStrong to "#c1c4c9"),
                     "linePill" to (palette.linePill to "#d8dbdf"),
@@ -206,8 +207,8 @@ class PaletteParityTest {
                     "pillSelected" to (palette.surfacePillSelected to "#dce8dd"),
                     "selected" to (palette.surfaceSelected to "#d7e9d9"),
                     "code" to (palette.surfaceCode to "#e6f0e7"),
-                    "tile" to (palette.surfaceTile to "#fbfbfb"),
-                    "panel" to (palette.surfacePanel to "#ffffff"),
+                    "tile" to (palette.surfaceTile to "#ffffff"),
+                    "panel" to (palette.surfacePanel to "#e8f2e9"),
                     "lineSubtle" to (palette.lineSubtle to "#d6e2d8"),
                     "lineStrong" to (palette.lineStrong to "#bac9bc"),
                     "linePill" to (palette.linePill to "#d2ded4"),

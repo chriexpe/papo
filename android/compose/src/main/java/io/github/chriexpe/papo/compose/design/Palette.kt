@@ -20,9 +20,6 @@ private const val SUCCESS_CHROMA = 0.09f
 private const val WARNING_CHROMA = 0.09f
 private const val SCRIM_ALPHA = 0.5f
 
-/** How far a light theme's settings tile moves from the pill toward `text.primary`. */
-private const val LIGHT_TILE_SHARE = 0.035f
-
 /** OLED's selected row mixes into this lightness, since a mix into black shows nothing. */
 private const val OLED_SELECTED_BASE_LIGHTNESS = 0.139f
 
@@ -180,16 +177,11 @@ internal class Palette(
                     dark,
                     text,
                 )
-            val tile: LinearColour
-            val panel: LinearColour
-            if (dark) {
-                tile = pill
-                panel = sidebar
-            } else {
-                tile =
-                    readableBackground(mixLinear(pill, text.primary, LIGHT_TILE_SHARE), dark, text)
-                panel = pill
-            }
+            // On every theme the blocks take the pill and the panel the sidebar. The desktop's
+            // light rule (blocks on the pill, mixed 3.5 % toward the text) all but vanished on a
+            // phone sheet, so light themes follow the dark rule here (Christian, 2026-12-12).
+            val tile = pill
+            val panel = sidebar
             val pillSelected =
                 readableBackground(
                     atLightnessOf(mixOklab(pill, accent, pick(0.14f, 0.12f)), pillHover),

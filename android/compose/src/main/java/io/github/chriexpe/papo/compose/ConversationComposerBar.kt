@@ -146,10 +146,9 @@ internal fun BoxScope.ConversationComposerBar(
             // Voice messages off and nothing to send: the slot is left out (§6).
             else -> null
         }
-    // GIF steps aside while there is text or a tile, and while editing (§6); Emoji stays. While the
-    // picker is open both buttons are its tabs, so GIF stays too (Christian, 2026-12-12).
-    val showGif =
-        edit == null && (pickerTab != null || (draft.text.isBlank() && composer.tiles.isEmpty()))
+    // GIF stays beside Emoji, with or without text (Christian, 2026-12-12); an edit cannot take a
+    // GIF, so it steps aside while editing (§6).
+    val showGif = edit == null
     Column(
         Modifier.align(Alignment.BottomCenter)
             .fillMaxWidth()

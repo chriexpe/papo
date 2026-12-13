@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 internal fun AdaptiveComposer(
     draft: ComposerDraft,
     editor: @Composable (Modifier, List<ComposerMarkdownSpan>) -> Unit,
-    /** The width the buttons beside the field take (they change: GIF steps aside with text). */
+    /** The width the buttons beside the field take (they change: GIF steps aside while editing). */
     actionWidth: Dp,
     actions: @Composable () -> Unit,
 ) {

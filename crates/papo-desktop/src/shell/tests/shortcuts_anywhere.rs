@@ -154,7 +154,12 @@ fn the_page_shows_the_desktop_s_keys_or_the_line_for_a_desktop_without_the_porta
     rt.frame(FRAME_S);
     let tree = super::tree(&rt);
     assert!(rt.find(&RowId::ShortcutSound.key()).is_none());
-    assert!(tree.contains("This desktop doesn"), "{tree}");
+    let unavailable = if cfg!(target_os = "macos") {
+        "macOS doesn"
+    } else {
+        "This desktop doesn"
+    };
+    assert!(tree.contains(unavailable), "{tree}");
 }
 
 #[test]

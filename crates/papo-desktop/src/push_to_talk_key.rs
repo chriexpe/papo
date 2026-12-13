@@ -186,12 +186,10 @@ mod tests {
         }
     }
 
-    fn ctrl() -> Mods {
-        Mods {
-            ctrl: true,
-            cmd: !cfg!(target_os = "macos"),
-            ..Mods::default()
-        }
+    /// Ctrl here, ⌘ on macOS: the modifier of Papo's own chords.
+    fn primary() -> Mods {
+        crate::key_chords::primary_mods()
+    }
     }
 
     #[test]
@@ -208,11 +206,11 @@ mod tests {
         );
         let f9 = press(Key::Function(9), Mods::default());
         assert!(PushToTalkKey::offered(&f9, Some(PhysicalKeyCode::F9)).is_ok());
-        let chord = press(Key::Command('`'), ctrl());
+        let chord = press(Key::Command('`'), primary());
         assert_eq!(
             PushToTalkKey::offered(&chord, Some(PhysicalKeyCode::Backquote)),
             Err(Refused::Papos),
-            "Ctrl chords are Papo's and the editor's"
+            "Ctrl chords (⌘ on macOS) are Papo's and the editor's"
         );
         let super_chord = press(
             Key::Text("`".into()),
@@ -250,7 +248,7 @@ mod tests {
             ..Mods::default()
         };
         assert!(f9.pressed_by(&press(Key::Function(9), shifted), Some(PhysicalKeyCode::F9)));
-        assert!(!f9.pressed_by(&press(Key::Function(9), ctrl()), Some(PhysicalKeyCode::F9)));
+        assert!(!f9.pressed_by(&press(Key::Function(9), primary()), Some(PhysicalKeyCode::F9)));
         assert!(!f9.pressed_by(
             &press(Key::Function(8), Mods::default()),
             Some(PhysicalKeyCode::F8)
@@ -295,7 +293,12 @@ mod tests {
             assert_eq!(PushToTalkKey::of_saved(&saved), Some(key));
         }
         assert_eq!(PushToTalkKey::of_saved("a"), None);
-        assert_eq!(PushToTalkKey::of_saved("ctrl+c"), None, "one of Papo's own");
+        let copy = if cfg!(target_os = "macos") {
+            "super+c"
+        } else {
+            "ctrl+c"
+        };
+        assert_eq!(PushToTalkKey::of_saved(copy), None, "one of Papo's own");
         assert_eq!(PushToTalkKey::of_saved("modifier:nonsense"), None);
         assert_eq!(PushToTalkKey::of_saved(""), None);
     }

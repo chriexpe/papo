@@ -949,4 +949,9 @@
     <string name="audit_something">"algo"</string>
     <string name="couldn_t_save_this_media_try_again">"Não foi possível salvar esta mídia. Tente novamente."</string>
     <string name="images_avatars_stickers_audio_and_video_can_be_fetched_again">"Imagens, avatares, figurinhas, áudio e vídeo podem ser baixados novamente"</string>
+    <string name="call_notification_channel">"Chamadas"</string>
+    <string name="call_connecting">"Conectando…"</string>
+    <string name="call_person_speaking">"%1$s está falando"</string>
+    <string name="call_mute">"Silenciar"</string>
+    <string name="call_unmute">"Ativar mic."</string>
 </resources>

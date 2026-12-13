@@ -1,7 +1,8 @@
 //! The keyring worker's contract with the SDK, against an in-memory backend:
 //! calls run in submission order, a dropped call still finishes, nothing
 //! starts before its first poll, and entries are scoped by the whole key.
-//! The real Secret Service round trip is the ignored test at the end.
+//! The real round trip (the Secret Service, or the Keychain on macOS) is the
+//! ignored test at the end.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -14,7 +15,14 @@ use papo_sdk::secret::{
 use papo_sdk::{AccountId, ServerAddress, Uuid};
 use tokio::sync::Semaphore;
 
-use super::{Backend, Keyring, SecretService, secret_service};
+use super::{Backend, Keyring, SystemKeyring};
+
+/// What names an entry in this platform's keyring.
+#[cfg(target_os = "macos")]
+use super::keychain::service as entry;
+/// What names an entry in this platform's keyring.
+#[cfg(not(target_os = "macos"))]
+use super::secret_service::attributes as entry;
 
 /// What the fake keyring holds and how often it was asked.
 #[derive(Default)]
@@ -218,13 +226,9 @@ fn a_closed_keyring_refuses_calls() {
 
 #[test]
 fn every_part_of_the_key_names_a_different_entry() {
-    let base = secret_service::attributes(key(1, 1));
-    assert_ne!(base, secret_service::attributes(key(2, 1)), "another user");
-    assert_ne!(
-        base,
-        secret_service::attributes(key(1, 2)),
-        "another generation"
-    );
+    let base = entry(key(1, 1));
+    assert_ne!(base, entry(key(2, 1)), "another user");
+    assert_ne!(base, entry(key(1, 2)), "another generation");
     let other_server = SecretKey::new(
         AccountId::new(
             ServerAddress::parse("https://other.example.invalid")
@@ -234,21 +238,26 @@ fn every_part_of_the_key_names_a_different_entry() {
         ),
         CredentialGeneration::new(1),
     );
-    assert_ne!(
-        base,
-        secret_service::attributes(other_server),
-        "another server"
-    );
+    assert_ne!(base, entry(other_server), "another server");
 }
 
 /// Writes, reads back and deletes one entry in the session's real keyring,
 /// through the backend (the SDK's `SecretRead` does not show its value).
-/// Needs a Secret Service, or the Secret portal inside Flatpak, so it runs
-/// only on request: `cargo test -p papo-desktop -- --ignored real_keyring`.
+/// Needs a Secret Service, the Secret portal inside Flatpak, or a logged-in
+/// macOS user's Keychain (tests get Rune's in-memory store only when
+/// headless), so it runs only on request:
+/// `cargo test -p papo-desktop -- --ignored real_keyring`.
 #[test]
-#[ignore = "needs the session's Secret Service"]
+#[ignore = "needs the session's keyring"]
 fn the_real_keyring_round_trips_an_entry() {
-    let mut service = SecretService::default();
+    let mut service = SystemKeyring::default();
+    // Once any test made a headless runtime, Rune hands this process its memory
+    // store: the round trip would then prove nothing about the Keychain.
+    #[cfg(target_os = "macos")]
+    assert!(
+        service.is_persistent(),
+        "run it alone: `cargo test -p papo-desktop -- --ignored real_keyring`"
+    );
     // A user id no account has, so no real entry is touched.
     let key = key(u128::MAX, u64::MAX);
     block_on(async {

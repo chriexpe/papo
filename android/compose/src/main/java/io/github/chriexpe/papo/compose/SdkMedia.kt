@@ -13,6 +13,7 @@ import androidx.media3.datasource.DataSpec
 import com.papo.sdk.generated.FfiMediaSource
 import com.papo.sdk.generated.FfiMediaStream
 import com.papo.sdk.generated.FfiRangeSource
+import com.papo.sdk.generated.mediaSourceStreamsByRange
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -173,9 +174,9 @@ internal class SdkExtractorSource private constructor(private val stream: FfiMed
 /**
  * Copies a file out through the SDK into the app's short-lived export folder, for Open with and
  * Download. Exports older than a day are removed first, as before. A source the SDK streams by
- * range (an attachment, a clip, a blob, an owned GIF) is read that way; a picture the SDK only
- * fetches whole (a link preview's) is read through that fetch. A failure, including one acquiring
- * the source, leaves no export behind.
+ * range (`mediaSourceStreamsByRange`) is read that way; a picture the SDK only fetches whole (a
+ * link preview's) is read through that fetch. A failure, including one acquiring the source, leaves
+ * no export behind.
  */
 internal suspend fun SdkMedia.export(context: Context, name: String): File =
     withContext(Dispatchers.IO) {
@@ -192,7 +193,7 @@ internal suspend fun SdkMedia.export(context: Context, name: String): File =
         val temporary = File.createTempFile("media-", ".$extension", directory)
         try {
             temporary.outputStream().buffered().use { output ->
-                if (streamsByRange(source)) {
+                if (mediaSourceStreamsByRange(source)) {
                     val stream = scope.session.mediaStream(source)
                     try {
                         copyChunks(output) { offset ->
@@ -220,13 +221,6 @@ internal suspend fun SdkMedia.export(context: Context, name: String): File =
             throw failure
         }
     }
-
-/** The sources the SDK's range stream accepts; every other picture is read through its fetch. */
-private fun streamsByRange(source: FfiMediaSource): Boolean =
-    source is FfiMediaSource.Attachment ||
-        source is FfiMediaSource.EmbedVideo ||
-        source is FfiMediaSource.Blob ||
-        source is FfiMediaSource.OwnedGif
 
 private suspend fun copyChunks(
     output: java.io.OutputStream,

@@ -184,13 +184,7 @@ impl MediaService {
     /// Returns invalid data for another source, a file past the stream limit as too large,
     /// and lifecycle, backend, filesystem or storage failures.
     pub async fn stream(&self, source: MediaSource) -> Result<Generated<MediaStream>, MediaError> {
-        if !matches!(
-            source,
-            MediaSource::Attachment(_)
-                | MediaSource::EmbedVideo(_)
-                | MediaSource::Blob(_)
-                | MediaSource::OwnedGif(_)
-        ) {
+        if !source.streams_by_range() {
             return Err(MediaError::InvalidData);
         }
         self.run(move |session, epoch| async move {

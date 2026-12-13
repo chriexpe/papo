@@ -344,3 +344,19 @@ fn verified_memo_after_encoded_collection() {
         assert_eq!(store.verified.usage(), (0, 0));
     });
 }
+
+#[test]
+fn only_whole_encoded_media_streams_by_range() {
+    let id = crate::Uuid::nil();
+    for streamed in [
+        MediaSource::Attachment(id),
+        MediaSource::EmbedVideo(id),
+        MediaSource::Blob("blob".to_owned()),
+        MediaSource::OwnedGif(id),
+    ] {
+        assert!(streamed.streams_by_range(), "{streamed:?}");
+    }
+    for fetched in [MediaSource::Thumbnail(id), MediaSource::ServerIcon] {
+        assert!(!fetched.streams_by_range(), "{fetched:?}");
+    }
+}

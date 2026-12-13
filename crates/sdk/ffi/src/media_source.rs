@@ -32,6 +32,15 @@ impl TryFrom<FfiRangeSource> for sdk::MediaSource {
     }
 }
 
+/// Whether `source` is read by byte ranges (`media_stream`) rather than whole (`media_fetch`): an
+/// original attachment, a relayed embed video, a blob or a retained GIF. A source that does not
+/// parse is read by neither, so it answers false.
+#[uniffi::export]
+#[must_use]
+pub fn media_source_streams_by_range(source: FfiMediaSource) -> bool {
+    sdk::MediaSource::try_from(source).is_ok_and(|source| source.streams_by_range())
+}
+
 /// An SDK media representation, resolved only through an owning session.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiMediaSource {

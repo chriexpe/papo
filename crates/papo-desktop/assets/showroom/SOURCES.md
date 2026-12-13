@@ -25,7 +25,7 @@ project's contributors. Everything here is the project's own work under its lice
 | `compose-spacing.jpg` | The Compose Android client's Message spacing page | 2026-11-06 | A screenshot | None |
 | `compose-call-bar.jpg` | The Compose Android client's call bar | 2026-10-24 | A screenshot (demo server) | None |
 | `rune-current.jpg` | The current desktop on `#testing` | 2026-12 | A headless capture of this client's first-run showroom | Cropped to the app |
-| `rune-appearance-step.jpg` | The current desktop's first-run Appearance step, light theme, Português (Brasil) | 2026-12 | A headless capture of this client | Scaled to 1200 px wide |
+| `rune-appearance-step.jpg` | The current desktop's first-run Appearance step, light theme, Português (Brasil) | 2026-12 | A headless capture of this client | Scaled to 1200 px wide; its top third, so the link card it pictures stays short |
 | `desktop-in-motion.webm` | The current desktop switching channels | 2026-12 | 8 s of headless frames of this client's showroom | Cropped to the app, 960 px, VP9, no sound |
 | `demo-animation.gif` | The Compose client's demo animation | 2026-10-21 | `android/compose/src/main/assets/demo/animation.gif` | None |
 | `sound-check.ogg` | The Compose client's demo tone, as a sound check | 2026-10-21 | `android/compose/src/main/assets/demo/tone.wav` | Ogg Vorbis, quality 2 |

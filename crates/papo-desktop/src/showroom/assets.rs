@@ -69,7 +69,7 @@ bundled!(RUNE_RECORDING, 0x411, "rune-recording.jpg", "image/jpeg", 675 x 492);
 bundled!(COMPOSE_CALL_BAR, 0x412, "compose-call-bar.jpg", "image/jpeg", 811 x 470);
 bundled!(SOUND_CHECK, 0x413, "sound-check.ogg", "audio/ogg");
 bundled!(RUNE_CURRENT, 0x414, "rune-current.jpg", "image/jpeg", 1280 x 900);
-bundled!(RUNE_APPEARANCE_STEP, 0x415, "rune-appearance-step.jpg", "image/jpeg", 1200 x 771);
+bundled!(RUNE_APPEARANCE_STEP, 0x415, "rune-appearance-step.jpg", "image/jpeg", 1200 x 246);
 bundled!(DESKTOP_IN_MOTION, 0x416, "desktop-in-motion.webm", "video/webm", 960 x 676);
 // Composites made from the screenshots above, where no capture of the moment was kept
 // (`SOURCES.md`).

@@ -409,7 +409,12 @@ mod tests {
         else {
             panic!("the chord binds");
         };
-        assert_eq!(bound.label(), "Alt+F5");
+        let label = if cfg!(target_os = "macos") {
+            "⌥F5"
+        } else {
+            "Alt+F5"
+        };
+        assert_eq!(bound.label(), label);
         assert_eq!(keys.up(&right_alt(false), None, None), Up::Passed);
     }
 

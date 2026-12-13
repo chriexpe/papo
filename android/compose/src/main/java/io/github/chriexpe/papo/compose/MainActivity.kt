@@ -123,7 +123,11 @@ fun PapoApp() {
         ) {
             ExternalLinkHost(application::offerRecovery) {
                 val opening by application.sdk.opening.collectAsStateWithLifecycle()
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .grain(appearance.grain, PapoTheme.colors.dark)
+                ) {
                     when (val profile = opening) {
                         is SdkOpening.Ready -> PapoShell(profile.client, application)
                         else -> {

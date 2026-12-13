@@ -75,6 +75,7 @@ internal fun AppShell(
     onAddServer: () -> Unit,
     onOpen: (FfiAccountId, String, String) -> Unit,
     onProfile: (FfiAccountId, String) -> Unit,
+    onMessage: (FfiAccountId, String) -> Unit,
     onLogout: (FfiAccountId) -> Unit,
     onAddAccount: (String) -> Unit,
     onFeedback: (String) -> Unit,
@@ -170,6 +171,7 @@ internal fun AppShell(
                             bottom,
                             onProfile = onProfile,
                             onOpen = { account, channel -> onOpen(account, channel, "") },
+                            onMessage = onMessage,
                         )
                     }
                 AppTab.Activity ->

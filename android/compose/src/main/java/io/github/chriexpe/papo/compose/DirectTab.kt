@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -96,7 +97,8 @@ internal fun DirectMessageItem(
  * The Direct tab (papo-compose-design §2.2): every signed-in account's direct conversations in one
  * list, in the SDK's newest-activity order, under its own header pill with the search in it
  * (Christian, 2026-12-12). Each row keeps its own account; opening it uses that account, never the
- * shown one. A new conversation starts from a person's profile, as before.
+ * shown one. A new conversation starts from the header's New message ([NewMessagePicker]) or from a
+ * person's profile; [onMessage] opens it from the chosen account.
  */
 @Composable
 internal fun DirectTab(
@@ -107,55 +109,78 @@ internal fun DirectTab(
     bottom: Dp,
     onProfile: (FfiAccountId, String) -> Unit,
     onOpen: (FfiAccountId, String) -> Unit,
+    onMessage: (FfiAccountId, String) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().testTag("global-direct-messages")) {
-        DirectHeader(query) { query = it }
-        val needle = query.trim()
-        val rows =
-            directs.rows.items.filter { dm ->
-                needle.isEmpty() ||
-                    listOf(dm.nickname, dm.username, serverNames[dm.account]).any {
-                        it.orEmpty().contains(needle, true)
-                    }
+    var finding by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().testTag("global-direct-messages")) {
+            // While New message is grown, it covers the header in the same place.
+            DirectHeader(query, Modifier.alpha(if (finding) 0f else 1f), { finding = true }) {
+                query = it
             }
-        LazyColumn(
-            Modifier.weight(1f).hazeSource(LocalHaze.current).testTag("global-direct-list"),
-            contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, bottom),
-        ) {
-            if (rows.isEmpty())
-                item {
-                    EmptyState(
-                        if (query.isBlank()) ui(R.string.no_direct_messages_yet)
-                        else ui(R.string.no_matching_conversations),
-                        if (query.isBlank()) ui(R.string.direct_messages_empty_description)
-                        else ui(R.string.search_by_nickname_username_or_server_name),
+            val needle = query.trim()
+            val rows =
+                directs.rows.items.filter { dm ->
+                    needle.isEmpty() ||
+                        listOf(dm.nickname, dm.username, serverNames[dm.account]).any {
+                            it.orEmpty().contains(needle, true)
+                        }
+                }
+            LazyColumn(
+                Modifier.weight(1f).hazeSource(LocalHaze.current).testTag("global-direct-list"),
+                contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, bottom),
+            ) {
+                if (rows.isEmpty())
+                    item {
+                        EmptyState(
+                            if (query.isBlank()) ui(R.string.no_direct_messages_yet)
+                            else ui(R.string.no_matching_conversations),
+                            if (query.isBlank()) ui(R.string.direct_messages_empty_description)
+                            else ui(R.string.search_by_nickname_username_or_server_name),
+                        )
+                    }
+                items(
+                    rows,
+                    key = { "${it.account.serverId}/${it.account.userId}/${it.channelId}" },
+                ) { dm ->
+                    val scope = scopes[dm.account] ?: return@items
+                    DirectMessageItem(
+                        scope,
+                        dm,
+                        { onOpen(dm.account, dm.channelId) },
+                        { onProfile(dm.account, dm.userId) },
+                        serverName = if (showServers) serverNames[dm.account].orEmpty() else null,
                     )
                 }
-            items(
-                rows,
-                key = { "${it.account.serverId}/${it.account.userId}/${it.channelId}" },
-            ) { dm ->
-                val scope = scopes[dm.account] ?: return@items
-                DirectMessageItem(
-                    scope,
-                    dm,
-                    { onOpen(dm.account, dm.channelId) },
-                    { onProfile(dm.account, dm.userId) },
-                    serverName = if (showServers) serverNames[dm.account].orEmpty() else null,
-                )
             }
         }
+        NewMessagePicker(
+            finding,
+            scopes,
+            serverNames,
+            showServers,
+            onClose = { finding = false },
+            onPick = onMessage,
+        )
     }
 }
 
-/** Direct's header pill: its title and the search on the well. */
+/**
+ * Direct's header pill: its title with New message ([onNewMessage]), and the search on the well.
+ */
 @Composable
-private fun DirectHeader(query: String, onQuery: (String) -> Unit) {
+private fun DirectHeader(
+    query: String,
+    modifier: Modifier,
+    onNewMessage: () -> Unit,
+    onQuery: (String) -> Unit,
+) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     GlassPill(
-        Modifier.fillMaxWidth()
+        modifier
+            .fillMaxWidth()
             .statusBarsPadding()
             .padding(horizontal = look.spaceLg, vertical = look.spaceMd),
         shape = RoundedCornerShape(look.pillCorner(54.dp)),
@@ -165,17 +190,27 @@ private fun DirectHeader(query: String, onQuery: (String) -> Unit) {
                 Modifier.padding(look.spaceSm),
                 verticalArrangement = Arrangement.spacedBy(look.spaceXs),
             ) {
-                Text(
-                    ui(R.string.nav_direct),
-                    Modifier.padding(
-                            start = look.spaceMd,
-                            top = look.spaceSm,
-                            bottom = look.spaceXs,
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        ui(R.string.nav_direct),
+                        Modifier.weight(1f)
+                            .padding(
+                                start = look.spaceMd,
+                                top = look.spaceSm,
+                                bottom = look.spaceXs,
+                            )
+                            .semantics { heading() },
+                        style = look.type.title,
+                        color = colors.textPrimary,
+                    )
+                    IconButton(onNewMessage, Modifier.testTag("direct-new-message")) {
+                        Icon(
+                            Icons.Outlined.Edit,
+                            ui(R.string.new_message),
+                            tint = colors.textSecondary,
                         )
-                        .semantics { heading() },
-                    style = look.type.title,
-                    color = colors.textPrimary,
-                )
+                    }
+                }
                 SearchWell(
                     query,
                     onQuery,

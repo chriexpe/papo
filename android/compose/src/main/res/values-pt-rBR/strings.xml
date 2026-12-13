@@ -1154,4 +1154,6 @@
     <string name="video_storage">"Armazenamento de vídeos"</string>
     <string name="video_storage_summary">"Espaço para vídeos que você assistiu. Vídeos maiores ainda tocam."</string>
     <string name="video_storage_off">"Desligado"</string>
+    <string name="find_someone">"Procurar alguém"</string>
+    <string name="no_one_found">"Ninguém encontrado"</string>
 </resources>

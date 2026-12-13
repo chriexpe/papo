@@ -119,7 +119,8 @@ fn check(plane: Plane<'_>, width: usize, height: usize) -> Result<(), FrameError
     }
 }
 
-/// Copies a checked `width` × `height` plane, turned, into `out` (tightly packed).
+/// Copies a checked `width` × `height` plane, turned, into `out` (tightly packed). Each output
+/// row is one walk through the source: from the pixel that lands first, a fixed step on.
 fn copy_plane(plane: Plane<'_>, width: usize, height: usize, rotation: Rotation, out: &mut [u8]) {
     let (out_width, _) = rotation.turned(width, height);
     if rotation == Rotation::Upright && plane.pixel_stride == 1 {
@@ -130,10 +131,21 @@ fn copy_plane(plane: Plane<'_>, width: usize, height: usize, rotation: Rotation,
         }
         return;
     }
-    for (index, pixel) in out.iter_mut().enumerate() {
-        let (x, y) = (index % out_width, index / out_width);
-        let (source_x, source_y) = rotation.source_of(x, y, width, height);
-        *pixel = plane.bytes[source_y * plane.row_stride + source_x * plane.pixel_stride];
+    let (row_stride, pixel_stride) = (plane.row_stride, plane.pixel_stride);
+    for (y, line) in out.chunks_exact_mut(out_width).enumerate() {
+        // Where the row's first pixel comes from, and the source step to each next one.
+        let (source_x, source_y) = rotation.source_of(0, y, width, height);
+        let mut at = source_y * row_stride + source_x * pixel_stride;
+        for pixel in line {
+            *pixel = plane.bytes[at];
+            // Checked planes keep every step in bounds; the last one is never read.
+            at = match rotation {
+                Rotation::Upright => at.wrapping_add(pixel_stride),
+                Rotation::Quarter => at.wrapping_sub(row_stride),
+                Rotation::Half => at.wrapping_sub(pixel_stride),
+                Rotation::ThreeQuarters => at.wrapping_add(row_stride),
+            };
+        }
     }
 }
 

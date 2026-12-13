@@ -126,3 +126,32 @@ fn a_session_pushes_its_frames_upright_and_a_closed_one_takes_none() {
     );
     pipeline.set_state(gst::State::Null).unwrap();
 }
+
+#[test]
+fn the_engine_reads_the_opened_size_from_the_src_pad_before_anything_streams() {
+    init();
+    let source = gst::ElementFactory::make("papocamerasrc").build().unwrap();
+    let bin = source.downcast_ref::<gst::Bin>().unwrap();
+    // What opening sets: the upright caps on the bin's capsfilter.
+    let shape = bin
+        .children()
+        .into_iter()
+        .find(|child| {
+            child
+                .factory()
+                .is_some_and(|factory| factory.name() == "capsfilter")
+        })
+        .unwrap();
+    let opened = gst::Caps::builder("video/x-raw")
+        .field("format", "I420")
+        .field("width", 720)
+        .field("height", 1280)
+        .field("framerate", gst::Fraction::new(30, 1))
+        .build();
+    shape.set_property("caps", &opened);
+    // As papo-call's `capture_size` asks, with nothing streamed yet.
+    let answered = source.static_pad("src").unwrap().query_caps(None);
+    let fields = answered.structure(0).unwrap();
+    assert_eq!(fields.get::<i32>("width"), Ok(720));
+    assert_eq!(fields.get::<i32>("height"), Ok(1280));
+}

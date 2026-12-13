@@ -54,6 +54,9 @@ mod imp {
         front: Mutex<Option<bool>>,
         /// The live source frames are pushed into, made with the bin.
         appsrc: std::sync::OnceLock<gst_app::AppSrc>,
+        /// Holds the opened size on the bin's pad: `appsrc` answers a caps query only with what
+        /// it has streamed, and the engine reads the size before anything streams.
+        shape: std::sync::OnceLock<gst::Element>,
         /// The open camera's session, from READY until NULL.
         session: Mutex<Option<std::sync::Arc<Session>>>,
     }
@@ -104,9 +107,15 @@ mod imp {
                 .max_buffers(QUEUED_FRAMES)
                 .leaky_type(gst_app::AppLeakyType::Downstream)
                 .build();
+            let Ok(shape) = gst::ElementFactory::make("capsfilter").build() else {
+                return;
+            };
             let bin = self.obj();
-            let linked = bin.add(&appsrc).is_ok()
-                && appsrc.static_pad("src").is_some_and(|target| {
+            let linked = bin
+                .add_many([appsrc.upcast_ref::<gst::Element>(), &shape])
+                .is_ok()
+                && appsrc.link(&shape).is_ok()
+                && shape.static_pad("src").is_some_and(|target| {
                     let template = bin.pad_template("src");
                     template.is_some_and(|template| {
                         gst::GhostPad::builder_from_template_with_target(&template, &target)
@@ -115,12 +124,17 @@ mod imp {
                 });
             if linked {
                 let _ = self.appsrc.set(appsrc);
+                let _ = self.shape.set(shape);
             }
         }
 
         fn dispose(&self) {
-            // A source dropped while open still closes its camera.
-            self.close();
+            // A source dropped while open still closes its camera, without waiting: the last
+            // reference may go on the camera's own thread, which reports the close.
+            if let Some(open) = lock(&self.session).take() {
+                session::end(open.token());
+                host::close(open.token(), false);
+            }
         }
     }
 
@@ -184,7 +198,7 @@ mod imp {
         /// Opens the camera and fixes the caps to its upright size; a failure posts the error
         /// that tells busy from missing.
         fn open(&self) -> Result<(), gst::StateChangeError> {
-            let Some(appsrc) = self.appsrc.get() else {
+            let (Some(appsrc), Some(shape)) = (self.appsrc.get(), self.shape.get()) else {
                 self.post(OpenFailure::Unavailable);
                 return Err(gst::StateChangeError);
             };
@@ -193,6 +207,7 @@ mod imp {
             let opened = match host::open(token, front) {
                 Ok(opened) => opened,
                 Err(failure) => {
+                    session::end(token);
                     self.post(failure);
                     return Err(gst::StateChangeError);
                 }
@@ -205,9 +220,17 @@ mod imp {
                 .field("framerate", gst::Fraction::new(FRAMES_PER_SECOND, 1))
                 .build();
             appsrc.set_caps(Some(&caps));
+            shape.set_property("caps", &caps);
             let element: gst::Element = self.obj().clone().upcast();
             let opened_session = Session::new(token, appsrc.clone(), element.downgrade(), &opened);
-            session::begin(&opened_session);
+            // A camera lost between the host's open and now was reported before its session
+            // existed: it counts as this open's failure.
+            if let Some(lost) = session::begin(&opened_session) {
+                session::end(token);
+                host::close(token, true);
+                self.post(lost);
+                return Err(gst::StateChangeError);
+            }
             *lock(&self.session) = Some(opened_session);
             Ok(())
         }
@@ -237,7 +260,7 @@ mod imp {
                 return;
             };
             session::end(open.token());
-            host::close(open.token());
+            host::close(open.token(), true);
         }
 
         /// Posts why the camera can't be had: busy (in use elsewhere) or unavailable.

@@ -106,12 +106,14 @@ class CallCamera internal constructor(context: Context, private val onTurned: ()
             reader.close()
             return answer(UNAVAILABLE)
         }
-        val device = waiting.await()
-        if (device == null) {
+        val status =
+            waiting.await(token) { device ->
+                opened[token] = Opened(device, reader, frameRate(characteristics), waiting.closed)
+            }
+        if (status != OPENED) {
             reader.close()
-            return answer(waiting.refusal)
+            return answer(status)
         }
-        opened[token] = Opened(device, reader, frameRate(characteristics), waiting.closed)
         reader.setOnImageAvailableListener({ frame(token, it) }, handler)
         return intArrayOf(OPENED, size.width, size.height, turn(characteristics, front))
     }
@@ -168,14 +170,16 @@ class CallCamera internal constructor(context: Context, private val onTurned: ()
         open.session = null
     }
 
-    /** Closes [token]'s camera and waits, [CLOSE_WAIT_MS] at most, until it is let go. */
-    fun close(token: Long) {
+    /**
+     * Closes [token]'s camera; when [wait], until it is let go ([CLOSE_WAIT_MS] at most). Not
+     * waiting is for a close from this camera's own thread, which reports it.
+     */
+    fun close(token: Long, wait: Boolean) {
         val open = opened.remove(token) ?: return
-        stop(token)
         open.running = false
         runCatching { open.session?.close() }
         open.device.close()
-        open.closed.await(CLOSE_WAIT_MS, TimeUnit.MILLISECONDS)
+        if (wait) open.closed.await(CLOSE_WAIT_MS, TimeUnit.MILLISECONDS)
         // The reader goes once no frame of it can be handed over any more.
         handler.post { open.reader.close() }
     }
@@ -202,55 +206,83 @@ class CallCamera internal constructor(context: Context, private val onTurned: ()
         }
     }
 
-    /** One open in progress: what the device's callback reports before and after it opened. */
+    /**
+     * One open in progress: what the device's callback reports before and after it opened. Its
+     * state moves under its own lock: opened, given up on (too long), lost, or handed over to
+     * [opened] — so a device that opens late is closed, and a loss before the hand-over refuses the
+     * open instead of handing over a closed device.
+     */
     private inner class Opening {
         private val done = CountDownLatch(1)
         /** Let go once the device reports it closed, however it came to close. */
         val closed = CountDownLatch(1)
-        @Volatile private var device: CameraDevice? = null
-        @Volatile private var abandoned = false
-        @Volatile var refusal = UNAVAILABLE
+        private var device: CameraDevice? = null
+        private var abandoned = false
+        private var handedOver = false
+        /** Why the open is refused, once it is. */
+        private var refusal: Int? = null
 
         fun callback(token: Long) =
             object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
-                    if (abandoned) camera.close() else device = camera
+                    val kept =
+                        synchronized(this@Opening) {
+                            if (!abandoned) device = camera
+                            !abandoned
+                        }
+                    // Given up on already: nobody will hand this device over.
+                    if (!kept) camera.close()
                     done.countDown()
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
                     // Another app took the camera, before or after it opened.
-                    lost(camera, busy = true)
+                    lost(token, camera, busy = true)
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
-                    lost(camera, busy = error in BUSY_ERRORS)
+                    lost(token, camera, busy = error in BUSY_ERRORS)
                 }
 
                 override fun onClosed(camera: CameraDevice) {
                     closed.countDown()
                 }
-
-                private fun lost(camera: CameraDevice, busy: Boolean) {
-                    val wasOpen = opened[token]
-                    if (wasOpen == null) {
-                        refusal = if (busy) BUSY else UNAVAILABLE
-                        done.countDown()
-                    } else {
-                        wasOpen.running = false
-                        nativeFailed(token, busy)
-                    }
-                    camera.close()
-                }
             }
 
-        /** The opened device, or null when it was refused or took too long (then abandoned). */
-        fun await(): CameraDevice? {
-            if (done.await(OPEN_WAIT_MS, TimeUnit.MILLISECONDS)) return device
-            // Too long: a device that opens later is closed by its own callback.
-            abandoned = true
-            device?.close()
-            return null
+        /**
+         * The camera was lost: before the hand-over it refuses the open, after it the call hears.
+         */
+        private fun lost(token: Long, camera: CameraDevice, busy: Boolean) {
+            val after =
+                synchronized(this) {
+                    if (!handedOver) refusal = refusal ?: if (busy) BUSY else UNAVAILABLE
+                    handedOver
+                }
+            if (after) {
+                opened[token]?.running = false
+                nativeFailed(token, busy)
+            }
+            camera.close()
+            done.countDown()
+        }
+
+        /**
+         * The opened device, handed over to [opened] as [token]'s by [handOver]; or the refusal
+         * when it was lost, refused, or took too long (then given up on and closed).
+         */
+        fun await(token: Long, handOver: (CameraDevice) -> Unit): Int {
+            val arrived = done.await(OPEN_WAIT_MS, TimeUnit.MILLISECONDS)
+            synchronized(this) {
+                val opened = device
+                if (!arrived || opened == null || refusal != null) {
+                    abandoned = true
+                    opened?.close()
+                    return refusal ?: UNAVAILABLE
+                }
+                handOver(opened)
+                handedOver = true
+                return OPENED
+            }
         }
     }
 

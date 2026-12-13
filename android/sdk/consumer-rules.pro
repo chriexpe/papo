@@ -7,7 +7,7 @@
     public int[] open(long, boolean);
     public boolean start(long);
     public void stop(long);
-    public void close(long);
+    public void close(long, boolean);
     native <methods>;
 }
 # The native surface writer tells each new picture size through this method, by name.

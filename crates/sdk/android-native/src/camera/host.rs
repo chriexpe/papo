@@ -109,8 +109,10 @@ pub(crate) fn open(token: u64, front: bool) -> Result<Opened, OpenFailure> {
             .l()?;
         let values = JIntArray::from(values);
         let mut read = [0; 4];
-        env.get_int_array_region(&values, 0, &mut read)?;
-        Ok(read)
+        let copied = env.get_int_array_region(&values, 0, &mut read);
+        // A native thread stays attached with no Java frame to free it: freed here.
+        env.delete_local_ref(values)?;
+        copied.map(|()| read)
     })
     .ok_or(OpenFailure::Unavailable)?;
     match answer {
@@ -151,11 +153,16 @@ pub(crate) fn stop(token: u64) {
     });
 }
 
-/// Closes `token`'s device and waits (a few seconds at most) until it is let go.
-pub(crate) fn close(token: u64) {
+/// Closes `token`'s device; when `wait`, until it is let go (a few seconds at most).
+pub(crate) fn close(token: u64, wait: bool) {
     call(|env, camera| {
-        env.call_method(camera, "close", "(J)V", &[token_value(token)])
-            .map(drop)
+        env.call_method(
+            camera,
+            "close",
+            "(JZ)V",
+            &[token_value(token), JValue::Bool(jboolean::from(wait))],
+        )
+        .map(drop)
     });
 }
 
@@ -235,14 +242,15 @@ pub extern "system" fn Java_com_papo_sdk_CallCamera_nativeFailed(
     busy: jboolean,
 ) {
     let _ = catch_unwind(|| {
-        let Some(open) = u64::try_from(token).ok().and_then(session::of) else {
+        let Ok(token) = u64::try_from(token) else {
             return;
         };
-        open.fail(if busy == 0 {
+        let failure = if busy == 0 {
             OpenFailure::Unavailable
         } else {
             OpenFailure::Busy
-        });
+        };
+        session::lost(token, failure);
     });
 }
 

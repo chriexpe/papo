@@ -35,30 +35,64 @@ pub(crate) struct Session {
     failed: AtomicBool,
 }
 
-static SESSIONS: LazyLock<Mutex<HashMap<u64, Arc<Session>>>> = LazyLock::new(Mutex::default);
+static SESSIONS: LazyLock<Mutex<Sessions>> = LazyLock::new(Mutex::default);
+
+/// The open cameras, the tokens still opening, and a failure reported for one of those before
+/// its session began.
+#[derive(Default)]
+struct Sessions {
+    open: HashMap<u64, Arc<Session>>,
+    opening: HashMap<u64, Option<OpenFailure>>,
+}
 static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
 
-/// A token no camera has had.
+/// A token no camera has had, opening from now until [`begin`] or [`end`].
 pub(crate) fn next_token() -> u64 {
-    NEXT_TOKEN.fetch_add(1, Ordering::Relaxed)
+    let token = NEXT_TOKEN.fetch_add(1, Ordering::Relaxed);
+    sessions().opening.insert(token, None);
+    token
 }
 
-/// Makes `session` the one frames and failures for its token reach.
-pub(crate) fn begin(session: &Arc<Session>) {
-    sessions().insert(session.token, Arc::clone(session));
+/// Makes `session` the one frames and failures for its token reach; the failure already
+/// reported for its token if the camera was lost before it began.
+pub(crate) fn begin(session: &Arc<Session>) -> Option<OpenFailure> {
+    let mut sessions = sessions();
+    if let Some(lost) = sessions.opening.remove(&session.token).flatten() {
+        return Some(lost);
+    }
+    sessions.open.insert(session.token, Arc::clone(session));
+    None
 }
 
 /// Frames and failures for `token` are dropped from now on.
 pub(crate) fn end(token: u64) {
-    sessions().remove(&token);
+    let mut sessions = sessions();
+    sessions.open.remove(&token);
+    sessions.opening.remove(&token);
 }
 
 /// The open camera of `token`, if it is still open.
 pub(crate) fn of(token: u64) -> Option<Arc<Session>> {
-    sessions().get(&token).cloned()
+    sessions().open.get(&token).cloned()
 }
 
-fn sessions() -> std::sync::MutexGuard<'static, HashMap<u64, Arc<Session>>> {
+/// `token`'s camera was lost: its session hears it, or, opening still, its [`begin`] will.
+/// A token already ended has nothing left to tell.
+pub(crate) fn lost(token: u64, failure: OpenFailure) {
+    let open = {
+        let mut sessions = sessions();
+        if let Some(waiting) = sessions.opening.get_mut(&token) {
+            waiting.get_or_insert(failure);
+        }
+        sessions.open.get(&token).map(Arc::clone)
+    };
+    // Posted outside the registry's lock.
+    if let Some(open) = open {
+        open.fail(failure);
+    }
+}
+
+fn sessions() -> std::sync::MutexGuard<'static, Sessions> {
     SESSIONS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

@@ -12,7 +12,10 @@ macro_rules! plugins {
             }
             // SAFETY: The matching GStreamer 1.0 Android archives are linked into this library.
             unsafe { $($register();)+ }
-            ["webrtcbin", "nicesrc", "appsrc", "appsink", "rtpvp8depay", "vp8dec", "videoconvert"]
+            [
+                "webrtcbin", "nicesrc", "appsrc", "appsink", "rtpvp8depay", "vp8dec", "videoconvert",
+                "videorate",
+            ]
                 .iter()
                 .all(|name| gstreamer::ElementFactory::find(name).is_some())
         }
@@ -39,6 +42,7 @@ plugins!(
     gst_plugin_srtp_register,
     gst_plugin_vpx_register,
     gst_plugin_videoconvertscale_register,
+    gst_plugin_videorate_register,
     gst_plugin_typefindfunctions_register,
     gst_plugin_ogg_register,
     gst_plugin_opensles_register,

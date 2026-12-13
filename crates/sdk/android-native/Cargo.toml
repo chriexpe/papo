@@ -23,8 +23,11 @@ papo-call = { path = "../../papo-call" }
 gstreamer = "0.24"
 # The exporter reads an HDR transfer from caps colorimetry; already in the build through papo-call.
 gstreamer-video = "0.24"
-# The exporter reports why a check refused an output; already in the build through papo-call.
+# The exporter reports why a check refused an output, and every record goes to logcat
+# (`logcat.rs`); already in the build through papo-call.
 log = "0.4"
+# The call camera's live source (`appsrc`, leaky), as papo-call already links it.
+gstreamer-app = { version = "0.24", features = ["v1_20"] }
 jni = "0.21.1"
 uniffi = "=0.32.2"
 tokio = { version = "1", features = ["sync"] }

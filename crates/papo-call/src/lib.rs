@@ -13,6 +13,7 @@ mod camera;
 mod camera_capture;
 mod camera_test;
 mod capture;
+mod capture_closing;
 mod cpu_video;
 mod device_catalog;
 mod device_choice;

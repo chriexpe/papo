@@ -11,21 +11,47 @@ import com.papo.sdk.generated.FfiConverterTypeFfiVideoDestination
 import com.papo.sdk.generated.FfiNativeServices
 import com.papo.sdk.generated.FfiVideoDestination
 import com.papo.sdk.generated.FfiVideoKind
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 
 /**
  * Narrow JNI ownership bridge in the same final image as generated SDK bindings and papo-call.
- * Pixel buffers never cross UniFFI. Android surfaces, permissions, audio focus and UI remain
- * native.
+ * Pixel buffers never cross UniFFI. Android surfaces, the call camera's Camera2 host
+ * ([CallCamera]), permissions, audio focus and UI remain native.
  */
 object NativeVideo {
     private val nativeLibrary by lazy {
         System.loadLibrary("papo_sdk_android")
     }
+
+    private val turns =
+        MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
+
+    /** The process's one camera host, handed to native code on the first [openClient]. */
+    @Volatile private var camera: CallCamera? = null
+
+    /**
+     * The screen turned: a camera open in a call is no longer upright. The call's owner calls
+     * `FfiCall.devicesChanged()` on each, and the engine reopens its camera the right way up.
+     */
+    val cameraTurns: SharedFlow<Unit> = turns.asSharedFlow()
+
+    private fun cameraOf(context: Context): CallCamera =
+        camera
+            ?: synchronized(this) {
+                camera ?: CallCamera(context) { turns.tryEmit(Unit) }.also { camera = it }
+            }
 
     /** Creates the real SDK with one shared native call/recorder factory. Local readiness only. */
     suspend fun openClient(context: Context, config: FfiClientConfig): AndroidSdkClient {
@@ -33,7 +59,7 @@ object NativeVideo {
         try {
             withContext(Dispatchers.IO) {
                 nativeLibrary
-                nativeInitialize()
+                nativeInitialize(cameraOf(context))
                 services = FfiConverterTypeFfiNativeServices.lift(nativeServices())
             }
             currentCoroutineContext().ensureActive()
@@ -50,17 +76,51 @@ object NativeVideo {
     /**
      * Binds a real Surface to this exact call attempt and publisher. The caller owns the Surface;
      * the returned destination owns its native window reference and must be released on detach.
+     * [shownSize] tells the size of the picture it shows.
      */
     suspend fun bind(
         call: FfiCall,
         surface: Surface,
         userId: String,
         kind: FfiVideoKind,
+    ): FfiVideoDestination =
+        create(call, surface, userId, kind) { call.bindVideo(userId, kind, it) }
+
+    /**
+     * Binds a real Surface as this call attempt's own camera preview ([userId] is the signed-in
+     * account's), from the capture the call already has. Owned and released as [bind]'s.
+     */
+    suspend fun bindLocalPreview(
+        call: FfiCall,
+        surface: Surface,
+        userId: String,
+    ): FfiVideoDestination =
+        create(call, surface, userId, FfiVideoKind.CAMERA) { call.bindLocalPreview(it) }
+
+    /**
+     * The size of the picture [destination] shows, in pixels, upright: none until its first frame,
+     * then each new size (a turn, a new resolution). A destination not made here has none.
+     */
+    fun shownSize(destination: FfiVideoDestination): StateFlow<VideoSize?> =
+        sizes[destination]?.size ?: MutableStateFlow(null)
+
+    /** Each destination's sizes, while it is held. */
+    private val sizes =
+        Collections.synchronizedMap(WeakHashMap<FfiVideoDestination, PictureSizeSink>())
+
+    /** Makes the native destination for [surface] and hands it to [attach] (its binding). */
+    private suspend fun create(
+        call: FfiCall,
+        surface: Surface,
+        userId: String,
+        kind: FfiVideoKind,
+        attach: (FfiVideoDestination) -> Unit,
     ): FfiVideoDestination {
         var destination: FfiVideoDestination? = null
         try {
             withContext(Dispatchers.IO) {
                 nativeLibrary
+                val sink = PictureSizeSink()
                 // UniFFI 0.32.2's generated call guard makes the clone indivisible from close.
                 // JNI consumes that owned clone before validating any other input. If JVM symbol
                 // resolution fails before entering JNI, recover and free only that unused clone.
@@ -71,14 +131,17 @@ object NativeVideo {
                             surface,
                             userId,
                             kind == FfiVideoKind.SCREEN,
+                            sink,
                         )
                     } catch (failure: UnsatisfiedLinkError) {
                         FfiConverterTypeFfiCall.lift(cloned).close()
                         throw failure
                     }
                 }
-                destination = FfiConverterTypeFfiVideoDestination.lift(handle)
-                call.bindVideo(userId, kind, checkNotNull(destination))
+                val made = FfiConverterTypeFfiVideoDestination.lift(handle)
+                destination = made
+                sizes[made] = sink
+                attach(made)
             }
             currentCoroutineContext().ensureActive()
             return checkNotNull(destination)
@@ -105,7 +168,7 @@ object NativeVideo {
         }
     }
 
-    @JvmStatic private external fun nativeInitialize()
+    @JvmStatic private external fun nativeInitialize(camera: CallCamera)
 
     @JvmStatic private external fun nativeServices(): Long
 
@@ -115,5 +178,6 @@ object NativeVideo {
         surface: Surface,
         userId: String,
         screen: Boolean,
+        sizes: PictureSizeSink,
     ): Long
 }

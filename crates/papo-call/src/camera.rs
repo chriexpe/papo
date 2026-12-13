@@ -16,6 +16,7 @@
 mod wanted;
 
 use crate::attempt_workers::AttemptWorkers;
+use crate::capture_closing::Closing;
 use crate::{
     camera_capture::{CameraCapture, CameraMonitor, failure_of},
     cpu_video::CpuVideoDestination,
@@ -54,6 +55,8 @@ pub(crate) struct Camera {
     encoder: Encoder,
     // Before the line: a capture's send arm feeds the publication's line.
     capture: Option<OpenCapture>,
+    /// The capture last let go, until it is gone: the next open waits for it.
+    closing: Option<Closing>,
     /// In-flight non-blocking open on a blocking worker, fenced by `serial`.
     opening: Option<PendingOpen>,
     open_serial: u64,
@@ -128,6 +131,7 @@ impl Camera {
             failed: false,
             encoder: Encoder::NotYet,
             capture: None,
+            closing: None,
             opening: None,
             open_serial: 0,
             publication: Publication::new(
@@ -182,7 +186,7 @@ impl Camera {
         let mut steps = Steps::default();
         if !self.wanted() {
             self.cancel_opening();
-            self.capture = None;
+            self.close_capture();
             self.report(CaptureState::Inactive, &mut steps);
         } else if !self.failed
             && let Err(failure) = self.open(host).await
@@ -221,7 +225,7 @@ impl Camera {
             .as_ref()
             .is_some_and(|open| open.facing != self.facing || open.selection != selection)
         {
-            self.capture = None;
+            self.close_capture();
         }
         if self.capture.is_none() {
             let matching_pending = self.opening.as_ref().is_some_and(|pending| {
@@ -246,7 +250,12 @@ impl Camera {
                     cancelled: Some(cancelled),
                     terminal_failure: None,
                 });
+                let closing = self.closing.clone();
                 self.capture_workers.spawn_blocking(move || {
+                    // The device let go before must be gone before this one opens.
+                    if let Some(closing) = closing {
+                        closing.wait();
+                    }
                     let result = CameraCapture::open(
                         source,
                         format,
@@ -365,6 +374,18 @@ impl Camera {
         self.opening = None;
     }
 
+    /// Lets the open capture go on the blocking workers (`capture_closing.rs`), never on the
+    /// engine loop; the next open waits until it is gone.
+    fn close_capture(&mut self) {
+        if let Some(open) = self.capture.take() {
+            self.closing = Some(Closing::start(
+                open,
+                self.closing.take(),
+                &self.capture_workers,
+            ));
+        }
+    }
+
     /// Publishes the open capture (`Publication::publish`); only once negotiation allows an
     /// offer. Not open yet (the codec is awaited) or failed: nothing to publish.
     fn publish_capture(&mut self, host: &Host<'_>, steps: &mut Steps) -> Result<(), CameraFailure> {
@@ -463,7 +484,7 @@ impl Camera {
         mut steps: Steps,
     ) -> Steps {
         self.cancel_opening();
-        self.capture = None;
+        self.close_capture();
         if line_error {
             self.publication
                 .fail_line(tail_error, negotiated, &mut steps);
@@ -500,7 +521,7 @@ impl Camera {
         if let Some(destination) = self.preview.take() {
             destination.revoke();
         }
-        self.capture = None;
+        self.close_capture();
     }
 }
 

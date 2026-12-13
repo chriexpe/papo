@@ -7,7 +7,9 @@ use rune::{CloseResponse, Key, KeyEvent, Mods, Runtime};
 use super::navigation::click;
 use super::settings::open;
 use super::*;
-use crate::settings::{PageId, RowId};
+use crate::settings::PageId;
+#[cfg(not(target_os = "macos"))]
+use crate::settings::RowId;
 
 fn with_tray(host: bool) -> Runtime<Shell> {
     let mut rt = app();
@@ -34,6 +36,8 @@ fn with_a_tray_the_close_button_hides_the_window_and_the_app_runs_on() {
     assert!(!rt.state.window.shown());
 }
 
+// Linux: without a tray nothing reopens the window (macOS has the Dock).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn without_a_tray_or_with_close_to_tray_off_the_close_button_quits() {
     let mut none = with_tray(false);
@@ -61,6 +65,8 @@ fn ctrl_w_hides_to_the_tray_and_ctrl_q_quits() {
     assert_eq!(quitting.shell_request, Some(rune::Shell::Quit));
 }
 
+// Linux: without a tray nothing reopens the window (macOS has the Dock).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn without_a_tray_close_to_tray_says_why_instead_of_a_switch() {
     let mut rt = with_tray(false);
@@ -79,6 +85,8 @@ fn without_a_tray_close_to_tray_says_why_instead_of_a_switch() {
     assert!(!row.focusable, "nothing to flip");
 }
 
+// Linux: without a tray nothing reopens the window (macOS has the Dock).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_hidden_start_waits_for_the_tray_and_shows_the_window_when_none_can_show_it() {
     let mut rt = app();
@@ -106,6 +114,8 @@ fn system_rows(rt: &mut Runtime<Shell>) -> String {
     tree(rt)
 }
 
+// Start at login waits for the login item on macOS (D12).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn start_in_the_tray_shows_only_while_start_at_login_is_on_and_the_flip_writes_the_entry() {
     let config = tempfile::tempdir().unwrap();
@@ -125,6 +135,8 @@ fn start_in_the_tray_shows_only_while_start_at_login_is_on_and_the_flip_writes_t
     assert!(!entry.exists(), "and removed");
 }
 
+// Start at login waits for the login item on macOS (D12).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_start_at_login_that_cannot_change_says_so_under_its_row() {
     let config = tempfile::tempdir().unwrap();
@@ -143,6 +155,8 @@ fn a_start_at_login_that_cannot_change_says_so_under_its_row() {
     assert!(tree.contains("settings-retry"), "{tree}");
 }
 
+// Start at login waits for the login item on macOS (D12).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn while_the_portal_asks_the_switch_shows_on_and_the_row_says_it_waits() {
     let mut rt = with_tray(true);
@@ -164,6 +178,8 @@ fn while_the_portal_asks_the_switch_shows_on_and_the_row_says_it_waits() {
     assert!(granted.contains("Start in the tray"), "{granted}");
 }
 
+// Start at login waits for the login item on macOS (D12).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn turning_it_off_through_the_portal_shows_no_waiting_line() {
     let mut rt = with_tray(true);
@@ -176,6 +192,8 @@ fn turning_it_off_through_the_portal_shows_no_waiting_line() {
     assert!(!off.contains("didn't allow"), "{off}");
 }
 
+// Start at login waits for the login item on macOS (D12).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_declined_portal_request_turns_the_switch_back_off_and_says_so_until_the_next_change() {
     let mut rt = with_tray(true);
@@ -221,4 +239,37 @@ fn a_quit_saves_the_window_once_even_when_its_close_runs_after() {
         rt.state.window_size.opening((360.0, 400.0)).size_pt,
         Some((1500.0, 900.0))
     );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn on_macos_closing_hides_to_the_dock_even_without_a_menu_bar_icon() {
+    let mut rt = app();
+    // No icon was made (Show in the menu bar off) and no tray host answered.
+    rt.update(|shell, _tx| shell.fake_tray_facts(Some(false), Some(false)));
+    rt.update(|shell, tx| assert_eq!(shell.close_requested(tx), CloseResponse::Close));
+    assert_eq!(rt.shell_request, None, "no quit");
+    rt.update(Shell::window_closing);
+    assert!(!rt.state.window.shown());
+    rt.update(|shell, _tx| assert!(!shell.window_unreachable(), "the Dock reopens it"));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn on_macos_system_offers_show_in_the_menu_bar_instead_of_close_to_tray() {
+    let mut rt = with_tray(true);
+    let rows = system_rows(&mut rt);
+    assert!(rows.contains("Show in the menu bar"), "{rows}");
+    assert!(!rows.contains("Close to tray"), "{rows}");
+    assert!(
+        !rows.contains("Start at login"),
+        "until the login item: {rows}"
+    );
+    rt.update(|shell, tx| {
+        let mut settings = shell.general.settings().clone();
+        settings.menu_bar_icon = false;
+        shell.set_general(settings, None, tx);
+    });
+    rt.update(|shell, tx| assert_eq!(shell.close_requested(tx), CloseResponse::Close));
+    assert_eq!(rt.shell_request, None, "closing still hides to the Dock");
 }

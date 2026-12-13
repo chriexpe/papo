@@ -92,6 +92,8 @@ fn ctrl_q_reaches_the_question() {
     assert_eq!(rt.state.leaving, Some(Leaving::Quit));
 }
 
+// Linux: closing quits there without a tray; macOS hides to the Dock instead.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn the_close_button_is_held_only_while_uploading() {
     let mut busy = with_queue(queue_with(OperationState::Preparing));
@@ -100,6 +102,18 @@ fn the_close_button_is_held_only_while_uploading() {
     let mut idle = with_queue(queue_with(OperationState::Queued));
     idle.update(|shell, tx| assert_eq!(shell.close_requested(tx), CloseResponse::Close));
     assert_eq!(idle.state.leaving, None);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn on_macos_the_close_button_hides_to_the_dock_while_uploading() {
+    let mut busy = with_queue(queue_with(OperationState::Preparing));
+    busy.update(|shell, tx| assert_eq!(shell.close_requested(tx), CloseResponse::Close));
+    assert_eq!(
+        busy.state.leaving, None,
+        "nothing to ask: the upload goes on"
+    );
+    assert_eq!(busy.shell_request, None, "no quit");
 }
 
 #[test]

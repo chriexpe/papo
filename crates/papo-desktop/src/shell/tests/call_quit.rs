@@ -74,6 +74,8 @@ fn leave_and_quit_leaves_the_call_then_quits() {
     assert_eq!(rt.shell_request, Some(rune::Shell::Quit));
 }
 
+// Linux: without a tray, closing quits (macOS hides to the Dock).
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn without_a_tray_the_close_button_asks_too() {
     let (mut rt, _inbox) = in_call(false);

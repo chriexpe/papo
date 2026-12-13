@@ -42,9 +42,15 @@ impl Shell {
             return;
         }
         let (channel, _) = self.call_place_names();
+        // On macOS the Dock reopens the window too, and "tray" is "menu bar".
+        let body = if cfg!(target_os = "macos") {
+            crate::strings::call_tray_body_menu_bar(channel)
+        } else {
+            crate::strings::call_tray_body(channel)
+        };
         let notification =
             rune_notify::Notification::new(TRAY_NOTICE_ID, crate::strings::call_tray_title())
-                .body(crate::strings::call_tray_body(channel));
+                .body(body);
         let Some(sdk) = &self.sdk else {
             return;
         };

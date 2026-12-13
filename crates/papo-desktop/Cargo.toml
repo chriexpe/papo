@@ -101,9 +101,6 @@ gstreamer-app = { version = "0.24", features = ["v1_20"] }
 gstreamer-video = { version = "0.24", features = ["v1_20"] }
 # Copy image puts a picture on the clipboard as PNG (`docs/design.md` §14.7): the locked
 # decoder Rune and the SDK already use, for the off-thread decode and encode.
-# The tray counter's digits, outlined from the bundled Inter (`tray_icon`); the
-# version Rune already locks.
-skrifa = { version = "0.44", default-features = false, features = ["std"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 # The Appearance settings as one JSON object under one settings key, so a
 # change is one atomic write (`appearance/stored.rs`); the version Rune's
@@ -113,11 +110,15 @@ serde_json = "1"
 tempfile = "3"
 env_logger = "0.11"
 
-# The OS keyring: the Secret Service on a Linux host, the Secret portal inside
-# Flatpak. Uses zbus 6, the version Rune already locks. macOS uses the Keychain
-# through `rune::credentials`.
+# Off macOS only: macOS keeps sign-in in the Keychain (`rune::credentials`) and
+# writes the menu bar's count beside its glyph.
 [target.'cfg(not(target_os = "macos"))'.dependencies]
+# The OS keyring: the Secret Service on a Linux host, the Secret portal inside
+# Flatpak. Uses zbus 6, the version Rune already locks.
 oo7 = { version = "0.7.2", default-features = false, features = ["tokio", "native_crypto"] }
+# The tray counter's digits, outlined from the bundled Inter (`tray_icon`); the
+# version Rune already locks.
+skrifa = { version = "0.44", default-features = false, features = ["std"] }
 
 [target.'cfg(unix)'.dependencies]
 # File-size limits for the child encoder's pass logs and output.

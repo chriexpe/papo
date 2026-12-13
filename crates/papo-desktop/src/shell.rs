@@ -684,6 +684,8 @@ mod media_menu;
 mod media_presses;
 mod media_reads;
 mod members_pane;
+#[cfg(target_os = "macos")]
+mod menu_bar;
 mod message_keys;
 mod message_menu;
 mod message_open;

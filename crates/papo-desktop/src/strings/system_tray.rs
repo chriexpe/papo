@@ -44,14 +44,17 @@ pub(crate) fn settings_group_system() -> &'static str {
 }
 
 /// Close to tray, and its lines with and without a tray.
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn settings_close_to_tray() -> &'static str {
     text!("settings.close_to_tray")
 }
 
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn settings_close_to_tray_sub() -> &'static str {
     text!("settings.close_to_tray_sub")
 }
 
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn settings_close_to_tray_none() -> &'static str {
     text!("settings.close_to_tray_none")
 }
@@ -85,7 +88,12 @@ pub(crate) fn settings_start_in_tray_sub() -> &'static str {
 
 /// Notifications › Tray counter, and its line.
 pub(crate) fn settings_tray_counter() -> &'static str {
-    text!("settings.tray_counter")
+    // On macOS the count is on the menu bar's icon.
+    if cfg!(target_os = "macos") {
+        text!("settings.menu_bar_counter")
+    } else {
+        text!("settings.tray_counter")
+    }
 }
 
 pub(crate) fn settings_tray_counter_sub() -> &'static str {
@@ -94,7 +102,11 @@ pub(crate) fn settings_tray_counter_sub() -> &'static str {
 
 /// The Notifications nav line while notifications and the counter are on.
 pub(crate) fn settings_notifications_summary_tray() -> &'static str {
-    text!("settings.notifications_summary_tray")
+    if cfg!(target_os = "macos") {
+        text!("settings.notifications_summary_menu_bar")
+    } else {
+        text!("settings.notifications_summary_tray")
+    }
 }
 
 /// The tray menu's first line in a call: "In {channel} · {server}" (§17.8).
@@ -127,4 +139,26 @@ pub(crate) fn call_tray_title() -> &'static str {
 
 pub(crate) fn call_tray_body(channel: &str) -> String {
     template!("call.tray_body", "channel" => channel)
+}
+
+/// macOS: General › System › Show in the menu bar.
+#[cfg(target_os = "macos")]
+pub(crate) fn settings_show_in_menu_bar() -> &'static str {
+    text!("settings.show_in_menu_bar")
+}
+
+/// macOS: Show in the menu bar's summary.
+#[cfg(target_os = "macos")]
+pub(crate) fn settings_show_in_menu_bar_sub() -> &'static str {
+    text!("settings.show_in_menu_bar_sub")
+}
+
+/// macOS: the menu bar menu's Quit Papo.
+pub(crate) fn tray_quit_papo() -> &'static str {
+    text!("tray.quit_papo")
+}
+
+/// macOS: closing the window in a call, the first time: leave it from the menu bar or the Dock.
+pub(crate) fn call_tray_body_menu_bar(channel: &str) -> String {
+    template!("call.tray_body_menu_bar", "channel" => channel)
 }

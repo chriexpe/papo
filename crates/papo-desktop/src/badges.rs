@@ -194,6 +194,28 @@ pub(crate) fn count_pill(
     }
 }
 
+/// What the tray's badge shows (`tray_icon` draws it, `menu_bar_icon` on macOS).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Mark {
+    /// Nothing unread, or the counter is off.
+    Nothing,
+    /// Something unread, nothing counted.
+    Dot,
+    /// Mentions and direct messages, as the badge writes them.
+    Count(String),
+}
+
+impl Mark {
+    /// The mark of `badge`.
+    pub(crate) fn of(badge: Badge) -> Mark {
+        match badge.mentions() {
+            Some(count) => Mark::Count(count.shown()),
+            None if badge.is_unread() => Mark::Dot,
+            None => Mark::Nothing,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

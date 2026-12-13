@@ -32,6 +32,9 @@ impl Shell {
             self.write_general(next, row, tx);
         }
         self.language_in_effect(tx);
+        // Show in the menu bar makes or drops the icon at once (macOS).
+        #[cfg(target_os = "macos")]
+        self.follow_menu_bar_setting();
         // Tray counter shows or takes the badge at once.
         self.sync_tray_badge();
         // Check for updates starts or stops the checks at once.
@@ -79,6 +82,8 @@ impl Shell {
         }
         if !ok {
             self.language_in_effect(tx);
+            #[cfg(target_os = "macos")]
+            self.follow_menu_bar_setting();
             // Tray counter, taken back, takes its badge back too.
             self.sync_tray_badge();
         }
@@ -185,7 +190,10 @@ pub(super) fn applied(current: &GeneralSettings, change: &Change) -> Option<Gene
         Change::Language(language) => next.language = language,
         Change::Switch(RowId::ConfirmLinks, on) => next.confirm_links = on,
         Change::Switch(RowId::AnonymizeNew, on) => next.anonymize_new = on,
+        #[cfg(not(target_os = "macos"))]
         Change::Switch(RowId::CloseToTray, on) => next.close_to_tray = on,
+        #[cfg(target_os = "macos")]
+        Change::Switch(RowId::ShowInMenuBar, on) => next.menu_bar_icon = on,
         Change::Switch(RowId::TrayCounter, on) => next.tray_counter = on,
         Change::Switch(RowId::StartInTray, on) => next.start_in_tray = on,
         Change::Switch(RowId::CheckForUpdates, on) => next.check_for_updates = on,

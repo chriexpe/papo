@@ -10,6 +10,7 @@
 //! the targets a click opens; the words are `text`'s, opening the message is
 //! the shell's (`shell/notified`).
 
+pub(crate) mod route;
 pub(crate) mod text;
 #[cfg(test)]
 mod visibility_workload;
@@ -202,9 +203,19 @@ async fn post(delivery: &NotificationDelivery, words: text::Words, shown: &Shown
         target.account.user(),
         target.message
     );
-    let notification = rune_notify::Notification::new(id.clone(), words.title)
-        .body(words.body)
-        .sound(delivery.sound);
+    let route = route::Route {
+        account: target.account,
+        channel: target.channel,
+        message: target.message,
+        at: delivery.at,
+        direct: delivery.direct,
+    };
+    let notification = route.info().into_iter().fold(
+        rune_notify::Notification::new(id.clone(), words.title)
+            .body(words.body)
+            .sound(delivery.sound),
+        |notification, (key, value)| notification.info(key, value),
+    );
     let posted = tokio::task::spawn_blocking(move || rune_notify::post(&notification)).await;
     match posted {
         Ok(true) => {

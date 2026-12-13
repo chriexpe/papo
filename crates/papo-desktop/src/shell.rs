@@ -156,6 +156,8 @@ pub(crate) struct Shell {
     notified: Arc<crate::notifier::Shown>,
     /// A clicked notification waiting for its account to be shown.
     waiting_notified: Option<notified::Click>,
+    /// A notification from an earlier run, clicked before the SDK opened.
+    clicked_before_sdk: Option<crate::notifier::route::Route>,
     notification_requests: RequestSlot,
     /// The last ⌛ press's number; each takes the next.
     seeks: u64,
@@ -406,6 +408,7 @@ impl Default for Shell {
             seen: tokio::sync::watch::channel(None).0,
             notified: Arc::default(),
             waiting_notified: None,
+            clicked_before_sdk: None,
             notification_requests: RequestSlot::default(),
             seeks: 0,
             activity: HashMap::new(),
@@ -528,12 +531,17 @@ impl BridgeHost for Shell {
         self.start_calls(&sdk);
         self.start_update_checks(&sdk);
         self.sdk = Some(sdk);
+        if let Some(route) = self.clicked_before_sdk.take() {
+            self.open_restored(route);
+        }
         self.probe_shortcuts_anywhere();
         self.load_last_place();
     }
 
     fn sdk_failed(&mut self, failure: OpenFailure) {
         self.stage = Stage::Unavailable(failure);
+        // Nothing can open it now.
+        self.clicked_before_sdk = None;
     }
 }
 

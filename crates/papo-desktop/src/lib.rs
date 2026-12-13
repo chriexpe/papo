@@ -289,8 +289,10 @@ fn listen_to_notifications(app: rune::AppHandle<Shell>) {
     rune_notify::on_click(move |click| {
         lifecycle::AppControl::activate(&app, click.activation_token().map(str::to_owned));
         let id = click.id.clone();
+        // What it opens, for a notification an earlier run posted (macOS keeps them).
+        let route = notifier::route::Route::from_info(&click.info);
         app.post(Box::new(move |shell: &mut Shell, _tx| {
-            shell.notification_clicked(&id)
+            shell.notification_clicked(&id, route)
         }));
     });
 }

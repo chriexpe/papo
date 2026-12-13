@@ -157,4 +157,26 @@ fn a_click_preserves_the_open_attachment_edit_until_the_person_settles_it() {
     assert!(rt.state.waiting_notified.is_none());
 }
 
+#[test]
+fn a_click_this_run_did_not_post_waits_for_the_sdk_with_its_route() {
+    let mut rt = app_on(lumen(ana("Lumen")));
+    let route = crate::notifier::route::Route {
+        account: ana("Lumen").id,
+        channel: GENERAL,
+        message: Uuid::from_u128(9),
+        at: None,
+        direct: false,
+    };
+    rt.update(move |shell, _tx| {
+        // Neither remembered nor carrying a route: nothing to open.
+        assert!(!shell.notification_clicked("unknown", None));
+        assert_eq!(shell.clicked_before_sdk, None);
+        // A click that launched Papo comes before the SDK opens: it waits for it.
+        assert!(shell.sdk.is_none());
+        shell.notification_clicked("from-an-earlier-run", Some(route.clone()));
+        assert_eq!(shell.clicked_before_sdk, Some(route));
+    });
+}
+
+mod restored;
 mod selection;

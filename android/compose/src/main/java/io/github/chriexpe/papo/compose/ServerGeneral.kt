@@ -184,8 +184,10 @@ internal fun GeneralServerSettings(
                 picture = null
                 chosen.staged.release()
             },
-        ) { crop ->
-            scope.session.operations().updateServerImage(chosen.staged, 0u, crop)
+        ) { edit ->
+            scope.session
+                .operations()
+                .updateServerImage(chosen.staged, edit.turns.toUByte(), edit.crop)
             calls.note(ui(R.string.server_picture_updated))
         }
     }

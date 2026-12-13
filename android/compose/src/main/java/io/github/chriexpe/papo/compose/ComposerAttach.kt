@@ -2,6 +2,8 @@ package io.github.chriexpe.papo.compose
 
 import android.content.Context
 import android.net.Uri
+import com.papo.sdk.generated.FfiAnonymize
+import com.papo.sdk.generated.FfiAttachmentEdit
 import com.papo.sdk.generated.FfiAttachmentPayload
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -10,7 +12,9 @@ import kotlinx.coroutines.launch
 
 /**
  * Adds picked files to the tray. Each is copied into the SDK's staging as it arrives; the tile
- * shows at once, and a file that cannot be read leaves the tray with a note.
+ * shows at once, and a file that cannot be read leaves the tray with a note. A new tile starts with
+ * Anonymize on when "Anonymize new attachments" is (the SDK cleans what it can and refuses at Send
+ * a picture it recognises but cannot clean, as on desktop).
  */
 internal fun ConversationComposer.attach(
     context: Context,
@@ -18,6 +22,7 @@ internal fun ConversationComposer.attach(
     name: String? = null,
     ownedFile: java.io.File? = null,
 ) {
+    val edit = newAttachmentEdit(storedClientPreferences(context))
     uris.forEach { uri ->
         val picked = context.describe(uri).let { if (name != null) it.copy(name = name) else it }
         val input = runCatching { session.beginAttachmentInput() }.getOrNull() ?: return@forEach
@@ -33,6 +38,7 @@ internal fun ConversationComposer.attach(
                 picked.sizeBytes,
                 uri,
                 FfiAttachmentPayload.Pending(input.pending()),
+                edit = edit,
                 copying = true,
             )
         )
@@ -76,3 +82,11 @@ internal fun ConversationComposer.attach(
         copy.start()
     }
 }
+
+/** The edit a newly attached file starts with, from the device's preferences. */
+internal fun newAttachmentEdit(preferences: ClientPreferences): FfiAttachmentEdit =
+    unchangedEdit().copy(anonymize = newAttachmentAnonymize(preferences))
+
+/** Whether a newly attached file starts anonymized: "Anonymize new attachments". */
+internal fun newAttachmentAnonymize(preferences: ClientPreferences): FfiAnonymize =
+    if (preferences.anonymizeNewAttachments) FfiAnonymize.WHERE_SUPPORTED else FfiAnonymize.OFF

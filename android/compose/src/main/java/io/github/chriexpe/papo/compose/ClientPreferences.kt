@@ -3,6 +3,7 @@ package io.github.chriexpe.papo.compose
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
+import com.papo.sdk.generated.FfiCompactVideos
 
 /** Device preferences have one observable source; account data stays in core. */
 @Stable
@@ -163,6 +164,15 @@ internal enum class CompactVideos(val value: String) {
     Off("off"),
     KeepQuality("keep-quality"),
     SmallerFile("smaller-file");
+
+    /** The SDK's level, whose rules size a video. */
+    val sdk: FfiCompactVideos
+        get() =
+            when (this) {
+                Off -> FfiCompactVideos.OFF
+                KeepQuality -> FfiCompactVideos.KEEP_QUALITY
+                SmallerFile -> FfiCompactVideos.SMALLER
+            }
 
     companion object {
         fun from(value: String) = entries.firstOrNull { it.value == value } ?: Off

@@ -30,13 +30,16 @@ import kotlinx.coroutines.launch
 
 /**
  * A file's options before sending: its name (or a random one the SDK draws), Spoiler, and Remove
- * metadata, which asks the SDK to send only what shows the picture or plays the sound, and for a
- * still picture Edit image, its framing. The bytes stay staged as they are; the SDK applies the
- * choices when the message is sent.
+ * metadata, which asks the SDK to send only what shows the picture or plays the sound; for a still
+ * picture Edit image, its framing; for a sound Trim audio, for a video Edit video
+ * (`AttachmentMedia`), and under a preparation that failed, Try again and Use original. The
+ * original stays staged as it is; Apply hands the choices to the tile, whose trim or size the SDK
+ * writes ahead of Send ([composer]'s preparations) and the rest when the message is sent.
  */
 @Composable
 internal fun AttachmentOptions(
     tile: ComposerTile,
+    composer: ConversationComposer,
     onApply: (ComposerTile) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -50,9 +53,9 @@ internal fun AttachmentOptions(
     // Framing is a choice like the others: it reaches the tile only with Apply.
     var framing by remember(tile.key) { mutableStateOf(PictureEdit(tile.turns, tile.edit.crop)) }
     var editing by remember { mutableStateOf<EditorPicture?>(null) }
-    // The kept part of a sound, also reaching the tile only with Apply.
-    var trim by remember(tile.key) { mutableStateOf(tile.edit.trim) }
-    var trimming by remember { mutableStateOf(false) }
+    // A sound's trim and a video's choices, also reaching the tile only with Apply.
+    var media by remember(tile.key) { mutableStateOf(MediaChoice.of(tile.edit)) }
+    var mediaEditor by remember { mutableStateOf<MediaEditor?>(null) }
     val coroutines = rememberCoroutineScope()
     val filename = stem + if (extension.isEmpty()) "" else ".$extension"
     val valid = validAttachmentName(stem) && validAttachmentName(filename)
@@ -61,16 +64,26 @@ internal fun AttachmentOptions(
     val framed =
         tile.copy(
             edit =
-                tile.edit.copy(
-                    crop = framing.crop,
-                    quarterTurns = framing.turns.toUByte(),
-                    trim = trim,
+                media.applyTo(
+                    tile.edit.copy(crop = framing.crop, quarterTurns = framing.turns.toUByte())
                 )
         )
+    val anonymize = if (removeMetadata) FfiAnonymize.WHERE_SUPPORTED else FfiAnonymize.OFF
     val grid = tile.trimming
-    if (trimming && grid != null) {
-        AudioTrimEditor(framed, grid, onDismiss = { trimming = false }) { trim = it }
-        return
+    when (mediaEditor) {
+        MediaEditor.Audio ->
+            if (grid != null) {
+                AudioTrimEditor(framed, grid, onDismiss = { mediaEditor = null }) {
+                    media = media.copy(trim = it)
+                }
+                return
+            }
+        MediaEditor.Video -> {
+            val room = composer.roomFor(tile.key)
+            VideoEditor(framed, room, anonymize, onDismiss = { mediaEditor = null }) { media = it }
+            return
+        }
+        null -> {}
     }
     editing?.let { picture ->
         ImageEditor(picture, ImageUse.Attachment, framing, onDismiss = { editing = null }) {
@@ -167,15 +180,19 @@ internal fun AttachmentOptions(
                 )
             val facts = tile.picture
             val preview = tile.preview
-            if (grid != null && tile.mime.startsWith("audio/"))
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth().testTag("attachment-trim-audio"),
-                    onClick = { trimming = true },
-                ) {
-                    Icon(Icons.Outlined.ContentCut, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(ui(R.string.trim_audio))
-                }
+            AttachmentMediaActions(
+                tile,
+                composer.preparation(tile.key),
+                onOpen = { mediaEditor = it },
+                onRetry = {
+                    composer.retryPreparation(tile.key)
+                    onDismiss()
+                },
+                onUseOriginal = {
+                    onApply(tile.copy(edit = MediaChoice.original(tile.edit).applyTo(tile.edit)))
+                    onDismiss()
+                },
+            )
             if (tile.editable && facts != null && preview != null) {
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth().testTag("attachment-edit-image"),
@@ -229,14 +246,13 @@ internal fun AttachmentOptions(
                                 filename = filename,
                                 spoiler = spoiler,
                                 edit =
-                                    tile.edit.copy(
-                                        anonymize =
-                                            if (removeMetadata) FfiAnonymize.WHERE_SUPPORTED
-                                            else FfiAnonymize.OFF,
-                                        randomNameChosen = drawn,
-                                        quarterTurns = framing.turns.toUByte(),
-                                        crop = framing.crop,
-                                        trim = trim,
+                                    media.applyTo(
+                                        tile.edit.copy(
+                                            anonymize = anonymize,
+                                            randomNameChosen = drawn,
+                                            quarterTurns = framing.turns.toUByte(),
+                                            crop = framing.crop,
+                                        )
                                     ),
                             )
                         )

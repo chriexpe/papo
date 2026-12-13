@@ -29,17 +29,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiTrimHandle
-import com.papo.sdk.generated.FfiTrimRange
 import com.papo.sdk.generated.FfiTrimSelection
 import com.papo.sdk.generated.formatTrimTime
 import kotlin.math.roundToInt
 
 /*
- * The audio trim's stage (`docs` §14.10): near black, the waveform's bars in white, the cut-away
- * parts dimmed, the kept part in the cropper's white frame, two white tabs for handles and the
- * accent playhead with its time. A press near a handle (within half its 48 dp touch area, the
- * nearer handle winning) drags it; elsewhere it moves the playhead. Every time it sets is the
- * SDK's. Its sizes are §14.10's, in dp.
+ * The trim's stage, for sound and video (`docs` §14.10): near black, what the editor draws behind
+ * the timeline (a waveform's bars, a video's frames), the cut-away parts dimmed, the kept part in
+ * the cropper's white frame, two white tabs for handles and the accent playhead with its time. A
+ * press near a handle (within half its 48 dp touch area, the nearer handle winning) drags it;
+ * elsewhere it moves the playhead. Every time it sets is the SDK's. Its sizes are §14.10's, in dp.
  */
 
 /** The stage's height. */
@@ -56,25 +55,29 @@ private val HANDLE_HEIGHT = 44.dp
 private val HANDLE_TOUCH = 48.dp
 
 /**
- * The stage for [selection], showing [kept] and the [playhead] (microseconds) of a recording
- * [durationUs] long. [onChange] runs after each change it makes to the selection.
+ * The stage for [editing]: its kept part and playhead over [backdrop], which fills the timeline.
+ * [onMoved] runs after each change the stage makes to the selection.
  */
 @Composable
 internal fun TrimStage(
-    tile: ComposerTile,
-    selection: FfiTrimSelection,
-    kept: FfiTrimRange,
-    playhead: ULong,
-    durationUs: ULong,
-    onChange: () -> Unit,
+    editing: TrimEditing,
+    onMoved: () -> Unit,
+    backdrop: @Composable (Modifier) -> Unit,
 ) {
-    val levels = rememberTileWaveform(tile)
+    val selection = editing.selection
+    val kept = editing.kept
+    val playhead = editing.playheadUs
     val accent = MaterialTheme.colorScheme.primary
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val side = with(density) { TIMELINE_SIDE.toPx() }
     val width = (size.width - 2 * side).coerceAtLeast(1f)
-    val change by rememberUpdatedState(onChange)
+    val moved by rememberUpdatedState(onMoved)
+    // Every change the stage makes shows in both fields and stops playing.
+    fun change() {
+        editing.showKept()
+        moved()
+    }
     fun shareAt(x: Float) = ((x - side) / width).coerceIn(0f, 1f)
     val startShare = selection.shareOf(kept.startUs)
     val endShare = selection.shareOf(kept.endUs)
@@ -88,7 +91,7 @@ internal fun TrimStage(
             .testTag("trim-stage")
             .semantics {
                 contentDescription = ui(R.string.trim_area)
-                customActions = trimActions(selection, change)
+                customActions = trimActions(selection, ::change)
             }
             .pointerInput(selection, size) {
                 val grab = HANDLE_TOUCH.toPx() / 2 / width
@@ -121,7 +124,7 @@ internal fun TrimStage(
                 .fillMaxWidth()
                 .height(TIMELINE_HEIGHT)
         ) {
-            WaveformBars(levels, Modifier.fillMaxSize(), Color.White.copy(alpha = .85f))
+            backdrop(Modifier.fillMaxSize())
             Canvas(Modifier.fillMaxSize()) {
                 val left = startShare * this.size.width
                 val right = endShare * this.size.width

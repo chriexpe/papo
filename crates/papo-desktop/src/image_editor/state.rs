@@ -408,14 +408,7 @@ impl Editor {
             return true;
         };
         let anonymize = self.anonymize.unwrap_or(self.kept_anonymize);
-        match video.plan(edit.trim.saved(), anonymize) {
-            // An automatic size's attempt is held to the room itself: it can start, whatever
-            // the original's size; measured once it ran.
-            Ok(plan) if plan.compaction.is_some() => true,
-            // Expected over what the message has left: it would only fail once prepared.
-            Ok(plan) => plan.expected.bytes <= video.room_bytes,
-            Err(refusal) => refusal == papo_sdk::ExportRefusal::NothingToDo,
-        }
+        video.plannable(edit.trim.saved(), anonymize)
     }
 }
 

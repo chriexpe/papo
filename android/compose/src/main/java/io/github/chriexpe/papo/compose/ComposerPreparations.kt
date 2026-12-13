@@ -82,6 +82,13 @@ internal class ComposerPreparations(
             .forEach { start(it) }
     }
 
+    /** Prepares [key]'s tile again (its Try again): what failed or couldn't start goes first. */
+    fun retry(key: String) {
+        release(key)
+        unstarted.remove(key)
+        follow()
+    }
+
     /** Every preparation goes: the conversation's composer closed. */
     fun releaseAll() {
         held.keys.toList().forEach { release(it) }

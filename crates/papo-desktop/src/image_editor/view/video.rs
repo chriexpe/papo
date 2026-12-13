@@ -7,6 +7,7 @@
 //!
 //! Pure: drawn from the editor's choices and the SDK's plan of them.
 
+use papo_sdk::video_choices::{CutLine, VideoOutcome};
 use papo_sdk::{ExportPlan, ExportRefusal, FrameRateChoice, SizeChoice, TrimCut};
 use rune::{Color, El, NativeSurface, SurfaceFit, col, el, icon, row, text};
 
@@ -52,7 +53,7 @@ pub(super) fn body(
         .w_full()
         .child(stage)
         .child(timeline(edit, &backdrop, look))
-        .child(rows(editor, edit, video, &plan, look))
+        .child(rows(editor, edit, video, look))
 }
 
 /// The SDK's plan of what Save would send now.
@@ -65,29 +66,16 @@ pub(super) fn plan_of(
     video.plan(edit.trim.saved(), anonymize)
 }
 
-fn rows(
-    editor: &Editor,
-    edit: &TrimEdit,
-    video: &VideoChoices,
-    plan: &Result<ExportPlan, ExportRefusal>,
-    look: &Look,
-) -> El {
+fn rows(editor: &Editor, edit: &TrimEdit, video: &VideoChoices, look: &Look) -> El {
     let mut rows = col()
         .w_full()
         .px(look.space(SPACE_XXL))
         .pt(look.space(SPACE_MD))
         .gap(look.space(SPACE_MD));
-    let trimmed = edit.trim.saved().is_some();
     let fitting = matches!(video.size, SizeChoice::FitTo { .. });
-    if trimmed {
-        // An automatic size's cut is the one it falls back to; a fit's is always exact.
-        let cut_plan = if matches!(video.size, SizeChoice::Automatic { .. }) {
-            &video.cut_plan(edit.trim.saved(), editor.saved().edit.anonymize)
-        } else {
-            plan
-        };
-        rows = rows.child(cut_line(edit, video, cut_plan, fitting, look));
-        let anonymize = editor.saved().edit.anonymize;
+    let anonymize = editor.saved().edit.anonymize;
+    if let Some(trim) = edit.trim.saved() {
+        rows = rows.child(cut_line(video.cut_line(trim, anonymize), look));
         if !fitting && video.offers_exact(edit.trim.saved(), anonymize) {
             rows = rows.child(
                 OptionRow {
@@ -121,44 +109,26 @@ fn rows(
             );
         }
     }
-    rows = rows.children(outcome(
-        video,
-        edit.trim.saved(),
-        plan,
-        trimmed || fitting,
-        look,
-    ));
+    rows = rows.children(outcome(video.outcome(edit.trim.saved(), anonymize), look));
     rows
 }
 
 /// "Lossless cut · 0:01.63 – 0:05.50" (and why it starts early), or how an exact cut is made.
-fn cut_line(
-    edit: &TrimEdit,
-    video: &VideoChoices,
-    plan: &Result<ExportPlan, ExportRefusal>,
-    fitting: bool,
-    look: &Look,
-) -> El {
-    let reencodes = plan.as_ref().is_ok_and(|plan| plan.expected.reencodes);
-    let kept = edit.trim.kept();
-    // A size re-encodes whatever cut it carries, so the cut is exact.
-    let words = if fitting {
-        strings::editor_cut_exact_with_size().to_owned()
-    } else if reencodes || video.cut == TrimCut::Exact {
-        strings::editor_cut_exact().to_owned()
-    } else {
-        let sent = plan
-            .as_ref()
-            .ok()
-            .and_then(|plan| plan.expected.range)
-            .unwrap_or(kept);
-        let line =
-            strings::editor_cut_lossless(&format_time(sent.start_us), &format_time(sent.end_us));
-        if sent.start_us < kept.start_us {
-            format!("{line} · {}", strings::editor_cut_lossless_why())
-        } else {
-            line
+fn cut_line(line: CutLine, look: &Look) -> El {
+    let words = match line {
+        CutLine::ExactWithSize => strings::editor_cut_exact_with_size().to_owned(),
+        CutLine::Lossless { sent, early } => {
+            let line = strings::editor_cut_lossless(
+                &format_time(sent.start_us),
+                &format_time(sent.end_us),
+            );
+            if early {
+                format!("{line} · {}", strings::editor_cut_lossless_why())
+            } else {
+                line
+            }
         }
+        _ => strings::editor_cut_exact().to_owned(),
     };
     text(words)
         .key("editor-cut-line")
@@ -241,13 +211,7 @@ fn dropdown(key: &'static str, name: &str, value: &str, open: fn(&mut Shell), lo
 
 /// What the plan expects ("About 24 MB, from 61 MB"), or why it can't, with the switch that
 /// agrees to a lower resolution.
-fn outcome(
-    video: &VideoChoices,
-    trim: Option<papo_sdk::TrimRange>,
-    plan: &Result<ExportPlan, ExportRefusal>,
-    changed: bool,
-    look: &Look,
-) -> Vec<El> {
+fn outcome(outcome: VideoOutcome, look: &Look) -> Vec<El> {
     let caption = |words: String, colour: Color| {
         text(words)
             .key("editor-estimate")
@@ -255,82 +219,74 @@ fn outcome(
             .color(colour)
             .wrap()
     };
-    let original = video.facts.size_bytes;
-    let mut out = Vec::new();
-    match plan {
-        // Over what the message has left, with nothing that would bring it under: Save waits
-        // (`Editor::video_plannable`).
-        Ok(plan) if plan.compaction.is_none() && plan.expected.bytes > video.room_bytes => out
-            .push(caption(
-                strings::editor_estimate_over(plan.expected.bytes, video.room_bytes),
-                look.palette.danger,
-            )),
-        // Automatic: at most what goes without it, or why it won't compact.
-        // An automatic size: what it will try and its bound (the size is known once it ran),
-        // or why it won't compact.
-        Ok(plan)
-            if matches!(
-                video.size,
-                SizeChoice::Automatic { .. } | SizeChoice::Smaller { .. }
-            ) =>
-        {
-            let lean = matches!(
-                video.size,
-                SizeChoice::Automatic {
-                    only_if_large: true,
-                    ..
-                }
-            ) && !papo_sdk::video_plan::is_large(&video.facts, trim);
-            let over = papo_sdk::video_plan::part_bytes(&video.facts, trim) > video.room_bytes;
-            let words = match (plan.compaction, video.size) {
-                (Some(_), SizeChoice::Smaller { .. }) => strings::editor_estimate_smaller(
-                    video.lower_frame_rate().map(frame_rate_words),
-                    video.room_bytes,
-                ),
-                (Some(_), _) if over => strings::editor_estimate_automatic_fit(video.room_bytes),
-                (Some(_), _) => strings::editor_estimate_automatic(plan.expected.bytes),
-                (None, _) if lean => strings::editor_automatic_efficient().to_owned(),
-                (None, _) => strings::editor_automatic_kept().to_owned(),
-            };
-            out.push(caption(words, look.palette.text_muted));
+    let muted = look.palette.text_muted;
+    match outcome {
+        VideoOutcome::Over {
+            expected_bytes,
+            room_bytes,
+        } => vec![caption(
+            strings::editor_estimate_over(expected_bytes, room_bytes),
+            look.palette.danger,
+        )],
+        VideoOutcome::Smaller {
+            frame_rate,
+            room_bytes,
+        } => vec![caption(
+            strings::editor_estimate_smaller(frame_rate.map(frame_rate_words), room_bytes),
+            muted,
+        )],
+        VideoOutcome::CompactToFit { room_bytes } => vec![caption(
+            strings::editor_estimate_automatic_fit(room_bytes),
+            muted,
+        )],
+        VideoOutcome::Compact { bytes } => {
+            vec![caption(strings::editor_estimate_automatic(bytes), muted)]
         }
-        Ok(plan) if changed => {
-            out.push(caption(
-                strings::editor_estimate(plan.expected.bytes, original),
-                look.palette.text_muted,
-            ));
-            if let (Some(side), Some(_)) = (plan.expected.short_side, video.allow_height) {
+        VideoOutcome::AlreadyEfficient => vec![caption(
+            strings::editor_automatic_efficient().to_owned(),
+            muted,
+        )],
+        VideoOutcome::CannotCompact => {
+            vec![caption(strings::editor_automatic_kept().to_owned(), muted)]
+        }
+        VideoOutcome::Estimate {
+            expected_bytes,
+            original_bytes,
+            lowered_to,
+        } => {
+            let mut out = vec![caption(
+                strings::editor_estimate(expected_bytes, original_bytes),
+                muted,
+            )];
+            if let Some(side) = lowered_to {
                 out.push(lower_switch(side, true, look));
             }
+            out
         }
-        Ok(_) => out.push(caption(
-            strings::editor_estimate_original(original),
-            look.palette.text_muted,
-        )),
-        Err(ExportRefusal::NeedsLowerResolution { short_side }) => {
-            let max = match video.size_sent() {
-                SizeChoice::FitTo { max_bytes } => max_bytes,
-                _ => video.room_bytes,
-            };
-            let from = video.facts.video.map_or(0, |facts| facts.short_side());
-            out.push(caption(
-                strings::editor_fit_tradeoff(max, from),
+        VideoOutcome::AsItIs { original_bytes } => vec![caption(
+            strings::editor_estimate_original(original_bytes),
+            muted,
+        )],
+        VideoOutcome::NeedsLowerResolution {
+            max_bytes,
+            from_short_side,
+            short_side,
+        } => vec![
+            caption(
+                strings::editor_fit_tradeoff(max_bytes, from_short_side),
                 look.palette.text_secondary,
-            ));
-            out.push(lower_switch(*short_side, false, look));
-        }
-        Err(ExportRefusal::NothingToDo) => {
-            out.push(caption(
-                strings::editor_estimate_original(original),
-                look.palette.text_muted,
-            ));
-        }
-        Err(refusal) => out.push(caption(
-            refusal_words(*refusal).to_owned(),
+            ),
+            lower_switch(short_side, false, look),
+        ],
+        VideoOutcome::Refused(refusal) => vec![caption(
+            refusal_words(refusal).to_owned(),
             look.palette.danger,
-        )),
+        )],
+        _ => vec![caption(
+            strings::editor_fit_impossible().to_owned(),
+            look.palette.danger,
+        )],
     }
-    out
 }
 
 /// "Send at 720p".

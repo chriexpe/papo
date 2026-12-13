@@ -16,6 +16,8 @@ import com.papo.sdk.generated.FfiOutgoingMessage
 import com.papo.sdk.generated.FfiPreparationState
 import com.papo.sdk.generated.FfiSession
 import com.papo.sdk.generated.FfiStagedAttachment
+import com.papo.sdk.generated.attachmentLimitBytes
+import com.papo.sdk.generated.attachmentRoomBytes
 import com.papo.sdk.generated.encodeComposerMentions
 import com.papo.sdk.generated.parseMessageContent
 import java.util.UUID
@@ -113,6 +115,27 @@ internal class ConversationComposer(
 
     /** Where [key]'s preparation stands; none while its tile has none. */
     fun preparation(key: String): FfiPreparationState? = preparations.states[key]
+
+    /** Prepares [key]'s tile again, after it failed. */
+    fun retryPreparation(key: String) = preparations.retry(key)
+
+    /** What the message has left for [key]'s file: the room less its other files, in bytes. */
+    fun roomFor(key: String): Long {
+        val held = tiles.filter { it.key != key }.sumOf { countedBytes(it) ?: 0L }
+        return attachmentRoomBytes(held.toULong()).toLong()
+    }
+
+    /**
+     * What [tile] counts toward its message's limit, in bytes (desktop's `counted_bytes`): once
+     * prepared, the prepared file; before, an oversized video's ceiling (it can only go trimmed or
+     * fitted, measured then), else the original's size. None while its size isn't known.
+     */
+    private fun countedBytes(tile: ComposerTile): Long? {
+        val ready = preparations.states[tile.key] as? FfiPreparationState.Ready
+        if (ready != null) return runCatching { ready.staged.sizeBytes().toLong() }.getOrNull()
+        if (tile.sizeBytes > attachmentLimitBytes().toLong()) return tile.edit.size.ceilingBytes()
+        return tile.sizeBytes.takeIf { it >= 0 }
+    }
 
     /** This conversation's voice recording, while one runs. */
     val recorder = VoiceRecorder(this)

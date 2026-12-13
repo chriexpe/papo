@@ -63,7 +63,7 @@ internal fun AccountRecovery(
         !busy &&
             hint != null &&
             server.isNotBlank() &&
-            password.isNotEmpty() &&
+            newPasswordAccepted(password) &&
             password == confirmation
     val submit = {
         busy = true
@@ -189,6 +189,7 @@ internal fun AccountRecovery(
                                 enabled = !busy,
                                 password = true,
                             )
+                            NewPasswordRule()
                             WellField(
                                 confirmation,
                                 { confirmation = it },

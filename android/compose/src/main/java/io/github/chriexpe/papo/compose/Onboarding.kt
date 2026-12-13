@@ -228,6 +228,7 @@ internal fun Authentication(
             when {
                 locked -> password.isNotBlank()
                 naming -> username.isNotBlank()
+                register -> username.isNotBlank() && newPasswordAccepted(password)
                 else -> username.isNotBlank() && password.isNotBlank()
             }
     val submit = {
@@ -307,6 +308,7 @@ internal fun Authentication(
                                 )
                             },
                         )
+                    if (register && !locked && !naming) NewPasswordRule()
                     if (error.isNotBlank()) FeedbackLine(error)
                     SheetButton(
                         when {

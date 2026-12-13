@@ -344,9 +344,26 @@ impl NotificationService {
         if target.account != self.session.account() {
             return Err(NotificationError::InvalidData);
         }
+        self.restored_target(target.channel, target.message)
+    }
+
+    /// The target of `message` in `channel` at this account's current connection, for a
+    /// notification an earlier run of the app posted and the platform kept (macOS
+    /// Notification Center, an Android intent), so only its IDs come back with the tap.
+    /// The channel must be one this account still reads on the connection it has now.
+    /// Never marks read.
+    /// # Errors
+    /// Returns missing or unreadable channel, or a stale or revoked session.
+    pub fn restored_target(
+        &self,
+        channel: Uuid,
+        message: Uuid,
+    ) -> Result<NotificationTarget, NotificationError> {
         let current = NotificationTarget {
+            account: self.session.account(),
             generation: self.session.generation(),
-            ..target.clone()
+            channel,
+            message,
         };
         self.validate_target(&current)?;
         Ok(current)

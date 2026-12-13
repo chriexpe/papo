@@ -83,6 +83,31 @@ fn a_tap_after_a_reconnect_opens_on_the_connection_the_account_has_now() {
 }
 
 #[test]
+fn a_tap_from_an_earlier_run_opens_by_its_ids_on_the_current_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut client, session) = fixture(dir.path());
+    let notifications = session.notifications();
+    let item = candidate();
+    let restored = notifications
+        .restored_target(item.channel, item.message)
+        .unwrap();
+    assert_eq!(restored.account, session.account());
+    assert_eq!(restored.generation, session.generation());
+    assert_eq!(
+        (restored.channel, restored.message),
+        (item.channel, item.message)
+    );
+    assert!(notifications.validate_target(&restored).is_ok());
+    // A channel this account doesn't read opens nothing.
+    assert!(
+        notifications
+            .restored_target(Uuid::from_u128(999), item.message)
+            .is_err()
+    );
+    client.shutdown().unwrap();
+}
+
+#[test]
 fn a_bridged_or_webhook_mention_naming_the_account_remains_deliverable() {
     let dir = tempfile::tempdir().unwrap();
     let (mut client, session) = fixture(dir.path());

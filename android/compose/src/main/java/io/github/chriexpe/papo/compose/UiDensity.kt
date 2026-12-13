@@ -4,20 +4,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 
+/**
+ * The old Interface density, still read once as Shape and type's starting Spacing (`DeviceLook`);
+ * its dimensions stay at Normal.
+ */
 internal enum class UiDensity(val value: String) {
     Compact("compact"),
     Normal("normal"),
-    Comfortable("comfortable");
-
-    val label: String
-        get() =
-            ui(
-                when (this) {
-                    Compact -> R.string.density_compact
-                    Normal -> R.string.density_normal
-                    Comfortable -> R.string.density_comfortable
-                }
-            )
+    Comfortable("comfortable"),
 }
 
 /**

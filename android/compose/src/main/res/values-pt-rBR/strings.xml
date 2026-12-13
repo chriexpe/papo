@@ -3,7 +3,6 @@
     <string name="a_little_more_like_you">"Um pouco mais a sua cara."</string>
     <string name="a_little_privacy">"Um pouco de privacidade."</string>
     <string name="a_little_quiet_here">"Está um pouco quieto por aqui."</string>
-    <string name="a_live_preview_of_your_theme_and_conversation_layout">"Prévia ao vivo do tema e do layout da conversa."</string>
     <string name="welcome_description">"Um lugar para sua turma. Conecte-se a um servidor Papo e sinta-se em casa."</string>
     <string name="a_short_message_on_your_profile">"Uma mensagem curta no seu perfil"</string>
     <string name="about">"Sobre"</string>
@@ -20,7 +19,6 @@
     <string name="add_my_reaction">"Adicionar minha reação"</string>
     <string name="add_server">"Adicionar servidor"</string>
     <string name="add_sticker">"Adicionar figurinha"</string>
-    <string name="add_trusted_domain">"Adicionar domínio confiável"</string>
     <string name="adjust_banner">"Ajustar banner"</string>
     <string name="adjust_profile_photo">"Ajustar foto de perfil"</string>
     <string name="adjust_server_picture">"Ajustar imagem do servidor"</string>
@@ -59,7 +57,6 @@
     <string name="ban_or_restore_server_access">"Banir ou restaurar acesso ao servidor"</string>
     <string name="ban_people">"Banir pessoas"</string>
     <string name="banner_removed">"Banner removido"</string>
-    <string name="blur_the_content_behind_floating_bars_and_pills">"Desfocar o conteúdo atrás das barras e pílulas flutuantes"</string>
     <string name="busy">"Ocupado"</string>
     <string name="camera">"Câmera"</string>
     <string name="cancel">"Cancelar"</string>
@@ -71,7 +68,6 @@
     <string name="change_password">"Trocar senha"</string>
     <string name="change_photo">"Alterar foto"</string>
     <string name="change_the_server_s_access_password">"Trocar a senha de acesso ao servidor"</string>
-    <string name="changing">"Alterando…"</string>
     <string name="channel_access">"Acesso ao canal"</string>
     <string name="channel_access_saved">"Acesso ao canal salvo"</string>
     <string name="channel_deleted">"Canal excluído"</string>
@@ -107,7 +103,6 @@
     <string name="confirm_external_links">"Confirmar links externos"</string>
     <string name="confirm_password">"Confirmar senha"</string>
     <string name="recovery_server_confirmation">"Confirme o endereço do servidor antes de continuar. Sua nova senha será enviada apenas para esse servidor."</string>
-    <string name="confirmation_and_trusted_domains">"Confirmação e domínios confiáveis"</string>
     <string name="connect">"Conectar"</string>
     <string name="connect_to_another_server">"Conectar a outro servidor"</string>
     <string name="connect_to_search_messages_across_this_server">"Conecte-se para buscar mensagens em todo o servidor."</string>
@@ -196,7 +191,6 @@
     <string name="download_folder_updated">"Pasta de downloads atualizada"</string>
     <string name="download_media">"Baixar mídia"</string>
     <string name="downloads">"Downloads"</string>
-    <string name="downloads_and_save_location">"Downloads e local para salvar"</string>
     <string name="downloads_will_be_saved_to_downloads_papo">"Os downloads serão salvos em Downloads/Papo"</string>
     <string name="drag_to_reposition_pinch_or_use_the_slider_to_zoom">"Arraste para posicionar. Faça pinça ou use a barra para ampliar."</string>
     <string name="notification_preferences_description">"A preferência de avisos de cada canal continua valendo. Abrir um aviso leva à mensagem correspondente."</string>
@@ -220,7 +214,6 @@
     <string name="favorited">"Favoritado"</string>
     <string name="favorites">"Favoritos"</string>
     <string name="files">"Arquivos"</string>
-    <string name="frosted_controls">"Controles com vidro fosco"</string>
     <string name="general">"Geral"</string>
     <string name="recovery_generate_description">"Gere um link de uso único para este membro redefinir a senha. Um link anterior não utilizado será substituído."</string>
     <string name="generate_link">"Gerar link"</string>
@@ -274,7 +267,6 @@
     <string name="manage_permission_sound_and_notification_channels">"Gerenciar permissão, som e canais de notificação"</string>
     <string name="manage_roles">"Administrar cargos"</string>
     <string name="manage_server">"Administrar o servidor"</string>
-    <string name="manage_signed_in_sessions">"Gerenciar sessões abertas"</string>
     <string name="manage_websites_that_open_without_confirmation">"Gerenciar sites que abrem sem confirmação"</string>
     <string name="mark_notification_as_read">"Marcar aviso como lido"</string>
     <string name="media">"Mídia"</string>
@@ -342,13 +334,11 @@
     <string name="notifications_from_your_signed_in_servers_will_appear_here">"Avisos dos servidores em que você entrou aparecerão aqui."</string>
     <string name="notifications_description">"Avisar sobre mensagens e menções enquanto você estiver fora da conversa"</string>
     <string name="off">"Desligado"</string>
-    <string name="off_opaque_bars_and_pills">"Desligado · barras e pílulas opacas"</string>
     <string name="offline">"Offline"</string>
     <string name="offline_saved_messages_are_available">"Offline · mensagens salvas disponíveis"</string>
     <string name="offline_showing_saved_pins">"Offline · mostrando mensagens fixadas salvas"</string>
     <string name="ok">"OK"</string>
     <string name="on">"Ligado"</string>
-    <string name="on_glass_on_floating_bars_and_pills">"Ligado · vidro nas barras e pílulas flutuantes"</string>
     <string name="online">"Online"</string>
     <string name="online_away_or_do_not_disturb">"Online, ausente ou não perturbe"</string>
     <string name="open_1_s_profile">"Abrir controles da chamada de %1$s"</string>
@@ -470,7 +460,6 @@
     <string name="search_names_or_servers">"Buscar nomes ou servidores"</string>
     <string name="search_people">"Buscar pessoas"</string>
     <string name="search_server_settings">"Buscar nos ajustes do servidor"</string>
-    <string name="security">"Segurança"</string>
     <string name="see_who_reacted">"Ver quem reagiu"</string>
     <string name="select_the_server_this_recovery_link_belongs_to">"Selecione o servidor ao qual este link de recuperação pertence"</string>
     <string name="selected_folder">"Pasta selecionada"</string>
@@ -508,7 +497,6 @@
     <string name="recovery_completed_description">"Entre no seu servidor com a nova senha. Suas sessões anteriores foram encerradas."</string>
     <string name="sign_out">"Sair da conta"</string>
     <string name="sign_out_2">"Sair da conta?"</string>
-    <string name="signed_in_to_1_s">"Conectado a %1$s"</string>
     <string name="square">"Quadrado"</string>
     <string name="star_a_gif_in_chat_to_keep_it_here">"Marque um GIF com a estrela na conversa para guardá-lo aqui."</string>
     <string name="direct_messages_empty_description">"Inicie uma conversa com alguém pela busca ou pelo perfil em um servidor."</string>
@@ -528,7 +516,6 @@
     <string name="sticker_rename_description">"O servidor permite adicionar e excluir figurinhas. Para mudar o nome, envie uma nova figurinha com esse nome."</string>
     <string name="the_start_of_something_good">"O começo de uma boa conversa."</string>
     <string name="theme">"Tema"</string>
-    <string name="theme_glass_and_conversations">"Tema, vidro e conversas"</string>
     <string name="push_unavailable_description">"Esta versão usa verificações periódicas em segundo plano. O Android pode atrasá-las; o push instantâneo exige uma versão com Firebase ativado."</string>
     <string name="this_channel_no_longer_exists">"Este canal não existe mais."</string>
     <string name="this_identity_is_provided_by_an_app_integration">"Esta identidade é fornecida por uma integração de aplicativo."</string>
@@ -545,7 +532,6 @@
     <string name="this_sticker_is_no_longer_available">"Esta figurinha não está mais disponível."</string>
     <string name="today">"Hoje"</string>
     <string name="topic_channel">"tópico canal"</string>
-    <string name="translucency_transparency_blur">"translucidez transparência desfoque"</string>
     <string name="trending">"Em alta"</string>
     <string name="trusted_domains">"Domínios confiáveis"</string>
     <string name="try_again">"Tentar novamente"</string>
@@ -667,7 +653,6 @@
     <string name="blocked_people">"Pessoas bloqueadas"</string>
     <string name="blocked_people_summary">"O bloqueio vale apenas para mensagens diretas. Mensagens nos canais continuam visíveis."</string>
     <string name="blocked_people_keywords">"pessoas usuários bloqueados desbloquear privacidade mensagens diretas"</string>
-    <string name="blocked_people_on_server">"Bloqueadas em %1$s"</string>
     <string name="no_blocked_people">"Nenhuma pessoa bloqueada."</string>
     <string name="block_person">"Bloquear"</string>
     <string name="unblock_person">"Desbloquear"</string>
@@ -712,8 +697,6 @@
     <string name="composer_everyone_description">"Notificar todas as pessoas neste canal"</string>
     <string name="composer_insert_unicode">"Inserir %1$s"</string>
     <string name="message_mentions_you">"Menciona você"</string>
-    <string name="ui_density">"Densidade da interface"</string>
-    <string name="ui_density_description">"Ajuste o espaçamento e o tamanho dos controles neste aparelho. As áreas de toque e o tamanho de texto do Android são preservados."</string>
     <string name="density_compact">"Compacta"</string>
     <string name="density_extra_compact">"Extra compacta"</string>
     <string name="density_normal">"Normal"</string>
@@ -722,9 +705,7 @@
     <string name="text_normal">"Normal"</string>
     <string name="text_large">"Grande"</string>
     <string name="account_text_size">"Tamanho do texto"</string>
-    <string name="account_text_size_description">"Ajusta os textos do app junto com o tamanho de texto do Android."</string>
     <string name="message_density">"Espaçamento das mensagens"</string>
-    <string name="message_density_description">"Ajusta a distância entre linhas e entre mensagens."</string>
     <string name="appearance_preview_second">"Mensagens seguidas ficam juntas."</string>
     <string name="appearance_preview_third">"Escolha o espaçamento que combina com você."</string>
     <string name="enter_to_send">"Enter para enviar"</string>
@@ -742,7 +723,6 @@
     <string name="highlight_use_role_color">Usar cor do cargo mencionado</string>
     <string name="highlight_use_role_color_description">Se disponível, o destaque assume a cor configurada do cargo.</string>
     <string name="highlight_settings_description">Personalize as cores de menções e respostas</string>
-    <string name="highlight_preview">Prévia da mensagem</string>
     <string name="highlight_example_author">Exemplo · 14:02</string>
     <string name="highlight_example_direct">Olá, @você! Dá uma olhada nesta mensagem.</string>
     <string name="highlight_example_role">Atenção, @equipe! Temos novidades.</string>
@@ -750,7 +730,6 @@
     <string name="message_grouping">Agrupar mensagens consecutivas</string>
     <string name="message_grouping_description">Mensagens seguidas da mesma pessoa compartilham o cabeçalho e o avatar.</string>
     <string name="extra_compact_stack">Empilhar mensagens</string>
-    <string name="extra_compact_stack_description">Mostrar o texto abaixo do nome no modo extracompatado.</string>
     <string name="update_available">Atualização disponível</string>
     <string name="update_download">Baixar atualização</string>
     <string name="update_install">Instalar atualização</string>
@@ -828,7 +807,6 @@
     <string name="couldn_t_attach_this_file">"Não foi possível anexar este arquivo"</string>
     <string name="attachment_cleaned_random_name">"Um arquivo limpo é enviado com um nome aleatório."</string>
     <string name="media_cache_used">"%1$s em uso"</string>
-    <string name="appearance_device_scope">"Tamanho do texto e espaçamento ficam neste aparelho, iguais para todas as contas."</string>
     <string name="image_editor_kept_size">"%1$s × %2$s"</string>
     <string name="record_no_microphone">"Não deu para gravar: nenhum microfone encontrado."</string>
     <string name="record_microphone_busy">"Não deu para gravar: o microfone está em uso."</string>

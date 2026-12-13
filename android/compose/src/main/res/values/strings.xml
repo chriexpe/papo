@@ -3,7 +3,6 @@
     <string name="a_little_more_like_you">"A little more like you."</string>
     <string name="a_little_privacy">"A little privacy."</string>
     <string name="a_little_quiet_here">"A little quiet here."</string>
-    <string name="a_live_preview_of_your_theme_and_conversation_layout">"A live preview of your theme and conversation layout."</string>
     <string name="welcome_description">"A place for your people. Connect to a Papo server to make yourself at home."</string>
     <string name="a_short_message_on_your_profile">"A short message on your profile"</string>
     <string name="about">"About"</string>
@@ -20,7 +19,6 @@
     <string name="add_my_reaction">"Add my reaction"</string>
     <string name="add_server">"Add server"</string>
     <string name="add_sticker">"Add sticker"</string>
-    <string name="add_trusted_domain">"Add trusted domain"</string>
     <string name="adjust_banner">"Adjust banner"</string>
     <string name="adjust_profile_photo">"Adjust profile photo"</string>
     <string name="adjust_server_picture">"Adjust server picture"</string>
@@ -59,7 +57,6 @@
     <string name="ban_or_restore_server_access">"Ban or restore server access"</string>
     <string name="ban_people">"Ban people"</string>
     <string name="banner_removed">"Banner removed"</string>
-    <string name="blur_the_content_behind_floating_bars_and_pills">"Blur the content behind floating bars and pills"</string>
     <string name="busy">"Busy"</string>
     <string name="camera">"Camera"</string>
     <string name="cancel">"Cancel"</string>
@@ -71,7 +68,6 @@
     <string name="change_password">"Change password"</string>
     <string name="change_photo">"Change photo"</string>
     <string name="change_the_server_s_access_password">"Change the server’s access password"</string>
-    <string name="changing">"Changing…"</string>
     <string name="channel_access">"Channel access"</string>
     <string name="channel_access_saved">"Channel access saved"</string>
     <string name="channel_deleted">"Channel deleted"</string>
@@ -107,7 +103,6 @@
     <string name="confirm_external_links">"Confirm external links"</string>
     <string name="confirm_password">"Confirm password"</string>
     <string name="recovery_server_confirmation">"Confirm the server address before continuing. Your new password is sent only to this server."</string>
-    <string name="confirmation_and_trusted_domains">"Confirmation and trusted domains"</string>
     <string name="connect">"Connect"</string>
     <string name="connect_to_another_server">"Connect to another server"</string>
     <string name="connect_to_search_messages_across_this_server">"Connect to search messages across this server."</string>
@@ -196,7 +191,6 @@
     <string name="download_folder_updated">"Download folder updated"</string>
     <string name="download_media">"Download media"</string>
     <string name="downloads">"Downloads"</string>
-    <string name="downloads_and_save_location">"Downloads and save location"</string>
     <string name="downloads_will_be_saved_to_downloads_papo">"Downloads will be saved to Downloads/Papo"</string>
     <string name="drag_to_reposition_pinch_or_use_the_slider_to_zoom">"Drag to reposition. Pinch or use the slider to zoom."</string>
     <string name="notification_preferences_description">"Each channel’s notification preference still applies. Opening a notification takes you to its message."</string>
@@ -220,7 +214,6 @@
     <string name="favorited">"Favorited"</string>
     <string name="favorites">"Favorites"</string>
     <string name="files">"Files"</string>
-    <string name="frosted_controls">"Frosted controls"</string>
     <string name="general">"General"</string>
     <string name="recovery_generate_description">"Generate a single-use password-reset link for this member. A previous unused link will be replaced."</string>
     <string name="generate_link">"Generate link"</string>
@@ -274,7 +267,6 @@
     <string name="manage_permission_sound_and_notification_channels">"Manage permission, sound and notification channels"</string>
     <string name="manage_roles">"Manage roles"</string>
     <string name="manage_server">"Manage server"</string>
-    <string name="manage_signed_in_sessions">"Manage signed-in sessions"</string>
     <string name="manage_websites_that_open_without_confirmation">"Manage websites that open without confirmation"</string>
     <string name="mark_notification_as_read">"Mark notification as read"</string>
     <string name="media">"Media"</string>
@@ -342,13 +334,11 @@
     <string name="notifications_from_your_signed_in_servers_will_appear_here">"Notifications from your signed-in servers will appear here."</string>
     <string name="notifications_description">"Notify for messages and mentions while you’re away from their chat"</string>
     <string name="off">"Off"</string>
-    <string name="off_opaque_bars_and_pills">"Off · opaque bars and pills"</string>
     <string name="offline">"Offline"</string>
     <string name="offline_saved_messages_are_available">"Offline · saved messages are available"</string>
     <string name="offline_showing_saved_pins">"Offline · showing saved pins"</string>
     <string name="ok">"OK"</string>
     <string name="on">"On"</string>
-    <string name="on_glass_on_floating_bars_and_pills">"On · glass on floating bars and pills"</string>
     <string name="online">"Online"</string>
     <string name="online_away_or_do_not_disturb">"Online, away or do not disturb"</string>
     <string name="open_1_s_profile">"Open %1$s profile"</string>
@@ -470,7 +460,6 @@
     <string name="search_names_or_servers">"Search names or servers"</string>
     <string name="search_people">"Search people"</string>
     <string name="search_server_settings">"Search server settings"</string>
-    <string name="security">"Security"</string>
     <string name="see_who_reacted">"See who reacted"</string>
     <string name="select_the_server_this_recovery_link_belongs_to">"Select the server this recovery link belongs to"</string>
     <string name="selected_folder">"Selected folder"</string>
@@ -508,7 +497,6 @@
     <string name="recovery_completed_description">"Sign in to your server with your new password. Your previous sessions have been ended."</string>
     <string name="sign_out">"Sign out"</string>
     <string name="sign_out_2">"Sign out?"</string>
-    <string name="signed_in_to_1_s">"Signed in to %1$s"</string>
     <string name="square">"Square"</string>
     <string name="star_a_gif_in_chat_to_keep_it_here">"Star a GIF in chat to keep it here."</string>
     <string name="direct_messages_empty_description">"Start a conversation with someone from a server’s search or profile."</string>
@@ -528,7 +516,6 @@
     <string name="sticker_rename_description">"The server supports adding and deleting stickers. To change a name, upload a new sticker with that name."</string>
     <string name="the_start_of_something_good">"The start of something good."</string>
     <string name="theme">"Theme"</string>
-    <string name="theme_glass_and_conversations">"Theme, glass and conversations"</string>
     <string name="push_unavailable_description">"This build uses periodic background checks. Android may delay them; instant push needs a build with Firebase enabled."</string>
     <string name="this_channel_no_longer_exists">"This channel no longer exists."</string>
     <string name="this_identity_is_provided_by_an_app_integration">"This identity is provided by an app integration."</string>
@@ -545,7 +532,6 @@
     <string name="this_sticker_is_no_longer_available">"This sticker is no longer available."</string>
     <string name="today">"Today"</string>
     <string name="topic_channel">"topic channel"</string>
-    <string name="translucency_transparency_blur">"translucency transparency blur"</string>
     <string name="trending">"Trending"</string>
     <string name="trusted_domains">"Trusted domains"</string>
     <string name="try_again">"Try again"</string>
@@ -667,7 +653,6 @@
     <string name="blocked_people">"Blocked users"</string>
     <string name="blocked_people_summary">"Blocking applies only to direct messages. Channel messages remain visible."</string>
     <string name="blocked_people_keywords">"blocked users unblock privacy direct messages"</string>
-    <string name="blocked_people_on_server">"Blocked on %1$s"</string>
     <string name="no_blocked_people">"No blocked users."</string>
     <string name="block_person">"Block"</string>
     <string name="unblock_person">"Unblock"</string>
@@ -712,8 +697,6 @@
     <string name="composer_everyone_description">"Notify everyone in this channel"</string>
     <string name="composer_insert_unicode">"Insert %1$s"</string>
     <string name="message_mentions_you">"Mentions you"</string>
-    <string name="ui_density">"Interface density"</string>
-    <string name="ui_density_description">"Adjust spacing and control sizes on this device. Touch targets and Android text scaling are preserved."</string>
     <string name="density_compact">"Compact"</string>
     <string name="density_extra_compact">"Extra compact"</string>
     <string name="density_normal">"Normal"</string>
@@ -722,9 +705,7 @@
     <string name="text_normal">"Normal"</string>
     <string name="text_large">"Large"</string>
     <string name="account_text_size">"Text size"</string>
-    <string name="account_text_size_description">"Scales app text in addition to Android’s text-size setting."</string>
     <string name="message_density">"Message spacing"</string>
-    <string name="message_density_description">"Adjust line spacing and gaps between messages."</string>
     <string name="appearance_preview_second">"Consecutive messages stay together."</string>
     <string name="appearance_preview_third">"Choose the spacing that suits you."</string>
     <string name="enter_to_send">"Enter to send"</string>
@@ -742,7 +723,6 @@
     <string name="highlight_use_role_color">Use mentioned role color</string>
     <string name="highlight_use_role_color_description">Use the role\'s configured color when available.</string>
     <string name="highlight_settings_description">Customize colors for mentions and replies</string>
-    <string name="highlight_preview">Message preview</string>
     <string name="highlight_example_author">Example · 14:02</string>
     <string name="highlight_example_direct">Hey, @you! Take a look at this message.</string>
     <string name="highlight_example_role">Heads up, @team! We have an update.</string>
@@ -750,7 +730,6 @@
     <string name="message_grouping">Group consecutive messages</string>
     <string name="message_grouping_description">Consecutive messages from the same person share an author header and avatar.</string>
     <string name="extra_compact_stack">Stack messages</string>
-    <string name="extra_compact_stack_description">Show the message beneath its author in Extra compact.</string>
     <string name="update_available">Update available</string>
     <string name="update_download">Download update</string>
     <string name="update_install">Install update</string>
@@ -828,7 +807,6 @@
     <string name="couldn_t_attach_this_file">"Couldn’t attach this file"</string>
     <string name="attachment_cleaned_random_name">"A cleaned file is sent under a random name."</string>
     <string name="media_cache_used">"%1$s used"</string>
-    <string name="appearance_device_scope">"Text size and spacing are kept on this device, the same for every account."</string>
     <string name="image_editor_kept_size">"%1$s × %2$s"</string>
     <string name="record_no_microphone">"Couldn’t record: no microphone found."</string>
     <string name="record_microphone_busy">"Couldn’t record: the microphone is in use."</string>

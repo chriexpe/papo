@@ -133,39 +133,6 @@ internal fun SettingsLabel(text: String) {
     )
 }
 
-@Composable
-internal fun SettingsSwitch(
-    title: String,
-    subtitle: String,
-    value: Boolean,
-    id: String,
-    enabled: Boolean = true,
-    onChange: (Boolean) -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle) },
-        trailingContent = {
-            Switch(
-                value,
-                onChange,
-                Modifier.semantics { contentDescription = title },
-                enabled = enabled,
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.then(settingTarget(id)).heightIn(min = 72.dp),
-    )
-}
-
-@Composable
-internal fun SettingsDivider() {
-    HorizontalDivider(
-        Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f),
-    )
-}
-
 /** A failure as one line in danger, with Try again when [retry] can repeat it. */
 @Composable
 internal fun SettingsError(message: String, retry: (() -> Unit)? = null) {

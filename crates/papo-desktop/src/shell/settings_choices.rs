@@ -29,6 +29,9 @@ pub(crate) enum SettingChoice {
     KeepPlaying(crate::keep_playing::KeepPlaying),
     /// Compact videos' value.
     CompactVideos(crate::compact_videos::CompactVideos),
+    /// macOS: Dock badge's value.
+    #[cfg(target_os = "macos")]
+    DockBadge(crate::dock_badge::DockBadge),
     /// A picture row's Change.
     ChangePicture(Use),
     /// The banner row's Remove.
@@ -151,6 +154,8 @@ impl Shell {
             RowId::CompactVideos => {
                 compact_videos_items(self.conversations.settings().compact_videos)
             }
+            #[cfg(target_os = "macos")]
+            RowId::DockBadge => dock_badge_items(self.general.settings().dock_badge),
             _ => return,
         };
         self.open_choice_menu(row, items, tx);
@@ -178,6 +183,8 @@ impl Shell {
             SettingChoice::MediaSize(size) => Change::MediaSize(size),
             SettingChoice::KeepPlaying(choice) => Change::KeepPlaying(choice),
             SettingChoice::CompactVideos(choice) => Change::CompactVideos(choice),
+            #[cfg(target_os = "macos")]
+            SettingChoice::DockBadge(choice) => Change::DockBadge(choice),
             SettingChoice::NoiseSuppressionLevel(level) => Change::NoiseSuppressionLevel(level),
             SettingChoice::CallControls(controls) => Change::CallControls(controls),
             SettingChoice::LeavingCall(leaving) => Change::LeavingCall(leaving),
@@ -217,6 +224,23 @@ fn keep_playing_items(current: crate::keep_playing::KeepPlaying) -> Vec<MenuItem
                 &format!("settings-keep-playing-{}", choice.saved()),
                 crate::settings::rows::keep_playing_name(choice),
                 MenuAction::Setting(SettingChoice::KeepPlaying(choice)),
+                false,
+            )
+            .with_radio(choice == current)
+        })
+        .collect()
+}
+
+/// Dock badge's menu (macOS): each choice, `current` ticked.
+#[cfg(target_os = "macos")]
+fn dock_badge_items(current: crate::dock_badge::DockBadge) -> Vec<MenuItem> {
+    crate::dock_badge::DockBadge::ALL
+        .into_iter()
+        .map(|choice| {
+            MenuItem::plain(
+                &format!("settings-dock-badge-{}", choice.saved()),
+                crate::settings::rows::dock_badge_name(choice),
+                MenuAction::Setting(SettingChoice::DockBadge(choice)),
                 false,
             )
             .with_radio(choice == current)

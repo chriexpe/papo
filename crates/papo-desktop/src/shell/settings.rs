@@ -385,6 +385,8 @@ fn applied(
         | Change::LeavingCall(_)
         | Change::InputMode(_)
         | Change::Presence(_) => {}
+        #[cfg(target_os = "macos")]
+        Change::DockBadge(_) => {}
         Change::Colours(colour) => {
             let (background, now) = super::settings_colours::colours_applied(
                 &current.background,

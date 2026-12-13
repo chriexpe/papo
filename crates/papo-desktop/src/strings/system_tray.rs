@@ -177,3 +177,33 @@ pub(crate) fn settings_open_system_settings() -> &'static str {
 pub(crate) fn settings_start_hidden() -> &'static str {
     text!("settings.start_hidden")
 }
+
+/// macOS: Notifications › Dock badge.
+#[cfg(target_os = "macos")]
+pub(crate) fn settings_dock_badge() -> &'static str {
+    text!("settings.dock_badge")
+}
+
+/// macOS: Dock badge's Count, else dot.
+#[cfg(target_os = "macos")]
+pub(crate) fn settings_dock_badge_count_else_dot() -> &'static str {
+    text!("settings.dock_badge_count_else_dot")
+}
+
+/// macOS: Dock badge's Count only.
+#[cfg(target_os = "macos")]
+pub(crate) fn settings_dock_badge_count_only() -> &'static str {
+    text!("settings.dock_badge_count_only")
+}
+
+/// macOS: Dock badge's Dot only.
+#[cfg(target_os = "macos")]
+pub(crate) fn settings_dock_badge_dot_only() -> &'static str {
+    text!("settings.dock_badge_dot_only")
+}
+
+/// macOS: Dock badge's Off.
+#[cfg(target_os = "macos")]
+pub(crate) fn settings_dock_badge_off() -> &'static str {
+    text!("settings.dock_badge_off")
+}

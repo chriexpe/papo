@@ -35,7 +35,7 @@ impl Shell {
         // Show in the menu bar makes or drops the icon at once (macOS).
         #[cfg(target_os = "macos")]
         self.follow_menu_bar_setting();
-        // Tray counter shows or takes the badge at once.
+        // Tray counter shows or takes the badge at once, and Dock badge the Dock's.
         self.sync_tray_badge();
         // Check for updates starts or stops the checks at once.
         self.follow_update_setting(tx);
@@ -196,6 +196,8 @@ pub(super) fn applied(current: &GeneralSettings, change: &Change) -> Option<Gene
         #[cfg(target_os = "macos")]
         Change::Switch(RowId::ShowInMenuBar, on) => next.menu_bar_icon = on,
         Change::Switch(RowId::TrayCounter, on) => next.tray_counter = on,
+        #[cfg(target_os = "macos")]
+        Change::DockBadge(choice) => next.dock_badge = choice,
         Change::Switch(RowId::StartInTray, on) => next.start_in_tray = on,
         Change::Switch(RowId::CheckForUpdates, on) => next.check_for_updates = on,
         _ => return None,

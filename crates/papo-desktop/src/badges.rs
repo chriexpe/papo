@@ -135,6 +135,15 @@ impl Count {
         }
     }
 
+    /// The number counted (a lower bound when the SDK gave one).
+    #[cfg_attr(
+        not(any(target_os = "macos", test)),
+        expect(dead_code, reason = "only the Dock badge reads the bare number")
+    )]
+    pub(crate) fn value(self) -> u64 {
+        self.value
+    }
+
     /// The pill's text: the count, "n+" for a lower bound, "99+" past 99.
     pub(crate) fn shown(self) -> String {
         if self.value > MAX_SHOWN_COUNT {

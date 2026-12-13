@@ -20,6 +20,7 @@ use rune::prefs::Prefs;
 use serde_json::{Value, json};
 
 use crate::device_settings::{SettingsFile, Stored, Write};
+use crate::dock_badge::DockBadge;
 use crate::strings;
 
 /// "Language": `system`, or a locale's id (`en-US`, `pt-BR`).
@@ -38,6 +39,8 @@ const CLOSE_TO_TRAY_KEY: &str = "close_to_tray";
 const MENU_BAR_ICON_KEY: &str = "menu_bar_icon";
 /// Notifications › "Tray counter".
 const TRAY_COUNTER_KEY: &str = "tray_counter";
+/// Notifications › "Dock badge" (macOS).
+const DOCK_BADGE_KEY: &str = "dock_badge";
 /// General › System › "Start in the tray".
 const START_IN_TRAY_KEY: &str = "start_in_tray";
 /// Inside Flatpak, what the Background portal last granted for "Start at
@@ -81,6 +84,8 @@ pub(crate) struct GeneralSettings {
     pub(crate) menu_bar_icon: bool,
     /// The tray's icon carries the unread count (Notifications' row).
     pub(crate) tray_counter: bool,
+    /// macOS: what the Dock icon carries for unread (Notifications' row).
+    pub(crate) dock_badge: DockBadge,
     /// A start at login opens hidden in the tray, while a tray shows the
     /// icon (macOS: "Start with the window hidden", in the Dock).
     pub(crate) start_in_tray: bool,
@@ -115,6 +120,7 @@ impl Default for GeneralSettings {
             close_to_tray: true,
             menu_bar_icon: true,
             tray_counter: true,
+            dock_badge: DockBadge::default(),
             start_in_tray: true,
             at_login_granted: false,
             check_for_updates: true,
@@ -166,6 +172,10 @@ impl GeneralStore {
                 .get(MENU_BAR_ICON_KEY)
                 .unwrap_or(defaults.menu_bar_icon),
             tray_counter: prefs.get(TRAY_COUNTER_KEY).unwrap_or(defaults.tray_counter),
+            dock_badge: prefs
+                .get::<String>(DOCK_BADGE_KEY)
+                .and_then(|saved| DockBadge::of_saved(&saved))
+                .unwrap_or(defaults.dock_badge),
             start_in_tray: prefs
                 .get(START_IN_TRAY_KEY)
                 .unwrap_or(defaults.start_in_tray),
@@ -245,6 +255,7 @@ fn entries(settings: &GeneralSettings) -> Vec<(&'static str, Value)> {
         (CLOSE_TO_TRAY_KEY, json!(settings.close_to_tray)),
         (MENU_BAR_ICON_KEY, json!(settings.menu_bar_icon)),
         (TRAY_COUNTER_KEY, json!(settings.tray_counter)),
+        (DOCK_BADGE_KEY, json!(settings.dock_badge.saved())),
         (START_IN_TRAY_KEY, json!(settings.start_in_tray)),
         (AT_LOGIN_GRANTED_KEY, json!(settings.at_login_granted)),
         (CHECK_FOR_UPDATES_KEY, json!(settings.check_for_updates)),

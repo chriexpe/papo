@@ -191,7 +191,7 @@ private fun VideoEditing(
                             .clip(RoundedCornerShape(look.radiusCard))
                             .background(Color.Black),
                 )
-            TrimStage(editing, onMoved = { player.showPlayhead() }) {
+            TrimStage(editing, onMoved = player::show, onDragging = player::scrub) {
                 VideoFrameStrip(session, tile, editing.selection.durationUs(), it)
             }
             TrimPlayRow(editing, player)

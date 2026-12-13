@@ -16,9 +16,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -37,8 +39,9 @@ import kotlin.math.roundToInt
  * The trim's stage, for sound and video (`docs` §14.10): near black, what the editor draws behind
  * the timeline (a waveform's bars, a video's frames), the cut-away parts dimmed, the kept part in
  * the cropper's white frame, two white tabs for handles and the accent playhead with its time. A
- * press near a handle (within half its 48 dp touch area, the nearer handle winning) drags it;
- * elsewhere it moves the playhead. Every time it sets is the SDK's. Its sizes are §14.10's, in dp.
+ * press near a handle (within half its 48 dp touch area, the nearer handle winning) drags it, and
+ * it snaps to the playhead within 12 dp of it; elsewhere it moves the playhead. Every time it sets
+ * is the SDK's. Its sizes are §14.10's, in dp.
  */
 
 /** The stage's height. */
@@ -54,14 +57,19 @@ private val HANDLE_WIDTH = 14.dp
 private val HANDLE_HEIGHT = 44.dp
 private val HANDLE_TOUCH = 48.dp
 
+/** How near the playhead a dragged handle snaps onto it. */
+private val SNAP = 12.dp
+
 /**
  * The stage for [editing]: its kept part and playhead over [backdrop], which fills the timeline.
- * [onMoved] runs after each change the stage makes to the selection.
+ * [onMoved] runs after each change the stage makes, with the time to show: the dragged handle's,
+ * else the playhead's. [onDragging] says when a drag starts and ends, for a preview to scrub.
  */
 @Composable
 internal fun TrimStage(
     editing: TrimEditing,
-    onMoved: () -> Unit,
+    onMoved: (shownUs: ULong) -> Unit,
+    onDragging: (Boolean) -> Unit = {},
     backdrop: @Composable (Modifier) -> Unit,
 ) {
     val selection = editing.selection
@@ -73,10 +81,12 @@ internal fun TrimStage(
     val side = with(density) { TIMELINE_SIDE.toPx() }
     val width = (size.width - 2 * side).coerceAtLeast(1f)
     val moved by rememberUpdatedState(onMoved)
+    val dragging by rememberUpdatedState(onDragging)
+    val haptics = LocalHapticFeedback.current
     // Every change the stage makes shows in both fields and stops playing.
-    fun change() {
+    fun change(shownUs: ULong = selection.playheadUs()) {
         editing.showKept()
-        moved()
+        moved(shownUs)
     }
     fun shareAt(x: Float) = ((x - side) / width).coerceIn(0f, 1f)
     val startShare = selection.shareOf(kept.startUs)
@@ -95,20 +105,42 @@ internal fun TrimStage(
             }
             .pointerInput(selection, size) {
                 val grab = HANDLE_TOUCH.toPx() / 2 / width
+                val snap = SNAP.toPx()
                 var held: FfiTrimHandle? = null
+                var snapped = false
+                fun ended() {
+                    held = null
+                    snapped = false
+                    dragging(false)
+                }
                 detectDragGestures(
                     onDragStart = { at ->
+                        dragging(true)
                         held = selection.handleAt(shareAt(at.x), grab)
                         if (held == null) selection.seek(selection.timeAt(shareAt(at.x)))
-                        change()
+                        change(held?.let { selection.timeOf(it) } ?: selection.playheadUs())
                     },
-                    onDragEnd = { held = null },
-                    onDragCancel = { held = null },
+                    onDragEnd = ::ended,
+                    onDragCancel = ::ended,
                 ) { pointer, _ ->
                     pointer.consume()
-                    val at = selection.timeAt(shareAt(pointer.position.x))
-                    held?.let { selection.set(it, at) } ?: selection.seek(at)
-                    change()
+                    val x = pointer.position.x
+                    val handle = held
+                    if (handle == null) {
+                        selection.seek(selection.timeAt(shareAt(x)))
+                        change()
+                        return@detectDragGestures
+                    }
+                    // Near the playhead the handle takes its time, so a cut lands on the frame
+                    // the preview shows; a tick says it caught.
+                    val playheadUs = selection.playheadUs()
+                    val playX = side + selection.shareOf(playheadUs) * width
+                    val near = kotlin.math.abs(x - playX) <= snap
+                    if (near && !snapped)
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    snapped = near
+                    selection.set(handle, if (near) playheadUs else selection.timeAt(shareAt(x)))
+                    change(selection.timeOf(handle))
                 }
             }
             .pointerInput(selection, size) {
@@ -206,3 +238,7 @@ private fun trimActions(
         ),
     )
 }
+
+/** Where [handle] stands now. */
+private fun FfiTrimSelection.timeOf(handle: FfiTrimHandle): ULong =
+    if (handle == FfiTrimHandle.START) kept().startUs else kept().endUs

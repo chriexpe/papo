@@ -47,8 +47,8 @@ opt-level = 3
 # revision lists what to patch). The revision is pinned directly to upstream
 # `anomalyco/rune` `dev`.
 [patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "dbce05f76c0cfb891f5bbe3788af0b661775f66b" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "dbce05f76c0cfb891f5bbe3788af0b661775f66b" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "dbce05f76c0cfb891f5bbe3788af0b661775f66b" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "dbce05f76c0cfb891f5bbe3788af0b661775f66b" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "dbce05f76c0cfb891f5bbe3788af0b661775f66b" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "861363b587f58623ce345c2816f49cc5b22607f9" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "861363b587f58623ce345c2816f49cc5b22607f9" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "861363b587f58623ce345c2816f49cc5b22607f9" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "861363b587f58623ce345c2816f49cc5b22607f9" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "861363b587f58623ce345c2816f49cc5b22607f9" }

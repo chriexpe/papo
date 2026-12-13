@@ -11,6 +11,7 @@ mod account_switch;
 mod account_watch;
 mod allocator;
 mod app_badge;
+mod app_menus;
 mod app_update;
 mod appearance;
 mod attaching;
@@ -215,7 +216,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .prewarm_effects(rune::PrewarmEffects::ISOLATION | rune::PrewarmEffects::BACKDROP_BLUR)
         // Liquid glass on the floating surfaces: Rune's frame, with a lens
         // at each glass surface (`glass`).
-        .compositor(glass::GlassCompositor::default());
+        .compositor(glass::GlassCompositor::default())
+        // The system's app, Edit and Window menus on macOS, beside Papo's own (`app_menus`).
+        .standard_menus();
     // Push to talk and the call's keys, wherever the keyboard is (`shell/call_keys.rs`).
     let app = shell::call_keys::hear_call_keys(app);
     // Started hidden, the window opens from the tray's icon, or by itself
@@ -240,6 +243,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         Duration::ZERO
     };
     lifecycle.attach(Arc::new(app.handle()), tray_grace);
+    let menus = app.handle();
+    app.handle()
+        .update(move |shell, _tx| shell.start_menus(&menus));
     listen_to_notifications(app.handle());
     let tray_start = start_tray(&app.handle(), lifecycle.quitting_flag());
     let bridge = Rc::new(RefCell::new(BridgeSlot::NotStarted));

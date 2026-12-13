@@ -154,6 +154,8 @@ pub(crate) struct Shell {
     seen: tokio::sync::watch::Sender<Option<crate::timeline::TimelineKey>>,
     /// Whether the system refused Papo's notifications (Settings › Notifications' line).
     notification_permission: notification_permission::NotificationPermission,
+    /// What sets the app's menus (`app_menus`), once the app runs.
+    menus: Option<rune::AppHandle<Shell>>,
     /// The notifications shown this run, for a click to open.
     notified: Arc<crate::notifier::Shown>,
     /// A clicked notification waiting for its account to be shown.
@@ -409,6 +411,7 @@ impl Default for Shell {
             },
             seen: tokio::sync::watch::channel(None).0,
             notification_permission: notification_permission::NotificationPermission::default(),
+            menus: None,
             notified: Arc::default(),
             waiting_notified: None,
             clicked_before_sdk: None,
@@ -636,6 +639,7 @@ mod accounts;
 pub(crate) use accounts::Selection;
 mod activity;
 mod app_keys;
+mod app_menus;
 pub(crate) mod app_update;
 pub(crate) mod appearance;
 mod attaching;

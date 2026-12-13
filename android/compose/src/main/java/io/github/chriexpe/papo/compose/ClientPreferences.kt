@@ -145,7 +145,7 @@ internal class ClientPreferences(
 internal val LocalClientPreferences = compositionLocalOf { ClientPreferences() }
 
 /** The file the device preferences are kept in. */
-private const val PREFERENCES_FILE = "compose-appearance"
+internal const val PREFERENCES_FILE = "compose-appearance"
 
 private const val ANONYMIZE_NEW_ATTACHMENTS = "anonymize-new-attachments"
 

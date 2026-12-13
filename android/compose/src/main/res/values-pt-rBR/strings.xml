@@ -968,4 +968,8 @@
     <string name="compact_videos_keep_quality_summary">"Mesma resolução e taxa de quadros, quando economiza 20 % ou mais"</string>
     <string name="compact_videos_smaller_file">"Arquivo menor"</string>
     <string name="compact_videos_smaller_file_summary">"Baixa primeiro a taxa de quadros para 30, depois qualidade e resolução conforme preciso"</string>
+    <string name="crop_narrower">"Mais estreito"</string>
+    <string name="crop_wider">"Mais largo"</string>
+    <string name="crop_shorter">"Mais baixo"</string>
+    <string name="crop_taller">"Mais alto"</string>
 </resources>

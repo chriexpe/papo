@@ -293,50 +293,21 @@ internal fun ImageEditor(
                             }
                         }
                         if (use == ImageUse.Emoji)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(
-                                        FrameShape.Square to uiLabel("Square"),
-                                        FrameShape.Original to ui(R.string.original_shape),
-                                    )
-                                    .forEach { (value, label) ->
-                                        FilterChip(
-                                            shape == value,
-                                            {
-                                                shape = value
-                                                zoom = 1f
-                                                centerX = .5f
-                                                centerY = .5f
-                                            },
-                                            label = { Text(label) },
-                                            enabled = !busy,
-                                        )
-                                    }
+                            ShapeChoice(STICKER_SHAPES, shape, enabled = !busy) {
+                                shape = it
+                                zoom = 1f
+                                centerX = .5f
+                                centerY = .5f
                             }
                         details?.invoke(this, crop, aspect, turns)
                         if (use == ImageUse.Attachment)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(
-                                        FrameShape.Original to ui(R.string.original_shape),
-                                        FrameShape.Free to ui(R.string.free_shape),
-                                        FrameShape.Square to uiLabel("Square"),
-                                        FrameShape.Wide to "16:9",
-                                    )
-                                    .forEach { (value, label) ->
-                                        FilterChip(
-                                            shape == value,
-                                            {
-                                                // Free starts from the frame shown, as desktop.
-                                                if (value == FrameShape.Free && shape != value)
-                                                    freeAspect = aspect
-                                                shape = value
-                                                zoom = 1f
-                                                centerX = .5f
-                                                centerY = .5f
-                                            },
-                                            label = { Text(label) },
-                                            enabled = !busy,
-                                        )
-                                    }
+                            ShapeChoice(ATTACHMENT_SHAPES, shape, enabled = !busy) {
+                                // Free starts from the frame shown, as desktop.
+                                if (it == FrameShape.Free && shape != it) freeAspect = aspect
+                                shape = it
+                                zoom = 1f
+                                centerX = .5f
+                                centerY = .5f
                             }
                         val kept = crop.pixels(turned.width, turned.height)
                         Text(

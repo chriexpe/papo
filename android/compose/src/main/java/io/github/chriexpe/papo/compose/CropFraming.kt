@@ -126,21 +126,32 @@ internal data class Framing(
  * own; the zoom of its width, and its centre. None reopens the whole picture.
  */
 internal fun reopenedFraming(rect: FfiCropRect?, width: Int, height: Int): Framing {
-    if (rect == null) return Framing(FrameShape.Original, 1f, .5f, .5f)
-    val sideWidth = rect.width.toFloat()
-    val sideHeight = rect.height.toFloat()
+    // A crop of no area (from another client, or stored badly) keeps the whole picture.
+    if (rect == null || rect.width == 0u || rect.height == 0u) {
+        return Framing(FrameShape.Original, 1f, .5f, .5f)
+    }
+    val crop = CropFrame.of(rect, width, height)
+    // A shape whose own framing of this part cuts it within a pixel at every edge is that
+    // shape (the edges are rounded one by one, so its sides alone can stray further).
     val shaped =
         listOf(FrameShape.Original, FrameShape.Square, FrameShape.Wide).firstOrNull { shape ->
+            val framing = framingOf(crop, width, height, shape)
             val aspect = shape.aspect ?: (width.toFloat() / height)
-            // Within a pixel of a shape is that shape; a pixel more is Free (desktop's rule).
-            abs(sideWidth - sideHeight * aspect) < 1f
+            val again =
+                cropFrame(width, height, aspect, framing.zoom, framing.centerX, framing.centerY)
+                    .pixels(width, height)
+            again != null && withinAPixel(again, rect)
         }
-    return framingOf(
-        CropFrame.of(rect, width, height),
-        width,
-        height,
-        shaped ?: FrameShape.Free,
-    )
+    return framingOf(crop, width, height, shaped ?: FrameShape.Free)
+}
+
+/** Whether every edge of [a] is within a pixel of [b]'s. */
+private fun withinAPixel(a: FfiCropRect, b: FfiCropRect): Boolean {
+    fun near(one: UInt, other: UInt) = abs(one.toLong() - other.toLong()) <= 1
+    return near(a.x, b.x) &&
+        near(a.y, b.y) &&
+        near(a.x + a.width, b.x + b.width) &&
+        near(a.y + a.height, b.y + b.height)
 }
 
 /**
@@ -148,6 +159,7 @@ internal fun reopenedFraming(rect: FfiCropRect?, width: Int, height: Int): Frami
  * frame takes the crop's own proportions.
  */
 internal fun framingOf(crop: CropFrame, width: Int, height: Int, shape: FrameShape): Framing {
+    if (crop.width <= 0f || crop.height <= 0f) return Framing(shape, 1f, .5f, .5f)
     val proportions = crop.width * width / (crop.height * height)
     val aspect =
         shape.aspect ?: if (shape == FrameShape.Free) proportions else width / height.toFloat()
@@ -172,8 +184,9 @@ internal enum class FrameCorner {
 /**
  * The part of the picture kept after a Free frame's [corner] moved by ([dx], [dy]) stage points:
  * the picture stays where it is and the corner cuts the sides it is dragged on, never past the
- * picture and never smaller than [smallest] points a side. [crop] is the part under [frame], the
- * frame as drawn on the stage when the drag began.
+ * picture, never smaller than [smallest] points a side, and never smaller than the most zoom allows
+ * ([MOST_ZOOM]: a sixth of the picture a side), so the released frame keeps what was drawn. [crop]
+ * is the part under [frame], the frame as drawn on the stage when the drag began.
  */
 internal fun resizedCrop(
     crop: CropFrame,
@@ -191,21 +204,23 @@ internal fun resizedCrop(
     val pictureTop = frame.top - crop.y / perY
     val pictureRight = pictureLeft + 1 / perX
     val pictureBottom = pictureTop + 1 / perY
+    val leastWidth = maxOf(smallest, 1 / MOST_ZOOM / perX)
+    val leastHeight = maxOf(smallest, 1 / MOST_ZOOM / perY)
     var left = frame.left
     var top = frame.top
     var right = frame.left + frame.width
     var bottom = frame.top + frame.height
     when (corner) {
         FrameCorner.TopLeft,
-        FrameCorner.BottomLeft -> left = within(left + dx, pictureLeft, right - smallest)
+        FrameCorner.BottomLeft -> left = within(left + dx, pictureLeft, right - leastWidth)
         FrameCorner.TopRight,
-        FrameCorner.BottomRight -> right = within(right + dx, left + smallest, pictureRight)
+        FrameCorner.BottomRight -> right = within(right + dx, left + leastWidth, pictureRight)
     }
     when (corner) {
         FrameCorner.TopLeft,
-        FrameCorner.TopRight -> top = within(top + dy, pictureTop, bottom - smallest)
+        FrameCorner.TopRight -> top = within(top + dy, pictureTop, bottom - leastHeight)
         FrameCorner.BottomLeft,
-        FrameCorner.BottomRight -> bottom = within(bottom + dy, top + smallest, pictureBottom)
+        FrameCorner.BottomRight -> bottom = within(bottom + dy, top + leastHeight, pictureBottom)
     }
     return CropFrame(
         ((left - pictureLeft) * perX).coerceIn(0f, 1f),

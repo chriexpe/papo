@@ -133,8 +133,72 @@ class CropFramingTest {
         assertEquals(0f, grown.y)
         assertEquals(.75f, grown.width, 1e-6f)
 
+        // 48 points is less of the picture than the most zoom allows: a sixth of it holds.
         val smallest = resizedCrop(crop, frame, FrameCorner.TopRight, -10_000f, 10_000f, 48f)
-        assertEquals(.5f * 48f / 300f, smallest.width, 1e-6f)
-        assertEquals(.5f * 48f / 200f, smallest.height, 1e-6f)
+        assertEquals(1 / MOST_ZOOM, smallest.width, 1e-6f)
+        assertEquals(1 / MOST_ZOOM, smallest.height, 1e-6f)
+        // At a larger smallest, the points hold.
+        val wide = resizedCrop(crop, frame, FrameCorner.TopRight, -10_000f, 10_000f, 120f)
+        assertEquals(.5f * 120f / 300f, wide.width, 1e-6f)
+    }
+
+    @Test
+    fun a_shapes_own_crops_reopen_in_that_shape_whatever_the_rounding() {
+        for (shape in listOf(FrameShape.Original, FrameShape.Square, FrameShape.Wide)) {
+            for (step in 0 until 40) {
+                val (width, height) = listOf(3001 to 1999, 1080 to 1920, 4032 to 3024)[step % 3]
+                val zoom = 1f + step * 0.13f
+                val center = 0.2f + (step % 7) * 0.1f
+                val aspect = shape.aspect ?: (width.toFloat() / height)
+                val rect =
+                    cropFrame(width, height, aspect, zoom, center, 1 - center).pixels(width, height)
+                        ?: continue
+
+                assertEquals("$shape $step", shape, reopenedFraming(rect, width, height).shape)
+            }
+        }
+    }
+
+    @Test
+    fun a_released_free_part_reopens_as_that_part() {
+        val turned = TurnedSize.of(4000, 3000, 1)
+        val start = cropFrame(turned.width, turned.height, turned.aspect, 1f, .5f, .5f)
+        val frame = StageRect(100f, 40f, 300f, 400f)
+        val part = resizedCrop(start, frame, FrameCorner.BottomRight, -120f, -60f, 56f)
+
+        val framing = framingOf(part, turned.width, turned.height, FrameShape.Free)
+        val again =
+            cropFrame(
+                turned.width,
+                turned.height,
+                framing.freeAspect!!,
+                framing.zoom,
+                framing.centerX,
+                framing.centerY,
+            )
+
+        assertEquals(part.x, again.x, 1e-4f)
+        assertEquals(part.y, again.y, 1e-4f)
+        assertEquals(part.width, again.width, 1e-4f)
+        assertEquals(part.height, again.height, 1e-4f)
+    }
+
+    @Test
+    fun a_free_part_never_needs_more_zoom_than_the_editor_has() {
+        val crop = CropFrame(0f, 0f, 1f, 1f)
+        val frame = StageRect(0f, 0f, 1000f, 1000f)
+
+        val part = resizedCrop(crop, frame, FrameCorner.BottomRight, -999f, -999f, 10f)
+
+        assertEquals(1 / MOST_ZOOM, part.width, 1e-6f)
+        assertEquals(1 / MOST_ZOOM, part.height, 1e-6f)
+    }
+
+    @Test
+    fun a_crop_of_no_area_reopens_the_whole_picture() {
+        assertEquals(
+            Framing(FrameShape.Original, 1f, .5f, .5f),
+            reopenedFraming(FfiCropRect(10u, 10u, 0u, 50u), 640, 480),
+        )
     }
 }

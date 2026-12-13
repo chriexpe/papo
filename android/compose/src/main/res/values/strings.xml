@@ -968,4 +968,8 @@
     <string name="compact_videos_keep_quality_summary">"Same resolution and frame rate, when that saves 20 % or more"</string>
     <string name="compact_videos_smaller_file">"Smaller file"</string>
     <string name="compact_videos_smaller_file_summary">"Lowers the frame rate to 30 first, then quality and resolution as needed"</string>
+    <string name="crop_narrower">"Narrower"</string>
+    <string name="crop_wider">"Wider"</string>
+    <string name="crop_shorter">"Shorter"</string>
+    <string name="crop_taller">"Taller"</string>
 </resources>

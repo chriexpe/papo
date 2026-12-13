@@ -68,28 +68,6 @@ impl FieldList {
     }
 }
 
-/// The filters a scope offers, in the list's order, the dates last: a DM
-/// has no channels and offers no mentions.
-pub(crate) fn offered_filters(scope: SearchScope) -> Vec<SearchKeyword> {
-    let dates = [
-        SearchKeyword::Before,
-        SearchKeyword::After,
-        SearchKeyword::During,
-    ];
-    let mut keywords = if matches!(scope, SearchScope::Direct { .. }) {
-        vec![SearchKeyword::From, SearchKeyword::Has]
-    } else {
-        vec![
-            SearchKeyword::From,
-            SearchKeyword::In,
-            SearchKeyword::Has,
-            SearchKeyword::Mentions,
-        ]
-    };
-    keywords.extend(dates);
-    keywords
-}
-
 /// A keyword as this locale writes it, colon included.
 pub(crate) fn keyword_text(keyword: SearchKeyword) -> &'static str {
     match keyword {
@@ -131,7 +109,8 @@ pub(crate) fn field_list(
     calendar: SearchCalendar,
 ) -> Option<FieldList> {
     if text.trim().is_empty() {
-        return Some(FieldList::Filters(offered_filters(scope)));
+        let in_direct = matches!(scope, SearchScope::Direct { .. });
+        return Some(FieldList::Filters(SearchKeyword::offered(in_direct)));
     }
     // A date's list stays while its value is typed, so what it means shows.
     if let Some(filter) = draft

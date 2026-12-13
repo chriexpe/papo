@@ -1163,4 +1163,17 @@
     <string name="search_in_direct">"Search @%1$s"</string>
     <string name="search_in_server">"Search %1$s"</string>
     <string name="search_results_more">"%1$d+ results"</string>
+    <string name="search_keyword_from">"from:"</string>
+    <string name="search_keyword_in">"in:"</string>
+    <string name="search_keyword_has">"has:"</string>
+    <string name="search_keyword_mentions">"mentions:"</string>
+    <string name="search_keyword_before">"before:"</string>
+    <string name="search_keyword_after">"after:"</string>
+    <string name="search_keyword_during">"during:"</string>
+    <string name="search_hint_person">"a person"</string>
+    <string name="search_hint_channel">"a channel"</string>
+    <string name="search_hint_has">"link, file"</string>
+    <string name="search_hint_date">"a date: yesterday, 2d, 11/21, nov"</string>
+    <string name="search_has_link">"link"</string>
+    <string name="search_has_file">"file"</string>
 </resources>

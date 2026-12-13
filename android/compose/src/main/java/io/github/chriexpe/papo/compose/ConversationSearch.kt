@@ -166,8 +166,13 @@ private fun SearchPill(
             else -> FfiSearchScope.Server
         }
     val search = rememberMessageSearch(scope, query.text, searchPlace)
+    // Focused: the filters to start while empty, then the values of the filter at the caret.
     val picks =
-        if (focused && query.text.isNotBlank()) search.picks(query.selection.end) else emptyList()
+        when {
+            !focused -> emptyList()
+            query.text.isNotBlank() -> search.picks(query.selection.end)
+            else -> search.filters()
+        }
     var selectedResult by remember(scope) { mutableStateOf<Pair<String, MessageItem>?>(null) }
     val coroutines = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -216,6 +221,7 @@ private fun SearchPill(
                             .testTag("conversation-search-field"),
                     height = 44.dp,
                     keyboard = KeyboardOptions(imeAction = ImeAction.Search),
+                    styling = searchFieldStyling(search),
                     actions =
                         KeyboardActions(
                             onSearch = {

@@ -63,6 +63,20 @@ pub enum SearchKeyword {
 }
 
 impl SearchKeyword {
+    /// The filters a search offers to type, in a list's order, the dates last. A direct
+    /// conversation (`in_direct`) has no channels and offers no mentions, so it has no `in:` or
+    /// `mentions:`.
+    #[must_use]
+    pub fn offered(in_direct: bool) -> Vec<Self> {
+        let mut keywords = if in_direct {
+            vec![Self::From, Self::Has]
+        } else {
+            vec![Self::From, Self::In, Self::Has, Self::Mentions]
+        };
+        keywords.extend([Self::Before, Self::After, Self::During]);
+        keywords
+    }
+
     /// The keyword a spelling (without its colon) names, ignoring case.
     #[must_use]
     pub fn from_spelling(spelling: &str) -> Option<Self> {

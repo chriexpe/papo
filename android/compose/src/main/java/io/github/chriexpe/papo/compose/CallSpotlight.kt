@@ -7,6 +7,7 @@ import com.papo.sdk.generated.FfiActiveCallView
 import com.papo.sdk.generated.FfiSpotlight
 import com.papo.sdk.generated.FfiTalkers
 import com.papo.sdk.generated.FfiTileKey
+import com.papo.sdk.generated.FfiVideoKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,8 +21,11 @@ internal enum class CallLayoutChoice {
     /** Nothing chosen: a grid while it fits, else the spotlight. */
     Automatic,
 
-    /** A tile was tapped: the spotlight, following whoever talks, or the pinned picture. */
+    /** A picture in the grid was tapped: the spotlight, following whoever talks, or the pin. */
     Spotlight,
+
+    /** A picture in the spotlight was tapped: the grid, even with a share on. */
+    Grid,
 }
 
 /** Which picture is spotlit, and why. */
@@ -37,8 +41,8 @@ internal data class SpotlightNow(
  * The running call's spotlight, as the SDK decides it for every client (docs/design.md §17.2): a
  * picture pinned by hand, else the newest share, else the camera of whoever talks, moving no sooner
  * than 3 s after its last move; never your own. The phone's choices (papo-compose-design §7.6): a
- * tap on a tile switches to the spotlight, the pin keeps a person in it, a tap on the spotlit
- * picture goes back to Automatic. Fed every image of the attempt by the call owner. Main thread.
+ * tap on a picture switches between the grid and the spotlight, which starts on the tapped one; the
+ * pin keeps a person in it. Fed every image of the attempt by the call owner. Main thread.
  */
 internal class CallSpotlight(private val scope: CoroutineScope) {
     private var sdk: FfiSpotlight? = null
@@ -48,6 +52,9 @@ internal class CallSpotlight(private val scope: CoroutineScope) {
     private var latest: FfiActiveCallView? = null
     private var talkers: FfiTalkers? = null
     private var choice = CallLayoutChoice.Automatic
+    // The picture last spotlit, kept while the SDK names none (nobody has talked yet, or a choice
+    // was just made), so the pictures never vanish while someone is sending one.
+    private var lastSpotlit: CallVideo? = null
     private val mutableChanges = MutableStateFlow(0)
 
     /** Bumps whenever the spotlight may have moved, so the screens ask again. */
@@ -84,31 +91,52 @@ internal class CallSpotlight(private val scope: CoroutineScope) {
         sdk?.close()
         sdk = null
         choice = CallLayoutChoice.Automatic
+        lastSpotlit = null
         changed()
     }
 
     /** The spotlight among [pictures], the pictures the call screen can show now. */
     fun now(pictures: List<CallVideo>): SpotlightNow {
         val view = sdk?.let { spotlight -> attempt { spotlight.snapshot(pictures.map(::tile)) } }
-        return SpotlightNow(
-            spotlit = (view?.spotlit ?: view?.featured)?.let(::video),
-            pinned = view?.byHand?.let(::video),
-            choice = choice,
-        )
+        val named = (view?.spotlit ?: view?.featured)?.let(::video)?.takeIf { it in pictures }
+        val spotlit =
+            named
+                ?: lastSpotlit?.takeIf { it in pictures }
+                ?: pictures.firstOrNull { it.kind == FfiVideoKind.SCREEN }
+                ?: pictures.firstOrNull()
+        lastSpotlit = spotlit
+        return SpotlightNow(spotlit, pinned = view?.byHand?.let(::video), choice = choice)
     }
 
-    /** A tile was tapped: the spotlight, following whoever talks. */
-    fun follow() {
+    /** A choice was made: the SDK looks at the latest image again, so it names its picture now. */
+    private fun chosen() {
+        val view = latest
+        val history = talkers
+        if (view != null && history != null) observe(view, history) else changed()
+    }
+
+    /**
+     * A picture in the grid was tapped: the spotlight, on [tapped] until someone talks (your own
+     * camera, none: never spotlit), then following whoever does.
+     */
+    fun spotlightFrom(tapped: CallVideo?) {
         choice = CallLayoutChoice.Spotlight
+        if (tapped != null) lastSpotlit = tapped
         sdk?.featureAgain()
-        changed()
+        chosen()
+    }
+
+    /** A picture in the spotlight was tapped: the grid. */
+    fun grid() {
+        choice = CallLayoutChoice.Grid
+        chosen()
     }
 
     /** The pin on [picture]: keep it spotlit until unpinned. */
     fun pin(picture: CallVideo) {
         choice = CallLayoutChoice.Spotlight
         sdk?.let { spotlight -> attempt { spotlight.spotlight(tile(picture)) } }
-        changed()
+        chosen()
     }
 
     /**
@@ -119,14 +147,7 @@ internal class CallSpotlight(private val scope: CoroutineScope) {
         choice = CallLayoutChoice.Spotlight
         sdk?.everyone()
         sdk?.featureAgain()
-        changed()
-    }
-
-    /** The spotlit picture was tapped: back to Automatic. */
-    fun automatic() {
-        choice = CallLayoutChoice.Automatic
-        sdk?.everyone()
-        changed()
+        chosen()
     }
 
     private fun changed() {

@@ -63,23 +63,21 @@ internal fun CallVideoLayout(
 ) {
     val spotlit = now.spotlit ?: return
     val spotlight = appCalls()?.spotlight
-    // §7.6: in the grid a tap on a picture switches to the spotlight, which follows whoever
-    // talks; in the spotlight a tap on another picture brings it there, pinned, and a tap on the
-    // spotlit one goes back to the grid. The pin, on the spotlit picture only, holds it there or
-    // lets the spotlight follow the talk again. Sideways, Full screen beside it shows it alone;
-    // there a tap only brings the controls back, and the corner buttons pin or leave it.
-    // Your own camera is never put in the spotlight.
+    // §7.6 (Christian, 2026-12-13): a tap on a picture switches between the grid and the
+    // spotlight, which starts on the tapped picture and then follows whoever talks. Pinning and
+    // Full screen are their own buttons, on the spotlit picture only; in Full screen a tap only
+    // brings the controls back. Your own camera is never put in the spotlight.
+    var showingGrid = false
     val tiles =
         TileActions(
             onTap = { placed ->
-                val own = placed.person.you && placed.video?.kind == FfiVideoKind.CAMERA
+                val video = placed.video
+                val own = placed.person.you && video?.kind == FfiVideoKind.CAMERA
                 when {
-                    placed.video == null -> onPerson(placed.person.userId)
+                    video == null -> onPerson(placed.person.userId)
                     alone -> Unit
-                    now.choice == CallLayoutChoice.Automatic -> spotlight?.follow()
-                    own -> Unit
-                    placed.video == spotlit -> spotlight?.automatic()
-                    else -> spotlight?.pin(placed.video)
+                    showingGrid -> spotlight?.spotlightFrom(video.takeUnless { own })
+                    else -> spotlight?.grid()
                 }
             },
             onHold = { placed -> onPerson(placed.person.userId) },
@@ -131,10 +129,13 @@ internal fun CallVideoLayout(
         val rowsFit = ((maxHeight - tiles.band + TILE_GAP) / (from + TILE_GAP)).toInt()
         val cells = (rowsFit * columns).coerceAtLeast(0)
         val grid =
-            now.choice == CallLayoutChoice.Automatic &&
-                !shares &&
-                pictures.size >= 2 &&
-                pictures.size <= cells
+            pictures.size >= 2 &&
+                when (now.choice) {
+                    CallLayoutChoice.Grid -> true
+                    CallLayoutChoice.Spotlight -> false
+                    CallLayoutChoice.Automatic -> !shares && pictures.size <= cells
+                }
+        showingGrid = grid
         // The grid has no spotlit picture, so no pin.
         if (grid)
             GridLayout(

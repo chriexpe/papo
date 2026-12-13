@@ -61,9 +61,6 @@ tokio-util = { version = "0.7", features = ["rt"] }
 # The session and system buses: the single-instance name and handoff, logind's
 # sleep signal and the network monitor. zbus 6, which Rune and oo7 already lock.
 zbus = { version = "6.3", default-features = false, features = ["tokio", "proxy", "service"] }
-# The OS keyring: the Secret Service on a Linux host, the Secret portal inside
-# Flatpak. Uses zbus 6, the version Rune already locks.
-oo7 = { version = "0.7.2", default-features = false, features = ["tokio", "native_crypto"] }
 # The timeline's items and the SDK's diffs to them (papo_sdk_ui::TimelineUpdate),
 # at the versions the SDK pins.
 eyeball-im = "=0.9.1"
@@ -116,16 +113,22 @@ serde_json = "1"
 tempfile = "3"
 env_logger = "0.11"
 
-# Provider players in WPE WebKit (`docs/design.md` §15.3), found when the app runs: the
-# system's libWPEWebKit-2.0 is opened with libloading, so a machine without it builds and runs
-# the same binary with players off (§15.7), and its display, view and toplevel are subclassed
-# through GObject. All three are the versions Cargo.lock already holds (ash and GStreamer use
-# them); Linux only, where WPE is the WebView.
+# The OS keyring: the Secret Service on a Linux host, the Secret portal inside
+# Flatpak. Uses zbus 6, the version Rune already locks. macOS uses the Keychain
+# through `rune::credentials`.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+oo7 = { version = "0.7.2", default-features = false, features = ["tokio", "native_crypto"] }
+
 [target.'cfg(unix)'.dependencies]
 # File-size limits for the child encoder's pass logs and output.
 libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Provider players in WPE WebKit (`docs/design.md` §15.3), found when the app runs: the
+# system's libWPEWebKit-2.0 is opened with libloading, so a machine without it builds and runs
+# the same binary with players off (§15.7), and its display, view and toplevel are subclassed
+# through GObject. All three are the versions Cargo.lock already holds (ash and GStreamer use
+# them); Linux only, where WPE is the WebView.
 libloading = "0.8.9"
 glib-sys = "0.21.5"
 gobject-sys = "0.21.5"

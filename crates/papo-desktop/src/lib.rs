@@ -149,7 +149,7 @@ use std::time::Duration;
 
 use papo_sdk::{ClientConfig, DataRoot};
 
-use crate::keyring::{Keyring, SecretService};
+use crate::keyring::{Keyring, SystemKeyring};
 use crate::lifecycle::{Lifecycle, Start};
 use crate::sdk_bridge::{Bridge, BridgeHost, OpenFailure, Post, Profile};
 use crate::shell::Shell;
@@ -180,7 +180,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Rune ends the process the moment the app quits unless told otherwise;
     // the exit fence below runs after the window is gone.
     rune::orderly_exit();
-    let keyring = Arc::new(Keyring::start(SecretService::default)?);
+    let keyring = Arc::new(Keyring::start(SystemKeyring::default)?);
     // One handle for the players and the call engine, so what Papo plays goes into a call's echo
     // reference (`docs/design.md` §17.5).
     let local_playback = papo_call::LocalPlayback::new();
@@ -371,7 +371,7 @@ fn try_start_bridge(
     media: &Arc<papo_call::GstreamerMediaFactory>,
 ) -> Option<Bridge> {
     let Some(root) = profile_dir::profile_dir() else {
-        log::error!("no profile directory: neither XDG_DATA_HOME nor HOME is set");
+        log::error!("no profile directory: no home folder could be found");
         return None;
     };
     let profile = Profile {

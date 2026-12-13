@@ -1,94 +1,120 @@
 //! Where the SDK keeps this user's profile on disk, where files opened through the system
 //! wait (a file card's Open), and where a downloaded update waits for the installer.
 //!
-//! Owns only the choice of directories. The SDK creates it with private
-//! permissions, lays out its files and locks it against a second owner.
+//! Owns only the choice of directories, which is each platform's convention as
+//! `rune::dirs` knows it: on Linux the XDG folders (`$XDG_DATA_HOME`, else
+//! `~/.local/share`; `$XDG_CACHE_HOME`, else `~/.cache`; Flatpak points them inside
+//! the app's sandbox), on macOS `~/Library/Application Support` and `~/Library/Caches`.
+//! `RUNE_DIRS_ROOT` moves them all under one folder for an isolated run. The SDK
+//! creates the profile with private permissions, lays out its files and locks it
+//! against a second owner.
 
-use std::ffi::OsString;
 use std::path::PathBuf;
+
+use rune::dirs::AppDirs;
 
 use crate::window::APP_ID;
 
-/// The profile directory: `$XDG_DATA_HOME/io.github.chriexpe.Papo`, or
-/// `~/.local/share/io.github.chriexpe.Papo` when `XDG_DATA_HOME` is unset.
-/// Flatpak points `XDG_DATA_HOME` inside the app's own sandbox directory.
-/// `None` when neither variable names an absolute directory.
+/// The profile directory: the app's data folder (`…/io.github.chriexpe.Papo`),
+/// or its `profile` folder where the data folder is also the config folder
+/// (macOS), so the SDK's root holds only the SDK's files and not Rune's
+/// `prefs.json`. `None` when no home folder can be found.
 pub(crate) fn profile_dir() -> Option<PathBuf> {
-    profile_dir_from(std::env::var_os("XDG_DATA_HOME"), std::env::var_os("HOME"))
+    Some(profile_in(&AppDirs::new(APP_ID)?))
+}
+
+/// The profile directory within `dirs`.
+fn profile_in(dirs: &AppDirs) -> PathBuf {
+    if dirs.data() == dirs.config() {
+        dirs.data().join("profile")
+    } else {
+        dirs.data().to_path_buf()
+    }
 }
 
 /// Where a file opened through the system is saved first, so its app can read it:
-/// `$XDG_CACHE_HOME/io.github.chriexpe.Papo/opened`, or `~/.cache/…` when that is unset.
+/// `opened` in the app's cache folder.
 pub(crate) fn opened_files_dir() -> Option<PathBuf> {
     Some(cache_dir()?.join("opened"))
 }
 
 /// Where a downloaded update waits for the system's installer (`docs/design.md` §18):
-/// `$XDG_CACHE_HOME/io.github.chriexpe.Papo/updates`, or `~/.cache/…` when that is unset. Only
-/// the newest download is kept there.
+/// `updates` in the app's cache folder. Only the newest download is kept there.
 pub(crate) fn updates_dir() -> Option<PathBuf> {
     Some(cache_dir()?.join("updates"))
 }
 
-/// This app's cache directory, from `XDG_CACHE_HOME` or else `HOME`.
+/// This app's cache folder.
 fn cache_dir() -> Option<PathBuf> {
-    let absolute = |value: OsString| Some(PathBuf::from(value)).filter(|path| path.is_absolute());
-    let cache = std::env::var_os("XDG_CACHE_HOME")
-        .and_then(absolute)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .and_then(absolute)
-                .map(|home| home.join(".cache"))
-        })?;
-    Some(cache.join(APP_ID))
-}
-
-/// [`profile_dir`] for the given environment values. The XDG specification
-/// says a relative `XDG_DATA_HOME` is invalid and is ignored.
-fn profile_dir_from(data_home: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
-    let absolute = |value: OsString| Some(PathBuf::from(value)).filter(|path| path.is_absolute());
-    let data_home = data_home.and_then(absolute).or_else(|| {
-        home.and_then(absolute)
-            .map(|home| home.join(".local/share"))
-    })?;
-    Some(data_home.join(APP_ID))
+    Some(AppDirs::new(APP_ID)?.cache().to_path_buf())
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::ffi::OsString;
+    use std::path::{Path, PathBuf};
 
-    use super::profile_dir_from;
+    use rune::dirs::AppDirs;
 
+    use crate::window::APP_ID;
+
+    /// The profile and cache folders for an environment of `vars`.
+    fn dirs(vars: &[(&str, &str)]) -> Option<(PathBuf, PathBuf)> {
+        let found = AppDirs::from_env(APP_ID, |name| {
+            vars.iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| OsString::from(value))
+        })?;
+        Some((super::profile_in(&found), found.cache().to_path_buf()))
+    }
+
+    #[cfg(target_os = "linux")]
     #[test]
-    fn the_profile_lives_under_xdg_data_home() {
-        let dir = profile_dir_from(Some("/data".into()), Some("/home/u".into()));
+    fn on_linux_the_profile_and_cache_follow_xdg() {
+        let (data, cache) = dirs(&[
+            ("HOME", "/home/u"),
+            ("XDG_DATA_HOME", "/data"),
+            ("XDG_CACHE_HOME", "/cache"),
+        ])
+        .unwrap();
+        assert_eq!(data, Path::new("/data/io.github.chriexpe.Papo"));
+        assert_eq!(cache, Path::new("/cache/io.github.chriexpe.Papo"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn on_linux_unset_or_relative_xdg_folders_fall_back_to_home() {
+        let (data, cache) = dirs(&[("HOME", "/home/u"), ("XDG_DATA_HOME", "data")]).unwrap();
         assert_eq!(
-            dir.as_deref(),
-            Some(Path::new("/data/io.github.chriexpe.Papo"))
+            data,
+            Path::new("/home/u/.local/share/io.github.chriexpe.Papo")
+        );
+        assert_eq!(cache, Path::new("/home/u/.cache/io.github.chriexpe.Papo"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn on_macos_the_profile_and_cache_are_in_library() {
+        let (data, cache) = dirs(&[("HOME", "/Users/u")]).unwrap();
+        assert_eq!(
+            data,
+            Path::new("/Users/u/Library/Application Support/io.github.chriexpe.Papo/profile")
+        );
+        assert_eq!(
+            cache,
+            Path::new("/Users/u/Library/Caches/io.github.chriexpe.Papo")
         );
     }
 
     #[test]
-    fn without_xdg_data_home_the_profile_lives_in_local_share() {
-        let dir = profile_dir_from(None, Some("/home/u".into()));
-        assert_eq!(
-            dir.as_deref(),
-            Some(Path::new("/home/u/.local/share/io.github.chriexpe.Papo"))
-        );
+    fn an_isolated_run_keeps_everything_under_its_root() {
+        let (data, cache) = dirs(&[("HOME", "/home/u"), ("RUNE_DIRS_ROOT", "/scratch")]).unwrap();
+        assert!(data.starts_with("/scratch"), "{data:?}");
+        assert!(cache.starts_with("/scratch"), "{cache:?}");
     }
 
     #[test]
-    fn a_relative_xdg_data_home_is_ignored() {
-        let dir = profile_dir_from(Some("data".into()), Some("/home/u".into()));
-        assert_eq!(
-            dir.as_deref(),
-            Some(Path::new("/home/u/.local/share/io.github.chriexpe.Papo"))
-        );
-    }
-
-    #[test]
-    fn with_no_usable_directory_there_is_no_profile() {
-        assert_eq!(profile_dir_from(None, Some("rel".into())), None);
+    fn with_no_home_there_is_no_profile() {
+        assert_eq!(dirs(&[]), None);
     }
 }

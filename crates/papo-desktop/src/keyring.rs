@@ -2,7 +2,8 @@
 //!
 //! Owns the keyring worker: one thread that runs every credential call, one
 //! at a time, in the order the SDK submitted them. Which keyring answers is
-//! the backend's business (`secret_service`); deadlines, cancellation and
+//! the backend's business (`secret_service` on Linux, `keychain` on macOS);
+//! deadlines, cancellation and
 //! uncertain outcomes are the SDK's (`papo_sdk::secret`).
 //!
 //! **Why one queue is the fence.** The SDK may drop a call's future (a
@@ -26,6 +27,9 @@
 //! A call never starts before its future is first polled: the request is
 //! queued from inside the future.
 
+#[cfg(target_os = "macos")]
+mod keychain;
+#[cfg(not(target_os = "macos"))]
 mod secret_service;
 #[cfg(test)]
 mod tests;
@@ -39,7 +43,12 @@ use papo_sdk::secret::{
 };
 use tokio::sync::{mpsc, oneshot, watch};
 
-pub(crate) use secret_service::SecretService;
+/// The OS keyring this platform's builds use.
+#[cfg(target_os = "macos")]
+pub(crate) use keychain::Keychain as SystemKeyring;
+/// The OS keyring this platform's builds use.
+#[cfg(not(target_os = "macos"))]
+pub(crate) use secret_service::SecretService as SystemKeyring;
 
 /// How long the exit fence waits for a keyring call still running (an open
 /// unlock prompt, a stalled daemon) before it leaves the thread behind.

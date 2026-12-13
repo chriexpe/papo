@@ -54,7 +54,13 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeInitialize(
 
 /// Registers the linked plugins and this image's own call camera, once per process.
 fn initialize_media() -> bool {
-    plugins::initialize() && camera::register()
+    let ready = plugins::initialize() && camera::register();
+    if ready {
+        log::info!("native media tools ready");
+    } else {
+        log::error!("native media tools unavailable");
+    }
+    ready
 }
 
 /// Desktop's `PAPO_DEV_LOOPBACK=1`, for Android: a debug build run after

@@ -58,7 +58,11 @@ pub(crate) fn update_open_installer() -> &'static str {
 
 /// After the file went to the installer.
 pub(crate) fn update_after() -> &'static str {
-    text!("update.after")
+    if cfg!(target_os = "macos") {
+        text!("update.after_mac")
+    } else {
+        text!("update.after")
+    }
 }
 
 pub(crate) fn update_failed() -> &'static str {

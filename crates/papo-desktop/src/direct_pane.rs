@@ -249,19 +249,19 @@ impl<'a> Shown<'a> {
             .on_press(move |shell: &mut Shell, tx: &mut rune::Tx| {
                 shell.pick_dm(Arc::clone(&open), tx);
             })
-            .on_key(
-                move |shell: &mut Shell, event: &KeyEvent, tx| match event.key {
+            .on_key(move |shell: &mut Shell, event: &KeyEvent, tx| {
+                if crate::key_chords::deletes(event) {
+                    shell.close_dm(&close, tx);
+                    return true;
+                }
+                match event.key {
                     Key::Enter => {
                         shell.pick_dm(Arc::clone(&close), tx);
                         true
                     }
-                    Key::Delete => {
-                        shell.close_dm(&close, tx);
-                        true
-                    }
                     _ => false,
-                },
-            )
+                }
+            })
             .child(person_avatar(
                 &self.name,
                 self.photo.as_ref(),

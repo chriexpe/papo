@@ -181,5 +181,9 @@ pub(crate) fn search_jump() -> &'static str {
 
 /// The shortcut 🔍 names.
 pub(crate) fn shortcut_search() -> &'static str {
-    text!("shortcut.search")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.search_mac")
+    } else {
+        text!("shortcut.search")
+    }
 }

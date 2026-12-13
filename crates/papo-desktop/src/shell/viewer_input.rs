@@ -50,7 +50,8 @@ impl Shell {
                 viewer.full_screen = !viewer.full_screen;
                 tx.toggle_full_screen();
             }
-            Key::Function(11) if mods == Mods::default() => {
+            // F11, and ⌃⌘F on macOS.
+            _ if crate::key_chords::full_screen(key) => {
                 viewer.full_screen = !viewer.full_screen;
                 tx.toggle_full_screen();
             }

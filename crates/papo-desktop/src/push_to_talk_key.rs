@@ -5,8 +5,9 @@
 //! A key that types is refused: a letter, digit, space or punctuation alone would be taken from
 //! every text field while it pushes to talk (Rune's rule for keys taken from typing,
 //! `Shortcut::require_modifier`). So is one of Papo's own or the editor's: a chord with Ctrl alone
-//! held (copy, undo, Ctrl+⇧M), F1, F6, F11, Alt with an arrow. What is left is a function key,
-//! Print Screen, a modifier key alone (Right Ctrl, say), or a key with Alt or Super held. Shift
+//! held (copy, undo, Ctrl+⇧M), F1, F6, F11, Alt with an arrow; on macOS, a chord with ⌘ (and no
+//! ⌃) and ⌃⌘F. What is left is a function key, Print Screen, a modifier key alone (Right Ctrl,
+//! say), or a key with Alt or Super held (on macOS, with ⌃ or ⌥). Shift
 //! is ignored while it is held, and any other modifier held with a key alone too: talking while
 //! holding Shift for a capital works.
 //!
@@ -144,16 +145,22 @@ fn modifier_name(modifier: Modifier) -> Option<&'static str> {
 }
 
 /// Whether `shortcut` is one of Papo's own keys or the editor's: a chord with Ctrl alone held
-/// (Shift aside), F1 (the shortcuts sheet), F6 (the stage), F11 (full screen), Alt and an arrow
-/// (channels, history).
+/// (Shift aside; on macOS any chord with ⌘ but not ⌃, and ⌃⌘F), F1 (the shortcuts sheet), F6
+/// (the stage), F11 (full screen), Alt and an arrow (channels, history).
 fn papos(shortcut: &Shortcut) -> bool {
-    use PhysicalKeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, F1, F6, F11};
+    use PhysicalKeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, F1, F6, F11, KeyF};
     let mods = shortcut.modifiers();
     let key = shortcut.physical_key();
-    let ctrl_alone = mods.ctrl && !mods.alt && !mods.logo;
+    // Papo's and the editor's chords: Ctrl's here, ⌘'s on macOS (Rune names ⌘ Super there), with
+    // or without ⌥ and ⇧; and ⌃⌘F, the Mac's full screen.
+    let primary = if cfg!(target_os = "macos") {
+        mods.logo && (!mods.ctrl || key == KeyF)
+    } else {
+        mods.ctrl && !mods.alt && !mods.logo
+    };
     let bare = !mods.ctrl && !mods.alt && !mods.logo && !mods.shift;
     let alt_alone = mods.alt && !mods.ctrl && !mods.logo;
-    ctrl_alone
+    primary
         || (bare && matches!(key, F1 | F6 | F11))
         || (alt_alone && matches!(key, ArrowDown | ArrowLeft | ArrowRight | ArrowUp))
 }
@@ -291,5 +298,39 @@ mod tests {
         assert_eq!(PushToTalkKey::of_saved("ctrl+c"), None, "one of Papo's own");
         assert_eq!(PushToTalkKey::of_saved("modifier:nonsense"), None);
         assert_eq!(PushToTalkKey::of_saved(""), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn on_macos_command_chords_are_papos_and_control_chords_are_free() {
+        let command = Mods {
+            cmd: true,
+            logo: true,
+            ..Mods::default()
+        };
+        let jump = press(Key::Command('k'), command);
+        assert_eq!(
+            PushToTalkKey::offered(&jump, Some(PhysicalKeyCode::KeyK)),
+            Err(Refused::Papos)
+        );
+        let full_screen = press(
+            Key::Command('f'),
+            Mods {
+                ctrl: true,
+                ..command
+            },
+        );
+        assert_eq!(
+            PushToTalkKey::offered(&full_screen, Some(PhysicalKeyCode::KeyF)),
+            Err(Refused::Papos)
+        );
+        let control = press(
+            Key::Command('k'),
+            Mods {
+                ctrl: true,
+                ..Mods::default()
+            },
+        );
+        assert!(PushToTalkKey::offered(&control, Some(PhysicalKeyCode::KeyK)).is_ok());
     }
 }

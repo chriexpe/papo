@@ -95,7 +95,8 @@ impl Shell {
         let full_screen_key = match &key.key {
             Key::Function(11) => true,
             Key::Text(letter) => letter.eq_ignore_ascii_case("f"),
-            _ => false,
+            // ⌃⌘F on macOS.
+            _ => crate::key_chords::full_screen(key),
         };
         if full_screen_key {
             // What the window is now: what the viewer asked for if it asked (the window's own

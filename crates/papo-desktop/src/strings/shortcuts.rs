@@ -90,12 +90,20 @@ pub(crate) fn shortcuts_send() -> &'static str {
 
 /// Under Send.
 pub(crate) fn shortcuts_send_note() -> &'static str {
-    text!("shortcuts.send_note")
+    if cfg!(target_os = "macos") {
+        text!("shortcuts.send_note_mac")
+    } else {
+        text!("shortcuts.send_note")
+    }
 }
 
 /// Ctrl+Enter's row.
 pub(crate) fn shortcuts_send_always() -> &'static str {
-    text!("shortcuts.send_always")
+    if cfg!(target_os = "macos") {
+        text!("shortcuts.send_always_mac")
+    } else {
+        text!("shortcuts.send_always")
+    }
 }
 
 /// Ctrl+↑'s row.

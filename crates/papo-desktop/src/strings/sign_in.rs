@@ -201,7 +201,11 @@ pub(crate) fn error_name_taken() -> &'static str {
 
 /// The keyring refused to keep the credentials.
 pub(crate) fn error_keyring() -> &'static str {
-    text!("sign_in.error.keyring")
+    if cfg!(target_os = "macos") {
+        text!("sign_in.error.keyring_mac")
+    } else {
+        text!("sign_in.error.keyring")
+    }
 }
 
 /// A failure no other line names.

@@ -1,0 +1,3 @@
+/* Papo.app's permission reasons in Portuguese (Brazil), shown when macOS asks. */
+"NSMicrophoneUsageDescription" = "O Papo usa o microfone nos canais de voz e nas chamadas.";
+"NSCameraUsageDescription" = "O Papo usa a câmera quando você liga o vídeo numa chamada.";

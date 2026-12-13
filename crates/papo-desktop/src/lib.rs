@@ -69,6 +69,8 @@ mod gif_star;
 mod glass;
 mod global_shortcuts;
 mod grain;
+#[cfg(target_os = "macos")]
+mod gstreamer_bundle;
 mod icons;
 mod image_editor;
 mod input_settings;
@@ -172,6 +174,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Before any background thread starts so glibc arena/threshold limits apply
     // to every worker pool and native media library in the process.
     allocator::configure();
+    // Before anything starts GStreamer, and before any thread: the app's own plugins.
+    #[cfg(target_os = "macos")]
+    gstreamer_bundle::use_the_apps();
     // Before any thread starts, as GLib asks; WebKit's web processes need it inside Flatpak.
     #[cfg(target_os = "linux")]
     web_view::name_program(window::APP_ID);

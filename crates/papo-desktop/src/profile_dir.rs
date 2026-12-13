@@ -45,7 +45,7 @@ pub(crate) fn updates_dir() -> Option<PathBuf> {
 }
 
 /// This app's cache folder.
-fn cache_dir() -> Option<PathBuf> {
+pub(crate) fn cache_dir() -> Option<PathBuf> {
     Some(AppDirs::new(APP_ID)?.cache().to_path_buf())
 }
 

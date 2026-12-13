@@ -8,6 +8,18 @@
 - **Arch Linux**: o pacote do AUR `papo-bin`.
 - Não há pacotes `.deb`, `.rpm` nem AppImage: o Ubuntu, o Fedora e outras distribuições não têm, nas versões necessárias, partes de que o Papo precisa (players, cancelamento de eco nas chamadas, codificação de vídeo); nelas, use o Flatpak, que as traz.
 
+## Installing on macOS / Instalando no macOS
+
+- Download `Papo-<version>-macos-universal.dmg`, open it and drag Papo into Applications. It runs on Macs with Apple silicon or Intel, on macOS 14 Sonoma or later. This build tells you when a new version is out.
+- Papo isn't signed by Apple, so the first time you open it macOS refuses ("Papo" Not Opened). Choose Done, open System Settings › Privacy & Security, scroll to the line about Papo, choose Open Anyway and confirm. Do this once for each new version.
+- After an update, macOS may ask again whether Papo can use your sign-in in the keychain: choose Always Allow.
+- Start at login may not take, or may wait for you to allow it in System Settings › General › Login Items.
+
+- Baixe `Papo-<versão>-macos-universal.dmg`, abra e arraste o Papo para Aplicativos. Ele funciona em Macs com Apple silicon ou Intel, no macOS 14 Sonoma ou mais novo. Esta versão avisa quando sai uma nova.
+- O Papo não é assinado pela Apple, então na primeira vez que você o abrir o macOS recusa ("Papo" Não Aberto). Escolha OK, abra Ajustes do Sistema › Privacidade e Segurança, role até a linha sobre o Papo, escolha Abrir Mesmo Assim e confirme. Faça isso uma vez a cada nova versão.
+- Depois de uma atualização, o macOS pode perguntar de novo se o Papo pode usar seu login nas chaves: escolha Sempre Permitir.
+- Iniciar ao entrar pode não pegar, ou esperar que você o permita em Ajustes do Sistema › Geral › Itens de Início.
+
 ## Known limitations / Limitações conhecidas
 
 Messages and conversations
@@ -26,6 +38,7 @@ Links and players
 - Links to pictures other than GIFs stay links.
 - Video posters from other sites don't show the video's length.
 - Vimeo videos open in the browser.
+- On macOS, the glass bars over a playing video tint it instead of blurring it.
 
 People and calls
 - The members list shows people online and offline, not grouped by role, and a name takes the colour of its oldest coloured role.
@@ -49,6 +62,7 @@ Links e players
 - Links para imagens que não sejam GIFs continuam como links.
 - As capas de vídeos de outros sites não mostram a duração.
 - Vídeos do Vimeo abrem no navegador.
+- No macOS, as barras de vidro sobre um vídeo tocando o tingem em vez de desfocá-lo.
 
 Pessoas e chamadas
 - A lista de membros mostra quem está online e offline, sem grupos por cargo, e um nome fica com a cor do seu cargo colorido mais antigo.

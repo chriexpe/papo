@@ -60,4 +60,8 @@
         <item quantity="one">%d person in voice</item>
         <item quantity="other">%d people in voice</item>
     </plurals>
+    <plurals name="search_results">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
 </resources>

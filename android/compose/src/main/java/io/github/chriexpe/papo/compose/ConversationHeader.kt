@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * The conversation's floating header: back, name, pins and members, the description it expands to,
- * and the connection banner under it. Status symbols keep a quiet background above it.
+ * The conversation's floating header: back, name, search, pins and members, the description it
+ * expands to, and the connection banner under it. Status symbols keep a quiet background above it.
  */
 @Composable
 internal fun BoxScope.ConversationHeader(
@@ -38,6 +38,7 @@ internal fun BoxScope.ConversationHeader(
     descriptionExpanded: Boolean,
     onToggleDescription: () -> Unit,
     onBack: () -> Unit,
+    onSearch: () -> Unit,
     onPins: () -> Unit,
     onMembers: () -> Unit,
     onHeight: (Dp) -> Unit,
@@ -116,6 +117,12 @@ internal fun BoxScope.ConversationHeader(
                             overflow = TextOverflow.Ellipsis,
                         )
                         CallCapsule()
+                        IconButton(
+                            onClick = onSearch,
+                            Modifier.testTag("conversation-search-open"),
+                        ) {
+                            Icon(Icons.Outlined.Search, ui(R.string.search))
+                        }
                         IconButton(onClick = onPins) {
                             Icon(Icons.Outlined.PushPin, ui(R.string.pinned_messages))
                         }

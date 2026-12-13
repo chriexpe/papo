@@ -392,6 +392,9 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                             conversationFocus,
                             onBack = leaveConversation,
                             onRevealingChannels = { revealingChannels = it },
+                            onOpenMessage = { channel, message ->
+                                enterConversation(scope.account, channel, message)
+                            },
                         )
                 }
                 // Over the whole conversation, when its video card goes fullscreen (§7.6).
@@ -561,6 +564,7 @@ private fun ConversationRoute(
     focus: String,
     onBack: () -> Unit,
     onRevealingChannels: (Boolean) -> Unit,
+    onOpenMessage: (channelId: String, messageId: String) -> Unit,
 ) {
     val voice =
         scope.channels.rows.items.firstOrNull { it.id == channelId }?.kind ==
@@ -582,6 +586,7 @@ private fun ConversationRoute(
                 onBack,
                 onRevealingChannels,
                 focusMessage = focus.ifEmpty { null },
+                onOpenMessage = onOpenMessage,
             )
     }
 }

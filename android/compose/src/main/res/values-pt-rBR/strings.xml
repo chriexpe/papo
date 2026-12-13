@@ -1156,4 +1156,11 @@
     <string name="video_storage_off">"Desligado"</string>
     <string name="find_someone">"Procurar alguém"</string>
     <string name="no_one_found">"Ninguém encontrado"</string>
+    <string name="search_which">"Qual %1$s?"</string>
+    <string name="search_this_channel">"Este canal"</string>
+    <string name="search_this_server">"Este servidor"</string>
+    <string name="search_in_channel">"Buscar em #%1$s"</string>
+    <string name="search_in_direct">"Buscar em @%1$s"</string>
+    <string name="search_in_server">"Buscar em %1$s"</string>
+    <string name="search_results_more">"%1$d+ resultados"</string>
 </resources>

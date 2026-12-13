@@ -1,6 +1,6 @@
 name: papo-desktop
 
-# The Rune desktop client is Linux-first: Windows and macOS join when the
+# The Rune desktop client on Linux and macOS (D12); Windows joins when the
 # client runs there. The workspace manifest is watched because Rune's crate
 # patches live in it.
 on:
@@ -58,3 +58,33 @@ jobs:
       - name: Check papo-desktop
         shell: bash
         run: bash scripts/papo-desktop-check.sh
+
+  # macOS on Apple Silicon: the same check script, then a type check for Intel, since the
+  # release builds one universal app. GitHub's runners have no window server session for
+  # Papo, so this proves building and the headless tests, never a real window.
+  papo-desktop-macos:
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+    steps:
+      - uses: actions/checkout@v5
+      - name: System packages
+        timeout-minutes: 15
+        run: brew install gstreamer pkgconf
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.CLIPPY_TOOLCHAIN }}
+          components: clippy, rustfmt
+          targets: x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: papo-desktop-macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Check papo-desktop
+        shell: bash
+        run: bash scripts/papo-desktop-check.sh
+      - name: Clippy for Intel Macs
+        env:
+          # Homebrew's GStreamer is arm64; Clippy only reads its pkg-config data.
+          PKG_CONFIG_ALLOW_CROSS: "1"
+        run: cargo clippy --locked -p papo-desktop --all-targets --target x86_64-apple-darwin -- -D warnings

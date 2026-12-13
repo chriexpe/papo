@@ -58,6 +58,10 @@ pub(crate) type Events = Arc<dyn Fn(WebEvent) + Send + Sync>;
 
 /// What happens in the WebViews.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+)]
 pub(crate) enum WebEvent {
     /// Pages can be opened.
     Ready,
@@ -73,6 +77,10 @@ pub(crate) enum WebEvent {
 
 /// What happens in a page.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+)]
 pub(crate) enum PageEvent {
     /// Its first frame is drawn: the player is up.
     Painted,
@@ -90,6 +98,10 @@ pub(crate) enum PageEvent {
 
 /// What a page opens with.
 #[derive(Clone)]
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+)]
 pub(crate) struct PageSpec {
     /// The player's address (the SDK's `ProviderPlayer::address`).
     pub(crate) address: String,
@@ -163,11 +175,27 @@ pub(crate) trait PageHost {
 }
 
 /// The WebView thread and the pages on it.
+#[cfg_attr(
+    all(test, not(target_os = "linux")),
+    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+)]
 pub(crate) struct WebViews {
     #[cfg(target_os = "linux")]
     thread: runtime::Thread,
 }
 
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(
+        clippy::needless_pass_by_value,
+        clippy::unused_self,
+        reason = "WPE only, until the macOS WebKit adapter (D12)"
+    )
+)]
+#[cfg_attr(
+    all(test, not(target_os = "linux")),
+    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+)]
 impl WebViews {
     /// Starts the WebView thread: it opens WPE WebKit and its display on the GPU at
     /// `render_node` (the one Rune draws on, R-013), keeping sites' data under `root`, then
@@ -254,6 +282,10 @@ impl PageHost for WebViews {
 
 /// A change to an open page.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(
+    not(target_os = "linux"),
+    expect(dead_code, reason = "WPE only, until the macOS WebKit adapter (D12)")
+)]
 enum PageCall {
     Resize { size_pt: [f32; 2], scale: f32 },
     Input(PageInput),

@@ -618,10 +618,6 @@
     <string name="no_blocked_people">"Nenhuma pessoa bloqueada."</string>
     <string name="block_person">"Bloquear"</string>
     <string name="unblock_person">"Desbloquear"</string>
-    <string name="block_person_title">"Bloquear %1$s?"</string>
-    <string name="unblock_person_title">"Desbloquear %1$s?"</string>
-    <string name="block_person_explanation">"Vocês não poderão mais trocar mensagens diretas. A conversa será ocultada para ambos, sem apagar o histórico. Mensagens nos canais em comum continuam visíveis."</string>
-    <string name="unblock_person_explanation">"Mensagens diretas serão permitidas novamente, a menos que essa pessoa também tenha bloqueado você. A conversa oculta não será reaberta automaticamente."</string>
     <string name="conversation_options">"Opções da conversa"</string>
     <string name="social_request_failed">"O servidor não pôde concluir esta ação. Tente novamente."</string>
     <string name="webhooks">"Webhooks"</string>

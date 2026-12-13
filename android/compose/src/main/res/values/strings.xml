@@ -618,10 +618,6 @@
     <string name="no_blocked_people">"No blocked users."</string>
     <string name="block_person">"Block"</string>
     <string name="unblock_person">"Unblock"</string>
-    <string name="block_person_title">"Block %1$s?"</string>
-    <string name="unblock_person_title">"Unblock %1$s?"</string>
-    <string name="block_person_explanation">"You will no longer be able to exchange direct messages. Your conversation will be hidden for both of you, without deleting its history. Messages in shared channels stay visible."</string>
-    <string name="unblock_person_explanation">"Direct messages will be allowed again, unless this person has also blocked you. Your hidden conversation will not reopen automatically."</string>
     <string name="conversation_options">"Conversation options"</string>
     <string name="social_request_failed">"The server could not complete this action. Try again."</string>
     <string name="webhooks">"Webhooks"</string>

@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -120,7 +121,11 @@ internal fun UserProfileSheet(
     val mine = id == scope.account.userId
     val blocked = scope.blocked(id)
     LaunchedEffect(scope, id) { scope.loadProfile(id) }
-    var blockDialog by remember(id) { mutableStateOf(false) }
+    // Block and Unblock apply at once, each undone the same way (`docs/design.md` §8); the button
+    // turns into the other when the SDK's block list follows.
+    var blocking by remember(id) { mutableStateOf(false) }
+    var blockError by remember(id) { mutableStateOf("") }
+    val coroutines = rememberCoroutineScope()
     var recoveryLink by remember(id) { mutableStateOf(false) }
     var copied by remember(id) { mutableStateOf(false) }
     ModalBottomSheet(
@@ -303,9 +308,32 @@ internal fun UserProfileSheet(
                             ui(if (blocked) R.string.unblock_person else R.string.block_person),
                             if (blocked) Icons.Outlined.PersonAdd else Icons.Outlined.PersonOff,
                             tag = "profile-block-person",
+                            color = if (blocked) PapoTheme.colors.link else null,
                         ) {
-                            blockDialog = true
+                            if (!blocking) {
+                                blocking = true
+                                blockError = ""
+                                coroutines.launch {
+                                    try {
+                                        if (blocked) scope.session.operations().unblockUser(id)
+                                        else scope.session.operations().blockUser(id)
+                                    } catch (cancellation: CancellationException) {
+                                        throw cancellation
+                                    } catch (_: Exception) {
+                                        blockError = ui(R.string.sign_in_error_failed)
+                                    } finally {
+                                        blocking = false
+                                    }
+                                }
+                            }
                         }
+                    if (blockError.isNotBlank())
+                        Text(
+                            blockError,
+                            Modifier.padding(horizontal = 16.dp),
+                            style = PapoTheme.look.type.small,
+                            color = PapoTheme.colors.danger,
+                        )
                     if (!mine && scope.serverCapabilities?.resetOtherPassword == true)
                         ProfileAction(ui(R.string.generate_recovery_link_2), Icons.Outlined.Key) {
                             recoveryLink = true
@@ -323,7 +351,6 @@ internal fun UserProfileSheet(
             }
         }
     }
-    if (blockDialog) PersonBlockDialog(scope, id, name, blocked) { blockDialog = false }
     if (recoveryLink) RecoveryLinkDialog(scope, id, name) { recoveryLink = false }
 }
 
@@ -365,11 +392,12 @@ private fun ProfileAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     trailing: Boolean = false,
     tag: String = "",
+    color: Color? = null,
     onClick: () -> Unit,
 ) {
     ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(icon, null) },
+        headlineContent = { Text(label, color = color ?: Color.Unspecified) },
+        leadingContent = { Icon(icon, null, tint = color ?: LocalContentColor.current) },
         trailingContent =
             if (trailing) {
                 { Icon(Icons.Outlined.ChevronRight, null) }
@@ -394,72 +422,6 @@ private fun ProfileSection(label: String, content: @Composable ColumnScope.() ->
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         content()
-    }
-}
-
-/** Blocking or unblocking asks first; the SDK applies it and its block list follows. */
-@Composable
-internal fun PersonBlockDialog(
-    scope: AccountScope,
-    id: String,
-    name: String,
-    blocked: Boolean,
-    onDismiss: () -> Unit,
-) {
-    val coroutines = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    val colors = PapoTheme.colors
-    val look = PapoTheme.look
-    PapoSheet(
-        onDismiss = onDismiss,
-        title =
-            ui(if (blocked) R.string.unblock_person_title else R.string.block_person_title, name),
-        dismissible = !busy,
-    ) {
-        Text(
-            ui(
-                if (blocked) R.string.unblock_person_explanation
-                else R.string.block_person_explanation
-            ),
-            Modifier.padding(horizontal = look.spaceXs),
-            style = look.type.body,
-            color = colors.textSecondary,
-        )
-        if (error.isNotBlank())
-            Text(
-                error,
-                Modifier.padding(horizontal = look.spaceXs),
-                style = look.type.small,
-                color = colors.danger,
-            )
-        // Blocking hides the conversation from both people: danger. Unblocking restores, so it
-        // takes the accent.
-        SheetButtonPair(
-            ui(if (blocked) R.string.unblock_person else R.string.block_person),
-            onAction = {
-                busy = true
-                error = ""
-                coroutines.launch {
-                    try {
-                        if (blocked) scope.session.operations().unblockUser(id)
-                        else scope.session.operations().blockUser(id)
-                        onDismiss()
-                    } catch (cancellation: CancellationException) {
-                        throw cancellation
-                    } catch (_: Exception) {
-                        error = ui(R.string.sign_in_error_failed)
-                    } finally {
-                        busy = false
-                    }
-                }
-            },
-            onCancel = onDismiss,
-            container = if (blocked) colors.accent else colors.danger,
-            content = if (blocked) colors.accentOn else colors.dangerOn,
-            busy = busy,
-            modifier = Modifier.testTag("confirm-person-block"),
-        )
     }
 }
 

@@ -1,6 +1,5 @@
 package io.github.chriexpe.papo.compose
 
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -57,22 +56,25 @@ internal fun FollowSensor(on: Boolean) {
     val activity = LocalContext.current.activity() ?: return
     DisposableEffect(activity, on) {
         if (!on) return@DisposableEffect onDispose {}
-        val previous = activity.requestedOrientation
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-        onDispose { activity.requestedOrientation = previous }
+        SensorOrientation.hold(activity)
+        onDispose { SensorOrientation.release(activity) }
     }
 }
 
 /**
  * The call on a phone held sideways (papo-compose-design §7.6): system bars hidden, the pictures at
- * the call viewer's sizes with people beside the spotlight (docs/design.md §17.12), and the
- * controls as a vertical pill at the right edge that fades after 3 s without a touch and comes back
- * with any (§17.7). A muted microphone never fades.
+ * the call viewer's sizes with people beside the spotlight (docs/design.md §17.12), or the spotlit
+ * picture alone (its Full screen button), and the controls as a vertical pill floating over the
+ * right edge that fades after 3 s without a touch and comes back with any (§17.7). A muted
+ * microphone never fades.
  */
 @Composable
 internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallStageActions) {
     HiddenSystemBars()
     var touches by remember { mutableIntStateOf(0) }
+    // Full screen: the spotlit picture alone, filling the screen.
+    var alone by remember { mutableStateOf(false) }
+    if (now.spotlit == null) alone = false
     var shown by remember { mutableStateOf(true) }
     LaunchedEffect(touches) {
         shown = true
@@ -90,8 +92,17 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
             }
         }
     ) {
-        Box(Modifier.fillMaxSize().padding(start = 8.dp, end = PILL_WIDTH + 16.dp)) {
-            CallVideoLayout(call, now, actions.onPerson, actions.onPeople, wide = true)
+        // The pictures take the whole width; the controls float over its right edge (§7.6).
+        Box(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+            CallVideoLayout(
+                call,
+                now,
+                actions.onPerson,
+                actions.onPeople,
+                wide = true,
+                alone = alone,
+                onAlone = { alone = !alone },
+            )
         }
         AnimatedVisibility(
             shown,

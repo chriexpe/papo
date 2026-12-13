@@ -49,6 +49,7 @@ class VoiceCallService : Service() {
 
     /** Android refused the microphone type to this instance; it is not asked again. */
     private var microphoneRefused = false
+    private var cameraRefused = false
 
     /** Set when the service stopped itself because the call ended: nothing to tell the SDK. */
     private var stopRequested = false
@@ -195,8 +196,14 @@ class VoiceCallService : Service() {
             startForeground(ID, notification, types)
             promisedTypes = types
         } catch (refused: SecurityException) {
-            android.util.Log.w("PapoCall", "microphone type refused: ${refused::class.simpleName}")
-            microphoneRefused = true
+            // A while-in-use type refused from the background: the camera's first, as it is
+            // the one that comes and goes mid-call; then the microphone's.
+            if (types and ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA != 0) cameraRefused = true
+            else microphoneRefused = true
+            android.util.Log.w(
+                "PapoCall",
+                "call service type refused: ${refused::class.simpleName}",
+            )
             promise(notification, foregroundTypes(camera))
         } catch (refused: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException: Android will not let this run now.
@@ -209,6 +216,21 @@ class VoiceCallService : Service() {
         try {
             startForeground(ID, notification, types)
             promisedTypes = types
+        } catch (refused: SecurityException) {
+            // Refused again: keep the call alive on its sound alone rather than crash.
+            android.util.Log.w(
+                "PapoCall",
+                "call service types refused: ${refused::class.simpleName}",
+            )
+            microphoneRefused = true
+            cameraRefused = true
+            try {
+                startForeground(ID, notification, foregroundTypes(camera = false))
+                promisedTypes = foregroundTypes(camera = false)
+            } catch (stopped: RuntimeException) {
+                android.util.Log.w("PapoCall", "call service refused: ${stopped::class.simpleName}")
+                stopForCallEnd()
+            }
         } catch (refused: IllegalStateException) {
             android.util.Log.w("PapoCall", "call service refused: ${refused::class.simpleName}")
             stopForCallEnd()
@@ -229,6 +251,7 @@ class VoiceCallService : Service() {
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         if (
             camera &&
+                !cameraRefused &&
                 checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA

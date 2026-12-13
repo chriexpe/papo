@@ -43,6 +43,10 @@ internal data class SpotlightNow(
 internal class CallSpotlight(private val scope: CoroutineScope) {
     private var sdk: FfiSpotlight? = null
     private var redraw: Job? = null
+    // The latest image and talking history, to look again when a hold ends: the spotlight moves
+    // only when it observes.
+    private var latest: FfiActiveCallView? = null
+    private var talkers: FfiTalkers? = null
     private var choice = CallLayoutChoice.Automatic
     private val mutableChanges = MutableStateFlow(0)
 
@@ -51,6 +55,7 @@ internal class CallSpotlight(private val scope: CoroutineScope) {
 
     /** Gives the SDK [active]'s image; it says when the spotlight's hold next ends. */
     fun observe(active: FfiActiveCallView, talkers: FfiTalkers) {
+        this.talkers = talkers
         val spotlight = sdk ?: FfiSpotlight().also { sdk = it }
         val due = attempt { spotlight.observe(active, talkers) }
         changed()
@@ -58,13 +63,24 @@ internal class CallSpotlight(private val scope: CoroutineScope) {
         if (due != null)
             redraw = scope.launch {
                 delay(due.toLong())
-                changed()
+                val view = latest ?: return@launch
+                val history = this@CallSpotlight.talkers ?: return@launch
+                observe(view, history)
             }
+    }
+
+    /** Keeps [active] as the latest image, closing the one it replaces. */
+    fun keep(active: FfiActiveCallView) {
+        if (latest !== active) latest?.close()
+        latest = active
     }
 
     /** The attempt ended: the next one starts over. */
     fun reset() {
         redraw?.cancel()
+        latest?.close()
+        latest = null
+        talkers = null
         sdk?.close()
         sdk = null
         choice = CallLayoutChoice.Automatic
@@ -92,6 +108,17 @@ internal class CallSpotlight(private val scope: CoroutineScope) {
     fun pin(picture: CallVideo) {
         choice = CallLayoutChoice.Spotlight
         sdk?.let { spotlight -> attempt { spotlight.spotlight(tile(picture)) } }
+        changed()
+    }
+
+    /**
+     * The pin was tapped off: the spotlight follows whoever talks again. The SDK has no unpin of
+     * its own; Show everyone clears the pin, then the spotlight layout is chosen again.
+     */
+    fun unpin() {
+        choice = CallLayoutChoice.Spotlight
+        sdk?.everyone()
+        sdk?.featureAgain()
         changed()
     }
 

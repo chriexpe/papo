@@ -59,16 +59,20 @@ internal class AppSdk(private val application: Application) {
     /**
      * Asks every saved account to reconnect now, as desktop does after a resume or a network
      * change: an open socket may be dead without knowing it. The SDK keeps its own backoff; a hint
-     * only shortens the wait, and a signed-out account refuses it. [except] is left alone: the
-     * account in a call, whose connection the call shows alive and a reconnect would end.
+     * only shortens the wait, and a signed-out account refuses it. The account in a call is left
+     * alone: the call shows its connection alive, and a reconnect would end the call with it.
      */
-    fun reconnectAll(except: FfiAccountId? = null) {
+    fun reconnectAll() {
         val client = (opening.value as? SdkOpening.Ready)?.client ?: return
+        val calling =
+            (application as? PapoApplication)?.calls?.lease?.value?.target?.let {
+                FfiAccountId(it.serverId, it.userId)
+            }
         scope.launch(Dispatchers.IO) {
             val registry = runCatching { client.observeServers() }.getOrNull() ?: return@launch
             try {
                 registry.snapshot().accounts.forEach { account ->
-                    if (account.id != except) runCatching { client.reconnectAccount(account.id) }
+                    if (account.id != calling) runCatching { client.reconnectAccount(account.id) }
                 }
             } finally {
                 registry.cancel()

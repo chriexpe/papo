@@ -49,12 +49,14 @@ internal class CallDevices(private val calls: AppCalls?, private val context: Co
     internal var noticeHosts by mutableIntStateOf(0)
 
     internal var soundFor by mutableStateOf<CallControlTarget?>(null)
-    internal var running: CallImage? = null
     internal lateinit var joinPermissions:
         ManagedActivityResultLauncher<Array<String>, Map<String, Boolean>>
     internal lateinit var microphonePermission: ManagedActivityResultLauncher<String, Boolean>
     internal lateinit var cameraPermission: ManagedActivityResultLauncher<String, Boolean>
     private var pending: PendingJoin? = null
+
+    // The attempt a microphone or camera permission was asked for: the answer acts on it only.
+    private var askedFor: CallControlTarget? = null
 
     /**
      * Joins [channelId]'s call as [session]'s account, with the microphone and camera as asked:
@@ -94,28 +96,30 @@ internal class CallDevices(private val calls: AppCalls?, private val context: Co
     /** Turns [call]'s microphone the other way; on asks for the permission first if needed. */
     fun microphone(call: CallImage) {
         val on = !call.microphoneOn
-        if (on && !holds(Manifest.permission.RECORD_AUDIO))
+        if (on && !holds(Manifest.permission.RECORD_AUDIO)) {
+            askedFor = call.target
             microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-        else calls?.setMicrophone(call.target, on)
+        } else calls?.setMicrophone(call.target, on)
     }
 
     internal fun microphoneAnswered(allowed: Boolean) {
-        val call = running ?: return
-        if (allowed) calls?.setMicrophone(call.target, true)
+        val target = askedFor.also { askedFor = null } ?: return
+        if (allowed) calls?.setMicrophone(target, true)
         else notice = ui(R.string.microphone_permission_description)
     }
 
     /** Turns [call]'s camera the other way; on asks for the permission the first time. */
     fun camera(call: CallImage) {
         val on = !call.cameraOn
-        if (on && !holds(Manifest.permission.CAMERA))
+        if (on && !holds(Manifest.permission.CAMERA)) {
+            askedFor = call.target
             cameraPermission.launch(Manifest.permission.CAMERA)
-        else calls?.setCamera(call.target, on)
+        } else calls?.setCamera(call.target, on)
     }
 
     internal fun cameraAnswered(allowed: Boolean) {
-        val call = running ?: return
-        if (allowed) calls?.setCamera(call.target, true)
+        val target = askedFor.also { askedFor = null } ?: return
+        if (allowed) calls?.setCamera(target, true)
         else notice = ui(R.string.call_camera_permission)
     }
 
@@ -166,7 +170,6 @@ internal fun rememberCallDevices(): CallDevices {
             devices.cameraAnswered(it)
         }
     val image by callImageState()
-    devices.running = image
     // A device problem the call reports comes up once, as a notice.
     val notices = image?.notices.orEmpty()
     var told by remember { mutableStateOf(emptySet<CallNotice>()) }

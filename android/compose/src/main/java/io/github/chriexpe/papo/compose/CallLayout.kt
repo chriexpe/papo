@@ -12,13 +12,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,11 +26,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.papo.sdk.generated.FfiCallSlots
-import com.papo.sdk.generated.FfiSlotContender
 import com.papo.sdk.generated.FfiSlotKind
 import com.papo.sdk.generated.FfiVideoKind
-import kotlinx.coroutines.delay
 
 /**
  * The tall stage's sizes (docs/design.md §17.12): a phone held upright is a tall surface. The grid
@@ -52,9 +48,6 @@ private val WIDE_GRID_FROM = 150.dp
 private const val WIDE_COLUMNS = 3
 private val BESIDE = 200.dp
 
-/** One tile's content: a person, and their picture when the tile shows one. */
-private data class Placed(val person: CallPerson, val video: CallVideo?)
-
 /**
  * The call with pictures, at any size (docs/design.md §17.12): tiles go to video. Several cameras
  * and no share make a grid while it fits (everyone in it when everyone fits); otherwise the
@@ -69,28 +62,57 @@ internal fun CallVideoLayout(
     onPerson: (String) -> Unit,
     onMore: () -> Unit,
     wide: Boolean = false,
+    alone: Boolean = false,
+    onAlone: (() -> Unit)? = null,
 ) {
     val spotlit = now.spotlit ?: return
     val spotlight = appCalls()?.spotlight
-    // A tap on a picture switches to the spotlight, which follows whoever talks; a tap on the
-    // spotlit picture goes back to Automatic; the pin keeps one picture there (§7.6).
+    // §7.6: in the grid a tap on a picture switches to the spotlight, which follows whoever
+    // talks; in the spotlight a tap on another picture brings it there, pinned, and a tap on the
+    // spotlit one goes back to the grid. The pin, on the spotlit picture only, holds it there or
+    // lets the spotlight follow the talk again. Sideways, Full screen beside it shows it alone.
     val tiles =
         TileActions(
             onTap = { placed ->
                 when {
                     placed.video == null -> onPerson(placed.person.userId)
-                    now.choice == CallLayoutChoice.Spotlight && placed.video == spotlit ->
-                        spotlight?.automatic()
-                    else -> spotlight?.follow()
+                    now.choice == CallLayoutChoice.Automatic -> spotlight?.follow()
+                    placed.video == spotlit -> spotlight?.automatic()
+                    else -> spotlight?.pin(placed.video)
                 }
             },
             onHold = { placed -> onPerson(placed.person.userId) },
-            pin = { video ->
-                TilePin(now.pinned == video) {
-                    if (now.pinned == video) spotlight?.follow() else spotlight?.pin(video)
+            corner = { video ->
+                if (video != spotlit) null
+                else {
+                    {
+                        if (onAlone != null)
+                            TileButton(
+                                if (alone) Icons.Outlined.FullscreenExit
+                                else Icons.Outlined.Fullscreen,
+                                ui(
+                                    if (alone) R.string.call_exit_full_screen
+                                    else R.string.call_full_screen
+                                ),
+                                on = alone,
+                                onClick = onAlone,
+                            )
+                        PinButton(
+                            TilePin(now.pinned == video) {
+                                if (now.pinned == video) spotlight?.unpin()
+                                else spotlight?.pin(video)
+                            }
+                        )
+                    }
                 }
             },
         )
+    if (alone) {
+        // The picture alone, filling the screen (§7.6).
+        val owner = call.people.firstOrNull { it.userId == spotlit.userId } ?: return
+        PlacedTile(call, Placed(owner, spotlit), tiles, Modifier.fillMaxSize())
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = GAP)) {
         val pictures = stagePictures(call)
         val shares = pictures.any { it.kind == FfiVideoKind.SCREEN }
@@ -104,7 +126,18 @@ internal fun CallVideoLayout(
                 !shares &&
                 pictures.size >= 2 &&
                 pictures.size <= cells
-        if (grid) GridLayout(call, pictures, cells, columns, maxHeight, tiles, onPerson, onMore)
+        // The grid has no spotlit picture, so no pin.
+        if (grid)
+            GridLayout(
+                call,
+                pictures,
+                cells,
+                columns,
+                maxHeight,
+                TileActions(tiles.onTap, tiles.onHold) { null },
+                onPerson,
+                onMore,
+            )
         else if (wide) SpotlightBeside(call, spotlit, pictures, maxHeight, tiles, onPerson, onMore)
         else SpotlightLayout(call, spotlit, pictures, tiles, onPerson, onMore)
     }
@@ -220,6 +253,9 @@ private fun AvatarRow(
                     CallAvatar(placed.person, ROW_AVATAR)
                     if (placed.person.micOff)
                         MicOffBadge(Modifier.align(Alignment.BottomEnd).size(16.dp))
+                    // A camera waiting for a tile (docs/design.md §17.12).
+                    if (placed.person.cameraOn && !placed.person.you)
+                        CameraBadge(Modifier.align(Alignment.TopEnd).size(16.dp))
                 }
             }
             if (hidden > 0) {
@@ -241,73 +277,12 @@ private fun AvatarRow(
     }
 }
 
-/**
- * Who contends for tiles: a picture for each of [pictures], and each person without one as a voice
- * (placed only while talking), or as anyone when [everyone] gets a tile.
- */
-private fun contenders(
-    call: CallImage,
-    pictures: List<CallVideo>,
-    everyone: Boolean,
-): List<Contending> =
-    call.people.flatMap { person ->
-        val own = pictures.filter { it.userId == person.userId }
-        if (own.isNotEmpty())
-            own.map { video ->
-                contender(
-                    person,
-                    video,
-                    if (video.kind == FfiVideoKind.SCREEN) FfiSlotKind.SHARE
-                    else FfiSlotKind.CAMERA,
-                )
-            }
-        else
-            listOf(contender(person, null, if (everyone) FfiSlotKind.ANYONE else FfiSlotKind.VOICE))
-    }
-
-/** One contender and what its tile shows. */
-private class Contending(val slot: FfiSlotContender, val placed: Placed)
-
-private fun contender(person: CallPerson, video: CallVideo?, kind: FfiSlotKind): Contending {
-    // A stable key per person and picture, as the SDK keeps places by key.
-    val key = "${person.userId}/${video?.kind}".hashCode().toLong().toULong()
-    return Contending(FfiSlotContender(key, person.userId, kind, person.you), Placed(person, video))
-}
-
-/**
- * The SDK's placement of [contenders] in [room] places of one surface ([name]), redrawn when it
- * says a swap comes due. Without the running call (a preview) the first ones fill the room.
- */
-@Composable
-private fun places(
-    call: CallImage,
-    name: String,
-    contenders: List<Contending>,
-    room: Int,
-): List<Placed> {
-    val calls = appCalls()
-    val slots = remember(call.target, name) { FfiCallSlots() }
-    DisposableEffect(slots) { onDispose { slots.close() } }
-    var due by remember { mutableIntStateOf(0) }
-    val placed =
-        remember(contenders.map { it.slot }, room, due, call.people) {
-            calls?.place(call.target, slots, contenders.map(Contending::slot), room)
-        }
-    LaunchedEffect(placed?.nextChangeMs) {
-        val wait = placed?.nextChangeMs ?: return@LaunchedEffect
-        delay(wait.toLong())
-        due++
-    }
-    val byKey = contenders.associateBy { it.slot.key }
-    return placed?.keys?.mapNotNull { byKey[it]?.placed }
-        ?: contenders.take(room).map(Contending::placed)
-}
-
 /** What touching a tile does (papo-compose-design §7.6). */
 private class TileActions(
     val onTap: (Placed) -> Unit,
     val onHold: (Placed) -> Unit,
-    val pin: (CallVideo) -> TilePin,
+    /** What sits in a picture's corner: the spotlit one's buttons, nothing on the others. */
+    val corner: (CallVideo) -> (@Composable () -> Unit)?,
 )
 
 @Composable
@@ -319,7 +294,7 @@ private fun PlacedTile(call: CallImage, placed: Placed, tiles: TileActions, modi
         onTap = { tiles.onTap(placed) },
         onHold = { tiles.onHold(placed) },
         modifier = modifier,
-        pin = placed.video?.let(tiles.pin),
+        corner = placed.video?.let(tiles.corner),
     )
 }
 

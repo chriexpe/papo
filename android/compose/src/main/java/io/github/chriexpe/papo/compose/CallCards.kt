@@ -30,10 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,6 +67,9 @@ private const val CARD_ASPECT = 16f / 9f
 @Stable
 internal class CallVideoChoice {
     private var shownFor by mutableStateOf<CallControlTarget?>(null)
+
+    /** Conversations showing a card now: only there does turning the phone open it fullscreen. */
+    internal var cardHosts by mutableIntStateOf(0)
     private var foldedFor by mutableStateOf<CallControlTarget?>(null)
 
     /**
@@ -107,8 +112,15 @@ internal fun BoxScope.CallVideoCard(top: Dp) {
     val image by calls.image.collectAsState()
     val call = image
     val picture = call?.let { choice.card(it, spotlightNow(it).spotlit) }
-    // Turning the phone sideways while the card shows opens the call fullscreen (§7.6).
+    // Turning the phone sideways while the card shows opens the call fullscreen (§7.6), drawn
+    // over the conversation by CallCardFullscreen; the card then gives its picture up, as one
+    // picture is drawn on one surface at a time.
     FollowSensor(on = picture != null)
+    DisposableEffect(choice, picture != null) {
+        if (picture != null) choice.cardHosts++
+        onDispose { if (picture != null) choice.cardHosts-- }
+    }
+    if (landscape()) return
     AnimatedVisibility(
         picture != null,
         Modifier.align(Alignment.TopEnd)
@@ -317,7 +329,7 @@ internal fun CallCardFullscreen() {
     val image by calls.image.collectAsState()
     val call = image ?: return
     val now = spotlightNow(call)
-    if (choice.card(call, now.spotlit) == null || !landscape()) return
+    if (choice.cardHosts == 0 || choice.card(call, now.spotlit) == null || !landscape()) return
     CallFullscreen(
         call,
         now,

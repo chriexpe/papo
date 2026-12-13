@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,7 +96,7 @@ private class PictureSurface(
 
     // False: the texture is released once the native window is given back (VideoAttachment).
     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-        attachment?.detach()
+        attachment?.let(videos::detach)
         attachment = null
         return false
     }
@@ -116,7 +117,7 @@ internal fun CallTile(
     onTap: () -> Unit,
     onHold: () -> Unit,
     modifier: Modifier = Modifier,
-    pin: TilePin? = null,
+    corner: (@Composable () -> Unit)? = null,
 ) {
     val colors = PapoTheme.colors
     val shape = RoundedCornerShape(PapoTheme.look.radiusCard)
@@ -150,35 +151,44 @@ internal fun CallTile(
             share = share,
             Modifier.align(Alignment.BottomStart).padding(8.dp),
         )
-        if (pin != null) PinButton(pin, Modifier.align(Alignment.TopEnd))
+        if (corner != null) Row(Modifier.align(Alignment.TopEnd)) { corner() }
     }
 }
 
 /** A picture's pin (papo-compose-design §7.6): whether it is pinned, and what a tap on it does. */
 internal class TilePin(val pinned: Boolean, val onToggle: () -> Unit)
 
-/** The pin in a tile's corner: on dark glass, the accent while it holds the spotlight. */
+/** The pin on the spotlit picture: the accent while it holds the spotlight (§7.6). */
 @Composable
-private fun PinButton(pin: TilePin, modifier: Modifier) {
-    val label = ui(if (pin.pinned) R.string.call_unpin else R.string.call_pin)
+internal fun PinButton(pin: TilePin) {
+    TileButton(
+        if (pin.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+        ui(if (pin.pinned) R.string.call_unpin else R.string.call_pin),
+        on = pin.pinned,
+        onClick = pin.onToggle,
+    )
+}
+
+/** A button in a tile's corner: on dark glass, the accent while [on]. A 44 target. */
+@Composable
+internal fun TileButton(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     Box(
-        modifier
-            .size(44.dp)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = pin.onToggle)
+        Modifier.size(44.dp)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier.size(28.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (pin.pinned) PapoTheme.colors.accent else CHIP),
+                .background(if (on) PapoTheme.colors.accent else CHIP),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (pin.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                icon,
                 null,
                 Modifier.size(16.dp),
-                tint = if (pin.pinned) PapoTheme.colors.accentOn else Color.White,
+                tint = if (on) PapoTheme.colors.accentOn else Color.White,
             )
         }
     }

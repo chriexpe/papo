@@ -1149,4 +1149,6 @@
     <string name="call_pin">"Pin to the spotlight"</string>
     <string name="call_unpin">"Unpin"</string>
     <string name="call_flip_camera">"Switch camera"</string>
+    <string name="call_full_screen">"Full screen"</string>
+    <string name="call_exit_full_screen">"Exit full screen"</string>
 </resources>

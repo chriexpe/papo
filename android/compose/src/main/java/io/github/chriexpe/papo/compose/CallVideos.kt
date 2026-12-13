@@ -11,6 +11,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -27,6 +28,7 @@ internal class CallVideos(
     private val wanted = mutableMapOf<Any, Pair<CallControlTarget, Set<CallVideo>>>()
     private var interest: Pair<CallControlTarget, Set<CallVideo>>? = null
     private var withdrawal: Job? = null
+    private val attached = mutableSetOf<VideoAttachment>()
 
     /** [owner] shows [videos] of [target]'s call; the SDK receives every picture someone shows. */
     fun want(owner: Any, target: CallControlTarget, videos: Set<CallVideo>) {
@@ -69,35 +71,62 @@ internal class CallVideos(
     }
 
     /**
-     * Draws [video] of [target]'s call on [texture] until [VideoAttachment.detach]. A picture whose
-     * attempt is gone draws nothing.
+     * Draws [video] of [target]'s call on [texture] until [VideoAttachment.detach]. Before the
+     * attempt's handle is there (the SDK may publish the call a moment before it), the picture
+     * waits and binds once [callArrived]; a picture whose attempt is gone draws nothing.
      */
     fun attach(
         target: CallControlTarget,
         video: CallVideo,
         texture: SurfaceTexture,
     ): VideoAttachment {
-        val surface = Surface(texture)
-        val attachment = VideoAttachment(surface, texture)
+        val attachment = VideoAttachment(target, video, Surface(texture), texture)
+        attached += attachment
+        bind(attachment)
+        return attachment
+    }
+
+    /** [target]'s handle came: its interest is pushed and its waiting pictures bound. */
+    fun callArrived(target: CallControlTarget) {
+        push(target)
+        attached.filter { it.target == target && it.waiting }.forEach(::bind)
+    }
+
+    private fun bind(attachment: VideoAttachment) {
+        val call = running(attachment.target)
+        attachment.waiting = call == null
+        if (call == null) return
         attachment.binding = scope.launch {
-            val call = running(target) ?: return@launch
             try {
-                attachment.destination = NativeVideo.bind(call, surface, video.userId, video.kind)
+                attachment.destination =
+                    NativeVideo.bind(
+                        call,
+                        attachment.surface,
+                        attachment.video.userId,
+                        attachment.video.kind,
+                    )
             } catch (cancellation: CancellationException) {
+                // Detached mid-bind: NativeVideo.bind released what it had made.
                 throw cancellation
             } catch (refused: Exception) {
                 // The call ended or the SDK refused: the tile stays dark.
                 Log.w(TAG, "video bind refused: ${refused::class.simpleName}")
             }
         }
-        attachment.release = { destination ->
-            scope.launch {
-                destination?.let { NativeVideo.release(it) }
-                surface.release()
-                texture.release()
-            }
+    }
+
+    /**
+     * Ends [attachment]: a bind still running is cancelled and awaited, then the native window is
+     * given back, and only then the surface and its texture.
+     */
+    fun detach(attachment: VideoAttachment) {
+        if (!attached.remove(attachment)) return
+        scope.launch {
+            attachment.binding?.cancelAndJoin()
+            attachment.destination?.let { NativeVideo.release(it) }
+            attachment.surface.release()
+            attachment.texture.release()
         }
-        return attachment
     }
 
     private companion object {
@@ -108,17 +137,16 @@ internal class CallVideos(
     }
 }
 
-/** One picture drawn on one texture; [detach] gives the native window back, then the texture. */
-internal class VideoAttachment(private val surface: Surface, private val texture: SurfaceTexture) {
+/** One picture of one attempt drawn on one texture, from [CallVideos.attach] to its detach. */
+internal class VideoAttachment(
+    val target: CallControlTarget,
+    val video: CallVideo,
+    val surface: Surface,
+    val texture: SurfaceTexture,
+) {
     internal var binding: Job? = null
     internal var destination: FfiVideoDestination? = null
-    internal var release: (FfiVideoDestination?) -> Unit = {}
-    private var detached = false
 
-    fun detach() {
-        if (detached) return
-        detached = true
-        binding?.cancel()
-        release(destination)
-    }
+    /** Attached before the attempt's handle: bound once it comes. */
+    internal var waiting = false
 }

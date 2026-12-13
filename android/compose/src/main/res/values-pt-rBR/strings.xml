@@ -1149,4 +1149,6 @@
     <string name="call_pin">"Fixar no destaque"</string>
     <string name="call_unpin">"Desafixar"</string>
     <string name="call_flip_camera">"Trocar de câmera"</string>
+    <string name="call_full_screen">"Tela cheia"</string>
+    <string name="call_exit_full_screen">"Sair da tela cheia"</string>
 </resources>

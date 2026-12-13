@@ -5,7 +5,6 @@ import android.content.Intent
 import android.util.Log
 import com.papo.sdk.clientCalls
 import com.papo.sdk.generated.FfiActiveCallData
-import com.papo.sdk.generated.FfiAudioSource
 import com.papo.sdk.generated.FfiCall
 import com.papo.sdk.generated.FfiCallEndReason
 import com.papo.sdk.generated.FfiCallSlots
@@ -72,7 +71,6 @@ internal class AppCalls(private val application: Application, private val sdk: A
     // Each person's kept volume, given to the attempt once when they are first seen in it.
     private val volumes =
         CallVolumes(application.getSharedPreferences(VOLUMES, android.content.Context.MODE_PRIVATE))
-    private val volumesGiven = mutableSetOf<String>()
 
     private val mutableLease = MutableStateFlow<CallLease?>(null)
     private val mutablePlace = MutableStateFlow(CallPlace())
@@ -159,7 +157,7 @@ internal class AppCalls(private val application: Application, private val sdk: A
      */
     fun setVolume(target: CallControlTarget, userId: String, volume: Volume): Boolean {
         volumes.set(userId, volume)
-        return withCall(target, "volume") { it.play(userId, volume) }
+        return withCall(target, "volume") { volumes.play(it, userId, volume) }
     }
 
     /**
@@ -231,20 +229,28 @@ internal class AppCalls(private val application: Application, private val sdk: A
 
     private fun apply(client: FfiClient, view: FfiClientCallView) {
         when (view) {
-            is FfiClientCallView.Active ->
-                view.call.use { active ->
+            is FfiClientCallView.Active -> {
+                val active = view.call
+                // The spotlight keeps the latest view, to look again when its hold ends; it closes
+                // the one before. So the view is handed over, not closed here.
+                try {
                     val data = active.data()
                     val target = CallControlTarget(data.account, data.attempt)
                     val replaced = mutableLease.value?.target != target
                     if (replaced) bind(client, target, data)
                     else if (call == null) attach(client, target)
                     mutableLease.value = callLease(target, data)
-                    giveVolumes(target, data)
+                    runningFor(target)?.let { running ->
+                        attempt("volumes") { volumes.give(running, data.participants) }
+                    }
                     val history = heard ?: FfiTalkers().also { heard = it }
                     show(target, data, history.observeActive(active))
                     spotlight.observe(active, history)
                     if (replaced || !VoiceCallService.running) startService()
+                } finally {
+                    spotlight.keep(active)
                 }
+            }
             is FfiClientCallView.Ended -> {
                 // The name goes with the attempt: keep it for "You left {channel}".
                 val target = CallControlTarget(view.account, view.attempt)
@@ -294,6 +300,8 @@ internal class AppCalls(private val application: Application, private val sdk: A
                 }
             } ?: return
         call = running
+        // Pictures shown before the handle came are asked for and bound now.
+        videos.callArrived(target)
         if (!audio.acquire(listenerFor(target))) {
             // A phone call holds focus: the SDK mutes as it does for any focus loss.
             attempt("focus refused") { running.audioFocusLost() }
@@ -321,20 +329,10 @@ internal class AppCalls(private val application: Application, private val sdk: A
         }
     }
 
-    /** Gives the attempt the kept volume of each person it shows for the first time. */
-    private fun giveVolumes(target: CallControlTarget, data: FfiActiveCallData) {
-        val running = runningFor(target) ?: return
-        for (person in data.participants) {
-            if (!volumesGiven.add(person.userId)) continue
-            val kept = volumes.of(person.userId)
-            if (!kept.plain) attempt("volume") { running.play(person.userId, kept) }
-        }
-    }
-
     private fun releaseAttempt() {
         videos.reset()
         spotlight.reset()
-        volumesGiven.clear()
+        volumes.forgetGiven()
         redraw?.cancel()
         redraw = null
         shown = null
@@ -397,13 +395,5 @@ internal class AppCalls(private val application: Application, private val sdk: A
     private companion object {
         const val TAG = "PapoCall"
         const val VOLUMES = "call-volumes"
-
-        fun FfiCall.play(userId: String, volume: Volume) =
-            setPlayback(
-                userId,
-                FfiAudioSource.MICROPHONE,
-                volume.percent.toUShort(),
-                volume.muted,
-            )
     }
 }

@@ -182,3 +182,22 @@ internal fun MicOffBadge(modifier: Modifier = Modifier) {
         Icon(Icons.Outlined.MicOff, null, Modifier.size(14.dp), tint = PapoTheme.colors.danger)
     }
 }
+
+/** The camera badge on an avatar whose camera waits for a tile (docs/design.md §17.12). */
+@Composable
+internal fun CameraBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(24.dp)
+            .clip(PapoTheme.look.pillShape)
+            .background(PapoTheme.colors.surfacePill),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Outlined.Videocam,
+            null,
+            Modifier.size(12.dp),
+            tint = PapoTheme.colors.textSecondary,
+        )
+    }
+}

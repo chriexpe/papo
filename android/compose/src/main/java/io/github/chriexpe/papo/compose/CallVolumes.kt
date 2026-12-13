@@ -2,6 +2,9 @@ package io.github.chriexpe.papo.compose
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.papo.sdk.generated.FfiAudioSource
+import com.papo.sdk.generated.FfiCall
+import com.papo.sdk.generated.FfiCallParticipantItem
 
 /** A voice's volume as you hear it: 0 to 200 %, and whether you muted it for yourself. */
 internal data class Volume(val percent: Int = FULL, val muted: Boolean = false) {
@@ -18,7 +21,7 @@ internal data class Volume(val percent: Int = FULL, val muted: Boolean = false) 
 /**
  * Each person's voice volume for you in calls, on this phone (papo-compose-design §7.6, after
  * docs/design.md §17.6: per person, remembered by their ID across calls). Only volumes set apart
- * from full and unmuted are kept. The call owner applies them to every call the person is in.
+ * from full and unmuted are kept, and given to every call the person is in. Main thread.
  */
 internal class CallVolumes(private val storage: SharedPreferences) {
     /** [userId]'s volume; full and unmuted when none was set. */
@@ -38,6 +41,27 @@ internal class CallVolumes(private val storage: SharedPreferences) {
             }
         }
     }
+
+    // Who has had their kept volume given in the running attempt.
+    private val given = mutableSetOf<String>()
+
+    /** Gives [call] the kept volume of each of [people] it has not had yet. */
+    fun give(call: FfiCall, people: List<FfiCallParticipantItem>) {
+        for (person in people) {
+            if (!given.add(person.userId)) continue
+            val kept = of(person.userId)
+            if (!kept.plain) play(call, person.userId, kept)
+        }
+    }
+
+    /** The attempt ended: the next one is given every kept volume again. */
+    fun forgetGiven() {
+        given.clear()
+    }
+
+    /** Plays [userId]'s voice at [volume] in [call]. */
+    fun play(call: FfiCall, userId: String, volume: Volume) =
+        call.setPlayback(userId, FfiAudioSource.MICROPHONE, volume.percent.toUShort(), volume.muted)
 
     private fun percentKey(userId: String) = "$userId/percent"
 

@@ -262,6 +262,8 @@ pub(crate) fn view(shown: &Shown<'_>, look: &Look) -> El {
         .w_full()
         .h(height)
         .radius(look.radius(RADIUS_PILL))
+        // No opacity entrance: it lands whole with its conversation, as the header's pills do.
+        .transition(rune::Transition::identity())
         .pill_surface(look)
         .role("region")
         .label(strings::call_stage_label(shown.channel, people.len()))

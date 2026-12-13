@@ -7,7 +7,7 @@
 //!
 //! Owns these; the stage's look is `call_stage`'s.
 
-use rune::{El, el};
+use rune::{El, Transition, el};
 
 use super::Shell;
 use crate::call::shown::Person;
@@ -163,6 +163,9 @@ impl Shell {
             el().w_full()
                 .px(STAGE_INSET_PT)
                 .pt(look.space(SPACE_MD))
+                // No opacity entrance: fading this holder would put the stage's glass in a layer,
+                // where it draws solid.
+                .transition(Transition::identity())
                 // The rows the conversation scrolls under the stage don't light through it: a
                 // hover group occludes only while it takes the pointer itself.
                 .on_hover_change_any(|_, _| {})

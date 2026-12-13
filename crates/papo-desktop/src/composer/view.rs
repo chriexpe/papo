@@ -129,6 +129,9 @@ pub(crate) fn pill(composer: &Composer, context: &PillContext<'_>, look: &Look) 
     };
     let attach = squircles(draft.mode.editing().is_some(), recorder, look);
     let stack = col()
+        // Keyed: the squircles beside it come and go (an edit hides them), and an unkeyed
+        // column moved among its siblings would arrive again, fading its glass pill in a layer.
+        .key("composer-stack")
         .grow(1.0)
         .min_w(0.0)
         .gap(look.space(SPACE_SM))

@@ -146,7 +146,7 @@ fn editing(rt: &Runtime<Shell>) -> Option<Uuid> {
     rt.state.composer.shown().unwrap().1.mode.editing()
 }
 
-fn focus_composer(rt: &mut Runtime<Shell>) {
+pub(super) fn focus_composer(rt: &mut Runtime<Shell>) {
     rt.update(|_shell, tx| tx.focus(COMPOSER_KEY, false));
     rt.frame(FRAME_S);
 }

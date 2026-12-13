@@ -972,4 +972,18 @@
     <string name="crop_wider">"Wider"</string>
     <string name="crop_shorter">"Shorter"</string>
     <string name="crop_taller">"Taller"</string>
+    <string name="trim_audio">"Trim audio"</string>
+    <string name="trim_start">"Start"</string>
+    <string name="trim_end">"End"</string>
+    <string name="trim_play">"Play the kept part"</string>
+    <string name="trim_pause">"Pause"</string>
+    <string name="trim_area">"Trim. Drag a handle to cut, or elsewhere to move the playhead."</string>
+    <string name="trim_note">"%1$s · %2$s → %3$s · about %4$s"</string>
+    <string name="trim_move_start_later">"Start later"</string>
+    <string name="trim_move_start_earlier">"Start earlier"</string>
+    <string name="trim_move_end_later">"End later"</string>
+    <string name="trim_move_end_earlier">"End earlier"</string>
+    <string name="couldn_t_prepare">"Couldn’t prepare"</string>
+    <string name="attachment_trimmed_named">"Trimmed, %1$s"</string>
+    <string name="trim_note_unsized">"%1$s · %2$s → %3$s"</string>
 </resources>

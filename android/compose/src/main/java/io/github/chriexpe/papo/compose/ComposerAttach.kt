@@ -60,7 +60,11 @@ internal fun ConversationComposer.attach(
                     }
                         .getOrDefault(TileReading(TileInspection.Unknown))
                     change(key) {
-                        it.copy(inspection = reading.inspection, picture = reading.picture)
+                        it.copy(
+                            inspection = reading.inspection,
+                            picture = reading.picture,
+                            trimming = reading.trimming,
+                        )
                     }
                 } catch (cancellation: CancellationException) {
                     input.cancel()

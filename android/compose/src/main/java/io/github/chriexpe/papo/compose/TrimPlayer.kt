@@ -1,0 +1,114 @@
+package io.github.chriexpe.papo.compose
+
+import androidx.annotation.OptIn
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.papo.sdk.generated.FfiStagedAttachment
+import com.papo.sdk.generated.FfiTrimSelection
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+
+/**
+ * Plays a trim's kept part (`docs` §14.10): from the playhead inside it, or from its start, to its
+ * end handle, where it stops. Reads the staged bytes Send takes; gives way to a call as every
+ * player does (`CallPlaybackYield`). Owned by the editor: released when it leaves.
+ */
+@Stable
+internal class TrimPlayer(private val player: ExoPlayer, private val selection: FfiTrimSelection) {
+    var playing by mutableStateOf(false)
+        private set
+
+    fun play() {
+        val from = selection.playFromUs()
+        player.seekTo((from / 1000uL).toLong())
+        player.play()
+        playing = true
+    }
+
+    fun stop() {
+        player.pause()
+        playing = false
+    }
+
+    /** Follows the player's position into the playhead; stops at the end handle. */
+    fun tick(): Boolean {
+        if (!playing) return false
+        // Paused by something else (a call, lost focus, an unreadable file): the button follows.
+        val idle = player.playbackState == ExoPlayer.STATE_IDLE
+        if (!player.playWhenReady || idle) {
+            stop()
+            return true
+        }
+        val at = player.currentPosition.coerceAtLeast(0).toULong() * 1000uL
+        val end = selection.kept().endUs
+        if (at >= end || !player.isPlaying && player.playbackState == ExoPlayer.STATE_ENDED) {
+            selection.seek(end)
+            stop()
+        } else selection.seek(at)
+        return true
+    }
+}
+
+/** A [TrimPlayer] for [tile]'s staged sound; [onTick] runs as its playhead moves. */
+@OptIn(UnstableApi::class)
+@Composable
+internal fun rememberTrimPlayer(
+    tile: ComposerTile,
+    selection: FfiTrimSelection,
+    onTick: () -> Unit,
+): TrimPlayer {
+    val context = LocalContext.current
+    val scope = LocalAccountScope.current
+    val calls = (context.applicationContext as PapoApplication).calls.playback
+    // The handle made for the player, when the tile's own isn't staged yet, goes with it.
+    var original by remember(tile.key) { mutableStateOf<Pair<FfiStagedAttachment, Boolean>?>(null) }
+    LaunchedEffect(tile.key) { original = tile.stagedOriginal() }
+    DisposableEffect(original) {
+        onDispose { original?.let { (file, made) -> if (made) file.close() } }
+    }
+    val staged = original?.first
+    val session = scope?.session
+    val exo =
+        remember(staged, session) {
+            val file = staged
+            ExoPlayer.Builder(context)
+                .apply {
+                    if (file != null && session != null)
+                        setMediaSourceFactory(
+                            DefaultMediaSourceFactory(StagedMediaDataSource.Factory(session, file))
+                        )
+                }
+                .build()
+                .apply {
+                    if (file != null && session != null) {
+                        // The address only names the item; every read goes through the SDK.
+                        setMediaItem(MediaItem.fromUri("papo-staged://${file.digestHex()}"))
+                        prepare()
+                    }
+                    playWhenReady = false
+                }
+        }
+    DisposableEffect(exo) {
+        calls.follow(exo)
+        onDispose {
+            calls.forget(exo)
+            exo.release()
+        }
+    }
+    val player = remember(exo, selection) { TrimPlayer(exo, selection) }
+    val tick by rememberUpdatedState(onTick)
+    LaunchedEffect(player) {
+        while (isActive) {
+            if (player.tick()) tick()
+            delay(TICK_MS)
+        }
+    }
+    return player
+}
+
+/** How often the playhead follows playing, in milliseconds. */
+private const val TICK_MS = 50L

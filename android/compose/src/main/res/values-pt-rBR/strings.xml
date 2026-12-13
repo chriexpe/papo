@@ -972,4 +972,18 @@
     <string name="crop_wider">"Mais largo"</string>
     <string name="crop_shorter">"Mais baixo"</string>
     <string name="crop_taller">"Mais alto"</string>
+    <string name="trim_audio">"Cortar áudio"</string>
+    <string name="trim_start">"Início"</string>
+    <string name="trim_end">"Fim"</string>
+    <string name="trim_play">"Ouvir a parte mantida"</string>
+    <string name="trim_pause">"Pausar"</string>
+    <string name="trim_area">"Corte. Arraste uma alça para cortar, ou outro ponto para mover o cursor."</string>
+    <string name="trim_note">"%1$s · %2$s → %3$s · cerca de %4$s"</string>
+    <string name="trim_move_start_later">"Começar depois"</string>
+    <string name="trim_move_start_earlier">"Começar antes"</string>
+    <string name="trim_move_end_later">"Terminar depois"</string>
+    <string name="trim_move_end_earlier">"Terminar antes"</string>
+    <string name="couldn_t_prepare">"Não foi possível preparar"</string>
+    <string name="attachment_trimmed_named">"Cortado, %1$s"</string>
+    <string name="trim_note_unsized">"%1$s · %2$s → %3$s"</string>
 </resources>

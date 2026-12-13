@@ -167,6 +167,7 @@ internal fun BoxScope.ConversationComposerBar(
                                 enabled = composer.unsettled == 0,
                                 edit = { options = it.key },
                                 remove = { composer.remove(it.key) },
+                                preparation = { composer.preparation(it.key) },
                             )
                             if (composer.embeds.isNotEmpty()) {
                                 val valid =

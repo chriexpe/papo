@@ -273,7 +273,7 @@ impl Shell {
         if edit.playing {
             player.seek(edit.trim.player_ms(edit.trim.play_from_us()));
         } else if open.media.preview.is_some() {
-            player.seek(edit.trim.player_ms(edit.trim.playhead_us));
+            player.seek(edit.trim.player_ms(edit.trim.playhead_us()));
         }
     }
 

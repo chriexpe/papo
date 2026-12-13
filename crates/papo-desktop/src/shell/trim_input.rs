@@ -84,7 +84,7 @@ impl Shell {
         } else {
             STAGE_STEP_US
         };
-        let playhead = edit.trim.playhead_us;
+        let playhead = edit.trim.playhead_us();
         match &key.key {
             Key::Left => edit.trim.seek(playhead.saturating_sub(step)),
             Key::Right => edit.trim.seek(playhead.saturating_add(step)),

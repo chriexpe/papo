@@ -191,6 +191,7 @@ pub mod timeline_config;
 pub mod timeline_proof;
 pub mod timeline_reading;
 pub mod timeline_records;
+pub mod trim_selection;
 pub mod unresolved_reactions;
 pub mod waveform;
 

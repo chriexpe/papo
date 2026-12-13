@@ -86,7 +86,7 @@ impl From<sdk::ImageInfo> for FfiImageInfo {
 /// An exact rational codec-frame grid. Foreign code never approximates its snap arithmetic.
 #[derive(uniffi::Object)]
 pub struct FfiTrimGrid {
-    inner: sdk::TrimGrid,
+    pub(crate) inner: sdk::TrimGrid,
 }
 #[uniffi::export]
 impl FfiTrimGrid {

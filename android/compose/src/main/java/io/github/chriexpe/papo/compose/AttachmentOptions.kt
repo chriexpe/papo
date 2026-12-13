@@ -50,6 +50,9 @@ internal fun AttachmentOptions(
     // Framing is a choice like the others: it reaches the tile only with Apply.
     var framing by remember(tile.key) { mutableStateOf(PictureEdit(tile.turns, tile.edit.crop)) }
     var editing by remember { mutableStateOf<EditorPicture?>(null) }
+    // The kept part of a sound, also reaching the tile only with Apply.
+    var trim by remember(tile.key) { mutableStateOf(tile.edit.trim) }
+    var trimming by remember { mutableStateOf(false) }
     val coroutines = rememberCoroutineScope()
     val filename = stem + if (extension.isEmpty()) "" else ".$extension"
     val valid = validAttachmentName(stem) && validAttachmentName(filename)
@@ -57,8 +60,18 @@ internal fun AttachmentOptions(
     val canStrip = tile.inspection == TileInspection.Cleanable
     val framed =
         tile.copy(
-            edit = tile.edit.copy(crop = framing.crop, quarterTurns = framing.turns.toUByte())
+            edit =
+                tile.edit.copy(
+                    crop = framing.crop,
+                    quarterTurns = framing.turns.toUByte(),
+                    trim = trim,
+                )
         )
+    val grid = tile.trimming
+    if (trimming && grid != null) {
+        AudioTrimEditor(framed, grid, onDismiss = { trimming = false }) { trim = it }
+        return
+    }
     editing?.let { picture ->
         ImageEditor(picture, ImageUse.Attachment, framing, onDismiss = { editing = null }) {
             framing = it
@@ -154,6 +167,15 @@ internal fun AttachmentOptions(
                 )
             val facts = tile.picture
             val preview = tile.preview
+            if (grid != null && tile.mime.startsWith("audio/"))
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth().testTag("attachment-trim-audio"),
+                    onClick = { trimming = true },
+                ) {
+                    Icon(Icons.Outlined.ContentCut, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(ui(R.string.trim_audio))
+                }
             if (tile.editable && facts != null && preview != null) {
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth().testTag("attachment-edit-image"),
@@ -214,6 +236,7 @@ internal fun AttachmentOptions(
                                         randomNameChosen = drawn,
                                         quarterTurns = framing.turns.toUByte(),
                                         crop = framing.crop,
+                                        trim = trim,
                                     ),
                             )
                         )
@@ -299,10 +322,14 @@ internal fun AttachmentThumbnail(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
+        else if (mime.startsWith("audio/"))
+            AttachmentWaveform(
+                tile,
+                Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp),
+            )
         else
             Icon(
-                if (mime.startsWith("audio/")) Icons.Outlined.Mic
-                else if (mime.startsWith("video/")) Icons.Outlined.Videocam
+                if (mime.startsWith("video/")) Icons.Outlined.Videocam
                 else Icons.Outlined.InsertDriveFile,
                 null,
             )

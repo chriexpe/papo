@@ -230,7 +230,7 @@ fn bars(waveform: Option<&Waveform>) -> Vec<El> {
 /// The playhead and its time above it.
 fn playhead(edit: &TrimEdit, look: &Look) -> El {
     let (width, reach) = TIMELINE_PLAYHEAD_PT;
-    let x = x_of(edit, edit.trim.playhead_us);
+    let x = x_of(edit, edit.trim.playhead_us());
     el().pin(Some(x - width / 2.0), Some(-reach), None, None)
         .size(width, TIMELINE_HEIGHT_PT + 2.0 * reach)
         .fill(look.palette.accent)
@@ -239,7 +239,7 @@ fn playhead(edit: &TrimEdit, look: &Look) -> El {
             el().pin(None, Some(-reach - look.space(SPACE_LG)), None, None)
                 .center()
                 .child(
-                    text(format_time(edit.trim.playhead_us))
+                    text(format_time(edit.trim.playhead_us()))
                         .font(look.font(TYPE_CAPTION).mono())
                         .color(Color::WHITE)
                         .px(look.space(SPACE_XS))
@@ -322,7 +322,7 @@ fn controls(edit: &TrimEdit, look: &Look) -> El {
         .on_press(Shell::editor_trim_toggle_play)
         .child(icon(shape, 16.0).color(look.palette.surface_content));
     let kept = edit.trim.kept();
-    let played = edit.trim.playhead_us.clamp(kept.start_us, kept.end_us) - kept.start_us;
+    let played = edit.trim.playhead_us().clamp(kept.start_us, kept.end_us) - kept.start_us;
     let clock = text(format!(
         "{} / {}",
         format_time(played),

@@ -292,3 +292,18 @@ pub fn default_attachment_edit() -> FfiAttachmentEdit {
 pub fn random_attachment_name(name: &str) -> Result<String, crate::image_error::FfiImageError> {
     sdk::random_attachment_name(name).map_err(Into::into)
 }
+
+/// Whether edits `a` and `b` write the same bytes (they may differ only in the name): a
+/// preparation of one serves the other.
+///
+/// # Errors
+/// A value from a newer SDK this binding can't read.
+#[uniffi::export]
+pub fn attachment_edits_write_same_bytes(
+    a: FfiAttachmentEdit,
+    b: FfiAttachmentEdit,
+) -> Result<bool, FfiError> {
+    let a: sdk::AttachmentEdit = a.try_into()?;
+    let b: sdk::AttachmentEdit = b.try_into()?;
+    Ok(a.writes_same_bytes(&b))
+}

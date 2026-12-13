@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -121,6 +122,9 @@ internal sealed interface RowEnd {
         val enabled: Boolean = true,
         val onChange: (Boolean) -> Unit,
     ) : RowEnd
+
+    /** A text setting: ✎, and the row opens its sheet (§8.1). */
+    data object Edit : RowEnd
 
     /** Runs at once, or the row's own content. */
     data object Nothing : RowEnd
@@ -245,6 +249,8 @@ internal fun SettingRow(
                 Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = colors.textMuted)
             }
             is RowEnd.Switch -> PapoSwitch(end.on)
+            RowEnd.Edit ->
+                Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp), tint = colors.textMuted)
             RowEnd.Nothing -> {}
         }
     }

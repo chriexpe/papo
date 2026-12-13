@@ -176,7 +176,6 @@
     <string name="disabled">"Desativado"</string>
     <string name="discard">"Descartar"</string>
     <string name="discard_changes">"Descartar alterações?"</string>
-    <string name="discard_profile_changes">"Descartar alterações do perfil?"</string>
     <string name="could_not_restore_message">"Não foi possível restaurar a mensagem junto com o que você digitou"</string>
     <string name="restore_unsent_message">"Restaurar mensagem"</string>
     <string name="discard_unsent_message">"Descartar mensagem não enviada"</string>
@@ -184,7 +183,6 @@
     <string name="dismiss_notification">"Dispensar aviso"</string>
     <string name="display_name">"Apelido"</string>
     <string name="display_the_time_beside_each_author">"Exibir o horário ao lado de cada autor"</string>
-    <string name="do_not_disturb">"Não perturbe"</string>
     <string name="domain">"Domínio"</string>
     <string name="done">"Concluir"</string>
     <string name="download_downloads_folder_files_storage_location">"download downloads pasta arquivos armazenamento local"</string>
@@ -259,7 +257,6 @@
     <string name="load_more_people">"Carregar mais pessoas"</string>
     <string name="load_older_activity">"Carregar atividade anterior"</string>
     <string name="loading">"Carregando…"</string>
-    <string name="loading_account">"Carregando conta"</string>
     <string name="loading_earlier_unread_messages">"Carregando mensagens não lidas anteriores…"</string>
     <string name="loading_waveform">"Carregando forma de onda"</string>
     <string name="make_it_yours">"Deixe com a sua cara."</string>
@@ -340,7 +337,6 @@
     <string name="ok">"OK"</string>
     <string name="on">"Ligado"</string>
     <string name="online">"Online"</string>
-    <string name="online_away_or_do_not_disturb">"Online, ausente ou não perturbe"</string>
     <string name="open_1_s_profile">"Abrir controles da chamada de %1$s"</string>
     <string name="open_at_newest_message">"Abrir na mensagem mais nova"</string>
     <string name="open_external_link">"Abrir link externo?"</string>
@@ -381,12 +377,8 @@
     <string name="sticker_upload_description">"PNG, JPEG, WebP ou GIF. Recorte e confira antes de enviar. Figurinhas animadas mantêm a animação."</string>
     <string name="portugu_s_brasil_and_english">"Português (Brasil) e inglês"</string>
     <string name="powered_by_giphy">"Oferecido por GIPHY"</string>
-    <string name="presence">"Presença"</string>
-    <string name="presence_description">"A presença é compartilhada com este servidor. Ela não altera os ajustes de notificações do Android."</string>
-    <string name="presence_updated">"Presença atualizada"</string>
     <string name="private_servers_require_a_server_password">"Servidores privados exigem uma senha de servidor"</string>
     <string name="profile_banner_updated">"Banner do perfil atualizado"</string>
-    <string name="profile_on_1_s">"Perfil em %1$s"</string>
     <string name="profile_photo_updated">"Foto de perfil atualizada"</string>
     <string name="profile_saved">"Perfil salvo"</string>
     <string name="public_or_password_protected">"Público ou protegido por senha"</string>
@@ -1121,4 +1113,5 @@
     <string name="preset_forest">"Floresta"</string>
     <string name="preset_mono_blue">"Azul puro"</string>
     <string name="preset_mono_green">"Verde puro"</string>
+    <string name="not_set">"Não definido"</string>
 </resources>

@@ -55,6 +55,14 @@ import com.papo.sdk.generated.displayName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+/** The status the backend takes for a presence: none for available (its default). */
+internal fun FfiPresenceMark.wire(): String? =
+    when (this) {
+        FfiPresenceMark.AWAY -> "away"
+        FfiPresenceMark.BUSY -> "busy"
+        else -> null
+    }
+
 /** The presences offered, in §2.5's order. */
 private val PRESENCES =
     listOf(FfiPresenceMark.AVAILABLE, FfiPresenceMark.AWAY, FfiPresenceMark.BUSY)

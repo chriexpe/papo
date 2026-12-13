@@ -176,7 +176,6 @@
     <string name="disabled">"Disabled"</string>
     <string name="discard">"Discard"</string>
     <string name="discard_changes">"Discard changes?"</string>
-    <string name="discard_profile_changes">"Discard profile changes?"</string>
     <string name="could_not_restore_message">"Couldn’t restore the message together with what you’ve typed"</string>
     <string name="restore_unsent_message">"Restore message"</string>
     <string name="discard_unsent_message">"Discard unsent message"</string>
@@ -184,7 +183,6 @@
     <string name="dismiss_notification">"Dismiss notification"</string>
     <string name="display_name">"Display name"</string>
     <string name="display_the_time_beside_each_author">"Display the time beside each author"</string>
-    <string name="do_not_disturb">"Do not disturb"</string>
     <string name="domain">"Domain"</string>
     <string name="done">"Done"</string>
     <string name="download_downloads_folder_files_storage_location">"download downloads folder files storage location"</string>
@@ -259,7 +257,6 @@
     <string name="load_more_people">"Load more people"</string>
     <string name="load_older_activity">"Load older activity"</string>
     <string name="loading">"Loading…"</string>
-    <string name="loading_account">"Loading account"</string>
     <string name="loading_earlier_unread_messages">"Loading earlier unread messages…"</string>
     <string name="loading_waveform">"Loading waveform"</string>
     <string name="make_it_yours">"Make it yours."</string>
@@ -340,7 +337,6 @@
     <string name="ok">"OK"</string>
     <string name="on">"On"</string>
     <string name="online">"Online"</string>
-    <string name="online_away_or_do_not_disturb">"Online, away or do not disturb"</string>
     <string name="open_1_s_profile">"Open %1$s profile"</string>
     <string name="open_at_newest_message">"Open at newest message"</string>
     <string name="open_external_link">"Open external link?"</string>
@@ -381,12 +377,8 @@
     <string name="sticker_upload_description">"PNG, JPEG, WebP or GIF. Crop and preview before uploading. Animated stickers keep their animation."</string>
     <string name="portugu_s_brasil_and_english">"Português (Brasil) and English"</string>
     <string name="powered_by_giphy">"Powered by GIPHY"</string>
-    <string name="presence">"Presence"</string>
-    <string name="presence_description">"Presence is shared with this server. It doesn’t change Android’s notification settings."</string>
-    <string name="presence_updated">"Presence updated"</string>
     <string name="private_servers_require_a_server_password">"Private servers require a server password"</string>
     <string name="profile_banner_updated">"Profile banner updated"</string>
-    <string name="profile_on_1_s">"Profile on %1$s"</string>
     <string name="profile_photo_updated">"Profile photo updated"</string>
     <string name="profile_saved">"Profile saved"</string>
     <string name="public_or_password_protected">"Public or password protected"</string>
@@ -1121,4 +1113,5 @@
     <string name="preset_forest">"Forest"</string>
     <string name="preset_mono_blue">"Mono blue"</string>
     <string name="preset_mono_green">"Mono green"</string>
+    <string name="not_set">"Not set"</string>
 </resources>

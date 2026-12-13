@@ -88,7 +88,8 @@ internal fun SettingsPage(
                     .navigationBarsPadding()
                     .padding(horizontal = look.spaceLg)
                     .padding(bottom = look.spaceXl),
-                verticalArrangement = Arrangement.spacedBy(look.spaceSm),
+                // Groups apart enough that two without a label still read as two blocks.
+                verticalArrangement = Arrangement.spacedBy(look.spaceMd),
             ) {
                 content(if (preview != null) previewBottom else null)
             }

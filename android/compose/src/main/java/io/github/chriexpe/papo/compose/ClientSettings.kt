@@ -149,15 +149,6 @@ internal fun settingsEntries(
         )
     add(
         SettingEntry(
-            "presence",
-            SettingsPages.PROFILE,
-            ui(R.string.presence),
-            ui(R.string.online_away_or_do_not_disturb),
-            "busy status",
-        )
-    )
-    add(
-        SettingEntry(
             "typing",
             SettingsPages.PROFILE,
             ui(R.string.typing_phrase),
@@ -435,14 +426,13 @@ internal fun ClientSettings(
         saved = "$saved/$it"
     }
     val accountScope = ui(R.string.you_account_on, serverName)
-    // The Profile page guards its own unsaved edits before leaving.
-    BackHandler(current != SettingsPages.PROFILE) { back() }
+    BackHandler { back() }
     CompositionLocalProvider(
         LocalSettingTarget provides if (current == page && !targetShown) target else ""
     ) {
         Box(Modifier.fillMaxSize().testTag("client-settings")) {
             when (current) {
-                SettingsPages.PROFILE -> AccountSettings(scope, serverName, back, feedback)
+                SettingsPages.PROFILE -> ProfileSettings(scope, accountScope, back, feedback)
                 SettingsPages.PRIVACY ->
                     PrivacySettings(scope, serverName, accountScope, back, open, onLogout, feedback)
                 SettingsPages.BLOCKED -> BlockedPeopleSettings(scope, accountScope, back)

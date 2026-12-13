@@ -103,6 +103,7 @@ pub use media_export::{
     MAX_EXPORT_WORK_BYTES, MAX_KEYFRAMES, MediaExporter, MediaFacts, ProbedContainer, VideoCoding,
     VideoFacts, VideoRate,
 };
+pub mod call_layout;
 pub mod trim_selection;
 pub mod video_choices;
 pub mod video_plan;

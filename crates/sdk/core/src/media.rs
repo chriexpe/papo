@@ -155,6 +155,20 @@ impl From<ClientError> for MediaError {
 }
 
 impl MediaSource {
+    /// Whether [`MediaService::stream`] reads this source by byte ranges: an original attachment,
+    /// a relayed embed video, a blob or a retained GIF. The others (pictures, thumbnails, avatars,
+    /// the server icon, a range) are read whole through [`MediaService::fetch`].
+    #[must_use]
+    pub fn streams_by_range(&self) -> bool {
+        matches!(
+            self,
+            MediaSource::Attachment(_)
+                | MediaSource::EmbedVideo(_)
+                | MediaSource::Blob(_)
+                | MediaSource::OwnedGif(_)
+        )
+    }
+
     /// Whether this picture can read differently under the same key: the server icon and
     /// avatars. [`MediaService::changes`] announces their changes.
     pub(crate) fn changes_in_place(&self) -> bool {

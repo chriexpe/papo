@@ -100,12 +100,12 @@ internal fun serverSettingHits(
                 "private security",
             )
         add(
-            ServerPage.Stickers,
+            ServerPage.Emoji,
             "",
-            "stickers",
-            ui(R.string.server_stickers),
-            ui(R.string.add_animated_or_static_stickers),
-            "emoji GIF images delete",
+            "emoji",
+            ui(R.string.custom_emoji),
+            ui(R.string.add_animated_or_static_emoji),
+            "sticker figurinha GIF images delete",
         )
         add(
             ServerPage.Audit,

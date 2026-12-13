@@ -83,7 +83,7 @@ internal val conversationSwitches: List<ConversationSwitch>
             ),
             ConversationSwitch(
                 "animations",
-                ui(R.string.animate_gifs_and_stickers),
+                ui(R.string.animate_gifs_and_emoji),
                 ui(R.string.turn_off_motion_while_keeping_images_visible),
                 default = true,
                 ConversationGroup.Media,

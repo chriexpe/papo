@@ -96,7 +96,7 @@ internal fun DiagnosticSettings(
                 SettingRow(
                     ui(R.string.clear_media_cache),
                     summary =
-                        ui(R.string.images_avatars_stickers_audio_and_video_can_be_fetched_again),
+                        ui(R.string.images_avatars_emoji_audio_and_video_can_be_fetched_again),
                     icon = Icons.Outlined.DeleteOutline,
                     target = "cache",
                     onClick = { if (!clearing) confirm = true },

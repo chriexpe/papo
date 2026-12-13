@@ -240,5 +240,5 @@ internal fun ReactionEmojiSheet(
             modifier = Modifier.fillMaxWidth().height(window * 0.7f),
         )
     }
-    detail?.let { id -> StickerDetails(scope, id, onDismiss = { detail = null }) }
+    detail?.let { id -> EmojiDetails(scope, id, onDismiss = { detail = null }) }
 }

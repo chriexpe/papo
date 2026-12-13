@@ -352,7 +352,7 @@ private fun MessageReactions(
         reactions.forEach { reaction ->
             val custom = reaction.emojiId
             val name =
-                if (custom != null) scope?.customEmoji(custom)?.name ?: ui(R.string.server_sticker)
+                if (custom != null) scope?.customEmoji(custom)?.name ?: ui(R.string.server_emoji)
                 else reaction.unicode.orEmpty()
             Surface(
                 shape = RoundedCornerShape(16.dp),

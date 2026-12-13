@@ -381,7 +381,7 @@ internal fun ComposerInput(
                         if (projection.positions.isNotEmpty())
                             stateDescription =
                                 ui(
-                                    R.string.contains_stickers_1_s,
+                                    R.string.contains_custom_emoji_1_s,
                                     projection.positions.map { it.name }.distinct().joinToString(),
                                 )
                     }

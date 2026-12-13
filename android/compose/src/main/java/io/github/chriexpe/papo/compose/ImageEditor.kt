@@ -31,7 +31,7 @@ internal enum class ImageUse(val aspect: Float?) {
     Banner(3f),
     /** The server's picture: the rail tile's rounded square, 1 : 1. */
     ServerImage(1f),
-    /** A server sticker (custom emoji): square or the picture's own shape. */
+    /** A server emoji: square or the picture's own shape. */
     Emoji(null),
     /** A webhook's picture: a circle, 1 : 1, as a profile photo. */
     WebhookImage(1f),
@@ -97,7 +97,7 @@ internal fun ImageEditor(
     initial: PictureEdit = PictureEdit.Unedited,
     onDismiss: () -> Unit,
     /**
-     * More of what is being made, under the framing (a sticker's name and how it will look), given
+     * More of what is being made, under the framing (an emoji's name and how it will look), given
      * the part kept, the frame's proportions and the turns; [canSave] holds Save while it isn't
      * complete.
      */
@@ -121,7 +121,7 @@ internal fun ImageEditor(
     var centerY by rememberSaveable(picture.staged) { mutableFloatStateOf(opened.centerY) }
     var shape by
         rememberSaveable(picture.staged) {
-            // A sticker starts square, as before.
+            // An emoji starts square, as before.
             mutableStateOf(
                 if (use == ImageUse.Emoji && initial.crop == null) FrameShape.Square
                 else opened.shape
@@ -140,7 +140,7 @@ internal fun ImageEditor(
             ImageUse.WebhookImage -> ui(R.string.adjust_profile_photo)
             ImageUse.Banner -> ui(R.string.adjust_banner)
             ImageUse.ServerImage -> ui(R.string.adjust_server_picture)
-            ImageUse.Emoji -> ui(R.string.new_sticker)
+            ImageUse.Emoji -> ui(R.string.new_emoji)
             ImageUse.Attachment -> ui(R.string.edit_image)
         }
     fun update(value: Float, x: Float = centerX, y: Float = centerY) {
@@ -245,7 +245,7 @@ internal fun ImageEditor(
                 else ui(R.string.drag_to_reposition_pinch_or_use_the_slider_to_zoom)
             )
             if (use == ImageUse.Emoji)
-                ShapeChoice(STICKER_SHAPES, shape, enabled = !busy) {
+                ShapeChoice(EMOJI_SHAPES, shape, enabled = !busy) {
                     shape = it
                     restart()
                 }

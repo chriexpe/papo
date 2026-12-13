@@ -13,9 +13,9 @@
     <string name="active_sessions">"Active sessions"</string>
     <string name="add_a_role">"Add a role"</string>
     <string name="add_a_server">"Add a server"</string>
-    <string name="add_animated_or_static_stickers">"Add animated or static stickers"</string>
+    <string name="add_animated_or_static_emoji">"Add animated or static emoji"</string>
     <string name="add_my_reaction">"Add my reaction"</string>
-    <string name="add_sticker">"Add sticker"</string>
+    <string name="add_emoji">"Add emoji"</string>
     <string name="adjust_banner">"Adjust banner"</string>
     <string name="adjust_profile_photo">"Adjust profile photo"</string>
     <string name="adjust_server_picture">"Adjust server picture"</string>
@@ -29,7 +29,7 @@
     <string name="android_app_settings">"Android app settings"</string>
     <string name="android_notification_settings">"Android notification settings"</string>
     <string name="android_notifications_allowed">"Android notifications allowed"</string>
-    <string name="animate_gifs_and_stickers">"Animate GIFs and stickers"</string>
+    <string name="animate_gifs_and_emoji">"Animate GIFs and emoji"</string>
     <string name="appearance">"Appearance"</string>
     <string name="download_folder_description">"Applies to the download button in the shared media viewer. Android manages access to the folder you choose."</string>
     <string name="are_typing">"are typing…"</string>
@@ -104,7 +104,7 @@
     <string name="connecting_to_your_server">"Connecting to your server…"</string>
     <string name="connection">"Connection"</string>
     <string name="connection_media_cache_and_app_info">"Connection, media cache and app info"</string>
-    <string name="contains_stickers_1_s">"Contains stickers: %1$s"</string>
+    <string name="contains_custom_emoji_1_s">"Contains emoji: %1$s"</string>
     <string name="continued_message_from_1_s_at_2_s">"Continued message from %1$s at %2$s"</string>
     <string name="conversation_unavailable">"Conversation unavailable"</string>
     <string name="conversations">"Conversations"</string>
@@ -159,7 +159,7 @@
     <string name="delete_message">"Delete message"</string>
     <string name="delete_messages">"Delete messages"</string>
     <string name="delete_role">"Delete role"</string>
-    <string name="delete_sticker_1_s">"Delete sticker %1$s"</string>
+    <string name="delete_emoji_1_s">"Delete emoji %1$s"</string>
     <string name="delete_this_message">"Delete this message?"</string>
     <string name="deleted_messages">"Deleted messages"</string>
     <string name="delivery_unconfirmed_tap_to_retry">"Delivery unconfirmed · tap ⋯ to retry"</string>
@@ -199,7 +199,7 @@
     <string name="expand_it_for_six_seconds_tap_to_keep_it_open">"Expand it for six seconds; tap to keep it open"</string>
     <string name="favorite">"Favorite"</string>
     <string name="favorite_gif">"Favorite GIF"</string>
-    <string name="favorite_stickers_stay_in_your_quick_reactions">"Favorite stickers stay in your quick reactions."</string>
+    <string name="favorite_emoji_stay_in_your_quick_reactions">"Favorite emoji stay in your quick reactions."</string>
     <string name="favorited">"Favorited"</string>
     <string name="favorites">"Favorites"</string>
     <string name="files">"Files"</string>
@@ -289,7 +289,7 @@
     <string name="new_messages">"New messages ↓"</string>
     <string name="new_password">"New password"</string>
     <string name="new_role">"New role"</string>
-    <string name="new_sticker">"New sticker"</string>
+    <string name="new_emoji">"New emoji"</string>
     <string name="next">"Next"</string>
     <string name="no_app_is_available_to_open_this_link">"No app is available to open this link."</string>
     <string name="no_audio_track">"No audio track"</string>
@@ -308,7 +308,7 @@
     <string name="no_roles_yet_roles_control_permissions_and_nickname_colors">"No roles yet. Roles control permissions and nickname colors."</string>
     <string name="no_saved_messages_yet">"No saved messages yet."</string>
     <string name="no_server_activity_yet">"No server activity yet."</string>
-    <string name="no_server_stickers_yet">"No server stickers yet."</string>
+    <string name="no_server_emoji_yet">"No server emoji yet."</string>
     <string name="no_trusted_domains_yet">"No trusted domains yet."</string>
     <string name="not_sent_tap_to_retry">"Not sent · tap ⋯ to retry"</string>
     <string name="notifications">"Notifications"</string>
@@ -356,7 +356,7 @@
     <string name="pinned_message">"Pinned message"</string>
     <string name="pinned_messages">"Pinned messages"</string>
     <string name="playback_failed_tap_to_retry">"Playback failed. Tap to retry."</string>
-    <string name="sticker_upload_description">"PNG, JPEG, WebP or GIF. Crop and preview before uploading. Animated stickers keep their animation."</string>
+    <string name="emoji_upload_description">"PNG, JPEG, WebP or GIF. Crop and preview before uploading. Animated emoji keep their animation."</string>
     <string name="portugu_s_brasil_and_english">"Português (Brasil) and English"</string>
     <string name="powered_by_giphy">"Powered by GIPHY"</string>
     <string name="private_servers_require_a_server_password">"Private servers require a server password"</string>
@@ -418,7 +418,7 @@
     <string name="roles_3">"roles"</string>
     <string name="save">"Save"</string>
     <string name="save_media_to">"Save media to"</string>
-    <string name="save_sticker">"Save sticker"</string>
+    <string name="save_emoji">"Save emoji"</string>
     <string name="clear_cache_keeps_account_data">"Saved downloads, messages, drafts and sign-ins are kept."</string>
     <string name="saved_to_1_s">"Saved to %1$s"</string>
     <string name="saving">"Saving…"</string>
@@ -447,8 +447,8 @@
     <string name="server_picture_updated">"Server picture updated"</string>
     <string name="server_saved">"Server saved"</string>
     <string name="server_settings">"Server settings"</string>
-    <string name="server_sticker">"Server sticker"</string>
-    <string name="server_stickers">"Server stickers"</string>
+    <string name="server_emoji">"Server emoji"</string>
+    <string name="custom_emoji">"Custom emoji"</string>
     <string name="servers">"Servers"</string>
     <string name="end_session_confirmation">"Session …%1$s will be signed out. If it belongs to this app, you’ll need to sign in again."</string>
     <string name="session_ended">"Session ended"</string>
@@ -470,10 +470,9 @@
     <string name="star_a_gif_in_chat_to_keep_it_here">"Star a GIF in chat to keep it here."</string>
     <string name="direct_messages_empty_description">"Start a conversation with someone from a server’s search or profile."</string>
     <string name="status_message">"Status message"</string>
-    <string name="sticker_added">"Sticker added"</string>
-    <string name="sticker_deleted">"Sticker deleted"</string>
-    <string name="sticker_name">"Sticker name"</string>
-    <string name="stickers">"Stickers"</string>
+    <string name="emoji_added">"Emoji added"</string>
+    <string name="emoji_deleted">"Emoji deleted"</string>
+    <string name="emoji_name">"Emoji name"</string>
     <string name="system">"System"</string>
     <string name="text">"Text"</string>
     <string name="text_and_voice_channels">"Text and voice channels"</string>
@@ -482,7 +481,7 @@
     <string name="message_retry_confirmation">"The server may already have received this message. Retrying could send it twice."</string>
     <string name="sessions_metadata_description">"The server provides session IDs and dates, but doesn’t identify devices or which session is this one."</string>
     <string name="the_server_returned_no_active_sessions">"The server returned no active sessions."</string>
-    <string name="sticker_rename_description">"The server supports adding and deleting stickers. To change a name, upload a new sticker with that name."</string>
+    <string name="emoji_rename_description">"The server supports adding and deleting emoji. To change a name, upload a new emoji with that name."</string>
     <string name="the_start_of_something_good">"The start of something good."</string>
     <string name="theme">"Theme"</string>
     <string name="push_unavailable_description">"This build uses periodic background checks. Android may delay them; instant push needs a build with Firebase enabled."</string>
@@ -494,10 +493,10 @@
     <string name="this_removes_the_category_other_channels_remain_available">"This removes the category. Other channels remain available."</string>
     <string name="this_removes_the_message_for_everyone_you_can_t_undo_it">"This removes the message for everyone. You can’t undo it."</string>
     <string name="delete_role_confirmation">"This removes the role from everyone and deletes its channel rules."</string>
-    <string name="delete_sticker_confirmation">"This removes the sticker from the server picker. Existing messages may no longer display it."</string>
+    <string name="delete_emoji_confirmation">"This removes the emoji from the server's picker. Existing messages may no longer display it."</string>
     <string name="this_role_no_longer_exists">"This role no longer exists."</string>
     <string name="this_server_hasn_t_added_emoji_yet">"This server hasn’t added emoji yet."</string>
-    <string name="this_sticker_is_no_longer_available">"This sticker is no longer available."</string>
+    <string name="this_emoji_is_no_longer_available">"This emoji is no longer available."</string>
     <string name="today">"Today"</string>
     <string name="topic_channel">"topic channel"</string>
     <string name="trending">"Trending"</string>
@@ -556,8 +555,8 @@
     <string name="member_avatar">"%1$s avatar"</string>
     <string name="color_value">"Color %1$s"</string>
     <string name="emoji_value">"Emoji %1$s"</string>
-    <string name="insert_sticker">"Insert :%1$s:"</string>
-    <string name="sticker_name_accessibility">"Sticker :%1$s:"</string>
+    <string name="insert_custom_emoji">"Insert :%1$s:"</string>
+    <string name="custom_emoji_name_accessibility">"Emoji :%1$s:"</string>
     <string name="recent_gifs_hint">"GIFs you send will appear here."</string>
     <string name="channel">"Channel"</string>
     <string name="date">"Date"</string>
@@ -831,7 +830,7 @@
     <string name="audit_someone_else">"someone"</string>
     <string name="audit_something">"something"</string>
     <string name="couldn_t_save_this_media_try_again">"Couldn’t save this media. Try again."</string>
-    <string name="images_avatars_stickers_audio_and_video_can_be_fetched_again">"Images, avatars, stickers, audio and video can be fetched again"</string>
+    <string name="images_avatars_emoji_audio_and_video_can_be_fetched_again">"Images, avatars, emoji, audio and video can be fetched again"</string>
     <string name="call_notification_channel">"Calls"</string>
     <string name="call_connecting">"Connecting…"</string>
     <string name="call_person_speaking">"%1$s is speaking"</string>

@@ -218,7 +218,16 @@ mod tests {
                 ..Mods::default()
             },
         );
-        assert!(PushToTalkKey::offered(&super_chord, Some(PhysicalKeyCode::Backquote)).is_ok());
+        let super_offered = PushToTalkKey::offered(&super_chord, Some(PhysicalKeyCode::Backquote));
+        if cfg!(target_os = "macos") {
+            assert_eq!(
+                super_offered,
+                Err(Refused::Papos),
+                "⌘` is Papo's and the system's"
+            );
+        } else {
+            assert!(super_offered.is_ok(), "Super chords are free on Linux");
+        }
         let f1 = press(Key::Function(1), Mods::default());
         assert_eq!(
             PushToTalkKey::offered(&f1, Some(PhysicalKeyCode::F1)),

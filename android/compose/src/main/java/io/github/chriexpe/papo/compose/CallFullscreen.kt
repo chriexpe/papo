@@ -5,11 +5,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,7 +47,7 @@ private val PILL_WIDTH = 64.dp
 private val BUTTON = 48.dp
 
 /** The corner row's pill and its buttons: the avatars' size (Christian, 2026-12-13). */
-private val CORNER_PILL = 52.dp
+internal val CORNER_PILL = 52.dp
 private val CORNER_BUTTON = 44.dp
 
 /** Whether the phone is on its side now. */
@@ -70,10 +71,11 @@ internal fun FollowSensor(on: Boolean) {
 
 /**
  * The call on a phone held sideways (papo-compose-design §7.6): system bars hidden, the pictures at
- * the call viewer's sizes with people beside the spotlight (docs/design.md §17.12), or the spotlit
- * picture alone (its Full screen button), and the controls as a vertical pill floating over the
- * right edge that fades after 3 s without a touch and comes back with any (§17.7). A muted
- * microphone never fades.
+ * the call viewer's sizes with people beside the spotlight (docs/design.md §17.12) and the call's
+ * buttons in the avatar band's corner. Full screen (the spotlit picture's button) shows that
+ * picture alone, the buttons as a vertical pill at the right edge, and fades everything after 3 s
+ * without a touch until the next (§17.7); a muted microphone never fades. Before anything is
+ * spotlit the pill stands in, so the buttons are always there.
  */
 @Composable
 internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallStageActions) {
@@ -82,6 +84,7 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
     // Full screen: the spotlit picture alone, filling the screen.
     var alone by remember { mutableStateOf(false) }
     if (now.spotlit == null) alone = false
+    val pill = alone || now.spotlit == null
     var shown by remember { mutableStateOf(true) }
     LaunchedEffect(touches, alone) {
         shown = true
@@ -92,15 +95,11 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
     }
     Box(
         Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
-            // Any touch brings everything back; the touch still reaches what it hit.
+            // Any touch brings everything back; it still reaches what it hit.
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.type != PointerEventType.Press) continue
-                    // A touch on faded controls only brings them back: it doesn't also press
-                    // what lies under it.
-                    if (!shown) event.changes.forEach { it.consume() }
-                    touches++
+                    if (event.type == PointerEventType.Press) touches++
                 }
             }
         }
@@ -116,10 +115,18 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
                 onAlone = { alone = !alone },
                 chrome = shown,
                 // Sideways the buttons take the band's corner, the avatars left of them.
-                trailing = if (alone) null else ({ CornerControls(call, actions) }),
+                trailing = if (pill) null else ({ CornerControls(call, actions) }),
             )
         }
-        if (alone) {
+        // Faded, a touch only brings everything back: this layer takes it before the picture
+        // under it, and the muted microphone over it still answers its own.
+        if (!shown)
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    awaitEachGesture { awaitFirstDown().consume() }
+                }
+            )
+        if (pill) {
             AnimatedVisibility(
                 shown,
                 Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
@@ -135,12 +142,7 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        val button = Modifier.size(BUTTON)
-                        MicrophoneButton(call.microphoneOn, actions.onMicrophone, button)
-                        CameraButton(call.cameraOn, actions.onCamera, button)
-                        if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, button)
-                        SoundButton(call.soundOff, actions.onSound, button)
-                        LeaveButton(actions.onLeave, button)
+                        CallButtonSet(call, actions, Modifier.size(BUTTON), Modifier.size(BUTTON))
                     }
                 }
             }
@@ -164,16 +166,33 @@ private fun CornerControls(call: CallImage, actions: CallStageActions) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val button = Modifier.size(CORNER_BUTTON)
-            MicrophoneButton(call.microphoneOn, actions.onMicrophone, button)
-            CameraButton(call.cameraOn, actions.onCamera, button)
-            if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, button)
-            SoundButton(call.soundOff, actions.onSound, button)
-            // Leave stands apart from the rest, so a slip from Sound doesn't end the call.
-            Spacer(Modifier.width(8.dp))
-            LeaveButton(actions.onLeave, Modifier.width(56.dp).height(CORNER_BUTTON))
+            CallButtonSet(
+                call,
+                actions,
+                Modifier.size(CORNER_BUTTON),
+                // Leave stands apart from the rest, so a slip from Sound doesn't end the call.
+                Modifier.padding(start = 8.dp).width(56.dp).height(CORNER_BUTTON),
+            )
         }
     }
+}
+
+/**
+ * Microphone, Camera (and Switch camera while it is on), Sound and Leave, in the row or column the
+ * caller lays them in: each at [button], Leave at [leave].
+ */
+@Composable
+private fun CallButtonSet(
+    call: CallImage,
+    actions: CallStageActions,
+    button: Modifier,
+    leave: Modifier,
+) {
+    MicrophoneButton(call.microphoneOn, actions.onMicrophone, button)
+    CameraButton(call.cameraOn, actions.onCamera, button)
+    if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, button)
+    SoundButton(call.soundOff, actions.onSound, button)
+    LeaveButton(actions.onLeave, leave)
 }
 
 /** Hides the status and navigation bars while composed; a swipe shows them for a moment. */

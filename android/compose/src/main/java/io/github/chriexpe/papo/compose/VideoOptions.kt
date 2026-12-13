@@ -98,7 +98,7 @@ private fun CutLineText(line: FfiCutLine) {
             FfiCutLine.ExactWithSize -> ui(R.string.video_cut_exact_with_size)
             else -> ui(R.string.video_cut_exact)
         }
-    OptionNote(words, PapoTheme.colors.textMuted, Modifier.testTag("video-cut-line"), mono = true)
+    SettingsNote(words, Modifier.testTag("video-cut-line"), mono = true)
 }
 
 /**
@@ -235,7 +235,7 @@ private fun Outcome(outcome: FfiVideoOutcome, choices: FfiVideoChoices, onChange
             // A newer SDK's outcome: Save follows the plan; nothing is said of it here.
             else -> return
         }
-    OptionNote(words, colour, Modifier.testTag("video-estimate"))
+    SettingsNote(words, Modifier.testTag("video-estimate"), color = colour)
     val lower =
         when (outcome) {
             is FfiVideoOutcome.NeedsLowerResolution -> outcome.shortSide to false
@@ -257,23 +257,6 @@ private fun Outcome(outcome: FfiVideoOutcome, choices: FfiVideoChoices, onChange
             }
         }
     }
-}
-
-/** A line under the choices, in from the rows' edge: [text] in [colour], mono for the cut. */
-@Composable
-private fun OptionNote(
-    text: String,
-    colour: androidx.compose.ui.graphics.Color,
-    modifier: Modifier = Modifier,
-    mono: Boolean = false,
-) {
-    val look = PapoTheme.look
-    Text(
-        text,
-        modifier.padding(horizontal = look.spaceMd),
-        style = if (mono) look.type.mono else look.type.small,
-        color = colour,
-    )
 }
 
 private fun refusalWords(refusal: FfiExportRefusal): String =

@@ -40,7 +40,7 @@ internal fun ShapeChoice(
 
 private fun shapeLabel(shape: FrameShape): String =
     when (shape) {
-        FrameShape.Original -> ui(R.string.crop_shape_original)
+        FrameShape.Original -> ui(R.string.original)
         FrameShape.Free -> ui(R.string.free_shape)
         FrameShape.Square -> uiLabel("Square")
         FrameShape.Wide -> "16:9"

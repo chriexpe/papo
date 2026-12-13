@@ -1,11 +1,9 @@
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -111,12 +109,7 @@ internal fun PreparationFailed(
     onUseOriginal: () -> Unit,
 ) {
     if (preparation !is FfiPreparationState.Failed) return
-    Text(
-        ui(R.string.couldn_t_prepare),
-        Modifier.padding(horizontal = PapoTheme.look.spaceMd),
-        color = PapoTheme.colors.danger,
-        style = PapoTheme.look.type.small,
-    )
+    SettingsNote(ui(R.string.couldn_t_prepare), color = PapoTheme.colors.danger)
     val fits = tile.sizeBytes in 0..attachmentLimitBytes().toLong()
     RowGroup {
         row {

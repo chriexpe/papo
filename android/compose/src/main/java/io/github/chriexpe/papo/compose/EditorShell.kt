@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -40,7 +39,7 @@ internal fun EditorShell(
     canSave: Boolean = true,
     busy: Boolean = false,
     saveLabel: String = ui(R.string.save),
-    saveTag: String = "editor-save",
+    saveTag: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = PapoTheme.colors
@@ -68,13 +67,7 @@ internal fun EditorShell(
                     content = content,
                 )
                 Column(Modifier.padding(horizontal = look.spaceLg, vertical = look.spaceMd)) {
-                    if (note != null)
-                        Text(
-                            note,
-                            Modifier.padding(horizontal = look.spaceMd),
-                            style = look.type.mono,
-                            color = colors.textMuted,
-                        )
+                    if (note != null) SettingsNote(note, mono = true)
                     SheetButtonPair(
                         saveLabel,
                         onAction = onSave,
@@ -83,7 +76,7 @@ internal fun EditorShell(
                         content = colors.accentOn,
                         busy = busy,
                         actionEnabled = canSave,
-                        modifier = Modifier.testTag(saveTag),
+                        actionTag = saveTag,
                     )
                 }
             }

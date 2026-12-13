@@ -78,7 +78,7 @@ internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier =
             if (!local) videos.want(owner, call.target, setOf(video))
             onDispose { videos.unwant(owner) }
         }
-        key(call.target, video) {
+        key(call.target, video, local) {
             AndroidView(
                 factory = { context ->
                     TextureView(context).apply {

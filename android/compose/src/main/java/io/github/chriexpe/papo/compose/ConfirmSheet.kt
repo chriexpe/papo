@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -124,6 +125,7 @@ internal fun SheetButtonPair(
     content: androidx.compose.ui.graphics.Color,
     busy: Boolean = false,
     actionEnabled: Boolean = true,
+    actionTag: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = PapoTheme.colors
@@ -148,7 +150,8 @@ internal fun SheetButtonPair(
             container = container,
             content = content,
             busy = busy,
-            modifier = Modifier.weight(1f),
+            modifier =
+                Modifier.weight(1f).then(actionTag?.let { Modifier.testTag(it) } ?: Modifier),
         )
     }
 }

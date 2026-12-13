@@ -204,12 +204,17 @@ internal fun SettingsPageHeader(
 
 /** A note under the rows it concerns, as the desktop's pages say what follows the account. */
 @Composable
-internal fun SettingsNote(text: String, modifier: Modifier = Modifier) {
+internal fun SettingsNote(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: androidx.compose.ui.graphics.Color = PapoTheme.colors.textMuted,
+    mono: Boolean = false,
+) {
     val look = PapoTheme.look
     Text(
         text,
         modifier.padding(horizontal = look.spaceMd, vertical = look.spaceXs),
-        style = look.type.small,
-        color = PapoTheme.colors.textMuted,
+        style = if (mono) look.type.mono else look.type.small,
+        color = color,
     )
 }

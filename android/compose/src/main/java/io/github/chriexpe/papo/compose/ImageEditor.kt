@@ -240,12 +240,9 @@ internal fun ImageEditor(
                         ((centroid.y - frame.center.y) * keep - pan.y / newScale) / turned.height,
                 )
             }
-            Text(
+            SettingsNote(
                 if (resize != null) ui(R.string.drag_the_corners_to_resize_the_image)
-                else ui(R.string.drag_to_reposition_pinch_or_use_the_slider_to_zoom),
-                Modifier.padding(horizontal = look.spaceMd),
-                style = look.type.small,
-                color = colors.textMuted,
+                else ui(R.string.drag_to_reposition_pinch_or_use_the_slider_to_zoom)
             )
             if (use == ImageUse.Emoji)
                 ShapeChoice(STICKER_SHAPES, shape, enabled = !busy) {

@@ -2,7 +2,9 @@ package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -89,7 +91,9 @@ internal fun AttachmentOptions(
     val colors = PapoTheme.colors
     PapoSheet(onDismiss, title = ui(R.string.attachment_options), rows = true) {
         Column(
-            Modifier.fillMaxWidth().testTag("attachment-options"),
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .testTag("attachment-options"),
             verticalArrangement = Arrangement.spacedBy(look.spaceLg),
         ) {
             Row(
@@ -146,7 +150,8 @@ internal fun AttachmentOptions(
                     }
                 },
             )
-            if (!valid) Note(ui(R.string.attachment_filename_invalid), colors.danger)
+            if (!valid)
+                SettingsNote(ui(R.string.attachment_filename_invalid), color = colors.danger)
             RowGroup {
                 row {
                     SettingRow(
@@ -217,11 +222,10 @@ internal fun AttachmentOptions(
                     onDismiss()
                 },
             )
-            if (error.isNotEmpty()) Note(error, colors.danger)
+            if (error.isNotEmpty()) SettingsNote(error, color = colors.danger)
             SheetButtonPair(
                 ui(R.string.attachment_apply),
                 onAction = {
-                    if (!valid) return@SheetButtonPair
                     onApply(
                         tile.copy(
                             filename = filename,
@@ -242,21 +246,11 @@ internal fun AttachmentOptions(
                 onCancel = onDismiss,
                 container = colors.accent,
                 content = colors.accentOn,
-                modifier = Modifier.testTag("apply-attachment-options"),
+                actionEnabled = valid,
+                actionTag = "apply-attachment-options",
             )
         }
     }
-}
-
-/** One line under a field or a group: [text] in [colour]. */
-@Composable
-private fun Note(text: String, colour: androidx.compose.ui.graphics.Color) {
-    Text(
-        text,
-        Modifier.padding(horizontal = PapoTheme.look.spaceMd),
-        style = PapoTheme.look.type.small,
-        color = colour,
-    )
 }
 
 internal fun attachmentSize(bytes: Long): String =

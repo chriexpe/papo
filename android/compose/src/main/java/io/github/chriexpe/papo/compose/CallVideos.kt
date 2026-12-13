@@ -14,13 +14,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /**
- * The call's received pictures as the screens show them: which ones are on screen (the SDK receives
- * only those, as its video interest) and the surfaces they are drawn on. Each surface binds one
- * picture of one attempt, and gives its native window back before its texture goes. Pixels never
- * reach Kotlin. Main thread.
+ * The call's pictures as the screens show them: which received ones are on screen (the SDK receives
+ * only those, as its video interest), your own camera's preview, and the surfaces they are drawn
+ * on. Each surface binds one picture of one attempt, reports its shown size, and gives its native
+ * window back before its texture goes. Pixels never reach Kotlin. Main thread.
  */
 internal class CallVideos(
     private val scope: CoroutineScope,
@@ -116,10 +117,12 @@ internal class CallVideos(
                             attachment.video.kind,
                         )
                 attachment.destination = destination
-                // The picture's real shape, once its first frame is drawn and on each change.
-                NativeVideo.shownSize(destination).collect(attachment.onSize)
+                // The picture's real shape, once its first frame is drawn and on each change; until
+                // then the tile keeps the shape it had, so a rebind doesn't make the layout jump.
+                NativeVideo.shownSize(destination).filterNotNull().collect(attachment.onSize)
             } catch (cancellation: CancellationException) {
-                // Detached mid-bind: NativeVideo.bind released what it had made.
+                // Detached: a bind cut short released what it had made; a picture already bound
+                // (its destination set) is released by detach.
                 throw cancellation
             } catch (refused: Exception) {
                 // The call ended or the SDK refused: the tile stays dark.

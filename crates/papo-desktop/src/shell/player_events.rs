@@ -98,6 +98,10 @@ impl Shell {
                 let cursor = cursor_of(&name);
                 self.players.cursors.insert(key, cursor) != Some(cursor)
             }
+            PageEvent::Used => {
+                self.player_used(key);
+                false
+            }
         }
     }
 }

@@ -46,6 +46,8 @@ pub(crate) struct Players {
     pub(super) rects: HashMap<PlayerKey, [f32; 4]>,
     /// The size and scale each live page was last given.
     pub(super) sent: HashMap<PlayerKey, ([f32; 2], f32)>,
+    /// The live pages told they are in the viewer (`PageHost::in_viewer`).
+    pub(super) in_viewer: HashSet<PlayerKey>,
     /// Loading players whose ring shows.
     pub(super) ringing: HashSet<PlayerKey>,
     /// The players the pointer is over, and the one with the keyboard.
@@ -84,6 +86,7 @@ impl Players {
             targets: HashMap::new(),
             rects: HashMap::new(),
             sent: HashMap::new(),
+            in_viewer: HashSet::new(),
             ringing: HashSet::new(),
             hovered: HashSet::new(),
             focused: None,
@@ -233,7 +236,7 @@ impl Shell {
             return;
         };
         let target = crate::web_view::new_target(self.players.waker.as_ref());
-        let (size_pt, _) = self.player_box(key);
+        let (size_pt, in_viewer) = self.player_box(key);
         let kept = player.clone();
         views.open(
             page,
@@ -247,6 +250,10 @@ impl Shell {
                 muted,
             },
         );
+        if in_viewer {
+            views.in_viewer(page, true);
+            self.players.in_viewer.insert(key);
+        }
         self.players.targets.insert(key, target);
         self.players.sent.insert(key, (size_pt, self.scale));
         self.players.cursors.remove(&key);
@@ -268,6 +275,7 @@ impl Shell {
         self.players.targets.retain(|key, _| live.contains(key));
         self.players.ringing.retain(|key| live.contains(key));
         self.players.sent.retain(|key, _| live.contains(key));
+        self.players.in_viewer.retain(|key| live.contains(key));
         self.players.hovered.retain(|key| live.contains(key));
         self.players.cursors.retain(|key, _| live.contains(key));
         if self.players.focused.is_some_and(|key| !live.contains(&key)) {
@@ -295,12 +303,23 @@ impl Shell {
     }
 
     /// Sizes `key`'s live page to the box it is drawn in now (its row's or the viewer's) at the
-    /// window's scale, when either changed since it was last told.
+    /// window's scale, when either changed since it was last told, and tells it whether the
+    /// viewer has it.
     pub(super) fn size_page(&mut self, key: PlayerKey) {
         let Some(page) = self.players.store.page(key) else {
             return;
         };
-        let (size_pt, _) = self.player_box(key);
+        let (size_pt, in_viewer) = self.player_box(key);
+        if in_viewer != self.players.in_viewer.contains(&key)
+            && let Some(views) = self.players.views()
+        {
+            views.in_viewer(page, in_viewer);
+            if in_viewer {
+                self.players.in_viewer.insert(key);
+            } else {
+                self.players.in_viewer.remove(&key);
+            }
+        }
         let scale = self.scale;
         // Layout moves a box by fractions of a point; only a real change resizes the page.
         let changed = self

@@ -7,18 +7,8 @@ import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 
 internal object AppLanguage {
     private var resources by mutableStateOf<Resources?>(null)
@@ -81,45 +71,6 @@ internal object AppLanguage {
  * here makes Compose labels update with app locale changes.
  */
 internal fun ui(id: Int, vararg args: Any) = AppLanguage.text(id, *args)
-
-@Composable
-internal fun LanguageSettings() {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val selected = remember(configuration) { AppLanguage.selected(context) }
-    Column(
-        Modifier.fillMaxWidth().padding(20.dp).testTag("language-settings"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(ui(R.string.language_description))
-        SettingsCard {
-            Column(Modifier.selectableGroup()) {
-                listOf("" to uiLabel("System"), "pt-BR" to "Português (Brasil)", "en" to "English")
-                    .forEach { (tag, label) ->
-                        ListItem(
-                            headlineContent = { Text(label) },
-                            trailingContent = {
-                                if (tag == selected) Icon(Icons.Outlined.Check, null)
-                            },
-                            modifier =
-                                Modifier.testTag("language-${tag.ifEmpty {"system"}}")
-                                    .then(
-                                        Modifier.selectable(
-                                            selected = tag == selected,
-                                            role = Role.RadioButton,
-                                            onClick = { AppLanguage.choose(context, tag) },
-                                        )
-                                    ),
-                            colors =
-                                ListItemDefaults.colors(
-                                    containerColor = androidx.compose.ui.graphics.Color.Transparent
-                                ),
-                        )
-                    }
-            }
-        }
-    }
-}
 
 /** Labels for stable navigation/preference tokens only; never translate server content. */
 internal fun uiLabel(value: String): String =

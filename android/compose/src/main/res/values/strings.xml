@@ -1080,4 +1080,25 @@
     <string name="mute_until_day">"Back on %1$s at %2$s"</string>
     <string name="mute_until_tomorrow">"Back on tomorrow at %1$s"</string>
     <string name="picker_unicode">"Unicode"</string>
+    <string name="privacy_and_security">"Privacy and security"</string>
+    <string name="privacy_summary">"Blocked people, sessions and password"</string>
+    <string name="conversations_summary">"Times, avatars, highlights and media"</string>
+    <string name="general_summary">"Language, links · %1$s"</string>
+    <string name="scope_device">"On this device"</string>
+    <string name="when_writing">"When writing"</string>
+    <string name="in_the_conversation">"In the conversation"</string>
+    <string name="voice_messages">"Voice messages"</string>
+    <string name="voice_messages_description">"The mic beside an empty message field"</string>
+    <string name="links_group">"Links"</string>
+    <string name="android_group">"Android"</string>
+    <string name="add">"Add"</string>
+    <string name="highlight_short_mention">"Mentions"</string>
+    <string name="highlight_short_reply">"Replies"</string>
+    <string name="highlight_short_role">"Roles"</string>
+    <string name="colour_amber">"Amber"</string>
+    <string name="colour_blue">"Blue"</string>
+    <string name="colour_violet">"Violet"</string>
+    <string name="colour_green">"Green"</string>
+    <string name="colour_pink">"Pink"</string>
+    <string name="colour_yellow">"Yellow"</string>
 </resources>

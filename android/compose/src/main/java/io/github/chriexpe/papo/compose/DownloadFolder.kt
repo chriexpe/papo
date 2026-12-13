@@ -1,4 +1,6 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+// Where saved media goes (Settings › General, Save media to): Downloads/Papo, or a folder the
+// person picked through Android's folder chooser, kept with a persisted permission. Owns choosing,
+// labelling and resetting the folder; saving files is `MediaDownloads`'.
 
 package io.github.chriexpe.papo.compose
 
@@ -7,39 +9,47 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The read and write grant a picked folder keeps. */
+private const val TREE_GRANT =
+    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+/** The folder setting as a page shows and changes it. */
+internal class DownloadFolder(
+    /** "Downloads/Papo" or the picked folder's name. */
+    val label: String,
+    /** Whether a picked folder is in use, so Use Downloads/Papo can take it back. */
+    val custom: Boolean,
+    /** Opens Android's folder chooser. */
+    val choose: () -> Unit,
+    /** Returns to Downloads/Papo and lets the picked folder go. */
+    val reset: () -> Unit,
+)
+
+/** The folder setting; [feedback] tells how a change went. */
 @Composable
-internal fun FileSettings(feedback: (String) -> Unit) {
+internal fun rememberDownloadFolder(feedback: (String) -> Unit): DownloadFolder {
     val context = LocalContext.current
     val prefs = LocalClientPreferences.current
     val folder = prefs.string("download-tree")
-    val scope = rememberCoroutineScope()
+    val coroutines = rememberCoroutineScope()
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null)
-                scope.launch {
+                coroutines.launch {
                     try {
                         val label =
                             withContext(Dispatchers.IO) {
                                 context.contentResolver.takePersistableUriPermission(
                                     uri,
-                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                                    TREE_GRANT,
                                 )
                                 val document =
                                     DocumentsContract.buildDocumentUriUsingTree(
@@ -66,8 +76,7 @@ internal fun FileSettings(feedback: (String) -> Unit) {
                                 runCatching {
                                     context.contentResolver.releasePersistableUriPermission(
                                         previous,
-                                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                                        TREE_GRANT,
                                     )
                                 }
                             }
@@ -79,52 +88,16 @@ internal fun FileSettings(feedback: (String) -> Unit) {
                     }
                 }
         }
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item { SettingsLabel(ui(R.string.downloads)) }
-        item {
-            SettingsCard {
-                SettingsLink(
-                    ui(R.string.save_media_to),
-                    downloadLocation(context),
-                    Icons.Outlined.Folder,
-                    { picker.launch(folder.takeIf { it.isNotBlank() }?.let(Uri::parse)) },
-                    target = "download-folder",
-                )
-                if (folder.isNotBlank()) {
-                    SettingsDivider()
-                    SettingsLink(
-                        ui(R.string.use_downloads_papo),
-                        ui(R.string.return_to_the_default_android_folder),
-                        Icons.Outlined.Restore,
-                        {
-                            val old = Uri.parse(folder)
-                            prefs.set("download-tree", "")
-                            prefs.set("download-label", "")
-                            runCatching {
-                                context.contentResolver.releasePersistableUriPermission(
-                                    old,
-                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                                )
-                            }
-                            feedback(ui(R.string.downloads_will_be_saved_to_downloads_papo))
-                        },
-                        target = "download-reset",
-                    )
-                }
-            }
-        }
-        item {
-            Text(
-                ui(R.string.download_folder_description),
-                Modifier.padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    return DownloadFolder(
+        label = downloadLocation(context),
+        custom = folder.isNotBlank(),
+        choose = { picker.launch(folder.takeIf { it.isNotBlank() }?.let(Uri::parse)) },
+        reset = {
+            val old = Uri.parse(folder)
+            prefs.set("download-tree", "")
+            prefs.set("download-label", "")
+            runCatching { context.contentResolver.releasePersistableUriPermission(old, TREE_GRANT) }
+            feedback(ui(R.string.downloads_will_be_saved_to_downloads_papo))
+        },
+    )
 }

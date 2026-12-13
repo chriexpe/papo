@@ -1,71 +1,70 @@
+// The settings pages (papo-compose-design §2.5, §8): which pages there are, what settings search
+// finds on them, and the navigation from the You sheet into a page and its sub-pages. Each page
+// draws itself on a [SettingsPage]; the stored values are the pages'.
+
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package io.github.chriexpe.papo.compose
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-internal data class SettingsDestination(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-)
+/** The pages, by the id the You sheet, settings search and navigation use. */
+internal object SettingsPages {
+    const val PROFILE = "Account"
+    const val PRIVACY = "Privacy"
+    const val BLOCKED = "Blocked"
+    const val SESSIONS = "Sessions"
+    const val APPEARANCE = "Appearance"
+    const val CONVERSATIONS = "Conversations"
+    const val NOTIFICATIONS = "Notifications"
+    const val GENERAL = "General"
+    const val TRUSTED_DOMAINS = "TrustedDomains"
+    const val DIAGNOSTICS = "Diagnostics"
 
-internal val settingsDestinations
-    get() =
-        listOf(
-            SettingsDestination(
-                "Appearance",
-                ui(R.string.theme_glass_and_conversations),
-                Icons.Outlined.Palette,
-            ),
-            SettingsDestination(
-                "Notifications",
-                ui(R.string.messages_mentions_and_android_delivery),
-                Icons.Outlined.NotificationsNone,
-            ),
-            SettingsDestination(
-                "Language",
-                ui(R.string.portugu_s_brasil_and_english),
-                Icons.Outlined.Language,
-            ),
-            SettingsDestination(
-                "Links",
-                ui(R.string.confirmation_and_trusted_domains),
-                Icons.Outlined.OpenInNew,
-            ),
-            SettingsDestination(
-                "Files",
-                ui(R.string.downloads_and_save_location),
-                Icons.Outlined.Folder,
-            ),
-            SettingsDestination(
-                "Blocked",
-                ui(R.string.blocked_people_summary),
-                Icons.Outlined.PersonOff,
-            ),
-            SettingsDestination(
-                "Sessions",
-                ui(R.string.manage_signed_in_sessions),
-                Icons.Outlined.Devices,
-            ),
-            SettingsDestination(
-                "Diagnostics",
-                ui(R.string.connection_media_cache_and_app_info),
-                Icons.Outlined.MonitorHeart,
-            ),
-        )
+    /** The page a sub-page is opened from, which Back returns to. */
+    fun parent(page: String): String? =
+        when (page) {
+            BLOCKED,
+            SESSIONS -> PRIVACY
+            TRUSTED_DOMAINS -> GENERAL
+            else -> null
+        }
+}
+
+/** A page's name, as its header and a search hit show it. */
+internal fun settingsPageTitle(page: String): String =
+    when (page) {
+        SettingsPages.PROFILE -> ui(R.string.profile)
+        SettingsPages.PRIVACY -> ui(R.string.privacy_and_security)
+        SettingsPages.BLOCKED -> ui(R.string.blocked_people)
+        SettingsPages.SESSIONS -> ui(R.string.sessions)
+        SettingsPages.APPEARANCE -> ui(R.string.appearance)
+        SettingsPages.CONVERSATIONS -> ui(R.string.conversations)
+        SettingsPages.NOTIFICATIONS -> ui(R.string.notifications)
+        SettingsPages.GENERAL -> ui(R.string.general)
+        SettingsPages.TRUSTED_DOMAINS -> ui(R.string.trusted_domains)
+        SettingsPages.DIAGNOSTICS -> ui(R.string.diagnostics)
+        else -> page
+    }
 
 internal data class SettingEntry(
     val id: String,
@@ -88,7 +87,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "blocked-users",
-            "Blocked",
+            SettingsPages.BLOCKED,
             ui(R.string.blocked_people),
             ui(R.string.blocked_people_summary),
             ui(R.string.blocked_people_keywords),
@@ -97,7 +96,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "nickname",
-            "Account",
+            SettingsPages.PROFILE,
             ui(R.string.display_name),
             ui(R.string.your_nickname_on_1_s, serverName),
             "profile name username",
@@ -106,7 +105,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "status",
-            "Account",
+            SettingsPages.PROFILE,
             ui(R.string.status_message),
             ui(R.string.a_short_message_on_your_profile),
             "profile bio",
@@ -115,7 +114,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "about",
-            "Account",
+            SettingsPages.PROFILE,
             ui(R.string.about_you),
             ui(R.string.your_profile_description),
             "bio biography",
@@ -124,7 +123,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "avatar",
-            "Account",
+            SettingsPages.PROFILE,
             ui(R.string.change_photo),
             ui(R.string.your_profile_picture),
             "avatar image",
@@ -133,7 +132,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "banner",
-            "Account",
+            SettingsPages.PROFILE,
             ui(R.string.change_banner),
             ui(R.string.your_profile_s_cover_image),
             "photo picture",
@@ -143,7 +142,7 @@ internal fun settingsEntries(
         add(
             SettingEntry(
                 "remove-banner",
-                "Account",
+                SettingsPages.PROFILE,
                 ui(R.string.remove_banner),
                 ui(R.string.clear_your_profile_s_cover_image),
             )
@@ -151,7 +150,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "presence",
-            "Account",
+            SettingsPages.PROFILE,
             ui(R.string.presence),
             ui(R.string.online_away_or_do_not_disturb),
             "busy status",
@@ -160,7 +159,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "typing",
-            "Account",
+            SettingsPages.PROFILE,
             ui(R.string.typing_phrase),
             ui(R.string.your_custom_typing_indicator),
             "is typing status",
@@ -169,7 +168,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "password",
-            "Account",
+            SettingsPages.PRIVACY,
             ui(R.string.change_password),
             ui(R.string.choose_a_new_password_for_this_server),
             "security login",
@@ -178,7 +177,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "logout",
-            "Account",
+            SettingsPages.PRIVACY,
             ui(R.string.sign_out),
             ui(R.string.end_this_account_s_session_on_1_s, serverName),
             "logout security",
@@ -187,7 +186,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "sessions",
-            "Sessions",
+            SettingsPages.SESSIONS,
             ui(R.string.active_sessions),
             ui(R.string.review_and_end_signed_in_sessions),
             "devices connections security",
@@ -196,7 +195,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "language",
-            "Language",
+            SettingsPages.GENERAL,
             ui(R.string.language),
             ui(R.string.portugu_s_brasil_and_english),
             ui(R.string.idioma_portugu_s_ingles_english_language),
@@ -205,7 +204,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "confirm-external-links",
-            "Links",
+            SettingsPages.GENERAL,
             ui(R.string.confirm_external_links),
             ui(R.string.ask_before_opening_an_unfamiliar_website),
             "browser links privacy",
@@ -214,7 +213,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "trusted-domains",
-            "Links",
+            SettingsPages.TRUSTED_DOMAINS,
             ui(R.string.trusted_domains),
             ui(R.string.manage_websites_that_open_without_confirmation),
             "browser links privacy domain",
@@ -223,7 +222,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "theme",
-            "Appearance",
+            SettingsPages.APPEARANCE,
             ui(R.string.theme),
             uiLabel(prefs.theme),
             "light dark system colors",
@@ -232,7 +231,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "glass",
-            "Appearance",
+            SettingsPages.APPEARANCE,
             ui(R.string.frosted_controls),
             if (prefs.glass) ui(R.string.on_glass_on_floating_bars_and_pills)
             else ui(R.string.off_opaque_bars_and_pills),
@@ -242,27 +241,36 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "ui-density",
-            "Appearance",
+            SettingsPages.APPEARANCE,
             ui(R.string.ui_density),
             prefs.uiDensity.label,
             "interface layout spacing compact comfortable density",
         )
     )
-    appearanceSwitches.forEach { item ->
+    conversationSwitches.forEach { item ->
         add(
             SettingEntry(
                 item.key,
-                "Appearance",
+                SettingsPages.CONVERSATIONS,
                 item.title,
                 "${uiLabel(if(prefs.boolean(item.key,item.default)) "On" else "Off")} · ${item.summary}",
             )
         )
     }
+    add(
+        SettingEntry(
+            "highlight-colors",
+            SettingsPages.CONVERSATIONS,
+            ui(R.string.message_highlighting),
+            ui(R.string.highlight_settings_description),
+            "mention reply role colour color destaque",
+        )
+    )
     val accountAppearance = prefs.messageAppearance
     add(
         SettingEntry(
             "text-size",
-            "Appearance",
+            SettingsPages.APPEARANCE,
             ui(R.string.account_text_size),
             ui(accountAppearance.font.labelId),
             "font small normal large texto tamanho fonte",
@@ -271,7 +279,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "message-density",
-            "Appearance",
+            SettingsPages.APPEARANCE,
             ui(R.string.message_density),
             ui(accountAppearance.density.labelId),
             "extra compact messages normal comfortable spacing espaçamento mensagens compactas",
@@ -280,7 +288,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "notifications-enabled",
-            "Notifications",
+            SettingsPages.NOTIFICATIONS,
             ui(R.string.message_notifications),
             ui(R.string.messages_and_mentions_on_this_device),
             "alerts push firebase",
@@ -289,7 +297,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "notification-permission",
-            "Notifications",
+            SettingsPages.NOTIFICATIONS,
             ui(R.string.android_notification_settings),
             ui(R.string.permission_sound_and_notification_channel),
             ui(R.string.alerts_push),
@@ -298,7 +306,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "notification-delivery",
-            "Notifications",
+            SettingsPages.NOTIFICATIONS,
             ui(R.string.background_delivery),
             ui(R.string.push_and_periodic_message_checks),
             "firebase",
@@ -307,7 +315,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "download-folder",
-            "Files",
+            SettingsPages.GENERAL,
             ui(R.string.save_media_to),
             prefs.string("download-label").ifBlank { "Downloads/Papo" },
             ui(R.string.download_downloads_folder_files_storage_location),
@@ -317,7 +325,7 @@ internal fun settingsEntries(
         add(
             SettingEntry(
                 "download-reset",
-                "Files",
+                SettingsPages.GENERAL,
                 ui(R.string.use_downloads_papo),
                 ui(R.string.return_to_the_default_android_download_folder),
                 "save location reset",
@@ -326,7 +334,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "reconnect",
-            "Diagnostics",
+            SettingsPages.DIAGNOSTICS,
             ui(R.string.reconnect),
             ui(R.string.refresh_the_connection_and_server_state),
             "offline network",
@@ -335,7 +343,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "cache",
-            "Diagnostics",
+            SettingsPages.DIAGNOSTICS,
             ui(R.string.clear_media_cache),
             ui(R.string.remove_reusable_images_audio_and_video),
             "storage space disk GIF sticker avatar",
@@ -344,7 +352,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "version",
-            "Diagnostics",
+            SettingsPages.DIAGNOSTICS,
             ui(R.string.papo_for_android),
             BuildConfig.VERSION_NAME,
             "about version build",
@@ -353,7 +361,7 @@ internal fun settingsEntries(
     add(
         SettingEntry(
             "android",
-            "Diagnostics",
+            SettingsPages.DIAGNOSTICS,
             ui(R.string.android_app_settings),
             ui(R.string.permissions_storage_and_system_preferences),
             "system",
@@ -363,7 +371,8 @@ internal fun settingsEntries(
 
 /**
  * A settings page, opened from the You sheet at [page], with [target] the row a search led to: the
- * row is brought into view and briefly marked. Back leaves the page ([onBack]).
+ * row is brought into view and briefly lit. A sub-page opens over its page, and Back returns to it;
+ * Back from the first page leaves settings ([onBack]).
  */
 @Composable
 internal fun ClientSettings(
@@ -381,26 +390,37 @@ internal fun ClientSettings(
     val feedback: (String) -> Unit = { message ->
         coroutines.launch { snackbar.showSnackbar(message) }
     }
-    // The Account page guards its own unsaved edits before leaving.
-    BackHandler(page != "Account") { onBack() }
+    // A search hit on a sub-page opens it over its page, so Back lands where a tap would have.
+    // Saved as the ids joined by "/", which a saved state holds as it is.
+    var saved by
+        rememberSaveable(page) {
+            mutableStateOf(listOfNotNull(SettingsPages.parent(page), page).joinToString("/"))
+        }
+    val stack = saved.split("/")
+    val current = stack.last()
+    val back: () -> Unit = {
+        if (stack.size > 1) saved = stack.dropLast(1).joinToString("/") else onBack()
+    }
+    val open: (String) -> Unit = { saved = "$saved/$it" }
+    val accountScope = ui(R.string.you_account_on, serverName)
+    // The Profile page guards its own unsaved edits before leaving.
+    BackHandler(current != SettingsPages.PROFILE) { back() }
     CompositionLocalProvider(LocalSettingTarget provides target) {
         Box(Modifier.fillMaxSize().testTag("client-settings")) {
-            if (page == "Account") AccountSettings(scope, serverName, onBack, onLogout, feedback)
-            else
-                Column(Modifier.fillMaxSize()) {
-                    SettingsHeader(uiLabel(page), onBack)
-                    when (page) {
-                        "Appearance" -> AppearanceSettings()
-                        "Notifications" -> NotificationSettings(scope)
-                        "Language" -> LanguageSettings()
-                        "Links" -> LinkSettings()
-                        "Files" -> FileSettings(feedback)
-                        "Blocked" -> BlockedPeopleSettings(scope, serverName)
-                        "Sessions" -> SessionSettings(scope, serverName, feedback)
-                        "Diagnostics" ->
-                            DiagnosticSettings(scope, serverName, measure, clearMedia, feedback)
-                    }
-                }
+            when (current) {
+                SettingsPages.PROFILE -> AccountSettings(scope, serverName, back, feedback)
+                SettingsPages.PRIVACY ->
+                    PrivacySettings(scope, serverName, accountScope, back, open, onLogout, feedback)
+                SettingsPages.BLOCKED -> BlockedPeopleSettings(scope, accountScope, back)
+                SettingsPages.SESSIONS -> SessionSettings(scope, accountScope, back, feedback)
+                SettingsPages.APPEARANCE -> AppearanceSettings(back)
+                SettingsPages.CONVERSATIONS -> ConversationSettings(back)
+                SettingsPages.NOTIFICATIONS -> NotificationSettings(scope, back)
+                SettingsPages.GENERAL -> GeneralSettings(back, open, feedback)
+                SettingsPages.TRUSTED_DOMAINS -> TrustedDomainSettings(back)
+                SettingsPages.DIAGNOSTICS ->
+                    DiagnosticSettings(scope, serverName, measure, clearMedia, back, feedback)
+            }
             SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),

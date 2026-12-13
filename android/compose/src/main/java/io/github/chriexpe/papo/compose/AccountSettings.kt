@@ -6,8 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,8 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiProfileChange
 import com.papo.sdk.generated.FfiUpdateBannerRequest
@@ -37,16 +33,15 @@ private data class OwnProfile(
 /**
  * The account's own page: its profile text (nickname, status, about, typing phrase) saved through
  * the SDK's `changeProfile` (only the fields changed, merged over what the server holds), presence
- * through `updateStatus`, the photo and banner framed in the image editor and cut by the SDK,
- * Change password through the account's auth, and Sign out. Like desktop, a row shows the confirmed
- * value: nothing is optimistic, and a failure keeps the old value.
+ * through `updateStatus`, and the photo and banner framed in the image editor and cut by the SDK.
+ * Like desktop, a row shows the confirmed value: nothing is optimistic, and a failure keeps the old
+ * value. Change password and Sign out are on Privacy and security.
  */
 @Composable
 internal fun AccountSettings(
     scope: AccountScope,
     serverName: String,
     onBack: () -> Unit,
-    onLogout: () -> Unit,
     feedback: (String) -> Unit,
 ) {
     val coroutines = rememberCoroutineScope()
@@ -72,11 +67,6 @@ internal fun AccountSettings(
     var about by rememberSaveable(scope.account) { mutableStateOf<String?>(null) }
     var typing by rememberSaveable(scope.account) { mutableStateOf<String?>(null) }
     var discard by remember { mutableStateOf(false) }
-    var logout by remember { mutableStateOf(false) }
-    var passwordDialog by remember { mutableStateOf(false) }
-    // Credentials live only in this composition, never in saved instance state or preferences.
-    var password by remember { mutableStateOf("") }
-    var repeatPassword by remember { mutableStateOf("") }
     val target = LocalSettingTarget.current
     val list = rememberLazyListState()
     LaunchedEffect(target, loaded != null, error) {
@@ -89,8 +79,6 @@ internal fun AccountSettings(
                 "about" -> base + 3
                 "presence" -> base + 5
                 "typing" -> base + 7
-                "password",
-                "logout" -> base + 10
                 else -> -1
             }
         if (index >= 0 && loaded != null) list.scrollToItem(index)
@@ -285,26 +273,6 @@ internal fun AccountSettings(
                     }
                 }
             }
-            item { SettingsLabel(ui(R.string.security)) }
-            item {
-                SettingsCard {
-                    SettingsLink(
-                        ui(R.string.change_password),
-                        ui(R.string.choose_a_new_password_for_this_server),
-                        Icons.Outlined.Lock,
-                        { if (!busy) passwordDialog = true },
-                        target = "password",
-                    )
-                    SettingsDivider()
-                    SettingsLink(
-                        ui(R.string.sign_out),
-                        ui(R.string.end_this_account_s_session_on_1_s, serverName),
-                        Icons.Outlined.Logout,
-                        { if (!busy) logout = true },
-                        target = "logout",
-                    )
-                }
-            }
         }
     }
     if (discard)
@@ -326,81 +294,4 @@ internal fun AccountSettings(
                 TextButton(onClick = { discard = false }) { Text(ui(R.string.keep_editing)) }
             },
         )
-    if (logout)
-        AlertDialog(
-            onDismissRequest = { logout = false },
-            title = { Text(ui(R.string.sign_out_2)) },
-            text = { Text(ui(R.string.you_ll_need_to_sign_in_again_on_1_s, serverName)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        logout = false
-                        onLogout()
-                    }
-                ) {
-                    Text(ui(R.string.sign_out))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { logout = false }) { Text(ui(R.string.cancel)) }
-            },
-        )
-    if (passwordDialog) {
-        val closePassword = {
-            passwordDialog = false
-            password = ""
-            repeatPassword = ""
-        }
-        AlertDialog(
-            onDismissRequest = { if (!busy) closePassword() },
-            title = { Text(ui(R.string.change_password)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(ui(R.string.change_password_description, serverName))
-                    OutlinedTextField(
-                        password,
-                        { password = it },
-                        label = { Text(ui(R.string.new_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        enabled = !busy,
-                    )
-                    OutlinedTextField(
-                        repeatPassword,
-                        { repeatPassword = it },
-                        label = { Text(ui(R.string.repeat_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        enabled = !busy,
-                    )
-                    if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled =
-                        !busy &&
-                            password.codePointCount(0, password.length) >= 8 &&
-                            password == repeatPassword,
-                    onClick = {
-                        val chosen = password
-                        call(
-                            ui(R.string.password_changed),
-                            R.string.couldn_t_save_changes,
-                            done = closePassword,
-                        ) {
-                            scope.session.operations().changePassword(chosen)
-                        }
-                    },
-                ) {
-                    Text(if (busy) ui(R.string.changing) else ui(R.string.change_password))
-                }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = closePassword) { Text(ui(R.string.cancel)) }
-            },
-        )
-    }
 }

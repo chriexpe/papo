@@ -1,14 +1,17 @@
 package io.github.chriexpe.papo.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
@@ -132,86 +135,67 @@ internal fun ExternalLinkHost(onRecovery: (String) -> Unit, content: @Composable
         )
 }
 
+/**
+ * Settings › General › Trusted domains: sites that open without the confirmation. A domain is added
+ * from the field and removed at once (`docs/design.md` §8: undone the same way).
+ */
 @Composable
-internal fun LinkSettings() {
+internal fun TrustedDomainSettings(onBack: () -> Unit) {
     val prefs = LocalClientPreferences.current
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     var domain by remember { mutableStateOf("") }
     val host = trustedDomain(domain)
-    androidx.compose.foundation.lazy.LazyColumn(
-        Modifier.fillMaxSize().testTag("link-settings"),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    SettingsPage(
+        ui(R.string.trusted_domains),
+        onBack,
+        Modifier.testTag("link-settings"),
+        scope = ui(R.string.scope_device),
     ) {
-        item {
-            SettingsCard {
-                SettingsSwitch(
-                    ui(R.string.confirm_external_links),
-                    ui(R.string.ask_before_opening_an_unfamiliar_website),
-                    prefs.boolean("confirm-external-links"),
-                    "confirm-external-links",
-                ) {
-                    prefs.set("confirm-external-links", it)
-                }
-            }
+        SettingsNote(ui(R.string.trusted_domains_description))
+        // On a tile, as rows are: the well alone would barely show on the panel.
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(look.blockOuter))
+                .background(colors.surfaceTile)
+                .then(settingTarget("trusted-domains"))
+                .padding(look.spaceSm),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+        ) {
+            WellField(
+                domain,
+                { domain = it },
+                ui(R.string.domain),
+                Modifier.weight(1f).testTag("trusted-domain-field"),
+            )
+            SheetButton(
+                ui(R.string.add),
+                onClick = {
+                    host?.let(prefs::trust)
+                    domain = ""
+                },
+                container = colors.accent,
+                content = colors.accentOn,
+                enabled = host != null,
+            )
         }
-        item { SettingsLabel(ui(R.string.trusted_domains)) }
-        item {
-            Text(ui(R.string.trusted_domains_description))
-        }
-        item {
-            SettingsCard {
-                Column(
-                    Modifier.padding(16.dp).then(settingTarget("trusted-domains")),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        domain,
-                        { domain = it },
-                        Modifier.fillMaxWidth().testTag("trusted-domain-field"),
-                        label = { Text(ui(R.string.domain)) },
-                        placeholder = { Text("example.com") },
-                        singleLine = true,
-                        isError = domain.isNotBlank() && host == null,
-                    )
-                    Button(
-                        enabled = host != null,
-                        onClick = {
-                            prefs.trust(host!!)
-                            domain = ""
-                        },
-                    ) {
-                        Text(ui(R.string.add_trusted_domain))
-                    }
-                }
-            }
-        }
-        if (prefs.trustedDomains.isEmpty())
-            item {
-                Text(
-                    ui(R.string.no_trusted_domains_yet),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        prefs.trustedDomains.sorted().forEach { entry ->
-            item(entry) {
-                SettingsCard {
-                    ListItem(
-                        headlineContent = { Text(entry) },
-                        trailingContent = {
+        if (prefs.trustedDomains.isEmpty()) SettingsNote(ui(R.string.no_trusted_domains_yet))
+        else
+            RowGroup {
+                prefs.trustedDomains.sorted().forEach { entry ->
+                    row {
+                        SettingRow(entry) {
                             IconButton(onClick = { prefs.untrust(entry) }) {
                                 Icon(
                                     Icons.Outlined.DeleteOutline,
                                     ui(R.string.remove_trusted_domain_1_s, entry),
+                                    tint = colors.textSecondary,
                                 )
                             }
-                        },
-                        colors =
-                            ListItemDefaults.colors(
-                                containerColor = androidx.compose.ui.graphics.Color.Transparent
-                            ),
-                    )
+                        }
+                    }
                 }
             }
-        }
     }
 }

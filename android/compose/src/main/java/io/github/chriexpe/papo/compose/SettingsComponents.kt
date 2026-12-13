@@ -37,11 +37,14 @@ internal fun settingTarget(id: String): Modifier {
             highlighted = false
         }
     }
-    return Modifier.bringIntoViewRequester(requester)
-        .background(
-            if (highlighted) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-            RoundedCornerShape(14.dp),
+    // The row a search led to is lit on `surface.selected` for a moment; its row clips the shape.
+    val lit by
+        androidx.compose.animation.animateColorAsState(
+            if (highlighted) PapoTheme.colors.surfaceSelected else Color.Transparent,
+            PapoTheme.motion.fade(),
+            label = "setting target",
         )
+    return Modifier.bringIntoViewRequester(requester).background(lit)
 }
 
 @Composable
@@ -163,20 +166,21 @@ internal fun SettingsDivider() {
     )
 }
 
+/** A failure as one line in danger, with Try again when [retry] can repeat it. */
 @Composable
 internal fun SettingsError(message: String, retry: (() -> Unit)? = null) {
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = look.spaceMd).semantics {
+            liveRegion = LiveRegionMode.Polite
+        },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                message,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (retry != null) TextButton(onClick = retry) { Text(ui(R.string.try_again)) }
-        }
+        Text(message, Modifier.weight(1f), style = look.type.small, color = colors.danger)
+        if (retry != null)
+            TextButton(onClick = retry) {
+                Text(ui(R.string.try_again), style = look.type.smallMedium, color = colors.link)
+            }
     }
 }

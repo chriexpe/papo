@@ -79,11 +79,7 @@ internal fun Welcome(
                 Spacer(Modifier.width(8.dp))
                 Text(ui(R.string.language))
             }
-            if (choosingLanguage)
-                ModalBottomSheet(onDismissRequest = { choosingLanguage = false }) {
-                    LanguageSettings()
-                    Spacer(Modifier.navigationBarsPadding().height(24.dp))
-                }
+            if (choosingLanguage) LanguageSheet { choosingLanguage = false }
             Spacer(Modifier.height(32.dp))
             Text(
                 ui(R.string.good_conversations_start_here),

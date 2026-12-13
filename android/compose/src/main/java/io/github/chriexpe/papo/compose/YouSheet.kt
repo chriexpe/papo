@@ -1,7 +1,7 @@
 // You (papo-compose-design §2.5): a tall sheet from the top pill's avatar. Your card as others see
-// it, presence as a segmented control, the settings search, then the settings pages as rows. A
-// row or a search hit opens its page; the pages are `ClientSettings`'. Presence is saved through
-// the SDK as the Account page saved it.
+// it, presence as a segmented control, the settings search, then the settings pages as rows in two
+// groups. A row or a search hit opens its page; the pages are `ClientSettings`'. Presence is saved
+// through the SDK as the Profile page saved it.
 
 package io.github.chriexpe.papo.compose
 
@@ -21,10 +21,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -38,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,7 +84,7 @@ internal fun YouSheet(
             Modifier.verticalScroll(rememberScrollState()).testTag("you-sheet"),
             verticalArrangement = Arrangement.spacedBy(look.spaceMd),
         ) {
-            YouCard(scope, shown) { onPage("Account", "") }
+            YouCard(scope, shown) { onPage(SettingsPages.PROFILE, "") }
             PresenceChoice(scope)
             SettingsSearchField(query) { query = it }
             if (query.isBlank()) SettingsGroups(serverName, onPage)
@@ -236,42 +243,88 @@ private fun SettingsSearchField(query: String, onChange: (String) -> Unit) {
 }
 
 /**
- * The pages as rows. Until the settings pages are regrouped, the rows are today's pages: the
- * account's (Profile, Blocked, Sessions) and the app's.
+ * The pages as rows in §2.5's two groups, each with a line icon, its name and its state in one line
+ * (`docs/design.md` §8). Voice and video waits for the call UI and is left out until then.
  */
 @Composable
 private fun SettingsGroups(serverName: String, onPage: (String, String) -> Unit) {
-    val destinations = settingsDestinations.associateBy { it.title }
-    val accountPages = listOf("Blocked", "Sessions")
+    val prefs = LocalClientPreferences.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     RowGroup(label = ui(R.string.you_account_on, serverName)) {
         row {
-            SettingRow(
-                ui(R.string.profile),
-                summary = ui(R.string.profile_photo_nickname_status),
-                icon = Icons.Outlined.Person,
-                end = RowEnd.Opens(),
-                onClick = { onPage("Account", "") },
+            PageRow(
+                SettingsPages.PROFILE,
+                ui(R.string.profile_photo_nickname_status),
+                Icons.Outlined.Person,
+                onPage,
             )
         }
-        accountPages
-            .mapNotNull { destinations[it] }
-            .forEach { page -> row { PageRow(page, onPage) } }
+        row {
+            PageRow(
+                SettingsPages.PRIVACY,
+                ui(R.string.privacy_summary),
+                Icons.Outlined.Lock,
+                onPage,
+            )
+        }
     }
     RowGroup(label = ui(R.string.you_app)) {
-        settingsDestinations
-            .filter { it.title !in accountPages }
-            .forEach { page -> row { PageRow(page, onPage) } }
+        row {
+            PageRow(
+                SettingsPages.APPEARANCE,
+                "${prefs.themeChoice.label} · ${ui(prefs.accent.labelId)}",
+                Icons.Outlined.Palette,
+                onPage,
+            )
+        }
+        row {
+            PageRow(
+                SettingsPages.CONVERSATIONS,
+                ui(R.string.conversations_summary),
+                Icons.Outlined.ChatBubbleOutline,
+                onPage,
+            )
+        }
+        row {
+            PageRow(
+                SettingsPages.NOTIFICATIONS,
+                ui(R.string.messages_mentions_and_android_delivery),
+                Icons.Outlined.NotificationsNone,
+                onPage,
+            )
+        }
+        row {
+            PageRow(
+                SettingsPages.GENERAL,
+                ui(R.string.general_summary, downloadLocation(context)),
+                Icons.Outlined.Tune,
+                onPage,
+            )
+        }
+        row {
+            PageRow(
+                SettingsPages.DIAGNOSTICS,
+                ui(R.string.connection_media_cache_and_app_info),
+                Icons.Outlined.MonitorHeart,
+                onPage,
+            )
+        }
     }
 }
 
 @Composable
-private fun PageRow(page: SettingsDestination, onPage: (String, String) -> Unit) {
+private fun PageRow(
+    page: String,
+    summary: String,
+    icon: ImageVector,
+    onPage: (String, String) -> Unit,
+) {
     SettingRow(
-        uiLabel(page.title),
-        summary = page.subtitle,
-        icon = page.icon,
+        settingsPageTitle(page),
+        summary = summary,
+        icon = icon,
         end = RowEnd.Opens(),
-        onClick = { onPage(page.title, "") },
+        onClick = { onPage(page, "") },
     )
 }
 
@@ -288,7 +341,7 @@ private fun SettingsHits(
     val hits = entries.filter { entry ->
         val haystack =
             searchFold(
-                "${entry.title} ${entry.summary} ${uiLabel(entry.page)} ${entry.page} ${entry.keywords}"
+                "${entry.title} ${entry.summary} ${settingsPageTitle(entry.page)} ${entry.keywords}"
             )
         words.all { haystack.contains(it) }
     }
@@ -305,7 +358,7 @@ private fun SettingsHits(
                 row {
                     SettingRow(
                         entry.title,
-                        summary = "${uiLabel(entry.page)} · ${entry.summary}",
+                        summary = "${settingsPageTitle(entry.page)} · ${entry.summary}",
                         end = RowEnd.Opens(),
                         onClick = { onPage(entry.page, entry.id) },
                     )

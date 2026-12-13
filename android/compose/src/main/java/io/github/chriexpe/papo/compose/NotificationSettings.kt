@@ -8,7 +8,6 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -17,9 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAccountNotificationEvent
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -48,12 +45,13 @@ private fun rememberAccountEnabled(scope: AccountScope): Boolean? {
 }
 
 /**
- * Settings › Notifications, in the established layout: Message notifications is this phone's switch
- * for the account (the SDK's phone layer, Christian 2026-12-11), then Android's permission and
- * settings, and how messages reach the phone. Which messages notify is the SDK's policy.
+ * Settings › Notifications as row groups (papo-compose-design §8.1): Message notifications is this
+ * phone's switch for the account (the SDK's phone layer, Christian 2026-12-11), then Android's
+ * permission and settings, and how messages reach the phone. Which messages notify is the SDK's
+ * policy.
  */
 @Composable
-internal fun NotificationSettings(scope: AccountScope) {
+internal fun NotificationSettings(scope: AccountScope, onBack: () -> Unit) {
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -89,31 +87,42 @@ internal fun NotificationSettings(scope: AccountScope) {
         }
     }
     val phoneOn = settings?.enabled
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("notification-settings"),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 40.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    fun openAndroidSettings() {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        )
+    }
+    SettingsPage(
+        ui(R.string.notifications),
+        onBack,
+        Modifier.testTag("notification-settings"),
+        scope = ui(R.string.scope_device),
     ) {
-        item {
-            SettingsCard {
-                SettingsSwitch(
+        RowGroup {
+            row {
+                SettingRow(
                     ui(R.string.message_notifications),
-                    ui(R.string.notifications_description),
-                    phoneOn == true,
-                    "notifications-enabled",
-                    enabled = phoneOn != null && !saving,
-                    onChange = ::setEnabled,
+                    summary = ui(R.string.notifications_description),
+                    // Until the SDK says, the switch waits; a change goes one at a time.
+                    end =
+                        RowEnd.Switch(phoneOn == true) {
+                            if (phoneOn != null && !saving) setEnabled(it)
+                        },
+                    target = "notifications-enabled",
                 )
             }
         }
-        item {
-            SettingsCard {
-                SettingsLink(
+        RowGroup(label = ui(R.string.android_group)) {
+            row {
+                SettingRow(
                     if (available) ui(R.string.android_notifications_allowed)
                     else ui(R.string.allow_android_notifications),
-                    ui(R.string.manage_permission_sound_and_notification_channels),
-                    Icons.Outlined.NotificationsActive,
-                    {
+                    summary = ui(R.string.manage_permission_sound_and_notification_channels),
+                    icon = Icons.Outlined.NotificationsActive,
+                    end = RowEnd.Opens(),
+                    target = "notification-permission",
+                    onClick = {
                         if (
                             Build.VERSION.SDK_INT >= 33 &&
                                 context.checkSelfPermission(
@@ -121,39 +130,25 @@ internal fun NotificationSettings(scope: AccountScope) {
                                 ) != android.content.pm.PackageManager.PERMISSION_GRANTED
                         )
                             permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        else
-                            context.startActivity(
-                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            )
-                    },
-                    target = "notification-permission",
-                )
-                SettingsDivider()
-                SettingsLink(
-                    ui(R.string.android_notification_settings),
-                    ui(R.string.choose_sound_vibration_and_lock_screen_visibility),
-                    Icons.Outlined.Settings,
-                    {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        )
+                        else openAndroidSettings()
                     },
                 )
             }
+            row {
+                SettingRow(
+                    ui(R.string.android_notification_settings),
+                    summary = ui(R.string.choose_sound_vibration_and_lock_screen_visibility),
+                    icon = Icons.Outlined.Settings,
+                    end = RowEnd.Opens(),
+                    onClick = ::openAndroidSettings,
+                )
+            }
         }
-        item {
-            SettingsCard {
-                Column(
-                    Modifier.then(settingTarget("notification-delivery")).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        ui(R.string.background_delivery),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
+        RowGroup {
+            row {
+                SettingRow(
+                    ui(R.string.background_delivery),
+                    summary =
                         when {
                             phoneOn == false -> ui(R.string.notifications_are_off_on_this_device)
                             !available -> ui(R.string.allow_android_notifications_to_receive_alerts)
@@ -161,16 +156,10 @@ internal fun NotificationSettings(scope: AccountScope) {
                             // Push waits for its activation gate: periodic checks deliver.
                             else -> ui(R.string.push_unavailable_description)
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        ui(R.string.notification_preferences_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                    target = "notification-delivery",
+                )
             }
         }
+        SettingsNote(ui(R.string.notification_preferences_description))
     }
 }

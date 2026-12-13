@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,9 +111,10 @@ internal sealed interface RowEnd {
 }
 
 /**
- * A setting or action row: an optional line [icon] in a circle, the [title], a one-line [summary]
- * and its [end]. [danger] draws the title in danger for a destructive action. [target] marks the
- * row a settings search can jump to.
+ * A setting or action row: an optional line [icon] in a circle (or [leading], such as a person's
+ * avatar), the [title], a one-line [summary] and its [end]. [danger] draws the title in danger for
+ * a destructive action. [target] marks the row a settings search can jump to. With [selected] set
+ * the row is one choice of a list (a radio button to TalkBack) and [onClick] picks it.
  */
 @Composable
 internal fun SettingRow(
@@ -124,6 +126,8 @@ internal fun SettingRow(
     danger: Boolean = false,
     target: String = "",
     onClick: (() -> Unit)? = null,
+    selected: Boolean? = null,
+    leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = PapoTheme.colors
@@ -141,6 +145,8 @@ internal fun SettingRow(
         when {
             end is RowEnd.Switch ->
                 Modifier.toggleable(end.on, role = Role.Switch, onValueChange = end.onChange)
+            selected != null && onClick != null ->
+                Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
             onClick != null -> Modifier.clickable(onClick = onClick)
             else -> Modifier
         }
@@ -156,6 +162,7 @@ internal fun SettingRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
     ) {
+        leading?.invoke()
         if (icon != null)
             Box(
                 Modifier.size(36.dp).clip(CircleShape).background(colors.well),

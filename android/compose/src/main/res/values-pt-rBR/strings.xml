@@ -1080,4 +1080,25 @@
     <string name="mute_until_day">"Volta em %1$s às %2$s"</string>
     <string name="mute_until_tomorrow">"Volta amanhã às %1$s"</string>
     <string name="picker_unicode">"Unicode"</string>
+    <string name="privacy_and_security">"Privacidade e segurança"</string>
+    <string name="privacy_summary">"Pessoas bloqueadas, sessões e senha"</string>
+    <string name="conversations_summary">"Horários, avatares, destaques e mídia"</string>
+    <string name="general_summary">"Idioma, links · %1$s"</string>
+    <string name="scope_device">"Neste aparelho"</string>
+    <string name="when_writing">"Ao escrever"</string>
+    <string name="in_the_conversation">"Na conversa"</string>
+    <string name="voice_messages">"Mensagens de voz"</string>
+    <string name="voice_messages_description">"O microfone ao lado do campo de mensagem vazio"</string>
+    <string name="links_group">"Links"</string>
+    <string name="android_group">"Android"</string>
+    <string name="add">"Adicionar"</string>
+    <string name="highlight_short_mention">"Menções"</string>
+    <string name="highlight_short_reply">"Respostas"</string>
+    <string name="highlight_short_role">"Cargos"</string>
+    <string name="colour_amber">"Âmbar"</string>
+    <string name="colour_blue">"Azul"</string>
+    <string name="colour_violet">"Violeta"</string>
+    <string name="colour_green">"Verde"</string>
+    <string name="colour_pink">"Rosa"</string>
+    <string name="colour_yellow">"Amarelo"</string>
 </resources>

@@ -4,7 +4,6 @@ package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -16,59 +15,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 
-internal data class AppearanceSwitch(
-    val key: String,
-    val title: String,
-    val summary: String,
-    val default: Boolean = true,
-)
-
-internal val appearanceSwitches
-    get() =
-        listOf(
-            AppearanceSwitch(
-                "catch-up-hourglass",
-                ui(R.string.catch_up_hourglass),
-                ui(R.string.show_skipped_unread_blocks_and_their_navigation_controls),
-            ),
-            AppearanceSwitch(
-                "open-newest",
-                ui(R.string.open_at_newest_message),
-                ui(R.string.turn_off_to_return_to_where_you_left_off),
-            ),
-            AppearanceSwitch(
-                "avatars",
-                ui(R.string.show_avatars),
-                ui(R.string.keep_profile_pictures_beside_messages),
-            ),
-            AppearanceSwitch(
-                "enter-to-send",
-                ui(R.string.enter_to_send),
-                ui(R.string.enter_to_send_description),
-                false,
-            ),
-            AppearanceSwitch(
-                "timestamps",
-                ui(R.string.show_timestamps),
-                ui(R.string.display_the_time_beside_each_author),
-            ),
-            AppearanceSwitch(
-                "animations",
-                ui(R.string.animate_gifs_and_stickers),
-                ui(R.string.turn_off_motion_while_keeping_images_visible),
-            ),
-            AppearanceSwitch(
-                "description",
-                ui(R.string.show_channel_description_on_open),
-                ui(R.string.expand_it_for_six_seconds_tap_to_keep_it_open),
-                false,
-            ),
-        )
-
 @Composable
-internal fun AppearanceSettings() {
+internal fun AppearanceSettings(onBack: () -> Unit) {
     val prefs = LocalClientPreferences.current
-    var highlightEditor by remember { mutableStateOf(false) }
     var densityEditor by remember { mutableStateOf(false) }
     var fontEditor by remember { mutableStateOf(false) }
     val target = LocalSettingTarget.current
@@ -84,144 +33,121 @@ internal fun AppearanceSettings() {
             "account-note",
             "text-size",
             "message-density",
-            "conversation-label",
-            "highlight-colors",
-        ) + appearanceSwitches.map { it.key }
+        )
     LaunchedEffect(target) {
         val index = order.indexOf(target)
         if (index >= 0) list.scrollToItem(index)
     }
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("appearance-settings"),
-        state = list,
-        contentPadding =
-            PaddingValues(
-                LocalUiDimensions.current.screenPadding,
-                8.dp,
-                LocalUiDimensions.current.screenPadding,
-                40.dp,
-            ),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        item("preview") {
-            SettingsCard {
-                AccountMessagePreview(
-                    prefs.messageAppearance,
-                    showAvatars = prefs.avatars,
-                    showTimestamps = prefs.timestamps,
-                )
-            }
-        }
-        item("preview-note") {
-            Text(
-                ui(R.string.a_live_preview_of_your_theme_and_conversation_layout),
-                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item("theme-label") { SettingsLabel("Theme") }
-        item("theme") {
-            SettingsCard {
-                Column(Modifier.then(settingTarget("theme")).padding(16.dp)) {
-                    Text(ui(R.string.theme), style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("System", "Light", "Dark").forEach { choice ->
-                            FilterChip(
-                                prefs.theme == choice,
-                                { prefs.set("theme", choice) },
-                                label = { Text(uiLabel(choice)) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item("glass") {
-            SettingsCard {
-                SettingsSwitch(
-                    ui(R.string.frosted_controls),
-                    ui(R.string.blur_the_content_behind_floating_bars_and_pills),
-                    prefs.glass,
-                    "glass",
-                ) {
-                    prefs.set("glass", it)
-                }
-            }
-        }
-        item("ui-density") {
-            SettingsCard {
-                Column(Modifier.then(settingTarget("ui-density")).padding(16.dp)) {
-                    Text(ui(R.string.ui_density), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        ui(R.string.ui_density_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(Modifier.fillMaxSize()) {
+        SettingsHeader(ui(R.string.appearance), onBack)
+        LazyColumn(
+            Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("appearance-settings"),
+            state = list,
+            contentPadding =
+                PaddingValues(
+                    LocalUiDimensions.current.screenPadding,
+                    8.dp,
+                    LocalUiDimensions.current.screenPadding,
+                    40.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item("preview") {
+                SettingsCard {
+                    AccountMessagePreview(
+                        prefs.messageAppearance,
+                        showAvatars = prefs.avatars,
+                        showTimestamps = prefs.timestamps,
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        UiDensity.entries.forEach { density ->
-                            FilterChip(
-                                prefs.uiDensity == density,
-                                { prefs.set("ui-density", density.value) },
-                                label = { Text(density.label) },
-                                modifier = Modifier.testTag("ui-density-${density.value}"),
-                            )
+                }
+            }
+            item("preview-note") {
+                Text(
+                    ui(R.string.a_live_preview_of_your_theme_and_conversation_layout),
+                    Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item("theme-label") { SettingsLabel("Theme") }
+            item("theme") {
+                SettingsCard {
+                    Column(Modifier.then(settingTarget("theme")).padding(16.dp)) {
+                        Text(ui(R.string.theme), style = MaterialTheme.typography.titleMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("System", "Light", "Dark").forEach { choice ->
+                                FilterChip(
+                                    prefs.theme == choice,
+                                    { prefs.set("theme", choice) },
+                                    label = { Text(uiLabel(choice)) },
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-        item("account-note") {
-            Text(
-                ui(R.string.appearance_device_scope),
-                Modifier.padding(8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item("text-size") {
-            SettingsCard {
-                SettingsLink(
-                    ui(R.string.account_text_size),
-                    ui(R.string.account_text_size_description),
-                    Icons.Outlined.FormatSize,
-                    onClick = { fontEditor = true },
-                    target = "text-size",
+            item("glass") {
+                SettingsCard {
+                    SettingsSwitch(
+                        ui(R.string.frosted_controls),
+                        ui(R.string.blur_the_content_behind_floating_bars_and_pills),
+                        prefs.glass,
+                        "glass",
+                    ) {
+                        prefs.set("glass", it)
+                    }
+                }
+            }
+            item("ui-density") {
+                SettingsCard {
+                    Column(Modifier.then(settingTarget("ui-density")).padding(16.dp)) {
+                        Text(ui(R.string.ui_density), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            ui(R.string.ui_density_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            UiDensity.entries.forEach { density ->
+                                FilterChip(
+                                    prefs.uiDensity == density,
+                                    { prefs.set("ui-density", density.value) },
+                                    label = { Text(density.label) },
+                                    modifier = Modifier.testTag("ui-density-${density.value}"),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item("account-note") {
+                Text(
+                    ui(R.string.appearance_device_scope),
+                    Modifier.padding(8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        item("message-density") {
-            SettingsCard {
-                SettingsLink(
-                    ui(R.string.message_density),
-                    ui(R.string.message_density_description),
-                    Icons.Outlined.FormatLineSpacing,
-                    onClick = { densityEditor = true },
-                    target = "message-density",
-                )
+            item("text-size") {
+                SettingsCard {
+                    SettingsLink(
+                        ui(R.string.account_text_size),
+                        ui(R.string.account_text_size_description),
+                        Icons.Outlined.FormatSize,
+                        onClick = { fontEditor = true },
+                        target = "text-size",
+                    )
+                }
             }
-        }
-        item("conversation-label") { SettingsLabel(ui(R.string.conversations)) }
-        item("highlight-colors") {
-            SettingsCard {
-                SettingsLink(
-                    ui(R.string.message_highlighting),
-                    ui(R.string.highlight_settings_description),
-                    Icons.Outlined.Palette,
-                    onClick = { highlightEditor = true },
-                    target = "highlight-colors",
-                )
-            }
-        }
-        items(appearanceSwitches, key = { it.key }) { entry ->
-            SettingsCard {
-                SettingsSwitch(
-                    entry.title,
-                    entry.summary,
-                    prefs.boolean(entry.key, entry.default),
-                    entry.key,
-                ) {
-                    prefs.set(entry.key, it)
+            item("message-density") {
+                SettingsCard {
+                    SettingsLink(
+                        ui(R.string.message_density),
+                        ui(R.string.message_density_description),
+                        Icons.Outlined.FormatLineSpacing,
+                        onClick = { densityEditor = true },
+                        target = "message-density",
+                    )
                 }
             }
         }
@@ -236,5 +162,34 @@ internal fun AppearanceSettings() {
             density = true,
             onDismiss = { densityEditor = false },
         )
-    if (highlightEditor) HighlightSettingsSheet(onDismiss = { highlightEditor = false })
 }
+
+/** A theme's name, as its tile and the Theme row show it. */
+internal val io.github.chriexpe.papo.compose.design.Theme.labelId: Int
+    get() =
+        when (this) {
+            io.github.chriexpe.papo.compose.design.Theme.Graphite -> R.string.theme_graphite
+            io.github.chriexpe.papo.compose.design.Theme.Oled -> R.string.theme_oled
+            io.github.chriexpe.papo.compose.design.Theme.Light -> R.string.theme_light
+            io.github.chriexpe.papo.compose.design.Theme.SoftLight -> R.string.theme_soft_light
+        }
+
+/** An accent's name, as its swatch says it. */
+internal val io.github.chriexpe.papo.compose.design.Accent.labelId: Int
+    get() =
+        when (this) {
+            io.github.chriexpe.papo.compose.design.Accent.Blue -> R.string.accent_blue
+            io.github.chriexpe.papo.compose.design.Accent.Indigo -> R.string.accent_indigo
+            io.github.chriexpe.papo.compose.design.Accent.Teal -> R.string.accent_teal
+            io.github.chriexpe.papo.compose.design.Accent.Green -> R.string.accent_green
+            io.github.chriexpe.papo.compose.design.Accent.Pink -> R.string.accent_pink
+            io.github.chriexpe.papo.compose.design.Accent.Orange -> R.string.accent_orange
+        }
+
+/** The Theme row's value: the theme, or Follow the system. */
+internal val ThemeChoice.label: String
+    get() =
+        when (this) {
+            ThemeChoice.FollowSystem -> ui(R.string.theme_follow)
+            is ThemeChoice.Fixed -> ui(theme.labelId)
+        }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CallEnd
+import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Videocam
@@ -131,6 +132,20 @@ internal fun CameraButton(on: Boolean, onClick: () -> Unit, modifier: Modifier =
         if (on) Icons.Outlined.Videocam else Icons.Outlined.VideocamOff,
         ui(if (on) R.string.call_camera_off else R.string.call_camera_on),
         if (on) CallTone.On else CallTone.Rest,
+        onClick,
+        modifier,
+    )
+}
+
+/**
+ * Switches between the phone's front and back cameras; shown only while the camera is on (§7.6).
+ */
+@Composable
+internal fun FlipCameraButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    CallButton(
+        Icons.Outlined.Cameraswitch,
+        ui(R.string.call_flip_camera),
+        CallTone.Rest,
         onClick,
         modifier,
     )

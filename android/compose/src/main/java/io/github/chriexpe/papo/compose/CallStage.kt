@@ -51,6 +51,8 @@ internal class CallStageActions(
     val onTryAgain: () -> Unit = {},
     val onPerson: (String) -> Unit = {},
     val onDismissNotice: () -> Unit = {},
+    val onPeople: () -> Unit = {},
+    val onFlipCamera: () -> Unit = {},
 )
 
 /**
@@ -89,7 +91,13 @@ internal fun CallStage(
     ) {
         CallStatusLine(place, call, actions.onTryAgain)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (people.isEmpty()) Nobody() else RoomOfAvatars(people, actions.onPerson)
+            val now = call?.let { spotlightNow(it) }
+            when {
+                people.isEmpty() -> Nobody()
+                call != null && now?.spotlit != null ->
+                    CallVideoLayout(call, now, actions.onPerson, actions.onPeople)
+                else -> RoomOfAvatars(people, actions.onPerson)
+            }
         }
         // A notice sits one gap above the controls (docs/design.md §17.6).
         if (notice != null)
@@ -99,6 +107,8 @@ internal fun CallStage(
                 CallControlPill {
                     MicrophoneButton(call.microphoneOn, actions.onMicrophone, Modifier.weight(1f))
                     CameraButton(call.cameraOn, actions.onCamera, Modifier.weight(1f))
+                    // Beside the camera once it is on (Christian, 2026-12-13).
+                    if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, Modifier.weight(1f))
                     SoundButton(call.soundOff, actions.onSound, Modifier.weight(1f))
                     LeaveButton(actions.onLeave, Modifier.weight(1f))
                 }

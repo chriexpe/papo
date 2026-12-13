@@ -511,6 +511,11 @@ internal fun ConversationScreen(
                         onHeight = { headerHeight = it },
                     )
             }
+            // The call's video, when it shows here, hangs under the header (§7.3).
+            CallVideoCard(
+                // One gap under the header pill: its height less its own margins, plus the gap.
+                top = headerHeight - LocalUiDimensions.current.floatingPadding * 2 + 8.dp
+            )
             val clearsCatchUp =
                 appearance.catchUpHourglass &&
                     nearBottom &&

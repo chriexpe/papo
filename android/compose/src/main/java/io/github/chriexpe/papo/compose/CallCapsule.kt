@@ -85,7 +85,9 @@ internal fun CallCapsule() {
     val devices = LocalCallDevices.current
     val image by calls.image.collectAsState()
     AnimatedVisibility(
-        image != null && tuck.tucked,
+        image?.let { LocalCallVideoChoice.current?.card(it, spotlightNow(it).spotlit) } == null &&
+            image != null &&
+            tuck.tucked,
         enter = expandHorizontally(PapoTheme.motion.grow()) + fadeIn(PapoTheme.motion.fade()),
         exit = shrinkHorizontally(PapoTheme.motion.exit()) + fadeOut(PapoTheme.motion.exit()),
     ) {

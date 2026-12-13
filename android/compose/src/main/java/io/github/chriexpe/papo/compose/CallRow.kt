@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Videocam
@@ -91,7 +92,12 @@ internal fun CallRowSlot() {
     }
     // In a conversation, reading older messages or typing tucks the row into the title row's
     // capsule (§7.2).
-    val tucked = LocalCallTuck.current?.tucked == true
+    val tuck = LocalCallTuck.current
+    val choice = LocalCallVideoChoice.current
+    // In a conversation a video card takes the row into its foot (§7.3).
+    val spotlit = call?.let { spotlightNow(it).spotlit }
+    val carded = tuck != null && call != null && choice?.card(call, spotlit) != null
+    val tucked = tuck?.tucked == true || carded
     if (tucked) expanded = false
     if (call != null) {
         AnimatedVisibility(
@@ -124,6 +130,11 @@ internal fun CallRowSlot() {
                         call,
                         onCamera = { devices?.camera(call) },
                         onSound = { devices?.sound(call) },
+                        onFlipCamera = { devices?.flipCamera(call) },
+                        onShowVideo =
+                            choice
+                                ?.takeIf { tuck != null && it.canShow(call, spotlit) }
+                                ?.let { { it.show(call) } },
                         onOpenCall =
                             navigation?.let { nav ->
                                 {
@@ -278,9 +289,9 @@ internal fun CallRow(
 }
 
 /**
- * The call's actions, grown out of the row (papo-compose-design §7.1): four equal tiles, Camera,
- * Sound and Open call. Show video joins them with the video cards. Open call is left out where
- * there is nowhere to open it from.
+ * The call's actions, grown out of the row (papo-compose-design §7.1): equal tiles, Show video
+ * (only while someone's camera or share is on and its card is folded away), Camera, Sound and Open
+ * call. Show video and Open call are left out where they have nowhere to lead.
  */
 @Composable
 internal fun CallActionTiles(
@@ -288,11 +299,23 @@ internal fun CallActionTiles(
     onCamera: () -> Unit,
     onSound: () -> Unit,
     onOpenCall: (() -> Unit)?,
+    onShowVideo: (() -> Unit)? = null,
+    onFlipCamera: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Only while someone's camera or share is on and folded away (§7.1).
+        if (onShowVideo != null)
+            ActionTile(
+                Icons.Outlined.Videocam,
+                ui(R.string.call_show_video),
+                ui(R.string.call_show_video),
+                CallTone.Rest,
+                onShowVideo,
+                Modifier.weight(1f),
+            )
         ActionTile(
             if (call.cameraOn) Icons.Outlined.Videocam else Icons.Outlined.VideocamOff,
             ui(R.string.camera),
@@ -301,6 +324,15 @@ internal fun CallActionTiles(
             onCamera,
             Modifier.weight(1f),
         )
+        if (call.cameraOn && onFlipCamera != null)
+            ActionTile(
+                Icons.Outlined.Cameraswitch,
+                ui(R.string.call_flip_camera),
+                ui(R.string.call_flip_camera),
+                CallTone.Rest,
+                onFlipCamera,
+                Modifier.weight(1f),
+            )
         ActionTile(
             if (call.soundOff) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
             ui(R.string.call_sound),

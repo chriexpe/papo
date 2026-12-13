@@ -1,6 +1,7 @@
 package io.github.chriexpe.papo.compose
 
 import com.papo.sdk.generated.FfiCallParticipantItem
+import com.papo.sdk.generated.FfiCameraFacing
 import com.papo.sdk.generated.FfiParticipantVideoBinding
 import com.papo.sdk.generated.FfiRoomParticipantItem
 import com.papo.sdk.generated.FfiVideoKind
@@ -55,6 +56,8 @@ internal data class CallImage(
     val videos: List<CallVideo> = emptyList(),
     /** What went wrong with your devices, as notices say it (docs/design.md §17.6). */
     val notices: Set<CallNotice> = emptySet(),
+    /** Which of the phone's cameras sends; the front one unless you switched. */
+    val cameraFacing: FfiCameraFacing = FfiCameraFacing.FRONT,
 )
 
 /** A device problem a notice tells about (docs/design.md §17.6). */
@@ -77,11 +80,19 @@ internal fun callPerson(item: FfiCallParticipantItem, ringed: Set<String>, you: 
                 Volume(item.microphonePlayback.gainPercent.toInt(), item.microphonePlayback.muted)
         )
 
-/** The pictures [item] publishes that a surface may ask for. */
-internal fun videosOf(item: FfiCallParticipantItem): List<CallVideo> =
-    item.videoTracks.map(FfiParticipantVideoBinding::kind).distinct().map {
+/**
+ * The pictures [item] publishes that a surface may ask for: the server's camera and share flags,
+ * and any track the call already carries (tracks come only once a picture is asked for).
+ */
+internal fun videosOf(item: FfiCallParticipantItem): List<CallVideo> {
+    val flagged = buildList {
+        if (item.device?.cameraOn == true) add(FfiVideoKind.CAMERA)
+        if (item.device?.screenSharing == true) add(FfiVideoKind.SCREEN)
+    }
+    return (flagged + item.videoTracks.map(FfiParticipantVideoBinding::kind)).distinct().map {
         CallVideo(item.userId, it)
     }
+}
 
 private fun person(
     userId: String,

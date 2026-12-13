@@ -94,6 +94,8 @@ internal fun CallScreen(
             onTryAgain = { join() },
             onPerson = { personSheet = it },
             onDismissNotice = { devices?.notice = null },
+            onPeople = { peopleSheet = true },
+            onFlipCamera = { joined?.let { devices?.flipCamera(it) } },
         )
 
     val channelName = scope.channels.rows.items.firstOrNull { it.id == channelId }?.name.orEmpty()
@@ -122,24 +124,30 @@ internal fun CallScreen(
         CallSide.Call -> {
             BackHandler(onBack = onBack)
             HostsCallNotice(devices)
+            // Sideways with pictures, the call goes fullscreen (§7.6).
+            val pictures = joined?.let(::stagePictures).orEmpty()
+            FollowSensor(on = pictures.isNotEmpty())
             var top by remember { mutableStateOf(90.dp) }
-            Box(Modifier.fillMaxSize().background(PapoTheme.colors.surfaceContent)) {
-                CallStage(
-                    place =
-                        listOf(channelName, serverName)
-                            .filter(String::isNotBlank)
-                            .joinToString(" · "),
-                    people = people,
-                    call = joined,
-                    mayJoin = scope.voice.mayJoin(channelId),
-                    joinMicrophone = joinMicrophone,
-                    joinCamera = joinCamera,
-                    notice = devices?.notice,
-                    actions = actions,
-                    top = top,
-                )
-                header { top = it }
-            }
+            if (joined != null && pictures.isNotEmpty() && landscape())
+                CallFullscreen(joined, spotlightNow(joined), actions)
+            else
+                Box(Modifier.fillMaxSize().background(PapoTheme.colors.surfaceContent)) {
+                    CallStage(
+                        place =
+                            listOf(channelName, serverName)
+                                .filter(String::isNotBlank)
+                                .joinToString(" · "),
+                        people = people,
+                        call = joined,
+                        mayJoin = scope.voice.mayJoin(channelId),
+                        joinMicrophone = joinMicrophone,
+                        joinCamera = joinCamera,
+                        notice = devices?.notice,
+                        actions = actions,
+                        top = top,
+                    )
+                    header { top = it }
+                }
         }
     }
 

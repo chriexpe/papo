@@ -66,7 +66,7 @@ internal val LocalMediaViewer =
 internal val LocalViewedMedia = compositionLocalOf<ViewerMedia?> { null }
 internal val LocalInlinePlayer = compositionLocalOf<String?> { null }
 
-private tailrec fun Context.activity(): Activity? =
+internal tailrec fun Context.activity(): Activity? =
     when (this) {
         is Activity -> this
         is ContextWrapper -> baseContext.activity()

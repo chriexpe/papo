@@ -1142,4 +1142,11 @@
     <string name="call_volume_sub">"Guardado neste aparelho para todas as chamadas"</string>
     <string name="call_mute_for_me">"Silenciar para mim"</string>
     <string name="call_view_profile">"Ver perfil"</string>
+    <string name="call_fold">"Recolher o vídeo no cabeçalho"</string>
+    <string name="call_show_video">"Mostrar o vídeo"</string>
+    <string name="call_spotlight">"Destacar"</string>
+    <string name="call_person_options">"Volume e perfil"</string>
+    <string name="call_pin">"Fixar no destaque"</string>
+    <string name="call_unpin">"Desafixar"</string>
+    <string name="call_flip_camera">"Trocar de câmera"</string>
 </resources>

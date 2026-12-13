@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.papo.sdk.generated.FfiCameraFacing
 import com.papo.sdk.generated.FfiSession
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,6 +117,14 @@ internal class CallDevices(private val calls: AppCalls?, private val context: Co
         val call = running ?: return
         if (allowed) calls?.setCamera(call.target, true)
         else notice = ui(R.string.call_camera_permission)
+    }
+
+    /** Switches [call]'s camera between the phone's front and back ones (§7.6). */
+    fun flipCamera(call: CallImage) {
+        val other =
+            if (call.cameraFacing == FfiCameraFacing.FRONT) FfiCameraFacing.BACK
+            else FfiCameraFacing.FRONT
+        calls?.setCameraFacing(call.target, other)
     }
 
     /** Opens [call]'s Sound sheet (papo-compose-design §7.6). */

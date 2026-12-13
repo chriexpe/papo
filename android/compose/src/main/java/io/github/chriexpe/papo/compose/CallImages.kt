@@ -11,6 +11,7 @@ import com.papo.sdk.generated.FfiInputSettings
 import com.papo.sdk.generated.FfiLocalAudio
 import com.papo.sdk.generated.FfiMediaTransportState
 import com.papo.sdk.generated.FfiNoiseSuppressionLevel
+import com.papo.sdk.generated.FfiSpeakingState
 import com.papo.sdk.generated.FfiTalkerView
 
 /** The pill's talkers: at most this many (docs/design.md §17.3). */
@@ -46,6 +47,7 @@ internal fun callImage(
         talkers = talkers,
         videos = data.participants.flatMap(::videosOf),
         notices = data.warnings.mapNotNull(::noticeOf).toSet(),
+        cameraFacing = data.settings.cameraFacing,
     )
 }
 
@@ -93,3 +95,17 @@ internal fun joinSettings(microphone: Boolean, camera: Boolean) =
                 releaseDelayMs = 200u,
             ),
     )
+
+/** The notification's and the service's view of one attempt (see [CallLease]). */
+internal fun callLease(target: CallControlTarget, data: FfiActiveCallData): CallLease {
+    val speaking = data.participants.firstOrNull { it.speaking == FfiSpeakingState.SELECTED }
+    return CallLease(
+        target = target,
+        channelId = data.channelId,
+        connected = data.phase is FfiCallPhase.Connected,
+        microphoneOn = data.settings.audio is FfiLocalAudio.Live,
+        cameraOn = data.settings.cameraOn,
+        people = data.participants.size,
+        speaking = speaking?.let { it.nickname ?: it.username },
+    )
+}

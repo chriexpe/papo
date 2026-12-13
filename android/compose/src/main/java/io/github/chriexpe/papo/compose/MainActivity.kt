@@ -248,6 +248,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
         }
     }
     val callDevices = rememberCallDevices()
+    val callVideoChoice = remember { CallVideoChoice() }
     val callNavigation =
         CallNavigation(
             openCall = { server, user, channel ->
@@ -352,6 +353,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                 LocalOpenExternalProfile provides { externalAuthor = it },
                 LocalCallDevices provides callDevices,
                 LocalCallNavigation provides callNavigation,
+                LocalCallVideoChoice provides callVideoChoice,
             ) {
                 AppShell(
                     ShellState(
@@ -391,6 +393,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                             onRevealingChannels = { revealingChannels = it },
                         )
                 }
+                // Over the whole conversation, when its video card goes fullscreen (§7.6).
+                if (showingConversation) CallCardFullscreen()
             }
         }
         profileOf?.let { (account, id) ->

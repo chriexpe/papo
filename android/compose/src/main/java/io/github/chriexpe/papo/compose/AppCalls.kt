@@ -3,19 +3,18 @@ package io.github.chriexpe.papo.compose
 import android.app.Application
 import android.content.Intent
 import android.util.Log
-import com.papo.sdk.ChannelState
-import com.papo.sdk.channelDeliveries
 import com.papo.sdk.clientCalls
 import com.papo.sdk.generated.FfiActiveCallData
 import com.papo.sdk.generated.FfiAudioSource
 import com.papo.sdk.generated.FfiCall
 import com.papo.sdk.generated.FfiCallEndReason
-import com.papo.sdk.generated.FfiCallPhase
+import com.papo.sdk.generated.FfiCallSlots
+import com.papo.sdk.generated.FfiCameraFacing
 import com.papo.sdk.generated.FfiClient
 import com.papo.sdk.generated.FfiClientCallView
-import com.papo.sdk.generated.FfiLocalAudio
+import com.papo.sdk.generated.FfiPlaced
 import com.papo.sdk.generated.FfiSession
-import com.papo.sdk.generated.FfiSpeakingState
+import com.papo.sdk.generated.FfiSlotContender
 import com.papo.sdk.generated.FfiTalkerView
 import com.papo.sdk.generated.FfiTalkers
 import kotlin.coroutines.cancellation.CancellationException
@@ -23,7 +22,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,9 +41,6 @@ internal data class CallLease(
     /** The name of whoever the server says is speaking, when someone is. */
     val speaking: String?,
 )
-
-/** The names a call is shown under, as far as they are known yet. */
-internal data class CallPlace(val channel: String? = null, val server: String? = null)
 
 /**
  * How the last attempt ended, for the words the call screens show: which call it was ([channelId],
@@ -95,6 +90,12 @@ internal class AppCalls(private val application: Application, private val sdk: A
 
     /** The running call as the call row and the call screen draw it; null without a call. */
     val image: StateFlow<CallImage?> = mutableImage.asStateFlow()
+
+    /** Which picture the call screen spotlights (the SDK's rule). */
+    val spotlight = CallSpotlight(scope)
+
+    /** The pictures the screens show, and their surfaces. */
+    val videos = CallVideos(scope) { target -> runningFor(target) }
 
     /** In-app players, which give way while a call runs. */
     val playback = CallPlaybackYield()
@@ -161,6 +162,31 @@ internal class AppCalls(private val application: Application, private val sdk: A
         return withCall(target, "volume") { it.play(userId, volume) }
     }
 
+    /**
+     * Who of [contenders] fills [room] places of one surface of [target]'s call, by the SDK's slot
+     * rule (docs/design.md §17.12), which reads the call's own talking history. Null when that
+     * attempt is not the running one.
+     */
+    fun place(
+        target: CallControlTarget,
+        slots: FfiCallSlots,
+        contenders: List<FfiSlotContender>,
+        room: Int,
+    ): FfiPlaced? {
+        if (runningFor(target) == null) return null
+        val talkers = heard ?: return null
+        return try {
+            slots.place(contenders, room.coerceAtLeast(0).toUInt(), talkers)
+        } catch (refused: Exception) {
+            Log.w(TAG, "slot placement refused: ${refused::class.simpleName}")
+            null
+        }
+    }
+
+    /** Sends [target]'s camera from the phone's front or back camera. */
+    fun setCameraFacing(target: CallControlTarget, facing: FfiCameraFacing): Boolean =
+        withCall(target, "camera facing") { it.setCameraFacing(facing) }
+
     /** Leaves [target]'s call; never asks (docs/design.md §17.3). */
     fun leave(target: CallControlTarget): Boolean = withCall(target, "leave") { it.leave() }
 
@@ -212,10 +238,11 @@ internal class AppCalls(private val application: Application, private val sdk: A
                     val replaced = mutableLease.value?.target != target
                     if (replaced) bind(client, target, data)
                     else if (call == null) attach(client, target)
-                    mutableLease.value = lease(target, data)
+                    mutableLease.value = callLease(target, data)
                     giveVolumes(target, data)
                     val history = heard ?: FfiTalkers().also { heard = it }
                     show(target, data, history.observeActive(active))
+                    spotlight.observe(active, history)
                     if (replaced || !VoiceCallService.running) startService()
                 }
             is FfiClientCallView.Ended -> {
@@ -248,7 +275,9 @@ internal class AppCalls(private val application: Application, private val sdk: A
         mutablePlace.value = CallPlace()
         playback.callRunning(true)
         attach(client, target)
-        placeJob = scope.launch { followPlace(client, data) }
+        placeJob = scope.launch {
+            followCallPlace(client, data) { mutablePlace.value = it(mutablePlace.value) }
+        }
     }
 
     /**
@@ -303,6 +332,8 @@ internal class AppCalls(private val application: Application, private val sdk: A
     }
 
     private fun releaseAttempt() {
+        videos.reset()
+        spotlight.reset()
         volumesGiven.clear()
         redraw?.cancel()
         redraw = null
@@ -344,34 +375,6 @@ internal class AppCalls(private val application: Application, private val sdk: A
             }
         }
 
-    private suspend fun followPlace(client: FfiClient, data: FfiActiveCallData) {
-        val channels = ChannelState()
-        try {
-            client.waitForSession(data.account).use { session ->
-                coroutineScope {
-                    launch {
-                        session.serverMetadata().collect { metadata ->
-                            mutablePlace.value =
-                                mutablePlace.value.copy(server = metadata.server?.name)
-                        }
-                    }
-                    session.channelDeliveries().collect { delivery ->
-                        channels.apply(delivery)
-                        val name = channels.rows.items.firstOrNull { it.id == data.channelId }?.name
-                        mutablePlace.value = mutablePlace.value.copy(channel = name)
-                    }
-                }
-            }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (failure: Exception) {
-            // Names are a nicety: the call goes on under the app's name.
-            Log.w(TAG, "call place unavailable: ${failure::class.simpleName}")
-        } finally {
-            channels.close()
-        }
-    }
-
     private fun startService() {
         try {
             application.startForegroundService(Intent(application, VoiceCallService::class.java))
@@ -402,19 +405,5 @@ internal class AppCalls(private val application: Application, private val sdk: A
                 volume.percent.toUShort(),
                 volume.muted,
             )
-
-        fun lease(target: CallControlTarget, data: FfiActiveCallData): CallLease {
-            val speaking =
-                data.participants.firstOrNull { it.speaking == FfiSpeakingState.SELECTED }
-            return CallLease(
-                target = target,
-                channelId = data.channelId,
-                connected = data.phase is FfiCallPhase.Connected,
-                microphoneOn = data.settings.audio is FfiLocalAudio.Live,
-                cameraOn = data.settings.cameraOn,
-                people = data.participants.size,
-                speaking = speaking?.let { it.nickname ?: it.username },
-            )
-        }
     }
 }

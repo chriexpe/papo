@@ -210,6 +210,10 @@ fn serve(
 
 /// Claims the name on the session bus; `None` when there is no bus.
 async fn claim(launch: &Launch, quitting: Arc<AtomicBool>) -> Option<Claim> {
+    if !crate::desktop_bus::PRESENT {
+        // A Mac's later launch reopens the running app through the system instead.
+        return None;
+    }
     single_instance::claim(
         zbus::connection::Builder::session(),
         launch,
@@ -239,13 +243,19 @@ async fn run(
     let signals = ExitSignals::install()
         .inspect_err(|error| log::warn!("SIGTERM and SIGINT keep their default action: {error}"))
         .ok();
-    let hosts = match zbus::Connection::session().await {
-        Ok(connection) => Some(tray_host::TrayHosts::watch(connection, tray_grace).await),
-        Err(error) => {
-            log::warn!("no tray watch: the session bus failed: {error}");
-            app.tray_host(false);
-            None
+    let hosts = if crate::desktop_bus::PRESENT {
+        match zbus::Connection::session().await {
+            Ok(connection) => Some(tray_host::TrayHosts::watch(connection, tray_grace).await),
+            Err(error) => {
+                log::warn!("no tray watch: the session bus failed: {error}");
+                app.tray_host(false);
+                None
+            }
         }
+    } else {
+        // No bus to watch: as when it fails (on macOS the menu bar shows the icon regardless).
+        app.tray_host(false);
+        None
     };
     serve_app(app.as_ref(), instance, signals, hosts, &quitting, stopped).await;
 }

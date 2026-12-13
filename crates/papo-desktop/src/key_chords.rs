@@ -7,7 +7,8 @@
 //! Control on macOS and no Super elsewhere; a check that refuses `logo` everywhere refuses every
 //! ⌘ key on a Mac.
 //!
-//! Owns matching a key to one of Papo's chords; what each key does is its handler's.
+//! Owns matching a key to one of Papo's chords, and making each chord's key event (`press`);
+//! what each key does is its handler's.
 
 use rune::{Key, KeyEvent, Mods};
 
@@ -150,8 +151,7 @@ pub(crate) fn full_screen(key: &KeyEvent) -> bool {
     key.key == Key::Function(11) && key.mods == Mods::default()
 }
 
-/// The primary key as Rune reports it on this platform, for tests that press Papo's keys.
-#[cfg(test)]
+/// The primary key as Rune reports it on this platform (a menu replays Papo's keys with it).
 pub(crate) fn primary_mods() -> Mods {
     Mods {
         cmd: true,
@@ -161,8 +161,8 @@ pub(crate) fn primary_mods() -> Mods {
     }
 }
 
-/// Papo's keys as this platform's keyboard sends them, for tests that press them.
-#[cfg(test)]
+/// Papo's keys as this platform's keyboard sends them: what a menu item replays
+/// (`app_menus`), and what tests press.
 pub(crate) mod press {
     use rune::{Key, KeyEvent, Mods};
 
@@ -217,7 +217,36 @@ pub(crate) mod press {
         }
     }
 
+    /// The primary key and Shift with `letter`: Ctrl+⇧M, or ⌘⇧M on macOS.
+    pub(crate) fn primary_shift(letter: char) -> KeyEvent {
+        KeyEvent {
+            key: Key::Command(letter),
+            mods: Mods {
+                shift: true,
+                ..primary_mods()
+            },
+        }
+    }
+
+    /// Full screen: F11, or ⌃⌘F on macOS.
+    pub(crate) fn full_screen() -> KeyEvent {
+        if MAC {
+            return KeyEvent {
+                key: Key::Command('f'),
+                mods: Mods {
+                    ctrl: true,
+                    ..primary_mods()
+                },
+            };
+        }
+        KeyEvent {
+            key: Key::Function(11),
+            mods: Mods::default(),
+        }
+    }
+
     /// The next server (Ctrl+Tab, ⌃Tab), or the previous one with Shift.
+    #[cfg(test)]
     pub(crate) fn server(back: bool) -> KeyEvent {
         KeyEvent {
             key: Key::Tab,

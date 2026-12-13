@@ -49,8 +49,9 @@ impl Shell {
             tx.set_title(crate::strings::window_title());
             // The samples speak it too.
             self.refresh_showroom();
-            // The tray's tooltip and menu speak it too.
+            // The tray's tooltip and menu speak it too, and so do the app's menus.
             self.tray_language_changed();
+            self.menus_language_changed();
         }
     }
 

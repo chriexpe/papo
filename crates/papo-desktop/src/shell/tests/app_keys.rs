@@ -385,3 +385,27 @@ fn a_press_outside_ctrl_k_closes_it_and_presses_nothing_under_it() {
     assert!(rt.state.jump.is_none(), "it closes");
     assert_eq!(channel(&rt), shown, "the row under it is not pressed");
 }
+
+#[test]
+fn a_menu_item_does_what_its_key_does_and_nothing_where_the_key_would_not() {
+    let mut rt = three_servers();
+    rt.update(|shell, tx| crate::app_menus::pick(shell, "shortcuts", tx));
+    rt.frame(FRAME_S);
+    assert!(
+        rt.state.shortcuts_open,
+        "Keyboard shortcuts opens the sheet"
+    );
+    rt.update(|shell, tx| crate::app_menus::pick(shell, "shortcuts", tx));
+    rt.frame(FRAME_S);
+    assert!(!rt.state.shortcuts_open, "and closes it, as its key does");
+    rt.update(|shell, tx| crate::app_menus::pick(shell, "unread-next", tx));
+    rt.frame(FRAME_S);
+    assert_eq!(channel(&rt).as_deref(), Some("Lumen-media"));
+    rt.update(|shell, tx| crate::app_menus::pick(shell, "settings", tx));
+    rt.frame(FRAME_S);
+    assert!(rt.state.settings().is_some(), "Settings… opens the panel");
+    // Behind the panel, the conversation's keys wait, so their items do nothing.
+    rt.update(|shell, tx| crate::app_menus::pick(shell, "unread-next", tx));
+    rt.frame(FRAME_S);
+    assert_eq!(channel(&rt).as_deref(), Some("Lumen-media"));
+}

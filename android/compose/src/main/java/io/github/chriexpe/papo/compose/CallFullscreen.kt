@@ -8,7 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +43,10 @@ private const val CONTROLS_MS = 3_000L
 /** The vertical control pill's width and its buttons' side. */
 private val PILL_WIDTH = 64.dp
 private val BUTTON = 48.dp
+
+/** The corner row's pill and its buttons: the avatars' size (Christian, 2026-12-13). */
+private val CORNER_PILL = 48.dp
+private val CORNER_BUTTON = 40.dp
 
 /** Whether the phone is on its side now. */
 @Composable
@@ -76,14 +82,16 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
     var alone by remember { mutableStateOf(false) }
     if (now.spotlit == null) alone = false
     var shown by remember { mutableStateOf(true) }
-    LaunchedEffect(touches) {
+    LaunchedEffect(touches, alone) {
         shown = true
+        // Only Full screen fades; the people view keeps its buttons in the corner (§7.6).
+        if (!alone) return@LaunchedEffect
         delay(CONTROLS_MS)
         shown = false
     }
     Box(
         Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
-            // Any touch brings the controls back; the touch still reaches what it hit.
+            // Any touch brings everything back; the touch still reaches what it hit.
             awaitPointerEventScope {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -92,7 +100,6 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
             }
         }
     ) {
-        // The pictures take the whole width; the controls float over its right edge (§7.6).
         Box(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
             CallVideoLayout(
                 call,
@@ -102,39 +109,63 @@ internal fun CallFullscreen(call: CallImage, now: SpotlightNow, actions: CallSta
                 wide = true,
                 alone = alone,
                 onAlone = { alone = !alone },
+                chrome = shown,
+                // Sideways the buttons take the band's corner, the avatars left of them.
+                trailing = if (alone) null else ({ CornerControls(call, actions) }),
             )
         }
-        AnimatedVisibility(
-            shown,
-            Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
-            enter = fadeIn(PapoTheme.motion.fade()),
-            exit = fadeOut(PapoTheme.motion.exit()),
-        ) {
-            GlassPill(
-                Modifier.width(PILL_WIDTH),
-                shape = RoundedCornerShape(PapoTheme.look.pillCorner(PILL_WIDTH)),
+        if (alone) {
+            AnimatedVisibility(
+                shown,
+                Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+                enter = fadeIn(PapoTheme.motion.fade()),
+                exit = fadeOut(PapoTheme.motion.exit()),
             ) {
-                Column(
-                    Modifier.padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                GlassPill(
+                    Modifier.width(PILL_WIDTH),
+                    shape = RoundedCornerShape(PapoTheme.look.pillCorner(PILL_WIDTH)),
                 ) {
-                    val button = Modifier.size(BUTTON)
-                    MicrophoneButton(call.microphoneOn, actions.onMicrophone, button)
-                    CameraButton(call.cameraOn, actions.onCamera, button)
-                    if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, button)
-                    SoundButton(call.soundOff, actions.onSound, button)
-                    LeaveButton(actions.onLeave, button)
+                    Column(
+                        Modifier.padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val button = Modifier.size(BUTTON)
+                        MicrophoneButton(call.microphoneOn, actions.onMicrophone, button)
+                        CameraButton(call.cameraOn, actions.onCamera, button)
+                        if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, button)
+                        SoundButton(call.soundOff, actions.onSound, button)
+                        LeaveButton(actions.onLeave, button)
+                    }
                 }
             }
+            // The mic's state never fades: off, it stays where its button was.
+            if (!shown && !call.microphoneOn)
+                MicrophoneButton(
+                    false,
+                    actions.onMicrophone,
+                    Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).size(BUTTON),
+                )
         }
-        // The mic's state never fades: off, it stays where its button was.
-        if (!shown && !call.microphoneOn)
-            MicrophoneButton(
-                false,
-                actions.onMicrophone,
-                Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).size(BUTTON),
-            )
+    }
+}
+
+/** The call's buttons in the band's corner, as small as the avatars beside them (§7.6). */
+@Composable
+private fun CornerControls(call: CallImage, actions: CallStageActions) {
+    GlassPill(shape = RoundedCornerShape(PapoTheme.look.pillCorner(CORNER_PILL))) {
+        Row(
+            Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val button = Modifier.size(CORNER_BUTTON)
+            MicrophoneButton(call.microphoneOn, actions.onMicrophone, button)
+            CameraButton(call.cameraOn, actions.onCamera, button)
+            if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, button)
+            SoundButton(call.soundOff, actions.onSound, button)
+            LeaveButton(actions.onLeave, Modifier.width(52.dp).height(CORNER_BUTTON))
+        }
     }
 }
 

@@ -3,6 +3,7 @@ package io.github.chriexpe.papo.compose
 import android.app.Application
 import android.content.Intent
 import android.util.Log
+import com.papo.sdk.NativeVideo
 import com.papo.sdk.clientCalls
 import com.papo.sdk.generated.FfiActiveCallData
 import com.papo.sdk.generated.FfiCall
@@ -64,6 +65,7 @@ internal class AppCalls(private val application: Application, private val sdk: A
     private var started = false
     private var call: FfiCall? = null
     private var placeJob: Job? = null
+    private var turnsJob: Job? = null
     // The attempt's talking history (rings and recent talkers), and the redraw a hold's end needs.
     private var heard: FfiTalkers? = null
     private var shown: Pair<CallControlTarget, FfiActiveCallData>? = null
@@ -281,6 +283,12 @@ internal class AppCalls(private val application: Application, private val sdk: A
         mutablePlace.value = CallPlace()
         playback.callRunning(true)
         attach(client, target)
+        // The screen turned: the engine reopens an open camera the right way up.
+        turnsJob = scope.launch {
+            NativeVideo.cameraTurns.collect {
+                runningFor(target)?.let { running -> attempt("turn") { running.devicesChanged() } }
+            }
+        }
         placeJob = scope.launch {
             followCallPlace(client, data) { mutablePlace.value = it(mutablePlace.value) }
         }
@@ -339,6 +347,8 @@ internal class AppCalls(private val application: Application, private val sdk: A
         heard?.close()
         heard = null
         placeJob?.cancel()
+        turnsJob?.cancel()
+        turnsJob = null
         placeJob = null
         audio.release()
         call?.close()

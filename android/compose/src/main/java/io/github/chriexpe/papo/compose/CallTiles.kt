@@ -26,25 +26,29 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.papo.sdk.VideoSize
 import com.papo.sdk.generated.FfiVideoKind
 
-/**
- * A received picture's shape until the SDK says each one's size: the bots' and most cameras' 16
- * : 9. A picture is letterboxed in it, never stretched past it.
- */
+/** A picture's shape until its first frame says (most cameras' 16 : 9), and the bounds. */
 private const val PICTURE_ASPECT = 16f / 9f
+private const val TALLEST = 9f / 16f
+private const val WIDEST = 21f / 9f
 
 /**
  * A tile's dark letterbox and its name chip's glass (docs/design.md §17.2: dark in every theme).
@@ -58,25 +62,42 @@ private val CHIP = Color.Black.copy(alpha = 0.55f)
  */
 @Composable
 internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier = Modifier) {
+    // Your own camera is its local preview, mirrored for you (docs/design.md §17.2); others see
+    // it the right way round. It is never asked of the server.
+    val local = call.people.any { it.you && it.userId == video.userId }
+    var size by remember(call.target, video) { mutableStateOf<VideoSize?>(null) }
     BoxWithConstraints(modifier.background(LETTERBOX), contentAlignment = Alignment.Center) {
-        val wide = maxHeight.value > 0f && maxWidth / maxHeight > PICTURE_ASPECT
+        val aspect = pictureAspect(size)
+        val wide = maxHeight.value > 0f && maxWidth / maxHeight > aspect
         val videos = appCalls()?.videos ?: return@BoxWithConstraints
         val owner = remember { Any() }
-        DisposableEffect(videos, call.target, video) {
-            videos.want(owner, call.target, setOf(video))
+        DisposableEffect(videos, call.target, video, local) {
+            if (!local) videos.want(owner, call.target, setOf(video))
             onDispose { videos.unwant(owner) }
         }
         key(call.target, video) {
             AndroidView(
                 factory = { context ->
                     TextureView(context).apply {
-                        surfaceTextureListener = PictureSurface(videos, call.target, video)
+                        surfaceTextureListener =
+                            PictureSurface(videos, call.target, video, local) { size = it }
                     }
                 },
-                modifier = Modifier.aspectRatio(PICTURE_ASPECT, matchHeightConstraintsFirst = wide),
+                modifier =
+                    Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = wide)
+                        .then(if (local) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
             )
         }
     }
+}
+
+/**
+ * A picture's shape from its shown [size] (docs/design.md §17.2: kept between 9 : 16 and 21 : 9, a
+ * picture past them fitted with bars); 16 : 9 until its first frame says.
+ */
+internal fun pictureAspect(size: VideoSize?): Float {
+    if (size == null || size.width <= 0 || size.height <= 0) return PICTURE_ASPECT
+    return (size.width.toFloat() / size.height).coerceIn(TALLEST, WIDEST)
 }
 
 /** Binds the picture when its texture comes, gives it back when the texture goes. */
@@ -84,11 +105,13 @@ private class PictureSurface(
     private val videos: CallVideos,
     private val target: CallControlTarget,
     private val video: CallVideo,
+    private val local: Boolean,
+    private val onSize: (VideoSize?) -> Unit,
 ) : TextureView.SurfaceTextureListener {
     private var attachment: VideoAttachment? = null
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-        attachment = videos.attach(target, video, texture)
+        attachment = videos.attach(target, video, texture, local, onSize)
     }
 
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) =
@@ -118,6 +141,7 @@ internal fun CallTile(
     onHold: () -> Unit,
     modifier: Modifier = Modifier,
     corner: (@Composable () -> Unit)? = null,
+    chrome: Boolean = true,
 ) {
     val colors = PapoTheme.colors
     val shape = RoundedCornerShape(PapoTheme.look.radiusCard)
@@ -145,12 +169,14 @@ internal fun CallTile(
             )
         if (person.talking && !share)
             Box(Modifier.fillMaxSize().border(CALL_RING, colors.callSpeaking, shape))
-        NameChip(
-            if (share) ui(R.string.call_screen_of, name) else name,
-            micOff = person.micOff && !share,
-            share = share,
-            Modifier.align(Alignment.BottomStart).padding(8.dp),
-        )
+        // Full screen fades the name with its controls; the talking ring stays.
+        if (chrome)
+            NameChip(
+                if (share) ui(R.string.call_screen_of, name) else name,
+                micOff = person.micOff && !share,
+                share = share,
+                Modifier.align(Alignment.BottomStart).padding(8.dp),
+            )
         if (corner != null) Row(Modifier.align(Alignment.TopEnd)) { corner() }
     }
 }

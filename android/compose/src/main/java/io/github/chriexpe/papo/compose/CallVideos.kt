@@ -4,6 +4,7 @@ import android.graphics.SurfaceTexture
 import android.util.Log
 import android.view.Surface
 import com.papo.sdk.NativeVideo
+import com.papo.sdk.VideoSize
 import com.papo.sdk.generated.FfiCall
 import com.papo.sdk.generated.FfiVideoDestination
 import com.papo.sdk.generated.FfiVideoTarget
@@ -79,8 +80,10 @@ internal class CallVideos(
         target: CallControlTarget,
         video: CallVideo,
         texture: SurfaceTexture,
+        local: Boolean,
+        onSize: (VideoSize?) -> Unit,
     ): VideoAttachment {
-        val attachment = VideoAttachment(target, video, Surface(texture), texture)
+        val attachment = VideoAttachment(target, video, Surface(texture), texture, local, onSize)
         attached += attachment
         bind(attachment)
         return attachment
@@ -98,13 +101,23 @@ internal class CallVideos(
         if (call == null) return
         attachment.binding = scope.launch {
             try {
-                attachment.destination =
-                    NativeVideo.bind(
-                        call,
-                        attachment.surface,
-                        attachment.video.userId,
-                        attachment.video.kind,
-                    )
+                val destination =
+                    if (attachment.local)
+                        NativeVideo.bindLocalPreview(
+                            call,
+                            attachment.surface,
+                            attachment.video.userId,
+                        )
+                    else
+                        NativeVideo.bind(
+                            call,
+                            attachment.surface,
+                            attachment.video.userId,
+                            attachment.video.kind,
+                        )
+                attachment.destination = destination
+                // The picture's real shape, once its first frame is drawn and on each change.
+                NativeVideo.shownSize(destination).collect(attachment.onSize)
             } catch (cancellation: CancellationException) {
                 // Detached mid-bind: NativeVideo.bind released what it had made.
                 throw cancellation
@@ -137,12 +150,17 @@ internal class CallVideos(
     }
 }
 
-/** One picture of one attempt drawn on one texture, from [CallVideos.attach] to its detach. */
+/**
+ * One picture of one attempt drawn on one texture, from [CallVideos.attach] to its detach: a
+ * received one, or your own camera's preview when [local]. [onSize] hears its shown size.
+ */
 internal class VideoAttachment(
     val target: CallControlTarget,
     val video: CallVideo,
     val surface: Surface,
     val texture: SurfaceTexture,
+    val local: Boolean,
+    val onSize: (VideoSize?) -> Unit,
 ) {
     internal var binding: Job? = null
     internal var destination: FfiVideoDestination? = null

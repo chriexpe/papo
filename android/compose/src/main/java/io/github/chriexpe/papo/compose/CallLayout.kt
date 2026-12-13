@@ -64,6 +64,8 @@ internal fun CallVideoLayout(
     wide: Boolean = false,
     alone: Boolean = false,
     onAlone: (() -> Unit)? = null,
+    chrome: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val spotlit = now.spotlit ?: return
     val spotlight = appCalls()?.spotlight
@@ -82,6 +84,8 @@ internal fun CallVideoLayout(
                 }
             },
             onHold = { placed -> onPerson(placed.person.userId) },
+            chrome = chrome,
+            trailing = trailing,
             corner = { video ->
                 if (video != spotlit) null
                 else {
@@ -114,7 +118,13 @@ internal fun CallVideoLayout(
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = GAP)) {
-        val pictures = stagePictures(call)
+        // Your own camera takes a tile as anyone's (its mirrored preview), never the spotlight.
+        val own =
+            call.people
+                .firstOrNull(CallPerson::you)
+                ?.takeIf { call.cameraOn }
+                ?.let { CallVideo(it.userId, FfiVideoKind.CAMERA) }
+        val pictures = (stagePictures(call) + listOfNotNull(own)).distinct()
         val shares = pictures.any { it.kind == FfiVideoKind.SCREEN }
         // Fullscreen (a phone on its side) takes the viewer's sizes (docs/design.md §17.12).
         val columns = if (wide) WIDE_COLUMNS else GRID_COLUMNS
@@ -134,7 +144,7 @@ internal fun CallVideoLayout(
                 cells,
                 columns,
                 maxHeight,
-                TileActions(tiles.onTap, tiles.onHold) { null },
+                TileActions(tiles.onTap, tiles.onHold, { null }, tiles.chrome, tiles.trailing),
                 onPerson,
                 onMore,
             )
@@ -177,7 +187,7 @@ private fun GridLayout(
                 repeat(columns - row.size) { Box(Modifier.weight(1f)) }
             }
         }
-        if (rest.isNotEmpty()) AvatarRow(call, rest, onPerson, onMore)
+        AvatarBand(call, rest, onPerson, onMore, tiles.trailing)
     }
 }
 
@@ -214,7 +224,7 @@ private fun SpotlightLayout(
                 }
                 if (below.size < ROW_PLACES) Box(Modifier.weight(1f))
             }
-        if (rest.isNotEmpty()) AvatarRow(call, rest, onPerson, onMore)
+        AvatarBand(call, rest, onPerson, onMore, tiles.trailing)
     }
 }
 
@@ -228,11 +238,10 @@ private fun AvatarRow(
     people: List<CallPerson>,
     onPerson: (String) -> Unit,
     onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
 ) {
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().height(AVATAR_BAND),
-        contentAlignment = Alignment.Center,
-    ) {
+    BoxWithConstraints(modifier.height(AVATAR_BAND), contentAlignment = alignment) {
         val each = ROW_AVATAR + CALL_RING * 4
         val fit = ((maxWidth + AVATAR_GAP) / (each + AVATAR_GAP)).toInt().coerceAtLeast(1)
         val room = if (people.size > fit) fit - 1 else people.size
@@ -277,12 +286,52 @@ private fun AvatarRow(
     }
 }
 
-/** What touching a tile does (papo-compose-design §7.6). */
+/**
+ * The avatar row, with [trailing] (the call's buttons, sideways) at its end: the avatars then start
+ * at the left and the buttons take the corner (papo-compose-design §7.6).
+ */
+@Composable
+private fun AvatarBand(
+    call: CallImage,
+    people: List<CallPerson>,
+    onPerson: (String) -> Unit,
+    onMore: () -> Unit,
+    trailing: (@Composable () -> Unit)?,
+) {
+    if (trailing == null) {
+        if (people.isNotEmpty()) AvatarRow(call, people, onPerson, onMore, Modifier.fillMaxWidth())
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(GAP),
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (people.isNotEmpty())
+                AvatarRow(
+                    call,
+                    people,
+                    onPerson,
+                    onMore,
+                    Modifier.fillMaxWidth(),
+                    Alignment.CenterStart,
+                )
+        }
+        trailing()
+    }
+}
+
+/** What touching a tile does (papo-compose-design §7.6), and what the layout carries with it. */
 private class TileActions(
     val onTap: (Placed) -> Unit,
     val onHold: (Placed) -> Unit,
     /** What sits in a picture's corner: the spotlit one's buttons, nothing on the others. */
     val corner: (CallVideo) -> (@Composable () -> Unit)?,
+    /** Whether names and corner buttons show (Full screen fades them with its controls). */
+    val chrome: Boolean = true,
+    /** What ends the avatar band: the call's buttons, sideways. */
+    val trailing: (@Composable () -> Unit)? = null,
 )
 
 @Composable
@@ -294,7 +343,8 @@ private fun PlacedTile(call: CallImage, placed: Placed, tiles: TileActions, modi
         onTap = { tiles.onTap(placed) },
         onHold = { tiles.onHold(placed) },
         modifier = modifier,
-        corner = placed.video?.let(tiles.corner),
+        corner = placed.video?.takeIf { tiles.chrome }?.let(tiles.corner),
+        chrome = tiles.chrome,
     )
 }
 
@@ -335,6 +385,6 @@ private fun SpotlightBeside(
                     }
                 }
         }
-        if (rest.isNotEmpty()) AvatarRow(call, rest, onPerson, onMore)
+        AvatarBand(call, rest, onPerson, onMore, tiles.trailing)
     }
 }

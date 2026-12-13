@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The call camera (CallCamera) opens Camera2; the app asks for it when a call turns it on. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- A phone without a camera still installs the app and joins calls without sending video. -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 </manifest>

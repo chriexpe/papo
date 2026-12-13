@@ -1,6 +1,9 @@
 //! Final Android native image: generated `UniFFI` symbols, the SDK and `GStreamer` live together.
 //! JNI handles are private adapter transport: each is a cloned generated handle consumed once.
 //! No engine registry, independent SDK image, decoded frame array or domain JSON crosses JNI.
+mod camera;
+#[cfg(feature = "integration-proof")]
+mod camera_proof;
 mod destination;
 mod devices;
 mod export;
@@ -27,19 +30,28 @@ use uniffi::{FfiConverterArc, ffi::Handle};
 papo_ffi::uniffi_reexport_scaffolding!();
 static INITIALIZED: OnceLock<bool> = OnceLock::new();
 
-/// Registers this image's linked plugins. The SDK factory opens devices only on demand.
+/// Registers this image's linked plugins and the call camera, and keeps the Kotlin camera host
+/// `camera` (`com.papo.sdk.CallCamera`). The SDK factory opens devices only on demand.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeInitialize(
     mut env: JNIEnv<'_>,
     _: JClass<'_>,
+    camera: JObject<'_>,
 ) {
-    let result = catch_unwind(|| *INITIALIZED.get_or_init(plugins::initialize));
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        *INITIALIZED.get_or_init(initialize_media) && camera::host::install(&env, &camera)
+    }));
     if !matches!(result, Ok(true)) {
         let _ = env.throw_new(
             "java/lang/IllegalStateException",
             "native media tools unavailable",
         );
     }
+}
+
+/// Registers the linked plugins and this image's own call camera, once per process.
+fn initialize_media() -> bool {
+    plugins::initialize() && camera::register()
 }
 
 /// Desktop's `PAPO_DEV_LOOPBACK=1`, for Android: a debug build run after
@@ -75,7 +87,7 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeServices(
     _: JClass<'_>,
 ) -> jlong {
     let result = catch_unwind(|| {
-        if !*INITIALIZED.get_or_init(plugins::initialize) {
+        if !*INITIALIZED.get_or_init(initialize_media) {
             return Err("native media tools unavailable");
         }
         let factory = Arc::new(papo_call::GstreamerMediaFactory::new(

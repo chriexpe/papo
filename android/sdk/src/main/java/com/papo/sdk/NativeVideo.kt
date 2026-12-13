@@ -13,19 +13,41 @@ import com.papo.sdk.generated.FfiVideoDestination
 import com.papo.sdk.generated.FfiVideoKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 
 /**
  * Narrow JNI ownership bridge in the same final image as generated SDK bindings and papo-call.
- * Pixel buffers never cross UniFFI. Android surfaces, permissions, audio focus and UI remain
- * native.
+ * Pixel buffers never cross UniFFI. Android surfaces, the call camera's Camera2 host
+ * ([CallCamera]), permissions, audio focus and UI remain native.
  */
 object NativeVideo {
     private val nativeLibrary by lazy {
         System.loadLibrary("papo_sdk_android")
     }
+
+    private val turns =
+        MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
+
+    /** The process's one camera host, handed to native code on the first [openClient]. */
+    @Volatile private var camera: CallCamera? = null
+
+    /**
+     * The screen turned: a camera open in a call is no longer upright. The call's owner calls
+     * `FfiCall.devicesChanged()` on each, and the engine reopens its camera the right way up.
+     */
+    val cameraTurns: SharedFlow<Unit> = turns.asSharedFlow()
+
+    private fun cameraOf(context: Context): CallCamera =
+        camera
+            ?: synchronized(this) {
+                camera ?: CallCamera(context) { turns.tryEmit(Unit) }.also { camera = it }
+            }
 
     /** Creates the real SDK with one shared native call/recorder factory. Local readiness only. */
     suspend fun openClient(context: Context, config: FfiClientConfig): AndroidSdkClient {
@@ -33,7 +55,7 @@ object NativeVideo {
         try {
             withContext(Dispatchers.IO) {
                 nativeLibrary
-                nativeInitialize()
+                nativeInitialize(cameraOf(context))
                 services = FfiConverterTypeFfiNativeServices.lift(nativeServices())
             }
             currentCoroutineContext().ensureActive()
@@ -105,7 +127,7 @@ object NativeVideo {
         }
     }
 
-    @JvmStatic private external fun nativeInitialize()
+    @JvmStatic private external fun nativeInitialize(camera: CallCamera)
 
     @JvmStatic private external fun nativeServices(): Long
 

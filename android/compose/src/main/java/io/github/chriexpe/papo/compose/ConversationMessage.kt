@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -406,7 +405,7 @@ internal fun WebhookAvatar(message: MessageItem, modifier: Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var loaded by remember(image) { mutableStateOf(false) }
     Box(
-        modifier.size(40.dp).clip(CircleShape).semantics {
+        modifier.size(40.dp).clip(avatarShape()).semantics {
             contentDescription = ui(R.string.member_avatar, author)
             stateDescription = if (loaded) ui(R.string.avatar_loaded) else uiLabel("Initials")
         }

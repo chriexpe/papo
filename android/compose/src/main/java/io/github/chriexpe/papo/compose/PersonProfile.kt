@@ -171,10 +171,11 @@ internal fun UserProfileSheet(
                                 id,
                                 name,
                                 Modifier.size(88.dp)
+                                    // The ring takes the picture's own rounded square (§3).
                                     .border(
                                         4.dp,
                                         MaterialTheme.colorScheme.surfaceContainerLow,
-                                        CircleShape,
+                                        avatarShape(),
                                     )
                                     .padding(4.dp),
                             )
@@ -462,7 +463,7 @@ internal fun ExternalProfileSheet(message: MessageItem, onDismiss: () -> Unit) {
                     Modifier.padding(start = 20.dp)
                         .offset(y = (-36).dp)
                         .size(88.dp)
-                        .border(4.dp, MaterialTheme.colorScheme.surfaceContainerLow, CircleShape)
+                        .border(4.dp, MaterialTheme.colorScheme.surfaceContainerLow, avatarShape())
                         .padding(4.dp),
                 )
                 Column(

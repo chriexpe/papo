@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -23,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.heading
@@ -178,41 +176,15 @@ private fun DirectHeader(query: String, onQuery: (String) -> Unit) {
                     style = look.type.title,
                     color = colors.textPrimary,
                 )
-                Row(
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .clip(look.pillShape)
-                        .background(colors.well)
-                        .padding(horizontal = look.spaceLg),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
-                ) {
-                    Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = colors.textMuted)
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty())
-                            Text(
-                                ui(R.string.search_names_or_servers),
-                                style = look.type.body,
-                                color = colors.textMuted,
-                            )
-                        BasicTextField(
-                            query,
-                            onQuery,
-                            Modifier.fillMaxWidth().testTag("direct-search"),
-                            singleLine = true,
-                            textStyle = look.type.body.copy(color = colors.textPrimary),
-                            cursorBrush = SolidColor(colors.accent),
-                        )
-                    }
-                    if (query.isNotEmpty())
-                        IconButton(onClick = { onQuery("") }) {
-                            Icon(
-                                Icons.Outlined.Close,
-                                ui(R.string.clear_direct_search),
-                                tint = colors.textMuted,
-                            )
-                        }
-                }
+                SearchWell(
+                    query,
+                    onQuery,
+                    ui(R.string.search_names_or_servers),
+                    ui(R.string.clear_direct_search),
+                    fieldModifier = Modifier.testTag("direct-search"),
+                    // The header pill's well (§2.1), a step shorter than a page's.
+                    height = 44.dp,
+                )
             }
             // The call's place on this tab (papo-compose-design §2.1).
             CallRowSlot()

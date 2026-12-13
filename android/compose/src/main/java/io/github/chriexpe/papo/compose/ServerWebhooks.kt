@@ -10,7 +10,6 @@ package io.github.chriexpe.papo.compose
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -74,7 +73,7 @@ internal fun WebhookPicture(scope: AccountScope, hook: FfiWebhook, modifier: Mod
     val image = scope.webhookAvatar(id)
     val context = LocalContext.current
     var loaded by remember(image) { mutableStateOf(false) }
-    Box(modifier.size(40.dp).clip(CircleShape)) {
+    Box(modifier.size(40.dp).clip(avatarShape())) {
         if (!loaded) Avatar(name, Modifier.fillMaxSize())
         if (image != null)
             ManagedAsyncImage(

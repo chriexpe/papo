@@ -122,14 +122,18 @@ impl PushToTalkKey {
         (!papos(&shortcut)).then_some(PushToTalkKey::Key(shortcut))
     }
 
-    /// The keycaps it shows as, joined with `+`: F9, Ctrl and the backquote key, Right Ctrl.
+    /// The keycaps it shows as, joined with `+` (run together on macOS, as ⌥F5 and ⌘K are
+    /// written there): F9, Ctrl and the backquote key, Right Ctrl.
     pub(crate) fn label(&self) -> String {
         match self {
-            PushToTalkKey::Key(shortcut) => shortcut.keycaps().join("+"),
+            PushToTalkKey::Key(shortcut) => shortcut.keycaps().join(KEYCAP_JOINER),
             PushToTalkKey::Modifier(modifier) => crate::strings::modifier_key(*modifier).to_owned(),
         }
     }
 }
+
+/// What goes between a chord's keycaps in its label.
+const KEYCAP_JOINER: &str = if cfg!(target_os = "macos") { "" } else { "+" };
 
 /// The stable saved name of `modifier`, or `None` for any unknown modifier variant.
 fn modifier_name(modifier: Modifier) -> Option<&'static str> {

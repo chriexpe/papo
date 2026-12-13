@@ -103,11 +103,16 @@ impl Branches {
         pad: &gst::Pad,
         muxer: &gst::Element,
     ) -> Result<(), BranchError> {
+        let channels = pad
+            .current_caps()
+            .and_then(|caps| caps.structure(0)?.get::<i32>("channels").ok())
+            .and_then(|channels| u16::try_from(channels).ok())
+            .unwrap_or(2);
         let decoded = self.decoded(bin, pad, false)?;
         let convert = elements::make("audioconvert")?;
         let resample = elements::make("audioresample")?;
-        let encoder =
-            elements::make(elements::aac_encoder().ok_or(BranchError::Unsupported("no AAC"))?)?;
+        let aac = elements::aac_encoder(channels).ok_or(BranchError::Unsupported("no AAC"))?;
+        let encoder = elements::make(aac)?;
         encoder.set_property(
             "bitrate",
             i32::try_from(self.settings.audio_bps).unwrap_or(i32::MAX),

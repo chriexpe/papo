@@ -89,7 +89,7 @@ impl MediaExporter for GstExporter {
         let copy = COPY_ELEMENTS.iter().all(present);
         let encode = copy
             && ENCODE_ELEMENTS.iter().all(present)
-            && elements::aac_encoder().is_some()
+            && elements::aac_encoder(2).is_some()
             && "video/x-h264, stream-format=avc, alignment=au"
                 .parse::<gstreamer::Caps>()
                 .is_ok_and(|caps| elements::decoder_for(&caps).is_some());

@@ -24,7 +24,7 @@ fn written(description: &str, path: PathBuf) -> Option<PathBuf> {
 /// or Matroska; `None` where its encoders are missing.
 fn fixture(directory: &Path, name: &str) -> Option<PathBuf> {
     gstreamer::init().ok()?;
-    let aac = elements::aac_encoder()?;
+    let aac = elements::aac_encoder(2)?;
     let matroska = Path::new(name)
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("mkv"));
@@ -308,4 +308,39 @@ fn an_encode_takes_uncompressed_audio_without_a_decoder() {
     );
     let encoded = probe::probe(&output.path().join("output"), &ExportStop::never()).unwrap();
     assert_eq!(encoded.facts.audio.len(), 1);
+}
+
+/// Six seconds of H.264 and six-channel AAC in MP4: 5.1 sound.
+fn surround(directory: &Path) -> Option<PathBuf> {
+    gstreamer::init().ok()?;
+    let aac = elements::aac_encoder(6)?;
+    let path = directory.join("surround.mp4");
+    written(
+        &format!(
+            "videotestsrc num-buffers=180 ! video/x-raw,width=320,height=240,framerate=30/1 ! \
+             x264enc key-int-max=30 speed-preset=ultrafast ! h264parse ! mp4mux name=mux ! \
+             filesink location={} audiotestsrc num-buffers=282 samplesperbuffer=1024 ! \
+             audio/x-raw,rate=48000,channels=6,channel-mask=(bitmask)0x3f ! {aac} ! aacparse ! \
+             mux.",
+            path.display()
+        ),
+        path,
+    )
+}
+
+#[test]
+fn an_encode_keeps_every_channel_of_surround_sound() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = or_skip!(surround(directory.path()));
+    let settings = EncodeSettings::new(VideoRate::Quality { crf: 30 }, None, 256_000);
+    let (result, output) = export(
+        &source,
+        None,
+        ExportKind::Encode(settings),
+        50_000_000,
+        &ExportStop::never(),
+    );
+    result.unwrap();
+    let encoded = probe::probe(&output.path().join("output"), &ExportStop::never()).unwrap();
+    assert_eq!(encoded.facts.audio[0].channels, 6);
 }

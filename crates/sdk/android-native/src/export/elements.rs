@@ -8,9 +8,11 @@ use gstreamer as gst;
 use gstreamer::prelude::*;
 use papo_sdk::{AudioCoding, ExportFailure, MediaFacts};
 
-/// AAC encoders, in order of preference: `FFmpeg`'s keeps every channel of 5.1 sound; the
-/// `VisualOn` one stops at stereo.
-const AAC_ENCODERS: [&str; 2] = ["avenc_aac", "voaacenc"];
+/// The AAC encoder for mono and stereo: `VisualOn`'s (Christian's choice, measured on the phone).
+const STEREO_AAC: &str = "voaacenc";
+
+/// The AAC encoder for more channels, which `VisualOn`'s can't carry: `FFmpeg`'s.
+const SURROUND_AAC: &str = "avenc_aac";
 
 /// How much longer than the kept part the index room is made, in nanoseconds.
 const INDEX_ROOM_MARGIN_NS: u64 = 10_000_000_000;
@@ -25,9 +27,15 @@ const INDEX_BYTES_PER_SECOND_FLOOR: u64 = 550;
 /// Samples a second assumed for a stream whose rate isn't known: 120 frames.
 const UNKNOWN_SAMPLES_PER_SECOND: u64 = 120;
 
-/// The AAC encoder linked here, if any.
-pub(super) fn aac_encoder() -> Option<&'static str> {
-    AAC_ENCODERS
+/// The AAC encoder for a stream of `channels`, among those linked here: `VisualOn`'s for one or
+/// two, `FFmpeg`'s past that, so 5.1 sound keeps its channels; either when the other is missing.
+pub(super) fn aac_encoder(channels: u16) -> Option<&'static str> {
+    let preferred = if channels > 2 {
+        [SURROUND_AAC, STEREO_AAC]
+    } else {
+        [STEREO_AAC, SURROUND_AAC]
+    };
+    preferred
         .into_iter()
         .find(|name| gst::ElementFactory::find(name).is_some())
 }

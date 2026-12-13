@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.papo.sdk.generated.FfiPreparationState
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -258,6 +259,7 @@ internal fun PendingAttachments(
     enabled: Boolean,
     edit: (ComposerTile) -> Unit,
     remove: (ComposerTile) -> Unit,
+    preparation: (ComposerTile) -> FfiPreparationState?,
 ) {
     if (tiles.isEmpty()) return
     Row(
@@ -267,7 +269,13 @@ internal fun PendingAttachments(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tiles.forEach { tile ->
-            PendingAttachmentTile(tile, enabled, edit = { edit(tile) }, remove = { remove(tile) })
+            PendingAttachmentTile(
+                tile,
+                preparation(tile),
+                enabled,
+                edit = { edit(tile) },
+                remove = { remove(tile) },
+            )
         }
     }
 }
@@ -276,6 +284,7 @@ internal fun PendingAttachments(
 @Composable
 private fun PendingAttachmentTile(
     tile: ComposerTile,
+    preparation: FfiPreparationState?,
     enabled: Boolean,
     edit: () -> Unit,
     remove: () -> Unit,
@@ -296,6 +305,7 @@ private fun PendingAttachmentTile(
                     Modifier.align(Alignment.Center).size(20.dp),
                     strokeWidth = 2.dp,
                 )
+            PreparationRing(preparation, Modifier.align(Alignment.Center))
             FilledTonalIconButton(
                 onClick = remove,
                 enabled = enabled,
@@ -319,11 +329,11 @@ private fun PendingAttachmentTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
+            PreparationLine(
+                preparation,
                 if (tile.sizeBytes >= 0) attachmentSize(tile.sizeBytes) else "",
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                trimmed = tile.edit.trim != null,
+                modifier = Modifier.weight(1f),
             )
             if (tile.spoiler)
                 Icon(

@@ -5,6 +5,8 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.util.LruCache
+import com.papo.sdk.generated.FfiSession
+import com.papo.sdk.generated.FfiStagedAttachment
 import com.papo.sdk.generated.FfiWaveformBuilder
 import com.papo.sdk.generated.waveformLimits
 import java.io.File
@@ -266,9 +268,9 @@ internal class RmsBlocks(expectedFrames: Long) {
 }
 
 /**
- * Waveforms of received audio, decoded at most two at a time with shared work. A scrolled-away row
- * cancels work unless another row still needs it. Finished waveforms stay in memory, keyed by the
- * media's identity.
+ * Waveforms of received audio and of audio in the tray, decoded at most two at a time with shared
+ * work. A scrolled-away row cancels work unless another row still needs it. Finished waveforms stay
+ * in memory, keyed by the media's identity.
  */
 internal object AudioWaveforms {
     private class Work(val result: Deferred<AudioWaveform>, var readers: Int = 0)
@@ -279,8 +281,17 @@ internal object AudioWaveforms {
     private val memory = LruCache<String, AudioWaveform>(128)
     private val decoders = Semaphore(2)
 
-    suspend fun load(media: SdkMedia): AudioWaveform {
-        val key = media.identity
+    suspend fun load(media: SdkMedia): AudioWaveform =
+        load(media.identity) { SdkExtractorSource.open(media) }
+
+    /** A file still in the tray, by its staged bytes' digest: recorded, picked or restored. */
+    suspend fun load(session: FfiSession, staged: FfiStagedAttachment): AudioWaveform =
+        load("staged/${staged.digestHex()}") { StagedExtractorSource.open(session, staged) }
+
+    private suspend fun load(
+        key: String,
+        open: suspend () -> android.media.MediaDataSource,
+    ): AudioWaveform {
         val work = lock.withLock {
             memory.get(key)?.let {
                 return it
@@ -290,10 +301,7 @@ internal object AudioWaveforms {
                     Work(
                         scope.async {
                             decoders.withPermit {
-                                val result =
-                                    SdkExtractorSource.open(media).use {
-                                        AudioWaveformDecoder.decode(it)
-                                    }
+                                val result = open().use { AudioWaveformDecoder.decode(it) }
                                 lock.withLock { memory.put(key, result) }
                                 result
                             }

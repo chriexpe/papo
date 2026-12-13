@@ -187,7 +187,7 @@ impl Editor {
             listening => {
                 let mut edit = TrimEdit::new(Trim::new(grid, self.opened_trim));
                 if let Some(listening) = listening {
-                    edit.trim.seek(listening.trim.playhead_us);
+                    edit.trim.seek(listening.trim.playhead_us());
                     edit.playing = listening.playing;
                 }
                 self.trim = Some(edit);

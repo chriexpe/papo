@@ -13,6 +13,7 @@ import com.papo.sdk.generated.FfiDraftBody
 import com.papo.sdk.generated.FfiEmbedInput
 import com.papo.sdk.generated.FfiMessageTarget
 import com.papo.sdk.generated.FfiOutgoingMessage
+import com.papo.sdk.generated.FfiPreparationState
 import com.papo.sdk.generated.FfiSession
 import com.papo.sdk.generated.FfiStagedAttachment
 import com.papo.sdk.generated.encodeComposerMentions
@@ -64,8 +65,13 @@ internal class ConversationComposer(
             session.composer(channelId),
             ComposerBody(),
             empty = { ComposerBody() },
-            draft = { FfiDraftBody(message(it), it.draft.mentions.map(ComposerMention::userId)) },
-            message = ::message,
+            draft = {
+                FfiDraftBody(
+                    message(it, sending = false),
+                    it.draft.mentions.map(ComposerMention::userId),
+                )
+            },
+            message = { message(it, sending = true) },
             restore = { original, payload -> original.withPayloadOf(payload) },
         )
 
@@ -102,6 +108,12 @@ internal class ConversationComposer(
 
     private val autosave = ComposerAutosave(work, editor)
 
+    /** The tray's trims and sizes being written ahead of Send. */
+    private val preparations = ComposerPreparations(session, work) { tiles }
+
+    /** Where [key]'s preparation stands; none while its tile has none. */
+    fun preparation(key: String): FfiPreparationState? = preparations.states[key]
+
     /** This conversation's voice recording, while one runs. */
     val recorder = VoiceRecorder(this)
 
@@ -115,6 +127,9 @@ internal class ConversationComposer(
                 runCatching { session.decodeComposerMentions(message.content) }.getOrNull()
                     ?: return@launch
             editor.edit(ComposerBody(ComposerDraft.fromDecoded(decoded)).withPayloadOf(message))
+            // A restored draft's trims and sizes are written again once its files are read.
+            preparations.follow()
+            inspectRestored()
         }
     }
 
@@ -122,6 +137,7 @@ internal class ConversationComposer(
     private fun edit(next: ComposerBody) {
         editor.edit(next)
         autosave.schedule()
+        preparations.follow()
     }
 
     /** Every text edit: shown at once, captured for saving before the debounce, typing reported. */
@@ -142,14 +158,42 @@ internal class ConversationComposer(
         problem = text
     }
 
+    /**
+     * Reads what restored tiles are (a draft's, or a refused message's), as a picked file is read:
+     * their size, whether they can be cleaned, a picture's facts, where a sound can be cut.
+     */
+    private fun inspectRestored() {
+        tiles
+            .filter { it.inspection == TileInspection.Unknown && !it.copying }
+            .forEach { tile ->
+                work.launch {
+                    val (sizeBytes, reading) =
+                        tile.withStagedOriginal { it.sizeBytes().toLong() to session.inspect(it) }
+                            ?: return@launch
+                    change(tile.key) {
+                        it.copy(
+                            sizeBytes = sizeBytes,
+                            inspection = reading.inspection,
+                            picture = reading.picture,
+                            trimming = reading.trimming,
+                        )
+                    }
+                }
+            }
+    }
+
     /** Puts [tile] at the end of the tray. */
     internal fun add(tile: ComposerTile) = edit(body.copy(tiles = tiles + tile))
 
-    /** Puts a finished recording in the tray, staged as the SDK made it. */
-    fun addRecording(staged: FfiStagedAttachment, name: String) =
+    /**
+     * Puts a finished recording in the tray, staged as the SDK made it, then reads where it can be
+     * cut, as a picked file's is read.
+     */
+    fun addRecording(staged: FfiStagedAttachment, name: String) {
+        val key = UUID.randomUUID().toString()
         add(
             ComposerTile(
-                UUID.randomUUID().toString(),
+                key,
                 name,
                 mimeOf(name),
                 staged.sizeBytes().toLong(),
@@ -157,6 +201,11 @@ internal class ConversationComposer(
                 FfiAttachmentPayload.Staged(staged),
             )
         )
+        work.launch {
+            val reading = session.inspect(staged)
+            change(key) { it.copy(inspection = reading.inspection, trimming = reading.trimming) }
+        }
+    }
 
     fun remove(key: String) {
         copies.remove(key)?.cancel()
@@ -183,6 +232,8 @@ internal class ConversationComposer(
         autosave.cancel()
         val submission = editor.captureAndClear(UUID.randomUUID().toString(), nowMicros())
         sweepOwnedFiles()
+        // The message holds what it took; the tray's own handles go.
+        preparations.follow()
         unsettled++
         work.launch {
             try {
@@ -237,6 +288,8 @@ internal class ConversationComposer(
         val back = refused.prepareRestore(before) ?: return
         restoring = true
         editor.edit(back.body)
+        preparations.follow()
+        inspectRestored()
         problem = ""
         work.launch {
             try {
@@ -252,7 +305,11 @@ internal class ConversationComposer(
         }
     }
 
-    private fun message(body: ComposerBody): FfiOutgoingMessage {
+    /**
+     * The message [body] holds: for [sending], each file's preparation while it matches; for the
+     * draft, always the original and its edit.
+     */
+    private fun message(body: ComposerBody, sending: Boolean): FfiOutgoingMessage {
         val draft = body.draft
         val bindings = draft.mentions.filter { it.valid(draft.text) }.map { it.binding(draft.text) }
         val content = runCatching {
@@ -267,7 +324,9 @@ internal class ConversationComposer(
             content,
             body.reply?.let { FfiMessageTarget.Remote(it) },
             body.embeds,
-            body.tiles.map(ComposerTile::outgoing),
+            body.tiles.map { tile ->
+                tile.outgoing(if (sending) preparations.sendable(tile) else null)
+            },
             null,
             emoji,
         )
@@ -296,6 +355,7 @@ internal class ConversationComposer(
     /** Its session closed: the refused messages and the captures its tray previewed go. */
     internal fun closed() {
         refused.discard()
+        preparations.releaseAll()
         ownedFiles.values.forEach { it.delete() }
         ownedFiles.clear()
     }

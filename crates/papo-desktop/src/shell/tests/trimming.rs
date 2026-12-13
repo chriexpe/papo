@@ -166,7 +166,7 @@ fn play_after_the_end_waits_for_the_player_instead_of_stopping_at_once() {
             .editor
             .as_ref()
             .and_then(|open| open.editor.trim.as_ref())
-            .map(|edit| (edit.playing, edit.trim.playhead_us))
+            .map(|edit| (edit.playing, edit.trim.playhead_us()))
     };
     assert_eq!(playing(&rt).map(|(on, _)| on), Some(true));
     // Playing, it reaches the end handle: it stops, the playhead back at the start.
@@ -325,6 +325,6 @@ fn a_listening_editor_gains_its_handles_and_keeps_its_playhead() {
         .editor
         .as_ref()
         .and_then(|open| open.editor.trim.as_ref());
-    assert!(edit.is_some_and(|edit| edit.adjustable && edit.trim.playhead_us == 3_000_000));
+    assert!(edit.is_some_and(|edit| edit.adjustable && edit.trim.playhead_us() == 3_000_000));
     assert!(tree(&rt).contains("editor-trim-start"));
 }

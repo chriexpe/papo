@@ -60,7 +60,7 @@ internal class RefusedSends {
             val offset = if (text.isEmpty()) 0 else text.length + 1
             text = if (text.isEmpty()) before.text else text + "\n" + before.text
             mentions = mentions + before.mentions.map { it.copy(start = it.start + offset) }
-            files = files + restoredTiles(payload)
+            files = files + ticket.original.withPayloadOf(payload).tiles
             cards = cards + payload.embeds
             if (reply == null) reply = payload.replyId()
         }

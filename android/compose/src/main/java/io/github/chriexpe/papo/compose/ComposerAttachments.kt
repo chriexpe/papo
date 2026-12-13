@@ -13,8 +13,10 @@ import com.papo.sdk.generated.FfiAvException
 import com.papo.sdk.generated.FfiImageException
 import com.papo.sdk.generated.FfiOutgoingAttachment
 import com.papo.sdk.generated.FfiOutgoingException
+import com.papo.sdk.generated.FfiPreparedAttachment
 import com.papo.sdk.generated.FfiSession
 import com.papo.sdk.generated.FfiStagedAttachment
+import com.papo.sdk.generated.FfiTrimGrid
 import com.papo.sdk.generated.defaultAttachmentEdit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,6 +38,8 @@ internal data class ComposerTile(
     val copying: Boolean = false,
     val inspection: TileInspection = TileInspection.Unknown,
     val picture: PictureFacts? = null,
+    /** Where its sound can be cut, as the SDK read it; none when it can't be trimmed. */
+    val trimming: FfiTrimGrid? = null,
 ) {
     val image: Boolean
         get() = mime.startsWith("image/")
@@ -86,14 +90,31 @@ internal data class ComposerTile(
             else -> null
         }
 
-    fun outgoing() = FfiOutgoingAttachment(filename, payload, edit, spoiler)
+    /**
+     * The tile as a message carries it: its [prepared] trim or size while there is one, else the
+     * original with its edit (the SDK writes the edit at Send then).
+     */
+    fun outgoing(prepared: FfiPreparedAttachment? = null) =
+        FfiOutgoingAttachment(
+            filename,
+            prepared?.let { FfiAttachmentPayload.Prepared(it) } ?: payload,
+            edit,
+            spoiler,
+        )
 }
 
 /** What the SDK read of a picture: its size as displayed, and whether it moves. */
 internal data class PictureFacts(val width: Int, val height: Int, val animated: Boolean)
 
-/** One inspection's outcome: what cleaning can do, and the picture's facts when it is one. */
-internal data class TileReading(val inspection: TileInspection, val picture: PictureFacts? = null)
+/**
+ * One inspection's outcome: what cleaning can do, the picture's facts when it is one, and where its
+ * sound can be cut when it is audio the SDK trims.
+ */
+internal data class TileReading(
+    val inspection: TileInspection,
+    val picture: PictureFacts? = null,
+    val trimming: FfiTrimGrid? = null,
+)
 
 /** What the SDK found the staged file to be, as far as cleaning it goes. */
 internal enum class TileInspection {
@@ -120,7 +141,8 @@ internal suspend fun FfiSession.inspect(staged: FfiStagedAttachment): TileReadin
                         found.info.animated,
                     ),
                 )
-            is FfiAttachmentInspection.Media -> TileReading(TileInspection.Cleanable)
+            is FfiAttachmentInspection.Media ->
+                TileReading(TileInspection.Cleanable, trimming = found.info.trimming)
             else -> TileReading(TileInspection.Other)
         }
     } catch (cancellation: kotlin.coroutines.cancellation.CancellationException) {

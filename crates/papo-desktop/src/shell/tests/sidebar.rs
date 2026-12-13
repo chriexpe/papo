@@ -51,10 +51,7 @@ fn rect(rt: &Runtime<Shell>, key: &str) -> [f32; 4] {
 fn ctrl_backslash(rt: &mut Runtime<Shell>) {
     rt.key(KeyEvent {
         key: Key::Command('\\'),
-        mods: Mods {
-            ctrl: true,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::primary_mods(),
     });
     rt.frame(FRAME_S);
 }

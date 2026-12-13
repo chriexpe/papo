@@ -12,7 +12,7 @@ use papo_sdk::{
     SearchHit, SearchPage, SearchResult, UserSummary, Uuid,
 };
 use papo_sdk_ui::SearchResults;
-use rune::{Key, KeyEvent, Mods, Runtime};
+use rune::{Key, KeyEvent, Runtime};
 
 use super::navigation::focused;
 use super::replying::{conversation, lia};
@@ -24,11 +24,7 @@ use crate::timeline::TimelineKey;
 fn ctrl(rt: &mut Runtime<Shell>, letter: char) {
     rt.key(KeyEvent {
         key: Key::Command(letter),
-        mods: Mods {
-            cmd: true,
-            ctrl: true,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::primary_mods(),
     });
     rt.frame(FRAME_S);
 }

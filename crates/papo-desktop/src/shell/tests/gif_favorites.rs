@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use papo_sdk::{Gif, Message};
 use papo_sdk_ui::TimelineItem;
-use rune::{Key, KeyEvent, Mods, Runtime};
+use rune::{Key, KeyEvent, Runtime};
 
 use super::replying::{conversation, message_id};
 use super::{FRAME_S, Shell, press};
@@ -158,11 +158,7 @@ fn ctrl_d_in_the_picker_stars_the_keyboards_gif_which_is_then_spoken_as_a_favori
     rt.frame(FRAME_S);
     rt.key(KeyEvent {
         key: Key::Command('d'),
-        mods: Mods {
-            cmd: true,
-            ctrl: true,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::primary_mods(),
     });
     rt.frame(FRAME_S);
     assert!(favorite(&rt));

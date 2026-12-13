@@ -20,11 +20,7 @@ fn key(rt: &mut Runtime<Shell>, key: Key, mods: Mods) {
 }
 
 fn ctrl() -> Mods {
-    Mods {
-        cmd: true,
-        ctrl: true,
-        ..Mods::default()
-    }
+    crate::key_chords::primary_mods()
 }
 
 pub(super) fn open(rt: &mut Runtime<Shell>) {

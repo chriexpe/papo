@@ -9,11 +9,7 @@ use super::*;
 fn alt(rt: &mut Runtime<Shell>, key: Key, shift: bool) {
     rt.key(KeyEvent {
         key,
-        mods: Mods {
-            alt: true,
-            shift,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::press::alt(shift),
     });
     rt.frame(FRAME_S);
 }

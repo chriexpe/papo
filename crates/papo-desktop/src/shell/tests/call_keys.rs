@@ -93,10 +93,8 @@ fn ctrl_shift_m_and_h_turn_the_microphone_and_the_sound_from_the_composer() {
     let chord = |letter| KeyEvent {
         key: Key::Command(letter),
         mods: Mods {
-            ctrl: true,
-            cmd: true,
             shift: true,
-            ..Mods::default()
+            ..crate::key_chords::primary_mods()
         },
     };
     rt.key(chord('m'));

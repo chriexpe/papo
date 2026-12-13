@@ -204,8 +204,8 @@ impl Shell {
         false
     }
 
-    /// Alt+↑ or Alt+↓ (Alt alone: Alt+⇧ is the unread channels'; macOS's
-    /// ⌥⌘↑/↓ come with the macOS port, D12): the
+    /// Alt+↑ or Alt+↓ (Alt alone: Alt+⇧ is the unread channels'; ⌥⌘↑/↓ on
+    /// macOS, `key_chords`): the
     /// previous or next channel, stopping at the list's ends. Focus decides
     /// (`docs/design.md` §3): a focused rail tile takes the keys itself and
     /// moves, so they reach here from anywhere else; the composer asks
@@ -213,12 +213,8 @@ impl Shell {
     /// keyboard hands it to the newly selected row; the field keeps it,
     /// also across a voice channel, which has none (`Composer::show`).
     pub(super) fn channel_step_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
-        let mods = key.mods;
-        let alt_alone = mods.alt && !mods.shift && !mods.cmd && !mods.ctrl && !mods.logo;
-        let by = match key.key {
-            Key::Up if alt_alone => -1,
-            Key::Down if alt_alone => 1,
-            _ => return false,
+        let Some(by) = crate::key_chords::channel_step(key) else {
+            return false;
         };
         // The accounts grown from ⇄ hold the keyboard like a popup does.
         if self.popup_shown() || self.nav.accounts_open() || self.nav.selected_channel().is_none() {

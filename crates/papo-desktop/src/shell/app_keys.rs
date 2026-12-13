@@ -18,6 +18,7 @@ use rune::{Key, KeyEvent, Mods, Tx};
 
 use super::Shell;
 use super::appearance::TextSizeStep;
+use crate::key_chords;
 use crate::quit_ask::Leaving;
 
 /// Ctrl+W, Ctrl+Q, F11: the window's own keys, from anywhere. Closing
@@ -25,11 +26,11 @@ use crate::quit_ask::Leaving;
 /// (`quit_ask`).
 fn window_key(shell: &mut Shell, key: &KeyEvent, tx: &mut Tx) -> bool {
     let mods = key.mods;
-    if key.is_command('w') && primary_only(mods) {
+    if key.is_command('w') && key_chords::primary_only(mods) {
         shell.leave_or_ask(Leaving::Close, tx);
-    } else if key.is_command('q') && primary_only(mods) {
+    } else if key.is_command('q') && key_chords::primary_only(mods) {
         shell.leave_or_ask(Leaving::Quit, tx);
-    } else if key.key == Key::Function(11) && mods == Mods::default() {
+    } else if key_chords::full_screen(key) {
         tx.toggle_full_screen();
     } else {
         return false;
@@ -40,8 +41,7 @@ fn window_key(shell: &mut Shell, key: &KeyEvent, tx: &mut Tx) -> bool {
 /// Ctrl+/, F1 or Ctrl+?: the keyboard shortcuts sheet.
 fn is_shortcuts_key(key: &KeyEvent) -> bool {
     let mods = key.mods;
-    let primary = (mods.cmd || mods.ctrl) && !mods.alt && !mods.logo;
-    (primary && (key.is_command('/') || key.is_command('?')))
+    (key_chords::primary_maybe_shift(mods) && (key.is_command('/') || key.is_command('?')))
         || (key.key == Key::Function(1) && mods == Mods::default())
 }
 
@@ -49,8 +49,7 @@ fn is_shortcuts_key(key: &KeyEvent) -> bool {
 /// size setting a step larger, smaller, or back to the default.
 fn text_size_key(key: &KeyEvent) -> Option<TextSizeStep> {
     let mods = key.mods;
-    let primary = (mods.cmd || mods.ctrl) && !mods.alt && !mods.logo;
-    if !primary {
+    if !key_chords::primary_maybe_shift(mods) {
         return None;
     }
     if key.is_command('=') || key.is_command('+') {
@@ -66,13 +65,7 @@ fn text_size_key(key: &KeyEvent) -> Option<TextSizeStep> {
 
 /// Ctrl+⇧M or Ctrl+⇧H (⌘⇧ on macOS), by the letter typed.
 fn call_audio_chord(key: &KeyEvent, letter: char) -> bool {
-    let mods = key.mods;
-    (mods.cmd || mods.ctrl) && mods.shift && !mods.alt && !mods.logo && key.is_command(letter)
-}
-
-/// Ctrl (⌘ on macOS) alone.
-fn primary_only(mods: Mods) -> bool {
-    (mods.cmd || mods.ctrl) && !mods.alt && !mods.shift && !mods.logo
+    key_chords::primary_shift(key.mods) && key.is_command(letter)
 }
 
 impl Shell {
@@ -114,11 +107,11 @@ impl Shell {
         }
         // The picker holds the keyboard: its tabs' keys switch it or close it, the app's wait.
         if self.picker.is_some() {
-            if key.is_command('e') && primary_only(key.mods) {
+            if key.is_command('e') && key_chords::primary_only(key.mods) {
                 self.emoji_button_pressed(tx);
                 return true;
             }
-            if key.is_command('g') && primary_only(key.mods) {
+            if key.is_command('g') && key_chords::primary_only(key.mods) {
                 self.gif_button_pressed(tx);
                 return true;
             }
@@ -128,11 +121,11 @@ impl Shell {
             self.toggle_shortcuts(tx);
             return true;
         }
-        if key.is_command('k') && primary_only(key.mods) {
+        if key.is_command('k') && key_chords::primary_only(key.mods) {
             self.toggle_jump(tx);
             return true;
         }
-        if key.is_command(',') && primary_only(key.mods) {
+        if key.is_command(',') && key_chords::primary_only(key.mods) {
             self.toggle_settings(tx);
             return true;
         }
@@ -155,18 +148,18 @@ impl Shell {
         }
         // Ctrl+O: attach files, the system's key (§12); not from behind the
         // settings panel.
-        if key.is_command('o') && primary_only(key.mods) {
+        if key.is_command('o') && key_chords::primary_only(key.mods) {
             self.attach_pressed(tx);
             return true;
         }
         // Ctrl+E: the Emoji tab, for the shown field (§16.5); not from behind the settings
         // panel.
-        if key.is_command('e') && primary_only(key.mods) {
+        if key.is_command('e') && key_chords::primary_only(key.mods) {
             self.emoji_button_pressed(tx);
             return true;
         }
         // Ctrl+G: the GIF tab, likewise.
-        if key.is_command('g') && primary_only(key.mods) {
+        if key.is_command('g') && key_chords::primary_only(key.mods) {
             self.gif_button_pressed(tx);
             return true;
         }
@@ -214,7 +207,7 @@ impl Shell {
 
     /// Ctrl+1–9: the server in that place of the rail.
     fn server_number_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
-        if !primary_only(key.mods) {
+        if !key_chords::primary_only(key.mods) {
             return false;
         }
         let Some(place) = ('1'..='9').position(|digit| key.is_command(digit)) else {
@@ -235,13 +228,8 @@ impl Shell {
     /// Ctrl+Tab / Ctrl+PgDn to the next server, Ctrl+⇧Tab / Ctrl+PgUp to
     /// the previous one, round the ends, as tabs do.
     fn server_step_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
-        let mods = key.mods;
-        let ctrl = (mods.cmd || mods.ctrl) && !mods.alt && !mods.logo;
-        let by: isize = match key.key {
-            Key::Tab | Key::PageDown if ctrl && !mods.shift => 1,
-            Key::Tab if ctrl => -1,
-            Key::PageUp if ctrl && !mods.shift => -1,
-            _ => return false,
+        let Some(by) = key_chords::server_step(key) else {
+            return false;
         };
         let servers = &self.nav.servers().servers;
         if servers.is_empty() {
@@ -267,12 +255,8 @@ impl Shell {
     /// Alt+⇧↑ / Alt+⇧↓: the previous or next unread channel, round the
     /// ends; nothing moves when no other is unread.
     pub(super) fn unread_step_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
-        let mods = key.mods;
-        let alt_shift = mods.alt && mods.shift && !mods.cmd && !mods.ctrl && !mods.logo;
-        let by = match key.key {
-            Key::Up if alt_shift => -1,
-            Key::Down if alt_shift => 1,
-            _ => return false,
+        let Some(by) = key_chords::unread_step(key) else {
+            return false;
         };
         if self.nav.direct_shown() {
             return false;
@@ -285,12 +269,8 @@ impl Shell {
 
     /// Alt+← / Alt+→: back and forward through this server's channels.
     pub(super) fn history_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
-        let mods = key.mods;
-        let alt_alone = mods.alt && !mods.shift && !mods.cmd && !mods.ctrl && !mods.logo;
-        let forward = match key.key {
-            Key::Left if alt_alone => false,
-            Key::Right if alt_alone => true,
-            _ => return false,
+        let Some(forward) = key_chords::history_step(key) else {
+            return false;
         };
         if self.nav.direct_shown() {
             return false;

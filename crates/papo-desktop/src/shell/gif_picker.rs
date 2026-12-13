@@ -208,8 +208,7 @@ impl Shell {
     pub(crate) fn gif_picker_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
         let mods = key.mods;
         // Ctrl+D, as a browser's bookmark key: the keyboard's tile (letters go to the search).
-        let primary = (mods.ctrl || mods.cmd) && !mods.alt && !mods.shift && !mods.logo;
-        if primary && key.is_command('d') {
+        if crate::key_chords::primary_only(mods) && key.is_command('d') {
             let Some(at) = self.gif_picker().and_then(|picker| picker.cursor) else {
                 return false;
             };

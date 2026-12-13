@@ -4,7 +4,6 @@
     <string name="a_little_quiet_here">"Está um pouco quieto por aqui."</string>
     <string name="a_short_message_on_your_profile">"Uma mensagem curta no seu perfil"</string>
     <string name="about">"Sobre"</string>
-    <string name="about_2">"SOBRE"</string>
     <string name="about_you">"Sobre você"</string>
     <string name="channel_access_description">"O acesso é salvo no servidor e vale em todos os aparelhos. Sem regras de cargos, o canal fica aberto para todos."</string>
     <string name="access_to_1_s">"Acesso a %1$s"</string>
@@ -89,7 +88,6 @@
     <string name="close">"Fechar"</string>
     <string name="close_image">"Fechar imagem"</string>
     <string name="close_media">"Fechar mídia"</string>
-    <string name="close_profile">"Fechar perfil"</string>
     <string name="close_server_settings">"Fechar ajustes do servidor"</string>
     <string name="color">"Cor"</string>
     <string name="community_members">"Membros da comunidade"</string>
@@ -413,7 +411,6 @@
     <string name="role_removed">"Cargo removido"</string>
     <string name="role_rule_removed">"Regra de cargo removida"</string>
     <string name="role_saved">"Cargo salvo"</string>
-    <string name="roles">"CARGOS"</string>
     <string name="roles_2">"Cargos"</string>
     <string name="roles_3">"cargos"</string>
     <string name="save">"Salvar"</string>

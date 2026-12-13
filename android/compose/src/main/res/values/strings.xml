@@ -4,7 +4,6 @@
     <string name="a_little_quiet_here">"A little quiet here."</string>
     <string name="a_short_message_on_your_profile">"A short message on your profile"</string>
     <string name="about">"About"</string>
-    <string name="about_2">"ABOUT"</string>
     <string name="about_you">"About you"</string>
     <string name="channel_access_description">"Access is saved on the server and applies to every device. With no role rules, the channel is open to everyone."</string>
     <string name="access_to_1_s">"Access to %1$s"</string>
@@ -89,7 +88,6 @@
     <string name="close">"Close"</string>
     <string name="close_image">"Close image"</string>
     <string name="close_media">"Close media"</string>
-    <string name="close_profile">"Close profile"</string>
     <string name="close_server_settings">"Close server settings"</string>
     <string name="color">"Color"</string>
     <string name="community_members">"Community members"</string>
@@ -413,7 +411,6 @@
     <string name="role_removed">"Role removed"</string>
     <string name="role_rule_removed">"Role rule removed"</string>
     <string name="role_saved">"Role saved"</string>
-    <string name="roles">"ROLES"</string>
     <string name="roles_2">"Roles"</string>
     <string name="roles_3">"roles"</string>
     <string name="save">"Save"</string>

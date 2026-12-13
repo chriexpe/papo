@@ -107,8 +107,6 @@ internal fun ServerSettings(
     val webhooks = remember(scope) { ServerWebhookList(scope) }
     var pages by
         rememberSaveable(scope.account) { mutableStateOf(listOf(ServerPage.Overview.name)) }
-    var dirtyPages by rememberSaveable(scope.account) { mutableStateOf(emptyList<String>()) }
-    var discard by remember { mutableStateOf(false) }
     var query by rememberSaveable(scope.account) { mutableStateOf("") }
     // The field a search result opened its page at; it is highlighted once.
     var target by rememberSaveable(scope.account) { mutableStateOf("") }
@@ -121,19 +119,16 @@ internal fun ServerSettings(
     val subject = route.substringAfter('/', "")
     fun pop() {
         holder.removeState(route)
-        dirtyPages = dirtyPages - route
         if (pages.size > 1) pages = pages.dropLast(1) else onDismiss()
     }
     fun back() {
+        // Every setting saves on its own, so there is nothing to lose on the way out.
         if (calls.busy) return
-        if (route in dirtyPages) discard = true else pop()
+        pop()
     }
     fun open(next: ServerPage, id: String = "", field: String = "") {
         target = field
         pages = pages + route(next, id)
-    }
-    val dirty: (Boolean) -> Unit = { value ->
-        dirtyPages = if (value) (dirtyPages + route).distinct() else dirtyPages - route
     }
     // A page the account may no longer use closes, and with none left the panel does.
     LaunchedEffect(can, route) {
@@ -168,9 +163,7 @@ internal fun ServerSettings(
                                 ServerPage.Role -> ui(R.string.edit_role)
                                 ServerPage.RolePeople -> ui(R.string.role_members)
                                 ServerPage.Webhooks -> ui(R.string.webhooks)
-                                ServerPage.Webhook ->
-                                    if (subject == NEW_WEBHOOK) ui(R.string.create_webhook)
-                                    else ui(R.string.webhook_edit_identity)
+                                ServerPage.Webhook -> ui(R.string.webhook_edit_identity)
                                 else -> uiLabel(page.name)
                             },
                             scope = identity.name,
@@ -230,17 +223,7 @@ internal fun ServerSettings(
                                         open(ServerPage.Webhook, it)
                                     }
                                 ServerPage.Webhook ->
-                                    if (subject == NEW_WEBHOOK)
-                                        NewServerWebhook(scope, calls, webhooks, dirty, ::pop)
-                                    else
-                                        ServerWebhookIdentity(
-                                            scope,
-                                            calls,
-                                            webhooks,
-                                            subject,
-                                            dirty,
-                                            ::pop,
-                                        )
+                                    ServerWebhookIdentity(scope, calls, webhooks, subject, ::pop)
                             }
                         }
                     }
@@ -249,27 +232,6 @@ internal fun ServerSettings(
                 webhooks.issued?.let { created ->
                     WebhookTokenDialog(address, created) { webhooks.issued = null }
                 }
-                if (discard)
-                    AlertDialog(
-                        onDismissRequest = { discard = false },
-                        title = { Text(ui(R.string.discard_changes)) },
-                        text = { Text(ui(R.string.your_unsaved_edits_will_be_lost)) },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    discard = false
-                                    pop()
-                                }
-                            ) {
-                                Text(ui(R.string.discard))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { discard = false }) {
-                                Text(ui(R.string.keep_editing))
-                            }
-                        },
-                    )
             }
         }
     }

@@ -1115,4 +1115,5 @@
     <string name="preset_mono_green">"Verde puro"</string>
     <string name="not_set">"Não definido"</string>
     <string name="server_name_rule">"Um nome, de até %1$d caracteres"</string>
+    <string name="custom_colour">"Cor personalizada"</string>
 </resources>

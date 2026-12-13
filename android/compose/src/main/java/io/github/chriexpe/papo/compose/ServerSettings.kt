@@ -165,9 +165,7 @@ internal fun ServerSettings(
                                 ServerPage.Overview -> ui(R.string.server_settings)
                                 ServerPage.Channel -> ui(R.string.edit_channel)
                                 ServerPage.ChannelAccess -> ui(R.string.channel_access)
-                                ServerPage.Role ->
-                                    if (subject == NEW_ROLE) ui(R.string.create_role)
-                                    else ui(R.string.edit_role)
+                                ServerPage.Role -> ui(R.string.edit_role)
                                 ServerPage.RolePeople -> ui(R.string.role_members)
                                 ServerPage.Webhooks -> ui(R.string.webhooks)
                                 ServerPage.Webhook ->
@@ -210,14 +208,15 @@ internal fun ServerSettings(
                                 ServerPage.ChannelAccess ->
                                     ServerChannelAccess(scope, calls, subject)
                                 ServerPage.Roles ->
-                                    ServerRoleList(scope, calls) { open(ServerPage.Role, it) }
+                                    ServerRoleList(scope, calls, roleDefinitions) {
+                                        open(ServerPage.Role, it)
+                                    }
                                 ServerPage.Role ->
                                     ServerRoleEditor(
                                         scope,
                                         calls,
                                         roleDefinitions,
                                         subject,
-                                        dirty,
                                         ::pop,
                                     ) {
                                         open(ServerPage.RolePeople, it)

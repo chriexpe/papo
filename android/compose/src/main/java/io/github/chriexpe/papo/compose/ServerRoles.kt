@@ -1,23 +1,33 @@
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
-)
+// Server settings › Roles (`docs/design.md` §8; papo-compose-design §8.1): Create role as a row
+// that
+// opens a sheet, then every role with its colour and how many hold it. A role's page saves each
+// setting on its own (Christian, 2026-12-12): Name in its sheet; Colour as swatches, with the
+// custom
+// swatch opening the colour field; the eight permissions as switches that apply at once (each is
+// undone the same way); People with this role ›; and Delete, last, which asks first. The backend
+// takes a role whole, so every save sends the confirmed name, colour and permissions with the one
+// that changed.
 
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.PeopleOutline
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiCreateRoleRequest
@@ -31,18 +41,7 @@ import kotlinx.coroutines.CancellationException
 /** A role name's longest length, in characters (the backend's). */
 private const val ROLE_NAME_MOST = 32
 
-/** The colour swatches, as before. */
-internal val ROLE_SWATCHES =
-    listOf("#FF6338", "#F6BB00", "#2CB34A", "#32BDF1", "#168BFF", "#8454FF", "#F24691", "#99999F")
-
-private val HEX_COLOR = Regex("#[0-9a-fA-F]{6}")
-
-internal fun roleColor(value: String?) = runCatching {
-    Color(android.graphics.Color.parseColor(value))
-}
-    .getOrDefault(Color.Gray)
-
-/** Every permission off. */
+/** Every permission off: a new role's. */
 private val NO_PERMISSIONS =
     FfiRolePermissions(false, false, false, false, false, false, false, false)
 
@@ -59,22 +58,13 @@ private fun FfiRolePermissions?.complete() =
         this?.sendAttachment == true,
     )
 
-private val permissionsSaver =
-    listSaver<FfiRolePermissions, Boolean>(
-        save = {
-            listOf(
-                it.manageServer == true,
-                it.manageChannels == true,
-                it.manageRoles == true,
-                it.manageWebhooks == true,
-                it.banMembers == true,
-                it.pinMessage == true,
-                it.everyoneMessage == true,
-                it.sendAttachment == true,
-            )
-        },
-        restore = { FfiRolePermissions(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7]) },
-    )
+/** Why a role name cannot be saved, or null. */
+private fun roleNameProblem(name: String): String? {
+    val trimmed = name.trim()
+    return ui(R.string.server_name_rule, ROLE_NAME_MOST).takeIf {
+        trimmed.isEmpty() || trimmed.codePointCount(0, trimmed.length) > ROLE_NAME_MOST
+    }
+}
 
 /**
  * The roles' full definitions (permissions and colour), which the role list in the SDK's
@@ -111,173 +101,213 @@ private fun AccountScope.holders(roleId: String) = roster.count { person ->
 }
 
 @Composable
-internal fun ServerRoleList(scope: AccountScope, calls: AdminCalls, open: (String) -> Unit) {
+internal fun ServerRoleList(
+    scope: AccountScope,
+    calls: AdminCalls,
+    definitions: RoleDefinitions,
+    open: (String) -> Unit,
+) {
     val roles = scope.roles
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("admin-roles"),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    var creating by remember { mutableStateOf(false) }
+    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-roles")) {
         item {
-            Button(enabled = !calls.busy, onClick = { open(NEW_ROLE) }) {
-                Icon(Icons.Outlined.Add, null)
-                Text(ui(R.string.create_role))
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.create_role),
+                        icon = Icons.Outlined.Add,
+                        onClick = { if (!calls.busy) creating = true },
+                    )
+                }
             }
         }
         if (roles.isEmpty())
             item {
-                AdministrationEmpty(
+                SettingsNote(
                     ui(R.string.no_roles_yet_roles_control_permissions_and_nickname_colors)
                 )
             }
-        items(roles, key = { it.id }) { role ->
-            SettingsCard {
-                SettingsLink(
-                    role.name.orEmpty(),
-                    administrationPeople(scope.holders(role.id)),
-                    Icons.Outlined.Badge,
-                    { open(role.id) },
-                    leading = {
-                        Box(Modifier.size(20.dp).background(roleColor(role.color), CircleShape))
-                    },
-                )
-            }
+        else item { Box(Modifier.size(PapoTheme.look.spaceSm)) }
+        rowGroupItems(roles, key = { it.id }) { role ->
+            SettingRow(
+                role.name.orEmpty(),
+                summary = administrationPeople(scope.holders(role.id)),
+                leading = {
+                    Box(Modifier.size(36.dp).background(roleColor(role.color), CircleShape))
+                },
+                end = RowEnd.Opens(),
+                onClick = { open(role.id) },
+            )
         }
     }
+    if (creating)
+        TextSettingSheet(
+            title = ui(R.string.create_role),
+            initial = "",
+            placeholder = ui(R.string.role_name),
+            onSave = { name ->
+                scope.session
+                    .operations()
+                    .createRole(FfiCreateRoleRequest(name.trim(), null, NO_PERMISSIONS, null))
+                definitions.reload()
+                calls.note(ui(R.string.role_created))
+            },
+            onDismiss = { creating = false },
+            validate = ::roleNameProblem,
+        )
 }
 
-/** The editor's route for a new role. */
-internal const val NEW_ROLE = "new-role"
+/** Which of a role's sheets is open. */
+private enum class RoleSheet {
+    Name,
+    Colour,
+    Delete,
+}
 
-/**
- * One role's name, colour and eight permissions (`createRole`, or `updateRole`'s complete
- * replacement), who has it, and Delete.
- */
 @Composable
 internal fun ServerRoleEditor(
     scope: AccountScope,
     calls: AdminCalls,
     definitions: RoleDefinitions,
     id: String,
-    onDirty: (Boolean) -> Unit,
-    onSaved: () -> Unit,
+    onDeleted: () -> Unit,
     openPeople: (String) -> Unit,
 ) {
-    val creating = id == NEW_ROLE
+    val colors = PapoTheme.colors
     LaunchedEffect(definitions) { if (definitions.roles == null) definitions.reload() }
     val known = definitions.roles
-    if (!creating && known == null) {
-        if (definitions.failed) AdministrationEmpty(ui(R.string.role_edit_requires_refresh))
-        else LinearProgressIndicator(Modifier.fillMaxWidth())
-        return
-    }
-    val existing = known?.firstOrNull { it.id == id }
-    if (!creating && existing == null) {
-        AdministrationEmpty(ui(R.string.this_role_no_longer_exists))
-        return
-    }
-    var name by rememberSaveable(id) { mutableStateOf(existing?.name.orEmpty()) }
-    var color by rememberSaveable(id) { mutableStateOf(existing?.color.orEmpty()) }
-    val initial = if (creating) NO_PERMISSIONS else existing?.permissions.complete()
-    var permissions by
-        rememberSaveable(id, stateSaver = permissionsSaver) { mutableStateOf(initial) }
-    var delete by remember { mutableStateOf(false) }
-    val changed =
-        name != existing?.name.orEmpty() ||
-            color != existing?.color.orEmpty() ||
-            permissions != initial
-    SideEffect { onDirty(changed) }
-    val colorValid = color.isEmpty() || HEX_COLOR.matches(color)
-    val valid =
-        name.trim().isNotEmpty() &&
-            name.codePointCount(0, name.length) <= ROLE_NAME_MOST &&
-            colorValid
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("admin-role-editor"),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item {
-            OutlinedTextField(
-                name,
-                { name = it },
-                Modifier.fillMaxWidth().then(settingTarget("role-name")).testTag("admin-role-name"),
-                label = { Text(ui(R.string.role_name)) },
-                singleLine = true,
-                enabled = !calls.busy,
-                isError = name.isNotEmpty() && name.codePointCount(0, name.length) > ROLE_NAME_MOST,
-            )
+    if (known == null) {
+        SettingsColumn {
+            if (definitions.failed) SettingsNote(ui(R.string.role_edit_requires_refresh))
+            else
+                LinearProgressIndicator(
+                    Modifier.fillMaxWidth(),
+                    color = colors.accent,
+                    trackColor = colors.well,
+                )
         }
-        item { RoleColorEditor(color, colorValid, !calls.busy) { color = it } }
-        item { RolePermissionsEditor(permissions, !calls.busy) { permissions = it } }
-        item {
-            Button(
-                enabled = valid && !calls.busy && (creating || changed),
-                onClick = {
-                    val operations = scope.session.operations()
-                    val colour = color.ifEmpty { null }
-                    calls.run(
-                        if (creating) ui(R.string.role_created) else ui(R.string.role_saved),
-                        done = onSaved,
-                    ) {
-                        if (creating)
-                            operations.createRole(
-                                FfiCreateRoleRequest(name.trim(), colour, permissions, null)
-                            )
-                        else
-                            operations.updateRole(
-                                id,
-                                FfiRoleReplacement(name.trim(), colour, permissions),
-                            )
-                        definitions.reload()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("save-role"),
-            ) {
-                Text(if (creating) ui(R.string.create_role) else ui(R.string.save_role))
+        return
+    }
+    val role = known.firstOrNull { it.id == id }
+    if (role == null) {
+        SettingsColumn { SettingsNote(ui(R.string.this_role_no_longer_exists)) }
+        return
+    }
+    val name = role.name.orEmpty()
+    val color = role.color.orEmpty()
+    val permissions = role.permissions.complete()
+    var sheet by remember { mutableStateOf<RoleSheet?>(null) }
+    /** The role as confirmed, with one setting changed; read back so the page shows the result. */
+    suspend fun replace(
+        newName: String = name,
+        newColor: String? = color.ifEmpty { null },
+        newPermissions: FfiRolePermissions = permissions,
+    ) {
+        scope.session
+            .operations()
+            .updateRole(id, FfiRoleReplacement(newName, newColor, newPermissions))
+        definitions.reload()
+    }
+    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-role-editor")) {
+        RowGroup {
+            row {
+                SettingRow(
+                    ui(R.string.role_name),
+                    summary = name,
+                    end = RowEnd.Edit,
+                    target = "role-name",
+                    onClick = { sheet = RoleSheet.Name },
+                )
             }
         }
-        if (!creating) {
-            item {
-                SettingsCard {
-                    SettingsLink(
-                        ui(R.string.people_with_this_role),
-                        administrationPeople(scope.holders(id)),
-                        Icons.Outlined.PeopleOutline,
-                        { openPeople(id) },
+        SheetLabel(ui(R.string.color))
+        RoleColourRow(
+            color,
+            onPick = { picked ->
+                if (!calls.busy) calls.run(ui(R.string.role_saved)) { replace(newColor = picked) }
+            },
+            onCustom = { if (!calls.busy) sheet = RoleSheet.Colour },
+        )
+        RowGroup(label = ui(R.string.permissions)) {
+            ROLE_PERMISSIONS.forEach { permission ->
+                row {
+                    SettingRow(
+                        ui(permission.labelId),
+                        end =
+                            RowEnd.Switch(permission.of(permissions), !calls.busy) { on ->
+                                calls.run(ui(R.string.role_saved)) {
+                                    replace(newPermissions = permission.with(permissions, on))
+                                }
+                            },
+                        target = permission.target,
                     )
                 }
             }
-            item {
-                OutlinedButton(
-                    enabled = !calls.busy,
-                    onClick = { delete = true },
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .then(settingTarget("role-delete")),
-                ) {
-                    Text(ui(R.string.delete_role), color = MaterialTheme.colorScheme.error)
-                }
+        }
+        RowGroup {
+            row {
+                SettingRow(
+                    ui(R.string.people_with_this_role),
+                    summary = administrationPeople(scope.holders(id)),
+                    icon = Icons.Outlined.PeopleOutline,
+                    end = RowEnd.Opens(),
+                    onClick = { openPeople(id) },
+                )
+            }
+        }
+        RowGroup {
+            row {
+                SettingRow(
+                    ui(R.string.delete_role),
+                    icon = Icons.Outlined.DeleteOutline,
+                    danger = true,
+                    target = "role-delete",
+                    onClick = { if (!calls.busy) sheet = RoleSheet.Delete },
+                )
             }
         }
     }
-    if (delete)
-        AdministrationDelete(
-            ui(R.string.delete_named, name),
-            ui(R.string.delete_role_confirmation),
-            calls.busy,
-            { delete = false },
-        ) {
-            calls.run(
-                ui(R.string.role_deleted),
-                done = {
-                    delete = false
-                    onSaved()
+    val close = { sheet = null }
+    when (sheet) {
+        RoleSheet.Name ->
+            TextSettingSheet(
+                title = ui(R.string.role_name),
+                initial = name,
+                placeholder = ui(R.string.role_name),
+                onSave = {
+                    replace(newName = it.trim())
+                    calls.note(ui(R.string.role_saved))
                 },
+                onDismiss = close,
+                validate = ::roleNameProblem,
+            )
+        RoleSheet.Colour ->
+            RoleColourSheet(
+                color,
+                onSave = {
+                    replace(newColor = it)
+                    calls.note(ui(R.string.role_saved))
+                },
+                onDismiss = close,
+            )
+        RoleSheet.Delete ->
+            AdministrationDelete(
+                ui(R.string.delete_named, name),
+                ui(R.string.delete_role_confirmation),
+                calls.busy,
+                close,
             ) {
-                scope.session.operations().deleteRole(id)
-                definitions.reload()
+                calls.run(
+                    ui(R.string.role_deleted),
+                    done = {
+                        sheet = null
+                        onDeleted()
+                    },
+                ) {
+                    scope.session.operations().deleteRole(id)
+                    definitions.reload()
+                }
             }
-        }
+        null -> {}
+    }
 }

@@ -1115,4 +1115,5 @@
     <string name="preset_mono_green">"Mono green"</string>
     <string name="not_set">"Not set"</string>
     <string name="server_name_rule">"A name, up to %1$d characters"</string>
+    <string name="custom_colour">"Custom colour"</string>
 </resources>

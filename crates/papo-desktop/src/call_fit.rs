@@ -8,7 +8,7 @@
 //! Pure: shapes and a plan in, rects out (from the tiles' room's top left).
 
 use crate::call_arrangement::Arrangement;
-use crate::call_layout::{Room, layout};
+use crate::call_layout::{Room, layout, places};
 use crate::call_scene::Plan;
 use crate::design::TILE_GAP_PT;
 
@@ -74,8 +74,7 @@ pub(crate) fn band_holds(plan: &Plan, aspect: f32, smallest_pt: f32) -> bool {
 
 /// `aspects` laid out in `room`, from `[left_pt, top_pt]`.
 fn place(aspects: &[f32], room: Room, [left_pt, top_pt]: [f32; 2]) -> Vec<[f32; 4]> {
-    layout(aspects, room)
-        .places(aspects, room)
+    places(&layout(aspects, room), aspects, room)
         .into_iter()
         .map(|[x, y, width, height]| [left_pt + x, top_pt + y, width, height])
         .collect()
@@ -95,7 +94,7 @@ struct Pair {
 fn pair(side: Arrangement, room: Room, side_pt: f32, aspect: f32) -> Pair {
     let fitted = |room: Room| -> [f32; 2] {
         let laid = layout(&[aspect], room);
-        [laid.width_pt(aspect), laid.height_pt]
+        [laid.width(aspect), laid.height]
     };
     if side == Arrangement::Beside {
         let [width_pt, _] = fitted(Room {

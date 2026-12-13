@@ -77,10 +77,13 @@ pub(super) fn header(shell: &Shell, title: &Title<'_>, look: &Look, cx: &Cx<Shel
     let update = (!panel_open)
         .then(|| super::update_panel::pill(shell, call.is_some(), docked, look))
         .flatten();
+    // Neither row nor the pills' row fades in: their pills' glass would fade in the row's layer
+    // and show solid while it did.
     let right = (actions.is_some() || update.is_some()).then(|| {
         row()
             .gap(look.space(SPACE_LG))
             .center_y()
+            .transition(Transition::identity())
             .children(update)
             .children(actions)
     });
@@ -92,6 +95,7 @@ pub(super) fn header(shell: &Shell, title: &Title<'_>, look: &Look, cx: &Cx<Shel
             .min_w(0.0)
             .gap(look.space(SPACE_LG))
             .center_y()
+            .transition(Transition::identity())
             .children(opener)
             .child(title_pill)
             .children(call)
@@ -113,6 +117,7 @@ fn pills_row(look: &Look) -> El {
         .w_full()
         .px(look.space(SPACE_LG))
         .pt(look.space(SPACE_LG))
+        .transition(Transition::identity())
         // A title pill stretched by its description stops one gap before
         // the actions pill.
         .gap(look.space(SPACE_LG))

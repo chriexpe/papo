@@ -190,7 +190,6 @@ mod tests {
     fn primary() -> Mods {
         crate::key_chords::primary_mods()
     }
-    }
 
     #[test]
     fn keys_that_type_are_refused_and_others_taken() {
@@ -248,7 +247,10 @@ mod tests {
             ..Mods::default()
         };
         assert!(f9.pressed_by(&press(Key::Function(9), shifted), Some(PhysicalKeyCode::F9)));
-        assert!(!f9.pressed_by(&press(Key::Function(9), primary()), Some(PhysicalKeyCode::F9)));
+        assert!(!f9.pressed_by(
+            &press(Key::Function(9), primary()),
+            Some(PhysicalKeyCode::F9)
+        ));
         assert!(!f9.pressed_by(
             &press(Key::Function(8), Mods::default()),
             Some(PhysicalKeyCode::F8)

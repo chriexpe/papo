@@ -50,7 +50,10 @@ private class BackgroundPreset(
     val background = Background(colours.map { BackgroundColour(it.first, it.second) }, strength)
 }
 
-/** The desktop's first page of presets, in its order (the mock shows these seven). */
+/**
+ * The desktop's sixteen presets, in its order; one row that scrolls sideways (Christian,
+ * 2026-12-12).
+ */
 private val PRESETS =
     listOf(
         BackgroundPreset(R.string.preset_neutral, emptyList(), 0f),
@@ -60,6 +63,19 @@ private val PRESETS =
         BackgroundPreset(R.string.preset_teal, listOf(190f to 0.55f), 0.45f),
         BackgroundPreset(R.string.preset_plum, listOf(320f to 0.55f), 0.45f),
         BackgroundPreset(R.string.preset_rose, listOf(10f to 0.50f), 0.40f),
+        BackgroundPreset(R.string.preset_ember, listOf(45f to 0.60f), 0.40f),
+        BackgroundPreset(R.string.preset_sand, listOf(80f to 0.40f), 0.45f),
+        BackgroundPreset(R.string.preset_dusk, listOf(290f to 0.55f, 20f to 0.55f), 0.50f),
+        BackgroundPreset(R.string.preset_lagoon, listOf(200f to 0.60f, 150f to 0.55f), 0.50f),
+        BackgroundPreset(
+            R.string.preset_aurora,
+            listOf(150f to 0.60f, 270f to 0.60f, 200f to 0.50f),
+            0.55f,
+        ),
+        BackgroundPreset(R.string.preset_sunset, listOf(30f to 0.65f, 350f to 0.60f), 0.50f),
+        BackgroundPreset(R.string.preset_forest, listOf(140f to 0.50f, 100f to 0.40f), 0.50f),
+        BackgroundPreset(R.string.preset_mono_blue, listOf(250f to 0.85f), 0.70f),
+        BackgroundPreset(R.string.preset_mono_green, listOf(135f to 0.85f), 0.70f),
     )
 
 /**
@@ -159,11 +175,14 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
                         }
                 }
             }
-            SwatchRow(
+            ScrollingSwatchRow(
                 PRESETS.map { preset ->
-                    val first = preset.background.first
-                    if (first == null) Swatch.Solid(colors.textMuted, ui(preset.nameId))
-                    else Swatch.Solid(fieldColour(first), ui(preset.nameId))
+                    val colours = preset.background.colours
+                    when (colours.size) {
+                        0 -> Swatch.Solid(colors.textMuted, ui(preset.nameId))
+                        1 -> Swatch.Solid(fieldColour(colours.first()), ui(preset.nameId))
+                        else -> Swatch.Mixed(colours.map(::fieldColour), ui(preset.nameId))
+                    }
                 },
                 selected =
                     PRESETS.indexOfFirst { it.background.sameAs(background) }.takeIf { it >= 0 },

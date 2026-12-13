@@ -1112,4 +1112,13 @@
     <string name="next_colour">"Próxima cor"</string>
     <string name="grain">"Granulado"</string>
     <string name="grain_oled">"O granulado clareia o preto puro do OLED."</string>
+    <string name="preset_ember">"Brasa"</string>
+    <string name="preset_sand">"Areia"</string>
+    <string name="preset_dusk">"Crepúsculo"</string>
+    <string name="preset_lagoon">"Laguna"</string>
+    <string name="preset_aurora">"Aurora"</string>
+    <string name="preset_sunset">"Pôr do sol"</string>
+    <string name="preset_forest">"Floresta"</string>
+    <string name="preset_mono_blue">"Azul puro"</string>
+    <string name="preset_mono_green">"Verde puro"</string>
 </resources>

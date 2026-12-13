@@ -11,15 +11,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -47,6 +51,9 @@ internal sealed interface Swatch {
     /** A plain colour. */
     data class Solid(val color: Color, override val name: String) : Swatch
 
+    /** Two or three colours together (a background preset), drawn as equal slices. */
+    data class Mixed(val colors: List<Color>, override val name: String) : Swatch
+
     /** No colour: a dashed ring. */
     data class None(override val name: String) : Swatch
 
@@ -69,6 +76,34 @@ internal fun SwatchRow(
     ) {
         swatches.forEachIndexed { index, swatch ->
             SwatchCircle(swatch, index == selected) { onSelect(index) }
+        }
+    }
+}
+
+/**
+ * [swatches] in one row that scrolls sideways, for more than fit across: cut by the edge and fading
+ * there, as a chip row is (§3). Opens with the one at [selected] in view.
+ */
+@Composable
+internal fun ScrollingSwatchRow(
+    swatches: List<Swatch>,
+    selected: Int?,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state = rememberLazyListState()
+    // Two places in from the edge, so the chosen one is never the cut, faded one.
+    LaunchedEffect(Unit) {
+        if (selected != null) state.scrollToItem((selected - 2).coerceAtLeast(0))
+    }
+    LazyRow(
+        modifier.fillMaxWidth().selectableGroup().scrollEdgeFade(state),
+        state = state,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(swatches.size) { index ->
+            SwatchCircle(swatches[index], index == selected) { onSelect(index) }
         }
     }
 }
@@ -96,6 +131,19 @@ private fun SwatchCircle(swatch: Swatch, chosen: Boolean, onClick: () -> Unit) {
             val radius = SWATCH.toPx() / 2
             when (swatch) {
                 is Swatch.Solid -> drawCircle(swatch.color, radius, centre)
+                is Swatch.Mixed -> {
+                    val slice = 360f / swatch.colors.size
+                    swatch.colors.forEachIndexed { at, colour ->
+                        drawArc(
+                            colour,
+                            startAngle = -90f + at * slice,
+                            sweepAngle = slice,
+                            useCenter = true,
+                            topLeft = Offset(centre.x - radius, centre.y - radius),
+                            size = Size(radius * 2, radius * 2),
+                        )
+                    }
+                }
                 is Swatch.None ->
                     drawCircle(
                         dash,

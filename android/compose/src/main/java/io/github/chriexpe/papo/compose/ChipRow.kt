@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
@@ -59,35 +60,8 @@ internal fun ChipRow(
     content: ChipRowScope.() -> Unit,
 ) {
     val state = rememberLazyListState()
-    val fadeEnd = state.canScrollForward
-    val fadeStart = state.canScrollBackward
     LazyRow(
-        modifier
-            .heightIn(min = TARGET)
-            // The cut edges fade out, so the last chip reads as continuing (§3).
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val fade = FADE.toPx()
-                if (fadeEnd)
-                    drawRect(
-                        Brush.horizontalGradient(
-                            listOf(Color.Black, Color.Transparent),
-                            startX = size.width - fade,
-                            endX = size.width,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                if (fadeStart)
-                    drawRect(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, Color.Black),
-                            startX = 0f,
-                            endX = fade,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-            },
+        modifier.heightIn(min = TARGET).scrollEdgeFade(state),
         state = state,
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -96,6 +70,36 @@ internal fun ChipRow(
         ChipRowScope(this).content()
     }
 }
+
+/**
+ * Fades the edges [state] can still scroll past, so the item cut by the edge reads as continuing
+ * (§3). Shared by every row that scrolls sideways.
+ */
+internal fun Modifier.scrollEdgeFade(state: LazyListState): Modifier = graphicsLayer {
+    compositingStrategy = CompositingStrategy.Offscreen
+}
+    .drawWithContent {
+        drawContent()
+        val fade = FADE.toPx()
+        if (state.canScrollForward)
+            drawRect(
+                Brush.horizontalGradient(
+                    listOf(Color.Black, Color.Transparent),
+                    startX = size.width - fade,
+                    endX = size.width,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        if (state.canScrollBackward)
+            drawRect(
+                Brush.horizontalGradient(
+                    listOf(Color.Transparent, Color.Black),
+                    startX = 0f,
+                    endX = fade,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+    }
 
 /** Adds chips to a [ChipRow]. */
 internal class ChipRowScope(private val list: LazyListScope) {

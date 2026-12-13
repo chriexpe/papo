@@ -184,6 +184,37 @@ fn the_ladder_never_goes_above_the_source() {
 }
 
 #[test]
+fn a_portrait_camera_gets_the_same_steps_turned() {
+    let at = |source| {
+        camera_rungs(source)
+            .iter()
+            .filter_map(|rung| rung.size)
+            .collect::<Vec<_>>()
+    };
+    // Steps go by the short side: 720 × 1280 is sent as large as 1280 × 720, never 404 × 720.
+    assert_eq!(
+        at(size(720, 1280)),
+        [
+            size(720, 1280),
+            size(540, 960),
+            size(360, 640),
+            size(180, 320)
+        ]
+    );
+    let start = Instant::now();
+    let mut owner = owner(size(720, 1280), 600_000);
+    let first = match owner.update(start, None) {
+        Some(VideoTarget::Send { size, .. }) => size,
+        _ => None,
+    };
+    assert_eq!(
+        first,
+        Some(size(360, 640)),
+        "at the estimate's step, 360 on the short side, as a landscape camera"
+    );
+}
+
+#[test]
 fn nothing_is_decided_for_a_camera_that_is_not_sending() {
     let start = Instant::now();
     let mut owner = owner(HD, 1_000_000);

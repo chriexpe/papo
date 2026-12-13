@@ -34,12 +34,12 @@ pub(crate) struct CameraMonitor {
     pub cancelled: Arc<AtomicBool>,
 }
 
-/// The largest the camera is captured at: the top of the send ladder (`send_rate.rs`). A larger
-/// source is scaled down to fit, keeping its shape; a smaller one is never scaled up.
-const LARGEST: Size = Size {
-    width_px: 1280,
-    height_px: 720,
-};
+/// The largest the camera is captured at, whichever way it is turned: its long side at most
+/// this, its short side at most [`LARGEST_SHORT_PX`] (the top of the send ladder, `send_rate.rs`).
+/// A portrait camera is captured as large as a landscape one. A larger source is scaled down to
+/// fit, keeping its shape; a smaller one is never scaled up.
+const LARGEST_LONG_PX: u32 = 1280;
+const LARGEST_SHORT_PX: u32 = 720;
 /// For a source whose sizes can't be read.
 const FALLBACK: Size = Size {
     width_px: 640,
@@ -357,7 +357,7 @@ fn open_device(source: &gst::Element) -> Result<(), CameraFailure> {
 }
 
 /// The size to capture an open `source` at: the largest it offers as raw video at 30 frames a
-/// second or more, fitted within [`LARGEST`] with its shape kept; [`FALLBACK`] when its sizes
+/// second or more, fitted within the largest capture with its shape kept; [`FALLBACK`] when its sizes
 /// can't be read.
 fn capture_size(source: &gst::Element) -> Size {
     let offered = source
@@ -400,11 +400,14 @@ fn largest(fields: &gst::StructureRef, name: &str) -> Option<u32> {
     u32::try_from(value).ok().filter(|value| *value > 0)
 }
 
-/// `size` scaled down to fit within [`LARGEST`], keeping its shape, with even sides.
+/// `size` scaled down to fit within the largest capture ([`LARGEST_LONG_PX`] on its long side,
+/// [`LARGEST_SHORT_PX`] on its short side), keeping its shape, with even sides.
 fn fit(size: Size) -> Size {
+    let long = size.width_px.max(size.height_px);
+    let short = size.width_px.min(size.height_px);
     let scale = f64::min(
-        f64::from(LARGEST.width_px) / f64::from(size.width_px),
-        f64::from(LARGEST.height_px) / f64::from(size.height_px),
+        f64::from(LARGEST_LONG_PX) / f64::from(long.max(1)),
+        f64::from(LARGEST_SHORT_PX) / f64::from(short.max(1)),
     )
     .min(1.0);
     let side = |value: u32| {
@@ -442,6 +445,9 @@ mod tests {
         assert_eq!(fit(size(1600, 1200)), size(960, 720));
         assert_eq!(fit(size(640, 480)), size(640, 480));
         assert_eq!(fit(size(1280, 720)), size(1280, 720));
+        // A portrait camera is captured as large as a landscape one, not boxed into 720 high.
+        assert_eq!(fit(size(720, 1280)), size(720, 1280));
+        assert_eq!(fit(size(1080, 1920)), size(720, 1280));
     }
 
     /// A webcam's offer (as `v4l2src` reports a common one): 1080p only as MJPEG, 720p raw at

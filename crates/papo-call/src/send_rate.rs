@@ -33,17 +33,19 @@ pub(crate) const VOICE_RESERVE_BPS: u32 = 48_000 + 50 * 62 * 8 + 4_800;
 /// is what remains of the budget.
 const VIDEO_PAYLOAD_SHARE: f64 = 0.94;
 
-/// Without an estimate, a camera alone sends at this rate, at most 360p: conservative, and the
-/// rate calls used before adaptation.
+/// Without an estimate, a camera alone sends at this rate, at most 360p (its short side):
+/// conservative, and the rate calls used before adaptation.
 pub(crate) const FIXED_BPS: u32 = 600_000;
-const FIXED_HEIGHT_PX: u32 = 360;
+const FIXED_SHORT_SIDE_PX: u32 = 360;
 /// Without an estimate, all video together: a screen alone sends at this rate, at 15 frames a
 /// second; beside a camera it leaves the camera [`FIXED_CAMERA_BESIDE_SCREEN_BPS`] of it.
 const FIXED_VIDEO_BPS: u32 = 1_200_000;
 const FIXED_CAMERA_BESIDE_SCREEN_BPS: u32 = 400_000;
 const FIXED_SCREEN_FRAMES_PER_SECOND: u32 = 15;
 
-/// The camera's steps: a height and the bitrates it is sent at.
+/// The camera's steps: a short side (the height of a landscape camera, the width of a portrait
+/// one) and the bitrates it is sent at. Steps go by the short side so a portrait camera gets the
+/// same sizes, turned, at the same rates.
 const CAMERA_LADDER: [(u32, u32, u32); 4] = [
     (720, 1_200_000, 2_500_000),
     (540, 700_000, 1_200_000),
@@ -63,6 +65,24 @@ const SCREEN_LADDER: [(u32, u32, u32); 3] = [
 pub(crate) struct Size {
     pub width_px: u32,
     pub height_px: u32,
+}
+
+impl Size {
+    /// The shorter side, whichever way it is turned.
+    pub(crate) fn short_side(self) -> u32 {
+        self.width_px.min(self.height_px)
+    }
+
+    /// This shape scaled so its short side is `short`, with even sides.
+    fn with_short_side(self, short: u32) -> Self {
+        let scale = |side: u32| {
+            even(u64::from(side) * u64::from(short) / u64::from(self.short_side().max(1)))
+        };
+        Self {
+            width_px: scale(self.width_px),
+            height_px: scale(self.height_px),
+        }
+    }
 }
 
 /// What a publication should send now.
@@ -242,7 +262,7 @@ fn camera_ladder(source: Size, budget: Option<u32>) -> Ladder {
         .iter()
         .position(|rung| {
             rung.size
-                .is_some_and(|size| size.height_px <= FIXED_HEIGHT_PX)
+                .is_some_and(|size| size.short_side() <= FIXED_SHORT_SIDE_PX)
         })
         .unwrap_or(rungs.len() - 1);
     Ladder::new(rungs, fixed, budget)
@@ -266,8 +286,9 @@ fn screen_ladder(budget: Option<u32>) -> Ladder {
     Ladder::new(rungs, fixed, budget)
 }
 
-/// The steps for a camera of `source` size: those no taller than it, at its aspect ratio with even
-/// sides; a source smaller than the lowest step is sent as it is, at the lowest step's rates.
+/// The steps for a camera of `source` size: those whose short side is no larger than its own, at
+/// its aspect ratio with even sides; a source smaller than the lowest step is sent as it is, at
+/// the lowest step's rates.
 fn camera_rungs(source: Size) -> Vec<Rung> {
     let rung = |size, min_bps, max_bps| Rung {
         size: Some(size),
@@ -277,18 +298,8 @@ fn camera_rungs(source: Size) -> Vec<Rung> {
     };
     let mut rungs: Vec<Rung> = CAMERA_LADDER
         .iter()
-        .filter(|(height, ..)| *height <= source.height_px)
-        .map(|&(height_px, min_bps, max_bps)| {
-            let width_px = even(
-                u64::from(source.width_px) * u64::from(height_px)
-                    / u64::from(source.height_px.max(1)),
-            );
-            let size = Size {
-                width_px,
-                height_px,
-            };
-            rung(size, min_bps, max_bps)
-        })
+        .filter(|(short, ..)| *short <= source.short_side())
+        .map(|&(short, min_bps, max_bps)| rung(source.with_short_side(short), min_bps, max_bps))
         .collect();
     if rungs.is_empty() {
         let (_, min_bps, max_bps) = CAMERA_LADDER[CAMERA_LADDER.len() - 1];

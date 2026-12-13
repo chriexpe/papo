@@ -28,6 +28,8 @@ log = "0.4"
 # The call camera's live source (`appsrc`, leaky), as papo-call already links it.
 gstreamer-app = { version = "0.24", features = ["v1_20"] }
 jni = "0.21.1"
+# The SDK's and papo-call's records, sent to logcat (`logcat.rs`).
+log = "0.4"
 uniffi = "=0.32.2"
 tokio = { version = "1", features = ["sync"] }
 

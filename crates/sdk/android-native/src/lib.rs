@@ -9,6 +9,7 @@ mod devices;
 mod export;
 #[cfg(feature = "integration-proof")]
 mod integration_proof;
+mod logcat;
 mod picture_size;
 mod plugins;
 mod surface;
@@ -39,6 +40,7 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeInitialize(
     _: JClass<'_>,
     camera: JObject<'_>,
 ) {
+    logcat::install();
     let result = catch_unwind(AssertUnwindSafe(|| {
         *INITIALIZED.get_or_init(initialize_media) && camera::host::install(&env, &camera)
     }));

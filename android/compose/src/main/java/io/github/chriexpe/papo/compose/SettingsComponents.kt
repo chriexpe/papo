@@ -3,7 +3,6 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -14,9 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -81,56 +78,6 @@ internal fun SettingsHeader(
         )
         actions()
     }
-}
-
-@Composable
-internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
-        content = content,
-    )
-}
-
-@Composable
-internal fun SettingsLink(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    leading: (@Composable () -> Unit)? = null,
-    target: String = "",
-) {
-    DensityListItem(
-        headlineContent = { Text(title, fontWeight = FontWeight.Medium) },
-        supportingContent = { Text(subtitle) },
-        leadingContent = {
-            if (leading != null) leading()
-            else
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Icon(icon, null, Modifier.padding(LocalUiDimensions.current.contentGap))
-                }
-        },
-        trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
-        modifier =
-            Modifier.then(settingTarget(target))
-                .clickable(onClick = onClick)
-                .heightIn(min = LocalUiDimensions.current.settingsLinkHeight),
-    )
-}
-
-@Composable
-internal fun SettingsLabel(text: String) {
-    Text(
-        text,
-        Modifier.padding(start = 12.dp, top = 8.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
 }
 
 /** A failure as one line in danger, with Try again when [retry] can repeat it. */

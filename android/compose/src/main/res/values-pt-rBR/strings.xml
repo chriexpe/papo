@@ -38,7 +38,6 @@
     <string name="download_folder_description">"Vale para o botão de download do visualizador de mídia compartilhado. O Android gerencia o acesso à pasta escolhida."</string>
     <string name="are_typing">"estão digitando…"</string>
     <string name="ask_before_opening_an_unfamiliar_website">"Perguntar antes de abrir um site desconhecido"</string>
-    <string name="assign_1_s_to_2_s">"Atribuir %1$s a %2$s"</string>
     <string name="assign_or_remove_this_role">"Atribuir ou remover este cargo"</string>
     <string name="audio">"Áudio"</string>
     <string name="audio_decoder_stalled">"O decodificador de áudio parou"</string>
@@ -175,7 +174,6 @@
     <string name="direct_conversation_with_1_s">"Conversa direta com %1$s."</string>
     <string name="disabled">"Desativado"</string>
     <string name="discard">"Descartar"</string>
-    <string name="discard_changes">"Descartar alterações?"</string>
     <string name="could_not_restore_message">"Não foi possível restaurar a mensagem junto com o que você digitou"</string>
     <string name="restore_unsent_message">"Restaurar mensagem"</string>
     <string name="discard_unsent_message">"Descartar mensagem não enviada"</string>
@@ -239,14 +237,12 @@
     <string name="invalid_recovery_link">"Link de recuperação inválido"</string>
     <string name="invalid_server_address">"Endereço do servidor inválido"</string>
     <string name="is_typing">"está digitando…"</string>
-    <string name="keep_editing">"Continuar editando"</string>
     <string name="keep_profile_pictures_beside_messages">"Manter as fotos de perfil ao lado das mensagens"</string>
     <string name="label_1_s_channels_and_categories">"%1$s canais e categorias"</string>
     <string name="label_1_s_native_compose_papo_core">"%1$s · Compose nativo · Papo SDK"</string>
     <string name="label_1_s_server_icon">"Ícone do servidor %1$s"</string>
     <string name="language">"Idioma"</string>
     <string name="latest_messages">"Mensagens mais novas"</string>
-    <string name="leave_empty_to_keep_the_current_password">"Deixe vazio para manter a senha atual"</string>
     <string name="leave_empty_to_use_the_default_phrase">"Deixe vazio para usar a frase padrão."</string>
     <string name="light">"Claro"</string>
     <string name="like_this">"Olha isso "</string>
@@ -300,7 +296,6 @@
     <string name="new_message">"Nova mensagem"</string>
     <string name="new_messages">"Novas mensagens ↓"</string>
     <string name="new_password">"Nova senha"</string>
-    <string name="new_password_optional">"Nova senha (opcional)"</string>
     <string name="new_role">"Novo cargo"</string>
     <string name="new_sticker">"Nova figurinha"</string>
     <string name="next">"Avançar"</string>
@@ -317,7 +312,6 @@
     <string name="no_matching_messages">"Nenhuma mensagem encontrada."</string>
     <string name="no_matching_people">"Nenhuma pessoa encontrada"</string>
     <string name="no_matching_settings">"Nenhum ajuste encontrado"</string>
-    <string name="no_permissions">"Sem permissões"</string>
     <string name="no_pinned_messages_yet">"Ainda não há mensagens fixadas."</string>
     <string name="no_roles_yet_roles_control_permissions_and_nickname_colors">"Ainda não há cargos. Os cargos controlam permissões e cores dos apelidos."</string>
     <string name="no_saved_messages_yet">"Ainda não há mensagens salvas."</string>
@@ -366,7 +360,6 @@
     <string name="permission_sound_and_notification_channel">"Permissão, som e canal de notificações"</string>
     <string name="permissions">"Permissões"</string>
     <string name="permissions_storage_and_system_preferences">"Permissões, armazenamento e preferências do sistema"</string>
-    <string name="person">"Pessoa"</string>
     <string name="person_banned">"Pessoa banida"</string>
     <string name="person_unbanned">"Banimento removido"</string>
     <string name="pin_messages">"Fixar mensagens"</string>
@@ -382,7 +375,6 @@
     <string name="profile_photo_updated">"Foto de perfil atualizada"</string>
     <string name="profile_saved">"Perfil salvo"</string>
     <string name="public_or_password_protected">"Público ou protegido por senha"</string>
-    <string name="public_server">"Servidor público"</string>
     <string name="push_and_periodic_message_checks">"Push e verificações periódicas de mensagens"</string>
     <string name="queued_saved_on_this_device">"Na fila · salva neste aparelho"</string>
     <string name="react_with_1_s">"Reagir com %1$s"</string>
@@ -416,7 +408,6 @@
     <string name="reset_crop">"Restaurar recorte"</string>
     <string name="reset_password">"Redefinir senha"</string>
     <string name="reset_zoom">"Restaurar ampliação"</string>
-    <string name="restore_this_person_s_server_access">"Restaurar o acesso desta pessoa ao servidor."</string>
     <string name="retry">"Tentar novamente"</string>
     <string name="retry_loading_reactions">"Tentar carregar as reações novamente"</string>
     <string name="return_to_the_default_android_download_folder">"Voltar para a pasta padrão de downloads do Android"</string>
@@ -437,10 +428,7 @@
     <string name="roles_2">"Cargos"</string>
     <string name="roles_3">"cargos"</string>
     <string name="save">"Salvar"</string>
-    <string name="save_channel">"Salvar canal"</string>
     <string name="save_media_to">"Salvar mídia em"</string>
-    <string name="save_role">"Salvar cargo"</string>
-    <string name="save_server">"Salvar servidor"</string>
     <string name="save_sticker">"Salvar figurinha"</string>
     <string name="clear_cache_keeps_account_data">"Downloads salvos, mensagens, rascunhos e contas conectadas são mantidos."</string>
     <string name="saved_to_1_s">"Salvo em %1$s"</string>
@@ -564,7 +552,6 @@
     <string name="your_server_your_community">"Seu servidor. Sua comunidade."</string>
     <string name="your_servers">"Seus servidores"</string>
     <string name="your_text_channels_will_appear_here">"Seus canais de texto aparecerão aqui."</string>
-    <string name="your_unsaved_edits_will_be_lost">"Suas alterações não salvas serão perdidas."</string>
     <string name="zoom_in">"Ampliar"</string>
     <string name="zoom_out">"Reduzir"</string>
     <string name="account_name">"Conta: %1$s"</string>
@@ -586,8 +573,6 @@
     <string name="insert_sticker">"Inserir :%1$s:"</string>
     <string name="sticker_name_accessibility">"Figurinha :%1$s:"</string>
     <string name="recent_gifs_hint">"GIFs que você enviar aparecerão aqui."</string>
-    <string name="unknown">"Desconhecido"</string>
-    <string name="filter_label_value">"%1$s: %2$s"</string>
     <string name="channel">"Canal"</string>
     <string name="date">"Data"</string>
     <string name="messages">"Mensagens"</string>
@@ -596,7 +581,6 @@
     <string name="private_server_label">"Privado"</string>
     <string name="banned">"Banido"</string>
     <string name="ban_person">"Banir %1$s?"</string>
-    <string name="unban_person">"Desbanir %1$s?"</string>
     <string name="recovery_network">"Não foi possível conectar ao servidor. Confira a conexão e tente novamente."</string>
     <string name="recovery_rate_limited">"Muitas tentativas. Aguarde um pouco antes de tentar novamente."</string>
     <string name="recovery_unavailable">"A recuperação está indisponível neste servidor ou sua sessão expirou."</string>
@@ -613,7 +597,6 @@
     <string name="ready">"Pronto"</string>
     <string name="unread">"Não lido"</string>
     <string name="message_to">"Mensagem para %1$s"</string>
-    <string name="moderate">"Moderar"</string>
     <string name="expanded">"Expandido"</string>
     <string name="collapsed">"Recolhido"</string>
     <string name="code">"Código"</string>
@@ -669,11 +652,9 @@
     <string name="revoke_webhook_title">"Revogar %1$s?"</string>
     <string name="revoke_webhook_explanation">"O token deixará de funcionar imediatamente. As mensagens já enviadas serão mantidas. Esta ação não pode ser desfeita."</string>
     <string name="webhook_name">"Nome do webhook"</string>
-    <string name="webhook_name_limit">"Até 80 caracteres. Este nome da integração não pode ser alterado depois."</string>
     <string name="webhook_no_channels">"Nenhum canal compatível disponível. Webhooks aceitam canais de texto e voz."</string>
     <string name="webhook_edit_identity">"Identidade do webhook"</string>
     <string name="webhook_nickname_hint">"Até 100 caracteres. Deixe vazio para usar o nome original do webhook."</string>
-    <string name="webhook_keep_avatar">"Manter foto atual"</string>
     <string name="webhook_avatar_hint">"Usa o editor de recorte compartilhado: até 512 × 512 e 2 MB, incluindo GIFs animados."</string>
     <string name="webhook_token_title">"Token de acesso de %1$s"</string>
     <string name="webhook_token_warning">"Este token aparece uma única vez. Copie agora e mantenha em segredo. Fechar esta tela ou sair do aplicativo o descarta; não será possível recuperá-lo depois."</string>
@@ -682,7 +663,6 @@
     <string name="webhook_execution_endpoint">"Endereço para envio de mensagens"</string>
     <string name="webhook_token_header_hint">"Envie o token como Authorization: Bearer &lt;token&gt;."</string>
     <string name="remove_photo">"Remover foto"</string>
-    <string name="save_changes">"Salvar alterações"</string>
     <string name="choose_channel">"Escolher canal"</string>
     <string name="inbox_load_older">"Carregar avisos mais antigos"</string>
     <string name="notification_policy_failed">"Não foi possível concluir a aplicação. As alterações confirmadas continuam salvas."</string>

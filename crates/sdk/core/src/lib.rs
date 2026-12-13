@@ -96,6 +96,7 @@ mod outgoing;
 pub use av_containers::{
     AvError, MediaContainer, MediaInfo, TrimGrid, TrimRange, UnsupportedMedia,
 };
+pub use media_export::export_check;
 pub use media_export::{
     AudioCoding, AudioFacts, Chroma, EncodeSettings, ExportCapabilities, ExportFailure, ExportJob,
     ExportKind, ExportProgress, ExportStop, ExportedFile, FrameCap, FrameRate,

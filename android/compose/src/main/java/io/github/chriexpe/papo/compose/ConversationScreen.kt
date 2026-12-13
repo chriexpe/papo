@@ -53,6 +53,7 @@ internal fun ConversationScreen(
     onRevealingChannels: (Boolean) -> Unit = {},
     focusMessage: String? = null,
     header: (@Composable BoxScope.(onHeight: (Dp) -> Unit) -> Unit)? = null,
+    onOpenMessage: (channelId: String, messageId: String) -> Unit = { _, _ -> },
 ) {
     val channelRow = scope.channels.rows.items.firstOrNull { it.id == channelId }
     val directRow = scope.directs.rows.items.firstOrNull { it.channelId == channelId }
@@ -198,6 +199,7 @@ internal fun ConversationScreen(
     var selectedEmbed by remember(draftKey) { mutableStateOf<String?>(null) }
     var editingEmbeds by remember(draftKey) { mutableStateOf<Pair<MessageItem, Int>?>(null) }
     var showingPins by remember(draftKey) { mutableStateOf(false) }
+    var searching by rememberSaveable(draftKey) { mutableStateOf(false) }
     var reactionPeople by
         remember(draftKey) { mutableStateOf<Pair<String, FfiReactionEmoji?>?>(null) }
     val pins = rememberConversationPins(scope, channelId)
@@ -212,6 +214,7 @@ internal fun ConversationScreen(
             editingEmbeds != null ||
             reactionPeople != null ||
             showingPins ||
+            searching ||
             picker != null ||
             showingMembers ||
             reactingTo != null
@@ -499,6 +502,11 @@ internal fun ConversationScreen(
                             descriptionExpanded = !descriptionExpanded
                         },
                         onBack = onBack,
+                        onSearch = {
+                            keyboard?.hide()
+                            focus.clearFocus()
+                            searching = true
+                        },
                         onPins = {
                             keyboard?.hide()
                             focus.clearFocus()
@@ -599,6 +607,19 @@ internal fun ConversationScreen(
                             )
                             .padding(LocalUiDimensions.current.composerPadding)
                             .zIndex(5f),
+                )
+            }
+            // Over the header, the timeline and the composer while it is grown.
+            Box(Modifier.fillMaxSize().zIndex(6f)) {
+                ConversationSearch(
+                    searching,
+                    scope,
+                    channelId,
+                    channelName,
+                    direct,
+                    onClose = { searching = false },
+                    onOpenHere = ::openOriginal,
+                    onOpenElsewhere = onOpenMessage,
                 )
             }
         }

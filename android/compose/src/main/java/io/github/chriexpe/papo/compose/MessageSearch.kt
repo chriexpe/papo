@@ -21,6 +21,7 @@ import com.papo.sdk.generated.FfiSearchDraftView
 import com.papo.sdk.generated.FfiSearchHit
 import com.papo.sdk.generated.FfiSearchResults
 import com.papo.sdk.generated.FfiSearchScope
+import com.papo.sdk.generated.FfiSearchValue
 import com.papo.sdk.generated.FfiTimeZone
 import java.time.LocalDate
 import java.time.ZoneId
@@ -66,13 +67,21 @@ internal class MessageSearch(private val scope: AccountScope) : AutoCloseable {
     val runnable: Boolean
         get() = view?.problem == null
 
-    fun read(text: String) {
+    /**
+     * The typed name a filter can't settle on because several people or channels have it (desktop's
+     * "Which Lia?"); null when every filter is settled. The suggestions list the candidates.
+     */
+    val ambiguous: String?
+        get() =
+            view?.filters?.firstOrNull { it.resolved is FfiSearchValue.Ambiguous }?.value?.trim()
+
+    /**
+     * Reads [text] as a search over [place]: the server, one channel or one direct conversation.
+     */
+    fun read(text: String, place: FfiSearchScope) {
         draft =
             if (text.isBlank()) null
-            else
-                surface?.let {
-                    runCatching { it.read(text, FfiSearchScope.Server, calendar()) }.getOrNull()
-                }
+            else surface?.let { runCatching { it.read(text, place, calendar()) }.getOrNull() }
     }
 
     /** The people, channels or dates that fit the filter at the caret. */
@@ -173,13 +182,17 @@ private fun calendar(): FfiSearchCalendar {
     )
 }
 
-/** One search surface for the account, read and run as [text] changes. */
+/** One search surface for the account, read and run over [place] as [text] or [place] changes. */
 @Composable
-internal fun rememberMessageSearch(scope: AccountScope, text: String): MessageSearch {
+internal fun rememberMessageSearch(
+    scope: AccountScope,
+    text: String,
+    place: FfiSearchScope = FfiSearchScope.Server,
+): MessageSearch {
     val search = remember(scope) { MessageSearch(scope) }
     DisposableEffect(search) { onDispose { search.close() } }
-    LaunchedEffect(search, text) {
-        search.read(text)
+    LaunchedEffect(search, text, place) {
+        search.read(text, place)
         if (text.isBlank() || !search.runnable) {
             search.clear()
             return@LaunchedEffect

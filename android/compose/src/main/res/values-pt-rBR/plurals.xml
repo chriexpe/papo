@@ -66,4 +66,8 @@
         <item quantity="one">%d pessoa na chamada</item>
         <item quantity="other">%d pessoas na chamada</item>
     </plurals>
+    <plurals name="search_results">
+        <item quantity="one">%d resultado</item>
+        <item quantity="other">%d resultados</item>
+    </plurals>
 </resources>

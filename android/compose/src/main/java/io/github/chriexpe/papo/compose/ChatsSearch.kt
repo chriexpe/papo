@@ -1,6 +1,7 @@
 // The Chats tab's search: the filter suggestions under its field, and what a query finds on the
-// active server (channels, people, then messages). The field, the query and opening what is
-// picked are the Chats tab's (`ConversationList`); the search itself is `MessageSearch`'s.
+// active server (channels, people, then messages). The message results are shared with a
+// conversation's own search (`ConversationSearch`). The field, the query and opening what is
+// picked are the caller's; the search itself is `MessageSearch`'s.
 
 package io.github.chriexpe.papo.compose
 
@@ -142,9 +143,28 @@ internal fun LazyListScope.chatsSearchResults(
     if (people.isNotEmpty()) item { ChatsHeading(ui(R.string.people)) }
     items(people, key = { "person/${it.member.id}" }) { PersonItem(it.member, onProfile) }
     item { ChatsHeading(ui(R.string.messages)) }
+    messageSearchResults(scope, search, online, media, onOpenMessage, onActions, onMore)
+}
+
+/**
+ * What [search] found, as message cards, with its state when there are none yet: offline, a filter
+ * to finish or a name to pick, searching, failed or empty. A card opens its message
+ * ([onOpenMessage]) or its actions; More loads the next page.
+ */
+internal fun LazyListScope.messageSearchResults(
+    scope: AccountScope,
+    search: MessageSearch,
+    online: Boolean,
+    media: ResultMedia,
+    onOpenMessage: (channelId: String, messageId: String) -> Unit,
+    onActions: (channelId: String, MessageItem) -> Unit,
+    onMore: () -> Unit,
+) {
     val hits = search.batch?.items.orEmpty()
+    val ambiguous = search.ambiguous
     when {
         !online -> item { SearchNotice(ui(R.string.connect_to_search_messages_across_this_server)) }
+        ambiguous != null -> item { SearchNotice(ui(R.string.search_which, ambiguous)) }
         !search.runnable ->
             item { SearchNotice(ui(R.string.complete_a_filter_above_or_enter_a_search_term)) }
         search.loading && search.batch == null ->

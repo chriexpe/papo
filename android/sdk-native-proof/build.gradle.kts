@@ -2,6 +2,12 @@ plugins { alias(libs.plugins.android.application) }
 
 val nativeDirectory = layout.buildDirectory.dir("native").get().asFile
 val generatedDirectory = layout.buildDirectory.dir("generated/uniffi").get().asFile
+// The emulator's ABI by default; arm64-v8a runs the same proof on a phone.
+val proofAbi = providers.gradleProperty("papoNativeProofAbi").orElse("x86_64").get()
+
+require(proofAbi == "x86_64" || proofAbi == "arm64-v8a") {
+    "papoNativeProofAbi must be x86_64 or arm64-v8a"
+}
 
 android {
     namespace = "io.github.chriexpe.papo.sdknativeproof"
@@ -12,7 +18,7 @@ android {
         minSdk = 31
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += "x86_64" }
+        ndk { abiFilters += proofAbi }
     }
     sourceSets["main"].kotlin.srcDir(generatedDirectory)
     sourceSets["main"].kotlin.srcDir("../sdk/src/main/java")
@@ -39,6 +45,7 @@ val generateNativeProofBindings =
         )
         inputs.files(fileTree(rootProject.file("../crates/papo-call")))
         inputs.file(rootProject.file("../scripts/papo-sdk-android.sh"))
+        inputs.property("abi", proofAbi)
         outputs.dir(nativeDirectory)
         outputs.dir(generatedDirectory)
         commandLine(
@@ -47,7 +54,7 @@ val generateNativeProofBindings =
             "debug",
             nativeDirectory.absolutePath,
             generatedDirectory.absolutePath,
-            "x86_64",
+            proofAbi,
             "integration-proof",
         )
         doFirst {

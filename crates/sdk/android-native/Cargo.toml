@@ -21,6 +21,10 @@ papo-ffi = { path = "../ffi" }
 papo-sdk = { path = "../core" }
 papo-call = { path = "../../papo-call" }
 gstreamer = "0.24"
+# The exporter reads an HDR transfer from caps colorimetry; already in the build through papo-call.
+gstreamer-video = "0.24"
+# The exporter reports why a check refused an output; already in the build through papo-call.
+log = "0.4"
 jni = "0.21.1"
 uniffi = "=0.32.2"
 tokio = { version = "1", features = ["sync"] }

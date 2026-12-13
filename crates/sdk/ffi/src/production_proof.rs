@@ -84,6 +84,8 @@ pub struct FfiProductionProof {
     accounts: Mutex<[Option<FfiAccountId>; 2]>,
     tracker: TaskTracker,
     cancelled: CancellationToken,
+    /// The native image's exporter, when the proof was opened with it.
+    exporter: Option<Arc<dyn sdk::MediaExporter>>,
 }
 
 impl FfiProductionProof {
@@ -150,11 +152,15 @@ impl FfiProductionProof {
         ))
     }
 
-    fn config(clock: Arc<crate::production_proof_clock::ProofClock>) -> sdk::ClientConfig {
+    fn config(
+        clock: Arc<crate::production_proof_clock::ProofClock>,
+        exporter: Option<Arc<dyn sdk::MediaExporter>>,
+    ) -> sdk::ClientConfig {
         sdk::ClientConfig {
             clock,
             insecure_loopback: true,
             media_engine: Some(Arc::new(sdk::FakeMediaFactory::default())),
+            media_exporter: exporter,
             ..sdk::ClientConfig::default()
         }
     }
@@ -185,6 +191,31 @@ impl FfiProductionProof {
         directory: String,
         config: FfiProofConfig,
         store: Arc<dyn FfiSecretStore>,
+    ) -> Result<Arc<Self>, FfiError> {
+        Self::open_with(directory, config, store, None)
+    }
+
+    /// As [`Self::open`], with the media exporter of the native image `services` came from, so
+    /// attachment preparation runs on the platform's own tools. Calls keep the fake engine.
+    /// # Errors
+    /// As [`Self::open`].
+    #[uniffi::constructor]
+    pub fn open_with_native_exporter(
+        directory: String,
+        config: FfiProofConfig,
+        store: Arc<dyn FfiSecretStore>,
+        services: &Arc<crate::native_services::FfiNativeServices>,
+    ) -> Result<Arc<Self>, FfiError> {
+        Self::open_with(directory, config, store, services.media_exporter())
+    }
+}
+
+impl FfiProductionProof {
+    fn open_with(
+        directory: String,
+        config: FfiProofConfig,
+        store: Arc<dyn FfiSecretStore>,
+        exporter: Option<Arc<dyn sdk::MediaExporter>>,
     ) -> Result<Arc<Self>, FfiError> {
         if tokio::runtime::Handle::try_current().is_ok() {
             return Err(FfiError::RuntimeContext);
@@ -220,7 +251,7 @@ impl FfiProductionProof {
         let client = FfiClient::open_native(
             ffi_client_config(profile.path().to_string_lossy().into_owned()),
             store.clone(),
-            Self::config(clock.clone()),
+            Self::config(clock.clone(), exporter.clone()),
         )?;
         let (server_ids, registered_users) = runtime.block_on(async {
             let mut ids = Vec::new();
@@ -258,9 +289,13 @@ impl FfiProductionProof {
             accounts: Mutex::new([None, None]),
             tracker: TaskTracker::new(),
             cancelled: CancellationToken::new(),
+            exporter,
         }))
     }
+}
 
+#[uniffi::export]
+impl FfiProductionProof {
     /// Returns the actual production client; no test projection is substituted.
     /// # Errors
     /// Returns `Closed` if reopening failed after releasing the prior client.
@@ -380,7 +415,7 @@ impl FfiProductionProof {
         let client = FfiClient::open_native(
             ffi_client_config(self.profile.path().to_string_lossy().into_owned()),
             self.store.clone(),
-            Self::config(self.clock.clone()),
+            Self::config(self.clock.clone(), self.exporter.clone()),
         )?;
         *current = Some(client.clone());
         Ok(client)

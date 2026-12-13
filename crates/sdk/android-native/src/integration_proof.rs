@@ -4,7 +4,9 @@
 //! The Android consumer reads its `ImageReader` output, replaces destinations and call attempts,
 //! and awaits the unmodified native release observer. No frame crosses `UniFFI`, no independent
 //! SDK or destination registry is introduced, and no release or drain is synthesized here.
-//! Capture devices, encoded transport and `MediaProjection` remain separate acceptance work.
+//! Capture devices, encoded transport and `MediaProjection` remain separate acceptance work. The
+//! production native services are also handed to a proof client, so attachment preparation runs
+//! on this image's exporter.
 
 use gstreamer as gst;
 use jni::{
@@ -81,4 +83,14 @@ fn gray_sample(bright: bool) -> gst::Sample {
         .field("colorimetry", "bt709")
         .build();
     gst::Sample::builder().buffer(&buffer).caps(&caps).build()
+}
+
+/// The production native services, for a proof client that prepares attachments with this
+/// image's exporter (`FfiProductionProof::open_with_native_exporter`). Nothing is substituted.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_papo_sdk_NativeExportProof_nativeServices(
+    env: JNIEnv<'_>,
+    class: JClass<'_>,
+) -> jlong {
+    crate::Java_com_papo_sdk_NativeVideo_nativeServices(env, class)
 }

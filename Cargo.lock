@@ -3943,8 +3943,10 @@ name = "papo-sdk-android-native"
 version = "0.1.0"
 dependencies = [
  "gstreamer",
+ "gstreamer-video",
  "jni 0.21.1",
  "libc",
+ "log",
  "ndk-sys",
  "papo-call",
  "papo-ffi",

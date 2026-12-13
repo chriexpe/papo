@@ -10,6 +10,7 @@ use super::navigation::{entry, focused, named};
 use super::*;
 use crate::badges::Badge;
 use crate::composer::COMPOSER_KEY;
+use crate::key_chords::press::{history, server, unread};
 use crate::server_list::ServerList;
 
 fn key(rt: &mut Runtime<Shell>, key: Key, mods: Mods) {
@@ -18,19 +19,12 @@ fn key(rt: &mut Runtime<Shell>, key: Key, mods: Mods) {
 }
 
 fn ctrl() -> Mods {
-    Mods {
-        cmd: true,
-        ctrl: true,
-        ..Mods::default()
-    }
+    crate::key_chords::primary_mods()
 }
 
-fn alt(shift: bool) -> Mods {
-    Mods {
-        alt: true,
-        shift,
-        ..Mods::default()
-    }
+fn press(rt: &mut Runtime<Shell>, event: KeyEvent) {
+    rt.key(event);
+    rt.frame(FRAME_S);
 }
 
 fn selected(rt: &Runtime<Shell>) -> Option<String> {
@@ -86,30 +80,24 @@ fn ctrl_and_a_digit_shows_the_server_in_that_place() {
 #[test]
 fn the_tab_keys_move_between_servers_round_the_ends() {
     let mut rt = three_servers();
-    key(&mut rt, Key::Tab, ctrl());
+    press(&mut rt, server(false));
     assert_eq!(selected(&rt).as_deref(), Some("Mirante"));
-    key(&mut rt, Key::PageUp, ctrl());
-    key(&mut rt, Key::PageUp, ctrl());
+    press(&mut rt, server(true));
+    press(&mut rt, server(true));
     assert_eq!(selected(&rt).as_deref(), Some("Orla"), "round the start");
-    key(
-        &mut rt,
-        Key::Tab,
-        Mods {
-            shift: true,
-            ..ctrl()
-        },
-    );
+    press(&mut rt, server(false));
+    press(&mut rt, server(false));
     assert_eq!(selected(&rt).as_deref(), Some("Mirante"));
 }
 
 #[test]
 fn alt_shift_and_an_arrow_moves_to_the_next_unread_channel_round_the_ends() {
     let mut rt = three_servers();
-    key(&mut rt, Key::Down, alt(true));
+    press(&mut rt, unread(1));
     assert_eq!(channel(&rt).as_deref(), Some("Lumen-media"));
-    key(&mut rt, Key::Down, alt(true));
+    press(&mut rt, unread(1));
     assert_eq!(channel(&rt).as_deref(), Some("Lumen-dev"));
-    key(&mut rt, Key::Down, alt(true));
+    press(&mut rt, unread(1));
     assert_eq!(
         channel(&rt).as_deref(),
         Some("Lumen-media"),
@@ -124,14 +112,14 @@ fn alt_and_an_arrow_goes_back_and_forward_through_the_servers_channels() {
         shell.select_channel("Lumen-chat", tx);
         shell.select_channel("Lumen-dev", tx);
     });
-    key(&mut rt, Key::Left, alt(false));
+    press(&mut rt, history(false));
     assert_eq!(channel(&rt).as_deref(), Some("Lumen-chat"));
-    key(&mut rt, Key::Left, alt(false));
+    press(&mut rt, history(false));
     assert_eq!(channel(&rt).as_deref(), Some("Lumen-general"));
-    key(&mut rt, Key::Right, alt(false));
+    press(&mut rt, history(true));
     assert_eq!(channel(&rt).as_deref(), Some("Lumen-chat"));
     rt.update(|shell, tx| shell.select_channel("Lumen-media", tx));
-    key(&mut rt, Key::Right, alt(false));
+    press(&mut rt, history(true));
     assert_eq!(
         channel(&rt).as_deref(),
         Some("Lumen-media"),
@@ -265,13 +253,13 @@ fn the_unread_and_history_keys_work_from_the_text_field() {
     });
     rt.frame(FRAME_S);
     let first = channel(&rt);
-    key(&mut rt, Key::Down, alt(true));
+    press(&mut rt, unread(1));
     assert_eq!(
         channel(&rt),
         Some(channel_id(2)),
         "the editor's word move gave way"
     );
-    key(&mut rt, Key::Left, alt(false));
+    press(&mut rt, history(false));
     assert_eq!(channel(&rt), first, "back, from the field too");
 }
 

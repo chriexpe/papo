@@ -139,11 +139,7 @@ fn a_tooltip_shows_and_goes_inside_a_dialog() {
     rt.poll = Some(Shell::poll);
     rt.key(KeyEvent {
         key: Key::Command('e'),
-        mods: Mods {
-            cmd: true,
-            ctrl: true,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::primary_mods(),
     });
     // The picker grows from its pill.
     for _ in 0..30 {
@@ -217,11 +213,7 @@ fn pressing_a_dialog_s_control_ends_its_tooltip() {
     rt.poll = Some(Shell::poll);
     rt.key(KeyEvent {
         key: Key::Command('e'),
-        mods: Mods {
-            cmd: true,
-            ctrl: true,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::primary_mods(),
     });
     for _ in 0..30 {
         rt.frame(FRAME_S);

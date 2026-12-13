@@ -13,26 +13,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -221,39 +215,14 @@ internal fun SettingsSearchField(
     clearLabel: String = ui(R.string.clear_settings_search),
     modifier: Modifier = Modifier,
 ) {
-    val look = PapoTheme.look
-    val colors = PapoTheme.colors
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(look.pillShape)
-            .background(colors.well)
-            .padding(horizontal = look.spaceLg),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
-    ) {
-        Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = colors.textMuted)
-        Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text(placeholder, style = look.type.body, color = colors.textMuted)
-            BasicTextField(
-                query,
-                onChange,
-                Modifier.fillMaxWidth().testTag("settings-search"),
-                singleLine = true,
-                textStyle = look.type.body.copy(color = colors.textPrimary),
-                cursorBrush = SolidColor(colors.accent),
-            )
-        }
-        if (query.isNotEmpty())
-            IconButton(onClick = { onChange("") }) {
-                Icon(
-                    Icons.Outlined.Close,
-                    clearLabel,
-                    tint = colors.textMuted,
-                )
-            }
-    }
+    SearchWell(
+        query,
+        onChange,
+        placeholder,
+        clearLabel,
+        modifier,
+        fieldModifier = Modifier.testTag("settings-search"),
+    )
 }
 
 /**

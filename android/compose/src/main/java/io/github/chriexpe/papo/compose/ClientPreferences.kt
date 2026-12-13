@@ -138,6 +138,12 @@ internal class ClientPreferences(
 
     fun setCompactVideos(choice: CompactVideos) = set(COMPACT_VIDEOS, choice.value)
 
+    /** Video storage (Conversations › Media); this device's, 512 MB by default. */
+    val videoStorage: VideoStorage
+        get() = VideoStorage.from(string(VIDEO_STORAGE, VideoStorage.Default.value))
+
+    fun setVideoStorage(choice: VideoStorage) = set(VIDEO_STORAGE, choice.value)
+
     val trustedDomains
         get() = runCatching {
             val items = org.json.JSONArray(string("trusted-domains", "[]"))

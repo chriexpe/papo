@@ -95,6 +95,7 @@ internal fun ConversationSettings(onBack: () -> Unit) {
     val prefs = LocalClientPreferences.current
     var highlights by remember { mutableStateOf(false) }
     var compacting by remember { mutableStateOf(false) }
+    var storing by remember { mutableStateOf(false) }
     val switches = conversationSwitches.groupBy { it.group }
     SettingsPage(
         ui(R.string.conversations),
@@ -126,6 +127,17 @@ internal fun ConversationSettings(onBack: () -> Unit) {
                             onClick = { compacting = true },
                         )
                     }
+                // Video storage ends Media, as on the desktop.
+                if (group == ConversationGroup.Media)
+                    row {
+                        SettingRow(
+                            ui(R.string.video_storage),
+                            summary = ui(R.string.video_storage_summary),
+                            end = RowEnd.Choice(prefs.videoStorage.label),
+                            target = "video-storage",
+                            onClick = { storing = true },
+                        )
+                    }
                 // The highlights follow the conversation's own switches (desktop §8's order).
                 if (group == ConversationGroup.Conversation)
                     row {
@@ -141,6 +153,7 @@ internal fun ConversationSettings(onBack: () -> Unit) {
         }
     }
     if (highlights) HighlightSettingsSheet(onDismiss = { highlights = false })
+    if (storing) VideoStorageSheet(onDismiss = { storing = false })
     if (compacting)
         PapoSheet(
             onDismiss = { compacting = false },
@@ -163,6 +176,33 @@ internal fun ConversationSettings(onBack: () -> Unit) {
                 }
             }
         }
+}
+
+/** Video storage's sheet: the four spaces, the chosen one ticked; a choice applies at once. */
+@Composable
+private fun VideoStorageSheet(onDismiss: () -> Unit) {
+    val prefs = LocalClientPreferences.current
+    PapoSheet(
+        onDismiss = onDismiss,
+        title = ui(R.string.video_storage),
+        onDone = onDismiss,
+        rows = true,
+    ) {
+        RowGroup {
+            VideoStorage.entries.forEach { choice ->
+                row {
+                    SettingRow(
+                        choice.label,
+                        Modifier.testTag("video-storage-${choice.value}"),
+                        selected = prefs.videoStorage == choice,
+                        onClick = { prefs.setVideoStorage(choice) },
+                    ) {
+                        ChosenCheck(prefs.videoStorage == choice)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** A Compact videos level's name and what it does. */

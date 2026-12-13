@@ -1146,4 +1146,11 @@
     <string name="call_flip_camera">"Switch camera"</string>
     <string name="call_full_screen">"Full screen"</string>
     <string name="call_exit_full_screen">"Exit full screen"</string>
+    <string name="couldn_t_play_this_video">"Couldn\'t play this video"</string>
+    <string name="this_video_can_t_play_here">"This video can\'t play here."</string>
+    <string name="provider_doesn_t_allow_this_video_here">"%1$s doesn\'t allow this video to play here."</string>
+    <string name="open_in_browser">"Open in browser"</string>
+    <string name="video_storage">"Video storage"</string>
+    <string name="video_storage_summary">"Space for videos you\'ve watched. Bigger videos still play."</string>
+    <string name="video_storage_off">"Off"</string>
 </resources>

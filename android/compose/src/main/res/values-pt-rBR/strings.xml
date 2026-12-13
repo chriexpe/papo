@@ -1146,4 +1146,11 @@
     <string name="call_flip_camera">"Trocar de câmera"</string>
     <string name="call_full_screen">"Tela cheia"</string>
     <string name="call_exit_full_screen">"Sair da tela cheia"</string>
+    <string name="couldn_t_play_this_video">"Não deu para reproduzir este vídeo"</string>
+    <string name="this_video_can_t_play_here">"Este vídeo não pode tocar aqui."</string>
+    <string name="provider_doesn_t_allow_this_video_here">"%1$s não permite que este vídeo toque aqui."</string>
+    <string name="open_in_browser">"Abrir no navegador"</string>
+    <string name="video_storage">"Armazenamento de vídeos"</string>
+    <string name="video_storage_summary">"Espaço para vídeos que você assistiu. Vídeos maiores ainda tocam."</string>
+    <string name="video_storage_off">"Desligado"</string>
 </resources>

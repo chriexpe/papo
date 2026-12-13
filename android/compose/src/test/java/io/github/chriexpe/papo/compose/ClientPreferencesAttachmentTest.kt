@@ -21,4 +21,13 @@ class ClientPreferencesAttachmentTest {
         )
         assertEquals(CompactVideos.Off, CompactVideos.from("something-else"))
     }
+
+    @Test
+    fun video_storage_starts_at_512_mb_and_off_keeps_none() {
+        assertEquals(VideoStorage.Medium, ClientPreferences().videoStorage)
+        assertEquals(512L * 1024 * 1024, VideoStorage.Default.bytes)
+        val off = ClientPreferences(initial = mapOf("video-storage" to "off"))
+        assertEquals(0L, off.videoStorage.bytes)
+        assertEquals(VideoStorage.Medium, VideoStorage.from("something-else"))
+    }
 }

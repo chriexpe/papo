@@ -242,6 +242,15 @@ internal fun settingsEntries(
     )
     add(
         SettingEntry(
+            "video-storage",
+            SettingsPages.CONVERSATIONS,
+            ui(R.string.video_storage),
+            ui(R.string.video_storage_summary),
+            "video storage space cache disk armazenamento espaço",
+        )
+    )
+    add(
+        SettingEntry(
             "anonymize-new-attachments",
             SettingsPages.PRIVACY,
             ui(R.string.anonymize_new_attachments),

@@ -380,6 +380,11 @@ private fun CardMedia(
                     height,
                     media = media,
                     poster = picture?.let { scope.media(it.source) },
+                    source =
+                        VideoSource(
+                            card.provider ?: card.page?.host,
+                            card.page?.address?.let { markdownHref("", it) },
+                        ),
                 ),
                 onPlayer = onPlayer,
                 onActions = onActions,

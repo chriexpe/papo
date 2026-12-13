@@ -954,4 +954,22 @@
     <string name="call_person_speaking">"%1$s is speaking"</string>
     <string name="call_mute">"Mute"</string>
     <string name="call_unmute">"Unmute"</string>
+    <string name="rotate">"Rotate"</string>
+    <string name="reset">"Reset"</string>
+    <string name="free_shape">"Free"</string>
+    <string name="drag_the_corners_to_resize_the_image">"Drag the corners to resize, the image to position. Pinch or use the slider to zoom."</string>
+    <string name="anonymize_new_attachments">"Anonymize new attachments"</string>
+    <string name="anonymize_new_attachments_summary">"Pictures, audio and video: only the media, under a random name"</string>
+    <string name="compact_videos">"Compact videos"</string>
+    <string name="compact_videos_summary">"For videos you attach from now on"</string>
+    <string name="compact_videos_off">"Off"</string>
+    <string name="compact_videos_off_summary">"Sent as they are"</string>
+    <string name="compact_videos_keep_quality">"Keep quality"</string>
+    <string name="compact_videos_keep_quality_summary">"Same resolution and frame rate, when that saves 20 % or more"</string>
+    <string name="compact_videos_smaller_file">"Smaller file"</string>
+    <string name="compact_videos_smaller_file_summary">"Lowers the frame rate to 30 first, then quality and resolution as needed"</string>
+    <string name="crop_narrower">"Narrower"</string>
+    <string name="crop_wider">"Wider"</string>
+    <string name="crop_shorter">"Shorter"</string>
+    <string name="crop_taller">"Taller"</string>
 </resources>

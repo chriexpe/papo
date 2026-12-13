@@ -30,11 +30,7 @@ internal object AppLanguage {
                 .applicationLocales
                 .toLanguageTags()
                 .let { if (it.startsWith("pt")) "pt-BR" else if (it.startsWith("en")) "en" else "" }
-        } else
-            context
-                .getSharedPreferences("compose-appearance", 0)
-                .getString("language", "")
-                .orEmpty()
+        } else context.getSharedPreferences(PREFERENCES_FILE, 0).getString("language", "").orEmpty()
 
     fun context(base: Context): Context {
         // Android 13+ applies LocaleManager itself. Wrapping a complete Configuration here freezes
@@ -58,11 +54,7 @@ internal object AppLanguage {
 
     fun choose(context: Context, tag: String) {
         require(tag in setOf("", "pt-BR", "en"))
-        context
-            .getSharedPreferences("compose-appearance", 0)
-            .edit()
-            .putString("language", tag)
-            .apply()
+        context.getSharedPreferences(PREFERENCES_FILE, 0).edit().putString("language", tag).apply()
         if (Build.VERSION.SDK_INT >= 33)
             context.getSystemService(LocaleManager::class.java).applicationLocales =
                 LocaleList.forLanguageTags(tag)

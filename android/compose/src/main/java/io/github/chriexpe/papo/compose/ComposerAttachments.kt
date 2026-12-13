@@ -59,12 +59,23 @@ internal data class ComposerTile(
     val editable: Boolean
         get() = preview != null && picture != null && !picture.animated
 
-    /** The part of the picture that goes, as the thumbnails show it; none for the whole. */
+    /** Clockwise quarter turns the picture goes with, 0 to 3. */
+    val turns: Int
+        get() = (edit.quarterTurns % 4u).toInt()
+
+    /** The picture's displayed size once turned; none before the SDK read it. */
+    val turnedSize: TurnedSize?
+        get() = picture?.let { TurnedSize.of(it.width, it.height, turns) }
+
+    /**
+     * The part of the turned picture that goes, as the thumbnails show it; none for the whole
+     * picture unturned.
+     */
     val shownCrop: CropFrame?
         get() {
-            val facts = picture ?: return null
-            val rect = edit.crop ?: return null
-            return CropFrame.of(rect, facts.width, facts.height)
+            val turned = turnedSize ?: return null
+            if (edit.crop == null && turns == 0) return null
+            return CropFrame.of(edit.crop, turned.width, turned.height)
         }
 
     /** The staged bytes, once the copy is done; none for a restored draft's file. */

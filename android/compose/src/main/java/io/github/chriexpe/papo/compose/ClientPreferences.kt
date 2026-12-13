@@ -1,12 +1,16 @@
 package io.github.chriexpe.papo.compose
 
+import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 
 /** Device preferences have one observable source; account data stays in core. */
 @Stable
-internal class ClientPreferences(private val storage: SharedPreferences? = null) {
-    private var values by mutableStateOf(storage?.all.orEmpty().toMap())
+internal class ClientPreferences(
+    private val storage: SharedPreferences? = null,
+    initial: Map<String, *>? = null,
+) {
+    private var values by mutableStateOf(initial ?: storage?.all.orEmpty().toMap())
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         values = storage?.all.orEmpty().toMap()
     }
@@ -102,6 +106,24 @@ internal class ClientPreferences(private val storage: SharedPreferences? = null)
     val showDescription
         get() = boolean("description", false)
 
+    /**
+     * Anonymize on for files attached from now on (`docs` §14.10, Privacy and security); this
+     * device's, off by default. Restored drafts keep each tile's own choice.
+     */
+    val anonymizeNewAttachments
+        get() = boolean(ANONYMIZE_NEW_ATTACHMENTS, false)
+
+    fun setAnonymizeNewAttachments(on: Boolean) = set(ANONYMIZE_NEW_ATTACHMENTS, on)
+
+    /**
+     * How videos attached from now on are compacted (§14.10, Conversations › Media); this device's,
+     * off by default. Drafts keep each tile's own choice.
+     */
+    val compactVideos: CompactVideos
+        get() = CompactVideos.from(string(COMPACT_VIDEOS, CompactVideos.Off.value))
+
+    fun setCompactVideos(choice: CompactVideos) = set(COMPACT_VIDEOS, choice.value)
+
     val trustedDomains
         get() = runCatching {
             val items = org.json.JSONArray(string("trusted-domains", "[]"))
@@ -121,3 +143,28 @@ internal class ClientPreferences(private val storage: SharedPreferences? = null)
 }
 
 internal val LocalClientPreferences = compositionLocalOf { ClientPreferences() }
+
+/** The file the device preferences are kept in. */
+internal const val PREFERENCES_FILE = "compose-appearance"
+
+private const val ANONYMIZE_NEW_ATTACHMENTS = "anonymize-new-attachments"
+
+private const val COMPACT_VIDEOS = "compact-videos"
+
+/**
+ * The device preferences as they stand, read once for work outside a composition (a file being
+ * attached); it follows no later change.
+ */
+internal fun storedClientPreferences(context: Context): ClientPreferences =
+    ClientPreferences(initial = context.getSharedPreferences(PREFERENCES_FILE, 0).all.toMap())
+
+/** The Compact videos levels (§14.10): none, the same resolution and rate, or a smaller file. */
+internal enum class CompactVideos(val value: String) {
+    Off("off"),
+    KeepQuality("keep-quality"),
+    SmallerFile("smaller-file");
+
+    companion object {
+        fun from(value: String) = entries.firstOrNull { it.value == value } ?: Off
+    }
+}

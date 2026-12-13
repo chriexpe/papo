@@ -72,11 +72,12 @@ internal fun AccountPictures(
                 picture = null
                 chosen.staged.release()
             },
-        ) { crop ->
+        ) { edit ->
             val operations = scope.session.operations()
+            val turns = edit.turns.toUByte()
             if (framing == ImageUse.Banner)
-                operations.updateBannerFromImage(chosen.staged, 0u, crop)
-            else operations.updateAvatarFromImage(chosen.staged, 0u, crop)
+                operations.updateBannerFromImage(chosen.staged, turns, edit.crop)
+            else operations.updateAvatarFromImage(chosen.staged, turns, edit.crop)
             scope.loadProfile(me)
             feedback(
                 if (framing == ImageUse.Banner) ui(R.string.profile_banner_updated)

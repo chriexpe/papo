@@ -139,21 +139,23 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
             picture = null
             chosen.staged.release()
         }
-        suspend fun create(crop: com.papo.sdk.generated.FfiCropRect?) {
-            scope.session.operations().createEmojiFromImage(name, chosen.staged, 0u, crop)
+        suspend fun create(edit: PictureEdit) {
+            scope.session
+                .operations()
+                .createEmojiFromImage(name, chosen.staged, edit.turns.toUByte(), edit.crop)
             calls.note(ui(R.string.sticker_added))
         }
         ImageEditor(
             chosen,
             ImageUse.Emoji,
             onDismiss = close,
-            details = { crop, aspect ->
-                StickerDetails(scope, chosen, crop, aspect, name) { name = it }
+            details = { crop, aspect, turns ->
+                StickerDetails(scope, chosen, crop, aspect, turns, name) { name = it }
             },
             canSave = valid,
             saveLabel = ui(R.string.save_sticker),
-        ) { crop ->
-            create(crop)
+        ) { edit ->
+            create(edit)
         }
     }
     delete?.let { id ->
@@ -178,6 +180,7 @@ private fun ColumnScope.StickerDetails(
     picture: EditorPicture,
     crop: CropFrame,
     aspect: Float,
+    turns: Int,
     name: String,
     onName: (String) -> Unit,
 ) {
@@ -205,7 +208,8 @@ private fun ColumnScope.StickerDetails(
                         picture.preview,
                         crop,
                         Modifier.width(72.dp).aspectRatio(aspect),
-                        pictureAspect = picture.width.toFloat() / picture.height,
+                        pictureAspect = TurnedSize.of(picture.width, picture.height, turns).aspect,
+                        turns = turns,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(ui(R.string.like_this))
@@ -213,7 +217,9 @@ private fun ColumnScope.StickerDetails(
                             picture.preview,
                             crop,
                             Modifier.height(22.dp).aspectRatio(aspect),
-                            pictureAspect = picture.width.toFloat() / picture.height,
+                            pictureAspect =
+                                TurnedSize.of(picture.width, picture.height, turns).aspect,
+                            turns = turns,
                         )
                     }
                 }
@@ -224,7 +230,8 @@ private fun ColumnScope.StickerDetails(
                     picture.preview,
                     crop,
                     Modifier.width(48.dp).aspectRatio(aspect).clip(RoundedCornerShape(10.dp)),
-                    pictureAspect = picture.width.toFloat() / picture.height,
+                    pictureAspect = TurnedSize.of(picture.width, picture.height, turns).aspect,
+                    turns = turns,
                 )
                 Text(
                     ":$name:",

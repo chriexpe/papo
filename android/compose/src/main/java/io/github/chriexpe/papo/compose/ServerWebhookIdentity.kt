@@ -31,7 +31,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.papo.sdk.generated.FfiCreatedWebhook
-import com.papo.sdk.generated.FfiCropRect
 import com.papo.sdk.generated.FfiUpdateWebhookIdentityRequest
 import com.papo.sdk.generated.webhookPostUrl
 import kotlinx.coroutines.CancellationException
@@ -64,7 +63,7 @@ internal fun ServerWebhookIdentity(
     var nickname by rememberSaveable(id) { mutableStateOf(saved) }
     // The picked picture and its framing wait for Save; the staged copy is released after.
     var picture by remember { mutableStateOf<EditorPicture?>(null) }
-    var framed by remember { mutableStateOf<Pair<EditorPicture, FfiCropRect?>?>(null) }
+    var framed by remember { mutableStateOf<Pair<EditorPicture, PictureEdit>?>(null) }
     var removed by rememberSaveable(id) { mutableStateOf(false) }
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
@@ -102,12 +101,7 @@ internal fun ServerWebhookIdentity(
         )
         val chosen = framed
         if (chosen != null)
-            CroppedPicture(
-                chosen.first.preview,
-                CropFrame.of(chosen.second, chosen.first.width, chosen.first.height),
-                Modifier.size(112.dp).clip(CircleShape),
-                pictureAspect = chosen.first.width.toFloat() / chosen.first.height,
-            )
+            FramedPicture(chosen.first, chosen.second, Modifier.size(112.dp).clip(CircleShape))
         else if (!removed) WebhookPicture(scope, hook, Modifier.size(80.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
@@ -162,7 +156,12 @@ internal fun ServerWebhookIdentity(
                             ),
                         )
                     if (image != null)
-                        operations.updateWebhookImage(id, image.first.staged, 0u, image.second)
+                        operations.updateWebhookImage(
+                            id,
+                            image.first.staged,
+                            image.second.turns.toUByte(),
+                            image.second.crop,
+                        )
                     list.reload()
                 }
             },
@@ -179,9 +178,9 @@ internal fun ServerWebhookIdentity(
                 if (framed?.first !== picked) picked.staged.release()
                 picture = null
             },
-        ) { crop ->
+        ) { edit ->
             framed?.first?.staged?.release()
-            framed = picked to crop
+            framed = picked to edit
             removed = false
         }
     }

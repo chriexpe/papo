@@ -954,4 +954,22 @@
     <string name="call_person_speaking">"%1$s está falando"</string>
     <string name="call_mute">"Silenciar"</string>
     <string name="call_unmute">"Ativar mic."</string>
+    <string name="rotate">"Girar"</string>
+    <string name="reset">"Redefinir"</string>
+    <string name="free_shape">"Livre"</string>
+    <string name="drag_the_corners_to_resize_the_image">"Arraste os cantos para redimensionar e a imagem para posicionar. Faça pinça ou use a barra para ampliar."</string>
+    <string name="anonymize_new_attachments">"Anonimizar novos anexos"</string>
+    <string name="anonymize_new_attachments_summary">"Imagens, áudio e vídeo: só a mídia, com um nome aleatório"</string>
+    <string name="compact_videos">"Compactar vídeos"</string>
+    <string name="compact_videos_summary">"Para os vídeos que você anexar a partir de agora"</string>
+    <string name="compact_videos_off">"Desligado"</string>
+    <string name="compact_videos_off_summary">"Vão como estão"</string>
+    <string name="compact_videos_keep_quality">"Manter a qualidade"</string>
+    <string name="compact_videos_keep_quality_summary">"Mesma resolução e taxa de quadros, quando economiza 20 % ou mais"</string>
+    <string name="compact_videos_smaller_file">"Arquivo menor"</string>
+    <string name="compact_videos_smaller_file_summary">"Baixa primeiro a taxa de quadros para 30, depois qualidade e resolução conforme preciso"</string>
+    <string name="crop_narrower">"Mais estreito"</string>
+    <string name="crop_wider">"Mais largo"</string>
+    <string name="crop_shorter">"Mais baixo"</string>
+    <string name="crop_taller">"Mais alto"</string>
 </resources>

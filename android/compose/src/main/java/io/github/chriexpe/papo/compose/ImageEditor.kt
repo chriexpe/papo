@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,7 +21,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.papo.sdk.generated.FfiCropRect
 import com.papo.sdk.generated.FfiStagedAttachment
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -94,29 +93,38 @@ internal suspend fun AccountScope.stagePicture(context: Context, uri: Uri): Edit
 
 /**
  * The image editor (§14.10, in the established Android layout): drag to move, pinch or the slider
- * to zoom, the frame drawn in the use's shape, and for an attachment the shape chips. Save hands
- * the crop, in the picture's pixels (none for the whole picture), to [onApply]; the editor stays
- * open with its progress while that runs, shows its failure, and closes when it is done.
+ * to zoom, Rotate to turn a quarter clockwise, the frame drawn in the use's shape, and for an
+ * attachment the shape chips, Free among them with corners to drag. Save hands the turns and the
+ * crop, in the turned picture's pixels (none for the whole picture), to [onApply]; the editor stays
+ * open with its progress while that runs, shows its failure, and closes when it is done. Back, the
+ * header's arrow and Cancel all leave without saving.
  */
 @Composable
 internal fun ImageEditor(
     picture: EditorPicture,
     use: ImageUse,
-    initial: FfiCropRect? = null,
+    initial: PictureEdit = PictureEdit.Unedited,
     onDismiss: () -> Unit,
     /**
      * More of what is being made, under the framing (a sticker's name and how it will look), given
-     * the part kept; [canSave] holds Save while it isn't complete.
+     * the part kept, the frame's proportions and the turns; [canSave] holds Save while it isn't
+     * complete.
      */
-    details: (@Composable ColumnScope.(CropFrame, aspect: Float) -> Unit)? = null,
+    details: (@Composable ColumnScope.(CropFrame, aspect: Float, turns: Int) -> Unit)? = null,
     canSave: Boolean = true,
     saveLabel: String? = null,
-    onApply: suspend (FfiCropRect?) -> Unit,
+    onApply: suspend (PictureEdit) -> Unit,
 ) {
     val coroutines = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    val opened = remember(picture) { reopenedFraming(initial, picture.width, picture.height) }
+    var turns by rememberSaveable(picture.staged) { mutableIntStateOf(initial.turns.mod(4)) }
+    val turned = TurnedSize.of(picture.width, picture.height, turns)
+    val opened =
+        remember(picture) {
+            val first = TurnedSize.of(picture.width, picture.height, initial.turns.mod(4))
+            reopenedFraming(initial.crop, first.width, first.height)
+        }
     var zoom by rememberSaveable(picture.staged) { mutableFloatStateOf(opened.zoom) }
     var centerX by rememberSaveable(picture.staged) { mutableFloatStateOf(opened.centerX) }
     var centerY by rememberSaveable(picture.staged) { mutableFloatStateOf(opened.centerY) }
@@ -124,11 +132,17 @@ internal fun ImageEditor(
         rememberSaveable(picture.staged) {
             // A sticker starts square, as before.
             mutableStateOf(
-                if (use == ImageUse.Emoji && initial == null) FrameShape.Square else opened.shape
+                if (use == ImageUse.Emoji && initial.crop == null) FrameShape.Square
+                else opened.shape
             )
         }
-    val aspect = use.aspect ?: shape.aspect ?: (picture.width.toFloat() / picture.height)
-    val crop = cropFrame(picture.width, picture.height, aspect, zoom, centerX, centerY)
+    // A Free frame's proportions; none starts it at the picture's own.
+    var freeAspect by rememberSaveable(picture.staged) { mutableStateOf(opened.freeAspect) }
+    val aspect =
+        use.aspect
+            ?: shape.aspect
+            ?: if (shape == FrameShape.Free) freeAspect ?: turned.aspect else turned.aspect
+    val crop = cropFrame(turned.width, turned.height, aspect, zoom, centerX, centerY)
     val title =
         when (use) {
             ImageUse.Avatar,
@@ -139,7 +153,7 @@ internal fun ImageEditor(
             ImageUse.Attachment -> ui(R.string.edit_image)
         }
     fun update(value: Float, x: Float = centerX, y: Float = centerY) {
-        val next = cropFrame(picture.width, picture.height, aspect, value, x, y)
+        val next = cropFrame(turned.width, turned.height, aspect, value, x, y)
         zoom = value.coerceIn(1f, MOST_ZOOM)
         centerX = next.x + next.width / 2
         centerY = next.y + next.height / 2
@@ -167,43 +181,66 @@ internal fun ImageEditor(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            "${picture.name} · ${picture.width} × ${picture.height}",
+                            "${picture.name} · ${turned.width} × ${turned.height}",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        CropStage(picture, use, aspect, crop, busy, zoom, ::update) {
-                            centroid,
-                            pan,
-                            scale,
-                            frame ->
-                            val oldScale = frame.width / (picture.width * crop.width)
+                        val resize: ((CropFrame) -> Unit)? =
+                            if (shape == FrameShape.Free && use.aspect == null)
+                                { part ->
+                                    val framing =
+                                        framingOf(
+                                            part,
+                                            turned.width,
+                                            turned.height,
+                                            FrameShape.Free,
+                                        )
+                                    freeAspect = framing.freeAspect
+                                    zoom = framing.zoom
+                                    centerX = framing.centerX
+                                    centerY = framing.centerY
+                                }
+                            else null
+                        CropStage(
+                            picture,
+                            use,
+                            aspect,
+                            crop,
+                            turns,
+                            busy,
+                            zoom,
+                            ::update,
+                            resize,
+                        ) { centroid, pan, scale, frame ->
+                            val oldScale = frame.width / (turned.width * crop.width)
                             val newZoom = (zoom * scale).coerceIn(1f, MOST_ZOOM)
                             val after =
                                 cropFrame(
-                                    picture.width,
-                                    picture.height,
+                                    turned.width,
+                                    turned.height,
                                     aspect,
                                     newZoom,
                                     centerX,
                                     centerY,
                                 )
-                            val newScale = frame.width / (picture.width * after.width)
+                            val newScale = frame.width / (turned.width * after.width)
                             // The point under the fingers stays under them while zooming.
                             val keep = 1 / oldScale - 1 / newScale
                             update(
                                 newZoom,
                                 centerX +
                                     ((centroid.x - frame.center.x) * keep - pan.x / newScale) /
-                                        picture.width,
+                                        turned.width,
                                 centerY +
                                     ((centroid.y - frame.center.y) * keep - pan.y / newScale) /
-                                        picture.height,
+                                        turned.height,
                             )
                         }
                         Text(
-                            ui(R.string.drag_to_reposition_pinch_or_use_the_slider_to_zoom),
+                            if (resize != null) ui(R.string.drag_the_corners_to_resize_the_image)
+                            else ui(R.string.drag_to_reposition_pinch_or_use_the_slider_to_zoom),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -227,63 +264,57 @@ internal fun ImageEditor(
                             )
                             IconButton(
                                 enabled = !busy,
+                                modifier = Modifier.testTag("crop-rotate"),
+                                onClick = {
+                                    // A turn starts the frame again from its shape, a Free one
+                                    // from the turned picture's own proportions (desktop's rule).
+                                    turns = (turns + 1) % 4
+                                    freeAspect = null
+                                    zoom = 1f
+                                    centerX = .5f
+                                    centerY = .5f
+                                },
+                            ) {
+                                Icon(Icons.Outlined.RotateRight, ui(R.string.rotate))
+                            }
+                            TextButton(
+                                enabled = !busy,
+                                modifier =
+                                    Modifier.semantics {
+                                        contentDescription = ui(R.string.reset_crop)
+                                    },
                                 onClick = {
                                     zoom = 1f
                                     centerX = .5f
                                     centerY = .5f
                                 },
                             ) {
-                                Icon(Icons.Outlined.RestartAlt, ui(R.string.reset_crop))
+                                Text(ui(R.string.reset))
                             }
                         }
                         if (use == ImageUse.Emoji)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(
-                                        FrameShape.Square to uiLabel("Square"),
-                                        FrameShape.Original to ui(R.string.original_shape),
-                                    )
-                                    .forEach { (value, label) ->
-                                        FilterChip(
-                                            shape == value,
-                                            {
-                                                shape = value
-                                                zoom = 1f
-                                                centerX = .5f
-                                                centerY = .5f
-                                            },
-                                            label = { Text(label) },
-                                            enabled = !busy,
-                                        )
-                                    }
+                            ShapeChoice(STICKER_SHAPES, shape, enabled = !busy) {
+                                shape = it
+                                zoom = 1f
+                                centerX = .5f
+                                centerY = .5f
                             }
-                        details?.invoke(this, crop, aspect)
+                        details?.invoke(this, crop, aspect, turns)
                         if (use == ImageUse.Attachment)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(
-                                        FrameShape.Original to ui(R.string.original_shape),
-                                        FrameShape.Square to uiLabel("Square"),
-                                        FrameShape.Wide to "16:9",
-                                    )
-                                    .forEach { (value, label) ->
-                                        FilterChip(
-                                            shape == value,
-                                            {
-                                                shape = value
-                                                zoom = 1f
-                                                centerX = .5f
-                                                centerY = .5f
-                                            },
-                                            label = { Text(label) },
-                                            enabled = !busy,
-                                        )
-                                    }
+                            ShapeChoice(ATTACHMENT_SHAPES, shape, enabled = !busy) {
+                                // Free starts from the frame shown, as desktop.
+                                if (it == FrameShape.Free && shape != it) freeAspect = aspect
+                                shape = it
+                                zoom = 1f
+                                centerX = .5f
+                                centerY = .5f
                             }
-                        val kept = crop.pixels(picture.width, picture.height)
+                        val kept = crop.pixels(turned.width, turned.height)
                         Text(
                             ui(
                                 R.string.image_editor_kept_size,
-                                (kept?.width ?: picture.width.toUInt()).toString(),
-                                (kept?.height ?: picture.height.toUInt()).toString(),
+                                (kept?.width ?: turned.width.toUInt()).toString(),
+                                (kept?.height ?: turned.height.toUInt()).toString(),
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,7 +348,12 @@ internal fun ImageEditor(
                                 error = ""
                                 coroutines.launch {
                                     try {
-                                        onApply(crop.pixels(picture.width, picture.height))
+                                        onApply(
+                                            PictureEdit(
+                                                turns,
+                                                crop.pixels(turned.width, turned.height),
+                                            )
+                                        )
                                         onDismiss()
                                     } catch (cancellation: CancellationException) {
                                         throw cancellation

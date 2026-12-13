@@ -48,17 +48,20 @@ internal fun AttachmentOptions(
     var drawn by rememberSaveable(tile.key) { mutableStateOf(tile.edit.randomNameChosen) }
     var error by remember { mutableStateOf("") }
     // Framing is a choice like the others: it reaches the tile only with Apply.
-    var crop by remember(tile.key) { mutableStateOf(tile.edit.crop) }
+    var framing by remember(tile.key) { mutableStateOf(PictureEdit(tile.turns, tile.edit.crop)) }
     var editing by remember { mutableStateOf<EditorPicture?>(null) }
     val coroutines = rememberCoroutineScope()
     val filename = stem + if (extension.isEmpty()) "" else ".$extension"
     val valid = validAttachmentName(stem) && validAttachmentName(filename)
     // Only a file the SDK found it can clean offers cleaning; any other would be refused at Send.
     val canStrip = tile.inspection == TileInspection.Cleanable
-    val framed = tile.copy(edit = tile.edit.copy(crop = crop))
+    val framed =
+        tile.copy(
+            edit = tile.edit.copy(crop = framing.crop, quarterTurns = framing.turns.toUByte())
+        )
     editing?.let { picture ->
-        ImageEditor(picture, ImageUse.Attachment, crop, onDismiss = { editing = null }) {
-            crop = it
+        ImageEditor(picture, ImageUse.Attachment, framing, onDismiss = { editing = null }) {
+            framing = it
         }
         return
     }
@@ -209,8 +212,8 @@ internal fun AttachmentOptions(
                                             if (removeMetadata) FfiAnonymize.WHERE_SUPPORTED
                                             else FfiAnonymize.OFF,
                                         randomNameChosen = drawn,
-                                        quarterTurns = 0u,
-                                        crop = crop,
+                                        quarterTurns = framing.turns.toUByte(),
+                                        crop = framing.crop,
                                     ),
                             )
                         )
@@ -272,7 +275,7 @@ internal fun AttachmentThumbnail(
     val preview = tile.preview
     val mime = tile.mime
     val crop = tile.shownCrop
-    val facts = tile.picture
+    val turned = tile.turnedSize
     Box(
         modifier
             .clip(RoundedCornerShape(12.dp))
@@ -280,12 +283,13 @@ internal fun AttachmentThumbnail(
         contentAlignment = Alignment.Center,
     ) {
         if (spoiler) Icon(Icons.Outlined.VisibilityOff, ui(R.string.attachment_spoiler))
-        else if (preview != null && crop != null && facts != null)
+        else if (preview != null && crop != null && turned != null)
             CroppedPicture(
                 preview,
                 crop,
                 Modifier.fillMaxSize(),
-                pictureAspect = facts.width.toFloat() / facts.height,
+                pictureAspect = turned.aspect,
+                turns = tile.turns,
             )
         else if (mime.startsWith("image/") && preview != null)
             AsyncImage(

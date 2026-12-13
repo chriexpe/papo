@@ -87,7 +87,7 @@ fn failure(pipeline: &gst::Pipeline) -> jint {
 /// Runs the front or back camera for `millis` and returns `[status, frames, width, height]`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_papo_sdk_NativeCameraProof_nativeCapture(
-    mut env: JNIEnv<'_>,
+    env: JNIEnv<'_>,
     _: JClass<'_>,
     front: jboolean,
     millis: jlong,

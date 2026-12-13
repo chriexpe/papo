@@ -10,6 +10,8 @@
     public void close(long);
     native <methods>;
 }
+# The native surface writer tells each new picture size through this method, by name.
+-keep class com.papo.sdk.PictureSizeSink { void shown(int, int); }
 # JNA's own classes are reached by reflection and ship no R8 rules.
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }

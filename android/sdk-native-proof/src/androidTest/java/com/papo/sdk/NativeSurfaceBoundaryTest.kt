@@ -21,6 +21,7 @@ import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -85,6 +86,14 @@ class NativeSurfaceBoundaryTest {
                     assertTrue(NativeSurfaceProof.offer(firstDestination, bright = false))
                     assertGray(firstReader, bright = false)
                     checks += "native_surface_frame"
+                    // The writer tells the shown picture's size once it posted it.
+                    assertEquals(
+                        VideoSize(16, 16),
+                        withTimeout(5000) {
+                            NativeVideo.shownSize(firstDestination).first { it != null }
+                        },
+                    )
+                    checks += "shown_picture_size"
 
                     val secondReader = surfaces.reader()
                     val secondDestination =

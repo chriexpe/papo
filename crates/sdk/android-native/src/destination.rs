@@ -1,5 +1,9 @@
 //! One bounded native Surface writer per destination. Revocation wakes it; drain follows Window drop.
-use crate::surface::{PostOutcome, PresentWindow, Window};
+//! Each new size of the picture it shows is told to the Kotlin sink handed over with the Surface.
+use crate::{
+    picture_size::PictureSize,
+    surface::{PostOutcome, PresentWindow, Window},
+};
 use papo_call::{CpuVideoDestination, VideoRotation};
 use papo_ffi::{call_native::FfiVideoDestination, calls::FfiCall};
 use papo_sdk::{VideoDestination, VideoDestinationId, VideoTarget};
@@ -72,6 +76,7 @@ pub(crate) fn create(
     call: &FfiCall,
     target: VideoTarget,
     window: Window,
+    mut size: Option<PictureSize>,
 ) -> Result<Arc<FfiVideoDestination>, &'static str> {
     let slot = Slot::acquire()?;
     let raw = NEXT_DESTINATION
@@ -100,6 +105,11 @@ pub(crate) fn create(
                     signal: released,
                     _slot: slot,
                 },
+                |size_px| {
+                    if let Some(size) = size.as_mut() {
+                        size.shown(size_px);
+                    }
+                },
             );
         })
         .map_err(|_| "native surface worker unavailable")?;
@@ -110,11 +120,14 @@ pub(crate) fn create(
     ))
 }
 
+/// Writes each current frame into `window` until revoked; `shown` hears the size (width,
+/// height, upright) of each frame posted.
 fn run_writer<W: PresentWindow>(
     writer: &CpuVideoDestination,
     wake: &Wake,
     window: W,
     drained: Drained,
+    mut shown: impl FnMut([u32; 2]),
 ) {
     // Drop order is part of the contract: the platform window precedes the completion,
     // including unwinding. A revoke or a render failure alone never publishes drain.
@@ -139,9 +152,13 @@ fn run_writer<W: PresentWindow>(
             continue;
         };
         let current = || lease.is_current();
-        if window.present_rgba(&pixels, &current) == PostOutcome::Failed {
-            writer.revoke();
-            break;
+        match window.present_rgba(&pixels, &current) {
+            PostOutcome::Failed => {
+                writer.revoke();
+                break;
+            }
+            PostOutcome::Posted => shown(pixels.size_px),
+            PostOutcome::DiscardedStale => {}
         }
     }
     writer.set_waker(None);
@@ -188,7 +205,7 @@ mod tests {
         let owned = Arc::clone(&native);
         let window = WindowDrop(Arc::clone(&dropped));
         let worker = thread::spawn(move || {
-            run_writer(&owned, &wake, window, drained);
+            run_writer(&owned, &wake, window, drained, |_| {});
         });
         assert!(!*observed.borrow());
         native.revoke();

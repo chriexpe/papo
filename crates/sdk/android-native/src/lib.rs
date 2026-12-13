@@ -9,6 +9,7 @@ mod devices;
 mod export;
 #[cfg(feature = "integration-proof")]
 mod integration_proof;
+mod picture_size;
 mod plugins;
 mod surface;
 
@@ -133,6 +134,7 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeCreateDestination(
     surface: JObject<'_>,
     user: JString<'_>,
     screen: jboolean,
+    sizes: JObject<'_>,
 ) -> jlong {
     // JNI's signed long carries the generated handle's complete unsigned bit pattern.
     if call == 0 || (call.cast_unsigned() & 1) != 0 {
@@ -163,7 +165,8 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeCreateDestination(
                 VideoKind::Screen
             },
         };
-        destination::create(&call, target, window)
+        let size = picture_size::PictureSize::of(&env, &sizes);
+        destination::create(&call, target, window, size)
     }));
     match result {
         Ok(Ok(destination)) => lower_destination(destination),

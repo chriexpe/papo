@@ -31,7 +31,7 @@ passed = re.search(r"OK \((\d+) tests?\)", output)
 if int(sys.argv[2]) or not passed or int(passed[1]) != 1 or "FAILURES" in output or "INSTRUMENTATION_FAILED" in output:
     raise SystemExit("native SDK instrumentation did not pass its required real Surface proof")
 report = json.loads((directory / "sdk-native-proof.json").read_text())
-expected = {"single_image_package", "native_services_bootstrap", "native_surface_frame", "surface_replacement", "attempt_fencing", "replacement_attempt_frame", "actual_native_retirement"}
+expected = {"single_image_package", "native_services_bootstrap", "native_surface_frame", "shown_picture_size", "surface_replacement", "attempt_fencing", "replacement_attempt_frame", "actual_native_retirement"}
 if report.get("status") != "verified" or not expected.issubset(report.get("checks", [])):
     raise SystemExit("native SDK runtime proof is incomplete")
 PY

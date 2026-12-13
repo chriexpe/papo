@@ -118,7 +118,9 @@ impl FfiClient {
         ))
     }
 
-    /// Asks the SDK to reconnect this account; connection generations remain SDK-owned.
+    /// A network, wake or return-to-app hint for this account: an online account checks its
+    /// socket within seconds and reconnects only if it doesn't answer (a live call on a healthy
+    /// socket is kept); any other reconnects now. Connection generations remain SDK-owned.
     /// # Errors
     /// Returns malformed identity, unavailable account or closed-client failures.
     pub fn reconnect_account(&self, account: FfiAccountId) -> Result<(), FfiError> {

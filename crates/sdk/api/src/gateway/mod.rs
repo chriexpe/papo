@@ -169,13 +169,24 @@ impl Event {
     }
 }
 
+/// How often the gateway sends an application heartbeat, and how long each waits for its
+/// acknowledgement before the socket counts as dead.
+const HEARTBEAT_EVERY: Duration = Duration::from_secs(25);
+const HEARTBEAT: &str = r#"{"type":"heartbeat"}"#;
+
 /// A single socket; callers must poll `next` continuously to service heartbeats.
 /// Dropping the socket cancels it. No background task, retry or reconnect is created.
 pub struct Gateway<S = MaybeTlsStream<TcpStream>> {
     socket: WebSocketStream<S>,
     heartbeat: tokio::time::Interval,
-    /// When the scheduled heartbeat still waiting for its acknowledgement was sent.
+    /// When the latest heartbeat still waiting for its acknowledgement was sent.
     awaiting_ack: Option<tokio::time::Instant>,
+    /// Heartbeats sent and not yet acknowledged: the server answers each in order, so the
+    /// socket has answered everything asked of it only when this is back to zero.
+    unacknowledged: u32,
+    /// When every waiting heartbeat must be acknowledged: the next scheduled heartbeat, or
+    /// sooner after `check_now`. Only ever brought earlier while any waits.
+    ack_due: Option<tokio::time::Instant>,
     /// The round trip the last acknowledgement completed, until taken.
     round_trip: Option<Duration>,
     ended: bool,
@@ -221,13 +232,15 @@ impl<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin> Gateway<S> {
     #[must_use]
     pub fn from_socket(socket: WebSocketStream<S>) -> Self {
         let heartbeat = tokio::time::interval_at(
-            tokio::time::Instant::now() + Duration::from_secs(25),
-            Duration::from_secs(25),
+            tokio::time::Instant::now() + HEARTBEAT_EVERY,
+            HEARTBEAT_EVERY,
         );
         Self {
             socket,
             heartbeat,
             awaiting_ack: None,
+            unacknowledged: 0,
+            ack_due: None,
             round_trip: None,
             ended: false,
         }
@@ -251,6 +264,36 @@ impl<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin> Gateway<S> {
             .map_err(|_| Error::Transport)
     }
 
+    /// Checks that this socket still answers, for a hint that it may have died unnoticed (the
+    /// device woke, or its network changed): sends a heartbeat now and brings the deadline for
+    /// acknowledging every heartbeat sent so far to `within` from now at the latest. A fresh
+    /// heartbeat is sent even while one waits, so an acknowledgement already buffered from
+    /// before the hint (a suspend just after a scheduled heartbeat) can't pass a dead socket. A socket that doesn't answer in time ends as any missed heartbeat does:
+    /// `next` returns [`Error::HeartbeatTimeout`]. One that answers carries on, its heartbeats
+    /// then every 25 seconds from that deadline.
+    /// # Errors
+    /// Returns a sanitized transport failure, or `Transport` once the socket has ended.
+    pub async fn check_now(&mut self, within: Duration) -> Result<(), Error> {
+        if self.ended {
+            return Err(Error::Transport);
+        }
+        let now = tokio::time::Instant::now();
+        self.socket
+            .send(Message::text(HEARTBEAT))
+            .await
+            .map_err(|_| Error::Transport)?;
+        self.unacknowledged += 1;
+        self.awaiting_ack = Some(now);
+        // A check while heartbeats wait never moves their deadline later: hints come in bursts,
+        // and a dead socket must not be granted a new wait by each.
+        let deadline = self
+            .ack_due
+            .map_or(now + within, |due| due.min(now + within));
+        self.ack_due = Some(deadline);
+        self.heartbeat.reset_at(deadline);
+        Ok(())
+    }
+
     /// Reads the next event while sending application heartbeats and responding to protocol pings.
     /// # Errors
     /// Returns malformed-event, timeout or transport failures. Recovery belongs to the SDK.
@@ -261,9 +304,12 @@ impl<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin> Gateway<S> {
         loop {
             tokio::select! {
                 _ = self.heartbeat.tick() => {
-                    if self.awaiting_ack.is_some() { self.ended = true; return Err(Error::HeartbeatTimeout); }
-                    self.socket.send(Message::text(r#"{"type":"heartbeat"}"#)).await.map_err(|_| Error::Transport)?;
-                    self.awaiting_ack = Some(tokio::time::Instant::now());
+                    if self.unacknowledged > 0 { self.ended = true; return Err(Error::HeartbeatTimeout); }
+                    self.socket.send(Message::text(HEARTBEAT)).await.map_err(|_| Error::Transport)?;
+                    let now = tokio::time::Instant::now();
+                    self.unacknowledged = 1;
+                    self.awaiting_ack = Some(now);
+                    self.ack_due = Some(now + HEARTBEAT_EVERY);
                 }
                 frame = self.socket.next() => {
                     match frame {
@@ -286,18 +332,22 @@ impl<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin> Gateway<S> {
 
     fn decode(&mut self, bytes: &[u8]) -> Result<Event, Error> {
         let event = Event::decode(bytes)?;
-        if matches!(event, Event::Known(KnownEvent::HeartbeatAck(_)))
-            && let Some(sent) = self.awaiting_ack.take()
-        {
-            self.round_trip = Some(sent.elapsed());
+        if matches!(event, Event::Known(KnownEvent::HeartbeatAck(_))) && self.unacknowledged > 0 {
+            self.unacknowledged -= 1;
+            if self.unacknowledged == 0
+                && let Some(sent) = self.awaiting_ack.take()
+            {
+                self.ack_due = None;
+                self.round_trip = Some(sent.elapsed());
+            }
         }
         Ok(event)
     }
 
-    /// How long the server took to acknowledge the scheduled heartbeat that the last
-    /// event read completed: the socket's round trip, measured every 25 seconds. Each
-    /// measurement is taken once; none otherwise, including for an acknowledgement of a
-    /// heartbeat sent through `send` while none was scheduled.
+    /// How long the server took to acknowledge the heartbeat that the last event read
+    /// completed (a scheduled one, every 25 seconds, or a `check_now`'s): the socket's round
+    /// trip. Each measurement is taken once; none otherwise, including for an acknowledgement
+    /// of a heartbeat sent through `send` while none was waiting.
     pub fn take_round_trip(&mut self) -> Option<Duration> {
         self.round_trip.take()
     }

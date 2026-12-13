@@ -1,10 +1,11 @@
 //! Hints that the SDK's sockets should reconnect now: the machine woke from
 //! suspend (`sleep`), or the network came back (`network`).
 //!
-//! Owns the hint sources and turning a hint into `Session::reconnect` for
-//! every signed-in account. The SDK reconnects on its own backoff; a
-//! hint only shortens the wait, so a missing source (no logind, no network monitor)
-//! costs time, not correctness. Runs on the SDK client's runtime, started when
+//! Owns the hint sources and turning a hint into `ClientHandle::reconnect_account`
+//! for every signed-in account: an online account checks its socket and
+//! reconnects only if it doesn't answer, any other reconnects now. The SDK
+//! reconnects on its own backoff and heartbeat, so a missing source (no logind,
+//! no network monitor) costs time, not correctness. Runs on the SDK client's runtime, started when
 //! the client opens and cancelled by the exit fence.
 
 mod network;
@@ -94,10 +95,11 @@ async fn watch_network(
     }
 }
 
-/// Starts a new connection for every account that can connect, online or
-/// not: after a resume or a network change an open socket may be dead
-/// without knowing it, and would wait out the SDK's heartbeat (up to two
-/// 25 s rounds). A signed-out account cannot connect, and is left alone.
+/// Hints every account that can connect: after a resume or a network change
+/// an open socket may be dead without knowing it, and would wait out the
+/// SDK's heartbeat (up to two 25 s rounds). An online account's socket is
+/// checked within seconds and kept if it answers, with the call on it; any
+/// other reconnects now. A signed-out account cannot connect, and is left alone.
 fn reconnect_all(client: &ClientHandle, hint: Hint) {
     let registry = std::sync::Arc::clone(&client.subscribe_registry().borrow());
     let mut reconnected = 0_usize;
@@ -108,5 +110,5 @@ fn reconnect_all(client: &ClientHandle, hint: Hint) {
             Err(error) => log::debug!("an account did not reconnect: {error}"),
         }
     }
-    log::info!("{hint:?}: reconnecting {reconnected} account(s)");
+    log::info!("{hint:?}: hinted {reconnected} account(s) to reconnect");
 }

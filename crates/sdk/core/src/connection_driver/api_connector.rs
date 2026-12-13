@@ -7,8 +7,13 @@ use crate::{ClientError, ClientHandle, Generated, generation::Epoch, session::Se
 use papo_api::gateway::{Event, Gateway};
 use std::sync::Arc;
 
+/// How long a socket checked on a reconnect hint has to answer before it counts as dead.
+const CHECK_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
 struct AccountSocket {
     gateway: Gateway,
+    /// Woken by a reconnect hint while online (`Session::reconnect_hint`).
+    check: Arc<tokio::sync::Notify>,
     /// Where each acknowledged heartbeat's round trip is published.
     round_trip: Arc<crate::observable::StateCell<Option<crate::RoundTrip>>>,
     resources: crate::reconcile::ResourceConnection,
@@ -92,6 +97,7 @@ impl Socket for AccountSocket {
                             if changed.is_err() { return Err(ClientError::Closed); }
                             self.send_typing_if_fresh().await?;
                         }
+                        () = self.check.notified() => self.gateway.check_now(CHECK_WITHIN).await?,
                     }
                 } else {
                     tokio::select! {
@@ -108,6 +114,7 @@ impl Socket for AccountSocket {
                             if changed.is_err() { return Err(ClientError::Closed); }
                             self.send_typing_if_fresh().await?;
                         }
+                        () = self.check.notified() => self.gateway.check_now(CHECK_WITHIN).await?,
                     }
                 }
             }
@@ -155,6 +162,7 @@ impl super::Connector for ApiConnector {
             let voice = session.calls.attach_socket(epoch.generation);
             Ok(Box::new(AccountSocket {
                 gateway,
+                check: Arc::clone(&session.connection_check),
                 round_trip: Arc::clone(&session.round_trip),
                 typing: session.typing_command.subscribe(),
                 voice,

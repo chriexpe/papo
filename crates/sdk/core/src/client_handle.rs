@@ -163,12 +163,14 @@ impl ClientHandle {
         Ok(self.account_shell(account)?.auth())
     }
 
-    /// Shortens reconnect backoff after a network or wake hint, including for a saved account
-    /// waiting to verify its identity after a transient failure.
+    /// Acts on a network or wake hint: an online account checks that its socket still answers
+    /// (within a few seconds) and reconnects only if it doesn't, keeping a live call on a healthy
+    /// socket; any other account, including a saved one waiting to verify its identity after a
+    /// transient failure, reconnects now instead of waiting out its backoff.
     /// # Errors
     /// Returns the account lookup error or `SignedOut` if the account cannot reconnect yet.
     pub fn reconnect_account(&self, account: AccountId) -> Result<(), ClientError> {
-        self.account_shell(account)?.reconnect()
+        self.account_shell(account)?.reconnect_hint()
     }
 
     /// Gets an account session after this client has freshly verified its identity. Subscribe

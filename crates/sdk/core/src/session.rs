@@ -28,6 +28,8 @@ pub(crate) struct SessionInner {
     pub resources: Arc<crate::observable::StateCell<Arc<crate::ResourceSnapshot>>>,
     pub activity: Arc<crate::observable::StateCell<crate::ActivitySnapshot>>,
     pub typing_command: watch::Sender<Option<Generated<(papo_api::Uuid, tokio::time::Instant)>>>,
+    /// Woken by a reconnect hint while online: the account socket checks that it still answers.
+    pub connection_check: Arc<tokio::sync::Notify>,
     /// True after fresh identity verification and restoration of the account's private state.
     pub private_ready: AtomicBool,
     pub driver_running: AtomicBool,
@@ -132,6 +134,7 @@ impl SessionInner {
             ))),
             activity: crate::activity::cell(generation),
             typing_command: watch::channel(None).0,
+            connection_check: Arc::new(tokio::sync::Notify::new()),
             private_ready: AtomicBool::new(auth_state == AuthState::Ready),
             driver_running: AtomicBool::new(false),
             auth_serial: tokio::sync::Mutex::new(()),
@@ -335,6 +338,22 @@ impl Session {
     /// Returns `SignedOut` without a usable account or `Closed` if the session was revoked.
     pub fn reconnect(&self) -> Result<(), ClientError> {
         self.reconnect_from(None)
+    }
+
+    /// A hint that the connection may have died unnoticed (the device woke, its network
+    /// changed, the app came back to the front). An online connection checks that its socket
+    /// still answers and reconnects only if it doesn't, so a healthy socket (and the call it
+    /// carries, which the server ends with it) is kept; any other starts a new connection now.
+    /// # Errors
+    /// Returns `SignedOut` without a usable account or `Closed` if the session was revoked.
+    pub(crate) fn reconnect_hint(&self) -> Result<(), ClientError> {
+        let online = self.inner.connection.borrow().state == ConnectionState::Online;
+        let ready = matches!(*self.inner.auth.borrow(), AuthState::Ready);
+        if online && ready {
+            self.inner.connection_check.notify_one();
+            return Ok(());
+        }
+        self.reconnect()
     }
 
     pub(crate) fn reconnect_from(&self, expected: Option<Generation>) -> Result<(), ClientError> {

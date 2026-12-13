@@ -277,6 +277,24 @@ internal fun settingsEntries(
     }
     add(
         SettingEntry(
+            "compact-videos",
+            SettingsPages.CONVERSATIONS,
+            ui(R.string.compact_videos),
+            ui(R.string.compact_videos_summary),
+            "video compress compact size compactar tamanho",
+        )
+    )
+    add(
+        SettingEntry(
+            "anonymize-new-attachments",
+            SettingsPages.PRIVACY,
+            ui(R.string.anonymize_new_attachments),
+            ui(R.string.anonymize_new_attachments_summary),
+            "anonymize metadata location privacy anonimizar metadados localização",
+        )
+    )
+    add(
+        SettingEntry(
             "highlight-colors",
             SettingsPages.CONVERSATIONS,
             ui(R.string.message_highlighting),

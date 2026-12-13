@@ -1,6 +1,7 @@
 // Settings › Conversations (papo-compose-design §2.5; `docs/design.md` §8): the conversation
-// switches that sat in Appearance, grouped as the desktop groups them, Message highlights › and
-// Voice messages (§6). Every value is this device's, under the keys it always had.
+// switches that sat in Appearance, grouped as the desktop groups them, Message highlights ›, Voice
+// messages (§6) and Compact videos (`docs/design.md` §14.10). Every value is this device's, under
+// the keys it always had.
 
 package io.github.chriexpe.papo.compose
 
@@ -93,6 +94,7 @@ internal val conversationSwitches: List<ConversationSwitch>
 internal fun ConversationSettings(onBack: () -> Unit) {
     val prefs = LocalClientPreferences.current
     var highlights by remember { mutableStateOf(false) }
+    var compacting by remember { mutableStateOf(false) }
     val switches = conversationSwitches.groupBy { it.group }
     SettingsPage(
         ui(R.string.conversations),
@@ -113,6 +115,17 @@ internal fun ConversationSettings(onBack: () -> Unit) {
                         )
                     }
                 }
+                // Compact videos ends Media (docs/design.md §14.10): a choice, in its sheet.
+                if (group == ConversationGroup.Media)
+                    row {
+                        SettingRow(
+                            ui(R.string.compact_videos),
+                            summary = ui(R.string.compact_videos_summary),
+                            end = RowEnd.Choice(ui(prefs.compactVideos.labelId)),
+                            target = "compact-videos",
+                            onClick = { compacting = true },
+                        )
+                    }
                 // The highlights follow the conversation's own switches (desktop §8's order).
                 if (group == ConversationGroup.Conversation)
                     row {
@@ -128,4 +141,41 @@ internal fun ConversationSettings(onBack: () -> Unit) {
         }
     }
     if (highlights) HighlightSettingsSheet(onDismiss = { highlights = false })
+    if (compacting)
+        PapoSheet(
+            onDismiss = { compacting = false },
+            title = ui(R.string.compact_videos),
+            onDone = { compacting = false },
+            rows = true,
+        ) {
+            RowGroup {
+                CompactVideos.entries.forEach { choice ->
+                    row {
+                        SettingRow(
+                            ui(choice.labelId),
+                            summary = ui(choice.summaryId),
+                            selected = prefs.compactVideos == choice,
+                            onClick = { prefs.setCompactVideos(choice) },
+                        )
+                    }
+                }
+            }
+        }
 }
+
+/** A Compact videos level's name and what it does. */
+private val CompactVideos.labelId: Int
+    get() =
+        when (this) {
+            CompactVideos.Off -> R.string.compact_videos_off
+            CompactVideos.KeepQuality -> R.string.compact_videos_keep_quality
+            CompactVideos.SmallerFile -> R.string.compact_videos_smaller_file
+        }
+
+private val CompactVideos.summaryId: Int
+    get() =
+        when (this) {
+            CompactVideos.Off -> R.string.compact_videos_off_summary
+            CompactVideos.KeepQuality -> R.string.compact_videos_keep_quality_summary
+            CompactVideos.SmallerFile -> R.string.compact_videos_smaller_file_summary
+        }

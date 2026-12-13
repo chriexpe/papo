@@ -1,13 +1,8 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -19,7 +14,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -91,99 +85,129 @@ internal fun AttachmentOptions(
         }
         return
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    val look = PapoTheme.look
+    val colors = PapoTheme.colors
+    PapoSheet(onDismiss, title = ui(R.string.attachment_options), rows = true) {
         Column(
-            Modifier.fillMaxWidth()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp)
-                .testTag("attachment-options"),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxWidth().testTag("attachment-options"),
+            verticalArrangement = Arrangement.spacedBy(look.spaceLg),
         ) {
-            Text(ui(R.string.attachment_options), style = MaterialTheme.typography.titleLarge)
             Row(
+                Modifier.padding(horizontal = look.spaceMd),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
             ) {
-                AttachmentThumbnail(framed, spoiler, Modifier.size(76.dp))
+                AttachmentThumbnail(framed, spoiler, Modifier.size(64.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         filename,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = look.type.bodyStrong,
+                        color = colors.textPrimary,
                     )
                     if (tile.sizeBytes >= 0)
                         Text(
                             attachmentSize(tile.sizeBytes),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = look.type.small,
+                            color = colors.textMuted,
                         )
                 }
             }
-            OutlinedTextField(
-                value = stem,
-                onValueChange = {
+            // The name, its extension fixed and muted, with Random name (docs/design.md §14.10).
+            WellField(
+                stem,
+                {
                     stem = it
                     drawn = false
                     error = ""
                 },
-                label = { Text(ui(R.string.attachment_filename)) },
-                suffix = if (extension.isNotEmpty()) ({ Text(".$extension") }) else null,
-                trailingIcon = {
-                    IconButton(
-                        onClick = {
-                            runCatching { randomAttachmentName(tile.filename) }
-                                .onSuccess {
-                                    stem = attachmentStem(it)
-                                    drawn = true
-                                }
+                ui(R.string.attachment_filename),
+                Modifier.testTag("attachment-filename"),
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (extension.isNotEmpty())
+                            Text(".$extension", style = look.type.body, color = colors.textMuted)
+                        IconButton(
+                            onClick = {
+                                runCatching { randomAttachmentName(tile.filename) }
+                                    .onSuccess {
+                                        stem = attachmentStem(it)
+                                        drawn = true
+                                    }
+                            }
+                        ) {
+                            Icon(
+                                Icons.Outlined.Shuffle,
+                                ui(R.string.attachment_random_name),
+                                tint = colors.textSecondary,
+                            )
                         }
-                    ) {
-                        Icon(Icons.Outlined.Shuffle, ui(R.string.attachment_random_name))
                     }
                 },
-                singleLine = true,
-                isError = !valid,
-                supportingText =
-                    if (!valid) ({ Text(ui(R.string.attachment_filename_invalid)) }) else null,
-                modifier = Modifier.fillMaxWidth().testTag("attachment-filename"),
             )
-            AttachmentOptionToggle(
-                ui(R.string.attachment_spoiler),
-                ui(R.string.attachment_spoiler_description),
-                spoiler,
-                true,
-                "attachment-spoiler",
-            ) {
-                spoiler = it
-            }
-            if (canStrip)
-                AttachmentOptionToggle(
-                    ui(R.string.attachment_remove_metadata),
-                    ui(R.string.attachment_metadata_description),
-                    removeMetadata,
-                    true,
-                    "attachment-metadata",
-                ) {
-                    removeMetadata = it
+            if (!valid) Note(ui(R.string.attachment_filename_invalid), colors.danger)
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.attachment_spoiler),
+                        Modifier.testTag("attachment-spoiler"),
+                        summary = ui(R.string.attachment_spoiler_description),
+                        end = RowEnd.Switch(spoiler) { spoiler = it },
+                    )
                 }
-            if (canStrip && removeMetadata)
-                Text(
-                    ui(R.string.attachment_cleaned_random_name),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (canStrip)
+                    row {
+                        SettingRow(
+                            ui(R.string.attachment_remove_metadata),
+                            Modifier.testTag("attachment-metadata"),
+                            summary =
+                                if (removeMetadata) ui(R.string.attachment_cleaned_random_name)
+                                else ui(R.string.attachment_metadata_description),
+                            end = RowEnd.Switch(removeMetadata) { removeMetadata = it },
+                        )
+                    }
+            }
             val facts = tile.picture
             val preview = tile.preview
-            AttachmentMediaActions(
+            val editsImage = tile.editable && facts != null && preview != null
+            if (editsImage || tile.mime.startsWith("video/") || tile.trimming != null)
+                RowGroup {
+                    mediaEditorRows(tile) { mediaEditor = it }
+                    if (editsImage && facts != null && preview != null)
+                        row {
+                            SettingRow(
+                                ui(R.string.edit_image),
+                                Modifier.testTag("attachment-edit-image"),
+                                summary = ui(R.string.attachment_reencode_description),
+                                icon = Icons.Outlined.Crop,
+                                end = RowEnd.Opens(),
+                                onClick = {
+                                    error = ""
+                                    coroutines.launch {
+                                        try {
+                                            val staged = tile.staged() ?: error("not staged")
+                                            editing =
+                                                EditorPicture(
+                                                    staged,
+                                                    preview,
+                                                    tile.filename,
+                                                    facts.width,
+                                                    facts.height,
+                                                )
+                                        } catch (cancellation: CancellationException) {
+                                            throw cancellation
+                                        } catch (_: Exception) {
+                                            error = ui(R.string.couldn_t_edit_this_image)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                }
+            PreparationFailed(
                 tile,
                 composer.preparation(tile.key),
-                onOpen = { mediaEditor = it },
                 onRetry = {
                     composer.retryPreparation(tile.key)
                     onDismiss()
@@ -193,108 +217,46 @@ internal fun AttachmentOptions(
                     onDismiss()
                 },
             )
-            if (tile.editable && facts != null && preview != null) {
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth().testTag("attachment-edit-image"),
-                    onClick = {
-                        error = ""
-                        coroutines.launch {
-                            try {
-                                val staged = tile.staged() ?: error("not staged")
-                                editing =
-                                    EditorPicture(
-                                        staged,
-                                        preview,
-                                        tile.filename,
-                                        facts.width,
-                                        facts.height,
+            if (error.isNotEmpty()) Note(error, colors.danger)
+            SheetButtonPair(
+                ui(R.string.attachment_apply),
+                onAction = {
+                    if (!valid) return@SheetButtonPair
+                    onApply(
+                        tile.copy(
+                            filename = filename,
+                            spoiler = spoiler,
+                            edit =
+                                media.applyTo(
+                                    tile.edit.copy(
+                                        anonymize = anonymize,
+                                        randomNameChosen = drawn,
+                                        quarterTurns = framing.turns.toUByte(),
+                                        crop = framing.crop,
                                     )
-                            } catch (cancellation: CancellationException) {
-                                throw cancellation
-                            } catch (_: Exception) {
-                                error = ui(R.string.couldn_t_edit_this_image)
-                            }
-                        }
-                    },
-                ) {
-                    Icon(Icons.Outlined.Crop, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(ui(R.string.edit_image))
-                }
-                Text(
-                    ui(R.string.attachment_reencode_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (error.isNotEmpty())
-                Text(
-                    error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text(ui(R.string.cancel))
-                }
-                Button(
-                    enabled = valid,
-                    modifier = Modifier.weight(1f).testTag("apply-attachment-options"),
-                    onClick = {
-                        onApply(
-                            tile.copy(
-                                filename = filename,
-                                spoiler = spoiler,
-                                edit =
-                                    media.applyTo(
-                                        tile.edit.copy(
-                                            anonymize = anonymize,
-                                            randomNameChosen = drawn,
-                                            quarterTurns = framing.turns.toUByte(),
-                                            crop = framing.crop,
-                                        )
-                                    ),
-                            )
+                                ),
                         )
-                        onDismiss()
-                    },
-                ) {
-                    Text(ui(R.string.attachment_apply))
-                }
-            }
+                    )
+                    onDismiss()
+                },
+                onCancel = onDismiss,
+                container = colors.accent,
+                content = colors.accentOn,
+                modifier = Modifier.testTag("apply-attachment-options"),
+            )
         }
     }
 }
 
+/** One line under a field or a group: [text] in [colour]. */
 @Composable
-private fun AttachmentOptionToggle(
-    title: String,
-    description: String,
-    checked: Boolean,
-    enabled: Boolean,
-    tag: String,
-    onChange: (Boolean) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
-            .padding(14.dp)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-    }
+private fun Note(text: String, colour: androidx.compose.ui.graphics.Color) {
+    Text(
+        text,
+        Modifier.padding(horizontal = PapoTheme.look.spaceMd),
+        style = PapoTheme.look.type.small,
+        color = colour,
+    )
 }
 
 internal fun attachmentSize(bytes: Long): String =
@@ -316,9 +278,7 @@ internal fun AttachmentThumbnail(
     val crop = tile.shownCrop
     val turned = tile.turnedSize
     Box(
-        modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier.clip(RoundedCornerShape(12.dp)).background(PapoTheme.colors.surfaceTile),
         contentAlignment = Alignment.Center,
     ) {
         if (spoiler) Icon(Icons.Outlined.VisibilityOff, ui(R.string.attachment_spoiler))

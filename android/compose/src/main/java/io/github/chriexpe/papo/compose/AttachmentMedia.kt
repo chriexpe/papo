@@ -1,22 +1,14 @@
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAttachmentEdit
 import com.papo.sdk.generated.FfiFrameRateChoice
 import com.papo.sdk.generated.FfiPreparationState
@@ -82,56 +74,65 @@ internal enum class MediaEditor {
 }
 
 /**
- * The buttons a sound or a video offers: Trim audio where the SDK can cut it, Edit video for any
- * video; and under a failed preparation, Try again, and Use original when the file can go as it is.
+ * The editors a sound or a video offers, as rows: Trim audio where the SDK can cut it, Edit video.
+ */
+internal fun RowGroupScope.mediaEditorRows(tile: ComposerTile, onOpen: (MediaEditor) -> Unit) {
+    if (tile.trimming != null && tile.mime.startsWith("audio/"))
+        row {
+            SettingRow(
+                ui(R.string.trim_audio),
+                Modifier.testTag("attachment-trim-audio"),
+                icon = Icons.Outlined.ContentCut,
+                end = RowEnd.Opens(),
+                onClick = { onOpen(MediaEditor.Audio) },
+            )
+        }
+    if (tile.mime.startsWith("video/"))
+        row {
+            SettingRow(
+                ui(R.string.edit_video),
+                Modifier.testTag("attachment-edit-video"),
+                icon = Icons.Outlined.Movie,
+                end = RowEnd.Opens(),
+                onClick = { onOpen(MediaEditor.Video) },
+            )
+        }
+}
+
+/**
+ * A preparation that failed: why, then Try again, and Use original when the file can go as it is.
+ * Nothing while it has not failed.
  */
 @Composable
-internal fun AttachmentMediaActions(
+internal fun PreparationFailed(
     tile: ComposerTile,
     preparation: FfiPreparationState?,
-    onOpen: (MediaEditor) -> Unit,
     onRetry: () -> Unit,
     onUseOriginal: () -> Unit,
 ) {
-    if (tile.trimming != null && tile.mime.startsWith("audio/"))
-        MediaButton(Icons.Outlined.ContentCut, R.string.trim_audio, "attachment-trim-audio") {
-            onOpen(MediaEditor.Audio)
-        }
-    if (tile.mime.startsWith("video/"))
-        MediaButton(Icons.Outlined.Movie, R.string.edit_video, "attachment-edit-video") {
-            onOpen(MediaEditor.Video)
-        }
     if (preparation !is FfiPreparationState.Failed) return
     Text(
         ui(R.string.couldn_t_prepare),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodySmall,
+        Modifier.padding(horizontal = PapoTheme.look.spaceMd),
+        color = PapoTheme.colors.danger,
+        style = PapoTheme.look.type.small,
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("preparation-try-again")) {
-            Text(ui(R.string.preparation_try_again))
+    val fits = tile.sizeBytes in 0..attachmentLimitBytes().toLong()
+    RowGroup {
+        row {
+            SettingRow(
+                ui(R.string.preparation_try_again),
+                Modifier.testTag("preparation-try-again"),
+                onClick = onRetry,
+            )
         }
-        val fits = tile.sizeBytes in 0..attachmentLimitBytes().toLong()
         if (fits)
-            OutlinedButton(
-                onClick = onUseOriginal,
-                modifier = Modifier.testTag("preparation-use-original"),
-            ) {
-                Text(ui(R.string.preparation_use_original))
+            row {
+                SettingRow(
+                    ui(R.string.preparation_use_original),
+                    Modifier.testTag("preparation-use-original"),
+                    onClick = onUseOriginal,
+                )
             }
-    }
-}
-
-@Composable
-private fun MediaButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: Int,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    OutlinedButton(modifier = Modifier.fillMaxWidth().testTag(tag), onClick = onClick) {
-        Icon(icon, null, Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(ui(label))
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PersonOff
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ internal fun PrivacySettings(
     onLogout: () -> Unit,
     feedback: (String) -> Unit,
 ) {
+    val prefs = LocalClientPreferences.current
     var password by remember { mutableStateOf(false) }
     var signOut by remember { mutableStateOf(false) }
     SettingsPage(
@@ -75,6 +77,22 @@ internal fun PrivacySettings(
                     end = RowEnd.Opens(),
                     target = "password",
                     onClick = { password = true },
+                )
+            }
+        }
+        // A device setting on the account's page, where docs/design.md §14.10 places it.
+        RowGroup {
+            row {
+                SettingRow(
+                    ui(R.string.anonymize_new_attachments),
+                    summary = ui(R.string.anonymize_new_attachments_summary),
+                    icon = Icons.Outlined.VisibilityOff,
+                    end =
+                        RowEnd.Switch(
+                            prefs.anonymizeNewAttachments,
+                            onChange = prefs::setAnonymizeNewAttachments,
+                        ),
+                    target = "anonymize-new-attachments",
                 )
             }
         }

@@ -5,16 +5,12 @@ package io.github.chriexpe.papo.compose
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.SecretBytes
 import com.papo.sdk.generated.FfiPatchServerRequest
@@ -28,25 +24,31 @@ private const val SERVER_NAME_MOST = 32
 /** A server password's shortest length, in characters. */
 private const val SERVER_PASSWORD_LEAST = 8
 
+/** Which of the General page's sheets is open. */
+private enum class GeneralSheet {
+    Name,
+    /** Going private: the password the server will then ask for. */
+    MakePrivate,
+    Password,
+}
+
 /**
- * The server's name, picture and access. Only what changed is sent (`patchServer`), so a new name
- * never touches the picture, access or password; the picture is cut and uploaded by the SDK.
+ * Server settings › General: the server's picture, name and access, each saved on its own
+ * (`patchServer` sends only what changed, so a new name never touches the picture, access or
+ * password). Text opens a sheet with its own Save (papo-compose-design §8.1); Access is Public ·
+ * Private, and going private asks for the password the server will need. The picture is framed in
+ * the image editor and cut and uploaded by the SDK.
  */
 @Composable
 internal fun GeneralServerSettings(
     scope: AccountScope,
     identity: ServerIdentity,
     calls: AdminCalls,
-    onDirty: (Boolean) -> Unit,
-    onSaved: () -> Unit,
 ) {
     val server = scope.metadata?.server
     val savedName = server?.name ?: identity.name
     val savedPublic = server?.public != false
-    var name by rememberSaveable { mutableStateOf(savedName) }
-    var public by rememberSaveable { mutableStateOf(savedPublic) }
-    // A password lives only in this composition, never in saved state.
-    var password by remember { mutableStateOf("") }
+    var sheet by remember { mutableStateOf<GeneralSheet?>(null) }
     var picture by remember { mutableStateOf<EditorPicture?>(null) }
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
@@ -63,118 +65,126 @@ internal fun GeneralServerSettings(
                 }
             }
         }
-    val trimmed = name.trim()
-    val dirty = trimmed != savedName || public != savedPublic || password.isNotEmpty()
-    SideEffect { onDirty(dirty) }
-    val nameValid =
-        trimmed.isNotEmpty() && trimmed.codePointCount(0, trimmed.length) <= SERVER_NAME_MOST
-    // Going private needs a password; a new one must be long enough.
-    val passwordInvalid =
-        (!public && savedPublic || password.isNotEmpty()) &&
-            password.codePointCount(0, password.length) < SERVER_PASSWORD_LEAST
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("server-general-settings"),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item {
-            SettingsCard {
-                SettingsLink(
+    suspend fun patch(name: String? = null, password: String? = null, public: Boolean? = null) {
+        scope.session
+            .operations()
+            .patchServer(
+                FfiPatchServerRequest(
+                    name = name,
+                    iconBlob = null,
+                    iconFormat = null,
+                    password = password?.let { SecretBytes(it.toByteArray()) },
+                    public = public,
+                )
+            )
+    }
+    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("server-general-settings")) {
+        RowGroup {
+            row {
+                SettingRow(
                     ui(R.string.server_picture),
-                    ui(R.string.crop_and_preview_before_saving),
-                    Icons.Outlined.AddPhotoAlternate,
-                    {
+                    summary = ui(R.string.crop_and_preview_before_saving),
+                    leading = { ServerIcon(identity.name, identity.icon, Modifier.size(36.dp)) },
+                    end = RowEnd.Opens(),
+                    target = "server-icon",
+                    onClick = {
                         picker.launch(arrayOf("image/png", "image/jpeg", "image/gif", "image/webp"))
                     },
-                    leading = { ServerIcon(identity.name, identity.icon, Modifier.size(64.dp)) },
-                    target = "server-icon",
+                )
+            }
+            row {
+                SettingRow(
+                    ui(R.string.server_name),
+                    summary = savedName,
+                    end = RowEnd.Edit,
+                    target = "server-name",
+                    onClick = { sheet = GeneralSheet.Name },
                 )
             }
         }
-        item {
-            OutlinedTextField(
-                name,
-                { name = it },
-                Modifier.fillMaxWidth()
-                    .then(settingTarget("server-name"))
-                    .testTag("server-name-field"),
-                label = { Text(ui(R.string.server_name)) },
-                singleLine = true,
-                enabled = !calls.busy,
-                isError = !nameValid,
-            )
-        }
-        item {
-            SettingsCard {
-                Column(Modifier.padding(horizontal = 16.dp).then(settingTarget("server-access"))) {
-                    AdministrationToggle(ui(R.string.public_server), public, !calls.busy) {
-                        public = it
-                    }
-                    Text(
-                        ui(R.string.private_servers_require_a_server_password),
-                        Modifier.padding(bottom = 16.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SheetLabel(ui(R.string.server_access))
+        SegmentedControl(
+            listOf(true, false),
+            savedPublic,
+            label = {
+                if (it) ui(R.string.public_server_label) else ui(R.string.private_server_label)
+            },
+            onSelect = { public ->
+                if (public == savedPublic) return@SegmentedControl
+                // Going private needs the password at once; going public needs nothing.
+                if (!public) sheet = GeneralSheet.MakePrivate
+                else calls.run(ui(R.string.server_saved)) { patch(public = true) }
+            },
+            enabled = !calls.busy,
+            modifier = Modifier.then(settingTarget("server-access")),
+        )
+        SettingsNote(ui(R.string.private_servers_require_a_server_password))
+        if (!savedPublic)
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.server_password),
+                        summary = "••••••••",
+                        end = RowEnd.Edit,
+                        target = "server-password",
+                        onClick = { sheet = GeneralSheet.Password },
                     )
                 }
             }
+    }
+    val close = { sheet = null }
+    val passwordRule = { text: String ->
+        ui(R.string.use_at_least_eight_characters).takeIf {
+            text.codePointCount(0, text.length) < SERVER_PASSWORD_LEAST
         }
-        if (!public)
-            item {
-                OutlinedTextField(
-                    password,
-                    { password = it },
-                    Modifier.fillMaxWidth().then(settingTarget("server-password")),
-                    singleLine = true,
-                    enabled = !calls.busy,
-                    visualTransformation = PasswordVisualTransformation(),
-                    label = {
-                        Text(
-                            if (savedPublic) ui(R.string.server_password)
-                            else ui(R.string.new_password_optional)
-                        )
-                    },
-                    isError = passwordInvalid,
-                    supportingText = {
-                        Text(
-                            if (passwordInvalid) ui(R.string.use_at_least_eight_characters)
-                            else ui(R.string.leave_empty_to_keep_the_current_password)
-                        )
-                    },
-                )
-            }
-        item {
-            Button(
-                enabled = dirty && nameValid && !passwordInvalid && !calls.busy,
-                onClick = {
-                    val request =
-                        FfiPatchServerRequest(
-                            name = trimmed.takeIf { it != savedName },
-                            iconBlob = null,
-                            iconFormat = null,
-                            password =
-                                password
-                                    .takeIf { it.isNotEmpty() }
-                                    ?.let {
-                                        SecretBytes(it.toByteArray())
-                                    },
-                            public = public.takeIf { it != savedPublic },
-                        )
-                    calls.run(
-                        ui(R.string.server_saved),
-                        done = {
-                            password = ""
-                            onSaved()
-                        },
-                    ) {
-                        scope.session.operations().patchServer(request)
+    }
+    when (sheet) {
+        GeneralSheet.Name ->
+            TextSettingSheet(
+                title = ui(R.string.server_name),
+                initial = savedName,
+                placeholder = ui(R.string.server_name),
+                onSave = {
+                    patch(name = it.trim())
+                    calls.note(ui(R.string.server_saved))
+                },
+                onDismiss = close,
+                validate = { text ->
+                    val trimmed = text.trim()
+                    ui(R.string.server_name_rule, SERVER_NAME_MOST).takeIf {
+                        trimmed.isEmpty() ||
+                            trimmed.codePointCount(0, trimmed.length) > SERVER_NAME_MOST
                     }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text(ui(R.string.save_server))
-            }
-        }
+            )
+        GeneralSheet.MakePrivate ->
+            TextSettingSheet(
+                title = ui(R.string.server_password),
+                initial = "",
+                placeholder = ui(R.string.server_password),
+                note = ui(R.string.private_servers_require_a_server_password),
+                secret = true,
+                onSave = {
+                    patch(password = it, public = false)
+                    calls.note(ui(R.string.server_saved))
+                },
+                onDismiss = close,
+                validate = passwordRule,
+            )
+        GeneralSheet.Password ->
+            TextSettingSheet(
+                title = ui(R.string.server_password),
+                initial = "",
+                placeholder = ui(R.string.server_password),
+                secret = true,
+                onSave = {
+                    patch(password = it)
+                    calls.note(ui(R.string.server_saved))
+                },
+                onDismiss = close,
+                validate = passwordRule,
+            )
+        null -> {}
     }
     picture?.let { chosen ->
         ImageEditor(

@@ -1,24 +1,21 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+// Who reacted to a message: the list (the emoji as chips, then the people, paged) and the sheet
+// that holds it on its own. Reading the pages is the SDK's.
 
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,9 +43,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * Who reacted to a message, one emoji at a time, in the established layout. The SDK folds the pages
- * it reads (oldest reaction first, you first) and says when more are wanted; this sheet only asks
- * for the next page and shows the rows.
+ * Who reacted to a message, in a sheet of its own (a reaction chip's long press). The message sheet
+ * shows the same list as one of its steps ([ReactionPeopleList]).
  */
 @Composable
 internal fun ReactionPeople(
@@ -58,7 +54,28 @@ internal fun ReactionPeople(
     initial: FfiReactionEmoji?,
     onDismiss: () -> Unit,
 ) {
+    PapoSheet(onDismiss = onDismiss, title = ui(R.string.reactions)) {
+        ReactionPeopleList(scope, channelId, message, initial, onDismiss)
+    }
+}
+
+/**
+ * Who reacted, one emoji at a time: the emoji as a scrolling chip row (papo-compose-design §5),
+ * then the people. The SDK folds the pages it reads (oldest reaction first, you first) and says
+ * when more are wanted; this only asks for the next page and shows the rows. Opening a person
+ * closes the sheet ([onClose]).
+ */
+@Composable
+internal fun ColumnScope.ReactionPeopleList(
+    scope: AccountScope,
+    channelId: String,
+    message: MessageItem,
+    initial: FfiReactionEmoji?,
+    onClose: () -> Unit,
+) {
     val source = message.message ?: return
+    val look = PapoTheme.look
+    val colors = PapoTheme.colors
     val coroutines = rememberCoroutineScope()
     val openProfile = LocalOpenProfile.current
     val presentation by
@@ -101,84 +118,64 @@ internal fun ReactionPeople(
     }
     LaunchedEffect(reactors) { reactors?.let { load(it) } }
     val view = remember(reactors, pages, shown) { reactors?.snapshot(shown) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth()
-                .heightIn(max = 520.dp)
-                .navigationBarsPadding()
-                .padding(20.dp)
-                .testTag("reaction-people")
+    ChipRow(Modifier.testTag("reaction-people"), contentPadding = PaddingValues(0.dp)) {
+        chips.forEach { chip ->
+            chip(
+                chip.emoji.key(),
+                label = { chip.count.toString() },
+                selected = shown == chip.emoji,
+                onClick = { selected = chip.emoji },
+                leading = { ReactionEmojiGlyph(chip.emoji, 22) },
+            )
+        }
+    }
+    val chip = chips.firstOrNull { it.emoji == shown }
+    if (chip != null && chip.canToggle)
+        TextButton(
+            onClick = {
+                scope.work.launch {
+                    scope.setReaction(channelId, message.id, chip.emoji, !chip.mine)
+                }
+            }
         ) {
-            Text(ui(R.string.reactions), style = MaterialTheme.typography.titleLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(chips, key = { it.emoji.key() }) { chip ->
-                    FilterChip(
-                        shown == chip.emoji,
-                        { selected = chip.emoji },
-                        label = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                ReactionEmojiGlyph(chip.emoji, 24)
-                                Text(" ${chip.count}")
-                            }
-                        },
-                    )
-                }
-            }
-            val chip = chips.firstOrNull { it.emoji == shown }
-            if (chip != null && chip.canToggle)
-                TextButton(
-                    onClick = {
-                        scope.work.launch {
-                            scope.setReaction(channelId, message.id, chip.emoji, !chip.mine)
-                        }
+            Text(
+                if (chip.mine) ui(R.string.remove_my_reaction) else ui(R.string.add_my_reaction),
+                color = colors.link,
+            )
+        }
+    LazyColumn(Modifier.weight(1f, fill = false)) {
+        items(view?.rows.orEmpty(), key = { it.userId }) { person ->
+            val name = scope.memberName(person.userId) ?: ui(R.string.someone)
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .clip(RoundedCornerShape(look.radiusPill))
+                    .clickable {
+                        onClose()
+                        openProfile(person.userId)
                     }
-                ) {
-                    Text(
-                        if (chip.mine) ui(R.string.remove_my_reaction)
-                        else ui(R.string.add_my_reaction)
-                    )
-                }
-            LazyColumn(Modifier.weight(1f, fill = false)) {
-                items(view?.rows.orEmpty(), key = { it.userId }) { person ->
-                    val name = scope.memberName(person.userId) ?: ui(R.string.someone)
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                onDismiss()
-                                openProfile(person.userId)
-                            }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        UserAvatar(person.userId, name)
-                        Text(name, color = userNameColor(person.userId))
-                        if (person.you)
-                            Text(
-                                ui(R.string.you),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                    }
-                }
-            }
-            when {
-                loading ->
-                    CircularProgressIndicator(
-                        Modifier.padding(16.dp).size(24.dp),
-                        strokeWidth = 2.dp,
-                    )
-                failed ->
-                    TextButton(onClick = { reactors?.let { coroutines.launch { load(it) } } }) {
-                        Text(ui(R.string.retry_loading_reactions))
-                    }
-                view != null && !view.exhausted && cursor != null ->
-                    TextButton(onClick = { reactors?.let { coroutines.launch { load(it) } } }) {
-                        Text(ui(R.string.load_more_people))
-                    }
+                    .padding(horizontal = look.spaceXs, vertical = look.spaceSm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
+            ) {
+                UserAvatar(person.userId, name, Modifier.size(36.dp))
+                Text(name, style = look.type.bodyMedium, color = userNameColor(person.userId))
+                if (person.you)
+                    Text(ui(R.string.you), style = look.type.caption, color = colors.textMuted)
             }
         }
+    }
+    when {
+        loading ->
+            CircularProgressIndicator(Modifier.padding(16.dp).size(24.dp), strokeWidth = 2.dp)
+        failed ->
+            TextButton(onClick = { reactors?.let { coroutines.launch { load(it) } } }) {
+                Text(ui(R.string.retry_loading_reactions), color = colors.link)
+            }
+        view != null && !view.exhausted && cursor != null ->
+            TextButton(onClick = { reactors?.let { coroutines.launch { load(it) } } }) {
+                Text(ui(R.string.load_more_people), color = colors.link)
+            }
     }
 }
 

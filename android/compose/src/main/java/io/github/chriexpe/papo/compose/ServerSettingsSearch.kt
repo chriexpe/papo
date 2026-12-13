@@ -1,23 +1,10 @@
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiChannelKind
 import com.papo.sdk.generated.FfiServerCapabilities
 
@@ -28,23 +15,15 @@ internal class ServerSettingHit(
     val entry: SettingEntry,
 )
 
-/** The overview's search field (as before). */
+/** The overview's search field, as the You sheet's. */
 @Composable
 internal fun ServerSettingsSearchField(query: String, onQuery: (String) -> Unit) {
-    OutlinedTextField(
+    SettingsSearchField(
         query,
         onQuery,
-        Modifier.fillMaxWidth().testTag("server-settings-search"),
-        singleLine = true,
-        placeholder = { Text(ui(R.string.search_server_settings)) },
-        leadingIcon = { Icon(Icons.Outlined.Search, null) },
-        trailingIcon = {
-            if (query.isNotBlank())
-                IconButton(onClick = { onQuery("") }) {
-                    Icon(Icons.Outlined.Close, ui(R.string.clear_server_settings_search))
-                }
-        },
-        shape = RoundedCornerShape(28.dp),
+        placeholder = ui(R.string.search_server_settings),
+        clearLabel = ui(R.string.clear_server_settings_search),
+        modifier = Modifier.testTag("server-settings-search"),
     )
 }
 
@@ -60,19 +39,15 @@ internal fun LazyListScope.serverSettingsResults(
         val text = searchFold("${entry.title} ${hit.page.name} ${entry.summary} ${entry.keywords}")
         words.all(text::contains)
     }
-    items(matches, key = { "${it.page}/${it.subject}/${it.entry.id}" }) { hit ->
-        SettingsCard {
-            SettingsLink(hit.entry.title, hit.entry.summary, Icons.Outlined.Tune, { open(hit) })
-        }
+    rowGroupItems(matches, key = { "${it.page}/${it.subject}/${it.entry.id}" }) { hit ->
+        SettingRow(
+            hit.entry.title,
+            summary = hit.entry.summary,
+            end = RowEnd.Opens(),
+            onClick = { open(hit) },
+        )
     }
-    if (matches.isEmpty())
-        item {
-            Text(
-                ui(R.string.no_matching_settings),
-                Modifier.padding(16.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    if (matches.isEmpty()) item { SettingsNote(ui(R.string.no_matching_settings)) }
 }
 
 /** Every setting the account may change here, in legacy's words and order. */

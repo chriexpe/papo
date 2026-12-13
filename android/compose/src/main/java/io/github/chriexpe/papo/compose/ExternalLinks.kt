@@ -1,17 +1,26 @@
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import java.net.IDN
 import java.net.URI
@@ -83,135 +92,162 @@ internal fun ExternalLinkHost(onRecovery: (String) -> Unit, content: @Composable
         }
     CompositionLocalProvider(LocalUriHandler provides handler, content = content)
     pending?.let { url ->
-        val host = externalLinkHost(url)
-        AlertDialog(
-            onDismissRequest = { pending = null },
-            modifier = Modifier.testTag("external-link-confirmation"),
-            icon = { Icon(Icons.Outlined.OpenInNew, null) },
-            title = { Text(ui(R.string.open_external_link)) },
-            text = {
-                Column(
-                    Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(ui(R.string.this_link_opens_outside_papo))
-                    if (host != null) Text(host, style = MaterialTheme.typography.titleMedium)
-                    Text(url, style = MaterialTheme.typography.bodySmall)
-                    if (host != null)
-                        Row(
-                            Modifier.clickable { rememberHost = !rememberHost },
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        ) {
-                            Checkbox(rememberHost, { rememberHost = it })
-                            Text(ui(R.string.always_trust_1_s, host))
-                        }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (rememberHost && host != null) prefs.trust(host)
-                        pending = null
-                        launch(url)
-                    }
-                ) {
-                    Text(ui(R.string.open_link))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pending = null }) { Text(ui(R.string.cancel)) }
-            },
-        )
+        LinkConfirmation(url, rememberHost, { rememberHost = it }) { open ->
+            if (open) {
+                val host = externalLinkHost(url)
+                if (rememberHost && host != null) prefs.trust(host)
+                launch(url)
+            }
+            pending = null
+        }
     }
     if (failed)
-        AlertDialog(
-            onDismissRequest = { failed = false },
-            title = { Text(ui(R.string.couldn_t_open_link)) },
-            text = { Text(ui(R.string.no_app_is_available_to_open_this_link)) },
-            confirmButton = { TextButton(onClick = { failed = false }) { Text(ui(R.string.ok)) } },
-        )
+        PapoSheet(onDismiss = { failed = false }, title = ui(R.string.couldn_t_open_link)) {
+            Text(
+                ui(R.string.no_app_is_available_to_open_this_link),
+                Modifier.padding(horizontal = PapoTheme.look.spaceXs),
+                style = PapoTheme.look.type.body,
+                color = PapoTheme.colors.textSecondary,
+            )
+            SheetButton(
+                ui(R.string.ok),
+                onClick = { failed = false },
+                container = PapoTheme.colors.surfacePillHover,
+                content = PapoTheme.colors.textPrimary,
+                modifier = Modifier.fillMaxWidth().padding(top = PapoTheme.look.spaceMd),
+            )
+        }
 }
 
+/**
+ * "Open this link?" (`docs/design.md` §9 Links), in the confirmations' shape (§4.1): the full
+ * address with its host in bold, the switch that adds the host to Trusted domains, then Cancel and
+ * Open. Opening loses nothing, so Open is the accent, not danger. [onClose] gets whether to open.
+ */
 @Composable
-internal fun LinkSettings() {
+private fun LinkConfirmation(
+    url: String,
+    rememberHost: Boolean,
+    onRememberHost: (Boolean) -> Unit,
+    onClose: (Boolean) -> Unit,
+) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    val host = externalLinkHost(url)
+    val address = buildAnnotatedString {
+        val at = host?.let { url.indexOf(it) } ?: -1
+        if (at < 0) append(url)
+        else {
+            append(url.substring(0, at))
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.textPrimary)) {
+                append(host)
+            }
+            append(url.substring(at + host!!.length))
+        }
+    }
+    PapoSheet(
+        onDismiss = { onClose(false) },
+        title = ui(R.string.open_this_link),
+    ) {
+        Text(
+            address,
+            Modifier.padding(horizontal = look.spaceXs)
+                .heightIn(max = 160.dp)
+                .verticalScroll(rememberScrollState())
+                .testTag("external-link-confirmation"),
+            style = look.type.body,
+            color = colors.textSecondary,
+        )
+        // On the sheet itself, as the confirmations' content is: a row block would hide Cancel.
+        if (host != null)
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(look.pillShape)
+                    .toggleable(rememberHost, role = Role.Switch, onValueChange = onRememberHost)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = look.spaceXs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
+            ) {
+                Text(
+                    ui(R.string.always_open_links_from_1_s, host),
+                    Modifier.weight(1f),
+                    style = look.type.body,
+                    color = colors.textPrimary,
+                )
+                PapoSwitch(rememberHost)
+            }
+        SheetButtonPair(
+            ui(R.string.open),
+            onAction = { onClose(true) },
+            onCancel = { onClose(false) },
+            container = colors.accent,
+            content = colors.accentOn,
+        )
+    }
+}
+
+/**
+ * Settings › General › Trusted domains: sites that open without the confirmation. A domain is added
+ * from the field and removed at once (`docs/design.md` §8: undone the same way).
+ */
+@Composable
+internal fun TrustedDomainSettings(onBack: () -> Unit) {
     val prefs = LocalClientPreferences.current
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     var domain by remember { mutableStateOf("") }
     val host = trustedDomain(domain)
-    androidx.compose.foundation.lazy.LazyColumn(
-        Modifier.fillMaxSize().testTag("link-settings"),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    SettingsPage(
+        ui(R.string.trusted_domains),
+        onBack,
+        Modifier.testTag("link-settings"),
+        scope = ui(R.string.scope_device),
     ) {
-        item {
-            SettingsCard {
-                SettingsSwitch(
-                    ui(R.string.confirm_external_links),
-                    ui(R.string.ask_before_opening_an_unfamiliar_website),
-                    prefs.boolean("confirm-external-links"),
-                    "confirm-external-links",
-                ) {
-                    prefs.set("confirm-external-links", it)
-                }
-            }
+        SettingsNote(ui(R.string.trusted_domains_description))
+        // On a tile, as rows are: the well alone would barely show on the panel.
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(look.blockOuter))
+                .background(colors.surfaceTile)
+                .then(settingTarget("trusted-domains"))
+                .padding(look.spaceSm),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+        ) {
+            WellField(
+                domain,
+                { domain = it },
+                ui(R.string.domain),
+                Modifier.weight(1f).testTag("trusted-domain-field"),
+            )
+            SheetButton(
+                ui(R.string.add),
+                onClick = {
+                    host?.let(prefs::trust)
+                    domain = ""
+                },
+                container = colors.accent,
+                content = colors.accentOn,
+                enabled = host != null,
+            )
         }
-        item { SettingsLabel(ui(R.string.trusted_domains)) }
-        item {
-            Text(ui(R.string.trusted_domains_description))
-        }
-        item {
-            SettingsCard {
-                Column(
-                    Modifier.padding(16.dp).then(settingTarget("trusted-domains")),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        domain,
-                        { domain = it },
-                        Modifier.fillMaxWidth().testTag("trusted-domain-field"),
-                        label = { Text(ui(R.string.domain)) },
-                        placeholder = { Text("example.com") },
-                        singleLine = true,
-                        isError = domain.isNotBlank() && host == null,
-                    )
-                    Button(
-                        enabled = host != null,
-                        onClick = {
-                            prefs.trust(host!!)
-                            domain = ""
-                        },
-                    ) {
-                        Text(ui(R.string.add_trusted_domain))
-                    }
-                }
-            }
-        }
-        if (prefs.trustedDomains.isEmpty())
-            item {
-                Text(
-                    ui(R.string.no_trusted_domains_yet),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        prefs.trustedDomains.sorted().forEach { entry ->
-            item(entry) {
-                SettingsCard {
-                    ListItem(
-                        headlineContent = { Text(entry) },
-                        trailingContent = {
+        if (prefs.trustedDomains.isEmpty()) SettingsNote(ui(R.string.no_trusted_domains_yet))
+        else
+            RowGroup {
+                prefs.trustedDomains.sorted().forEach { entry ->
+                    row {
+                        SettingRow(entry) {
                             IconButton(onClick = { prefs.untrust(entry) }) {
                                 Icon(
                                     Icons.Outlined.DeleteOutline,
                                     ui(R.string.remove_trusted_domain_1_s, entry),
+                                    tint = colors.textSecondary,
                                 )
                             }
-                        },
-                        colors =
-                            ListItemDefaults.colors(
-                                containerColor = androidx.compose.ui.graphics.Color.Transparent
-                            ),
-                    )
+                        }
+                    }
                 }
             }
-        }
     }
 }

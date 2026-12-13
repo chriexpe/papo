@@ -3,7 +3,6 @@ package io.github.chriexpe.papo.compose
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
 import android.graphics.BitmapFactory
 import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
@@ -66,7 +65,7 @@ internal val LocalMediaViewer =
 internal val LocalViewedMedia = compositionLocalOf<ViewerMedia?> { null }
 internal val LocalInlinePlayer = compositionLocalOf<String?> { null }
 
-private tailrec fun Context.activity(): Activity? =
+internal tailrec fun Context.activity(): Activity? =
     when (this) {
         is Activity -> this
         is ContextWrapper -> baseContext.activity()
@@ -86,9 +85,8 @@ internal fun MediaViewer(
     // FULL_SENSOR follows physical rotation even when the user's auto-rotate
     // setting is off. The policy belongs only to an open media viewer.
     DisposableEffect(activity, media.kind) {
-        val previous = activity?.requestedOrientation
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-        onDispose { if (previous != null) activity?.requestedOrientation = previous }
+        activity?.let(SensorOrientation::hold)
+        onDispose { activity?.let(SensorOrientation::release) }
     }
     var ratio by
         remember(media.id) {

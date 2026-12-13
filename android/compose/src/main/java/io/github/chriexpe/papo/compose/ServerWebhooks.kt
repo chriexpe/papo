@@ -1,28 +1,25 @@
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
-)
+// Server settings › Webhooks (`docs/design.md` §8): Create webhook as a row that opens a sheet
+// (the name, and the channel as a step of the sheet), then every webhook as a row with its picture,
+// how it displays and its channel; a webhook opens its page (`ServerWebhookIdentity`). The list is
+// read with `webhooks()` when the page opens and after each change.
+
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiChannelKind
 import com.papo.sdk.generated.FfiCreateWebhookRequest
@@ -94,9 +91,6 @@ internal fun WebhookPicture(scope: AccountScope, hook: FfiWebhook, modifier: Mod
     }
 }
 
-/** The route of the page creating a webhook. */
-internal const val NEW_WEBHOOK = "new-webhook"
-
 @Composable
 internal fun ServerWebhooks(
     scope: AccountScope,
@@ -104,187 +98,167 @@ internal fun ServerWebhooks(
     list: ServerWebhookList,
     open: (String) -> Unit,
 ) {
-    var revoking by remember { mutableStateOf<FfiWebhook?>(null) }
+    val colors = PapoTheme.colors
+    var creating by remember { mutableStateOf(false) }
     LaunchedEffect(list) { list.reload() }
     val hooks = list.hooks
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("admin-webhooks"),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Button(
-                enabled = !calls.busy && hooks != null,
-                modifier = Modifier.testTag("create-webhook"),
-                onClick = { open(NEW_WEBHOOK) },
-            ) {
-                Icon(Icons.Outlined.Add, null)
-                Spacer(Modifier.width(8.dp))
-                Text(ui(R.string.create_webhook))
+    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-webhooks")) {
+        if (hooks != null)
+            item {
+                RowGroup {
+                    row {
+                        SettingRow(
+                            ui(R.string.create_webhook),
+                            Modifier.testTag("create-webhook"),
+                            icon = Icons.Outlined.Add,
+                            onClick = { if (!calls.busy) creating = true },
+                        )
+                    }
+                }
             }
-        }
         if (list.failed) item { SettingsError(ui(R.string.webhook_request_failed)) }
-        if (hooks == null && !list.failed) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        if (hooks != null && hooks.isEmpty()) item { AdministrationEmpty(ui(R.string.no_webhooks)) }
-        items(hooks.orEmpty(), key = { it.id!! }) { hook ->
-            SettingsCard {
-                ListItem(
-                    headlineContent = {
-                        Text(hook.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    supportingContent = {
-                        Column {
-                            val shown = hook.displayName.orEmpty()
-                            if (shown.isNotBlank()) Text(ui(R.string.webhook_displays_as, shown))
-                            Text(
-                                scope.channels.rows.items
-                                    .firstOrNull { it.id == hook.channelId }
-                                    ?.name ?: hook.channelId.orEmpty()
-                            )
-                        }
-                    },
-                    leadingContent = { WebhookPicture(scope, hook) },
-                    trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier =
-                        Modifier.testTag("webhook-${hook.id}").clickable(enabled = !calls.busy) {
-                            open(hook.id!!)
-                        },
+        if (hooks == null && !list.failed)
+            item {
+                LinearProgressIndicator(
+                    Modifier.fillMaxWidth(),
+                    color = colors.accent,
+                    trackColor = colors.well,
                 )
-                TextButton(
-                    enabled = !calls.busy,
-                    modifier = Modifier.testTag("revoke-${hook.id}"),
-                    onClick = { revoking = hook },
-                ) {
-                    Icon(Icons.Outlined.LinkOff, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(ui(R.string.revoke_webhook), color = MaterialTheme.colorScheme.error)
-                }
             }
+        if (hooks != null && hooks.isEmpty()) item { SettingsNote(ui(R.string.no_webhooks)) }
+        else item { Spacer(Modifier.size(PapoTheme.look.spaceSm)) }
+        rowGroupItems(hooks.orEmpty(), key = { it.id!! }) { hook ->
+            val shown = hook.displayName.orEmpty()
+            val channel =
+                scope.channels.rows.items.firstOrNull { it.id == hook.channelId }?.name
+                    ?: hook.channelId.orEmpty()
+            SettingRow(
+                hook.name.orEmpty(),
+                Modifier.testTag("webhook-${hook.id}"),
+                summary =
+                    listOfNotNull(
+                            shown
+                                .takeIf { it.isNotBlank() }
+                                ?.let { ui(R.string.webhook_displays_as, it) },
+                            "#$channel",
+                        )
+                        .joinToString(" · "),
+                leading = { WebhookPicture(scope, hook, Modifier.size(36.dp)) },
+                end = RowEnd.Opens(),
+                onClick = { if (!calls.busy) open(hook.id!!) },
+            )
         }
     }
-    revoking?.let { hook ->
-        AlertDialog(
-            onDismissRequest = { if (!calls.busy) revoking = null },
-            title = { Text(ui(R.string.revoke_webhook_title, hook.name.orEmpty())) },
-            text = { Text(ui(R.string.revoke_webhook_explanation)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !calls.busy,
-                    modifier = Modifier.testTag("confirm-revoke-webhook"),
-                    onClick = {
-                        calls.run(ui(R.string.webhook_revoked), done = { revoking = null }) {
-                            scope.session.operations().deleteWebhook(hook.id!!)
-                            list.reload()
-                        }
-                    },
-                ) {
-                    Text(ui(R.string.revoke_webhook))
-                }
-            },
-            dismissButton = {
-                TextButton(enabled = !calls.busy, onClick = { revoking = null }) {
-                    Text(ui(R.string.cancel))
-                }
-            },
-        )
-    }
+    if (creating) CreateWebhookSheet(scope, list) { creating = false }
 }
 
 /**
- * A new webhook's name and channel (`createWebhook`). Its token is shown once afterwards; an
- * uncertain answer reads the list again and asks to check it rather than creating a second one.
+ * Create webhook: its name and its channel (a step of the sheet, one thing at a time), then Create.
+ * Its token is shown once afterwards; an uncertain answer reads the list again and asks to check it
+ * rather than creating a second one.
  */
 @Composable
-internal fun NewServerWebhook(
-    scope: AccountScope,
-    calls: AdminCalls,
-    list: ServerWebhookList,
-    onDirty: (Boolean) -> Unit,
-    onSaved: () -> Unit,
-) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var selected by rememberSaveable { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(false) }
+private fun CreateWebhookSheet(scope: AccountScope, list: ServerWebhookList, onClose: () -> Unit) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    var name by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf("") }
+    var choosing by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     var unconfirmed by remember { mutableStateOf(false) }
     val coroutines = rememberCoroutineScope()
     val channels = scope.channels.rows.items.filter { it.kind != FfiChannelKind.CATEGORY }
-    SideEffect { onDirty(name.isNotEmpty() || selected.isNotEmpty()) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    val nameValid =
+        name.trim().isNotEmpty() && name.codePointCount(0, name.length) <= WEBHOOK_NAME_MOST
+    PapoSheet(
+        onDismiss = onClose,
+        title = ui(if (choosing) R.string.choose_channel else R.string.create_webhook),
+        onBack = if (choosing) ({ choosing = false }) else null,
+        rows = true,
+        dismissible = !busy,
     ) {
-        OutlinedTextField(
-            name,
-            { name = it },
-            Modifier.fillMaxWidth().testTag("webhook-name"),
-            singleLine = true,
-            enabled = !calls.busy,
-            label = { Text(ui(R.string.webhook_name)) },
-            isError = name.codePointCount(0, name.length) > WEBHOOK_NAME_MOST,
-            supportingText = { Text(ui(R.string.webhook_name_limit)) },
-        )
-        Box {
-            OutlinedButton(
-                enabled = !calls.busy,
-                modifier = Modifier.testTag("webhook-channel"),
-                onClick = { expanded = true },
-            ) {
-                Text(
-                    channels.firstOrNull { it.id == selected }?.name ?: ui(R.string.choose_channel)
-                )
-                Icon(Icons.Outlined.ExpandMore, null)
-            }
-            DropdownMenu(expanded, { expanded = false }) {
+        if (choosing) {
+            RowGroup {
                 channels.forEach { channel ->
-                    DropdownMenuItem(
-                        text = { Text(channel.name.orEmpty()) },
-                        onClick = {
-                            selected = channel.id
-                            expanded = false
-                        },
-                        leadingIcon = {
-                            Icon(
+                    row {
+                        SettingRow(
+                            channel.name.orEmpty(),
+                            icon =
                                 if (channel.kind == FfiChannelKind.VOICE) Icons.Outlined.VolumeUp
                                 else Icons.Outlined.Tag,
-                                null,
-                            )
-                        },
+                            selected = channel.id == selected,
+                            onClick = {
+                                selected = channel.id
+                                choosing = false
+                            },
+                        )
+                    }
+                }
+            }
+            return@PapoSheet
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(look.spaceMd)) {
+            // On a tile, as rows are: the well alone would barely show on the panel.
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(look.blockOuter))
+                    .background(colors.surfaceTile)
+                    .padding(look.spaceSm)
+            ) {
+                WellField(
+                    name,
+                    { name = it },
+                    ui(R.string.webhook_name),
+                    Modifier.testTag("webhook-name"),
+                    enabled = !busy,
+                )
+            }
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.channel),
+                        Modifier.testTag("webhook-channel"),
+                        end =
+                            RowEnd.Choice(
+                                channels.firstOrNull { it.id == selected }?.name
+                                    ?: ui(R.string.choose_channel)
+                            ),
+                        onClick = { if (!busy) choosing = true },
                     )
                 }
             }
-        }
-        if (channels.isEmpty()) Text(ui(R.string.webhook_no_channels))
-        Button(
-            modifier = Modifier.testTag("save-new-webhook"),
-            enabled =
-                !calls.busy &&
-                    !unconfirmed &&
-                    name.trim().isNotEmpty() &&
-                    name.codePointCount(0, name.length) <= WEBHOOK_NAME_MOST &&
-                    channels.any { it.id == selected },
-            onClick = {
-                coroutines.launch {
-                    try {
-                        val result =
-                            scope.session
-                                .operations()
-                                .createWebhook(FfiCreateWebhookRequest(selected, name.trim()))
-                        list.issued = (result.value as? FfiOperationValue.CreatedWebhook)?.value
-                        list.reload()
-                        onSaved()
-                    } catch (cancellation: CancellationException) {
-                        throw cancellation
-                    } catch (_: Exception) {
-                        // It may exist now: read the list, never create it again from here.
-                        unconfirmed = true
-                        list.reload()
+            if (channels.isEmpty()) SettingsNote(ui(R.string.webhook_no_channels))
+            if (unconfirmed) SettingsNote(ui(R.string.webhook_check_list))
+            SheetButton(
+                ui(R.string.create_webhook),
+                onClick = {
+                    busy = true
+                    coroutines.launch {
+                        try {
+                            val result =
+                                scope.session
+                                    .operations()
+                                    .createWebhook(FfiCreateWebhookRequest(selected, name.trim()))
+                            list.issued = (result.value as? FfiOperationValue.CreatedWebhook)?.value
+                            list.reload()
+                            onClose()
+                        } catch (cancellation: CancellationException) {
+                            throw cancellation
+                        } catch (_: Exception) {
+                            // It may exist now: read the list, never create it again from here.
+                            unconfirmed = true
+                            list.reload()
+                        } finally {
+                            busy = false
+                        }
                     }
-                }
-            },
-        ) {
-            Text(ui(R.string.create_webhook))
+                },
+                container = colors.accent,
+                content = colors.accentOn,
+                modifier = Modifier.fillMaxWidth().testTag("save-new-webhook"),
+                enabled = nameValid && channels.any { it.id == selected } && !busy && !unconfirmed,
+                busy = busy,
+            )
         }
-        if (unconfirmed) Text(ui(R.string.webhook_check_list))
     }
 }

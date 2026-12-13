@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -40,6 +41,8 @@ internal data class MessageAppearance(
     val density: MessageDensity = MessageDensity.Normal,
     val stacked: Boolean = true,
     val grouped: Boolean = true,
+    /** Text size over the default (Shape and type's Text size); Android's scale multiplies it. */
+    val textScale: Float = font.scale,
 ) {
     private fun <T> choose(compact: T, normal: T, comfortable: T) =
         when (density) {
@@ -50,7 +53,7 @@ internal data class MessageAppearance(
         }
 
     val lineHeight
-        get() = ((if (extraCompact) 20f else choose(22f, 24f, 28f)) * font.scale).sp
+        get() = ((if (extraCompact) 20f else choose(22f, 24f, 28f)) * textScale).sp
 
     val extraCompact
         get() = density.localPreview
@@ -75,12 +78,16 @@ internal val LocalMessageAppearance = staticCompositionLocalOf { MessageAppearan
 
 private val baseTypography = Typography()
 
-internal fun messageTypography(font: AccountFontSize): Typography {
-    if (font == AccountFontSize.Normal) return baseTypography
+/**
+ * Material's type scale on Papo's face ([family]: Inter, or the system's), its sizes times
+ * [textScale]. Screens moved to the Compose design read `PapoType` instead.
+ */
+internal fun messageTypography(textScale: Float, family: FontFamily): Typography {
     fun TextStyle.scaled() =
         copy(
-            fontSize = (fontSize.value * font.scale).coerceAtLeast(11f).sp,
-            lineHeight = (lineHeight.value * font.scale).coerceAtLeast(14f).sp,
+            fontFamily = family,
+            fontSize = (fontSize.value * textScale).coerceAtLeast(11f).sp,
+            lineHeight = (lineHeight.value * textScale).coerceAtLeast(14f).sp,
         )
     return baseTypography.run {
         copy(

@@ -4,8 +4,8 @@ package io.github.chriexpe.papo.compose
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,9 +38,10 @@ private fun stickerName(file: String) =
         .ifBlank { "sticker" }
 
 /**
- * The server's stickers (custom emoji), in the established grid: Add sticker frames a still picture
- * in the image editor with its name and how it will look, an animated GIF only takes a name (the
- * SDK keeps it as it is, desktop's rule), and each sticker can be deleted.
+ * The server's stickers (custom emoji): Add sticker as a row, then the stickers as tiles, each with
+ * Delete, which asks first. Add sticker frames a still picture in the image editor with its name
+ * and how it will look, an animated GIF only takes a name (the SDK keeps it as it is, desktop's
+ * rule), and each sticker can be deleted.
  */
 @Composable
 internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
@@ -66,71 +67,74 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
             }
         }
     val stickers = scope.emojis.values.sortedBy { it.name.lowercase() }
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("admin-stickers"),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-stickers")) {
         item {
-            Button(
-                enabled = !calls.busy && !opening,
-                onClick = {
-                    picker.launch(arrayOf("image/png", "image/jpeg", "image/gif", "image/webp"))
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) {
-                Icon(Icons.Outlined.AddPhotoAlternate, null)
-                Spacer(Modifier.width(8.dp))
-                Text(ui(R.string.add_sticker))
-            }
-            Text(
-                ui(R.string.sticker_upload_description),
-                Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (opening) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        if (stickers.isEmpty()) item { AdministrationEmpty(ui(R.string.no_server_stickers_yet)) }
-        items(stickers.chunked(3), key = { it.first().id }) { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { sticker ->
-                    Card(Modifier.weight(1f)) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box(
-                                Modifier.height(80.dp).fillMaxWidth(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CustomEmojiGlyph(sticker.id, ":${sticker.name}:", 64)
-                            }
-                            Text(
-                                ":${sticker.name}:",
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            IconButton(enabled = !calls.busy, onClick = { delete = sticker.id }) {
-                                Icon(
-                                    Icons.Outlined.DeleteOutline,
-                                    ui(R.string.delete_sticker_1_s, sticker.name),
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.add_sticker),
+                        summary = ui(R.string.sticker_upload_description),
+                        icon = Icons.Outlined.AddPhotoAlternate,
+                        onClick = {
+                            if (!calls.busy && !opening)
+                                picker.launch(
+                                    arrayOf("image/png", "image/jpeg", "image/gif", "image/webp")
                                 )
-                            }
+                        },
+                    )
+                }
+            }
+        }
+        if (opening)
+            item {
+                LinearProgressIndicator(
+                    Modifier.fillMaxWidth(),
+                    color = colors.accent,
+                    trackColor = colors.well,
+                )
+            }
+        if (stickers.isEmpty()) item { SettingsNote(ui(R.string.no_server_stickers_yet)) }
+        items(stickers.chunked(3), key = { it.first().id }) { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(top = look.spaceSm),
+                horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+            ) {
+                row.forEach { sticker ->
+                    Column(
+                        Modifier.weight(1f)
+                            .clip(RoundedCornerShape(look.blockOuter))
+                            .background(colors.surfaceTile)
+                            .padding(look.spaceSm),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.height(72.dp).fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CustomEmojiGlyph(sticker.id, ":${sticker.name}:", 56)
+                        }
+                        Text(
+                            ":${sticker.name}:",
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = look.type.small,
+                            color = colors.textSecondary,
+                        )
+                        IconButton(enabled = !calls.busy, onClick = { delete = sticker.id }) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                ui(R.string.delete_sticker_1_s, sticker.name),
+                                tint = colors.textMuted,
+                            )
                         }
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        item {
-            Text(
-                ui(R.string.sticker_rename_description),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        item { SettingsNote(ui(R.string.sticker_rename_description)) }
     }
     picture?.let { chosen ->
         var name by remember(chosen) { mutableStateOf(stickerName(chosen.name)) }
@@ -164,6 +168,7 @@ internal fun ServerStickers(scope: AccountScope, calls: AdminCalls) {
             ui(R.string.delete_named, ":${sticker?.name.orEmpty()}:"),
             ui(R.string.delete_sticker_confirmation),
             calls.busy,
+            calls.error,
             { delete = null },
         ) {
             calls.run(ui(R.string.sticker_deleted), done = { delete = null }) {
@@ -197,7 +202,11 @@ private fun ColumnScope.StickerDetails(
         isError = !STICKER_NAME.matches(name),
         supportingText = { Text(ui(R.string.up_to_32_letters_numbers_or)) },
     )
-    SettingsCard {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(PapoTheme.look.blockOuter))
+            .background(PapoTheme.colors.surfaceTile)
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(ui(R.string.in_conversation), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

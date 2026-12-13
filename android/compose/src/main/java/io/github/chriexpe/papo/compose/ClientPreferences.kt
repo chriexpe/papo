@@ -28,6 +28,14 @@ internal class ClientPreferences(
 
     fun string(key: String, default: String = "") = values[key] as? String ?: default
 
+    /** A stored number, or null when the key has never been written. */
+    fun float(key: String): Float? = values[key] as? Float
+
+    fun set(key: String, value: Float) {
+        storage?.edit()?.putFloat(key, value)?.apply()
+        values = values + (key to value)
+    }
+
     fun set(key: String, value: Boolean) {
         storage?.edit()?.putBoolean(key, value)?.apply()
         values = values + (key to value)
@@ -79,12 +87,11 @@ internal class ClientPreferences(
         get() =
             MessageAppearance(
                 font = AccountFontSize.from(string("message-font", AccountFontSize.Normal.value)),
+                textScale = scale.textSp / io.github.chriexpe.papo.compose.design.TYPE_BODY_SP,
                 density = MessageDensity.from(string("message-density")),
                 stacked = boolean("message-stacked", true),
                 grouped = boolean("message-grouped", true),
             )
-
-    fun setMessageFont(font: AccountFontSize) = set("message-font", font.value)
 
     fun setMessageDensity(density: MessageDensity) = set("message-density", density.value)
 
@@ -97,6 +104,12 @@ internal class ClientPreferences(
 
     val enterToSend
         get() = boolean("enter-to-send", false)
+
+    /**
+     * Voice messages: the composer's Mic (papo-compose-design §6); this device's, on by default.
+     */
+    val voiceMessages
+        get() = boolean("voice-messages")
 
     val catchUpHourglass
         get() = boolean("catch-up-hourglass")

@@ -43,7 +43,8 @@ val releaseKeystore = firebaseValue("PAPO_ANDROID_KEYSTORE")
 android {
     sourceSets["main"].java.srcDir(rootProject.file("shared/src/main/java"))
     namespace = "io.github.chriexpe.papo.compose"
-    compileSdk = 37
+    // Compose 1.13 builds against Android 37.1 or later.
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     ndkVersion = "30.0.16248370"
     defaultConfig {
         applicationId = "io.github.chriexpe.papo"
@@ -134,7 +135,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
@@ -150,7 +151,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

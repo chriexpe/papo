@@ -1,22 +1,26 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+// The conversation's people (papo-compose-design §4: a list from the header opens as a sheet): the
+// server's members as rows in the SDK's groups, Online then Offline, each with their status or
+// presence; a press opens their profile. The groups and their order are the SDK's.
 
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.papo.sdk.generated.FfiListedMember
+import com.papo.sdk.generated.FfiMemberGroupKind
 import com.papo.sdk.generated.FfiPresenceMark
+
+/** A person's avatar in a row. */
+private val AVATAR = 36.dp
 
 /** A presence as the member list words it, as before. */
 internal fun FfiPresenceMark?.label(): String =
@@ -27,10 +31,6 @@ internal fun FfiPresenceMark?.label(): String =
         else -> uiLabel("Offline")
     }
 
-/**
- * The server's people, in the SDK's groups (online first), each with their presence; a press opens
- * their profile.
- */
 @Composable
 internal fun MembersSheet(
     scope: AccountScope,
@@ -38,41 +38,50 @@ internal fun MembersSheet(
     onDismiss: () -> Unit,
     onProfile: (String) -> Unit,
 ) {
-    val people = scope.members.everyone
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            ui(R.string.people_in_1_s, serverName),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-        )
-        LazyColumn(
-            Modifier.navigationBarsPadding(),
-            contentPadding = PaddingValues(bottom = 24.dp),
-        ) {
-            items(people, key = { it.member.id }) { listed ->
-                val person = listed.member
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            person.name,
-                            color = userNameColor(person.id),
-                            modifier = Modifier.testTag("member-name-${person.id}"),
-                        )
-                    },
-                    supportingContent = {
-                        Text(
-                            listed.statusMessage?.takeIf { it.isNotBlank() }
-                                ?: listed.presence.label()
-                        )
-                    },
-                    leadingContent = { UserAvatar(person.id, person.name) },
-                    modifier =
-                        Modifier.clickable {
-                            onDismiss()
-                            onProfile(person.id)
-                        },
+    val colors = PapoTheme.colors
+    val members = scope.members
+    PapoSheet(onDismiss = onDismiss, title = ui(R.string.people_in_1_s, serverName), rows = true) {
+        if (members.kind == FfiMemberGroupKind.LOADING) {
+            Box(Modifier.fillMaxWidth().padding(PapoTheme.look.spaceXl), Alignment.Center) {
+                CircularProgressIndicator(
+                    Modifier.size(24.dp),
+                    color = colors.accent,
+                    strokeWidth = 2.dp,
                 )
             }
+            return@PapoSheet
         }
+        LazyColumn(Modifier.fillMaxWidth().testTag("members-sheet")) {
+            // Before presence is known the SDK lists everyone unsorted, under no label.
+            memberRows(members.unsorted.items, null, onDismiss, onProfile)
+            memberRows(members.online.items, ui(R.string.online), onDismiss, onProfile)
+            memberRows(members.offline.items, ui(R.string.offline), onDismiss, onProfile)
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.memberRows(
+    people: List<FfiListedMember>,
+    label: String?,
+    onDismiss: () -> Unit,
+    onProfile: (String) -> Unit,
+) {
+    rowGroupItems(
+        people,
+        key = { it.member.id },
+        label = label?.let { "$it · ${people.size}" },
+    ) { listed ->
+        val person = listed.member
+        SettingRow(
+            person.name,
+            Modifier.testTag("member-name-${person.id}"),
+            summary = listed.statusMessage?.takeIf { it.isNotBlank() } ?: listed.presence.label(),
+            leading = { UserAvatar(person.id, person.name, Modifier.size(AVATAR)) },
+            titleColor = userNameColor(person.id),
+            onClick = {
+                onDismiss()
+                onProfile(person.id)
+            },
+        )
     }
 }

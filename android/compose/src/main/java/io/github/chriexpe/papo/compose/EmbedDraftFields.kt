@@ -1,9 +1,15 @@
+// One custom card's form in the embed editor: its texts on the well, the Author and footer, Media
+// and Fields sections as tiles that open in place. What the values mean is the SDK's.
+
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package io.github.chriexpe.papo.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -11,7 +17,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiEmbedFieldInput
@@ -50,7 +59,12 @@ internal fun EmbedForm(
         }
     }
     EmbedSection(ui(R.string.embed_media)) {
-        Text(ui(R.string.embed_media_note), style = MaterialTheme.typography.bodySmall)
+        Text(
+            ui(R.string.embed_media_note),
+            Modifier.padding(horizontal = PapoTheme.look.spaceXs),
+            style = PapoTheme.look.type.small,
+            color = PapoTheme.colors.textMuted,
+        )
         EmbedImageInput(ui(R.string.embed_image), d.image, files) { onChange(d.copy(image = it)) }
         EmbedImageInput(ui(R.string.embed_thumbnail), d.thumbnail, files) {
             onChange(d.copy(thumbnail = it))
@@ -66,87 +80,117 @@ internal fun EmbedForm(
             )
         }
         d.video?.let { video ->
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                OutlinedButton(onClick = { menu = true }) { Text(video.mimeType.orEmpty()) }
-                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    VIDEO_TYPES.forEach { mime ->
-                        DropdownMenuItem(
-                            text = { Text(mime) },
-                            onClick = {
-                                menu = false
-                                onChange(d.copy(video = video.copy(mimeType = mime)))
-                            },
-                        )
-                    }
-                }
-            }
+            // Three fixed values: a segmented control (§3).
+            SegmentedControl(
+                VIDEO_TYPES,
+                video.mimeType,
+                label = { it.removePrefix("video/").uppercase() },
+                onSelect = { onChange(d.copy(video = video.copy(mimeType = it))) },
+            )
         }
     }
     val fields = d.fields.orEmpty()
     EmbedSection(ui(R.string.embed_fields, fields.size)) {
         fields.forEachIndexed { index, field ->
-            ElevatedCard {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    fun update(next: FfiEmbedFieldInput) =
-                        onChange(d.copy(fields = fields.toMutableList().also { it[index] = next }))
-                    EmbedText(field.name, R.string.embed_field_name, 256) {
-                        update(field.copy(name = it))
-                    }
-                    EmbedText(field.value, R.string.embed_field_value, 1024, multiline = true) {
-                        update(field.copy(value = it))
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(ui(R.string.embed_field_inline), Modifier.weight(1f))
-                        Switch(
+            fun update(next: FfiEmbedFieldInput) =
+                onChange(d.copy(fields = fields.toMutableList().also { it[index] = next }))
+            // Each field after the first starts under a line of its own.
+            if (index > 0)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(PapoTheme.colors.lineSubtle))
+            EmbedText(field.name, R.string.embed_field_name, 256) { update(field.copy(name = it)) }
+            EmbedText(field.value, R.string.embed_field_value, 1024, multiline = true) {
+                update(field.copy(value = it))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f)
+                        .clip(PapoTheme.look.pillShape)
+                        .toggleable(
                             field.inline == true,
-                            onCheckedChange = { update(field.copy(inline = it)) },
+                            role = Role.Switch,
+                            onValueChange = { update(field.copy(inline = it)) },
                         )
-                        IconButton(
-                            onClick = {
-                                onChange(
-                                    d.copy(fields = fields.filterIndexed { i, _ -> i != index })
-                                )
-                            }
-                        ) {
-                            Icon(Icons.Outlined.DeleteOutline, ui(R.string.embed_remove_field))
-                        }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = PapoTheme.look.spaceXs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(PapoTheme.look.spaceMd),
+                ) {
+                    Text(
+                        ui(R.string.embed_field_inline),
+                        Modifier.weight(1f),
+                        style = PapoTheme.look.type.body,
+                        color = PapoTheme.colors.textPrimary,
+                    )
+                    PapoSwitch(field.inline == true)
+                }
+                IconButton(
+                    onClick = {
+                        onChange(d.copy(fields = fields.filterIndexed { i, _ -> i != index }))
                     }
+                ) {
+                    Icon(
+                        Icons.Outlined.DeleteOutline,
+                        ui(R.string.embed_remove_field),
+                        tint = PapoTheme.colors.textSecondary,
+                    )
                 }
             }
         }
-        OutlinedButton(
-            enabled = fields.size < 25,
-            onClick = { onChange(d.copy(fields = fields + FfiEmbedFieldInput("", "", false))) },
-        ) {
-            Text(ui(R.string.embed_add_field))
-        }
+        if (fields.size < 25)
+            EmbedAction(ui(R.string.embed_add_field), Icons.Outlined.Add) {
+                onChange(d.copy(fields = fields + FfiEmbedFieldInput("", "", false)))
+            }
     }
 }
 
+/**
+ * A section of the form as a tile that opens in place: its title and ⌄, then its fields on the
+ * well.
+ */
 @Composable
 private fun EmbedSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     var expanded by rememberSaveable { mutableStateOf(false) }
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(look.blockOuter))
+            .background(colors.surfaceTile)
+    ) {
         Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(16.dp),
+            Modifier.fillMaxWidth()
+                .clickable(
+                    onClickLabel =
+                        ui(if (expanded) R.string.embed_collapse else R.string.embed_expand)
+                ) {
+                    expanded = !expanded
+                }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = look.spaceLg),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(
+                title,
+                Modifier.weight(1f),
+                style = look.type.bodyMedium,
+                color = colors.textPrimary,
+            )
             Icon(
                 if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                if (expanded) ui(R.string.embed_collapse) else ui(R.string.embed_expand),
+                null,
+                tint = colors.textMuted,
             )
         }
         if (expanded)
             Column(
-                Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.padding(horizontal = look.spaceLg).padding(bottom = look.spaceLg),
+                verticalArrangement = Arrangement.spacedBy(look.spaceMd),
                 content = content,
             )
     }
 }
 
+/** A text of the card: its name above, the field on the well, and its count against [limit]. */
 @Composable
 private fun EmbedText(
     value: String?,
@@ -155,20 +199,57 @@ private fun EmbedText(
     multiline: Boolean = false,
     onChange: (String) -> Unit,
 ) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     val text = value.orEmpty()
-    OutlinedTextField(
-        text,
-        onValueChange = onChange,
-        label = { Text(ui(label)) },
-        modifier = Modifier.fillMaxWidth().testTag("embed-field-$label"),
-        singleLine = !multiline,
-        minLines = if (multiline) 3 else 1,
-        maxLines = if (multiline) 8 else 1,
-        isError = text.scalars() > limit,
-        supportingText = { if (text.isNotEmpty()) Text("${text.scalars()} / $limit") },
-    )
+    val over = text.scalars() > limit
+    Column(verticalArrangement = Arrangement.spacedBy(look.spaceXs)) {
+        Row(Modifier.padding(horizontal = look.spaceXs)) {
+            Text(
+                ui(label),
+                Modifier.weight(1f),
+                style = look.type.captionMedium,
+                color = colors.textMuted,
+            )
+            if (text.isNotEmpty())
+                Text(
+                    "${text.scalars()} / $limit",
+                    style = look.type.caption,
+                    color = if (over) colors.danger else colors.textMuted,
+                )
+        }
+        WellField(
+            text,
+            onChange,
+            ui(label),
+            Modifier.testTag("embed-field-$label"),
+            singleLine = !multiline,
+            minLines = if (multiline) 3 else 1,
+            maxLines = if (multiline) 8 else 1,
+        )
+    }
 }
 
+/** An action inside a section, in the link colour: Add field, Use attached image. */
+@Composable
+private fun EmbedAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(PapoTheme.look.pillShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = PapoTheme.look.spaceXs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PapoTheme.look.spaceSm),
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = PapoTheme.colors.link)
+        Text(label, style = PapoTheme.look.type.bodyMedium, color = PapoTheme.colors.link)
+    }
+}
+
+/**
+ * An image or thumbnail: an HTTPS address on the well, or an attached picture shown by name with ✕;
+ * Use attached image opens the pictures attached to the message in a sheet.
+ */
 @Composable
 private fun EmbedImageInput(
     label: String,
@@ -176,43 +257,70 @@ private fun EmbedImageInput(
     files: List<EmbedFile>,
     onChange: (FfiEmbedMediaInput?) -> Unit,
 ) {
-    var menu by remember { mutableStateOf(false) }
-    Text(label, style = MaterialTheme.typography.labelLarge)
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    var choosing by remember { mutableStateOf(false) }
+    Text(
+        label,
+        Modifier.padding(horizontal = look.spaceXs),
+        style = look.type.captionMedium,
+        color = colors.textMuted,
+    )
     val attached = value?.attachmentName
-    if (!attached.isNullOrEmpty()) {
-        InputChip(
-            true,
-            onClick = { menu = true },
-            label = { Text(attached, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingIcon = {
-                IconButton(onClick = { onChange(null) }) {
-                    Icon(Icons.Outlined.Close, ui(R.string.remove))
-                }
-            },
-        )
-    } else
-        OutlinedTextField(
+    if (!attached.isNullOrEmpty())
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(look.pillCorner(48.dp)))
+                .background(colors.well)
+                .heightIn(min = 48.dp)
+                .padding(start = look.spaceLg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Image, null, Modifier.size(18.dp), tint = colors.textSecondary)
+            Text(
+                attached,
+                Modifier.weight(1f).padding(horizontal = look.spaceSm),
+                style = look.type.body,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = { onChange(null) }) {
+                Icon(Icons.Outlined.Close, ui(R.string.remove), tint = colors.textSecondary)
+            }
+        }
+    else
+        WellField(
             value?.url.orEmpty(),
-            onValueChange = { url -> onChange(typed(url)?.let { linkedMedia(it) }) },
-            label = { Text(ui(R.string.embed_https_image)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            { url -> onChange(typed(url)?.let { linkedMedia(it) }) },
+            ui(R.string.embed_https_image),
         )
     val choices = files.filter {
         it.mime in PICTURE_TYPES && files.count { other -> other.name == it.name } == 1
     }
     if (choices.isNotEmpty())
-        Box {
-            TextButton(onClick = { menu = true }) { Text(ui(R.string.embed_use_attachment)) }
-            DropdownMenu(menu, onDismissRequest = { menu = false }) {
+        EmbedAction(ui(R.string.embed_use_attachment), Icons.Outlined.AttachFile) {
+            choosing = true
+        }
+    if (choosing)
+        PapoSheet(
+            onDismiss = { choosing = false },
+            title = ui(R.string.embed_use_attachment),
+            rows = true,
+        ) {
+            RowGroup {
                 choices.forEach { file ->
-                    DropdownMenuItem(
-                        text = { Text(file.shown) },
-                        onClick = {
-                            menu = false
-                            onChange(attachedMedia(file.name, file.mime))
-                        },
-                    )
+                    row {
+                        SettingRow(
+                            file.shown,
+                            icon = Icons.Outlined.Image,
+                            selected = file.name == attached,
+                            onClick = {
+                                choosing = false
+                                onChange(attachedMedia(file.name, file.mime))
+                            },
+                        )
+                    }
                 }
             }
         }

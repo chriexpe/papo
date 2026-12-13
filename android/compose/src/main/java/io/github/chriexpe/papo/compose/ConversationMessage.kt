@@ -6,7 +6,6 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -20,9 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
@@ -37,8 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.papo.sdk.generated.FfiAvatarOwner
-import java.text.SimpleDateFormat
-import java.util.Date
 
 @Composable
 internal fun MessageRow(
@@ -48,6 +42,8 @@ internal fun MessageRow(
     canReply: Boolean,
     onReply: () -> Unit,
     highlight: Boolean,
+    /** Lit as selected (pressed, replied to, edited); unlike [highlight], not announced. */
+    lit: Boolean = false,
     joinPrevious: Boolean = false,
     joinNext: Boolean = false,
     onMention: (String) -> Unit,
@@ -88,23 +84,26 @@ internal fun MessageRow(
         )
     val time =
         remember(message.atMillis, AppLanguage.locale) {
-            SimpleDateFormat("HH:mm", AppLanguage.locale).format(Date(message.atMillis))
+            timeLabel(message.atMillis)
         }
+    // A highlight is the row's background alone, built by design.md §4's rule for its hue (the
+    // person's, from Message highlights); rows carry no bars.
+    val colors = PapoTheme.colors
     val highlightColor =
         when (message.highlightKind) {
-            "direct" -> appearance.highlightColor("highlight-direct", "#E7A147")
+            "direct" -> colors.highlightMention
             // The SDK reports a mention of everyone, not which role was mentioned, so the
             // role's own colour is not known here.
-            "role" -> appearance.highlightColor("highlight-role", "#A78BFA")
-            "reply" -> appearance.highlightColor("highlight-reply", "#65A8ED")
+            "role" -> colors.highlightRoleMention
+            "reply" -> colors.highlightReply
             else -> Color.Transparent
         }
     val hasHighlight = message.highlightKind.isNotEmpty() && !message.mine
     val spotlight by
         animateColorAsState(
-            if (highlight) MaterialTheme.colorScheme.primary.copy(alpha = .14f)
-            else if (hasHighlight) highlightColor.copy(alpha = .18f) else Color.Transparent,
-            animationSpec = tween(250),
+            if (highlight || lit) colors.surfaceSelected
+            else if (hasHighlight) highlightColor else Color.Transparent,
+            animationSpec = PapoTheme.motion.fade(),
             label = ui(R.string.original_message_highlight),
         )
     val topRadius = if (hasHighlight && joinPrevious) 0.dp else 18.dp
@@ -123,14 +122,6 @@ internal fun MessageRow(
                         bottomEnd = bottomRadius,
                     ),
                 )
-                .drawBehind {
-                    if (hasHighlight && !highlight)
-                        drawRect(
-                            highlightColor,
-                            topLeft = Offset.Zero,
-                            size = Size(3.dp.toPx(), size.height),
-                        )
-                }
                 .semantics {
                     if (highlight) stateDescription = ui(R.string.original_message)
                     else if (hasHighlight) stateDescription = ui(R.string.message_mentions_you)

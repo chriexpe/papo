@@ -5,43 +5,36 @@
 
 package io.github.chriexpe.papo.compose
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.PersistableBundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.papo.sdk.generated.FfiCreatedWebhook
 import com.papo.sdk.generated.FfiUpdateWebhookIdentityRequest
-import com.papo.sdk.generated.webhookPostUrl
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** A webhook display name's longest length, in characters (the backend's). */
 private const val WEBHOOK_DISPLAY_MOST = 100
 
+/** Which of a webhook's sheets is open. */
+private enum class WebhookSheet {
+    DisplayName,
+    Picture,
+    Revoke,
+}
+
 /**
- * A webhook's display name (`updateWebhook`) and picture, framed in the image editor and cut by the
- * SDK (`updateWebhookImage`) when saved, or removed.
+ * A webhook's page: its name; Display name in its sheet (`updateWebhook`); its picture, framed in
+ * the image editor and cut by the SDK (`updateWebhookImage`) when the editor saves, or removed; and
+ * Revoke, last, which asks first. Each saves on its own.
  */
 @Composable
 internal fun ServerWebhookIdentity(
@@ -49,25 +42,28 @@ internal fun ServerWebhookIdentity(
     calls: AdminCalls,
     list: ServerWebhookList,
     id: String,
-    onDirty: (Boolean) -> Unit,
-    onSaved: () -> Unit,
+    onRevoked: () -> Unit,
 ) {
+    val colors = PapoTheme.colors
     LaunchedEffect(list) { if (list.hooks == null) list.reload() }
     val hook = list.hooks?.firstOrNull { it.id == id }
     if (hook == null) {
-        if (list.hooks == null && !list.failed) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else SettingsError(ui(R.string.webhook_missing))
+        SettingsColumn {
+            if (list.hooks == null && !list.failed)
+                LinearProgressIndicator(
+                    Modifier.fillMaxWidth(),
+                    color = colors.accent,
+                    trackColor = colors.well,
+                )
+            else SettingsError(ui(R.string.webhook_missing))
+        }
         return
     }
     val saved = hook.displayName.orEmpty()
-    var nickname by rememberSaveable(id) { mutableStateOf(saved) }
-    // The picked picture and its framing wait for Save; the staged copy is released after.
+    var sheet by remember { mutableStateOf<WebhookSheet?>(null) }
     var picture by remember { mutableStateOf<EditorPicture?>(null) }
-    var framed by remember { mutableStateOf<Pair<EditorPicture, PictureEdit>?>(null) }
-    var removed by rememberSaveable(id) { mutableStateOf(false) }
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
-    DisposableEffect(id) { onDispose { framed?.first?.staged?.release() } }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -81,176 +77,135 @@ internal fun ServerWebhookIdentity(
                 }
             }
         }
-    val changed = nickname.trim() != saved || framed != null || removed
-    SideEffect { onDirty(changed) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(hook.name.orEmpty(), style = MaterialTheme.typography.titleLarge)
-        OutlinedTextField(
-            nickname,
-            { nickname = it },
-            Modifier.fillMaxWidth().testTag("webhook-nickname"),
-            enabled = !calls.busy,
-            label = { Text(ui(R.string.display_name)) },
-            placeholder = { Text(hook.name.orEmpty()) },
-            singleLine = true,
-            isError = nickname.codePointCount(0, nickname.length) > WEBHOOK_DISPLAY_MOST,
-            supportingText = { Text(ui(R.string.webhook_nickname_hint)) },
-        )
-        val chosen = framed
-        if (chosen != null)
-            FramedPicture(chosen.first, chosen.second, Modifier.size(112.dp).clip(CircleShape))
-        else if (!removed) WebhookPicture(scope, hook, Modifier.size(80.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                enabled = !calls.busy,
-                onClick = {
-                    picker.launch(arrayOf("image/png", "image/jpeg", "image/gif", "image/webp"))
-                },
-            ) {
-                Text(ui(R.string.change_photo))
+    val pick = { picker.launch(arrayOf("image/png", "image/jpeg", "image/gif", "image/webp")) }
+    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-webhook")) {
+        RowGroup {
+            row { SettingRow(ui(R.string.webhook_name), summary = hook.name.orEmpty()) }
+            row {
+                SettingRow(
+                    ui(R.string.display_name),
+                    Modifier.testTag("webhook-nickname"),
+                    summary = saved.ifBlank { ui(R.string.not_set) },
+                    end = RowEnd.Edit,
+                    onClick = { sheet = WebhookSheet.DisplayName },
+                )
             }
-            TextButton(
-                enabled = !calls.busy,
-                onClick = {
-                    framed?.first?.staged?.release()
-                    framed = null
-                    removed = true
-                },
-            ) {
-                Text(ui(R.string.remove_photo))
+            row {
+                SettingRow(
+                    ui(R.string.change_photo),
+                    summary = ui(R.string.webhook_avatar_hint),
+                    leading = { WebhookPicture(scope, hook, Modifier.size(36.dp)) },
+                    end = RowEnd.Opens(),
+                    onClick = { if (!calls.busy) sheet = WebhookSheet.Picture },
+                )
             }
-            if (framed != null || removed)
-                TextButton(
-                    enabled = !calls.busy,
-                    onClick = {
-                        framed?.first?.staged?.release()
-                        framed = null
-                        removed = false
-                    },
-                ) {
-                    Text(ui(R.string.webhook_keep_avatar))
-                }
         }
-        Text(ui(R.string.webhook_avatar_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(
-            modifier = Modifier.testTag("save-webhook-identity"),
-            enabled =
-                changed &&
-                    !calls.busy &&
-                    nickname.codePointCount(0, nickname.length) <= WEBHOOK_DISPLAY_MOST,
-            onClick = {
-                val name = nickname.trim()
-                val image = framed
-                calls.run(ui(R.string.webhook_identity_saved), done = onSaved) {
-                    val operations = scope.session.operations()
-                    if (name != saved || removed)
-                        operations.updateWebhook(
-                            id,
-                            FfiUpdateWebhookIdentityRequest(
-                                name,
-                                if (removed) "" else null,
-                                if (removed) "" else null,
-                            ),
-                        )
-                    if (image != null)
-                        operations.updateWebhookImage(
-                            id,
-                            image.first.staged,
-                            image.second.turns.toUByte(),
-                            image.second.crop,
-                        )
+        RowGroup {
+            row {
+                SettingRow(
+                    ui(R.string.revoke_webhook),
+                    Modifier.testTag("revoke-$id"),
+                    icon = Icons.Outlined.LinkOff,
+                    danger = true,
+                    onClick = { if (!calls.busy) sheet = WebhookSheet.Revoke },
+                )
+            }
+        }
+    }
+    val close = { sheet = null }
+    when (sheet) {
+        WebhookSheet.DisplayName ->
+            TextSettingSheet(
+                title = ui(R.string.display_name),
+                initial = saved,
+                placeholder = hook.name.orEmpty(),
+                note = ui(R.string.webhook_nickname_hint),
+                onSave = { name ->
+                    scope.session
+                        .operations()
+                        .updateWebhook(id, FfiUpdateWebhookIdentityRequest(name.trim(), null, null))
                     list.reload()
+                    calls.note(ui(R.string.webhook_identity_saved))
+                },
+                onDismiss = close,
+                validate = { text ->
+                    ui(R.string.webhook_nickname_hint).takeIf {
+                        text.codePointCount(0, text.length) > WEBHOOK_DISPLAY_MOST
+                    }
+                },
+            )
+        WebhookSheet.Picture ->
+            PapoSheet(onDismiss = close, rows = true) {
+                RowGroup {
+                    row {
+                        SettingRow(
+                            ui(R.string.change_photo),
+                            icon = Icons.Outlined.Image,
+                            onClick = {
+                                sheet = null
+                                pick()
+                            },
+                        )
+                    }
+                    row {
+                        SettingRow(
+                            ui(R.string.remove_photo),
+                            icon = Icons.Outlined.DeleteOutline,
+                            onClick = {
+                                sheet = null
+                                calls.run(ui(R.string.webhook_identity_saved)) {
+                                    scope.session
+                                        .operations()
+                                        .updateWebhook(
+                                            id,
+                                            FfiUpdateWebhookIdentityRequest(null, "", ""),
+                                        )
+                                    list.reload()
+                                }
+                            },
+                        )
+                    }
                 }
-            },
-        ) {
-            Text(ui(R.string.save_changes))
-        }
+            }
+        WebhookSheet.Revoke ->
+            ConfirmSheet(
+                Confirmation(
+                    question = ui(R.string.revoke_webhook_title, hook.name.orEmpty()),
+                    message = ui(R.string.revoke_webhook_explanation),
+                    action = ui(R.string.revoke_webhook),
+                ),
+                onConfirm = {
+                    calls.run(
+                        ui(R.string.webhook_revoked),
+                        done = {
+                            sheet = null
+                            onRevoked()
+                        },
+                    ) {
+                        // The Webhooks page reads the list again as it shows.
+                        scope.session.operations().deleteWebhook(id)
+                    }
+                },
+                onCancel = close,
+                busy = calls.busy,
+                error = calls.error,
+            )
+        null -> {}
     }
     picture?.let { picked ->
         ImageEditor(
             picked,
             ImageUse.WebhookImage,
             onDismiss = {
-                // Kept for Save when framed; released when the editor is cancelled.
-                if (framed?.first !== picked) picked.staged.release()
                 picture = null
+                picked.staged.release()
             },
         ) { edit ->
-            framed?.first?.staged?.release()
-            framed = picked to edit
-            removed = false
+            scope.session
+                .operations()
+                .updateWebhookImage(id, picked.staged, edit.turns.toUByte(), edit.crop)
+            list.reload()
+            calls.note(ui(R.string.webhook_identity_saved))
         }
     }
-}
-
-/**
- * A new webhook's token, shown once: never saved, closed when the app leaves the screen, kept out
- * of screenshots, and copied as sensitive.
- */
-@Composable
-internal fun WebhookTokenDialog(
-    address: String,
-    created: FfiCreatedWebhook,
-    onDismiss: () -> Unit,
-) {
-    val token = remember(created) { String(created.token.copyBytes()) }
-    var copied by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val dismiss by rememberUpdatedState(onDismiss)
-    DisposableEffect(lifecycle, created) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) dismiss()
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        modifier = Modifier.testTag("webhook-token-dialog"),
-        title = { Text(ui(R.string.webhook_token_title, created.webhook.name.orEmpty())) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(ui(R.string.webhook_token_warning))
-                Text(token, fontFamily = FontFamily.Monospace)
-                FilledTonalButton(
-                    enabled = token.isNotBlank(),
-                    modifier = Modifier.testTag("copy-webhook-token"),
-                    onClick = {
-                        val clip = ClipData.newPlainText(ui(R.string.webhook_token), token)
-                        clip.description.extras =
-                            PersistableBundle().apply {
-                                putBoolean("android.content.extra.IS_SENSITIVE", true)
-                            }
-                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                            .setPrimaryClip(clip)
-                        copied = true
-                    },
-                ) {
-                    Text(ui(if (copied) R.string.copied else R.string.copy_token))
-                }
-                Text(
-                    ui(R.string.webhook_execution_endpoint),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    runCatching { webhookPostUrl(address, created.webhook.id.orEmpty()) }
-                        .getOrDefault(""),
-                    fontFamily = FontFamily.Monospace,
-                )
-                Text(
-                    ui(R.string.webhook_token_header_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(ui(R.string.done)) } },
-    )
 }

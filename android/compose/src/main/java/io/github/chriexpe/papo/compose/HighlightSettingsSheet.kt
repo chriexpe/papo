@@ -1,171 +1,131 @@
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
-)
+// Settings › Conversations › Message highlights (papo-compose-design §4; `docs/design.md` §4,
+// Highlights): which highlight is shown, its colour as bare swatches, and whether a role mention
+// takes the role's colour. The preview draws the highlight as the timeline does, a background with
+// no bar. The colours stay stored as `#RRGGBB` under their keys; the palette turns them into hues.
 
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 
-/**
- * Dedicated appearance editor: color tiles and a live sample share the same preferences as chat.
- */
+/** A highlight the sheet sets: its key, short and full names, default and example. */
+private enum class HighlightKind(
+    val key: String,
+    val shortId: Int,
+    val nameId: Int,
+    val fallback: String,
+    val exampleId: Int,
+) {
+    Mention(
+        "highlight-direct",
+        R.string.highlight_short_mention,
+        R.string.highlight_direct,
+        "#E7A147",
+        R.string.highlight_example_direct,
+    ),
+    Reply(
+        "highlight-reply",
+        R.string.highlight_short_reply,
+        R.string.highlight_reply,
+        "#65A8ED",
+        R.string.highlight_example_reply,
+    ),
+    Role(
+        "highlight-role",
+        R.string.highlight_short_role,
+        R.string.highlight_role,
+        "#A78BFA",
+        R.string.highlight_example_role,
+    ),
+}
+
+/** The colours offered, as Android always stored them, with their spoken names. */
+private val HIGHLIGHT_COLOURS =
+    listOf(
+        "#E7A147" to R.string.colour_amber,
+        "#65A8ED" to R.string.colour_blue,
+        "#A78BFA" to R.string.colour_violet,
+        "#6DB89C" to R.string.colour_green,
+        "#E2778C" to R.string.colour_pink,
+        "#D7BF62" to R.string.colour_yellow,
+    )
+
 @Composable
 internal fun HighlightSettingsSheet(onDismiss: () -> Unit) {
     val prefs = LocalClientPreferences.current
-    val entries =
-        listOf(
-            Triple("highlight-direct", R.string.highlight_direct, "#E7A147"),
-            Triple("highlight-reply", R.string.highlight_reply, "#65A8ED"),
-            Triple("highlight-role", R.string.highlight_role, "#A78BFA"),
-        )
-    val palette =
-        listOf(
-            "#E7A147",
-            "#65A8ED",
-            "#A78BFA",
-            "#6DB89C",
-            "#E2778C",
-            "#D7BF62",
-        )
-    var previewKey by remember { mutableStateOf("highlight-direct") }
-    val selectedEntry = entries.first { it.first == previewKey }
-    val previewColor = prefs.highlightColor(selectedEntry.first, selectedEntry.third)
-
-    // Let the content wrap naturally, subject to an 80%-of-screen height cap.
-    // Material 3 anchors the expanded sheet to the bottom of the window.
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    var kind by remember { mutableStateOf(HighlightKind.Mention) }
+    PapoSheet(
+        onDismiss = onDismiss,
+        title = ui(R.string.message_highlighting),
+        onDone = onDismiss,
+        rows = true,
     ) {
         Column(
-            // Height is content-driven, capped at 80%; overflow scrolls within the sheet.
-            Modifier.fillMaxWidth()
-                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .80f)
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .testTag("highlight-settings"),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.verticalScroll(rememberScrollState()).testTag("highlight-settings"),
+            verticalArrangement = Arrangement.spacedBy(look.spaceMd),
         ) {
-            Text(
-                ui(R.string.message_highlighting),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Text(
-                ui(R.string.highlight_preview),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            // Select which message category the single live sample demonstrates.
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                entries.forEach { (key, label, _) ->
-                    FilterChip(
-                        selected = previewKey == key,
-                        onClick = { previewKey = key },
-                        label = { Text(ui(label), maxLines = 1) },
-                    )
+            val highlight =
+                when (kind) {
+                    HighlightKind.Mention -> colors.highlightMention
+                    HighlightKind.Reply -> colors.highlightReply
+                    HighlightKind.Role -> colors.highlightRoleMention
                 }
-            }
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(previewColor.copy(alpha = .18f))
-                    .testTag("highlight-preview")
-            ) {
-                Box(Modifier.width(4.dp).height(100.dp).background(previewColor))
-                Column(
-                    Modifier.weight(1f).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        ui(R.string.highlight_example_author),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        when (previewKey) {
-                            "highlight-direct" -> ui(R.string.highlight_example_direct)
-                            "highlight-role" -> ui(R.string.highlight_example_role)
-                            else -> ui(R.string.highlight_example_reply)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
             Column(
-                Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(look.blockOuter))
+                    .background(highlight)
+                    .padding(look.spaceLg)
+                    .testTag("highlight-preview"),
+                verticalArrangement = Arrangement.spacedBy(look.spaceXs),
             ) {
-                entries.forEach { (key, label, fallback) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(ui(label), style = MaterialTheme.typography.titleSmall)
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            palette.forEach { hex ->
-                                val color = Color(android.graphics.Color.parseColor(hex))
-                                val selected = prefs.string(key, fallback) == hex
-                                Box(
-                                    Modifier.weight(1f)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(color)
-                                        .border(
-                                            if (selected) 2.dp else 0.dp,
-                                            if (selected) MaterialTheme.colorScheme.onSurface
-                                            else Color.Transparent,
-                                            RoundedCornerShape(12.dp),
-                                        )
-                                        .clickable {
-                                            prefs.set(key, hex)
-                                            previewKey = key
-                                        }
-                                        .testTag("$key-$hex"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (selected)
-                                        Icon(
-                                            Icons.Outlined.Check,
-                                            contentDescription = ui(label),
-                                            tint =
-                                                if (color.luminance() > .45f) Color.Black
-                                                else Color.White,
-                                        )
-                                }
-                            }
-                        }
-                    }
-                }
-                SettingsSwitch(
-                    ui(R.string.highlight_use_role_color),
-                    ui(R.string.highlight_use_role_color_description),
-                    prefs.boolean("highlight-use-role-color", true),
-                    "highlight-use-role-color",
-                ) {
-                    prefs.set("highlight-use-role-color", it)
+                Text(
+                    ui(R.string.highlight_example_author),
+                    style = look.type.bodyStrong,
+                    color = colors.textPrimary,
+                )
+                Text(ui(kind.exampleId), style = look.type.body, color = colors.textPrimary)
+            }
+            SegmentedControl(
+                HighlightKind.entries,
+                kind,
+                label = { ui(it.shortId) },
+                onSelect = { kind = it },
+            )
+            SheetLabel(ui(kind.nameId))
+            val stored = prefs.string(kind.key, kind.fallback)
+            SwatchRow(
+                HIGHLIGHT_COLOURS.map { (hex, name) ->
+                    Swatch.Solid(Color(android.graphics.Color.parseColor(hex)), ui(name))
+                },
+                selected = HIGHLIGHT_COLOURS.indexOfFirst { it.first == stored }.takeIf { it >= 0 },
+                onSelect = { prefs.set(kind.key, HIGHLIGHT_COLOURS[it].first) },
+            )
+            RowGroup {
+                row {
+                    val on = prefs.boolean("highlight-use-role-color", true)
+                    SettingRow(
+                        ui(R.string.highlight_use_role_color),
+                        summary = ui(R.string.highlight_use_role_color_description),
+                        end = RowEnd.Switch(on) { prefs.set("highlight-use-role-color", it) },
+                    )
                 }
             }
         }

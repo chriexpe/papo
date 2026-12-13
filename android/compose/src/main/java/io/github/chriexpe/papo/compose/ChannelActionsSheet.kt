@@ -1,3 +1,5 @@
+// A channel's long-press sheet: notifications, mute, mark as read. What each writes is the SDK's.
+
 @file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3Api::class,
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
@@ -5,17 +7,14 @@
 
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiChannelItem
 import com.papo.sdk.generated.FfiChannelKind
 import com.papo.sdk.generated.FfiChannelMute
@@ -24,18 +23,17 @@ import com.papo.sdk.generated.FfiUpdateChannelUserSettingRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** A timed mute's lengths, as before; null mutes until unmuted. */
-private val MUTE_LENGTHS_MS: List<Pair<Int, Long?>> =
-    listOf(
-        R.string.mute_15_minutes to 15L * 60_000,
-        R.string.mute_1_hour to 60L * 60_000,
-        R.string.mute_8_hours to 8L * 60 * 60_000,
-        R.string.mute_24_hours to 24L * 60 * 60_000,
-        R.string.mute_until_unmuted to null,
-    )
+/** Mute for's lengths (papo-compose-design §3); Always mutes until turned back on. */
+private enum class MuteLength(val labelId: Int, val ms: Long?) {
+    Quarter(R.string.mute_15_min, 15L * 60_000),
+    Hour(R.string.mute_1_h, 60L * 60_000),
+    Eight(R.string.mute_8_h, 8L * 60 * 60_000),
+    Day(R.string.mute_24_h, 24L * 60 * 60_000),
+    Always(R.string.mute_always, null),
+}
 
 /** The backend's spelling of a mode, for `updateChannelSettings` (desktop's `NotifyMode`). */
-private fun FfiChannelNotificationMode.backend(): String =
+internal fun FfiChannelNotificationMode.backend(): String =
     when (this) {
         FfiChannelNotificationMode.ALL -> "all"
         FfiChannelNotificationMode.MENTIONS -> "only_mentions"
@@ -43,8 +41,9 @@ private fun FfiChannelNotificationMode.backend(): String =
     }
 
 /**
- * A channel's long-press sheet, in the established layout: its notification mode on the server
- * (desktop's server card writes it the same way) and a timed mute on this phone, both the SDK's.
+ * A channel's long-press sheet (papo-compose-design §3): its notification mode on the server
+ * (desktop's server card writes it the same way) and a timed mute on this phone, both the SDK's, as
+ * segmented controls, then Unmute and Mark as read as rows.
  */
 @Composable
 internal fun ChannelActionsSheet(
@@ -55,22 +54,13 @@ internal fun ChannelActionsSheet(
     val coroutines = rememberCoroutineScope()
     val context = LocalContext.current
     val current = scope.channels.rows.items.firstOrNull { it.id == channel.id } ?: channel
-    var policies by remember(channel.id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val mute = scope.channelMute(channel.id)
-    val mode =
-        when (current.notify) {
-            FfiChannelNotificationMode.ALL -> ui(R.string.all_messages)
-            FfiChannelNotificationMode.OFF -> ui(R.string.notification_policy_nothing)
-            FfiChannelNotificationMode.MENTIONS -> ui(R.string.mentions_only)
-            null -> ""
-        }
     fun setMode(value: FfiChannelNotificationMode) {
         if (busy) return
         busy = true
         error = ""
-        policies = false
         coroutines.launch {
             try {
                 scope.session
@@ -96,7 +86,7 @@ internal fun ChannelActionsSheet(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                // The chips keep showing what the SDK holds.
+                // The control keeps showing what the SDK holds.
             } finally {
                 notifications.release()
             }
@@ -117,117 +107,111 @@ internal fun ChannelActionsSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    var picked by remember(channel.id) { mutableStateOf<MuteLength?>(null) }
+    val title =
+        if (channel.kind == FfiChannelKind.VOICE) channel.name.orEmpty()
+        else "#${channel.name.orEmpty()}"
+    val look = PapoTheme.look
+    val colors = PapoTheme.colors
+    PapoSheet(onDismiss = onDismiss, title = title, rows = true) {
         Column(
-            Modifier.fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
-                .testTag("channel-actions")
+            Modifier.testTag("channel-actions"),
+            verticalArrangement = Arrangement.spacedBy(look.spaceMd),
         ) {
-            Text(
-                if (channel.kind == FfiChannelKind.VOICE) channel.name.orEmpty()
-                else "#${channel.name.orEmpty()}",
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
+            SheetLabel(ui(R.string.notifications))
+            SegmentedControl(
+                NOTIFY_MODES,
+                current.notify,
+                label = { ui(it.labelId) },
+                onSelect = ::setMode,
+                enabled = !busy,
+                modifier = Modifier.testTag("channel-policy-menu"),
             )
-            ListItem(
-                headlineContent = { Text(ui(R.string.notifications)) },
-                supportingContent = { Text(mode) },
-                leadingContent = { Icon(Icons.Outlined.Notifications, null) },
-                trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
-                modifier =
-                    Modifier.testTag("channel-policy-menu").clickable { policies = !policies },
-            )
-            if (policies)
-                listOf(
-                        FfiChannelNotificationMode.ALL to R.string.all_messages,
-                        FfiChannelNotificationMode.MENTIONS to R.string.mentions_only,
-                        FfiChannelNotificationMode.OFF to R.string.notification_policy_nothing,
+            if (error.isNotBlank()) Text(error, style = look.type.small, color = colors.danger)
+            SheetLabel(ui(R.string.mute_for))
+            SegmentedControl(
+                MuteLength.entries,
+                // The SDK keeps when a mute ends, not the length picked: the pick stays shown
+                // while the sheet is open, and the note says when it ends either way.
+                when (mute) {
+                    is FfiChannelMute.Indefinite -> MuteLength.Always
+                    is FfiChannelMute.Until -> picked
+                    else -> null
+                },
+                label = { ui(it.labelId) },
+                onSelect = { length ->
+                    picked = length
+                    setMute(
+                        length.ms?.let { FfiChannelMute.Until(nowMicros() + it * 1000) }
+                            ?: FfiChannelMute.Indefinite
                     )
-                    .forEach { (value, label) ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = current.notify == value,
-                                onClick = { setMode(value) },
-                                enabled = !busy,
-                            )
-                            TextButton(
-                                enabled = !busy,
-                                onClick = { setMode(value) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(ui(label))
-                            }
-                        }
-                    }
-            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            Text(
-                ui(R.string.mute_channel),
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
+                },
+                modifier = Modifier.testTag("channel-mute"),
             )
-            if (mute != null) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        when (mute) {
-                            is FfiChannelMute.Until ->
-                                java.text.DateFormat.getDateTimeInstance(
-                                        java.text.DateFormat.SHORT,
-                                        java.text.DateFormat.SHORT,
-                                    )
-                                    .format(java.util.Date(mute.expiresAtUs / 1000))
-                            else -> ui(R.string.mute_until_unmuted)
-                        },
-                        Modifier.weight(1f).padding(start = 16.dp),
-                    )
-                    TextButton(
-                        onClick = { setMute(null) },
-                        modifier = Modifier.testTag("channel-unmute"),
-                    ) {
-                        Text(ui(R.string.unmute_channel))
-                    }
-                }
-            } else {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    MUTE_LENGTHS_MS.forEach { (label, length) ->
-                        AssistChip(
-                            onClick = {
-                                setMute(
-                                    if (length == null) FfiChannelMute.Indefinite
-                                    else FfiChannelMute.Until(nowMicros() + length * 1000)
-                                )
-                            },
-                            label = { Text(ui(label)) },
-                            modifier = Modifier.testTag("channel-mute-${length ?: "forever"}"),
+            when (mute) {
+                is FfiChannelMute.Until -> MuteNote(muteEnds(mute.expiresAtUs / 1000))
+                null -> {}
+                else -> MuteNote(ui(R.string.mute_stays))
+            }
+            RowGroup {
+                if (mute != null)
+                    row {
+                        SettingRow(
+                            ui(R.string.unmute_channel),
+                            icon = Icons.Outlined.NotificationsActive,
+                            onClick = { setMute(null) },
+                            modifier = Modifier.testTag("channel-unmute"),
                         )
                     }
+                row {
+                    SettingRow(
+                        ui(R.string.mark_as_read),
+                        icon = Icons.Outlined.DoneAll,
+                        onClick = {
+                            markRead()
+                            onDismiss()
+                        },
+                        modifier = Modifier.testTag("channel-mark-read"),
+                    )
                 }
-            }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            TextButton(
-                onClick = {
-                    markRead()
-                    onDismiss()
-                },
-                modifier =
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("channel-mark-read"),
-            ) {
-                Icon(Icons.Outlined.DoneAll, null)
-                Spacer(Modifier.width(12.dp))
-                Text(ui(R.string.mark_channel_as_read), Modifier.weight(1f))
             }
         }
     }
+}
+
+/** A small label over a control in a sheet. */
+@Composable
+internal fun SheetLabel(text: String) {
+    Text(
+        text,
+        Modifier.padding(start = PapoTheme.look.spaceXs, top = PapoTheme.look.spaceXs),
+        style = PapoTheme.look.type.captionMedium,
+        color = PapoTheme.colors.textMuted,
+    )
+}
+
+/** When a timed mute ends: its time today, tomorrow's, or the day and time after that. */
+private fun muteEnds(atMillis: Long): String {
+    val day =
+        java.time.Instant.ofEpochMilli(atMillis)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+    val today = java.time.LocalDate.now()
+    val time = timeLabel(atMillis)
+    return when (day) {
+        today -> ui(R.string.mute_until, time)
+        today.plusDays(1) -> ui(R.string.mute_until_tomorrow, time)
+        else -> ui(R.string.mute_until_day, dayLabel(day), time)
+    }
+}
+
+/** What a mute does: when it ends, or that it stays (§13 `mute.until`, `mute.stays`). */
+@Composable
+private fun MuteNote(text: String) {
+    Text(
+        text,
+        Modifier.padding(horizontal = PapoTheme.look.spaceXs),
+        style = PapoTheme.look.type.small,
+        color = PapoTheme.colors.textMuted,
+    )
 }

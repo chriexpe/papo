@@ -2,14 +2,12 @@
 
 package io.github.chriexpe.papo.compose
 
-import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -23,11 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.papo.sdk.generated.FfiAccountId
@@ -37,7 +33,6 @@ import com.papo.sdk.generated.FfiClient
 import com.papo.sdk.generated.FfiOperationValue
 import com.papo.sdk.holdInteractiveWhileActive
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -112,80 +107,27 @@ fun PapoApp() {
     val preferences = LocalContext.current.getSharedPreferences("compose-appearance", 0)
     val appearance = remember(preferences) { ClientPreferences(preferences) }
     DisposableEffect(appearance) { onDispose { appearance.close() } }
-    val theme = appearance.theme
-    val glass = appearance.glass
     // Text size and spacing are this device's, the same for every account (as on desktop).
     val messageAppearance = appearance.messageAppearance
-    val dark =
-        when (theme) {
-            "Dark" -> true
-            "Light" -> false
-            else -> isSystemInDarkTheme()
-        }
-    val view = LocalView.current
-    SideEffect {
-        (view.context as? Activity)?.window?.let { window ->
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
-            }
-        }
-    }
-    val colors =
-        if (dark)
-            darkColorScheme(
-                primary = Color(0xFF6BB1FF),
-                onPrimary = Color(0xFF001D36),
-                primaryContainer = Color(0xFF123A62),
-                secondaryContainer = Color(0xFF123A62),
-                onSecondaryContainer = Color(0xFFBEDDFF),
-                background = Color(0xFF161618),
-                surface = Color(0xFF1F1F22),
-                surfaceContainer = Color(0xFF29292E),
-                surfaceContainerLow = Color(0xFF1F1F22),
-                surfaceContainerHigh = Color(0xFF2C2C30),
-                surfaceContainerHighest = Color(0xFF323236),
-                outline = Color(0xFF85858F),
-                outlineVariant = Color(0xFF3C3C44),
-                onBackground = Color(0xFFF4F4F7),
-                onSurface = Color(0xFFF4F4F7),
-                onSurfaceVariant = Color(0xFFB9BBC4),
-            )
-        else
-            lightColorScheme(
-                primary = Color(0xFF0060C5),
-                primaryContainer = Color(0xFFD9E9FF),
-                secondaryContainer = Color(0xFFD9E9FF),
-                onSecondaryContainer = Color(0xFF00325A),
-                background = Color(0xFFF9FAFC),
-                surface = Color(0xFFF4F4F7),
-                surfaceContainer = Color(0xFFECEEF3),
-                surfaceContainerLow = Color(0xFFF4F4F7),
-                surfaceContainerHigh = Color(0xFFE6E8ED),
-                surfaceContainerHighest = Color(0xFFDEE1E7),
-                outline = Color(0xFF777C85),
-                outlineVariant = Color(0xFFD9DCE3),
-                onBackground = Color(0xFF191B21),
-                onSurface = Color(0xFF191B21),
-                onSurfaceVariant = Color(0xFF555D69),
-            )
-    MaterialTheme(
-        colorScheme = colors,
-        typography = remember(messageAppearance.font) { messageTypography(messageAppearance.font) },
-    ) {
+    PapoTheme(appearance) {
         val haze = remember { HazeState() }
         CompositionLocalProvider(
             LocalHaze provides haze,
             LocalAppUpdates provides updates,
             LocalClientPreferences provides appearance,
-            LocalUiDimensions provides UiDimensions(appearance.uiDensity),
+            // The old Interface density now lives in Shape and type's Spacing, which `scale`
+            // starts from; its own dimensions stay at Normal so it never counts twice.
+            LocalUiDimensions provides UiDimensions(),
             LocalMessageAppearance provides messageAppearance,
-            LocalGlass provides glass,
-            LocalContentColor provides colors.onSurface,
+            LocalGlass provides appearance.scale.glass,
         ) {
             ExternalLinkHost(application::offerRecovery) {
                 val opening by application.sdk.opening.collectAsStateWithLifecycle()
-                Box(Modifier.fillMaxSize().background(colors.background)) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .grain(appearance.grain, PapoTheme.colors.dark)
+                ) {
                     when (val profile = opening) {
                         is SdkOpening.Ready -> PapoShell(profile.client, application)
                         else -> {
@@ -247,8 +189,9 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
         }
     }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableStateOf("Chats") }
-    var settingsOrigin by rememberSaveable { mutableStateOf("Chats") }
+    // A server getting another account: its sign-in screen, over everything, until done.
+    var addingAccountTo by rememberSaveable { mutableStateOf<String?>(null) }
+    var tab by rememberSaveable { mutableStateOf(AppTab.Chats) }
     val setup = entry.setup
     var authRenewal by remember { mutableIntStateOf(0) }
     val auth = shown?.let { rememberAuth(client, it, authRenewal) }
@@ -263,6 +206,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
     var conversationId by rememberSaveable { mutableStateOf("") }
     // A message to open the conversation at (a search hit); empty opens it as usual.
     var conversationFocus by rememberSaveable { mutableStateOf("") }
+    val addingAccount = servers.firstOrNull { it.server.id == addingAccountTo }?.server
     val showingConversation =
         conversationId.isNotEmpty() &&
             scope != null &&
@@ -274,7 +218,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
      * remains.
      */
     fun signOut(account: FfiAccountId) {
-        tab = "Servers"
+        tab = AppTab.Servers
         conversationId = ""
         coroutines.launch {
             runCatching { client.accountAuth(account).logout() }
@@ -288,9 +232,34 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
         conversationServer = account.serverId
         conversationUser = account.userId
         conversationId = channelId
-        tab = if (tab == "Direct" || tab == "GlobalDirect") "Direct" else "Chats"
+        // Leaving the conversation returns to the tab it was opened from; the server list has
+        // none of its own, so it lands on Chats.
+        if (tab == AppTab.Servers) tab = AppTab.Chats
     }
     val leaveConversation: () -> Unit = { conversationId = "" }
+    // Opens a direct conversation with [user] as [account], as a profile's Message does.
+    fun messagePerson(account: FfiAccountId, user: String) {
+        val owner = scopes[account] ?: return
+        coroutines.launch {
+            runCatching { owner.session.operations().openDirectConversation(user) }
+                .getOrNull()
+                ?.let { it.value as? FfiOperationValue.Direct }
+                ?.let { enterConversation(account, it.value.id) }
+        }
+    }
+    val callDevices = rememberCallDevices()
+    val callVideoChoice = remember { CallVideoChoice() }
+    val callNavigation =
+        CallNavigation(
+            openCall = { server, user, channel ->
+                enterConversation(FfiAccountId(server, user), channel)
+            },
+            session = { server, user -> scopes[FfiAccountId(server, user)]?.session },
+            message = { server, user, person -> messagePerson(FfiAccountId(server, user), person) },
+        )
+    // "You left {channel}" stays until the person moves on (docs/design.md §17.3).
+    val calls = application.calls
+    LaunchedEffect(tab, conversationId) { calls.forgetEnd() }
     // Each signed-in account's server name, for rows that mix accounts: the server's own name
     // once its account is open here, else its address.
     val serverNames =
@@ -301,10 +270,13 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                     (scopes[account]?.metadata?.server?.name ?: addressLabel(shown.server.address))
             }
             .toMap()
-    // The notification inbox of every account; the Servers tab shows its unread count.
+    // The notification inbox of every account. Activity's badge shows its unread count, so it
+    // loads with the accounts, whenever the app comes back, and when Activity opens (the shell).
     val inboxes = remember(client) { AccountInboxes(client) }
-    LaunchedEffect(inboxes, tab == "Servers", scopes.keys) {
-        if (tab == "Servers") inboxes.reload()
+    LaunchedEffect(inboxes, scopes.keys) { inboxes.reload() }
+    LifecycleResumeEffect(inboxes) {
+        val reload = coroutines.launch { inboxes.reload() }
+        onPauseOrDispose { reload.cancel() }
     }
     // A tapped notification opens its message once the saved accounts are known; an account no
     // longer signed in here opens nothing.
@@ -325,14 +297,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
 
     // Child dialogs, sheets and the IME consume Back first. Keep the activity alive until
     // navigation reaches the conversation list.
-    BackHandler(showingConversation || tab != "Chats" || adding) {
-        when {
-            adding -> adding = false
-            showingConversation -> leaveConversation()
-            tab == "GlobalDirect" || tab == "GlobalNotifications" -> tab = "Servers"
-            tab == "Settings" -> tab = settingsOrigin
-            else -> tab = "Chats"
-        }
+    BackHandler(showingConversation || adding) {
+        if (adding) adding = false else leaveConversation()
     }
     Box(Modifier.fillMaxSize()) {
         if (!registry.loaded) {
@@ -348,7 +314,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                 error = entry.error,
                 onBack = {
                     entry.abandonSetup()
-                    tab = "Servers"
+                    tab = AppTab.Servers
                 },
                 onSwitch = { adding = true },
                 onRecovery = { application.offerRecovery("") },
@@ -365,131 +331,59 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
             ) {
                 addServer(it)
             }
-        } else if (
-            shown != null &&
-                auth != null &&
-                !signedIn &&
-                tab !in listOf("Servers", "GlobalDirect", "GlobalNotifications")
-        ) {
+        } else if (shown != null && auth != null && !signedIn && tab == AppTab.Chats) {
             SignIn(
                 client,
                 shown,
                 auth,
                 authState,
-                onBack = { tab = "Servers" },
+                onBack = { tab = AppTab.Servers },
                 onSwitch = { adding = true },
                 onRecovery = { application.offerRecovery("") },
                 onSignedIn = { authRenewal++ },
             )
-        } else {
-            Box(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(
-                    LocalAccountScope provides scope,
-                    LocalOpenProfile provides { id -> scope?.let { profileOf = it.account to id } },
-                    LocalOpenExternalProfile provides { externalAuthor = it },
+        } else if (addingAccount != null) {
+            AddAccount(client, addingAccount, onDone = { addingAccountTo = null }) {
+                application.offerRecovery("")
+            }
+        } else if (shown != null) {
+            CompositionLocalProvider(
+                LocalAccountScope provides scope,
+                LocalOpenProfile provides { id -> scope?.let { profileOf = it.account to id } },
+                LocalOpenExternalProfile provides { externalAuthor = it },
+                LocalCallDevices provides callDevices,
+                LocalCallNavigation provides callNavigation,
+                LocalCallVideoChoice provides callVideoChoice,
+            ) {
+                AppShell(
+                    ShellState(
+                        client,
+                        servers,
+                        registry.list.accounts.items,
+                        shown,
+                        scope,
+                        scopes,
+                        serverNames,
+                        inboxes,
+                        conversationStates,
+                    ),
+                    tab,
+                    onTab = { tab = it },
+                    showingConversation = showingConversation,
+                    revealingTabs = revealingChannels,
+                    onSelectServer = {
+                        conversationId = ""
+                        entry.select(it)
+                    },
+                    onAddServer = { adding = true },
+                    onOpen = { account, channel, message ->
+                        enterConversation(account, channel, message)
+                    },
+                    onProfile = { account, user -> profileOf = account to user },
+                    onLogout = ::signOut,
+                    onAddAccount = { addingAccountTo = it },
+                    onFeedback = { feedback = it },
                 ) {
-                    if (!showingConversation || revealingChannels)
-                        when (tab) {
-                            "Chats",
-                            "Direct" ->
-                                if (scope != null && shown != null)
-                                    conversationStates.SaveableStateProvider(
-                                        "${scope.account.serverId}/${scope.account.userId}/$tab"
-                                    ) {
-                                        ConversationList(
-                                            scope,
-                                            shown,
-                                            rememberServerIdentity(client, shown),
-                                            appError = feedback,
-                                            direct = tab == "Direct",
-                                            onSettings = {
-                                                settingsOrigin = tab
-                                                tab = "Settings"
-                                            },
-                                            onOpen = { enterConversation(scope.account, it) },
-                                            onOpenMessage = { channel, message ->
-                                                enterConversation(scope.account, channel, message)
-                                            },
-                                            onProfile = { profileOf = scope.account to it },
-                                        )
-                                    }
-                                else if (shown?.account != null)
-                                    // The SDK opens an account once the server confirms it; until
-                                    // then there is nothing of it to show.
-                                    AccountConnecting { client.reconnectAccount(shown.account.id) }
-                            "Servers" ->
-                                ServerList(
-                                    client,
-                                    servers,
-                                    shown?.server?.id,
-                                    directCount =
-                                        scopes.values.sumOf { account ->
-                                            account.directs.rows.items.count {
-                                                ConversationBadge.of(account.badges(it.channelId))
-                                                    .unread
-                                            }
-                                        },
-                                    notificationCount = inboxes.unread,
-                                    onAdd = { adding = true },
-                                    onSelect = {
-                                        conversationId = ""
-                                        entry.select(it)
-                                        tab = "Chats"
-                                    },
-                                    onDirect = { tab = "GlobalDirect" },
-                                    onNotifications = { tab = "GlobalNotifications" },
-                                )
-                            "GlobalNotifications" ->
-                                GlobalNotifications(
-                                    inboxes,
-                                    scopes,
-                                    serverNames,
-                                    onBack = { tab = "Servers" },
-                                    onOpen = ::enterConversation,
-                                )
-                            "GlobalDirect" ->
-                                conversationStates.SaveableStateProvider("global/direct") {
-                                    GlobalDirectMessages(
-                                        scopes,
-                                        serverNames,
-                                        onBack = { tab = "Servers" },
-                                        onProfile = { account, user ->
-                                            profileOf = account to user
-                                        },
-                                        onOpen = ::enterConversation,
-                                    )
-                                }
-                            "Settings" ->
-                                if (scope != null)
-                                    ClientSettings(
-                                        scope,
-                                        scope.metadata?.server?.name
-                                            ?: shown
-                                                ?.server
-                                                ?.address
-                                                ?.let(::addressLabel)
-                                                .orEmpty(),
-                                        measure = { client.diskUsage() },
-                                        clearMedia = {
-                                            // Every signed-in account's, as desktop clears them; a
-                                            // partial clear is a failure the settings row reports.
-                                            check(client.clearSignedInMediaCache())
-                                        },
-                                        onBack = { tab = settingsOrigin },
-                                        onLogout = { signOut(scope.account) },
-                                    )
-                                else LaunchedEffect(Unit) { tab = settingsOrigin }
-                            else -> Box(Modifier.fillMaxSize().hazeSource(LocalHaze.current))
-                        }
-                    if (tab != "Settings" && !showingConversation)
-                        FloatingNavigation(
-                            if (tab == "GlobalDirect" || tab == "GlobalNotifications") "Servers"
-                            else tab,
-                            onSelect = { tab = it },
-                            Modifier.align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .padding(16.dp),
-                        )
                     if (showingConversation && scope != null)
                         ConversationRoute(
                             scope,
@@ -499,6 +393,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                             onRevealingChannels = { revealingChannels = it },
                         )
                 }
+                // Over the whole conversation, when its video card goes fullscreen (§7.6).
+                if (showingConversation) CallCardFullscreen()
             }
         }
         profileOf?.let { (account, id) ->
@@ -511,17 +407,24 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
                     onDismiss = { profileOf = null },
                     onMessage = { user ->
                         profileOf = null
-                        coroutines.launch {
-                            runCatching { owner.session.operations().openDirectConversation(user) }
-                                .getOrNull()
-                                ?.let { it.value as? FfiOperationValue.Direct }
-                                ?.let { enterConversation(account, it.value.id) }
-                        }
+                        messagePerson(account, user)
                     },
                 )
         }
         externalAuthor?.let { ExternalProfileSheet(it) { externalAuthor = null } }
-        if (feedback.isNotBlank() && signedIn)
+        CallSoundSheetHost(callDevices)
+        // A call's notice where no call surface shows it, as the app's other notices.
+        callDevices.notice
+            ?.takeIf { callDevices.noticeHosts == 0 }
+            ?.let { notice ->
+                FeedbackPill(
+                    notice,
+                    { callDevices.notice = null },
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp),
+                )
+            }
+        // On the sign-in screen the form shows its own errors; elsewhere the pill does.
+        if (feedback.isNotBlank() && (signedIn || tab != AppTab.Chats))
             FeedbackPill(
                 feedback,
                 { feedback = "" },
@@ -536,15 +439,8 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
             )
     }
     if (adding)
-        ModalBottomSheet(onDismissRequest = { adding = false }) {
-            AddServerForm(
-                entry.opening,
-                entry.error,
-                modifier = Modifier.padding(horizontal = 24.dp).navigationBarsPadding(),
-            ) {
-                addServer(it) { adding = false }
-            }
-            Spacer(Modifier.height(24.dp))
+        PapoSheet(onDismiss = { adding = false }) {
+            AddServerForm(entry.opening, entry.error) { addServer(it) { adding = false } }
         }
 }
 
@@ -624,6 +520,38 @@ private fun SignIn(
     )
 }
 
+/**
+ * Another account for [server] (papo-compose-design §2.4, Accounts on this server): the server's
+ * own sign-in, which makes the new account the active one. Back or a sign-in ends it.
+ */
+@Composable
+private fun AddAccount(
+    client: FfiClient,
+    server: com.papo.sdk.generated.FfiSavedServer,
+    onDone: () -> Unit,
+    onRecovery: () -> Unit,
+) {
+    val fresh = ShownServer(server, account = null)
+    val auth = rememberAuth(client, fresh)
+    if (auth == null) {
+        // The server's sign-in could not open: nothing to show, so the screen ends.
+        LaunchedEffect(Unit) { onDone() }
+        return
+    }
+    val state by auth.stateWithLifecycle()
+    BackHandler(onBack = onDone)
+    SignIn(
+        client,
+        fresh,
+        auth,
+        state,
+        onBack = onDone,
+        onSwitch = onDone,
+        onRecovery = onRecovery,
+        onSignedIn = onDone,
+    )
+}
+
 /** The open conversation of the account it was opened from. */
 @Composable
 private fun ConversationRoute(
@@ -633,20 +561,33 @@ private fun ConversationRoute(
     onBack: () -> Unit,
     onRevealingChannels: (Boolean) -> Unit,
 ) {
+    val voice =
+        scope.channels.rows.items.firstOrNull { it.id == channelId }?.kind ==
+            com.papo.sdk.generated.FfiChannelKind.VOICE
     key(scope, channelId, focus) {
-        ConversationScreen(
-            scope,
-            channelId,
-            onBack,
-            onRevealingChannels,
-            focusMessage = focus.ifEmpty { null },
-        )
+        // A call channel opens as the call screen (papo-compose-design §7.4, §7.6).
+        if (voice)
+            CallScreen(
+                scope,
+                channelId,
+                onBack,
+                onRevealingChannels,
+                focusMessage = focus.ifEmpty { null },
+            )
+        else
+            ConversationScreen(
+                scope,
+                channelId,
+                onBack,
+                onRevealingChannels,
+                focusMessage = focus.ifEmpty { null },
+            )
     }
 }
 
 /** An account whose server has not confirmed it yet: say so, and offer to try again now. */
 @Composable
-private fun AccountConnecting(onRetry: () -> Unit) {
+internal fun AccountConnecting(onRetry: () -> Unit) {
     Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)

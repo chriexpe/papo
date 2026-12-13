@@ -1,17 +1,7 @@
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiTrimGrid
 import com.papo.sdk.generated.FfiTrimRange
 import com.papo.sdk.generated.formatTrimTime
@@ -34,7 +24,7 @@ internal fun AudioTrimEditor(
     val editing = rememberTrimEditing(tile.key, grid, tile.edit.trim)
     val player = rememberTrimPlayer(tile, editing.selection) { editing.changed() }
     val duration = editing.selection.durationUs()
-    FullScreenEditor(
+    EditorShell(
         ui(R.string.trim_audio),
         "audio-trim-editor",
         onDismiss,
@@ -43,28 +33,17 @@ internal fun AudioTrimEditor(
             onSave(editing.saved())
             onDismiss()
         },
+        about = "${tile.filename} · ${formatTrimTime(duration)}",
+        note = trimNote(tile, duration, editing.kept),
+        saveTag = "trim-save",
     ) {
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                "${tile.filename} · ${formatTrimTime(duration)}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        EditorBody {
             val levels = rememberTileWaveform(tile)
             TrimStage(editing, onMoved = { player.stop() }) {
                 WaveformBars(levels, it, Color.White.copy(alpha = .85f))
             }
             TrimPlayRow(editing, player)
             TrimFieldsRow(editing, player)
-            Text(
-                trimNote(tile, duration, editing.kept),
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

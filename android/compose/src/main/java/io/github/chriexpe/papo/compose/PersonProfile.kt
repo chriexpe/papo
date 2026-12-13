@@ -37,17 +37,16 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -122,7 +121,11 @@ internal fun UserProfileSheet(
     val mine = id == scope.account.userId
     val blocked = scope.blocked(id)
     LaunchedEffect(scope, id) { scope.loadProfile(id) }
-    var blockDialog by remember(id) { mutableStateOf(false) }
+    // Block and Unblock apply at once, each undone the same way (`docs/design.md` §8); the button
+    // turns into the other when the SDK's block list follows.
+    var blocking by remember(id) { mutableStateOf(false) }
+    var blockError by remember(id) { mutableStateOf("") }
+    val coroutines = rememberCoroutineScope()
     var recoveryLink by remember(id) { mutableStateOf(false) }
     var copied by remember(id) { mutableStateOf(false) }
     ModalBottomSheet(
@@ -305,9 +308,32 @@ internal fun UserProfileSheet(
                             ui(if (blocked) R.string.unblock_person else R.string.block_person),
                             if (blocked) Icons.Outlined.PersonAdd else Icons.Outlined.PersonOff,
                             tag = "profile-block-person",
+                            color = if (blocked) PapoTheme.colors.link else null,
                         ) {
-                            blockDialog = true
+                            if (!blocking) {
+                                blocking = true
+                                blockError = ""
+                                coroutines.launch {
+                                    try {
+                                        if (blocked) scope.session.operations().unblockUser(id)
+                                        else scope.session.operations().blockUser(id)
+                                    } catch (cancellation: CancellationException) {
+                                        throw cancellation
+                                    } catch (_: Exception) {
+                                        blockError = ui(R.string.sign_in_error_failed)
+                                    } finally {
+                                        blocking = false
+                                    }
+                                }
+                            }
                         }
+                    if (blockError.isNotBlank())
+                        Text(
+                            blockError,
+                            Modifier.padding(horizontal = 16.dp),
+                            style = PapoTheme.look.type.small,
+                            color = PapoTheme.colors.danger,
+                        )
                     if (!mine && scope.serverCapabilities?.resetOtherPassword == true)
                         ProfileAction(ui(R.string.generate_recovery_link_2), Icons.Outlined.Key) {
                             recoveryLink = true
@@ -325,25 +351,37 @@ internal fun UserProfileSheet(
             }
         }
     }
-    if (blockDialog) PersonBlockDialog(scope, id, name, blocked) { blockDialog = false }
     if (recoveryLink) RecoveryLinkDialog(scope, id, name) { recoveryLink = false }
 }
 
+/** A presence mark; [ring] is the surface it sits on, so the dot reads as cut out of it. */
 @Composable
-private fun PresenceDot(presence: FfiPresenceMark?, modifier: Modifier) {
+internal fun PresenceDot(
+    presence: FfiPresenceMark?,
+    modifier: Modifier,
+    small: Boolean = false,
+    ring: androidx.compose.ui.graphics.Color? = null,
+) {
+    val colors = PapoTheme.colors
     val (color, label) =
         when (presence) {
-            FfiPresenceMark.AVAILABLE -> Color(0xFF50B77B) to "Online"
-            FfiPresenceMark.AWAY -> Color(0xFFF0B63F) to "Away"
-            FfiPresenceMark.BUSY -> Color(0xFFDC6666) to "Busy"
-            else -> MaterialTheme.colorScheme.outline to "Offline"
+            FfiPresenceMark.AVAILABLE -> colors.presenceOnline to "Online"
+            FfiPresenceMark.AWAY -> colors.presenceAway to "Away"
+            FfiPresenceMark.BUSY -> colors.presenceBusy to "Busy"
+            else -> colors.presenceOffline to "Offline"
         }
+    // A small dot sits on a 36 avatar in a pill; the large one on a profile card.
+    val (side, width, inset) = if (small) Triple(12.dp, 2.dp, 0.dp) else Triple(18.dp, 3.dp, 4.dp)
     Box(
         modifier
-            .padding(4.dp)
-            .size(18.dp)
+            .padding(inset)
+            .size(side)
             .background(color, CircleShape)
-            .border(3.dp, MaterialTheme.colorScheme.surfaceContainerLow, CircleShape)
+            .border(
+                width,
+                ring ?: if (small) colors.surfacePill else colors.surfaceTile,
+                CircleShape,
+            )
             .semantics { contentDescription = uiLabel(label) }
     )
 }
@@ -354,11 +392,12 @@ private fun ProfileAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     trailing: Boolean = false,
     tag: String = "",
+    color: Color? = null,
     onClick: () -> Unit,
 ) {
     ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(icon, null) },
+        headlineContent = { Text(label, color = color ?: Color.Unspecified) },
+        leadingContent = { Icon(icon, null, tint = color ?: LocalContentColor.current) },
         trailingContent =
             if (trailing) {
                 { Icon(Icons.Outlined.ChevronRight, null) }
@@ -384,70 +423,6 @@ private fun ProfileSection(label: String, content: @Composable ColumnScope.() ->
         )
         content()
     }
-}
-
-/** Blocking or unblocking asks first; the SDK applies it and its block list follows. */
-@Composable
-internal fun PersonBlockDialog(
-    scope: AccountScope,
-    id: String,
-    name: String,
-    blocked: Boolean,
-    onDismiss: () -> Unit,
-) {
-    val coroutines = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = {
-            Text(
-                ui(
-                    if (blocked) R.string.unblock_person_title else R.string.block_person_title,
-                    name,
-                )
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    ui(
-                        if (blocked) R.string.unblock_person_explanation
-                        else R.string.block_person_explanation
-                    )
-                )
-                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !busy,
-                onClick = {
-                    busy = true
-                    error = ""
-                    coroutines.launch {
-                        try {
-                            if (blocked) scope.session.operations().unblockUser(id)
-                            else scope.session.operations().blockUser(id)
-                            onDismiss()
-                        } catch (cancellation: CancellationException) {
-                            throw cancellation
-                        } catch (_: Exception) {
-                            error = ui(R.string.sign_in_error_failed)
-                        } finally {
-                            busy = false
-                        }
-                    }
-                },
-                modifier = Modifier.testTag("confirm-person-block"),
-            ) {
-                Text(ui(if (blocked) R.string.unblock_person else R.string.block_person))
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text(ui(R.string.cancel)) }
-        },
-    )
 }
 
 /** A bridged or app author's card: who they are, where from, their page and Copy name. */

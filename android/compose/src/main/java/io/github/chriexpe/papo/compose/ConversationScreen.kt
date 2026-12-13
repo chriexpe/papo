@@ -6,7 +6,6 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.items
@@ -15,15 +14,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,7 +42,8 @@ import kotlinx.coroutines.launch
 /**
  * One open conversation: its SDK timeline window, reading overlay and composer, with the
  * established layout (floating header, read markers, shortcut pills, composer). A jump, a return to
- * the latest messages or a catch-up opens a new window; the old one is released.
+ * the latest messages or a catch-up opens a new window; the old one is released. A call channel's
+ * Chat side passes its own [header], which reports its height.
  */
 @Composable
 internal fun ConversationScreen(
@@ -49,6 +52,7 @@ internal fun ConversationScreen(
     onBack: () -> Unit,
     onRevealingChannels: (Boolean) -> Unit = {},
     focusMessage: String? = null,
+    header: (@Composable BoxScope.(onHeight: (Dp) -> Unit) -> Unit)? = null,
 ) {
     val channelRow = scope.channels.rows.items.firstOrNull { it.id == channelId }
     val directRow = scope.directs.rows.items.firstOrNull { it.channelId == channelId }
@@ -66,18 +70,14 @@ internal fun ConversationScreen(
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val openProfile = LocalOpenProfile.current
     val serverName = scope.metadata?.server?.name.orEmpty()
-    var emojiPicker by remember(draftKey) { mutableStateOf(false) }
-    var pickerSearch by remember(draftKey) { mutableStateOf("") }
-    var pickerSearchRequested by remember(draftKey) { mutableStateOf(false) }
+    // The composer's picker and its open tab, or none (papo-compose-design §5).
+    var picker by remember(draftKey) { mutableStateOf<PickerTab?>(null) }
+    var editing by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
+    // Editing happens in the composer, with its own draft (papo-compose-design §6).
+    val edit = remember(editing) { editing?.let { MessageEdit(scope, channelId, it) } }
     var pickerDetail by remember(draftKey) { mutableStateOf<String?>(null) }
     var reactingTo by remember(draftKey) { mutableStateOf<String?>(null) }
-    var gifPicker by remember(draftKey) { mutableStateOf(false) }
     var showingMembers by remember(draftKey) { mutableStateOf(false) }
-    fun closeEmojiPicker() {
-        emojiPicker = false
-        pickerSearchRequested = false
-        pickerSearch = ""
-    }
 
     // The window: what to open and how many times a new one was asked for.
     val savedPosition =
@@ -162,9 +162,17 @@ internal fun ConversationScreen(
         if (keyboardVisible || imeInsets.getBottom(density) > 0) {
             keyboard?.hide()
             focus.clearFocus()
-        } else if (emojiPicker) closeEmojiPicker() else onBack()
+        } else if (picker != null) picker = null
+        // Back leaves an edit, the chat draft as it was.
+        else if (edit != null) {
+            // A save in flight finishes first: its end clears the edit.
+            if (!edit.busy) editing = null
+        } else onBack()
     }
     var headerHeight by remember { mutableStateOf(90.dp) }
+    // Where the conversation and the open picker's panel start, in the window, for a press outside.
+    var conversationTop by remember { mutableFloatStateOf(0f) }
+    var pickerTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     var composerHeight by remember { mutableStateOf(90.dp) }
     var highlighted by remember(draftKey) { mutableStateOf<String?>(null) }
     var viewportPhase by
@@ -188,10 +196,7 @@ internal fun ConversationScreen(
     var selected by remember(draftKey) { mutableStateOf<String?>(null) }
     // The custom card whose long press opened the actions: Edit then edits that card.
     var selectedEmbed by remember(draftKey) { mutableStateOf<String?>(null) }
-    var editing by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
     var editingEmbeds by remember(draftKey) { mutableStateOf<Pair<MessageItem, Int>?>(null) }
-    var deleting by remember(draftKey) { mutableStateOf<MessageSheetResult.Delete?>(null) }
-    var retrying by remember(draftKey) { mutableStateOf<MessageItem?>(null) }
     var showingPins by remember(draftKey) { mutableStateOf(false) }
     var reactionPeople by
         remember(draftKey) { mutableStateOf<Pair<String, FfiReactionEmoji?>?>(null) }
@@ -204,14 +209,10 @@ internal fun ConversationScreen(
             !windowFocused ||
             viewedMedia != null ||
             selected != null ||
-            editing != null ||
             editingEmbeds != null ||
-            deleting != null ||
-            retrying != null ||
             reactionPeople != null ||
             showingPins ||
-            emojiPicker ||
-            gifPicker ||
+            picker != null ||
             showingMembers ||
             reactingTo != null
     val currentBlocked by rememberUpdatedState(readingBlocked)
@@ -440,6 +441,14 @@ internal fun ConversationScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .imePadding()
                 .navigationBarsPadding()
+                .onGloballyPositioned { conversationTop = it.positionInRoot().y }
+                .closePickerOutside(
+                    open = picker != null,
+                    above = { pickerTop - conversationTop },
+                    below = { with(density) { headerHeight.toPx() } },
+                ) {
+                    picker = null
+                }
         ) {
             ConversationRows(
                 scope,
@@ -451,6 +460,9 @@ internal fun ConversationScreen(
                 contentPadding =
                     PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
                 highlighted = highlighted,
+                // The pressed message stays lit above its sheet (§5); the message replied to or
+                // edited while its bar is open (`docs/design.md` §4, highlight.selected).
+                lit = selected ?: editing?.id ?: composer.reply,
                 interactive = !overlayBlocking && viewedMedia == null,
                 activePlayer = activeMedia,
                 interactions = routed,
@@ -470,27 +482,39 @@ internal fun ConversationScreen(
                 appearance.avatars && !LocalMessageAppearance.current.extraCompact,
             )
 
-            ConversationHeader(
-                scope,
-                channelName,
-                channelTopic,
-                direct,
-                descriptionExpanded,
-                onToggleDescription = {
-                    descriptionTouched = true
-                    descriptionExpanded = !descriptionExpanded
-                },
-                onBack = onBack,
-                onPins = {
-                    keyboard?.hide()
-                    focus.clearFocus()
-                    showingPins = true
-                },
-                onMembers = {
-                    keyboard?.hide()
-                    showingMembers = true
-                },
-                onHeight = { headerHeight = it },
+            // The call row tucks into its capsule while reading older messages or typing (§7.2).
+            val typing = WindowInsets.ime.getBottom(density) > 0
+            val tuck = rememberCallTuck(away = !nearBottom || typing)
+            CompositionLocalProvider(LocalCallTuck provides tuck) {
+                if (header != null) header { headerHeight = it }
+                else
+                    ConversationHeader(
+                        scope,
+                        channelName,
+                        channelTopic,
+                        direct,
+                        descriptionExpanded,
+                        onToggleDescription = {
+                            descriptionTouched = true
+                            descriptionExpanded = !descriptionExpanded
+                        },
+                        onBack = onBack,
+                        onPins = {
+                            keyboard?.hide()
+                            focus.clearFocus()
+                            showingPins = true
+                        },
+                        onMembers = {
+                            keyboard?.hide()
+                            showingMembers = true
+                        },
+                        onHeight = { headerHeight = it },
+                    )
+            }
+            // The call's video, when it shows here, hangs under the header (§7.3).
+            CallVideoCard(
+                // One gap under the header pill: its height less its own margins, plus the gap.
+                top = headerHeight - LocalUiDimensions.current.floatingPadding * 2 + 8.dp
             )
             val clearsCatchUp =
                 appearance.catchUpHourglass &&
@@ -527,40 +551,56 @@ internal fun ConversationScreen(
                 opening = openingNewer,
                 seeking = seeking,
                 focusRequester = composerFocus,
+                edit = edit,
+                onEditDone = { editing = null },
                 onCancelOpening = { jumpToLatest() },
                 onOpenOriginal = ::openOriginal,
                 onSent = { jumpToLatest() },
-                onEmoji = {
-                    keyboard?.hide()
-                    emojiPicker = true
+                pickerTab = picker,
+                // A tab's button opens the picker on it, and closes it when it is the open one.
+                // Opening lowers the keyboard (§5); the field taking focus closes the picker.
+                onPicker = { tab ->
+                    if (picker == tab) picker = null
+                    else {
+                        keyboard?.hide()
+                        focus.clearFocus()
+                        picker = tab
+                    }
                 },
-                onGif = {
-                    keyboard?.hide()
-                    gifPicker = true
-                },
+                onFieldFocus = { picker = null },
                 onHeight = { composerHeight = it },
             )
-            if (emojiPicker)
-                FloatingEmojiPicker(
-                    scope = scope,
-                    query = pickerSearch,
-                    onQueryChange = { pickerSearch = it },
-                    searchFocusRequested = pickerSearchRequested,
-                    onSearchFocus = { pickerSearchRequested = true },
-                    onClose = ::closeEmojiPicker,
-                    onPick = { emoji ->
+            picker?.let { tab ->
+                ExpressionPicker(
+                    scope,
+                    tab,
+                    onPickEmoji = { emoji ->
                         val token = emoji.composerToken(scope)
-                        if (token.isNotEmpty()) composer.update(composer.draft.insert(token))
+                        val edited = edit
+                        if (token.isEmpty()) Unit
+                        else if (edited != null) edited.draft = edited.draft.insert(token)
+                        else composer.update(composer.draft.insert(token))
+                    },
+                    onPickGif = { choice ->
+                        picker = null
+                        composer.sendGif(choice) { jumpToLatest() }
                     },
                     onDetail = { pickerDetail = it },
+                    onPanelTop = { pickerTop = it },
                     modifier =
                         Modifier.align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .fillMaxHeight()
-                            // Equal 8 dp gaps below the header pill and above the composer.
-                            .padding(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp)
+                            // As wide as the composer, and the same gap above it as at its sides:
+                            // the composer's height already holds its own top padding.
+                            .padding(
+                                top = headerHeight + 8.dp,
+                                bottom = composerHeight - LocalUiDimensions.current.composerPadding,
+                            )
+                            .padding(LocalUiDimensions.current.composerPadding)
                             .zIndex(5f),
                 )
+            }
         }
     }
     selected?.let { id ->
@@ -573,7 +613,7 @@ internal fun ConversationScreen(
                 scope,
                 channelId,
                 message,
-                pins,
+                pins.pinned(message.id),
                 embed = selectedEmbed,
                 onDismiss = { selected = null },
             ) { result ->
@@ -583,19 +623,13 @@ internal fun ConversationScreen(
                     is MessageSheetResult.Edit -> editing = result.message
                     is MessageSheetResult.EditEmbeds ->
                         editingEmbeds = result.message to result.index
-                    is MessageSheetResult.Delete -> deleting = result
-                    is MessageSheetResult.Retry -> retrying = result.message
-                    is MessageSheetResult.Reactions -> reactionPeople = result.message.id to null
                     is MessageSheetResult.MoreReactions -> reactingTo = result.id
                 }
             }
     }
-    editing?.let { EditMessageSheet(scope, channelId, it) { editing = null } }
     editingEmbeds?.let { (message, index) ->
         EditMessageEmbeds(scope, channelId, message, index) { editingEmbeds = null }
     }
-    deleting?.let { DeleteMessageDialog(scope, channelId, it.message, it.by) { deleting = null } }
-    retrying?.let { RetrySendingDialog(scope, it) { retrying = null } }
     pickerDetail?.let { id -> StickerDetails(scope, id) { pickerDetail = null } }
     if (showingMembers)
         MembersSheet(
@@ -604,13 +638,8 @@ internal fun ConversationScreen(
             onDismiss = { showingMembers = false },
             onProfile = { openProfile(it) },
         )
-    if (gifPicker)
-        GifPicker(scope, onDismiss = { gifPicker = false }) { choice ->
-            gifPicker = false
-            composer.sendGif(choice) { jumpToLatest() }
-        }
     reactingTo?.let { id ->
-        EmojiPicker(scope, onDismiss = { reactingTo = null }) { emoji ->
+        ReactionEmojiSheet(scope, onDismiss = { reactingTo = null }) { emoji ->
             reactingTo = null
             scope.work.launch { scope.setReaction(channelId, id, emoji, add = true) }
         }
@@ -636,18 +665,4 @@ internal fun ConversationScreen(
             MediaViewer(media) { viewedMedia = null }
         }
     }
-}
-
-@Composable
-internal fun SheetAction(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(icon, null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
-    )
 }

@@ -53,7 +53,6 @@ internal class VoiceRecorder(private val composer: ConversationComposer) {
         private set
 
     private var recording: FfiRecording? = null
-    private var sendWhenDone: (() -> Unit)? = null
 
     /** Starts recording for this conversation; nothing happens while one already runs. */
     fun start() {
@@ -76,16 +75,13 @@ internal class VoiceRecorder(private val composer: ConversationComposer) {
                 return
             }
         recording = started
-        sendWhenDone = null
         shown = RecorderShown.Starting
         follow(started, MESSAGE_FILES_BYTES - held)
     }
 
-    /** Stops and keeps what was recorded; with [onSent], the message goes once the file is in. */
-    fun stop(onSent: (() -> Unit)? = null) {
-        val running = recording ?: return
-        if (onSent != null) sendWhenDone = onSent
-        running.stop()
+    /** Stops and keeps what was recorded in the tray; nothing is sent until Send (§6). */
+    fun stop() {
+        recording?.stop()
     }
 
     /** Drops the recording. */
@@ -132,9 +128,6 @@ internal class VoiceRecorder(private val composer: ConversationComposer) {
                     FfiRecordingEnd.MICROPHONE_TAKEN -> composer.note(ui(R.string.record_call_took))
                     else -> {}
                 }
-                val send = sendWhenDone
-                sendWhenDone = null
-                if (send != null) composer.send(send)
                 return true
             }
             is FfiRecordingState.Discarded -> {

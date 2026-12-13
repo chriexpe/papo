@@ -57,8 +57,9 @@ internal class AppSdk(private val application: Application) {
 
     /**
      * Asks every saved account to reconnect now, as desktop does after a resume or a network
-     * change: an open socket may be dead without knowing it. The SDK keeps its own backoff; a hint
-     * only shortens the wait, and a signed-out account refuses it.
+     * change: an open socket may be dead without knowing it. The SDK checks an online account's
+     * socket and keeps it when it answers (so a call on it goes on), replaces a dead one, and keeps
+     * its own backoff otherwise; a signed-out account refuses the hint.
      */
     fun reconnectAll() {
         val client = (opening.value as? SdkOpening.Ready)?.client ?: return

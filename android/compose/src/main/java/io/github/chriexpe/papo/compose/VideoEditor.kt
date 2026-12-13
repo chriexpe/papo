@@ -3,18 +3,14 @@ package io.github.chriexpe.papo.compose
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -55,24 +51,39 @@ internal fun VideoEditor(
         }
     }
     if (ready == null || session == null) {
-        FullScreenEditor(
+        val colors = PapoTheme.colors
+        val look = PapoTheme.look
+        EditorShell(
             ui(R.string.edit_video),
             "video-editor",
             onDismiss,
-            canSave = false,
             onSave = {},
+            about = tile.filename,
+            canSave = false,
+            saveTag = "trim-save",
         ) {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(look.spaceXl),
+                contentAlignment = Alignment.Center,
+            ) {
                 if (reading == VideoReading.Reading)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(12.dp))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(look.spaceMd),
+                    ) {
+                        CircularProgressIndicator(color = colors.accent)
                         Text(
                             ui(R.string.video_reading),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = look.type.body,
+                            color = colors.textSecondary,
                         )
                     }
-                else Text(ui(R.string.video_unreadable), color = MaterialTheme.colorScheme.error)
+                else
+                    Text(
+                        ui(R.string.video_unreadable),
+                        style = look.type.body,
+                        color = colors.danger,
+                    )
             }
         }
         return
@@ -138,11 +149,14 @@ private fun VideoEditing(
     val canSave = remember(trim, chosen, anonymize) { plannable(trim) }
     // The keyboard takes the preview's room while Start or End is typed.
     val typing = WindowInsets.isImeVisible
-    FullScreenEditor(
+    val look = PapoTheme.look
+    EditorShell(
         ui(R.string.edit_video),
         "video-editor",
         onDismiss,
+        about = tile.filename,
         canSave = canSave,
+        saveTag = "trim-save",
         onSave = {
             player.stop()
             // Typed times count at Save; choices the plan refuses with them stay open to change.
@@ -156,9 +170,10 @@ private fun VideoEditing(
             }
         },
     ) {
+        // The picture and its timeline stay put; the rest scrolls under them.
         Column(
-            Modifier.padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(horizontal = look.spaceLg),
+            verticalArrangement = Arrangement.spacedBy(look.spaceMd),
         ) {
             if (!typing)
                 AndroidView(
@@ -173,20 +188,15 @@ private fun VideoEditing(
                     modifier =
                         Modifier.fillMaxWidth()
                             .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(look.radiusCard))
                             .background(Color.Black),
                 )
-            TrimStage(editing, onMoved = { player.showPlayhead() }) {
+            TrimStage(editing, onMoved = player::show, onDragging = player::scrub) {
                 VideoFrameStrip(session, tile, editing.selection.durationUs(), it)
             }
             TrimPlayRow(editing, player)
         }
-        Column(
-            Modifier.weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        EditorBody {
             TrimFieldsRow(editing, player)
             VideoOptions(choices, trim, anonymize, chosen) { chosen++ }
         }

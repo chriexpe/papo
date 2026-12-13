@@ -1,240 +1,226 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+// Settings › Appearance (papo-compose-design §8.2, at parity with the desktop): a pinned preview,
+// then Colour (Theme, Background colour, Accent), Messages (Message spacing, whose sheet holds
+// Group
+// consecutive messages: one control, Christian 2026-12-12) and Shape and type (the sheet, Use the
+// system font). A choice or an adjustment opens a sheet that stops under the preview, so the change
+// shows as it happens. Every value is this device's (`DeviceLook`); the sheets are
+// `AppearanceSheets` and `BackgroundColourSheet`.
 
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeSource
+import io.github.chriexpe.papo.compose.design.Accent
+import io.github.chriexpe.papo.compose.design.Background
+import io.github.chriexpe.papo.compose.design.Theme
+import io.github.chriexpe.papo.compose.design.oklch
+import kotlin.math.roundToInt
 
-internal data class AppearanceSwitch(
-    val key: String,
-    val title: String,
-    val summary: String,
-    val default: Boolean = true,
-)
+/** The sheets the page opens, one at a time. */
+private enum class AppearanceSheet {
+    Theme,
+    Background,
+    Spacing,
+    Shape,
+}
 
-internal val appearanceSwitches
-    get() =
-        listOf(
-            AppearanceSwitch(
-                "catch-up-hourglass",
-                ui(R.string.catch_up_hourglass),
-                ui(R.string.show_skipped_unread_blocks_and_their_navigation_controls),
-            ),
-            AppearanceSwitch(
-                "open-newest",
-                ui(R.string.open_at_newest_message),
-                ui(R.string.turn_off_to_return_to_where_you_left_off),
-            ),
-            AppearanceSwitch(
-                "avatars",
-                ui(R.string.show_avatars),
-                ui(R.string.keep_profile_pictures_beside_messages),
-            ),
-            AppearanceSwitch(
-                "enter-to-send",
-                ui(R.string.enter_to_send),
-                ui(R.string.enter_to_send_description),
-                false,
-            ),
-            AppearanceSwitch(
-                "timestamps",
-                ui(R.string.show_timestamps),
-                ui(R.string.display_the_time_beside_each_author),
-            ),
-            AppearanceSwitch(
-                "animations",
-                ui(R.string.animate_gifs_and_stickers),
-                ui(R.string.turn_off_motion_while_keeping_images_visible),
-            ),
-            AppearanceSwitch(
-                "description",
-                ui(R.string.show_channel_description_on_open),
-                ui(R.string.expand_it_for_six_seconds_tap_to_keep_it_open),
-                false,
-            ),
-        )
+/** A swatch's touch target (§3), for fitting the accents beside the row's name. */
+private val SWATCH_TARGET = 44.dp
+
+/** Room the Accent row keeps for its name beside the swatches. */
+private val ACCENT_NAME = 88.dp
 
 @Composable
-internal fun AppearanceSettings() {
+internal fun AppearanceSettings(onBack: () -> Unit) {
     val prefs = LocalClientPreferences.current
-    var highlightEditor by remember { mutableStateOf(false) }
-    var densityEditor by remember { mutableStateOf(false) }
-    var fontEditor by remember { mutableStateOf(false) }
-    val target = LocalSettingTarget.current
-    val list = rememberLazyListState()
-    val order =
-        listOf(
-            "preview",
-            "preview-note",
-            "theme-label",
-            "theme",
-            "glass",
-            "ui-density",
-            "account-note",
-            "text-size",
-            "message-density",
-            "conversation-label",
-            "highlight-colors",
-        ) + appearanceSwitches.map { it.key }
-    LaunchedEffect(target) {
-        val index = order.indexOf(target)
-        if (index >= 0) list.scrollToItem(index)
-    }
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("appearance-settings"),
-        state = list,
-        contentPadding =
-            PaddingValues(
-                LocalUiDimensions.current.screenPadding,
-                8.dp,
-                LocalUiDimensions.current.screenPadding,
-                40.dp,
-            ),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        item("preview") {
-            SettingsCard {
-                AccountMessagePreview(
-                    prefs.messageAppearance,
-                    showAvatars = prefs.avatars,
-                    showTimestamps = prefs.timestamps,
+    val colors = PapoTheme.colors
+    var sheet by remember { mutableStateOf<AppearanceSheet?>(null) }
+    SettingsPage(
+        ui(R.string.appearance),
+        onBack,
+        Modifier.testTag("appearance-settings"),
+        scope = ui(R.string.scope_device),
+        preview = {
+            AccountMessagePreview(
+                prefs.messageAppearance,
+                showAvatars = prefs.avatars,
+                showTimestamps = prefs.timestamps,
+                modifier =
+                    Modifier.clip(RoundedCornerShape(PapoTheme.look.blockOuter))
+                        .background(colors.surfaceContent),
+            )
+        },
+        sheetOpen = sheet != null,
+    ) { previewBottom ->
+        RowGroup(label = ui(R.string.colour_group)) {
+            row {
+                SettingRow(
+                    ui(R.string.theme),
+                    end = RowEnd.Choice(prefs.themeChoice.label),
+                    target = "theme",
+                    onClick = { sheet = AppearanceSheet.Theme },
                 )
             }
-        }
-        item("preview-note") {
-            Text(
-                ui(R.string.a_live_preview_of_your_theme_and_conversation_layout),
-                Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item("theme-label") { SettingsLabel("Theme") }
-        item("theme") {
-            SettingsCard {
-                Column(Modifier.then(settingTarget("theme")).padding(16.dp)) {
-                    Text(ui(R.string.theme), style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("System", "Light", "Dark").forEach { choice ->
-                            FilterChip(
-                                prefs.theme == choice,
-                                { prefs.set("theme", choice) },
-                                label = { Text(uiLabel(choice)) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item("glass") {
-            SettingsCard {
-                SettingsSwitch(
-                    ui(R.string.frosted_controls),
-                    ui(R.string.blur_the_content_behind_floating_bars_and_pills),
-                    prefs.glass,
-                    "glass",
-                ) {
-                    prefs.set("glass", it)
-                }
-            }
-        }
-        item("ui-density") {
-            SettingsCard {
-                Column(Modifier.then(settingTarget("ui-density")).padding(16.dp)) {
-                    Text(ui(R.string.ui_density), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        ui(R.string.ui_density_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        UiDensity.entries.forEach { density ->
-                            FilterChip(
-                                prefs.uiDensity == density,
-                                { prefs.set("ui-density", density.value) },
-                                label = { Text(density.label) },
-                                modifier = Modifier.testTag("ui-density-${density.value}"),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item("account-note") {
-            Text(
-                ui(R.string.appearance_device_scope),
-                Modifier.padding(8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item("text-size") {
-            SettingsCard {
-                SettingsLink(
-                    ui(R.string.account_text_size),
-                    ui(R.string.account_text_size_description),
-                    Icons.Outlined.FormatSize,
-                    onClick = { fontEditor = true },
-                    target = "text-size",
+            row {
+                SettingRow(
+                    ui(R.string.background_colour),
+                    end = RowEnd.Opens(backgroundValue(prefs.background)),
+                    target = "background",
+                    onClick = { sheet = AppearanceSheet.Background },
                 )
             }
+            row { AccentRow() }
         }
-        item("message-density") {
-            SettingsCard {
-                SettingsLink(
+        RowGroup(label = ui(R.string.messages_group)) {
+            row {
+                SettingRow(
                     ui(R.string.message_density),
-                    ui(R.string.message_density_description),
-                    Icons.Outlined.FormatLineSpacing,
-                    onClick = { densityEditor = true },
+                    end = RowEnd.Choice(ui(prefs.messageAppearance.density.labelId)),
                     target = "message-density",
+                    onClick = { sheet = AppearanceSheet.Spacing },
                 )
             }
         }
-        item("conversation-label") { SettingsLabel(ui(R.string.conversations)) }
-        item("highlight-colors") {
-            SettingsCard {
-                SettingsLink(
-                    ui(R.string.message_highlighting),
-                    ui(R.string.highlight_settings_description),
-                    Icons.Outlined.Palette,
-                    onClick = { highlightEditor = true },
-                    target = "highlight-colors",
+        RowGroup(label = ui(R.string.shape_and_type)) {
+            row {
+                SettingRow(
+                    ui(R.string.shape_and_type),
+                    end =
+                        RowEnd.Choice(
+                            prefs.scale.preset?.let { ui(it.labelId) } ?: ui(R.string.preset_custom)
+                        ),
+                    target = "shape",
+                    onClick = { sheet = AppearanceSheet.Shape },
+                )
+            }
+            row {
+                SettingRow(
+                    ui(R.string.use_system_font),
+                    summary = ui(R.string.use_system_font_sub),
+                    end = RowEnd.Switch(prefs.systemFont) { prefs.set("system-font", it) },
+                    target = "system-font",
                 )
             }
         }
-        items(appearanceSwitches, key = { it.key }) { entry ->
-            SettingsCard {
-                SettingsSwitch(
-                    entry.title,
-                    entry.summary,
-                    prefs.boolean(entry.key, entry.default),
-                    entry.key,
-                ) {
-                    prefs.set(entry.key, it)
-                }
-            }
+        val close = { sheet = null }
+        when (sheet) {
+            AppearanceSheet.Theme -> ThemeSheet(previewBottom, close)
+            AppearanceSheet.Background -> BackgroundColourSheet(previewBottom, close)
+            AppearanceSheet.Spacing -> MessageSpacingSheet(previewBottom, close)
+            AppearanceSheet.Shape -> ShapeSheet(previewBottom, close)
+            null -> {}
         }
     }
-    if (fontEditor)
-        AccountAppearanceEditor(
-            density = false,
-            onDismiss = { fontEditor = false },
-        )
-    if (densityEditor)
-        AccountAppearanceEditor(
-            density = true,
-            onDismiss = { densityEditor = false },
-        )
-    if (highlightEditor) HighlightSettingsSheet(onDismiss = { highlightEditor = false })
 }
+
+/**
+ * Accent: six swatches in the row beside its name (§8.2), or under it when the row is too narrow
+ * for both, so every swatch keeps its 44 target.
+ */
+@Composable
+private fun AccentRow() {
+    val prefs = LocalClientPreferences.current
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    val swatches =
+        Accent.entries.map { Swatch.Solid(accentSwatch(it, colors.dark), ui(it.labelId)) }
+    val chosen = Accent.entries.indexOf(prefs.accent)
+    val choose = { index: Int -> prefs.setAccent(Accent.entries[index]) }
+    BoxWithConstraints(
+        Modifier.fillMaxWidth()
+            .clip(rowShape())
+            .background(colors.surfaceTile)
+            .then(settingTarget("accent"))
+            .heightIn(min = 56.dp)
+            .padding(horizontal = look.spaceLg, vertical = look.spaceXs)
+    ) {
+        val name =
+            @Composable {
+                Text(ui(R.string.accent), style = look.type.bodyMedium, color = colors.textPrimary)
+            }
+        if (maxWidth >= ACCENT_NAME + SWATCH_TARGET * Accent.entries.size)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) { name() }
+                SwatchRow(
+                    swatches,
+                    chosen,
+                    choose,
+                    Modifier.width(SWATCH_TARGET * Accent.entries.size),
+                )
+            }
+        else
+            Column(
+                Modifier.padding(vertical = look.spaceSm),
+                verticalArrangement = Arrangement.spacedBy(look.spaceXs),
+            ) {
+                name()
+                SwatchRow(swatches, chosen, choose)
+            }
+    }
+}
+
+/** An accent's swatch: its hue at §4's chroma and the theme's accent lightness. */
+private fun accentSwatch(accent: Accent, dark: Boolean) =
+    oklch(if (dark) 0.70f else 0.555f, 0.18f, accent.hueDegrees).toCompose()
+
+/** The Background colour row's value: the first colour's hue and the strength, or Neutral. */
+private fun backgroundValue(background: Background): String {
+    val first = background.first ?: return ui(R.string.preset_neutral)
+    return ui(
+        R.string.background_value,
+        first.hueDegrees.roundToInt(),
+        (background.strength * 100).roundToInt(),
+    )
+}
+
+/** A theme's name, as its tile and the Theme row show it. */
+internal val Theme.labelId: Int
+    get() =
+        when (this) {
+            Theme.Graphite -> R.string.theme_graphite
+            Theme.Oled -> R.string.theme_oled
+            Theme.Light -> R.string.theme_light
+            Theme.SoftLight -> R.string.theme_soft_light
+        }
+
+/** An accent's name, as its swatch says it. */
+internal val Accent.labelId: Int
+    get() =
+        when (this) {
+            Accent.Blue -> R.string.accent_blue
+            Accent.Indigo -> R.string.accent_indigo
+            Accent.Teal -> R.string.accent_teal
+            Accent.Green -> R.string.accent_green
+            Accent.Pink -> R.string.accent_pink
+            Accent.Orange -> R.string.accent_orange
+        }
+
+/** The Theme row's value: the theme, or Follow the system. */
+internal val ThemeChoice.label: String
+    get() =
+        when (this) {
+            ThemeChoice.FollowSystem -> ui(R.string.theme_follow)
+            is ThemeChoice.Fixed -> ui(theme.labelId)
+        }

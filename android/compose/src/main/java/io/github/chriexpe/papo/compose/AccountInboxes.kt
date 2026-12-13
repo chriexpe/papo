@@ -19,6 +19,9 @@ internal data class InboxEntry(
     val view: FfiNotificationRecordView,
 ) {
     val key: String = "${view.account.serverId}/${view.account.userId}/${view.id}"
+
+    /** When it arrived, in epoch milliseconds (0 when the server gave no time); parsed once. */
+    val atMillis: Long = isoMillis(view.createdAt)
 }
 
 /** One account's loaded inbox. */
@@ -33,8 +36,8 @@ internal data class AccountInbox(
 /**
  * Every signed-in account's notification inbox as the SDK reads it from the server (the reliable
  * list, independent of banners): the first pages together (`notificationInboxes`), older pages per
- * account, and read acknowledgements, which only explicit Read sends. A failed account keeps its
- * Retry without erasing the others.
+ * account, and read acknowledgements, which Activity sends when a row is opened or marked read. A
+ * failed account keeps its Retry without erasing the others.
  */
 @Stable
 internal class AccountInboxes(private val client: FfiClient) {
@@ -55,8 +58,7 @@ internal class AccountInboxes(private val client: FfiClient) {
             accounts.values
                 .flatMap { it.entries }
                 .sortedWith(
-                    compareByDescending<InboxEntry> { isoMillis(it.view.createdAt) }
-                        .thenByDescending { it.view.id }
+                    compareByDescending<InboxEntry> { it.atMillis }.thenByDescending { it.view.id }
                 )
 
     val unread: Int
@@ -69,6 +71,10 @@ internal class AccountInboxes(private val client: FfiClient) {
             try {
                 client.notificationInboxes()
             } catch (cancellation: CancellationException) {
+                // A reload cut short leaves no account stuck loading: older pages stay reachable.
+                accounts.keys.toList().forEach {
+                    accounts[it] = accounts[it]!!.copy(loading = false)
+                }
                 throw cancellation
             } catch (_: Exception) {
                 accounts.keys.toList().forEach {

@@ -6,22 +6,18 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiConnectionState
 import com.papo.sdk.generated.FfiDiskReport
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -35,9 +31,9 @@ private fun FfiConnectionState?.label(): String =
     }
 
 /**
- * Settings › Diagnostics: the account's connection (with Reconnect), the SDK's media cache on this
- * device (its measured size, and Clear for every signed-in account, as desktop does), and the app
- * and Android versions.
+ * Settings › Diagnostics as row groups: the account's connection (with Reconnect), the SDK's media
+ * cache on this device (its measured size, and Clear for every signed-in account, as desktop does,
+ * which asks first), and the app and Android versions.
  */
 @Composable
 internal fun DiagnosticSettings(
@@ -45,22 +41,11 @@ internal fun DiagnosticSettings(
     serverName: String,
     measure: suspend () -> FfiDiskReport,
     clearMedia: suspend () -> Unit,
+    onBack: () -> Unit,
     feedback: (String) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val target = LocalSettingTarget.current
-    val list = rememberLazyListState()
-    LaunchedEffect(target) {
-        val index =
-            when (target) {
-                "reconnect" -> 1
-                "cache" -> 3
-                "version",
-                "android" -> 6
-                else -> -1
-            }
-        if (index >= 0) list.scrollToItem(index)
-    }
+    val colors = PapoTheme.colors
+    val coroutines = rememberCoroutineScope()
     var bytes by remember { mutableStateOf<Long?>(null) }
     var clearing by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
@@ -69,110 +54,88 @@ internal fun DiagnosticSettings(
         bytes = runCatching { measure().mediaBytes.toLong() }.getOrNull()
     }
     LaunchedEffect(Unit) { remeasure() }
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current),
-        state = list,
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    SettingsPage(
+        ui(R.string.diagnostics),
+        onBack,
+        Modifier.testTag("diagnostic-settings"),
+        scope = ui(R.string.scope_device),
     ) {
-        item { SettingsLabel(ui(R.string.connection)) }
-        item {
-            SettingsCard {
-                ListItem(
-                    headlineContent = { Text(serverName) },
-                    supportingContent = { Text(account.connection.label()) },
-                    leadingContent = { Icon(Icons.Outlined.Cloud, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        RowGroup(label = ui(R.string.connection)) {
+            row {
+                SettingRow(
+                    serverName,
+                    summary = account.connection.label(),
+                    icon = Icons.Outlined.Cloud,
                 )
-                SettingsDivider()
-                SettingsLink(
+            }
+            row {
+                SettingRow(
                     ui(R.string.reconnect),
-                    ui(R.string.refresh_the_connection_and_server_state),
-                    Icons.Outlined.Refresh,
-                    { account.session.reconnect() },
+                    summary = ui(R.string.refresh_the_connection_and_server_state),
+                    icon = Icons.Outlined.Refresh,
                     target = "reconnect",
+                    onClick = { account.session.reconnect() },
                 )
             }
         }
-        item { SettingsLabel(ui(R.string.media_cache)) }
-        item {
-            SettingsCard {
-                ListItem(
-                    headlineContent = { Text(ui(R.string.media_cache)) },
-                    supportingContent = {
+        RowGroup(label = ui(R.string.media_cache)) {
+            row {
+                SettingRow(
+                    ui(R.string.media_cache),
+                    summary =
                         bytes?.let {
-                            Text(
-                                ui(
-                                    R.string.media_cache_used,
-                                    android.text.format.Formatter.formatFileSize(context, it),
-                                )
-                            )
-                        }
-                    },
-                    leadingContent = { Icon(Icons.Outlined.Storage, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
-                SettingsDivider()
-                ListItem(
-                    headlineContent = { Text(ui(R.string.clear_media_cache)) },
-                    supportingContent = {
-                        Text(
                             ui(
-                                R.string
-                                    .images_avatars_stickers_audio_and_video_can_be_fetched_again
+                                R.string.media_cache_used,
+                                android.text.format.Formatter.formatFileSize(context, it),
                             )
-                        )
-                    },
-                    trailingContent = {
-                        if (clearing) CircularProgressIndicator(Modifier.size(24.dp))
-                        else Icon(Icons.Outlined.DeleteOutline, null)
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier =
-                        Modifier.then(settingTarget("cache")).clickable(enabled = !clearing) {
-                            confirm = true
                         },
+                    icon = Icons.Outlined.Storage,
                 )
             }
-        }
-        item {
-            Text(
-                ui(R.string.clear_cache_keeps_account_data),
-                Modifier.padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item { SettingsLabel(ui(R.string.about)) }
-        item {
-            SettingsCard {
-                ListItem(
-                    modifier = Modifier.then(settingTarget("version")),
-                    headlineContent = { Text(ui(R.string.papo_for_android)) },
-                    supportingContent = {
-                        Text(
-                            ui(
-                                R.string.label_1_s_native_compose_papo_core,
-                                BuildConfig.VERSION_NAME,
-                            )
+            row {
+                SettingRow(
+                    ui(R.string.clear_media_cache),
+                    summary =
+                        ui(R.string.images_avatars_stickers_audio_and_video_can_be_fetched_again),
+                    icon = Icons.Outlined.DeleteOutline,
+                    target = "cache",
+                    onClick = { if (!clearing) confirm = true },
+                ) {
+                    if (clearing)
+                        CircularProgressIndicator(
+                            Modifier.size(20.dp),
+                            color = colors.textSecondary,
+                            strokeWidth = 2.dp,
                         )
-                    },
-                    leadingContent = { Icon(Icons.Outlined.Forum, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                }
+            }
+        }
+        SettingsNote(ui(R.string.clear_cache_keeps_account_data))
+        RowGroup(label = ui(R.string.about)) {
+            row {
+                SettingRow(
+                    ui(R.string.papo_for_android),
+                    summary =
+                        ui(R.string.label_1_s_native_compose_papo_core, BuildConfig.VERSION_NAME),
+                    icon = Icons.Outlined.Forum,
+                    target = "version",
                 )
-                SettingsDivider()
-                ListItem(
-                    headlineContent = { Text("Android ${Build.VERSION.RELEASE}") },
-                    supportingContent = { Text("API ${Build.VERSION.SDK_INT}") },
-                    leadingContent = { Icon(Icons.Outlined.Android, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            }
+            row {
+                SettingRow(
+                    "Android ${Build.VERSION.RELEASE}",
+                    summary = "API ${Build.VERSION.SDK_INT}",
+                    icon = Icons.Outlined.Android,
                 )
-                SettingsDivider()
-                SettingsLink(
+            }
+            row {
+                SettingRow(
                     ui(R.string.android_app_settings),
-                    ui(R.string.permissions_storage_and_system_preferences),
-                    Icons.Outlined.Settings,
-                    {
+                    summary = ui(R.string.permissions_storage_and_system_preferences),
+                    icon = Icons.Outlined.Settings,
+                    end = RowEnd.Opens(),
+                    target = "android",
+                    onClick = {
                         try {
                             context.startActivity(
                                 Intent(
@@ -184,44 +147,35 @@ internal fun DiagnosticSettings(
                             feedback(ui(R.string.couldn_t_open_android_settings))
                         }
                     },
-                    target = "android",
                 )
             }
         }
     }
     if (confirm)
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(ui(R.string.clear_cached_media)) },
-            text = {
-                Text(ui(R.string.clear_cache_confirmation))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirm = false
-                        clearing = true
-                        scope.launch {
-                            try {
-                                clearMedia()
-                                MediaImages.loader(context).memoryCache?.clear()
-                                feedback(ui(R.string.media_cache_cleared))
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                feedback(ui(R.string.couldn_t_clear_cache))
-                            } finally {
-                                clearing = false
-                                remeasure()
-                            }
-                        }
+        ConfirmSheet(
+            Confirmation(
+                question = ui(R.string.clear_cached_media),
+                message = ui(R.string.clear_cache_confirmation),
+                action = ui(R.string.clear_cache),
+            ),
+            onConfirm = {
+                confirm = false
+                clearing = true
+                coroutines.launch {
+                    try {
+                        clearMedia()
+                        MediaImages.loader(context).memoryCache?.clear()
+                        feedback(ui(R.string.media_cache_cleared))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        feedback(ui(R.string.couldn_t_clear_cache))
+                    } finally {
+                        clearing = false
+                        remeasure()
                     }
-                ) {
-                    Text(ui(R.string.clear_cache))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }) { Text(ui(R.string.cancel)) }
-            },
+            onCancel = { confirm = false },
         )
 }

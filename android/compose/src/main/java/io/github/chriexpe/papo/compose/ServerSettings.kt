@@ -86,10 +86,12 @@ internal class AdminCalls(
 }
 
 /**
- * Server settings, in the established full-screen layout: an overview with the pages the account
- * may use (desktop's capability rules), and a page stack with Back. A page's facts come from the
- * account's SDK observations; its changes go through the SDK's operations. While capabilities are
- * unknown (a reconnect) the last known ones hold; a page the account may no longer use closes.
+ * Server settings (papo-compose-design §8.1): a full screen on the settings panel's surface, an
+ * overview with the pages the account may use (desktop's capability rules), and a page stack with
+ * Back, each page under the header pill with the server's name as its scope. A page's facts come
+ * from the account's SDK observations; its changes go through the SDK's operations. While
+ * capabilities are unknown (a reconnect) the last known ones hold; a page the account may no longer
+ * use closes.
  */
 @Composable
 internal fun ServerSettings(
@@ -105,8 +107,6 @@ internal fun ServerSettings(
     val webhooks = remember(scope) { ServerWebhookList(scope) }
     var pages by
         rememberSaveable(scope.account) { mutableStateOf(listOf(ServerPage.Overview.name)) }
-    var dirtyPages by rememberSaveable(scope.account) { mutableStateOf(emptyList<String>()) }
-    var discard by remember { mutableStateOf(false) }
     var query by rememberSaveable(scope.account) { mutableStateOf("") }
     // The field a search result opened its page at; it is highlighted once.
     var target by rememberSaveable(scope.account) { mutableStateOf("") }
@@ -119,19 +119,19 @@ internal fun ServerSettings(
     val subject = route.substringAfter('/', "")
     fun pop() {
         holder.removeState(route)
-        dirtyPages = dirtyPages - route
+        // A failure belongs to the page it happened on.
+        calls.error = ""
         if (pages.size > 1) pages = pages.dropLast(1) else onDismiss()
     }
     fun back() {
+        // Every setting saves on its own, so there is nothing to lose on the way out.
         if (calls.busy) return
-        if (route in dirtyPages) discard = true else pop()
+        pop()
     }
     fun open(next: ServerPage, id: String = "", field: String = "") {
         target = field
+        calls.error = ""
         pages = pages + route(next, id)
-    }
-    val dirty: (Boolean) -> Unit = { value ->
-        dirtyPages = if (value) (dirtyPages + route).distinct() else dirtyPages - route
     }
     // A page the account may no longer use closes, and with none left the panel does.
     LaunchedEffect(can, route) {
@@ -150,7 +150,7 @@ internal fun ServerSettings(
             LocalAccountScope provides scope,
             LocalSettingTarget provides target,
         ) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Surface(Modifier.fillMaxSize(), color = PapoTheme.colors.surfacePanel) {
                 Box(
                     Modifier.fillMaxSize()
                         .navigationBarsPadding()
@@ -158,31 +158,25 @@ internal fun ServerSettings(
                         .testTag("server-settings")
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        SettingsHeader(
+                        SettingsPageHeader(
                             when (page) {
                                 ServerPage.Overview -> ui(R.string.server_settings)
-                                ServerPage.Channel ->
-                                    if (subject == NEW_CHANNEL) ui(R.string.create_channel)
-                                    else if (subject == NEW_CATEGORY) ui(R.string.create_category)
-                                    else ui(R.string.edit_channel)
+                                ServerPage.Channel -> ui(R.string.edit_channel)
                                 ServerPage.ChannelAccess -> ui(R.string.channel_access)
-                                ServerPage.Role ->
-                                    if (subject == NEW_ROLE) ui(R.string.create_role)
-                                    else ui(R.string.edit_role)
+                                ServerPage.Role -> ui(R.string.edit_role)
                                 ServerPage.RolePeople -> ui(R.string.role_members)
                                 ServerPage.Webhooks -> ui(R.string.webhooks)
-                                ServerPage.Webhook ->
-                                    if (subject == NEW_WEBHOOK) ui(R.string.create_webhook)
-                                    else ui(R.string.webhook_edit_identity)
+                                ServerPage.Webhook -> ui(R.string.webhook_edit_identity)
                                 else -> uiLabel(page.name)
                             },
-                            ::back,
+                            scope = identity.name,
+                            onBack = ::back,
                             close = page == ServerPage.Overview,
-                            enabled = !calls.busy,
                         ) {
                             if (calls.busy)
                                 CircularProgressIndicator(
-                                    Modifier.padding(12.dp).size(24.dp),
+                                    Modifier.padding(horizontal = 12.dp).size(20.dp),
+                                    color = PapoTheme.colors.textSecondary,
                                     strokeWidth = 2.dp,
                                 )
                         }
@@ -200,25 +194,25 @@ internal fun ServerSettings(
                                     ) {
                                         open(it)
                                     }
-                                ServerPage.General ->
-                                    GeneralServerSettings(scope, identity, calls, dirty, ::pop)
+                                ServerPage.General -> GeneralServerSettings(scope, identity, calls)
                                 ServerPage.Channels ->
                                     ServerChannelList(scope, calls) { open(ServerPage.Channel, it) }
                                 ServerPage.Channel ->
-                                    ServerChannelEditor(scope, calls, subject, dirty, ::pop) {
+                                    ServerChannelEditor(scope, calls, subject, ::pop) {
                                         open(ServerPage.ChannelAccess, it)
                                     }
                                 ServerPage.ChannelAccess ->
                                     ServerChannelAccess(scope, calls, subject)
                                 ServerPage.Roles ->
-                                    ServerRoleList(scope, calls) { open(ServerPage.Role, it) }
+                                    ServerRoleList(scope, calls, roleDefinitions) {
+                                        open(ServerPage.Role, it)
+                                    }
                                 ServerPage.Role ->
                                     ServerRoleEditor(
                                         scope,
                                         calls,
                                         roleDefinitions,
                                         subject,
-                                        dirty,
                                         ::pop,
                                     ) {
                                         open(ServerPage.RolePeople, it)
@@ -232,17 +226,7 @@ internal fun ServerSettings(
                                         open(ServerPage.Webhook, it)
                                     }
                                 ServerPage.Webhook ->
-                                    if (subject == NEW_WEBHOOK)
-                                        NewServerWebhook(scope, calls, webhooks, dirty, ::pop)
-                                    else
-                                        ServerWebhookIdentity(
-                                            scope,
-                                            calls,
-                                            webhooks,
-                                            subject,
-                                            dirty,
-                                            ::pop,
-                                        )
+                                    ServerWebhookIdentity(scope, calls, webhooks, subject, ::pop)
                             }
                         }
                     }
@@ -251,27 +235,6 @@ internal fun ServerSettings(
                 webhooks.issued?.let { created ->
                     WebhookTokenDialog(address, created) { webhooks.issued = null }
                 }
-                if (discard)
-                    AlertDialog(
-                        onDismissRequest = { discard = false },
-                        title = { Text(ui(R.string.discard_changes)) },
-                        text = { Text(ui(R.string.your_unsaved_edits_will_be_lost)) },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    discard = false
-                                    pop()
-                                }
-                            ) {
-                                Text(ui(R.string.discard))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { discard = false }) {
-                                Text(ui(R.string.keep_editing))
-                            }
-                        },
-                    )
             }
         }
     }

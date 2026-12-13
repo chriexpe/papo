@@ -3,7 +3,6 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -14,9 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,11 +34,14 @@ internal fun settingTarget(id: String): Modifier {
             highlighted = false
         }
     }
-    return Modifier.bringIntoViewRequester(requester)
-        .background(
-            if (highlighted) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-            RoundedCornerShape(14.dp),
+    // The row a search led to is lit on `surface.selected` for a moment; its row clips the shape.
+    val lit by
+        androidx.compose.animation.animateColorAsState(
+            if (highlighted) PapoTheme.colors.surfaceSelected else Color.Transparent,
+            PapoTheme.motion.fade(),
+            label = "setting target",
         )
+    return Modifier.bringIntoViewRequester(requester).background(lit, RoundedCornerShape(14.dp))
 }
 
 @Composable
@@ -80,103 +80,21 @@ internal fun SettingsHeader(
     }
 }
 
-@Composable
-internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
-        content = content,
-    )
-}
-
-@Composable
-internal fun SettingsLink(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    leading: (@Composable () -> Unit)? = null,
-    target: String = "",
-) {
-    DensityListItem(
-        headlineContent = { Text(title, fontWeight = FontWeight.Medium) },
-        supportingContent = { Text(subtitle) },
-        leadingContent = {
-            if (leading != null) leading()
-            else
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Icon(icon, null, Modifier.padding(LocalUiDimensions.current.contentGap))
-                }
-        },
-        trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
-        modifier =
-            Modifier.then(settingTarget(target))
-                .clickable(onClick = onClick)
-                .heightIn(min = LocalUiDimensions.current.settingsLinkHeight),
-    )
-}
-
-@Composable
-internal fun SettingsLabel(text: String) {
-    Text(
-        text,
-        Modifier.padding(start = 12.dp, top = 8.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
-}
-
-@Composable
-internal fun SettingsSwitch(
-    title: String,
-    subtitle: String,
-    value: Boolean,
-    id: String,
-    enabled: Boolean = true,
-    onChange: (Boolean) -> Unit,
-) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle) },
-        trailingContent = {
-            Switch(
-                value,
-                onChange,
-                Modifier.semantics { contentDescription = title },
-                enabled = enabled,
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.then(settingTarget(id)).heightIn(min = 72.dp),
-    )
-}
-
-@Composable
-internal fun SettingsDivider() {
-    HorizontalDivider(
-        Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f),
-    )
-}
-
+/** A failure as one line in danger, with Try again when [retry] can repeat it. */
 @Composable
 internal fun SettingsError(message: String, retry: (() -> Unit)? = null) {
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = look.spaceMd).semantics {
+            liveRegion = LiveRegionMode.Polite
+        },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                message,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (retry != null) TextButton(onClick = retry) { Text(ui(R.string.try_again)) }
-        }
+        Text(message, Modifier.weight(1f), style = look.type.small, color = colors.danger)
+        if (retry != null)
+            TextButton(onClick = retry) {
+                Text(ui(R.string.try_again), style = look.type.smallMedium, color = colors.link)
+            }
     }
 }

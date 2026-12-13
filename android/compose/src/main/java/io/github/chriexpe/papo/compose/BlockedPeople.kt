@@ -1,14 +1,12 @@
+// Settings › Privacy and security › Blocked people: the SDK's block list for this account, read
+// again from the server when the page opens. Unblock acts at once (`docs/design.md` §8: undone the
+// same way, so it does not ask), and the list follows the SDK.
+
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,17 +19,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
-/**
- * Settings › Blocked people: the SDK's block list for this account, read again from the server when
- * the page opens; Unblock acts at once, and the list follows the SDK.
- */
 @Composable
-internal fun BlockedPeopleSettings(scope: AccountScope, serverName: String) {
+internal fun BlockedPeopleSettings(scope: AccountScope, accountScope: String, onBack: () -> Unit) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     var loading by remember(scope.account) { mutableStateOf(true) }
     var error by remember(scope.account) { mutableStateOf("") }
     var retry by remember(scope.account) { mutableIntStateOf(0) }
@@ -51,62 +46,59 @@ internal fun BlockedPeopleSettings(scope: AccountScope, serverName: String) {
             loading = false
         }
     }
-    LazyColumn(
-        Modifier.fillMaxSize().testTag("blocked-people"),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    SettingsPage(
+        ui(R.string.blocked_people),
+        onBack,
+        Modifier.testTag("blocked-people"),
+        scope = accountScope,
     ) {
-        item {
-            Text(
-                ui(R.string.blocked_people_on_server, serverName),
-                style = MaterialTheme.typography.bodyMedium,
+        SettingsNote(ui(R.string.blocked_people_summary))
+        if (loading && people.isEmpty())
+            LinearProgressIndicator(
+                Modifier.fillMaxWidth(),
+                color = colors.accent,
+                trackColor = colors.well,
             )
-        }
-        item {
-            Text(
-                ui(R.string.blocked_people_summary),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (loading && people.isEmpty()) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        if (error.isNotBlank()) item { SettingsError(error) { retry++ } }
+        if (error.isNotBlank()) SettingsError(error) { retry++ }
         if (!loading && error.isBlank() && people.isEmpty())
-            item { Text(ui(R.string.no_blocked_people)) }
-        items(people, key = { it.id }) { person ->
-            SettingsCard {
-                ListItem(
-                    headlineContent = {
-                        Text(person.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    supportingContent = {
-                        person.username?.let {
-                            Text("@$it", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    },
-                    leadingContent = { UserAvatar(person.id, person.name) },
-                )
-                TextButton(
-                    enabled = person.id !in pending,
-                    modifier = Modifier.testTag("unblock-${person.id}"),
-                    onClick = {
-                        pending = pending + person.id
-                        error = ""
-                        coroutines.launch {
-                            try {
-                                scope.session.operations().unblockUser(person.id)
-                            } catch (cancellation: CancellationException) {
-                                throw cancellation
-                            } catch (_: Exception) {
-                                error = ui(R.string.social_request_failed)
-                            } finally {
-                                pending = pending - person.id
+            SettingsNote(ui(R.string.no_blocked_people))
+        if (people.isNotEmpty())
+            RowGroup {
+                people.forEach { person ->
+                    row {
+                        SettingRow(
+                            person.name,
+                            summary = person.username?.let { "@$it" },
+                            leading = { UserAvatar(person.id, person.name, Modifier.size(36.dp)) },
+                        ) {
+                            TextButton(
+                                enabled = person.id !in pending,
+                                modifier = Modifier.testTag("unblock-${person.id}"),
+                                onClick = {
+                                    pending = pending + person.id
+                                    error = ""
+                                    coroutines.launch {
+                                        try {
+                                            scope.session.operations().unblockUser(person.id)
+                                        } catch (cancellation: CancellationException) {
+                                            throw cancellation
+                                        } catch (_: Exception) {
+                                            error = ui(R.string.social_request_failed)
+                                        } finally {
+                                            pending = pending - person.id
+                                        }
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    ui(R.string.unblock_person),
+                                    style = look.type.smallMedium,
+                                    color = colors.link,
+                                )
                             }
                         }
-                    },
-                ) {
-                    Text(ui(R.string.unblock_person))
+                    }
                 }
             }
-        }
     }
 }

@@ -40,16 +40,34 @@ internal class TrimPlayer(
         playing = false
     }
 
-    /** The playhead last shown, in milliseconds: a drag that leaves it seeks nothing. */
+    /** The time last shown, in milliseconds: a drag that leaves it seeks nothing. */
     private var shownMs = -1L
 
-    /** Stopped, shows the frame at the playhead (a video's preview follows the stage). */
-    fun showPlayhead() {
+    /** Stopped, shows the frame at the playhead. */
+    fun showPlayhead() = show(selection.playheadUs())
+
+    /**
+     * Stopped, shows the frame at [atUs] (a video's preview follows the stage's playhead or the
+     * handle being dragged).
+     */
+    fun show(atUs: ULong) {
         stop()
-        val atMs = (selection.playheadUs() / 1000uL).toLong()
+        val atMs = (atUs / 1000uL).toLong()
         if (atMs == shownMs) return
         shownMs = atMs
         player.seekTo(atMs)
+    }
+
+    /**
+     * A drag on the stage starts or ends. While it lasts the player scrubs: each seek draws a frame
+     * as it comes, instead of each one cancelling the last until the finger stops. At its end the
+     * frame shown is sought exactly.
+     */
+    @OptIn(UnstableApi::class)
+    fun scrub(on: Boolean) {
+        player.isScrubbingModeEnabled = on
+        if (on || shownMs < 0) return
+        player.seekTo(shownMs)
     }
 
     /** Follows the player's position into the playhead; stops at the end handle. */
@@ -89,7 +107,10 @@ internal fun rememberTrimPlayer(
     var original by remember(tile.key) { mutableStateOf<Pair<FfiStagedAttachment, Boolean>?>(null) }
     LaunchedEffect(tile.key) { original = tile.stagedOriginal() }
     DisposableEffect(original) {
-        onDispose { original?.let { (file, made) -> if (made) file.close() } }
+        // The handle this effect was given, not the state's current one: when the handle
+        // arrives, the effect that held none is disposed, and must not close the new one.
+        val held = original
+        onDispose { held?.let { (file, made) -> if (made) file.close() } }
     }
     val staged = original?.first
     val session = scope?.session

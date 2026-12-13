@@ -8,7 +8,7 @@ use papo_sdk::{
     Operation, OperationKind, OperationState, OutgoingAttachment, OutgoingMessage,
     OutgoingSnapshot, Uuid,
 };
-use rune::{CloseResponse, Key, KeyEvent, Mods, Runtime};
+use rune::{CloseResponse, Key, KeyEvent, Runtime};
 
 use super::composer::{shown, writing};
 use super::{FRAME_S, Shell, tree};
@@ -55,10 +55,7 @@ fn with_queue(queue: OutgoingSnapshot) -> Runtime<Shell> {
 fn ctrl_q(rt: &mut Runtime<Shell>) {
     rt.key(KeyEvent {
         key: Key::Command('q'),
-        mods: Mods {
-            ctrl: true,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::primary_mods(),
     });
     rt.frame(FRAME_S);
 }

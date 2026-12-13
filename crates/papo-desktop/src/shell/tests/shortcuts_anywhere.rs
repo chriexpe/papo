@@ -212,10 +212,8 @@ fn overlapping_global_and_focused_audio_toggles_fire_once_and_clearing_keys_clea
     rt.key(KeyEvent {
         key: Key::Command('m'),
         mods: Mods {
-            ctrl: true,
-            cmd: true,
             shift: true,
-            ..Mods::default()
+            ..crate::key_chords::primary_mods()
         },
     });
     rt.frame(FRAME_S);
@@ -225,10 +223,8 @@ fn overlapping_global_and_focused_audio_toggles_fire_once_and_clearing_keys_clea
     let chord_h = KeyEvent {
         key: Key::Command('h'),
         mods: Mods {
-            ctrl: true,
-            cmd: true,
             shift: true,
-            ..Mods::default()
+            ..crate::key_chords::primary_mods()
         },
     };
     rt.key(chord_h.clone());

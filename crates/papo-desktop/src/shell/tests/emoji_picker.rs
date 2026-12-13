@@ -24,11 +24,7 @@ fn key(rt: &mut Runtime<Shell>, key: Key, mods: Mods) {
 }
 
 fn ctrl_e(rt: &mut Runtime<Shell>) {
-    let ctrl = Mods {
-        cmd: true,
-        ctrl: true,
-        ..Mods::default()
-    };
+    let ctrl = crate::key_chords::primary_mods();
     key(rt, Key::Command('e'), ctrl);
 }
 
@@ -168,11 +164,7 @@ fn add_reaction_and_plus_open_the_tab_for_a_reaction_from_the_bar() {
 fn the_apps_shortcuts_wait_while_the_picker_is_open() {
     let mut rt = conversation("");
     ctrl_e(&mut rt);
-    let ctrl = Mods {
-        cmd: true,
-        ctrl: true,
-        ..Mods::default()
-    };
+    let ctrl = crate::key_chords::primary_mods();
     key(&mut rt, Key::Command('f'), ctrl);
     assert!(
         rt.state.shown_search().is_none(),

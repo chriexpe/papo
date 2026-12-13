@@ -56,9 +56,7 @@ impl Shell {
     /// folds or docks the sidebar by choice, remembered; on a narrow one, where it can't dock,
     /// it opens the sidebar over the conversation or closes it. Returns whether it was the key.
     pub(super) fn sidebar_key(&mut self, key: &KeyEvent, tx: &mut Tx) -> bool {
-        let mods = key.mods;
-        let primary = (mods.cmd || mods.ctrl) && !mods.alt && !mods.shift && !mods.logo;
-        if !primary || !key.is_command('\\') {
+        if !crate::key_chords::primary_only(key.mods) || !key.is_command('\\') {
             return false;
         }
         // What grew from a pill, a popup, or a panel over the conversation keeps the keyboard.

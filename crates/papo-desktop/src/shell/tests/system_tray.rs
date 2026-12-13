@@ -2,7 +2,7 @@
 //! §6, §8 D9 additions), headless: the tray is a flag here (`fake_tray`),
 //! as no tray host runs in tests.
 
-use rune::{CloseResponse, Key, KeyEvent, Mods, Runtime};
+use rune::{CloseResponse, Key, KeyEvent, Runtime};
 
 use super::navigation::click;
 use super::settings::open;
@@ -18,10 +18,7 @@ fn with_tray(host: bool) -> Runtime<Shell> {
 fn ctrl(key: char) -> KeyEvent {
     KeyEvent {
         key: Key::Command(key),
-        mods: Mods {
-            ctrl: true,
-            ..Mods::default()
-        },
+        mods: crate::key_chords::primary_mods(),
     }
 }
 

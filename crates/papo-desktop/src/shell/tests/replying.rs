@@ -380,13 +380,7 @@ fn alt_down_on_a_focused_message_goes_to_the_next_channel() {
     let mut rt = conversation("");
     focus_composer(&mut rt);
     ctrl_up(&mut rt);
-    rt.key(KeyEvent {
-        key: Key::Down,
-        mods: Mods {
-            alt: true,
-            ..Mods::default()
-        },
-    });
+    rt.key(crate::key_chords::press::channel(1));
     rt.frame(FRAME_S);
     assert_eq!(
         rt.state.nav.selected_channel(),

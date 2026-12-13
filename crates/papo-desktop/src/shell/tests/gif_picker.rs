@@ -20,14 +20,7 @@ fn key(rt: &mut Runtime<Shell>, key: Key, mods: Mods) {
 }
 
 fn ctrl(letter: char) -> (Key, Mods) {
-    (
-        Key::Command(letter),
-        Mods {
-            cmd: true,
-            ctrl: true,
-            ..Mods::default()
-        },
-    )
+    (Key::Command(letter), crate::key_chords::primary_mods())
 }
 
 fn chord(rt: &mut Runtime<Shell>, letter: char) {

@@ -71,6 +71,7 @@ mod icons;
 mod image_editor;
 mod input_settings;
 mod keep_playing;
+mod key_chords;
 mod keyring;
 mod layout_prefs;
 mod lifecycle;

@@ -1,8 +1,8 @@
 name: release
 
-# A `v*` tag builds the signed Android APK and the desktop's Linux packages
-# (the Flatpak bundle and the tarball the AUR's papo-bin installs) and
-# publishes them, with packaging/release-notes.md (installing on Linux, known
+# A `v*` tag builds the signed Android APK, the desktop's Linux packages (the
+# Flatpak bundle and the tarball the AUR's papo-bin installs) and its macOS disk
+# image, and publishes them, with packaging/release-notes.md (installing, known
 # limitations) leading the notes. A manual run builds everything without
 # publishing; run it on main to prime the Flatpak's module cache, which tags
 # can read but not save for each other.
@@ -181,12 +181,40 @@ jobs:
             target/arch/papo-*.tar.zst
             target/arch/papo-*.tar.zst.sha256
 
+  desktop-macos:
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-macos
+      # One universal app with GStreamer inside, unsigned (signed ad hoc), checked by the
+      # script; see scripts/papo-desktop-macos.sh.
+      - name: Build the macOS disk image
+        env:
+          PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
+          # This app, downloaded from the release, checks GitHub for newer ones.
+          PAPO_UPDATES_FROM: github
+        run: scripts/papo-desktop-macos.sh --install-gstreamer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: papo-macos-universal
+          path: |
+            target/macos/Papo-*-macos-universal.dmg
+            target/macos/Papo-*-macos-universal.dmg.sha256
+
   publish:
-    needs: [android, desktop-flatpak, desktop-arch]
+    needs: [android, desktop-flatpak, desktop-arch, desktop-macos]
     runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
-      # The notes every release starts with: installing on Linux and the known limitations.
+      # The notes every release starts with: installing and the known limitations.
       - uses: actions/checkout@v5
         with:
           sparse-checkout: packaging/release-notes.md
@@ -206,4 +234,6 @@ jobs:
             *.flatpak.sha256
             *.tar.zst
             *.tar.zst.sha256
+            *.dmg
+            *.dmg.sha256
           generate_release_notes: true

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Papo.app's description (scripts/papo-desktop-macos.sh fills in @VERSION@). -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.chriexpe.Papo</string>
+    <key>CFBundleName</key>
+    <string>Papo</string>
+    <key>CFBundleDisplayName</key>
+    <string>Papo</string>
+    <key>CFBundleExecutable</key>
+    <string>papo-desktop</string>
+    <key>CFBundleIconFile</key>
+    <string>Papo</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>pt-BR</string>
+    </array>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.social-networking</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSSupportsAutomaticGraphicsSwitching</key>
+    <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Papo uses the microphone in voice channels and calls.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Papo uses the camera when you turn on video in a call.</string>
+</dict>
+</plist>

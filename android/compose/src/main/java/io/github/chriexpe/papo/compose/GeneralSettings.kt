@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 
 /** The languages offered, by tag ("" follows the system), with their names in themselves. */
 private val LANGUAGES: List<Pair<String, String?>> =
@@ -136,13 +133,7 @@ internal fun LanguageSheet(onDismiss: () -> Unit) {
                                 if (tag != selected) AppLanguage.choose(context, tag)
                             },
                         ) {
-                            if (tag == selected)
-                                Icon(
-                                    Icons.Outlined.Check,
-                                    null,
-                                    Modifier.size(20.dp),
-                                    tint = colors.link,
-                                )
+                            ChosenCheck(tag == selected)
                         }
                     }
                 }

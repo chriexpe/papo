@@ -1,20 +1,14 @@
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAnonymize
 import com.papo.sdk.generated.FfiCutLine
 import com.papo.sdk.generated.FfiExportRefusal
@@ -62,34 +56,27 @@ internal fun VideoOptions(
     chosen: Int,
     onChange: () -> Unit,
 ) {
+    val look = PapoTheme.look
     val now = remember(choices, trim, anonymize, chosen) { VideoReadout(choices, trim, anonymize) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(look.spaceMd)) {
         now.cutLine?.let { CutLineText(it) }
         if (!now.fitting && now.offersExact)
-            SwitchRow(
-                Icons.Outlined.ContentCut,
-                ui(R.string.video_cut_exact_switch),
-                ui(R.string.video_cut_exact_sub),
-                now.cutsExactly,
-                "video-cut-exactly",
-            ) {
-                choices.setCutExactly(it)
-                onChange()
-            }
-        if (now.offersSize) {
-            SizeChoices(choices, now, onChange)
-            if (now.fitting && now.lowersFrameRate)
-                SwitchRow(
-                    Icons.Outlined.Speed,
-                    ui(R.string.video_fit_frame_rate),
-                    ui(R.string.video_fit_frame_rate_sub),
-                    now.frameRateLowered,
-                    "video-lower-frame-rate",
-                ) {
-                    choices.setFrameRateLowered(it)
-                    onChange()
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.video_cut_exact_switch),
+                        Modifier.testTag("video-cut-exactly"),
+                        summary = ui(R.string.video_cut_exact_sub),
+                        icon = Icons.Outlined.ContentCut,
+                        end =
+                            RowEnd.Switch(now.cutsExactly) {
+                                choices.setCutExactly(it)
+                                onChange()
+                            },
+                    )
                 }
-        }
+            }
+        if (now.offersSize) SizeChoices(choices, now, onChange)
         now.outcome?.let { Outcome(it, choices, onChange) }
     }
 }
@@ -111,16 +98,13 @@ private fun CutLineText(line: FfiCutLine) {
             FfiCutLine.ExactWithSize -> ui(R.string.video_cut_exact_with_size)
             else -> ui(R.string.video_cut_exact)
         }
-    Text(
-        words,
-        Modifier.testTag("video-cut-line"),
-        fontFamily = FontFamily.Monospace,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    OptionNote(words, PapoTheme.colors.textMuted, Modifier.testTag("video-cut-line"), mono = true)
 }
 
-/** Size's four choices, and Fit's ceilings once it is chosen. */
+/**
+ * Size's choices as one group of rows, each saying what it does (`docs/design.md` §14.10), Fit's
+ * ceilings under it once chosen, and Lower the frame rate where Fit can.
+ */
 @Composable
 private fun SizeChoices(choices: FfiVideoChoices, now: VideoReadout, onChange: () -> Unit) {
     val size = now.size
@@ -128,63 +112,88 @@ private fun SizeChoices(choices: FfiVideoChoices, now: VideoReadout, onChange: (
         runCatching { choices.chooseSize(next) }
         onChange()
     }
-    Text(ui(R.string.video_size), style = MaterialTheme.typography.titleSmall)
-    @OptIn(ExperimentalLayoutApi::class)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SizeChip(
-            R.string.video_size_original,
-            size is FfiSizeChoice.Original,
-            "video-size-original",
-        ) {
-            choose(FfiSizeChoice.Original)
+    RowGroup(label = ui(R.string.video_size)) {
+        row {
+            SettingRow(
+                ui(R.string.video_size_original),
+                Modifier.testTag("video-size-original"),
+                selected = size is FfiSizeChoice.Original,
+                onClick = { choose(FfiSizeChoice.Original) },
+            ) {
+                ChosenCheck(size is FfiSizeChoice.Original)
+            }
         }
-        SizeChip(
-            R.string.video_size_automatic,
-            size is FfiSizeChoice.Automatic,
-            "video-size-automatic",
-        ) {
-            // Picked by hand it is tried whatever the video's bitrate (desktop's Size menu).
-            choose(FfiSizeChoice.Automatic(onlyIfLarge = false, maxBytes = now.roomBytes))
+        row {
+            SettingRow(
+                ui(R.string.video_size_automatic),
+                Modifier.testTag("video-size-automatic"),
+                summary = ui(R.string.compact_videos_keep_quality_summary),
+                selected = size is FfiSizeChoice.Automatic,
+                // Picked by hand it is tried whatever the video's bitrate (desktop's Size menu).
+                onClick = {
+                    choose(FfiSizeChoice.Automatic(onlyIfLarge = false, maxBytes = now.roomBytes))
+                },
+            ) {
+                ChosenCheck(size is FfiSizeChoice.Automatic)
+            }
         }
-        SizeChip(R.string.video_size_smaller, size is FfiSizeChoice.Smaller, "video-size-smaller") {
-            choose(FfiSizeChoice.Smaller(maxBytes = now.roomBytes))
+        row {
+            SettingRow(
+                ui(R.string.video_size_smaller),
+                Modifier.testTag("video-size-smaller"),
+                summary = ui(R.string.compact_videos_smaller_file_summary),
+                selected = size is FfiSizeChoice.Smaller,
+                onClick = { choose(FfiSizeChoice.Smaller(maxBytes = now.roomBytes)) },
+            ) {
+                ChosenCheck(size is FfiSizeChoice.Smaller)
+            }
         }
         if (now.offersFit)
-            SizeChip(R.string.video_size_fit, size is FfiSizeChoice.FitTo, "video-size-fit") {
-                // Fit at the largest ceiling the message has room for; chosen again, it stays.
-                if (size !is FfiSizeChoice.FitTo) choose(FfiSizeChoice.FitTo(now.fitChoices.last()))
+            row {
+                SettingRow(
+                    ui(R.string.video_size_fit),
+                    Modifier.testTag("video-size-fit"),
+                    selected = size is FfiSizeChoice.FitTo,
+                    // Fit at the largest ceiling the message has room for; chosen again, it stays.
+                    onClick = {
+                        if (size !is FfiSizeChoice.FitTo)
+                            choose(FfiSizeChoice.FitTo(now.fitChoices.last()))
+                    },
+                ) {
+                    ChosenCheck(size is FfiSizeChoice.FitTo)
+                }
             }
-    }
-    if (size is FfiSizeChoice.FitTo) {
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            now.fitChoices.forEach { bytes ->
-                FilterChip(
-                    selected = size.maxBytes == bytes,
-                    onClick = { choose(FfiSizeChoice.FitTo(maxBytes = bytes)) },
-                    label = { Text(ui(R.string.video_fit_up_to, attachmentSize(bytes.toLong()))) },
-                    modifier = Modifier.testTag("video-fit-${bytes.toLong() shr 20}"),
+        if (size is FfiSizeChoice.FitTo && now.lowersFrameRate)
+            row {
+                SettingRow(
+                    ui(R.string.video_fit_frame_rate),
+                    Modifier.testTag("video-lower-frame-rate"),
+                    summary = ui(R.string.video_fit_frame_rate_sub),
+                    icon = Icons.Outlined.Speed,
+                    end =
+                        RowEnd.Switch(now.frameRateLowered) {
+                            choices.setFrameRateLowered(it)
+                            onChange()
+                        },
                 )
             }
-        }
     }
-}
-
-@Composable
-private fun SizeChip(label: Int, selected: Boolean, tag: String, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(ui(label)) },
-        modifier = Modifier.testTag(tag),
-    )
+    if (size is FfiSizeChoice.FitTo)
+        SegmentedControl(
+            now.fitChoices,
+            size.maxBytes,
+            label = { ui(R.string.video_fit_up_to, attachmentSize(it.toLong())) },
+            onSelect = { choose(FfiSizeChoice.FitTo(maxBytes = it)) },
+            modifier = Modifier.testTag("video-fit"),
+        )
 }
 
 /** What the plan says now, in words, with the lower-resolution switch where it applies. */
 @Composable
 private fun Outcome(outcome: FfiVideoOutcome, choices: FfiVideoChoices, onChange: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val danger = MaterialTheme.colorScheme.error
+    val colors = PapoTheme.colors
+    val muted = colors.textMuted
+    val danger = colors.danger
     fun size(bytes: ULong) = attachmentSize(bytes.toLong())
     val (words, colour) =
         when (outcome) {
@@ -221,17 +230,12 @@ private fun Outcome(outcome: FfiVideoOutcome, choices: FfiVideoChoices, onChange
                     R.string.video_fit_tradeoff,
                     size(outcome.maxBytes),
                     outcome.fromShortSide.toInt(),
-                ) to MaterialTheme.colorScheme.onSurface
+                ) to colors.textPrimary
             is FfiVideoOutcome.Refused -> refusalWords(outcome.reason) to danger
             // A newer SDK's outcome: Save follows the plan; nothing is said of it here.
             else -> return
         }
-    Text(
-        words,
-        Modifier.testTag("video-estimate"),
-        style = MaterialTheme.typography.bodySmall,
-        color = colour,
-    )
+    OptionNote(words, colour, Modifier.testTag("video-estimate"))
     val lower =
         when (outcome) {
             is FfiVideoOutcome.NeedsLowerResolution -> outcome.shortSide to false
@@ -239,11 +243,37 @@ private fun Outcome(outcome: FfiVideoOutcome, choices: FfiVideoChoices, onChange
             else -> null
         }
     lower?.let { (side, on) ->
-        SwitchRow(null, ui(R.string.video_fit_lower, side.toInt()), null, on, "video-lower") {
-            choices.setAllowHeight(if (it) side else null)
-            onChange()
+        RowGroup {
+            row {
+                SettingRow(
+                    ui(R.string.video_fit_lower, side.toInt()),
+                    Modifier.testTag("video-lower"),
+                    end =
+                        RowEnd.Switch(on) {
+                            choices.setAllowHeight(if (it) side else null)
+                            onChange()
+                        },
+                )
+            }
         }
     }
+}
+
+/** A line under the choices, in from the rows' edge: [text] in [colour], mono for the cut. */
+@Composable
+private fun OptionNote(
+    text: String,
+    colour: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    mono: Boolean = false,
+) {
+    val look = PapoTheme.look
+    Text(
+        text,
+        modifier.padding(horizontal = look.spaceMd),
+        style = if (mono) look.type.mono else look.type.small,
+        color = colour,
+    )
 }
 
 private fun refusalWords(refusal: FfiExportRefusal): String =
@@ -259,38 +289,3 @@ private fun refusalWords(refusal: FfiExportRefusal): String =
 private fun frameRateWords(millihertz: ULong): String =
     if (millihertz % 1000uL == 0uL) (millihertz / 1000uL).toString()
     else "%d.%02d".format((millihertz / 1000uL).toLong(), (millihertz % 1000uL / 10uL).toLong())
-
-/** A row with a switch: its title, a line under it, the whole row toggling. */
-@Composable
-private fun SwitchRow(
-    icon: ImageVector?,
-    title: String,
-    sub: String?,
-    on: Boolean,
-    tag: String,
-    onToggle: (Boolean) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .toggleable(on, role = Role.Switch, onValueChange = onToggle)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        icon?.let {
-            Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            sub?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Switch(on, onCheckedChange = null)
-    }
-}

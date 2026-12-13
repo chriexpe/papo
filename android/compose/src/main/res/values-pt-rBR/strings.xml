@@ -333,7 +333,6 @@
     <string name="original">"Original"</string>
     <string name="original_message">"Mensagem original"</string>
     <string name="original_message_highlight">"Destaque da mensagem original"</string>
-    <string name="original_shape">"Formato original"</string>
     <string name="owner">"Dono"</string>
     <string name="papo_for_android">"Papo para Android"</string>
     <string name="papo_media">"Mídia do Papo"</string>
@@ -849,7 +848,7 @@
     <string name="compact_videos_off">"Desligado"</string>
     <string name="compact_videos_off_summary">"Vão como estão"</string>
     <string name="compact_videos_keep_quality">"Manter a qualidade"</string>
-    <string name="compact_videos_keep_quality_summary">"Mesma resolução e taxa de quadros, quando economiza 20 % ou mais"</string>
+    <string name="compact_videos_keep_quality_summary">"Mesma resolução e taxa de quadros, quando economiza 20 %% ou mais"</string>
     <string name="compact_videos_smaller_file">"Arquivo menor"</string>
     <string name="compact_videos_smaller_file_summary">"Baixa primeiro a taxa de quadros para 30, depois qualidade e resolução conforme preciso"</string>
     <string name="crop_narrower">"Mais estreito"</string>
@@ -1151,4 +1150,5 @@
     <string name="call_flip_camera">"Trocar de câmera"</string>
     <string name="call_full_screen">"Tela cheia"</string>
     <string name="call_exit_full_screen">"Sair da tela cheia"</string>
+    <string name="crop_shape_original">"Original"</string>
 </resources>

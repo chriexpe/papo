@@ -156,7 +156,9 @@ internal fun ConversationSettings(onBack: () -> Unit) {
                             summary = ui(choice.summaryId),
                             selected = prefs.compactVideos == choice,
                             onClick = { prefs.setCompactVideos(choice) },
-                        )
+                        ) {
+                            ChosenCheck(prefs.compactVideos == choice)
+                        }
                     }
                 }
             }

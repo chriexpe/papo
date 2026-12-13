@@ -333,7 +333,6 @@
     <string name="original">"Original"</string>
     <string name="original_message">"Original message"</string>
     <string name="original_message_highlight">"Original message highlight"</string>
-    <string name="original_shape">"Original shape"</string>
     <string name="owner">"Owner"</string>
     <string name="papo_for_android">"Papo for Android"</string>
     <string name="papo_media">"Papo media"</string>
@@ -849,7 +848,7 @@
     <string name="compact_videos_off">"Off"</string>
     <string name="compact_videos_off_summary">"Sent as they are"</string>
     <string name="compact_videos_keep_quality">"Keep quality"</string>
-    <string name="compact_videos_keep_quality_summary">"Same resolution and frame rate, when that saves 20 % or more"</string>
+    <string name="compact_videos_keep_quality_summary">"Same resolution and frame rate, when that saves 20 %% or more"</string>
     <string name="compact_videos_smaller_file">"Smaller file"</string>
     <string name="compact_videos_smaller_file_summary">"Lowers the frame rate to 30 first, then quality and resolution as needed"</string>
     <string name="crop_narrower">"Narrower"</string>
@@ -1151,4 +1150,5 @@
     <string name="call_flip_camera">"Switch camera"</string>
     <string name="call_full_screen">"Full screen"</string>
     <string name="call_exit_full_screen">"Exit full screen"</string>
+    <string name="crop_shape_original">"Original"</string>
 </resources>

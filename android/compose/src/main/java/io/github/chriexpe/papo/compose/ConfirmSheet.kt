@@ -112,7 +112,8 @@ private fun ConfirmBody(
 
 /**
  * A sheet's two equal buttons across its width: Cancel on the left, the action on the right in
- * [container] (danger for what loses something, the accent otherwise). Both wait while [busy].
+ * [container] (danger for what loses something, the accent otherwise). Both wait while [busy]; the
+ * action also while not [actionEnabled].
  */
 @Composable
 internal fun SheetButtonPair(
@@ -122,6 +123,7 @@ internal fun SheetButtonPair(
     container: androidx.compose.ui.graphics.Color,
     content: androidx.compose.ui.graphics.Color,
     busy: Boolean = false,
+    actionEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val colors = PapoTheme.colors
@@ -142,7 +144,7 @@ internal fun SheetButtonPair(
         SheetButton(
             action,
             onClick = onAction,
-            enabled = !busy,
+            enabled = !busy && actionEnabled,
             container = container,
             content = content,
             busy = busy,

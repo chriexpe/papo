@@ -4,27 +4,18 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.papo.sdk.generated.FfiStagedAttachment
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -158,218 +149,159 @@ internal fun ImageEditor(
         centerX = next.x + next.width / 2
         centerY = next.y + next.height / 2
     }
-    Dialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        properties =
-            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        val haze = remember { HazeState() }
-        CompositionLocalProvider(LocalHaze provides haze) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(
-                    Modifier.fillMaxSize()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .testTag("media-editor")
-                ) {
-                    SettingsHeader(title, { if (!busy) onDismiss() }, enabled = !busy)
-                    Column(
-                        Modifier.weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .hazeSource(haze)
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            "${picture.name} · ${turned.width} × ${turned.height}",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        val resize: ((CropFrame) -> Unit)? =
-                            if (shape == FrameShape.Free && use.aspect == null)
-                                { part ->
-                                    val framing =
-                                        framingOf(
-                                            part,
-                                            turned.width,
-                                            turned.height,
-                                            FrameShape.Free,
-                                        )
-                                    freeAspect = framing.freeAspect
-                                    zoom = framing.zoom
-                                    centerX = framing.centerX
-                                    centerY = framing.centerY
-                                }
-                            else null
-                        CropStage(
-                            picture,
-                            use,
-                            aspect,
-                            crop,
-                            turns,
-                            busy,
-                            zoom,
-                            ::update,
-                            resize,
-                        ) { centroid, pan, scale, frame ->
-                            val oldScale = frame.width / (turned.width * crop.width)
-                            val newZoom = (zoom * scale).coerceIn(1f, MOST_ZOOM)
-                            val after =
-                                cropFrame(
-                                    turned.width,
-                                    turned.height,
-                                    aspect,
-                                    newZoom,
-                                    centerX,
-                                    centerY,
-                                )
-                            val newScale = frame.width / (turned.width * after.width)
-                            // The point under the fingers stays under them while zooming.
-                            val keep = 1 / oldScale - 1 / newScale
-                            update(
-                                newZoom,
-                                centerX +
-                                    ((centroid.x - frame.center.x) * keep - pan.x / newScale) /
-                                        turned.width,
-                                centerY +
-                                    ((centroid.y - frame.center.y) * keep - pan.y / newScale) /
-                                        turned.height,
-                            )
-                        }
-                        Text(
-                            if (resize != null) ui(R.string.drag_the_corners_to_resize_the_image)
-                            else ui(R.string.drag_to_reposition_pinch_or_use_the_slider_to_zoom),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                "${(zoom * 100).roundToInt()}%",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Slider(
-                                zoom,
-                                { update(it) },
-                                Modifier.weight(1f).testTag("crop-zoom").semantics {
-                                    contentDescription = ui(R.string.crop_zoom)
-                                    stateDescription = "${(zoom * 100).roundToInt()} percent"
-                                },
-                                enabled = !busy,
-                                valueRange = 1f..MOST_ZOOM,
-                            )
-                            IconButton(
-                                enabled = !busy,
-                                modifier = Modifier.testTag("crop-rotate"),
-                                onClick = {
-                                    // A turn starts the frame again from its shape, a Free one
-                                    // from the turned picture's own proportions (desktop's rule).
-                                    turns = (turns + 1) % 4
-                                    freeAspect = null
-                                    zoom = 1f
-                                    centerX = .5f
-                                    centerY = .5f
-                                },
-                            ) {
-                                Icon(Icons.Outlined.RotateRight, ui(R.string.rotate))
-                            }
-                            TextButton(
-                                enabled = !busy,
-                                modifier =
-                                    Modifier.semantics {
-                                        contentDescription = ui(R.string.reset_crop)
-                                    },
-                                onClick = {
-                                    zoom = 1f
-                                    centerX = .5f
-                                    centerY = .5f
-                                },
-                            ) {
-                                Text(ui(R.string.reset))
-                            }
-                        }
-                        if (use == ImageUse.Emoji)
-                            ShapeChoice(STICKER_SHAPES, shape, enabled = !busy) {
-                                shape = it
-                                zoom = 1f
-                                centerX = .5f
-                                centerY = .5f
-                            }
-                        details?.invoke(this, crop, aspect, turns)
-                        if (use == ImageUse.Attachment)
-                            ShapeChoice(ATTACHMENT_SHAPES, shape, enabled = !busy) {
-                                // Free starts from the frame shown, as desktop.
-                                if (it == FrameShape.Free && shape != it) freeAspect = aspect
-                                shape = it
-                                zoom = 1f
-                                centerX = .5f
-                                centerY = .5f
-                            }
-                        val kept = crop.pixels(turned.width, turned.height)
-                        Text(
-                            ui(
-                                R.string.image_editor_kept_size,
-                                (kept?.width ?: turned.width.toUInt()).toString(),
-                                (kept?.height ?: turned.height.toUInt()).toString(),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (error.isNotBlank()) SettingsError(error)
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    if (busy)
-                        LinearProgressIndicator(
-                            Modifier.fillMaxWidth().testTag("media-editor-saving")
-                        )
-                    Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        OutlinedButton(
-                            enabled = !busy,
-                            onClick = onDismiss,
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(ui(R.string.cancel))
-                        }
-                        Button(
-                            enabled = !busy && canSave,
-                            modifier =
-                                Modifier.weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("save-media-edit"),
-                            onClick = {
-                                busy = true
-                                error = ""
-                                coroutines.launch {
-                                    try {
-                                        onApply(
-                                            PictureEdit(
-                                                turns,
-                                                crop.pixels(turned.width, turned.height),
-                                            )
-                                        )
-                                        onDismiss()
-                                    } catch (cancellation: CancellationException) {
-                                        throw cancellation
-                                    } catch (_: Exception) {
-                                        error = ui(R.string.couldn_t_save_this_image)
-                                    } finally {
-                                        busy = false
-                                    }
-                                }
-                            },
-                        ) {
-                            Text(if (busy) ui(R.string.saving) else saveLabel ?: ui(R.string.save))
-                        }
-                    }
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    val kept = crop.pixels(turned.width, turned.height)
+    fun restart() {
+        zoom = 1f
+        centerX = .5f
+        centerY = .5f
+    }
+    EditorShell(
+        title,
+        "media-editor",
+        onDismiss,
+        onSave = {
+            busy = true
+            error = ""
+            coroutines.launch {
+                try {
+                    onApply(PictureEdit(turns, crop.pixels(turned.width, turned.height)))
+                    onDismiss()
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    error = ui(R.string.couldn_t_save_this_image)
+                } finally {
+                    busy = false
                 }
             }
+        },
+        about = "${picture.name} · ${turned.width} × ${turned.height}",
+        // What will be sent (§14.10's foot note).
+        note =
+            ui(
+                R.string.image_editor_kept_size,
+                (kept?.width ?: turned.width.toUInt()).toString(),
+                (kept?.height ?: turned.height.toUInt()).toString(),
+            ),
+        canSave = canSave,
+        busy = busy,
+        saveLabel = saveLabel ?: ui(R.string.save),
+        saveTag = "save-media-edit",
+    ) {
+        EditorBody {
+            val resize: ((CropFrame) -> Unit)? =
+                if (shape == FrameShape.Free && use.aspect == null)
+                    { part ->
+                        val framing =
+                            framingOf(
+                                part,
+                                turned.width,
+                                turned.height,
+                                FrameShape.Free,
+                            )
+                        freeAspect = framing.freeAspect
+                        zoom = framing.zoom
+                        centerX = framing.centerX
+                        centerY = framing.centerY
+                    }
+                else null
+            CropStage(
+                picture,
+                use,
+                aspect,
+                crop,
+                turns,
+                busy,
+                zoom,
+                ::update,
+                resize,
+            ) { centroid, pan, scale, frame ->
+                val oldScale = frame.width / (turned.width * crop.width)
+                val newZoom = (zoom * scale).coerceIn(1f, MOST_ZOOM)
+                val after =
+                    cropFrame(
+                        turned.width,
+                        turned.height,
+                        aspect,
+                        newZoom,
+                        centerX,
+                        centerY,
+                    )
+                val newScale = frame.width / (turned.width * after.width)
+                // The point under the fingers stays under them while zooming.
+                val keep = 1 / oldScale - 1 / newScale
+                update(
+                    newZoom,
+                    centerX +
+                        ((centroid.x - frame.center.x) * keep - pan.x / newScale) / turned.width,
+                    centerY +
+                        ((centroid.y - frame.center.y) * keep - pan.y / newScale) / turned.height,
+                )
+            }
+            Text(
+                if (resize != null) ui(R.string.drag_the_corners_to_resize_the_image)
+                else ui(R.string.drag_to_reposition_pinch_or_use_the_slider_to_zoom),
+                Modifier.padding(horizontal = look.spaceMd),
+                style = look.type.small,
+                color = colors.textMuted,
+            )
+            if (use == ImageUse.Emoji)
+                ShapeChoice(STICKER_SHAPES, shape, enabled = !busy) {
+                    shape = it
+                    restart()
+                }
+            details?.invoke(this, crop, aspect, turns)
+            if (use == ImageUse.Attachment)
+                ShapeChoice(ATTACHMENT_SHAPES, shape, enabled = !busy) {
+                    // Free starts from the frame shown, as desktop.
+                    if (it == FrameShape.Free && shape != it) freeAspect = aspect
+                    shape = it
+                    restart()
+                }
+            RowGroup {
+                // Zoom is a row of the block, as the rows under it (the call volume's way).
+                row {
+                    PapoSlider(
+                        ui(R.string.crop_zoom),
+                        zoom,
+                        1f..MOST_ZOOM,
+                        step = 0.01f,
+                        valueLabel = "${(zoom * 100).roundToInt()} %",
+                        onChange = { if (!busy) update(it) },
+                        modifier =
+                            Modifier.clip(rowShape())
+                                .background(colors.surfaceTile)
+                                .padding(horizontal = look.spaceLg, vertical = look.spaceMd)
+                                .testTag("crop-zoom"),
+                    )
+                }
+                row {
+                    SettingRow(
+                        ui(R.string.rotate),
+                        Modifier.testTag("crop-rotate"),
+                        icon = Icons.Outlined.RotateRight,
+                        onClick = {
+                            if (busy) return@SettingRow
+                            // A turn starts the frame again from its shape, a Free one from the
+                            // turned picture's own proportions (desktop's rule).
+                            turns = (turns + 1) % 4
+                            freeAspect = null
+                            restart()
+                        },
+                    )
+                }
+                row {
+                    SettingRow(
+                        ui(R.string.reset),
+                        Modifier.semantics { contentDescription = ui(R.string.reset_crop) },
+                        icon = Icons.Outlined.Restore,
+                        onClick = { if (!busy) restart() },
+                    )
+                }
+            }
+            if (error.isNotBlank()) SettingsError(error)
         }
     }
 }

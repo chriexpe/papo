@@ -1,7 +1,9 @@
 package io.github.chriexpe.papo.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -11,14 +13,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.papo.sdk.generated.FfiTrimGrid
 import com.papo.sdk.generated.FfiTrimHandle
 import com.papo.sdk.generated.FfiTrimRange
@@ -112,37 +112,52 @@ internal fun rememberTrimEditing(
 /** Play or Pause, and how far into the kept part it is of how long. */
 @Composable
 internal fun TrimPlayRow(editing: TrimEditing, player: TrimPlayer) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     val kept = editing.kept
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
     ) {
-        FilledTonalIconButton(
+        IconButton(
             onClick = { if (player.playing) player.stop() else player.play() },
-            shape = CircleShape,
-            modifier = Modifier.testTag("trim-play"),
+            modifier =
+                Modifier.size(PLAY_BUTTON)
+                    .clip(CircleShape)
+                    .background(colors.accent)
+                    .testTag("trim-play"),
         ) {
             Icon(
                 if (player.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 ui(if (player.playing) R.string.trim_pause else R.string.trim_play),
+                tint = colors.accentOn,
             )
         }
         val played = editing.playheadUs.coerceIn(kept.startUs, kept.endUs) - kept.startUs
         Text(
             "${formatTrimTime(played)} / ${formatTrimTime(kept.endUs - kept.startUs)}",
-            fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.bodyMedium,
+            style = look.type.mono,
+            color = colors.textSecondary,
         )
     }
 }
+
+/** Play's circle: the touch target's own size. */
+private val PLAY_BUTTON = 44.dp
 
 /** The Start and End fields, and Reset. */
 @Composable
 internal fun TrimFieldsRow(editing: TrimEditing, player: TrimPlayer) {
     val focus = LocalFocusManager.current
+    val look = PapoTheme.look
+    // On the rows' backing, as a block of the page, so the wells read against it.
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(look.blockOuter))
+            .background(PapoTheme.colors.surfaceTile)
+            .padding(look.spaceMd),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(look.spaceMd),
     ) {
         TrimField(ui(R.string.trim_start), editing.start, "trim-start", { editing.start = it }) {
             editing.commit(FfiTrimHandle.START)
@@ -156,14 +171,15 @@ internal fun TrimFieldsRow(editing: TrimEditing, player: TrimPlayer) {
             onClick = {
                 player.stop()
                 editing.reset()
-            }
+            },
+            modifier = Modifier.heightIn(min = 44.dp),
         ) {
-            Text(ui(R.string.reset))
+            Text(ui(R.string.reset), style = look.type.bodyStrong, color = PapoTheme.colors.accent)
         }
     }
 }
 
-/** A Start or End field: a typed time, taken with Done or at Save. */
+/** A Start or End field: its name over a well holding a typed time, taken with Done or at Save. */
 @Composable
 private fun RowScope.TrimField(
     label: String,
@@ -172,57 +188,23 @@ private fun RowScope.TrimField(
     onValue: (String) -> Unit,
     onDone: () -> Unit,
 ) {
-    OutlinedTextField(
-        value,
-        onValue,
-        Modifier.weight(1f).testTag(tag),
-        label = { Text(label) },
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-        keyboardOptions =
-            KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-    )
-}
-
-/**
- * A full-screen editor: the header titled [title] (its arrow leaves, as Back and Cancel do),
- * [content] filling the middle, and Cancel / Save at the foot; Save waits while not [canSave].
- */
-@Composable
-internal fun FullScreenEditor(
-    title: String,
-    tag: String,
-    onDismiss: () -> Unit,
-    canSave: Boolean = true,
-    onSave: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties =
-            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().testTag(tag)) {
-                SettingsHeader(title, onDismiss)
-                Column(Modifier.weight(1f), content = content)
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(ui(R.string.cancel))
-                    }
-                    Button(
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("trim-save"),
-                        enabled = canSave,
-                        onClick = onSave,
-                    ) {
-                        Text(ui(R.string.save))
-                    }
-                }
-            }
-        }
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(look.spaceXs)) {
+        Text(
+            label,
+            Modifier.padding(horizontal = look.spaceMd),
+            style = look.type.small,
+            color = colors.textMuted,
+        )
+        WellField(
+            value,
+            onValue,
+            label,
+            Modifier.testTag(tag),
+            keyboard =
+                KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            actions = KeyboardActions(onDone = { onDone() }),
+        )
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
@@ -333,4 +334,16 @@ internal fun PapoSwitch(on: Boolean, modifier: Modifier = Modifier) {
                 .background(knob)
         )
     }
+}
+
+/** A chosen row's mark at its end (the language list's): a check in the link colour. */
+@Composable
+internal fun ChosenCheck(chosen: Boolean) {
+    if (!chosen) return
+    Icon(
+        Icons.Outlined.Check,
+        null,
+        Modifier.size(20.dp),
+        tint = PapoTheme.colors.link,
+    )
 }

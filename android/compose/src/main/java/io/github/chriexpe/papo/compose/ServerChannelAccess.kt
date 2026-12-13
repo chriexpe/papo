@@ -1,20 +1,26 @@
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
-)
+// Server settings › Channels › Access (`docs/design.md` §8, D11's decisions): who may read, send,
+// moderate and connect in one channel, by role. While no role is listed the channel is open, and
+// the page says so; each listed role has its switches, which apply at once (a permission switch is
+// undone the same way, so nothing asks); Remove opens the channel to that role again. Read with
+// `channelPermissions`, changed one role at a time.
 
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import com.papo.sdk.generated.FfiChannelKind
 import com.papo.sdk.generated.FfiChannelPermissionEntry
 import com.papo.sdk.generated.FfiChannelPermissions
 import com.papo.sdk.generated.FfiOperationValue
@@ -23,15 +29,12 @@ import com.papo.sdk.generated.newChannelRoleAccess
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 
-/**
- * Who may read, send, moderate and connect in one channel, by role (the backend's per-role
- * overrides, read with `channelPermissions` and changed one role at a time).
- */
 @Composable
 internal fun ServerChannelAccess(scope: AccountScope, calls: AdminCalls, id: String) {
+    val colors = PapoTheme.colors
     var rules by remember(id) { mutableStateOf<List<FfiChannelPermissionEntry>?>(null) }
     var reload by remember(id) { mutableIntStateOf(0) }
-    var editing by remember(id) { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
     LaunchedEffect(id, reload) {
         rules =
             try {
@@ -47,156 +50,124 @@ internal fun ServerChannelAccess(scope: AccountScope, calls: AdminCalls, id: Str
                 emptyList()
             }
     }
+    val voice = scope.channels.rows.items.firstOrNull { it.id == id }?.kind == FfiChannelKind.VOICE
     val roles = scope.roles
     val known = rules
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("admin-channel-access"),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Text(
-                ui(R.string.channel_access_description),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    fun save(roleId: String, permissions: FfiChannelPermissions) =
+        calls.run(ui(R.string.channel_access_saved), done = { reload++ }) {
+            scope.session
+                .operations()
+                .updateChannelPermissions(
+                    id,
+                    roleId,
+                    FfiUpdateChannelPermissionsRequest(permissions),
+                )
         }
-        if (known == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        else if (known.isEmpty())
-            item { AdministrationEmpty(ui(R.string.everyone_can_access_this_channel)) }
+    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-channel-access")) {
+        SettingsNote(ui(R.string.channel_access_description))
+        if (known == null)
+            LinearProgressIndicator(
+                Modifier.fillMaxWidth(),
+                color = colors.accent,
+                trackColor = colors.well,
+            )
+        else if (known.isEmpty()) SettingsNote(ui(R.string.everyone_can_access_this_channel))
         known.orEmpty().forEach { rule ->
             val roleId = rule.roleId ?: return@forEach
-            item(key = roleId) {
-                ChannelRoleRule(
-                    rule.roleName ?: roles.firstOrNull { it.id == roleId }?.name.orEmpty(),
-                    rule.permissions,
-                    expanded = editing == roleId,
-                    busy = calls.busy,
-                    onExpand = { editing = if (editing == roleId) null else roleId },
-                    onSave = { permissions ->
-                        calls.run(
-                            ui(R.string.channel_access_saved),
-                            done = {
-                                editing = null
-                                reload++
+            // A rule the server sent without its switches reads as all off.
+            val permissions = rule.permissions ?: FfiChannelPermissions(false, false, false, false)
+            val name = rule.roleName ?: roles.firstOrNull { it.id == roleId }?.name.orEmpty()
+            RowGroup(label = name) {
+                row {
+                    SettingRow(
+                        ui(R.string.read_channel),
+                        end =
+                            RowEnd.Switch(permissions.readChannel == true, !calls.busy) {
+                                save(roleId, permissions.copy(readChannel = it))
                             },
-                        ) {
-                            scope.session
-                                .operations()
-                                .updateChannelPermissions(
-                                    id,
-                                    roleId,
-                                    FfiUpdateChannelPermissionsRequest(permissions),
-                                )
-                        }
-                    },
-                    onRemove = {
-                        calls.run(
-                            ui(R.string.role_rule_removed),
-                            done = {
-                                editing = null
-                                reload++
+                    )
+                }
+                row {
+                    SettingRow(
+                        ui(R.string.send_messages),
+                        end =
+                            RowEnd.Switch(permissions.sendMessages == true, !calls.busy) {
+                                save(roleId, permissions.copy(sendMessages = it))
                             },
-                        ) {
-                            scope.session.operations().removeChannelRole(id, roleId)
-                        }
-                    },
-                )
+                    )
+                }
+                row {
+                    SettingRow(
+                        ui(R.string.delete_messages),
+                        end =
+                            RowEnd.Switch(permissions.deleteMessages == true, !calls.busy) {
+                                save(roleId, permissions.copy(deleteMessages = it))
+                            },
+                    )
+                }
+                if (voice)
+                    row {
+                        SettingRow(
+                            ui(R.string.connect_to_voice),
+                            end =
+                                RowEnd.Switch(permissions.connectVoice == true, !calls.busy) {
+                                    save(roleId, permissions.copy(connectVoice = it))
+                                },
+                        )
+                    }
+                row {
+                    SettingRow(
+                        ui(R.string.remove_role_rule),
+                        icon = Icons.Outlined.RemoveCircleOutline,
+                        danger = true,
+                        onClick = {
+                            calls.run(ui(R.string.role_rule_removed), done = { reload++ }) {
+                                scope.session.operations().removeChannelRole(id, roleId)
+                            }
+                        },
+                    )
+                }
             }
         }
         val unused = roles.filter { role -> known.orEmpty().none { it.roleId == role.id } }
-        if (known != null && unused.isNotEmpty()) {
-            item { SettingsLabel(ui(R.string.add_a_role)) }
-            items(unused, key = { "add/${it.id}" }) { role ->
-                ChannelRoleRule(
-                    role.name.orEmpty(),
-                    null,
-                    expanded = editing == role.id,
-                    busy = calls.busy,
-                    onExpand = { editing = if (editing == role.id) null else role.id },
-                    onSave = { permissions ->
-                        calls.run(
-                            ui(R.string.channel_access_saved),
-                            done = {
-                                editing = null
-                                reload++
-                            },
-                        ) {
-                            scope.session
-                                .operations()
-                                .updateChannelPermissions(
-                                    id,
-                                    role.id,
-                                    FfiUpdateChannelPermissionsRequest(permissions),
-                                )
-                        }
-                    },
-                    onRemove = null,
-                )
-            }
-        }
-    }
-}
-
-/** One role's rule in a channel: its summary, and when expanded its four switches. */
-@Composable
-private fun ChannelRoleRule(
-    name: String,
-    permissions: FfiChannelPermissions?,
-    expanded: Boolean,
-    busy: Boolean,
-    onExpand: () -> Unit,
-    onSave: (FfiChannelPermissions) -> Unit,
-    onRemove: (() -> Unit)?,
-) {
-    // A role being added starts from the SDK's defaults, as desktop's Add role does.
-    val initial = remember { newChannelRoleAccess() }
-    var read by remember(permissions) { mutableStateOf(permissions?.readChannel ?: initial.read) }
-    var send by remember(permissions) { mutableStateOf(permissions?.sendMessages ?: initial.send) }
-    var moderate by
-        remember(permissions) { mutableStateOf(permissions?.deleteMessages ?: initial.delete) }
-    var voice by
-        remember(permissions) { mutableStateOf(permissions?.connectVoice ?: initial.voice) }
-    SettingsCard {
-        SettingsLink(
-            name,
-            if (permissions == null) ui(R.string.add_a_role)
-            else
-                listOfNotNull(
-                        if (permissions.readChannel == true) ui(R.string.read_channel) else null,
-                        if (permissions.sendMessages == true) ui(R.string.send_messages) else null,
-                        if (permissions.deleteMessages == true) ui(R.string.moderate) else null,
-                        if (permissions.connectVoice == true) ui(R.string.connect_to_voice)
-                        else null,
+        if (known != null && unused.isNotEmpty())
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.add_a_role),
+                        icon = Icons.Outlined.Add,
+                        onClick = { if (!calls.busy) adding = true },
                     )
-                    .joinToString(" · ")
-                    .ifEmpty { ui(R.string.no_permissions) },
-            Icons.Outlined.Badge,
-            onExpand,
-        )
-        if (expanded)
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                AdministrationToggle(ui(R.string.read_channel), read, !busy) { read = it }
-                AdministrationToggle(ui(R.string.send_messages), send, !busy) { send = it }
-                AdministrationToggle(ui(R.string.delete_messages), moderate, !busy) {
-                    moderate = it
                 }
-                AdministrationToggle(ui(R.string.connect_to_voice), voice, !busy) { voice = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        enabled = !busy,
-                        onClick = { onSave(FfiChannelPermissions(read, send, moderate, voice)) },
-                    ) {
-                        Text(ui(R.string.save))
-                    }
-                    if (onRemove != null)
-                        TextButton(enabled = !busy, onClick = onRemove) {
-                            Text(
-                                ui(R.string.remove_role_rule),
-                                color = MaterialTheme.colorScheme.error,
+            }
+    }
+    if (adding)
+        PapoSheet(onDismiss = { adding = false }, title = ui(R.string.add_a_role), rows = true) {
+            RowGroup {
+                roles
+                    .filter { role -> known.orEmpty().none { it.roleId == role.id } }
+                    .forEach { role ->
+                        row {
+                            SettingRow(
+                                role.name.orEmpty(),
+                                onClick = {
+                                    adding = false
+                                    // A role being added starts from the SDK's defaults, as the
+                                    // desktop's Add role does.
+                                    val start = newChannelRoleAccess()
+                                    save(
+                                        role.id,
+                                        FfiChannelPermissions(
+                                            start.read,
+                                            start.send,
+                                            start.delete,
+                                            start.voice,
+                                        ),
+                                    )
+                                },
                             )
                         }
-                }
+                    }
             }
-    }
+        }
 }

@@ -163,10 +163,7 @@ internal fun ServerSettings(
                         SettingsPageHeader(
                             when (page) {
                                 ServerPage.Overview -> ui(R.string.server_settings)
-                                ServerPage.Channel ->
-                                    if (subject == NEW_CHANNEL) ui(R.string.create_channel)
-                                    else if (subject == NEW_CATEGORY) ui(R.string.create_category)
-                                    else ui(R.string.edit_channel)
+                                ServerPage.Channel -> ui(R.string.edit_channel)
                                 ServerPage.ChannelAccess -> ui(R.string.channel_access)
                                 ServerPage.Role ->
                                     if (subject == NEW_ROLE) ui(R.string.create_role)
@@ -207,7 +204,7 @@ internal fun ServerSettings(
                                 ServerPage.Channels ->
                                     ServerChannelList(scope, calls) { open(ServerPage.Channel, it) }
                                 ServerPage.Channel ->
-                                    ServerChannelEditor(scope, calls, subject, dirty, ::pop) {
+                                    ServerChannelEditor(scope, calls, subject, ::pop) {
                                         open(ServerPage.ChannelAccess, it)
                                     }
                                 ServerPage.ChannelAccess ->

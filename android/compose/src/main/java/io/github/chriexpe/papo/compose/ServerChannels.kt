@@ -1,22 +1,37 @@
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
-)
+// Server settings › Channels (papo-compose-design §8.1; `docs/design.md` §8): Create channel and
+// Create category as rows that open a sheet, then every channel and category in the SDK's order,
+// each moving up or down among its siblings with ↑ ↓ at its end. A channel opens its page, where
+// each setting saves on its own (Christian, 2026-12-12): Name and Description in their sheets,
+// Access › and Delete, which asks first. The SDK authorizes and applies every change.
 
 package io.github.chriexpe.papo.compose
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiChangeChannelPositionRequest
 import com.papo.sdk.generated.FfiChannelItem
@@ -25,6 +40,8 @@ import com.papo.sdk.generated.FfiCreateChannelRequest
 import com.papo.sdk.generated.FfiUpdateChannelRequest
 import com.papo.sdk.generated.administrationChannelMoveGroup
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** A channel name's longest length, in characters (the backend's). */
 private const val CHANNEL_NAME_MOST = 32
@@ -32,253 +49,188 @@ private const val CHANNEL_NAME_MOST = 32
 /** A channel description's longest length, in characters (the backend's). */
 private const val CHANNEL_TOPIC_MOST = 512
 
+/** A ↑ or ↓ button's side: the touch target, kept when a direction is left out. */
+private val MOVE_BUTTON = 48.dp
+
 private fun String.characters() = codePointCount(0, length)
 
-/**
- * The server's channels in the SDK's list order, in the established layout: Create channel and
- * Create category, and each channel with Move up and Move down among its siblings (`moveChannel`,
- * the backend's positions).
- */
+/** Why a name cannot be saved, or null. */
+private fun channelNameProblem(name: String): String? {
+    val trimmed = name.trim()
+    return ui(R.string.server_name_rule, CHANNEL_NAME_MOST).takeIf {
+        trimmed.isEmpty() || trimmed.characters() > CHANNEL_NAME_MOST
+    }
+}
+
+/** A channel's kind, as its rows name it. */
+private fun FfiChannelKind.label(): String =
+    when (this) {
+        FfiChannelKind.CATEGORY -> uiLabel("Category")
+        FfiChannelKind.VOICE -> ui(R.string.voice_channel)
+        else -> ui(R.string.text_channel)
+    }
+
 @Composable
 internal fun ServerChannelList(scope: AccountScope, calls: AdminCalls, open: (String) -> Unit) {
     val channels = scope.channels.rows.items
-    LazyColumn(
-        Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("admin-channels"),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    var creating by remember { mutableStateOf<FfiChannelKind?>(null) }
+    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-channels")) {
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = !calls.busy, onClick = { open(NEW_CHANNEL) }) {
-                    Icon(Icons.Outlined.Add, null)
-                    Text(ui(R.string.create_channel))
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.create_channel),
+                        icon = Icons.Outlined.Add,
+                        onClick = { if (!calls.busy) creating = FfiChannelKind.TEXT },
+                    )
                 }
-                OutlinedButton(enabled = !calls.busy, onClick = { open(NEW_CATEGORY) }) {
-                    Text(ui(R.string.create_category))
+                row {
+                    SettingRow(
+                        ui(R.string.create_category),
+                        icon = Icons.Outlined.CreateNewFolder,
+                        onClick = { if (!calls.busy) creating = FfiChannelKind.CATEGORY },
+                    )
                 }
             }
         }
         if (channels.isEmpty())
-            item {
-                AdministrationEmpty(
-                    ui(R.string.no_channels_yet_create_a_text_channel_to_get_started)
-                )
-            }
-        items(channels, key = { it.id }) { channel ->
-            // Categories move among categories, channels among those of one category (the SDK's
-            // grouping, as desktop's).
-            val group =
-                administrationChannelMoveGroup(
-                    channel.kind == FfiChannelKind.CATEGORY,
-                    channel.parentId,
-                )
-            val siblings = channels.filter {
-                administrationChannelMoveGroup(it.kind == FfiChannelKind.CATEGORY, it.parentId) ==
-                    group
-            }
-            val index = siblings.indexOfFirst { it.id == channel.id }
-            fun move(to: FfiChannelItem) {
-                val from = channel.position ?: return
-                val target = to.position ?: return
-                calls.run(ui(R.string.channel_moved)) {
-                    scope.session
-                        .operations()
-                        .moveChannel(
-                            channel.id,
-                            FfiChangeChannelPositionRequest(from, target, channel.parentId),
-                        )
-                }
-            }
-            SettingsCard {
-                SettingsLink(
-                    channel.name.orEmpty(),
-                    if (channel.kind == FfiChannelKind.CATEGORY) uiLabel("Category")
-                    else
-                        listOfNotNull(
-                                channels.find { it.id == channel.parentId }?.name,
-                                if (channel.kind == FfiChannelKind.VOICE) ui(R.string.voice_channel)
-                                else ui(R.string.text_channel),
-                            )
-                            .joinToString(" · "),
-                    when (channel.kind) {
-                        FfiChannelKind.CATEGORY -> Icons.Outlined.Folder
-                        FfiChannelKind.VOICE -> Icons.Outlined.VolumeUp
-                        else -> Icons.Outlined.Tag
-                    },
-                    { open(channel.id) },
-                )
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    IconButton(
-                        enabled = !calls.busy && index > 0,
-                        onClick = { move(siblings[index - 1]) },
-                    ) {
-                        Icon(
-                            Icons.Outlined.ArrowUpward,
-                            ui(R.string.move_1_s_up, channel.name.orEmpty()),
-                        )
-                    }
-                    IconButton(
-                        enabled = !calls.busy && index >= 0 && index < siblings.lastIndex,
-                        onClick = { move(siblings[index + 1]) },
-                    ) {
-                        Icon(
-                            Icons.Outlined.ArrowDownward,
-                            ui(R.string.move_1_s_down, channel.name.orEmpty()),
-                        )
-                    }
-                }
-            }
+            item { SettingsNote(ui(R.string.no_channels_yet_create_a_text_channel_to_get_started)) }
+        else item { Spacer(Modifier.size(PapoTheme.look.spaceSm)) }
+        rowGroupItems(channels, key = { it.id }) { channel ->
+            ChannelRow(scope, calls, channels, channel) { open(channel.id) }
         }
+    }
+    creating?.let { kind -> CreateChannelSheet(scope, calls, kind) { creating = null } }
+}
+
+/**
+ * One channel or category: its name, its kind (with its category), and ↑ ↓ among its siblings
+ * (categories among categories, channels among one category's, as the SDK groups them).
+ */
+@Composable
+private fun ChannelRow(
+    scope: AccountScope,
+    calls: AdminCalls,
+    channels: List<FfiChannelItem>,
+    channel: FfiChannelItem,
+    onOpen: () -> Unit,
+) {
+    val category = channel.kind == FfiChannelKind.CATEGORY
+    val group = administrationChannelMoveGroup(category, channel.parentId)
+    val siblings = channels.filter {
+        administrationChannelMoveGroup(it.kind == FfiChannelKind.CATEGORY, it.parentId) == group
+    }
+    val index = siblings.indexOfFirst { it.id == channel.id }
+    fun move(to: FfiChannelItem) {
+        val from = channel.position ?: return
+        val target = to.position ?: return
+        calls.run(ui(R.string.channel_moved)) {
+            scope.session
+                .operations()
+                .moveChannel(
+                    channel.id,
+                    FfiChangeChannelPositionRequest(from, target, channel.parentId),
+                )
+        }
+    }
+    SettingRow(
+        channel.name.orEmpty(),
+        summary =
+            if (category) channel.kind.label()
+            else
+                listOfNotNull(
+                        channels.find { it.id == channel.parentId }?.name,
+                        channel.kind.label(),
+                    )
+                    .joinToString(" · "),
+        icon =
+            when (channel.kind) {
+                FfiChannelKind.CATEGORY -> Icons.Outlined.Folder
+                FfiChannelKind.VOICE -> Icons.Outlined.VolumeUp
+                else -> Icons.Outlined.Tag
+            },
+        onClick = onOpen,
+    ) {
+        // A direction it cannot go is left out; its place is kept so the arrows line up.
+        if (index > 0)
+            IconButton(enabled = !calls.busy, onClick = { move(siblings[index - 1]) }) {
+                Icon(
+                    Icons.Outlined.ArrowUpward,
+                    ui(R.string.move_1_s_up, channel.name.orEmpty()),
+                    tint = PapoTheme.colors.textSecondary,
+                )
+            }
+        else Spacer(Modifier.size(MOVE_BUTTON))
+        if (index >= 0 && index < siblings.lastIndex)
+            IconButton(enabled = !calls.busy, onClick = { move(siblings[index + 1]) }) {
+                Icon(
+                    Icons.Outlined.ArrowDownward,
+                    ui(R.string.move_1_s_down, channel.name.orEmpty()),
+                    tint = PapoTheme.colors.textSecondary,
+                )
+            }
+        else Spacer(Modifier.size(MOVE_BUTTON))
     }
 }
 
-/** The editor's route for a new text or voice channel. */
-internal const val NEW_CHANNEL = "new-channel"
-
-/** The editor's route for a new category. */
-internal const val NEW_CATEGORY = "new-category"
-
 /**
- * One channel's name, kind and description (`createChannel` / `updateChannel`), its access, and
- * Delete; [id] is [NEW_CHANNEL] or [NEW_CATEGORY] for a new one. Emoji can be inserted into the
- * name or description, as before.
+ * Create channel (Text · Voice) or Create category: the name, the type for a channel, and Create.
+ * The sheet waits while the call runs; a failure keeps it open with one line in danger.
  */
 @Composable
-internal fun ServerChannelEditor(
+private fun CreateChannelSheet(
     scope: AccountScope,
     calls: AdminCalls,
-    id: String,
-    onDirty: (Boolean) -> Unit,
-    onSaved: () -> Unit,
-    openAccess: (String) -> Unit,
+    start: FfiChannelKind,
+    onClose: () -> Unit,
 ) {
-    val creating = id == NEW_CHANNEL || id == NEW_CATEGORY
-    val existing = scope.channels.rows.items.firstOrNull { it.id == id }
-    if (!creating && existing == null) {
-        AdministrationEmpty(ui(R.string.this_channel_no_longer_exists))
-        return
-    }
-    var nameField by
-        rememberSaveable(id, stateSaver = TextFieldValue.Saver) {
-            mutableStateOf(TextFieldValue(existing?.name.orEmpty()))
-        }
-    var topicField by
-        rememberSaveable(id, stateSaver = TextFieldValue.Saver) {
-            mutableStateOf(TextFieldValue(existing?.topic.orEmpty()))
-        }
-    val name = nameField.text
-    val topic = topicField.text
-    var insertInto by remember(id) { mutableStateOf("name") }
-    var kind by
-        rememberSaveable(id) {
-            mutableStateOf(
-                existing?.kind
-                    ?: if (id == NEW_CATEGORY) FfiChannelKind.CATEGORY else FfiChannelKind.TEXT
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    val coroutines = rememberCoroutineScope()
+    val category = start == FfiChannelKind.CATEGORY
+    var name by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(start) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val problem = channelNameProblem(name)
+    PapoSheet(
+        onDismiss = onClose,
+        title = ui(if (category) R.string.create_category else R.string.create_channel),
+        dismissible = !busy,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(look.spaceMd)) {
+            WellField(
+                name,
+                {
+                    name = it
+                    error = ""
+                },
+                ui(if (category) R.string.category_name else R.string.channel_name),
+                Modifier.testTag("admin-channel-name"),
+                enabled = !busy,
             )
-        }
-    val category = kind == FfiChannelKind.CATEGORY
-    var delete by remember { mutableStateOf(false) }
-    val changed =
-        if (creating) name.isNotEmpty() || topic.isNotEmpty()
-        else name != existing?.name.orEmpty() || topic != existing?.topic.orEmpty()
-    SideEffect { onDirty(changed) }
-    val valid =
-        name.trim().isNotEmpty() &&
-            name.characters() <= CHANNEL_NAME_MOST &&
-            topic.characters() <= CHANNEL_TOPIC_MOST
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("admin-channel-editor"),
-            contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                OutlinedTextField(
-                    nameField,
-                    { nameField = it },
-                    Modifier.fillMaxWidth()
-                        .then(settingTarget("channel-name"))
-                        .onFocusChanged { if (it.isFocused) insertInto = "name" }
-                        .testTag("admin-channel-name"),
+            if (!category)
+                SegmentedControl(
+                    listOf(FfiChannelKind.TEXT, FfiChannelKind.VOICE),
+                    kind,
                     label = {
-                        Text(
-                            if (category) ui(R.string.category_name) else ui(R.string.channel_name)
-                        )
+                        if (it == FfiChannelKind.VOICE) uiLabel("Voice") else uiLabel("Text")
                     },
-                    singleLine = true,
-                    enabled = !calls.busy,
-                    isError = name.characters() > CHANNEL_NAME_MOST,
-                    supportingText = { Text(ui(R.string.up_to_32_characters)) },
+                    onSelect = { kind = it },
+                    enabled = !busy,
                 )
-            }
-            item {
-                SettingsLabel(ui(R.string.type))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (if (category) listOf(FfiChannelKind.CATEGORY to "Category")
-                        else listOf(FfiChannelKind.TEXT to "Text", FfiChannelKind.VOICE to "Voice"))
-                        .forEach { (value, label) ->
-                            FilterChip(
-                                kind == value,
-                                { kind = value },
-                                label = { Text(uiLabel(label)) },
-                                enabled = creating && !calls.busy && !category,
-                            )
-                        }
-                }
-                if (!creating)
-                    Text(
-                        ui(R.string.the_channel_type_is_fixed_after_creation),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-            }
-            if (!category) {
-                item {
-                    OutlinedTextField(
-                        topicField,
-                        { topicField = it },
-                        Modifier.fillMaxWidth()
-                            .then(settingTarget("channel-topic"))
-                            .onFocusChanged {
-                                if (it.isFocused) insertInto = "topic"
-                            },
-                        label = { Text(ui(R.string.description)) },
-                        minLines = 3,
-                        maxLines = 8,
-                        enabled = !calls.busy,
-                        isError = topic.characters() > CHANNEL_TOPIC_MOST,
-                        supportingText = { Text("${topic.characters()} / $CHANNEL_TOPIC_MOST") },
-                    )
-                }
-                if (!creating)
-                    item {
-                        SettingsCard {
-                            SettingsLink(
-                                ui(R.string.channel_access),
-                                ui(R.string.read_send_moderate_and_connect_by_role),
-                                Icons.Outlined.Lock,
-                                { openAccess(id) },
-                            )
-                        }
-                    }
-            }
-            item {
-                Button(
-                    enabled = valid && !calls.busy && (creating || changed),
-                    onClick = {
-                        val operations = scope.session.operations()
-                        if (creating)
-                            calls.run(
-                                ui(
-                                    if (category) R.string.category_created
-                                    else R.string.channel_created
-                                ),
-                                done = onSaved,
-                            ) {
-                                operations.createChannel(
+            val line = error.ifBlank { problem.takeIf { name.isNotEmpty() }.orEmpty() }
+            if (line.isNotBlank()) Text(line, style = look.type.small, color = colors.danger)
+            SheetButton(
+                ui(if (category) R.string.create_category else R.string.create_channel),
+                onClick = {
+                    busy = true
+                    error = ""
+                    coroutines.launch {
+                        try {
+                            scope.session
+                                .operations()
+                                .createChannel(
                                     FfiCreateChannelRequest(
                                         name.trim(),
                                         when (kind) {
@@ -286,79 +238,174 @@ internal fun ServerChannelEditor(
                                             FfiChannelKind.VOICE -> "voice"
                                             else -> "text"
                                         },
-                                        topic.trim().takeIf { !category && it.isNotEmpty() },
+                                        null,
                                         null,
                                         null,
                                     )
                                 )
-                            }
-                        else
-                            calls.run(ui(R.string.channel_saved), done = onSaved) {
-                                operations.updateChannel(
-                                    id,
-                                    FfiUpdateChannelRequest(
-                                        name.trim(),
-                                        topic.takeIf { !category },
-                                    ),
+                            calls.note(
+                                ui(
+                                    if (category) R.string.category_created
+                                    else R.string.channel_created
                                 )
-                            }
-                    },
-                    modifier =
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("save-channel"),
-                ) {
-                    Text(
-                        if (creating)
-                            ui(if (category) R.string.create_category else R.string.create_channel)
-                        else ui(R.string.save_channel)
+                            )
+                            onClose()
+                        } catch (cancellation: CancellationException) {
+                            throw cancellation
+                        } catch (_: Exception) {
+                            error = ui(R.string.couldn_t_save_changes)
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                container = colors.accent,
+                content = colors.accentOn,
+                modifier = Modifier.fillMaxWidth().testTag("save-channel"),
+                enabled = problem == null && !busy,
+                busy = busy,
+            )
+        }
+    }
+}
+
+/** Which of a channel's sheets is open. */
+private enum class ChannelSheet {
+    Name,
+    Description,
+    Delete,
+}
+
+/**
+ * One channel or category's page: Name and (for a channel) Description, each in its sheet with the
+ * server's emoji at hand; the type, fixed once created; Access ›; and Delete, last and separate,
+ * which asks first.
+ */
+@Composable
+internal fun ServerChannelEditor(
+    scope: AccountScope,
+    calls: AdminCalls,
+    id: String,
+    onDeleted: () -> Unit,
+    openAccess: (String) -> Unit,
+) {
+    val channel = scope.channels.rows.items.firstOrNull { it.id == id }
+    if (channel == null) {
+        SettingsColumn { SettingsNote(ui(R.string.this_channel_no_longer_exists)) }
+        return
+    }
+    val category = channel.kind == FfiChannelKind.CATEGORY
+    val name = channel.name.orEmpty()
+    val topic = channel.topic.orEmpty()
+    var sheet by remember { mutableStateOf<ChannelSheet?>(null) }
+    // The backend takes the name and the description together: each save sends the other as it is.
+    suspend fun update(newName: String, newTopic: String) {
+        scope.session
+            .operations()
+            .updateChannel(id, FfiUpdateChannelRequest(newName, newTopic.takeIf { !category }))
+        calls.note(ui(R.string.channel_saved))
+    }
+    val nameTitle = ui(if (category) R.string.category_name else R.string.channel_name)
+    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-channel-editor")) {
+        RowGroup {
+            row {
+                SettingRow(
+                    nameTitle,
+                    summary = name,
+                    end = RowEnd.Edit,
+                    target = "channel-name",
+                    onClick = { sheet = ChannelSheet.Name },
+                )
+            }
+            if (!category)
+                row {
+                    SettingRow(
+                        ui(R.string.description),
+                        summary = topic.ifBlank { ui(R.string.not_set) },
+                        end = RowEnd.Edit,
+                        target = "channel-topic",
+                        onClick = { sheet = ChannelSheet.Description },
+                    )
+                }
+            row {
+                SettingRow(
+                    ui(R.string.type),
+                    summary =
+                        "${channel.kind.label()} · ${ui(R.string.the_channel_type_is_fixed_after_creation)}",
+                )
+            }
+        }
+        if (!category)
+            RowGroup {
+                row {
+                    SettingRow(
+                        ui(R.string.channel_access),
+                        summary = ui(R.string.read_send_moderate_and_connect_by_role),
+                        icon = Icons.Outlined.Lock,
+                        end = RowEnd.Opens(),
+                        onClick = { openAccess(id) },
                     )
                 }
             }
-            if (!creating)
-                item {
-                    OutlinedButton(
-                        enabled = !calls.busy,
-                        onClick = { delete = true },
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .then(settingTarget("channel-delete")),
-                    ) {
-                        Icon(Icons.Outlined.DeleteOutline, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            ui(if (category) R.string.delete_category else R.string.delete_channel),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-        }
-        AdministrationEmojiPicker(
-            scope,
-            enabled = !calls.busy,
-            onPick = { choice ->
-                if (insertInto == "topic" && !category)
-                    topicField = insertAdministrationEmoji(topicField, choice)
-                else nameField = insertAdministrationEmoji(nameField, choice)
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-    if (delete)
-        AdministrationDelete(
-            ui(R.string.delete_named, name.ifBlank { ui(R.string.channel) }),
-            if (category) ui(R.string.this_removes_the_category_other_channels_remain_available)
-            else ui(R.string.this_permanently_deletes_the_channel_and_its_messages),
-            calls.busy,
-            { delete = false },
-        ) {
-            calls.run(
-                ui(R.string.channel_deleted),
-                done = {
-                    delete = false
-                    onSaved()
-                },
-            ) {
-                scope.session.operations().deleteChannel(id)
+        RowGroup {
+            row {
+                SettingRow(
+                    ui(if (category) R.string.delete_category else R.string.delete_channel),
+                    icon = Icons.Outlined.DeleteOutline,
+                    danger = true,
+                    target = "channel-delete",
+                    onClick = { if (!calls.busy) sheet = ChannelSheet.Delete },
+                )
             }
         }
+    }
+    val close = { sheet = null }
+    when (sheet) {
+        ChannelSheet.Name ->
+            TextSettingSheet(
+                title = nameTitle,
+                initial = name,
+                placeholder = nameTitle,
+                note = ui(R.string.up_to_32_characters),
+                onSave = { update(it.trim(), topic) },
+                onDismiss = close,
+                validate = ::channelNameProblem,
+                emoji = scope,
+            )
+        ChannelSheet.Description ->
+            TextSettingSheet(
+                title = ui(R.string.description),
+                initial = topic,
+                placeholder = ui(R.string.description),
+                multiline = true,
+                onSave = { update(name, it) },
+                onDismiss = close,
+                validate = { text ->
+                    "${text.characters()} / $CHANNEL_TOPIC_MOST"
+                        .takeIf {
+                            text.characters() > CHANNEL_TOPIC_MOST
+                        }
+                },
+                emoji = scope,
+            )
+        ChannelSheet.Delete ->
+            AdministrationDelete(
+                ui(R.string.delete_named, name.ifBlank { ui(R.string.channel) }),
+                if (category) ui(R.string.this_removes_the_category_other_channels_remain_available)
+                else ui(R.string.this_permanently_deletes_the_channel_and_its_messages),
+                calls.busy,
+                close,
+            ) {
+                calls.run(
+                    ui(R.string.channel_deleted),
+                    done = {
+                        sheet = null
+                        onDeleted()
+                    },
+                ) {
+                    scope.session.operations().deleteChannel(id)
+                }
+            }
+        null -> {}
+    }
 }

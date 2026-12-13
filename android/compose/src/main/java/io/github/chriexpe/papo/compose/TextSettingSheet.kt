@@ -8,6 +8,11 @@ package io.github.chriexpe.papo.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,9 +25,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -31,7 +40,9 @@ import kotlinx.coroutines.launch
  * says what the setting does. [multiline] gives the field room for a paragraph. [onDraft] follows
  * the typing, for a preview; [onSave] gets the text and closes the sheet once it returns.
  * [validate] gives a reason the text cannot be saved, or null; Save waits until it is null and the
- * text changed. [stopAt] keeps the sheet under a pinned preview.
+ * text changed. [stopAt] keeps the sheet under a pinned preview. With [emoji], a 😊 beside the
+ * field turns the sheet into that server's emoji picker (one thing at a time, §4), and a pick goes
+ * in at the cursor.
  */
 @Composable
 internal fun TextSettingSheet(
@@ -47,38 +58,66 @@ internal fun TextSettingSheet(
     stopAt: Dp? = null,
     onDraft: (String) -> Unit = {},
     validate: (String) -> String? = { null },
+    emoji: AccountScope? = null,
 ) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     val coroutines = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    var draft by remember { mutableStateOf(initial) }
+    var field by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
+    val draft = field.text
+    var picking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val problem = validate(draft)
-    // The field takes focus once the sheet is laid out, so the keyboard comes up with it.
-    LaunchedEffect(Unit) {
+    // The field takes focus once the sheet is laid out, so the keyboard comes up with it, and
+    // again on the way back from the emoji picker.
+    LaunchedEffect(picking) {
+        if (picking) return@LaunchedEffect
         withFrameNanos {}
         focus.requestFocus()
         keyboard?.show()
     }
     PapoSheet(
         onDismiss = onDismiss,
-        title = title,
+        title = if (picking) ui(R.string.emoji) else title,
+        onBack = if (picking) ({ picking = false }) else null,
         stopAt = stopAt,
         dismissible = !busy,
     ) {
+        if (picking && emoji != null) {
+            val window = LocalConfiguration.current.screenHeightDp.dp
+            EmojiTab(
+                emoji,
+                showFavorites = false,
+                onPick = { choice ->
+                    val token = choice.composerToken(emoji)
+                    val start = field.selection.min
+                    val end = field.selection.max
+                    field =
+                        TextFieldValue(
+                            field.text.replaceRange(start, end, token),
+                            TextRange(start + token.length),
+                        )
+                    onDraft(field.text)
+                    picking = false
+                },
+                onDetail = {},
+                modifier = Modifier.fillMaxWidth().height(window * 0.6f),
+            )
+            return@PapoSheet
+        }
         Column(
             modifier.testTag("text-setting-sheet"),
             verticalArrangement = Arrangement.spacedBy(look.spaceMd),
         ) {
             WellField(
-                draft,
+                field,
                 {
-                    draft = it
+                    field = it
                     error = ""
-                    onDraft(it)
+                    onDraft(it.text)
                 },
                 placeholder,
                 Modifier.focusRequester(focus).testTag("text-setting-field"),
@@ -86,6 +125,18 @@ internal fun TextSettingSheet(
                 password = secret,
                 singleLine = !multiline,
                 minLines = if (multiline) 3 else 1,
+                trailing =
+                    emoji?.let {
+                        {
+                            IconButton(enabled = !busy, onClick = { picking = true }) {
+                                Icon(
+                                    Icons.Outlined.EmojiEmotions,
+                                    ui(R.string.emoji),
+                                    tint = colors.textSecondary,
+                                )
+                            }
+                        }
+                    },
             )
             val line = error.ifBlank { problem.takeIf { draft != initial }.orEmpty() }
             if (line.isNotBlank()) Text(line, style = look.type.small, color = colors.danger)

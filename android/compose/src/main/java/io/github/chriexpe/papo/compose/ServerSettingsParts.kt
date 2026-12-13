@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,7 +24,10 @@ internal fun AdministrationEmpty(text: String) {
     Text(text, Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** A server settings delete confirmation; both buttons wait while [busy]. */
+/**
+ * A server settings delete confirmation (§4.1): the question, what is lost, and Delete in danger;
+ * both buttons wait while [busy].
+ */
 @Composable
 internal fun AdministrationDelete(
     title: String,
@@ -35,18 +36,11 @@ internal fun AdministrationDelete(
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = onDelete) {
-                Text(ui(R.string.delete), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text(ui(R.string.cancel)) }
-        },
+    ConfirmSheet(
+        Confirmation(question = title, message = text, action = ui(R.string.delete)),
+        onConfirm = onDelete,
+        onCancel = onDismiss,
+        busy = busy,
     )
 }
 

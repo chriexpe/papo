@@ -6,6 +6,7 @@ package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -36,7 +37,8 @@ private val FIELD_HEIGHT = 48.dp
 
 /**
  * A field showing [placeholder] while empty, which is also its spoken name. [password] hides what
- * is typed. A field of one line is a squircle; a taller one keeps the one-line corner.
+ * is typed. A field of one line is a squircle; a taller one keeps the one-line corner. A field that
+ * opens with text puts the cursor after it, ready to add or delete.
  */
 @Composable
 internal fun WellField(
@@ -50,18 +52,46 @@ internal fun WellField(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else 6,
 ) {
-    val colors = PapoTheme.colors
-    val look = PapoTheme.look
-    // A field that opens with text puts the cursor after it, ready to add or delete; the
-    // selection is kept as the text comes back from [onChange].
+    // The selection is kept as the text comes back from [onChange].
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
-    BasicTextField(
+    WellField(
         field,
         {
             field = it
             if (it.text != value) onChange(it.text)
         },
+        placeholder,
+        modifier,
+        enabled,
+        password,
+        singleLine,
+        minLines,
+        maxLines,
+    )
+}
+
+/**
+ * [WellField] whose caller holds the selection too (to insert at the cursor); [trailing] ends it.
+ */
+@Composable
+internal fun WellField(
+    value: TextFieldValue,
+    onChange: (TextFieldValue) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    password: Boolean = false,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 6,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    BasicTextField(
+        value,
+        onChange,
         modifier
             .fillMaxWidth()
             .heightIn(min = FIELD_HEIGHT)
@@ -80,13 +110,16 @@ internal fun WellField(
             if (password) KeyboardOptions(keyboardType = KeyboardType.Password)
             else KeyboardOptions.Default,
         decorationBox = { inner ->
-            Box(
-                Modifier.padding(horizontal = look.spaceLg, vertical = look.spaceMd),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (value.isEmpty())
-                    Text(placeholder, style = look.type.body, color = colors.textMuted)
-                inner()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.weight(1f).padding(horizontal = look.spaceLg, vertical = look.spaceMd),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.text.isEmpty())
+                        Text(placeholder, style = look.type.body, color = colors.textMuted)
+                    inner()
+                }
+                trailing?.invoke()
             }
         },
     )

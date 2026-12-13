@@ -251,6 +251,7 @@ internal fun ConversationList(
                                     },
                                     onActions = { selectedResult = shownHit.channelId to message },
                                     tag = "search-hit-${message.id}",
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                                 )
                             }
                         }

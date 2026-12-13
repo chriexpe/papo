@@ -90,7 +90,6 @@
     <string name="close">"Close"</string>
     <string name="close_image">"Close image"</string>
     <string name="close_media">"Close media"</string>
-    <string name="close_pinned_messages">"Close pinned messages"</string>
     <string name="close_profile">"Close profile"</string>
     <string name="close_server_settings">"Close server settings"</string>
     <string name="color">"Color"</string>

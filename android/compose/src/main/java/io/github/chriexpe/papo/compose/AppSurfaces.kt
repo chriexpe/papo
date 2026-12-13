@@ -72,24 +72,33 @@ internal fun GlassPill(
     }
 }
 
+/** An empty list's quiet note: the line icon, what is missing, and one line on why or what next. */
 @Composable
 internal fun EmptyState(title: String, detail: String) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+        Modifier.fillMaxWidth().padding(horizontal = look.spaceXl, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(look.spaceSm),
     ) {
         Icon(
             Icons.Outlined.ChatBubbleOutline,
             null,
-            Modifier.size(36.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Modifier.padding(bottom = look.spaceXs).size(28.dp),
+            tint = colors.textMuted,
         )
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(
+            title,
+            style = look.type.title,
+            color = colors.textPrimary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
         Text(
             detail,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = look.type.small,
+            color = colors.textSecondary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }

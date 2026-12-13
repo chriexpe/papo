@@ -39,6 +39,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -174,8 +175,9 @@ internal sealed interface RowEnd {
 /**
  * A setting or action row: an optional line [icon] in a circle (or [leading], such as a person's
  * avatar), the [title], a one-line [summary] and its [end]. [danger] draws the title in danger for
- * a destructive action. [target] marks the row a settings search can jump to. With [selected] set
- * the row is one choice of a list (a radio button to TalkBack) and [onClick] picks it.
+ * a destructive action; [titleColor] gives it another colour, such as a person's role colour.
+ * [target] marks the row a settings search can jump to. With [selected] set the row is one choice
+ * of a list (a radio button to TalkBack) and [onClick] picks it.
  */
 @Composable
 internal fun SettingRow(
@@ -189,6 +191,7 @@ internal fun SettingRow(
     onClick: (() -> Unit)? = null,
     selected: Boolean? = null,
     leading: (@Composable () -> Unit)? = null,
+    titleColor: Color? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = PapoTheme.colors
@@ -240,7 +243,7 @@ internal fun SettingRow(
             Text(
                 title,
                 style = look.type.bodyMedium,
-                color = if (danger) colors.danger else colors.textPrimary,
+                color = if (danger) colors.danger else titleColor ?: colors.textPrimary,
             )
             if (summary != null)
                 Text(

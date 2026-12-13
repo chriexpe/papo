@@ -7,10 +7,10 @@ package io.github.chriexpe.papo.compose
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -85,8 +85,9 @@ private val PRESETS =
 private val HARMONIES =
     listOf(listOf(180f), listOf(120f, 240f), listOf(30f, -30f), listOf(150f, 210f))
 
-/** The field's widest. */
+/** The field's widest, and a button beside it. */
 private val DISC_MAX = 240.dp
+private val DISC_BUTTON = 44.dp
 
 @Composable
 internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
@@ -123,10 +124,10 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
                 style = look.type.mono,
                 color = colors.textSecondary,
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
-            ) {
+            // The field centred in the sheet, the buttons at its end; on a narrow phone the field
+            // shrinks so it never runs under them.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val side = minOf(DISC_MAX, maxWidth - (DISC_BUTTON + look.spaceLg) * 2)
                 ColourDisc(
                     colours,
                     selected,
@@ -138,9 +139,12 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
                                 colours.mapIndexed { at, old -> if (at == index) colour else old }
                             )
                     },
-                    modifier = Modifier.weight(1f, fill = false).widthIn(max = DISC_MAX),
+                    modifier = Modifier.align(Alignment.Center).size(side),
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(look.spaceSm)) {
+                Column(
+                    Modifier.align(Alignment.CenterEnd),
+                    verticalArrangement = Arrangement.spacedBy(look.spaceSm),
+                ) {
                     // Each is left out where it cannot act (§1), never greyed.
                     if (colours.size < Background.MAX_COLOURS)
                         DiscButton(Icons.Outlined.Add, ui(R.string.add_colour)) {
@@ -225,7 +229,7 @@ private fun DiscButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     val colors = PapoTheme.colors
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(44.dp).clip(CircleShape).background(colors.well),
+        modifier = Modifier.size(DISC_BUTTON).clip(CircleShape).background(colors.well),
     ) {
         Icon(icon, label, tint = colors.textSecondary)
     }

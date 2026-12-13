@@ -2,6 +2,7 @@
 
 package io.github.chriexpe.papo.compose
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,12 +24,16 @@ import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** Glass, 0–1 (Shape and type's slider): 0 is solid; above it, the more, the clearer the frost. */
+/**
+ * Glass, 0–1 (Shape and type's slider): 0 is solid. Above it, Android 13 and later get the lens
+ * (`GlassLens`) and Android 12 a frost that clears as it rises (papo-compose-design §8.3).
+ */
 internal val LocalGlass = compositionLocalOf { 0.5f }
 
-/** The frost's tint at Glass 0+ and how much clearer it gets at 100 %: 50 % keeps 0.78. */
+/** Android 12's frost: its tint at Glass 0+ and how much clearer at 100 %; 50 % keeps 0.78. */
 private const val FROST_TINT = 0.98f
 private const val FROST_CLEARING = 0.40f
+
 internal val LocalHaze = compositionLocalOf<HazeState> { error(ui(R.string.missing_content_layer)) }
 
 /** One content capture, sampled only behind floating controls. */
@@ -46,22 +51,25 @@ internal fun GlassPill(
         modifier
             .clip(shape)
             .then(
-                if (level > 0f)
-                    Modifier.hazeEffect(
-                        haze,
-                        style =
-                            HazeStyle(
-                                backgroundColor = MaterialTheme.colorScheme.background,
-                                tint =
-                                    HazeTint(
-                                        color.copy(alpha = FROST_TINT - FROST_CLEARING * level)
-                                    ),
-                                blurRadius = 24.dp,
-                                noiseFactor = 0.035f,
-                                fallbackTint = HazeTint(color),
-                            ),
-                    )
-                else Modifier.background(color)
+                when {
+                    level <= 0f -> Modifier.background(color)
+                    Build.VERSION.SDK_INT >= 33 -> Modifier.glassLens(haze, level, color, shape)
+                    else ->
+                        Modifier.hazeEffect(
+                            haze,
+                            style =
+                                HazeStyle(
+                                    backgroundColor = MaterialTheme.colorScheme.background,
+                                    tint =
+                                        HazeTint(
+                                            color.copy(alpha = FROST_TINT - FROST_CLEARING * level)
+                                        ),
+                                    blurRadius = 24.dp,
+                                    noiseFactor = 0.035f,
+                                    fallbackTint = HazeTint(color),
+                                ),
+                        )
+                }
             )
             .border(
                 BorderStroke(0.7.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),

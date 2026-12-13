@@ -1,8 +1,10 @@
 // Settings › Appearance (papo-compose-design §8.2, at parity with the desktop): a pinned preview,
-// then Colour (Theme, Background colour, Accent), Messages (Message spacing, Group consecutive
-// messages) and Shape and type (the sheet, Use the system font). A choice or an adjustment opens a
-// sheet that stops under the preview, so the change shows as it happens. Every value is this
-// device's (`DeviceLook`); the sheets are `AppearanceSheets` and `BackgroundColourSheet`.
+// then Colour (Theme, Background colour, Accent), Messages (Message spacing, whose sheet holds
+// Group
+// consecutive messages: one control, Christian 2026-12-12) and Shape and type (the sheet, Use the
+// system font). A choice or an adjustment opens a sheet that stops under the preview, so the change
+// shows as it happens. Every value is this device's (`DeviceLook`); the sheets are
+// `AppearanceSheets` and `BackgroundColourSheet`.
 
 package io.github.chriexpe.papo.compose
 
@@ -95,16 +97,6 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
                     end = RowEnd.Choice(ui(prefs.messageAppearance.density.labelId)),
                     target = "message-density",
                     onClick = { sheet = AppearanceSheet.Spacing },
-                )
-            }
-            row {
-                SettingRow(
-                    ui(R.string.message_grouping),
-                    end =
-                        RowEnd.Switch(prefs.messageAppearance.grouped) {
-                            prefs.setMessageGrouping(it)
-                        },
-                    target = "message-grouped",
                 )
             }
         }

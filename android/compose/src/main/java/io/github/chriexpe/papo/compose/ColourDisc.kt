@@ -91,7 +91,14 @@ internal fun ColourDisc(
                         )
                 }
                 customActions =
-                    listOf(
+                    listOfNotNull(
+                        // The other colours are reached one after another.
+                        if (colours.size > 1)
+                            CustomAccessibilityAction(ui(R.string.next_colour)) {
+                                select((selected + 1) % colours.size)
+                                true
+                            }
+                        else null,
                         CustomAccessibilityAction(ui(R.string.hue_forward)) { nudge(HUE_STEP, 0f) },
                         CustomAccessibilityAction(ui(R.string.hue_back)) { nudge(-HUE_STEP, 0f) },
                         CustomAccessibilityAction(ui(R.string.more_vivid)) {

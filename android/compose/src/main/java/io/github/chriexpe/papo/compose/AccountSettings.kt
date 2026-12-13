@@ -138,7 +138,7 @@ internal fun AccountSettings(
         }
     }
     Column(Modifier.fillMaxSize()) {
-        SettingsHeader(uiLabel("Account"), back) {
+        SettingsHeader(ui(R.string.profile), back) {
             if (busy)
                 CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
             else

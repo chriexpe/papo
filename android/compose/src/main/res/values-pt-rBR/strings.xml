@@ -1109,4 +1109,7 @@
     <string name="preset_teal">"Azul-petróleo"</string>
     <string name="preset_plum">"Ameixa"</string>
     <string name="preset_rose">"Rosa"</string>
+    <string name="next_colour">"Próxima cor"</string>
+    <string name="grain">"Granulado"</string>
+    <string name="grain_oled">"O granulado clareia o preto puro do OLED."</string>
 </resources>

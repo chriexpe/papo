@@ -106,8 +106,8 @@ internal fun NotificationSettings(scope: AccountScope, onBack: () -> Unit) {
                     summary = ui(R.string.notifications_description),
                     // Until the SDK says, the switch waits; a change goes one at a time.
                     end =
-                        RowEnd.Switch(phoneOn == true) {
-                            if (phoneOn != null && !saving) setEnabled(it)
+                        RowEnd.Switch(phoneOn == true, enabled = phoneOn != null && !saving) {
+                            setEnabled(it)
                         },
                     target = "notifications-enabled",
                 )

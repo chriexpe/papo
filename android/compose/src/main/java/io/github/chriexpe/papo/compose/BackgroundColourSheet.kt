@@ -1,12 +1,11 @@
 // Settings › Appearance › Background colour (papo-compose-design §8.2; `docs/design.md` §4): up
 // to three colours on the field, with add, remove and the harmony step beside it; presets as
-// swatches; and Colour strength. The presets and harmonies are the desktop's, in its order. Grain
-// is
-// left out: the phone does not draw it yet.
+// swatches; Colour strength and Grain. The presets and harmonies are the desktop's, in its order.
 
 package io.github.chriexpe.papo.compose
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.chriexpe.papo.compose.design.Background
 import io.github.chriexpe.papo.compose.design.BackgroundColour
+import io.github.chriexpe.papo.compose.design.Theme
 import io.github.chriexpe.papo.compose.design.oklch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -79,9 +79,11 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
     val look = PapoTheme.look
     val background = prefs.background
     val colours = background.colours
-    var selected by remember { mutableIntStateOf(0) }
+    var picked by remember { mutableIntStateOf(0) }
+    // One index for the label, the disc and the buttons, whatever the list became since.
+    val selected = picked.coerceIn(0, (colours.size - 1).coerceAtLeast(0))
     var harmony by remember { mutableIntStateOf(0) }
-    val chosen = colours.getOrNull(selected) ?: colours.firstOrNull()
+    val chosen = colours.getOrNull(selected)
     PapoSheet(
         onDismiss = onDismiss,
         title = ui(R.string.background_colour),
@@ -111,14 +113,16 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
             ) {
                 ColourDisc(
                     colours,
-                    selected.coerceAtMost((colours.size - 1).coerceAtLeast(0)),
-                    onSelect = { selected = it },
+                    selected,
+                    onSelect = { picked = it },
                     onMove = { index, colour ->
-                        prefs.setBackgroundColours(
-                            colours.mapIndexed { at, old -> if (at == index) colour else old }
-                        )
+                        // A move within the same dot writes nothing.
+                        if (colours.getOrNull(index) != colour)
+                            prefs.setBackgroundColours(
+                                colours.mapIndexed { at, old -> if (at == index) colour else old }
+                            )
                     },
-                    modifier = Modifier.weight(1f).widthIn(max = DISC_MAX),
+                    modifier = Modifier.weight(1f, fill = false).widthIn(max = DISC_MAX),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(look.spaceSm)) {
                     // Each is left out where it cannot act (§1), never greyed.
@@ -129,13 +133,17 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
                                 if (first == null) Background.Default.colours.first()
                                 else BackgroundColour(first.hueDegrees + 180f, first.vividness)
                             prefs.setBackgroundColours(colours + added)
-                            selected = colours.size
+                            // From Neutral the strength is 0: the new colour would not show.
+                            if (background.strength == 0f)
+                                prefs.setBackgroundStrength(Background.Default.strength)
+                            picked = colours.size
                         }
                     if (colours.isNotEmpty())
                         DiscButton(Icons.Outlined.Remove, ui(R.string.remove_colour)) {
-                            val at = selected.coerceIn(0, colours.size - 1)
-                            prefs.setBackgroundColours(colours.filterIndexed { i, _ -> i != at })
-                            selected = (at - 1).coerceAtLeast(0)
+                            prefs.setBackgroundColours(
+                                colours.filterIndexed { i, _ -> i != selected }
+                            )
+                            picked = (selected - 1).coerceAtLeast(0)
                         }
                     if (colours.isNotEmpty())
                         DiscButton(Icons.Outlined.Shuffle, ui(R.string.harmony)) {
@@ -147,6 +155,7 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
                                     }
                             )
                             harmony++
+                            picked = 0
                         }
                 }
             }
@@ -160,7 +169,7 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
                     PRESETS.indexOfFirst { it.background.sameAs(background) }.takeIf { it >= 0 },
                 onSelect = {
                     prefs.setBackground(PRESETS[it].background)
-                    selected = 0
+                    picked = 0
                 },
             )
             val tint = chosen?.let { fieldColour(it) } ?: colors.textMuted
@@ -176,6 +185,17 @@ internal fun BackgroundColourSheet(stopAt: Dp?, onDismiss: () -> Unit) {
                         listOf(oklch(0.6f, 0f, 0f).toCompose().copy(alpha = 0.5f), tint)
                     ),
             )
+            PapoSlider(
+                ui(R.string.grain),
+                prefs.grain,
+                0f..1f,
+                step = 0.05f,
+                valueLabel = "${(prefs.grain * 100).roundToInt()} %",
+                onChange = { prefs.set("grain", it) },
+            )
+            // Grain lifts OLED's true black, and the setting says so (§4).
+            if (prefs.theme(isSystemInDarkTheme()) == Theme.Oled)
+                SettingsNote(ui(R.string.grain_oled))
         }
     }
 }

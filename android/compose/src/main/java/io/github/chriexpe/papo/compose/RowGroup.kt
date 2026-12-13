@@ -115,8 +115,12 @@ internal sealed interface RowEnd {
     /** A choice that opens a sheet: the value, then ⌄. */
     data class Choice(val value: String) : RowEnd
 
-    /** Flips at once. */
-    data class Switch(val on: Boolean, val onChange: (Boolean) -> Unit) : RowEnd
+    /** Flips at once; while [enabled] is false (its value still loading or saving) it waits. */
+    data class Switch(
+        val on: Boolean,
+        val enabled: Boolean = true,
+        val onChange: (Boolean) -> Unit,
+    ) : RowEnd
 
     /** Runs at once, or the row's own content. */
     data object Nothing : RowEnd
@@ -156,7 +160,12 @@ internal fun SettingRow(
     val interaction =
         when {
             end is RowEnd.Switch ->
-                Modifier.toggleable(end.on, role = Role.Switch, onValueChange = end.onChange)
+                Modifier.toggleable(
+                    end.on,
+                    enabled = end.enabled,
+                    role = Role.Switch,
+                    onValueChange = end.onChange,
+                )
             selected != null && onClick != null ->
                 Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
             onClick != null -> Modifier.clickable(onClick = onClick)

@@ -44,7 +44,7 @@ internal fun settingTarget(id: String): Modifier {
             PapoTheme.motion.fade(),
             label = "setting target",
         )
-    return Modifier.bringIntoViewRequester(requester).background(lit)
+    return Modifier.bringIntoViewRequester(requester).background(lit, RoundedCornerShape(14.dp))
 }
 
 @Composable

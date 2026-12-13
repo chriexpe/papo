@@ -40,12 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/** The grabber's height with its padding (10 + 4 + 6). */
+private val GRABBER_HEIGHT = 20.dp
 
 /** The highest a sheet reaches: under the top pill (12 + 54 + 12 below the status bar, §2.1). */
 private val TOP_PILL_CLEARANCE = 78.dp
@@ -80,9 +83,12 @@ internal fun PapoSheet(
             skipPartiallyExpanded = true,
             confirmValueChange = { it != SheetValue.Hidden || canDismiss },
         )
-    val window = LocalConfiguration.current.screenHeightDp.dp
-    val statusBar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
-    val top = maxOf(stopAt ?: 0.dp, statusBar + TOP_PILL_CLEARANCE)
+    // The whole window, bars included, in the same coordinates as `stopAt`; the grabber sits above
+    // the content, so the content's room leaves it out too.
+    val density = LocalDensity.current
+    val window = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val statusBar = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val top = maxOf(stopAt ?: 0.dp, statusBar + TOP_PILL_CLEARANCE) + GRABBER_HEIGHT
     ModalBottomSheet(
         onDismissRequest = { if (canDismiss) onDismiss() },
         sheetState = state,

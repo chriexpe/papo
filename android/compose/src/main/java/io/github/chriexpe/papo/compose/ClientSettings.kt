@@ -303,8 +303,9 @@ internal fun settingsEntries(
         )
     )
     add(
+        // In the Message spacing sheet: the hit lands on the row that opens it.
         SettingEntry(
-            "message-grouped",
+            "message-density",
             SettingsPages.APPEARANCE,
             ui(R.string.message_grouping),
             ui(R.string.message_grouping_description),
@@ -427,11 +428,18 @@ internal fun ClientSettings(
     val back: () -> Unit = {
         if (stack.size > 1) saved = stack.dropLast(1).joinToString("/") else onBack()
     }
-    val open: (String) -> Unit = { saved = "$saved/$it" }
+    // A search hit lights its row once: after a step away, the page comes back unlit.
+    var targetShown by rememberSaveable(page, target) { mutableStateOf(false) }
+    val open: (String) -> Unit = {
+        targetShown = true
+        saved = "$saved/$it"
+    }
     val accountScope = ui(R.string.you_account_on, serverName)
     // The Profile page guards its own unsaved edits before leaving.
     BackHandler(current != SettingsPages.PROFILE) { back() }
-    CompositionLocalProvider(LocalSettingTarget provides target) {
+    CompositionLocalProvider(
+        LocalSettingTarget provides if (current == page && !targetShown) target else ""
+    ) {
         Box(Modifier.fillMaxSize().testTag("client-settings")) {
             when (current) {
                 SettingsPages.PROFILE -> AccountSettings(scope, serverName, back, feedback)

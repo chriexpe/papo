@@ -15,7 +15,11 @@ pub(crate) fn attach_button() -> &'static str {
 
 /// Attaching's key, shown in the paperclip's hint.
 pub(crate) fn shortcut_attach() -> &'static str {
-    text!("shortcut.attach")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.attach_mac")
+    } else {
+        text!("shortcut.attach")
+    }
 }
 
 /// The file chooser's title.

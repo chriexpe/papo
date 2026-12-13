@@ -22,6 +22,16 @@ pub(super) struct Group {
     pub(super) rows: Vec<Shortcut>,
 }
 
+/// Papo's or the system's keys on Linux and Windows, or on macOS (`docs/design.md` §12's
+/// columns), as this build runs.
+const fn on(elsewhere: &'static [Combo], mac: &'static [Combo]) -> &'static [Combo] {
+    if cfg!(target_os = "macos") {
+        mac
+    } else {
+        elsewhere
+    }
+}
+
 const fn row_of(
     action: &'static str,
     papo: &'static [Combo],
@@ -69,12 +79,12 @@ fn calls() -> Group {
         rows: vec![
             row_of(
                 strings::settings_shortcut_mic(),
-                &[&["Ctrl", "⇧", "M"]],
+                on(&[&["Ctrl", "⇧", "M"]], &[&["⇧", "⌘", "M"]]),
                 &[],
             ),
             row_of(
                 strings::settings_shortcut_sound(),
-                &[&["Ctrl", "⇧", "H"]],
+                on(&[&["Ctrl", "⇧", "H"]], &[&["⇧", "⌘", "H"]]),
                 &[],
             ),
         ],
@@ -85,43 +95,65 @@ fn anywhere() -> Group {
     Group {
         title: strings::shortcuts_anywhere(),
         rows: vec![
-            row_of(strings::shortcuts_jump(), &[&["Ctrl", "K"]], &[]),
+            row_of(
+                strings::shortcuts_jump(),
+                on(&[&["Ctrl", "K"]], &[&["⌘", "K"]]),
+                &[],
+            ),
             row_of(
                 strings::shortcuts_server_number(),
-                &[&["Ctrl", "1 – 9"]],
+                on(&[&["Ctrl", "1 – 9"]], &[&["⌘", "1 – 9"]]),
                 &[],
             ),
             noted(
                 strings::shortcuts_server_step(),
                 strings::shortcuts_server_step_note(),
                 &[],
-                &[
-                    &["Ctrl", "Tab"],
-                    &["Ctrl", "⇧", "Tab"],
-                    &["Ctrl", "PgDn"],
-                    &["Ctrl", "PgUp"],
-                ],
+                on(
+                    &[
+                        &["Ctrl", "Tab"],
+                        &["Ctrl", "⇧", "Tab"],
+                        &["Ctrl", "PgDn"],
+                        &["Ctrl", "PgUp"],
+                    ],
+                    &[
+                        &["⌃", "Tab"],
+                        &["⌃", "⇧", "Tab"],
+                        &["⇧", "⌘", "]"],
+                        &["⇧", "⌘", "["],
+                    ],
+                ),
             ),
             row_of(
                 strings::shortcuts_channel_step(),
-                &[&["Alt", "↑"], &["Alt", "↓"]],
+                on(
+                    &[&["Alt", "↑"], &["Alt", "↓"]],
+                    &[&["⌥", "⌘", "↑"], &["⌥", "⌘", "↓"]],
+                ),
                 &[],
             ),
             row_of(
                 strings::shortcuts_unread_step(),
-                &[&["Alt", "⇧", "↑"], &["Alt", "⇧", "↓"]],
+                on(
+                    &[&["Alt", "⇧", "↑"], &["Alt", "⇧", "↓"]],
+                    &[&["⇧", "⌥", "⌘", "↑"], &["⇧", "⌥", "⌘", "↓"]],
+                ),
                 &[],
             ),
             row_of(
                 strings::shortcuts_history(),
                 &[],
-                &[&["Alt", "←"], &["Alt", "→"]],
+                on(&[&["Alt", "←"], &["Alt", "→"]], &[&["⌘", "["], &["⌘", "]"]]),
             ),
-            row_of(strings::direct_title(), &[&["Ctrl", "⇧", "D"]], &[]),
+            row_of(
+                strings::direct_title(),
+                on(&[&["Ctrl", "⇧", "D"]], &[&["⇧", "⌘", "D"]]),
+                &[],
+            ),
             row_of(
                 strings::shortcuts_title(),
-                &[&["Ctrl", "/"]],
-                &[&["F1"], &["Ctrl", "?"]],
+                on(&[&["Ctrl", "/"]], &[&["⌘", "/"]]),
+                on(&[&["F1"], &["Ctrl", "?"]], &[&["⌘", "?"]]),
             ),
             row_of(strings::shortcuts_region(), &[], &[&["F6"], &["⇧", "F6"]]),
         ],
@@ -132,13 +164,25 @@ fn panels() -> Group {
     Group {
         title: strings::shortcuts_panels(),
         rows: vec![
-            row_of(strings::search_title(), &[], &[&["Ctrl", "F"]]),
-            row_of(strings::pins_title(), &[&["Ctrl", "P"]], &[]),
-            row_of(strings::shortcuts_members(), &[&["Ctrl", "U"]], &[]),
+            row_of(
+                strings::search_title(),
+                &[],
+                on(&[&["Ctrl", "F"]], &[&["⌘", "F"]]),
+            ),
+            row_of(
+                strings::pins_title(),
+                on(&[&["Ctrl", "P"]], &[&["⌘", "P"]]),
+                &[],
+            ),
+            row_of(
+                strings::shortcuts_members(),
+                on(&[&["Ctrl", "U"]], &[&["⌘", "U"]]),
+                &[],
+            ),
             noted(
                 strings::shortcuts_sidebar(),
                 strings::shortcuts_sidebar_note(),
-                &[&["Ctrl", "\\"]],
+                on(&[&["Ctrl", "\\"]], &[&["⌘", "\\"]]),
                 &[],
             ),
             row_of(strings::shortcuts_close_top(), &[], &[&["Esc"]]),
@@ -153,15 +197,19 @@ fn composer() -> Group {
             noted(
                 strings::shortcuts_send(),
                 strings::shortcuts_send_note(),
-                &[&["Enter"]],
+                on(&[&["Enter"]], &[&["Return"]]),
                 &[],
             ),
-            row_of(strings::shortcuts_send_always(), &[&["Ctrl", "Enter"]], &[]),
+            row_of(
+                strings::shortcuts_send_always(),
+                on(&[&["Ctrl", "Enter"]], &[&["⌘", "Return"]]),
+                &[],
+            ),
             noted(
                 strings::shortcuts_into_conversation(),
                 strings::shortcuts_into_conversation_note(),
-                &[&["Ctrl", "↑"]],
-                &[&["⇧", "Tab"], &["F6"]],
+                on(&[&["Ctrl", "↑"]], &[&["⌘", "↑"]]),
+                on(&[&["⇧", "Tab"], &["F6"]], &[&["⇧", "Tab"]]),
             ),
             noted(
                 strings::shortcuts_edit_newest(),
@@ -170,18 +218,36 @@ fn composer() -> Group {
                 &[],
             ),
             row_of(strings::shortcuts_cancel_mode(), &[&["Esc"]], &[]),
-            row_of(strings::shortcuts_emoji(), &[&["Ctrl", "E"]], &[]),
-            row_of(strings::shortcuts_gif(), &[&["Ctrl", "G"]], &[]),
-            row_of(strings::shortcuts_fav_picker(), &[&["Ctrl", "D"]], &[]),
+            row_of(
+                strings::shortcuts_emoji(),
+                on(&[&["Ctrl", "E"]], &[&["⌘", "E"]]),
+                &[],
+            ),
+            row_of(
+                strings::shortcuts_gif(),
+                on(&[&["Ctrl", "G"]], &[&["⌘", "G"]]),
+                &[],
+            ),
+            row_of(
+                strings::shortcuts_fav_picker(),
+                on(&[&["Ctrl", "D"]], &[&["⌘", "D"]]),
+                &[],
+            ),
             row_of(
                 strings::shortcuts_bold_italic(),
                 &[],
-                &[&["Ctrl", "B"], &["Ctrl", "I"]],
+                on(
+                    &[&["Ctrl", "B"], &["Ctrl", "I"]],
+                    &[&["⌘", "B"], &["⌘", "I"]],
+                ),
             ),
             row_of(
                 strings::shortcuts_undo(),
                 &[],
-                &[&["Ctrl", "Z"], &["Ctrl", "⇧", "Z"]],
+                on(
+                    &[&["Ctrl", "Z"], &["Ctrl", "⇧", "Z"]],
+                    &[&["⌘", "Z"], &["⇧", "⌘", "Z"]],
+                ),
             ),
         ],
     }
@@ -198,8 +264,8 @@ fn message() -> Group {
             ),
             row_of(
                 strings::shortcuts_open_menu(),
-                &[&["Enter"]],
-                &[&["⇧", "F10"], &["Menu"]],
+                on(&[&["Enter"]], &[&["Return"]]),
+                on(&[&["⇧", "F10"], &["Menu"]], &[]),
             ),
             row_of(
                 strings::shortcuts_reply_edit_pin(),
@@ -216,9 +282,16 @@ fn message() -> Group {
             row_of(
                 strings::shortcuts_copy_select(),
                 &[],
-                &[&["Ctrl", "C"], &["Ctrl", "A"]],
+                on(
+                    &[&["Ctrl", "C"], &["Ctrl", "A"]],
+                    &[&["⌘", "C"], &["⌘", "A"]],
+                ),
             ),
-            row_of(strings::shortcuts_delete(), &[], &[&["Delete"]]),
+            row_of(
+                strings::shortcuts_delete(),
+                &[],
+                on(&[&["Delete"]], &[&["⌫"], &["⌘", "⌫"]]),
+            ),
             row_of(strings::shortcuts_open_media(), &[&["O"]], &[]),
             row_of(strings::shortcuts_video_play(), &[&["K"]], &[&["Space"]]),
             row_of(strings::shortcuts_video_sound(), &[&["M"]], &[]),
@@ -234,15 +307,39 @@ fn viewer() -> Group {
         rows: vec![
             row_of(strings::viewer_prev(), &[], &[&["←"]]),
             row_of(strings::viewer_next(), &[], &[&["→"]]),
-            row_of(strings::viewer_zoom_in(), &[&["+"]], &[&["Ctrl", "="]]),
-            row_of(strings::viewer_zoom_out(), &[&["−"]], &[&["Ctrl", "-"]]),
-            row_of(strings::viewer_zoom_fit(), &[&["0"]], &[&["Ctrl", "0"]]),
-            row_of(strings::viewer_fullscreen(), &[&["F"]], &[&["F11"]]),
+            row_of(
+                strings::viewer_zoom_in(),
+                &[&["+"]],
+                on(&[&["Ctrl", "="]], &[&["⌘", "="]]),
+            ),
+            row_of(
+                strings::viewer_zoom_out(),
+                &[&["−"]],
+                on(&[&["Ctrl", "-"]], &[&["⌘", "-"]]),
+            ),
+            row_of(
+                strings::viewer_zoom_fit(),
+                &[&["0"]],
+                on(&[&["Ctrl", "0"]], &[&["⌘", "0"]]),
+            ),
+            row_of(
+                strings::viewer_fullscreen(),
+                &[&["F"]],
+                on(&[&["F11"]], &[&["⌃", "⌘", "F"]]),
+            ),
             row_of(strings::shortcuts_play_pause(), &[&["K"]], &[&["Space"]]),
             row_of(strings::shortcuts_seek_10(), &[&["J"], &["L"]], &[]),
             row_of(strings::shortcuts_sound(), &[&["M"]], &[]),
-            row_of(strings::viewer_copy(), &[], &[&["Ctrl", "C"]]),
-            row_of(strings::viewer_save(), &[], &[&["Ctrl", "S"]]),
+            row_of(
+                strings::viewer_copy(),
+                &[],
+                on(&[&["Ctrl", "C"]], &[&["⌘", "C"]]),
+            ),
+            row_of(
+                strings::viewer_save(),
+                &[],
+                on(&[&["Ctrl", "S"]], &[&["⌘", "S"]]),
+            ),
             row_of(strings::viewer_close(), &[], &[&["Esc"]]),
         ],
     }
@@ -261,7 +358,10 @@ fn menus() -> Group {
             row_of(
                 strings::shortcuts_run(),
                 &[],
-                &[&["Enter"], &["Space"], &["→"]],
+                on(
+                    &[&["Enter"], &["Space"], &["→"]],
+                    &[&["Return"], &["Space"], &["→"]],
+                ),
             ),
             row_of(strings::shortcuts_close_back(), &[], &[&["Esc"]]),
         ],
@@ -272,9 +372,44 @@ fn window() -> Group {
     Group {
         title: strings::shortcuts_window(),
         rows: vec![
-            row_of(strings::shortcuts_close_window(), &[], &[&["Ctrl", "W"]]),
-            row_of(strings::shortcuts_quit(), &[], &[&["Ctrl", "Q"]]),
-            row_of(strings::shortcuts_full_screen(), &[], &[&["F11"]]),
+            row_of(
+                strings::shortcuts_close_window(),
+                &[],
+                on(&[&["Ctrl", "W"]], &[&["⌘", "W"]]),
+            ),
+            row_of(
+                strings::shortcuts_quit(),
+                &[],
+                on(&[&["Ctrl", "Q"]], &[&["⌘", "Q"]]),
+            ),
+            row_of(
+                strings::shortcuts_full_screen(),
+                &[],
+                on(&[&["F11"]], &[&["⌃", "⌘", "F"]]),
+            ),
         ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::groups;
+
+    #[test]
+    fn every_key_on_the_sheet_is_this_platform_s() {
+        let caps: Vec<&str> = groups()
+            .iter()
+            .flat_map(|group| group.rows.iter())
+            .flat_map(|row| row.papo.iter().chain(row.system.iter()))
+            .flat_map(|combo| combo.iter().copied())
+            .collect();
+        let foreign = if cfg!(target_os = "macos") {
+            ["Ctrl", "Alt", "Enter"]
+        } else {
+            ["⌘", "⌥", "Return"]
+        };
+        for cap in foreign {
+            assert!(!caps.contains(&cap), "{cap} on this platform's sheet");
+        }
     }
 }

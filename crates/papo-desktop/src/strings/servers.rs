@@ -21,7 +21,11 @@ pub(crate) fn sidebar_opener(name: &str) -> String {
 
 /// Ctrl+\, as the folded pill's hint shows it.
 pub(crate) fn shortcut_sidebar() -> &'static str {
-    text!("shortcut.sidebar")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.sidebar_mac")
+    } else {
+        text!("shortcut.sidebar")
+    }
 }
 
 /// What assistive technology announces for the rail's +.
@@ -31,7 +35,11 @@ pub(crate) fn rail_add_server() -> &'static str {
 
 /// How the keyboard moves a server in the rail.
 pub(crate) fn rail_move_hint() -> &'static str {
-    text!("rail.move_hint")
+    if cfg!(target_os = "macos") {
+        text!("rail.move_hint_mac")
+    } else {
+        text!("rail.move_hint")
+    }
 }
 
 /// What assistive technology announces for the channel list.

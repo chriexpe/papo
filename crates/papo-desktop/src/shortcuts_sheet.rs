@@ -1,14 +1,13 @@
 //! The keyboard shortcuts sheet (`docs/design.md` §12; the design
-//! reference's Shortcuts): Ctrl+/, F1 or Ctrl+? opens it over the dimmed app,
+//! reference's Shortcuts): Ctrl+/, F1 or Ctrl+? (⌘/ or ⌘? on macOS) opens it over the dimmed app,
 //! and Escape or the same key closes it. It lists the keys that work today,
 //! grouped as the reference groups them, each with Papo's key and the
 //! system's, a dash where there is none. A key that comes with a later
 //! slice (notifications, settings, GIFs, attachments, text size) joins the
 //! sheet with it, never before.
 //!
-//! Owns the sheet's rows and look. Linux and Windows keys only, as the app
-//! ships there first; the macOS column comes with the macOS build. What the
-//! keys do is each surface's own.
+//! Owns the sheet's rows and look: Linux's and Windows' keys, or on macOS the
+//! Mac's (§12's macOS columns). What the keys do is each surface's own.
 
 use rune::{El, ScrollSpec, col, el, row, text};
 

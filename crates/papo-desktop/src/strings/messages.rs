@@ -113,12 +113,20 @@ pub(crate) fn shortcut_pin() -> &'static str {
 
 /// Copy text's key.
 pub(crate) fn shortcut_copy() -> &'static str {
-    text!("shortcut.copy")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.copy_mac")
+    } else {
+        text!("shortcut.copy")
+    }
 }
 
 /// Delete's key.
 pub(crate) fn shortcut_delete() -> &'static str {
-    text!("shortcut.delete")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.delete_mac")
+    } else {
+        text!("shortcut.delete")
+    }
 }
 
 /// Add reaction, on the hover bar.
@@ -256,7 +264,11 @@ pub(crate) fn pins_loading() -> &'static str {
 
 /// The pins panel's key.
 pub(crate) fn shortcut_pins() -> &'static str {
-    text!("shortcut.pins")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.pins_mac")
+    } else {
+        text!("shortcut.pins")
+    }
 }
 
 /// The actions pill's spoken name.

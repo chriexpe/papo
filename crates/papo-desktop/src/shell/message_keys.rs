@@ -48,6 +48,10 @@ impl Shell {
                 None => false,
             };
         }
+        if crate::key_chords::deletes(event) {
+            self.ask_delete(key, id);
+            return true;
+        }
         if mods.cmd || mods.ctrl || mods.alt || mods.logo {
             return false;
         }
@@ -74,10 +78,6 @@ impl Shell {
             }
             Key::Enter => {
                 self.open_message_menu(key, id, Placement::BelowEnd(more_key(id)), message_key(id));
-                true
-            }
-            Key::Delete => {
-                self.ask_delete(key, id);
                 true
             }
             Key::Escape => {

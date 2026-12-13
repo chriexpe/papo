@@ -48,7 +48,11 @@ pub(crate) fn file_open() -> &'static str {
 
 /// A saved file's Show in folder.
 pub(crate) fn file_show() -> &'static str {
-    text!("file.show")
+    if cfg!(target_os = "macos") {
+        text!("file.show_mac")
+    } else {
+        text!("file.show")
+    }
 }
 
 /// A failed save's line, as what happened and the pressable "Try again" (the catalog marks it
@@ -97,7 +101,11 @@ pub(crate) fn saved_pill(name: &str) -> String {
 
 /// The saved pill's Show in folder.
 pub(crate) fn saved_show() -> &'static str {
-    text!("saved.show")
+    if cfg!(target_os = "macos") {
+        text!("saved.show_mac")
+    } else {
+        text!("saved.show")
+    }
 }
 
 /// The viewer, spoken: "praia.jpg, image 2 of 5", or "praia.jpg, image" alone.

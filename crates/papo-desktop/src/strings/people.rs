@@ -132,7 +132,11 @@ pub(crate) fn direct_profile() -> &'static str {
 
 /// The profile pane's shortcut, as its hint shows it.
 pub(crate) fn shortcut_profile() -> &'static str {
-    text!("shortcut.profile")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.profile_mac")
+    } else {
+        text!("shortcut.profile")
+    }
 }
 
 /// The profile pane's roles heading: "Roles in Cyber Asilo".

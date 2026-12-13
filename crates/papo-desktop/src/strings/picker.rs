@@ -56,7 +56,11 @@ pub(crate) fn emoji_language() -> EmojiLanguage {
 
 /// Ctrl+E, the Emoji tab's key.
 pub(crate) fn shortcut_emoji() -> &'static str {
-    text!("shortcut.emoji")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.emoji_mac")
+    } else {
+        text!("shortcut.emoji")
+    }
 }
 
 /// A Unicode category's name.
@@ -145,7 +149,11 @@ pub(crate) fn picker_gif_tile(title: &str) -> String {
 
 /// Ctrl+G, the GIF tab's key.
 pub(crate) fn shortcut_gif() -> &'static str {
-    text!("shortcut.gif")
+    if cfg!(target_os = "macos") {
+        text!("shortcut.gif_mac")
+    } else {
+        text!("shortcut.gif")
+    }
 }
 
 /// The star and the menus: "Add to favorites" / "Remove from favorites".

@@ -177,7 +177,11 @@ pub(crate) fn settings_strength() -> &'static str {
 
 /// What assistive technology hears for the colour field.
 pub(crate) fn settings_field_spoken() -> &'static str {
-    text!("settings.field_spoken")
+    if cfg!(target_os = "macos") {
+        text!("settings.field_spoken_mac")
+    } else {
+        text!("settings.field_spoken")
+    }
 }
 
 /// Grain.

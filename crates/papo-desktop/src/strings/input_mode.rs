@@ -57,7 +57,11 @@ pub(crate) fn settings_ptt_key() -> &'static str {
 }
 
 pub(crate) fn settings_ptt_key_focus_sub() -> &'static str {
-    text!("settings.ptt_key_focus_sub")
+    if cfg!(target_os = "macos") {
+        text!("settings.ptt_key_focus_sub_mac")
+    } else {
+        text!("settings.ptt_key_focus_sub")
+    }
 }
 
 pub(crate) fn settings_ptt_key_unset() -> &'static str {
@@ -70,12 +74,20 @@ pub(crate) fn settings_ptt_key_listening() -> &'static str {
 }
 
 pub(crate) fn settings_ptt_key_listening_sub() -> &'static str {
-    text!("settings.ptt_key_listening_sub")
+    if cfg!(target_os = "macos") {
+        text!("settings.ptt_key_listening_sub_mac")
+    } else {
+        text!("settings.ptt_key_listening_sub")
+    }
 }
 
 /// The row's line after a key that types was pressed.
 pub(crate) fn settings_ptt_key_types() -> &'static str {
-    text!("settings.ptt_key_types")
+    if cfg!(target_os = "macos") {
+        text!("settings.ptt_key_types_mac")
+    } else {
+        text!("settings.ptt_key_types")
+    }
 }
 
 /// The row's line after one of Papo's own keys was pressed.
@@ -106,12 +118,48 @@ pub(crate) fn modifier_key(modifier: Modifier) -> &'static str {
     match modifier {
         Modifier::ShiftLeft => text!("key.shift_left"),
         Modifier::ShiftRight => text!("key.shift_right"),
-        Modifier::ControlLeft => text!("key.control_left"),
-        Modifier::ControlRight => text!("key.control_right"),
-        Modifier::AltLeft => text!("key.alt_left"),
-        Modifier::AltRight => text!("key.alt_right"),
-        Modifier::SuperLeft => text!("key.super_left"),
-        Modifier::SuperRight => text!("key.super_right"),
+        Modifier::ControlLeft => {
+            if cfg!(target_os = "macos") {
+                text!("key.control_left_mac")
+            } else {
+                text!("key.control_left")
+            }
+        }
+        Modifier::ControlRight => {
+            if cfg!(target_os = "macos") {
+                text!("key.control_right_mac")
+            } else {
+                text!("key.control_right")
+            }
+        }
+        Modifier::AltLeft => {
+            if cfg!(target_os = "macos") {
+                text!("key.alt_left_mac")
+            } else {
+                text!("key.alt_left")
+            }
+        }
+        Modifier::AltRight => {
+            if cfg!(target_os = "macos") {
+                text!("key.alt_right_mac")
+            } else {
+                text!("key.alt_right")
+            }
+        }
+        Modifier::SuperLeft => {
+            if cfg!(target_os = "macos") {
+                text!("key.super_left_mac")
+            } else {
+                text!("key.super_left")
+            }
+        }
+        Modifier::SuperRight => {
+            if cfg!(target_os = "macos") {
+                text!("key.super_right_mac")
+            } else {
+                text!("key.super_right")
+            }
+        }
         Modifier::Fn => text!("key.fn"),
         _ => "",
     }
@@ -145,5 +193,9 @@ pub(crate) fn settings_shortcuts_dialog() -> &'static str {
 }
 
 pub(crate) fn settings_shortcuts_unavailable() -> &'static str {
-    text!("settings.shortcuts_unavailable")
+    if cfg!(target_os = "macos") {
+        text!("settings.shortcuts_unavailable_mac")
+    } else {
+        text!("settings.shortcuts_unavailable")
+    }
 }

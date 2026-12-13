@@ -11,7 +11,11 @@ pub(crate) fn settings_conversations() -> &'static str {
 
 /// The Conversations nav row's one line.
 pub(crate) fn settings_conversations_summary() -> &'static str {
-    text!("settings.conversations_summary")
+    if cfg!(target_os = "macos") {
+        text!("settings.conversations_summary_mac")
+    } else {
+        text!("settings.conversations_summary")
+    }
 }
 
 /// Conversations' first group: "When writing".
@@ -21,12 +25,20 @@ pub(crate) fn settings_group_writing() -> &'static str {
 
 /// "Enter to send".
 pub(crate) fn settings_enter_sends() -> &'static str {
-    text!("settings.enter_sends")
+    if cfg!(target_os = "macos") {
+        text!("settings.enter_sends_mac")
+    } else {
+        text!("settings.enter_sends")
+    }
 }
 
 /// Enter to send's summary.
 pub(crate) fn settings_enter_sends_sub() -> &'static str {
-    text!("settings.enter_sends_sub")
+    if cfg!(target_os = "macos") {
+        text!("settings.enter_sends_sub_mac")
+    } else {
+        text!("settings.enter_sends_sub")
+    }
 }
 
 /// Conversations' second group: "In the conversation".

@@ -5,8 +5,9 @@
 //! A key that types is refused: a letter, digit, space or punctuation alone would be taken from
 //! every text field while it pushes to talk (Rune's rule for keys taken from typing,
 //! `Shortcut::require_modifier`). So is one of Papo's own or the editor's: a chord with Ctrl alone
-//! held (copy, undo, Ctrl+⇧M), F1, F6, F11, Alt with an arrow. What is left is a function key,
-//! Print Screen, a modifier key alone (Right Ctrl, say), or a key with Alt or Super held. Shift
+//! held (copy, undo, Ctrl+⇧M), F1, F6, F11, Alt with an arrow; on macOS, a chord with ⌘ (and no
+//! ⌃) and ⌃⌘F. What is left is a function key, Print Screen, a modifier key alone (Right Ctrl,
+//! say), or a key with Alt or Super held (on macOS, with ⌃ or ⌥). Shift
 //! is ignored while it is held, and any other modifier held with a key alone too: talking while
 //! holding Shift for a capital works.
 //!
@@ -144,16 +145,22 @@ fn modifier_name(modifier: Modifier) -> Option<&'static str> {
 }
 
 /// Whether `shortcut` is one of Papo's own keys or the editor's: a chord with Ctrl alone held
-/// (Shift aside), F1 (the shortcuts sheet), F6 (the stage), F11 (full screen), Alt and an arrow
-/// (channels, history).
+/// (Shift aside; on macOS any chord with ⌘ but not ⌃, and ⌃⌘F), F1 (the shortcuts sheet), F6
+/// (the stage), F11 (full screen), Alt and an arrow (channels, history).
 fn papos(shortcut: &Shortcut) -> bool {
-    use PhysicalKeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, F1, F6, F11};
+    use PhysicalKeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, F1, F6, F11, KeyF};
     let mods = shortcut.modifiers();
     let key = shortcut.physical_key();
-    let ctrl_alone = mods.ctrl && !mods.alt && !mods.logo;
+    // Papo's and the editor's chords: Ctrl's here, ⌘'s on macOS (Rune names ⌘ Super there), with
+    // or without ⌥ and ⇧; and ⌃⌘F, the Mac's full screen.
+    let primary = if cfg!(target_os = "macos") {
+        mods.logo && (!mods.ctrl || key == KeyF)
+    } else {
+        mods.ctrl && !mods.alt && !mods.logo
+    };
     let bare = !mods.ctrl && !mods.alt && !mods.logo && !mods.shift;
     let alt_alone = mods.alt && !mods.ctrl && !mods.logo;
-    ctrl_alone
+    primary
         || (bare && matches!(key, F1 | F6 | F11))
         || (alt_alone && matches!(key, ArrowDown | ArrowLeft | ArrowRight | ArrowUp))
 }
@@ -179,12 +186,9 @@ mod tests {
         }
     }
 
-    fn ctrl() -> Mods {
-        Mods {
-            ctrl: true,
-            cmd: !cfg!(target_os = "macos"),
-            ..Mods::default()
-        }
+    /// Ctrl here, ⌘ on macOS: the modifier of Papo's own chords.
+    fn primary() -> Mods {
+        crate::key_chords::primary_mods()
     }
 
     #[test]
@@ -201,11 +205,11 @@ mod tests {
         );
         let f9 = press(Key::Function(9), Mods::default());
         assert!(PushToTalkKey::offered(&f9, Some(PhysicalKeyCode::F9)).is_ok());
-        let chord = press(Key::Command('`'), ctrl());
+        let chord = press(Key::Command('`'), primary());
         assert_eq!(
             PushToTalkKey::offered(&chord, Some(PhysicalKeyCode::Backquote)),
             Err(Refused::Papos),
-            "Ctrl chords are Papo's and the editor's"
+            "Ctrl chords (⌘ on macOS) are Papo's and the editor's"
         );
         let super_chord = press(
             Key::Text("`".into()),
@@ -214,7 +218,16 @@ mod tests {
                 ..Mods::default()
             },
         );
-        assert!(PushToTalkKey::offered(&super_chord, Some(PhysicalKeyCode::Backquote)).is_ok());
+        let super_offered = PushToTalkKey::offered(&super_chord, Some(PhysicalKeyCode::Backquote));
+        if cfg!(target_os = "macos") {
+            assert_eq!(
+                super_offered,
+                Err(Refused::Papos),
+                "⌘` is Papo's and the system's"
+            );
+        } else {
+            assert!(super_offered.is_ok(), "Super chords are free on Linux");
+        }
         let f1 = press(Key::Function(1), Mods::default());
         assert_eq!(
             PushToTalkKey::offered(&f1, Some(PhysicalKeyCode::F1)),
@@ -243,7 +256,10 @@ mod tests {
             ..Mods::default()
         };
         assert!(f9.pressed_by(&press(Key::Function(9), shifted), Some(PhysicalKeyCode::F9)));
-        assert!(!f9.pressed_by(&press(Key::Function(9), ctrl()), Some(PhysicalKeyCode::F9)));
+        assert!(!f9.pressed_by(
+            &press(Key::Function(9), primary()),
+            Some(PhysicalKeyCode::F9)
+        ));
         assert!(!f9.pressed_by(
             &press(Key::Function(8), Mods::default()),
             Some(PhysicalKeyCode::F8)
@@ -288,8 +304,47 @@ mod tests {
             assert_eq!(PushToTalkKey::of_saved(&saved), Some(key));
         }
         assert_eq!(PushToTalkKey::of_saved("a"), None);
-        assert_eq!(PushToTalkKey::of_saved("ctrl+c"), None, "one of Papo's own");
+        let copy = if cfg!(target_os = "macos") {
+            "super+c"
+        } else {
+            "ctrl+c"
+        };
+        assert_eq!(PushToTalkKey::of_saved(copy), None, "one of Papo's own");
         assert_eq!(PushToTalkKey::of_saved("modifier:nonsense"), None);
         assert_eq!(PushToTalkKey::of_saved(""), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn on_macos_command_chords_are_papos_and_control_chords_are_free() {
+        let command = Mods {
+            cmd: true,
+            logo: true,
+            ..Mods::default()
+        };
+        let jump = press(Key::Command('k'), command);
+        assert_eq!(
+            PushToTalkKey::offered(&jump, Some(PhysicalKeyCode::KeyK)),
+            Err(Refused::Papos)
+        );
+        let full_screen = press(
+            Key::Command('f'),
+            Mods {
+                ctrl: true,
+                ..command
+            },
+        );
+        assert_eq!(
+            PushToTalkKey::offered(&full_screen, Some(PhysicalKeyCode::KeyF)),
+            Err(Refused::Papos)
+        );
+        let control = press(
+            Key::Command('k'),
+            Mods {
+                ctrl: true,
+                ..Mods::default()
+            },
+        );
+        assert!(PushToTalkKey::offered(&control, Some(PhysicalKeyCode::KeyK)).is_ok());
     }
 }

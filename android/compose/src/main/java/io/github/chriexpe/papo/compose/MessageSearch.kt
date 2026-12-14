@@ -16,6 +16,7 @@ import com.papo.sdk.generated.FfiSearch
 import com.papo.sdk.generated.FfiSearchBatch
 import com.papo.sdk.generated.FfiSearchCalendar
 import com.papo.sdk.generated.FfiSearchCursor
+import com.papo.sdk.generated.FfiSearchDate
 import com.papo.sdk.generated.FfiSearchDraft
 import com.papo.sdk.generated.FfiSearchDraftView
 import com.papo.sdk.generated.FfiSearchHit
@@ -27,6 +28,7 @@ import com.papo.sdk.generated.FfiTimeZone
 import com.papo.sdk.generated.searchOfferedFilters
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.TextStyle
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 
@@ -131,7 +133,7 @@ internal class MessageSearch(private val scope: AccountScope) : AutoCloseable {
             current.dateSuggestions(at)
         }
             .getOrDefault(emptyList())
-            .map { SearchPick(it.binding, null, it.binding) }
+            .map { SearchPick(it.binding, dateMeaning(it.date), it.binding) }
         return values + dates
     }
 
@@ -220,6 +222,34 @@ internal class MessageSearch(private val scope: AccountScope) : AutoCloseable {
     override fun close() {
         surface?.cancel()
         surface?.release()
+    }
+}
+
+/**
+ * What a date value means, in words, as desktop says it: a day with its weekday (and its year when
+ * not this one), a month and its year, a whole year.
+ */
+private fun dateMeaning(date: FfiSearchDate): String {
+    val locale = AppLanguage.locale
+    return when (date) {
+        is FfiSearchDate.Day -> {
+            val day = runCatching { LocalDate.parse(date.day) }.getOrNull() ?: return date.day
+            val weekday =
+                day.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar {
+                    it.titlecase(locale)
+                }
+            val month = day.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+            if (day.year == LocalDate.now().year)
+                ui(R.string.search_date, weekday, day.dayOfMonth, month)
+            else ui(R.string.search_date_with_year, weekday, day.dayOfMonth, month, day.year)
+        }
+        is FfiSearchDate.Month -> {
+            val month =
+                java.time.Month.of(date.month.toInt())
+                    .getDisplayName(TextStyle.FULL_STANDALONE, locale)
+            ui(R.string.search_month_year, month, date.year)
+        }
+        is FfiSearchDate.Year -> ui(R.string.search_year, date.year)
     }
 }
 

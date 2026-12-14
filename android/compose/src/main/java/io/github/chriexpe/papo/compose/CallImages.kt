@@ -2,15 +2,10 @@ package io.github.chriexpe.papo.compose
 
 import com.papo.sdk.generated.FfiActiveCallData
 import com.papo.sdk.generated.FfiCallPhase
-import com.papo.sdk.generated.FfiCallSettings
 import com.papo.sdk.generated.FfiCallWarning
-import com.papo.sdk.generated.FfiCameraFacing
 import com.papo.sdk.generated.FfiConnectionQuality
-import com.papo.sdk.generated.FfiInputMode
-import com.papo.sdk.generated.FfiInputSettings
 import com.papo.sdk.generated.FfiLocalAudio
 import com.papo.sdk.generated.FfiMediaTransportState
-import com.papo.sdk.generated.FfiNoiseSuppressionLevel
 import com.papo.sdk.generated.FfiSpeakingState
 import com.papo.sdk.generated.FfiTalkerView
 
@@ -74,29 +69,6 @@ internal fun callStatus(data: FfiActiveCallData): CallStatus =
         is FfiCallPhase.Ended -> CallStatus.Failed
         else -> CallStatus.Connecting
     }
-
-/**
- * How a join starts: the microphone as the person chose on the join controls, the camera likewise
- * (docs/design.md §17.2), every other value the SDK's own default.
- */
-internal fun joinSettings(microphone: Boolean, camera: Boolean) =
-    FfiCallSettings(
-        audio = if (microphone) FfiLocalAudio.Live else FfiLocalAudio.MicOff,
-        cameraOn = camera,
-        cameraFacing = FfiCameraFacing.FRONT,
-        inputVolumePercent = 100u,
-        outputVolumePercent = 100u,
-        echoCancellation = true,
-        noiseSuppression = true,
-        noiseSuppressionLevel = FfiNoiseSuppressionLevel.LOW,
-        input =
-            FfiInputSettings(
-                mode = FfiInputMode.VOICE_ACTIVITY,
-                automaticSensitivity = true,
-                sensitivityDbov = (-52).toByte(),
-                releaseDelayMs = 200u,
-            ),
-    )
 
 /** The notification's and the service's view of one attempt (see [CallLease]). */
 internal fun callLease(target: CallControlTarget, data: FfiActiveCallData): CallLease {

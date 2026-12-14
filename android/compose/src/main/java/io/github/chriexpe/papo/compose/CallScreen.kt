@@ -74,7 +74,8 @@ internal fun CallScreen(
         rememberSaveable(channelId) {
             mutableStateOf(if (focusMessage != null) CallSide.Chat else CallSide.Call)
         }
-    var joinMicrophone by rememberSaveable(channelId) { mutableStateOf(true) }
+    val prefs = LocalClientPreferences.current
+    var joinMicrophone by rememberSaveable(channelId) { mutableStateOf(!prefs.joinMicrophoneOff) }
     var joinCamera by rememberSaveable(channelId) { mutableStateOf(false) }
     var peopleSheet by remember { mutableStateOf(false) }
     var personSheet by remember { mutableStateOf<String?>(null) }

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Palette
@@ -227,7 +228,7 @@ internal fun SettingsSearchField(
 
 /**
  * The pages as rows in §2.5's two groups, each with a line icon, its name and its state in one line
- * (`docs/design.md` §8). Voice and video waits for the call UI and is left out until then.
+ * (`docs/design.md` §8).
  */
 @Composable
 private fun SettingsGroups(serverName: String, onPage: (String, String) -> Unit) {
@@ -273,6 +274,14 @@ private fun SettingsGroups(serverName: String, onPage: (String, String) -> Unit)
                 SettingsPages.NOTIFICATIONS,
                 ui(R.string.messages_mentions_and_android_delivery),
                 Icons.Outlined.NotificationsNone,
+                onPage,
+            )
+        }
+        row {
+            PageRow(
+                SettingsPages.VOICE,
+                ui(R.string.voice_summary),
+                Icons.Outlined.Mic,
                 onPage,
             )
         }

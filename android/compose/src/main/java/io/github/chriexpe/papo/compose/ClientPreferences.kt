@@ -3,6 +3,7 @@ package io.github.chriexpe.papo.compose
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
+import com.papo.sdk.generated.FfiCallSettings
 import com.papo.sdk.generated.FfiCompactVideos
 
 /** Device preferences have one observable source; account data stays in core. */
@@ -33,6 +34,14 @@ internal class ClientPreferences(
 
     fun set(key: String, value: Float) {
         storage?.edit()?.putFloat(key, value)?.apply()
+        values = values + (key to value)
+    }
+
+    /** A stored whole number, or [default] when the key has never been written. */
+    fun int(key: String, default: Int) = values[key] as? Int ?: default
+
+    fun set(key: String, value: Int) {
+        storage?.edit()?.putInt(key, value)?.apply()
         values = values + (key to value)
     }
 
@@ -137,6 +146,13 @@ internal class ClientPreferences(
         get() = CompactVideos.from(string(COMPACT_VIDEOS, CompactVideos.Off.value))
 
     fun setCompactVideos(choice: CompactVideos) = set(COMPACT_VIDEOS, choice.value)
+
+    /** Voice and video's settings (§7.7); this device's, the SDK's [defaults] until changed. */
+    fun voiceSettings(defaults: FfiCallSettings): VoiceSettings = VoiceSettings.of(values, defaults)
+
+    /** Join with the microphone off (§7.7): the join controls start with it off. */
+    val joinMicrophoneOff
+        get() = boolean(VoiceKeys.JOIN_MICROPHONE_OFF, false)
 
     /** Video storage (Conversations › Media); this device's, 512 MB by default. */
     val videoStorage: VideoStorage

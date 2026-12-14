@@ -34,6 +34,7 @@ internal object SettingsPages {
     const val APPEARANCE = "Appearance"
     const val CONVERSATIONS = "Conversations"
     const val NOTIFICATIONS = "Notifications"
+    const val VOICE = "Voice"
     const val GENERAL = "General"
     const val TRUSTED_DOMAINS = "TrustedDomains"
     const val DIAGNOSTICS = "Diagnostics"
@@ -101,6 +102,7 @@ internal fun ClientSettings(
                 SettingsPages.APPEARANCE -> AppearanceSettings(back)
                 SettingsPages.CONVERSATIONS -> ConversationSettings(back)
                 SettingsPages.NOTIFICATIONS -> NotificationSettings(scope, back)
+                SettingsPages.VOICE -> VoiceVideoSettings(back, feedback)
                 SettingsPages.GENERAL -> GeneralSettings(back, open, feedback)
                 SettingsPages.TRUSTED_DOMAINS -> TrustedDomainSettings(back)
                 SettingsPages.DIAGNOSTICS ->

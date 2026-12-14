@@ -76,12 +76,18 @@ internal fun CallRowSlot() {
     val image by calls.image.collectAsState()
     val place by calls.place.collectAsState()
     val end by calls.end.collectAsState()
+    val prefs = LocalClientPreferences.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     val call = image
     val rejoin = { ended: CallEnd ->
         val session = navigation?.session?.invoke(ended.target.serverId, ended.target.userId)
         if (session != null)
-            devices?.join(session, ended.channelId, microphone = true, camera = false)
+            devices?.join(
+                session,
+                ended.channelId,
+                microphone = !prefs.joinMicrophoneOff,
+                camera = false,
+            )
     }
     // In a conversation, reading older messages or typing tucks the row into the title row's
     // capsule (§7.2).

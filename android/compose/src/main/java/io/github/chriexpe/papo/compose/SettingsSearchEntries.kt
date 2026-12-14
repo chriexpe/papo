@@ -16,6 +16,7 @@ internal fun settingsPageTitle(page: String): String =
         SettingsPages.APPEARANCE -> ui(R.string.appearance)
         SettingsPages.CONVERSATIONS -> ui(R.string.conversations)
         SettingsPages.NOTIFICATIONS -> ui(R.string.notifications)
+        SettingsPages.VOICE -> ui(R.string.voice_and_video)
         SettingsPages.GENERAL -> ui(R.string.general)
         SettingsPages.TRUSTED_DOMAINS -> ui(R.string.trusted_domains)
         SettingsPages.DIAGNOSTICS -> ui(R.string.diagnostics)
@@ -139,13 +140,14 @@ internal fun settingsEntries(
             "devices connections security",
         )
     )
+    voiceEntries().forEach(::add)
     add(
         SettingEntry(
             "camera-background",
-            SettingsPages.GENERAL,
+            SettingsPages.VOICE,
             ui(R.string.camera_effect_background),
             ui(R.string.camera_effect_hint),
-            ui(R.string.camera_effect_medium),
+            ui(R.string.camera_effect_blur) + " " + ui(R.string.camera_quality),
         )
     )
     add(

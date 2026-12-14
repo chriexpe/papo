@@ -1,13 +1,14 @@
 //! The screen a host shares, as this engine takes it: a PipeWire stream the system's screen-cast
-//! service opened after the person chose a screen or window (the desktop's ScreenCast portal), or
-//! a synthetic picture for development and tests. The engine only captures what it is given:
+//! service opened after the person chose a screen or window (the desktop's ScreenCast portal),
+//! frames the host pushes as its capture API hands them over (`screen_frames`, macOS), or a
+//! synthetic picture for development and tests. The engine only captures what it is given:
 //! choosing the screen, and the permission to capture it, are the host's and the system's.
 //!
 //! The host's release (closing its capture session) runs when the last holder lets go: the SDK
 //! and the engine each hold the source while they use it (`papo_sdk::ScreenSource`).
 
 use crate::{
-    SyntheticCamera,
+    ScreenFrames, SyntheticCamera,
     pipeline::{MediaResult, element},
     synthetic_camera_with,
 };
@@ -37,6 +38,7 @@ enum Stream {
         remote: OwnedFd,
         node_id: u32,
     },
+    Frames(ScreenFrames),
     Synthetic(SyntheticCamera),
     #[cfg(test)]
     Element(Mutex<Option<gst::Element>>),
@@ -56,6 +58,18 @@ impl HostScreen {
             stream: Stream::PipeWire { remote, node_id },
             release: Mutex::new(Some(Box::new(release))),
         }
+    }
+
+    /// A screen whose frames the host pushes through the [`ScreenFrames`] returned with it;
+    /// `release` runs once nobody holds the screen. The host keeps pushing until then.
+    #[must_use]
+    pub fn frames(release: impl FnOnce() + Send + 'static) -> (Self, ScreenFrames) {
+        let frames = ScreenFrames::new();
+        let screen = Self {
+            stream: Stream::Frames(frames.clone()),
+            release: Mutex::new(Some(Box::new(release))),
+        };
+        (screen, frames)
     }
 
     /// A synthetic screen showing `look`, for development and tests: never a stand-in for a real
@@ -108,6 +122,7 @@ impl HostScreen {
                 set("keepalive-time", &KEEPALIVE_MS);
                 Ok(element)
             }
+            Stream::Frames(frames) => Ok(frames.source()),
             Stream::Synthetic(look) => {
                 let element = synthetic_camera_with(*look).ok_or(MediaFatalError::DeviceError)?;
                 // Beside a synthetic camera in the same graph, whose name it would take.
@@ -132,6 +147,9 @@ impl ScreenSource for HostScreen {
 
 impl Drop for HostScreen {
     fn drop(&mut self) {
+        if let Stream::Frames(frames) = &self.stream {
+            frames.close();
+        }
         let release = self
             .release
             .get_mut()

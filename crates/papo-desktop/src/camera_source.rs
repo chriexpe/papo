@@ -6,7 +6,8 @@
 //!    is never quietly replaced by a picture.
 //! 2. The Camera portal's `PipeWire` remote, once the person granted access: the chosen camera, or
 //!    the remote's default one.
-//! 3. Outside a sandbox, on a desktop without the Camera portal: the system's camera, as before
+//! 3. Native Linux with portal permission but no `PipeWire` cameras: V4L2 loopback sources.
+//! 4. Outside a sandbox, on a desktop without the Camera portal: the system's camera, as before
 //!    the portal path.
 //!
 //! Otherwise there is no camera, and turning it on fails as Unavailable. The engine reads this on
@@ -80,6 +81,7 @@ struct State {
     selection: u64,
 }
 
+#[derive(Clone)]
 enum Access {
     NotAsked,
     Asking,
@@ -88,6 +90,8 @@ enum Access {
     Granted(Arc<OwnedFd>),
     #[cfg(target_os = "windows")]
     Granted,
+    #[cfg(target_os = "linux")]
+    Loopback(Arc<Vec<crate::camera_loopback::Loopback>>),
     /// No Camera portal on this desktop.
     #[cfg(unix)]
     NoPortal,
@@ -136,6 +140,8 @@ impl CameraSource {
             Access::Granted => Readiness::Ready,
             #[cfg(unix)]
             Access::Granted(_) => Readiness::Ready,
+            #[cfg(target_os = "linux")]
+            Access::Loopback(_) => Readiness::Ready,
             #[cfg(unix)]
             Access::NoPortal if !self.sandboxed => Readiness::Ready,
             #[cfg(unix)]
@@ -174,6 +180,12 @@ impl CameraSource {
             CameraAccess::Granted => (Access::Granted, Ok(())),
             #[cfg(unix)]
             CameraAccess::Granted(remote) => (Access::Granted(Arc::new(remote)), Ok(())),
+            #[cfg(target_os = "linux")]
+            CameraAccess::Loopback(cameras) if !self.sandboxed => {
+                (Access::Loopback(Arc::new(cameras)), Ok(()))
+            }
+            #[cfg(target_os = "linux")]
+            CameraAccess::Loopback(_) => (Access::Refused, Err(Refusal::NoCamera)),
             #[cfg(unix)]
             CameraAccess::NoPortal if !self.sandboxed => (Access::NoPortal, Ok(())),
             #[cfg(unix)]
@@ -200,16 +212,22 @@ impl CameraSource {
         self.lock().selection
     }
 
-    /// The cameras to choose from; `None` until the portal's remote is held (nothing is listed
-    /// without access, so listing never asks). Blocks while `PipeWire` answers: never on the UI
-    /// thread.
+    /// The cameras to choose from after access. Listing never asks for permission.
+    /// Run off the UI thread because the device provider may block.
     #[cfg(unix)]
     pub(crate) fn list(&self) -> Option<Vec<CameraDevice>> {
-        let remote = match &self.lock().access {
-            Access::Granted(remote) => Arc::clone(remote),
-            _ => return None,
-        };
-        Some(papo_call::list_cameras(remote.as_fd()))
+        let access = self.lock().access.clone();
+        match access {
+            Access::Granted(remote) => Some(papo_call::list_cameras(remote.as_fd())),
+            #[cfg(target_os = "linux")]
+            Access::Loopback(_) => {
+                let cameras = crate::camera_loopback::list();
+                let listed = cameras.iter().map(|entry| entry.camera.clone()).collect();
+                self.lock().access = Access::Loopback(Arc::new(cameras));
+                Some(listed)
+            }
+            _ => None,
+        }
     }
 
     #[cfg(target_os = "windows")]
@@ -242,20 +260,26 @@ impl CameraSource {
         }
         // The element is made off the lock: the first one may load GStreamer's registry, and the
         // interface thread takes the lock on every press.
-        let (remote, chosen, system) = {
+        let (access, chosen) = {
             let state = self.lock();
-            match &state.access {
-                Access::Granted(remote) => (Some(Arc::clone(remote)), state.chosen.clone(), false),
-                Access::NoPortal if !self.sandboxed => (None, None, true),
-                Access::NotAsked | Access::Asking | Access::NoPortal | Access::Refused => {
-                    (None, None, false)
-                }
-            }
+            (state.access.clone(), state.chosen.clone())
         };
-        match remote {
-            Some(remote) => papo_call::open_camera(remote.as_fd(), chosen.as_ref()),
-            None if system => papo_call::platform::system_camera(papo_sdk::CameraFacing::Front),
-            None => None,
+        match access {
+            #[cfg(target_os = "linux")]
+            Access::Granted(_) | Access::NoPortal
+                if chosen
+                    .as_ref()
+                    .is_some_and(crate::camera_loopback::is_loopback) =>
+            {
+                None
+            }
+            Access::Granted(remote) => papo_call::open_camera(remote.as_fd(), chosen.as_ref()),
+            #[cfg(target_os = "linux")]
+            Access::Loopback(cameras) => crate::camera_loopback::open(&cameras, chosen.as_ref()),
+            Access::NoPortal if !self.sandboxed => {
+                papo_call::platform::system_camera(papo_sdk::CameraFacing::Front)
+            }
+            _ => None,
         }
     }
 
@@ -321,6 +345,22 @@ mod tests {
             Err(Refusal::Unavailable)
         );
         assert!(sandboxed.open().is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_virtual_camera_cannot_open_in_flatpak_or_fall_back_to_another_camera() {
+        let sandboxed = CameraSource::with(None, false, true);
+        assert_eq!(
+            sandboxed.answered(CameraAccess::Loopback(Vec::new())),
+            Err(Refusal::NoCamera)
+        );
+        assert!(sandboxed.open().is_none());
+        let host = CameraSource::with(Some("v4l2loopback:virtual:camera".into()), false, false);
+        host.answered(CameraAccess::NoPortal).unwrap();
+        assert!(host.open().is_none());
+        host.answered(CameraAccess::Granted(remote())).unwrap();
+        assert!(host.open().is_none());
     }
 
     #[test]

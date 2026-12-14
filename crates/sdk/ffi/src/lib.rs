@@ -32,6 +32,7 @@ pub mod call_video;
 pub mod call_view;
 pub mod call_warnings;
 pub mod calls;
+pub mod camera_effects;
 pub mod capabilities;
 pub mod channel_badges;
 pub mod channels;

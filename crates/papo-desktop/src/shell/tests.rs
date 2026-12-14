@@ -31,6 +31,7 @@ mod call_stage;
 mod call_video_interest;
 mod call_viewer;
 mod calls;
+mod camera_background;
 mod channel_keys;
 mod composer;
 mod description;

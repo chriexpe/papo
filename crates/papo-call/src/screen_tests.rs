@@ -173,6 +173,7 @@ async fn one_offer_introduces_one_new_line() {
         &InitialMediaSettings::default(),
         EventQueue::new(camera_tx, CancellationToken::new()),
         Default::default(),
+        Default::default(),
     );
     camera.set_codec(Codec::Vp8);
     let (mut screen, mut screen_rx) = sharing();

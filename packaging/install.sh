@@ -17,3 +17,6 @@ install -Dm755 "$binary" "$root/bin/papo-desktop"
 install -Dm644 "$here/$app_id.desktop" "$root/share/applications/$app_id.desktop"
 install -Dm644 "$here/$app_id.metainfo.xml" "$root/share/metainfo/$app_id.metainfo.xml"
 install -Dm644 "$here/../assets/icon.png" "$root/share/icons/hicolor/256x256/apps/$app_id.png"
+for notice in "$here"/../crates/papo-call/notices/licenses/camera-effects/*; do
+    install -Dm644 "$notice" "$root/share/licenses/papo-desktop/camera-effects/${notice##*/}"
+done

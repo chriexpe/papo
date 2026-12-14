@@ -23,6 +23,8 @@ use crate::voice_settings::{CallControls, ChosenDevice, LeavingShows, VoiceSetti
 /// What the page shows that its settings don't hold.
 #[derive(Clone, Debug)]
 pub(crate) struct VoiceFacts<'a> {
+    /// Current background and status text when available.
+    pub(crate) background: Option<crate::shell::camera_effects::BackgroundFacts>,
     /// The settings drawn: a volume's drag while one runs, else the saved ones.
     pub(crate) settings: &'a VoiceSettings,
     /// Whether the device tests can run (the devices are listed): until then Test microphone
@@ -58,9 +60,8 @@ pub(crate) struct AnywhereFacts {
 pub(crate) struct CameraPreview {
     /// Test camera runs.
     pub(crate) testing: bool,
-    /// The camera's picture and its shape (as a tile takes it), while the test's presenter
-    /// has one: drawn as others see it.
-    pub(crate) picture: Option<(rune::NativeSurface, f32)>,
+    /// The camera's picture while the presenter has one, drawn as others see it.
+    pub(crate) picture: Option<rune::NativeSurface>,
     /// Whose avatar stands in for the picture.
     pub(crate) name: String,
 }
@@ -186,15 +187,36 @@ pub(super) fn voice(cx: &Context<'_>) -> Vec<Group> {
 
 /// The page's top: the preview of what others see, with Test camera.
 fn preview_group(voice: &VoiceFacts<'_>) -> Group {
-    Group {
-        title: None,
-        rows: vec![Row {
-            id: RowId::CameraPreview,
-            title: strings::settings_camera_preview().to_owned(),
-            sub: Some(strings::settings_camera_preview_sub().to_owned()),
-            kind: Kind::CameraPreview(voice.camera.clone()),
-        }],
+    let mut rows = vec![Row {
+        id: RowId::CameraPreview,
+        title: strings::settings_camera_preview().to_owned(),
+        sub: Some(strings::settings_camera_preview_sub().to_owned()),
+        kind: Kind::CameraPreview(voice.camera.clone()),
+    }];
+    if let Some(background) = &voice.background {
+        rows.push(Row {
+            id: RowId::CameraBackground,
+            title: strings::camera_background().to_owned(),
+            sub: Some(background.hint.to_owned()),
+            kind: Kind::CameraBackground(background.clone()),
+        });
+        if background.selected == crate::shell::camera_effects::Choice::Blur {
+            rows.push(Row {
+                id: RowId::CameraBlur,
+                title: strings::camera_blur_strength().to_owned(),
+                sub: None,
+                kind: Kind::Slider(Slider {
+                    value: f32::from(background.strength) / 100.0,
+                    min: 0.0,
+                    max: 1.0,
+                    step: 0.01,
+                    track: Track::Plain,
+                    says_sub: false,
+                }),
+            });
+        }
     }
+    Group { title: None, rows }
 }
 
 /// Camera: the camera calls and Test camera use.

@@ -11,6 +11,7 @@ mod bandwidth_estimate;
 mod call_input;
 mod camera;
 mod camera_capture;
+mod camera_effects;
 mod camera_test;
 mod capture;
 mod capture_closing;
@@ -67,6 +68,7 @@ mod voice_recorder;
 mod windows_camera;
 
 pub use audio_processing::{audio_processing_available, speech_detection_available};
+pub use camera_effects::camera_background_thumbnail;
 pub use camera_test::{CameraTest, CameraTestEnd};
 pub use cpu_video::{ArrivalClock, CpuVideoDestination, CpuVideoFrame, CpuVideoFrameLease};
 pub use device_catalog::{
@@ -213,6 +215,10 @@ impl Drop for Lease {
 }
 
 impl MediaEngineFactory for GstreamerMediaFactory {
+    fn camera_effects(&self) -> Option<papo_sdk::CameraEffects> {
+        Some(self.call_lines.effects.clone())
+    }
+
     fn start(
         &self,
         attempt: CallAttemptId,

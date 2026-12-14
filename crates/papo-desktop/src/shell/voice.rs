@@ -33,6 +33,7 @@ pub(crate) struct EngineParts {
 /// Voice and video as the shell holds it.
 #[derive(Default)]
 pub(crate) struct VoiceSide {
+    pub(super) effects: super::camera_effects::BackgroundRow,
     pub(super) store: VoiceStore,
     /// A volume being dragged: drawn and heard, saved when it lets go.
     pub(super) draft: Option<VoiceSettings>,
@@ -60,8 +61,8 @@ pub(crate) struct VoiceSide {
     pub(super) camera_test: Option<super::camera_test::CameraTest>,
     /// Numbers Test camera's own runs.
     pub(super) camera_tests_started: u64,
-    /// Test camera's own picture's shape when the page last drew it (`None`: no picture).
-    pub(super) camera_test_drawn: Option<f32>,
+    /// Standalone test whose picture was last drawn, or none while showing the avatar.
+    pub(super) camera_test_drawn: Option<u64>,
     /// The cameras present, once listed (after access).
     pub(super) cameras: Option<Vec<call_devices::Device>>,
 }
@@ -87,6 +88,7 @@ impl Shell {
     /// What the Voice and video page shows.
     pub(crate) fn voice_facts(&self) -> VoiceFacts<'_> {
         VoiceFacts {
+            background: self.voice.effects.facts(),
             settings: self.voice_settings(),
             tests_ready: self.device_tests_ready(),
             devices_unavailable: self.voice.catalog_failed,
@@ -153,6 +155,7 @@ impl Shell {
 
     /// A volume's drag ended without letting go: what it drew goes.
     pub(super) fn voice_drag_cancelled(&mut self) {
+        self.voice.effects.draft = None;
         if let Some(before) = self.voice.draft.take() {
             self.voice_in_effect(&before);
         }

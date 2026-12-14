@@ -10,6 +10,8 @@
 //! Opening tells a busy camera from a missing one. What should be open, and when, is
 //! `camera.rs`'s; this module knows no call.
 
+mod cadence;
+
 use crate::{
     cpu_video::CpuVideoDestination,
     diagnostics,
@@ -45,7 +47,7 @@ const FALLBACK: Size = Size {
     width_px: 640,
     height_px: 360,
 };
-const FRAMES_PER_SECOND: i32 = 30;
+pub(crate) const FRAMES_PER_SECOND: i32 = 30;
 
 /// The camera's frames as captured for a call: `format` at `size`.
 pub(crate) fn raw_caps(format: &str, size: Size) -> gst::Caps {
@@ -61,6 +63,7 @@ pub(crate) fn raw_caps(format: &str, size: Size) -> gst::Caps {
 // executes completely off the call engine's command loop and a capture blocked in `READY -> PAUSED`
 // can never stall Stop/Leave or pipeline teardown.
 pub(crate) struct CameraCapture {
+    effects: Arc<papo_sdk::CameraEffectCapture>,
     publish: Option<Arm>,
     preview: Option<PreviewArm>,
     tee: gst::Element,
@@ -82,6 +85,11 @@ struct PreviewArm {
 }
 
 impl CameraCapture {
+    #[cfg(test)]
+    pub(crate) fn graph(&self) -> &gst::Pipeline {
+        &self.pipeline
+    }
+
     /// Opens `source` and starts capturing it in `format` inside an isolated pipeline (`NULL ->
     /// READY -> PAUSED -> PLAYING`), at the largest size it offers up to [`LARGEST`]. Runs
     /// completely off the call engine loop. A source that can't be opened fails as
@@ -89,10 +97,14 @@ impl CameraCapture {
     pub fn open(
         source: gst::Element,
         format: &str,
+        effects: papo_sdk::CameraEffectCapture,
         monitor: Option<CameraMonitor>,
     ) -> Result<Self, CameraFailure> {
         open_device(&source)?;
-        let size = capture_size(&source);
+        let offered = source
+            .static_pad("src")
+            .map_or_else(gst::Caps::new_any, |pad| pad.query_caps(None));
+        let size = capture_size(&offered);
         let raw = raw_caps(format, size);
         let pipeline = gst::Pipeline::new();
         pipeline.use_clock(Some(&gst::SystemClock::obtain()));
@@ -101,18 +113,7 @@ impl CameraCapture {
             CameraFailure::Unavailable
         })?;
         tee.set_property("allow-not-linked", true);
-        let chain = || -> MediaResult<Vec<gst::Element>> {
-            Ok(vec![
-                source.clone(),
-                queue(2, 0)?,
-                element("videoconvert")?,
-                element("videoscale")?,
-                element("videorate")?,
-                filter(&raw)?,
-                tee.clone(),
-            ])
-        };
-        let Ok(elements) = chain() else {
+        let Ok((rate, elements)) = cadence::capture_chain(&source, &offered, &tee, &raw) else {
             let _ = source.set_state(gst::State::Null);
             return Err(CameraFailure::Unavailable);
         };
@@ -124,6 +125,11 @@ impl CameraCapture {
             }
         }
         if gst::Element::link_many(&elements).is_err() {
+            let _ = pipeline.set_state(gst::State::Null);
+            return Err(CameraFailure::Unavailable);
+        }
+        let effects = Arc::new(effects);
+        if crate::camera_effects::install(&rate, effects.clone()).is_err() {
             let _ = pipeline.set_state(gst::State::Null);
             return Err(CameraFailure::Unavailable);
         }
@@ -176,6 +182,7 @@ impl CameraCapture {
             return Err(failure);
         }
         Ok(Self {
+            effects,
             publish: None,
             preview: None,
             tee,
@@ -209,6 +216,7 @@ impl CameraCapture {
             return Ok(());
         }
         let input = input.clone();
+        let effects = self.effects.clone();
         let sink = app::AppSink::builder()
             .sync(false)
             .async_(false)
@@ -218,10 +226,19 @@ impl CameraCapture {
                 app::AppSinkCallbacks::builder()
                     .new_sample(move |sink| {
                         let sample = sink.pull_sample().map_err(|_| gst::FlowError::Flushing)?;
+                        // Preserve negotiated matrix and range across the appsink/appsrc boundary.
+                        if let Some(caps) = sample.caps()
+                            && input.caps().as_deref() != Some(caps)
+                        {
+                            input.set_caps(Some(&caps.to_owned()));
+                        }
                         let mut buffer = sample.buffer_owned().ok_or(gst::FlowError::Error)?;
                         // The send line stamps frames on arrival, so a new capture continues
                         // its timeline.
                         let writable = buffer.make_mut();
+                        if !crate::camera_effects::delivery::handoff(writable, &effects) {
+                            return Ok(gst::FlowSuccess::Ok);
+                        }
                         writable.set_pts(None);
                         writable.set_dts(None);
                         input.push_buffer(buffer)
@@ -255,6 +272,7 @@ impl CameraCapture {
         let cpu = CpuVideoDestination::of(destination.as_ref()).ok_or(MediaFatalError::Internal)?;
         let generation = cpu.reset();
         let delivered = Arc::clone(&destination);
+        let effects = self.effects.clone();
         let sink = app::AppSink::builder()
             .sync(false)
             .async_(false)
@@ -264,7 +282,11 @@ impl CameraCapture {
                 app::AppSinkCallbacks::builder()
                     .new_sample(move |sink| {
                         let sample = sink.pull_sample().map_err(|_| gst::FlowError::Flushing)?;
-                        if let Some(cpu) = CpuVideoDestination::of(delivered.as_ref()) {
+                        if let Some(cpu) = CpuVideoDestination::of(delivered.as_ref())
+                            && sample.buffer().is_some_and(|buffer| {
+                                crate::camera_effects::delivery::preview(buffer, &effects)
+                            })
+                        {
                             cpu.put(generation, &sample);
                         }
                         Ok(gst::FlowSuccess::Ok)
@@ -359,11 +381,8 @@ fn open_device(source: &gst::Element) -> Result<(), CameraFailure> {
 /// The size to capture an open `source` at: the largest it offers as raw video at 30 frames a
 /// second or more, fitted within the largest capture with its shape kept; [`FALLBACK`] when its sizes
 /// can't be read.
-fn capture_size(source: &gst::Element) -> Size {
-    let offered = source
-        .static_pad("src")
-        .and_then(|pad| largest_live(&pad.query_caps(None)));
-    let Some((width_px, height_px)) = offered else {
+fn capture_size(offered: &gst::CapsRef) -> Size {
+    let Some((width_px, height_px)) = largest_live(offered) else {
         return FALLBACK;
     };
     fit(Size {

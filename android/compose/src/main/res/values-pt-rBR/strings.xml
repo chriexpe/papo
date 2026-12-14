@@ -1186,4 +1186,19 @@
     <string name="call_share_starting">"Começando a compartilhar a tela…"</string>
     <string name="call_share_paused">"Vídeo pausado: conexão fraca"</string>
     <string name="call_share_failed">"Não deu para compartilhar a tela."</string>
+    <string name="camera_effect_background">Fundo da câmera</string>
+    <string name="camera_effect_off">Desativado</string>
+    <string name="camera_effect_light">Desfoque leve</string>
+    <string name="camera_effect_medium">Desfoque médio</string>
+    <string name="camera_effect_strong">Desfoque intenso</string>
+    <string name="camera_effect_hills">Colinas</string>
+    <string name="camera_effect_dusk">Anoitecer</string>
+    <string name="camera_effect_choose">Escolher imagem…</string>
+    <string name="camera_effect_custom">Imagem personalizada</string>
+    <string name="camera_effect_loading">Preparando o fundo…</string>
+    <string name="camera_effect_failed">Vídeo pausado. Escolha um fundo para tentar de novo.</string>
+    <string name="camera_effect_bad_image">Vídeo pausado. Escolha outra imagem.</string>
+    <string name="camera_effect_unsaved">Não foi possível salvar. Tente de novo.</string>
+    <string name="camera_effect_hint">O processamento é local. Partes do ambiente ainda podem aparecer.</string>
+    <string name="camera_effect_file_error">Escolha uma imagem JPEG, PNG ou WebP de até 8 MB.</string>
 </resources>

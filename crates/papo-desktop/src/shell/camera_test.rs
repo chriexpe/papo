@@ -22,7 +22,6 @@ use papo_sdk::{CallWarning, CameraFailure, Uuid, VideoDestinationId, VideoKind, 
 use super::Shell;
 use super::call_camera::CameraWish;
 use crate::call::CallNotice;
-use crate::call_layout::tile_aspect;
 use crate::call_video::CallVideo;
 use crate::call_videos::VideoKey;
 use crate::settings::PageId;
@@ -185,10 +184,9 @@ impl Shell {
             Some(CameraTest::InCall(_)) => self.calls.videos.video(VideoKey::Preview),
             Some(CameraTest::Asking) | None => None,
         };
-        let picture = video.and_then(|video| {
-            let aspect = video.picture_aspect()?;
-            Some((video.surface().clone(), tile_aspect(Some(aspect))))
-        });
+        let picture = video
+            .filter(|video| video.has_picture())
+            .map(|video| video.surface().clone());
         CameraPreview {
             testing: self.voice.camera_test.is_some(),
             picture,
@@ -196,14 +194,11 @@ impl Shell {
         }
     }
 
-    /// The test's own picture's shape, to tell when it came, went or changed since the page
-    /// last drew it; `None` while it has none (or runs through the call, whose presenters the
-    /// call's videos watch).
-    pub(super) fn camera_test_picture(&self) -> Option<f32> {
+    /// Which standalone test has a picture. A device switch replaces the surface even
+    /// when both cameras have the same shape. The presenter redraws individual frames.
+    pub(super) fn camera_test_picture(&self) -> Option<u64> {
         match &self.voice.camera_test {
-            Some(CameraTest::Own { video, .. }) => video
-                .picture_aspect()
-                .map(|aspect| tile_aspect(Some(aspect))),
+            Some(CameraTest::Own { number, video, .. }) if video.has_picture() => Some(*number),
             _ => None,
         }
     }

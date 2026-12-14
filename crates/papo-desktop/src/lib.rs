@@ -41,6 +41,8 @@ pub mod call_video;
 mod call_videos;
 mod call_viewer;
 mod call_volumes;
+#[cfg(target_os = "linux")]
+mod camera_loopback;
 #[cfg(unix)]
 mod camera_portal;
 mod camera_source;

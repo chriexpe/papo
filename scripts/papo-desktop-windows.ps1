@@ -65,6 +65,7 @@ foreach ($dir in 'bin','lib\gstreamer-1.0') {
 Get-ChildItem -LiteralPath $Redist -Filter '*.dll' | Copy-Item -Destination "$stage\bin"
 Copy-Item -LiteralPath "$Runtime\libexec\gstreamer-1.0\gst-plugin-scanner.exe" -Destination "$stage\libexec\gstreamer-1.0"
 Copy-Item -LiteralPath "$Runtime\share\licenses" -Destination "$stage\share" -Recurse
+Copy-Item -LiteralPath 'crates\papo-call\notices\licenses\camera-effects' -Destination "$stage\share\licenses" -Recurse
 # Exercise the staged libraries with an empty registry, independent of the SDK.
 $probe = "$stage\bin\gst-inspect-1.0.exe"
 Copy-Item -LiteralPath "$Runtime\bin\gst-inspect-1.0.exe" -Destination $probe

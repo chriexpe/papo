@@ -54,6 +54,7 @@ internal fun CallPersonSheet(
                 )
                 CallMarks(person, iconSize = 20.dp)
             }
+            if (person.you) CameraBackgroundSetting()
             if (onVolume != null && !person.you) {
                 RowGroup {
                     row {

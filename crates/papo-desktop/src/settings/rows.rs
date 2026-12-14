@@ -131,9 +131,13 @@ pub(crate) enum Kind {
     Meter(Meter, Option<i8>),
     /// A key (Push to talk key): the key, or what to do while none is set, with ›; while it
     /// listens, the prompt.
-    Key { value: String, listening: bool },
+    Key {
+        value: String,
+        listening: bool,
+    },
     /// Voice and video's preview of what others see, with Test camera or Stop the test.
     CameraPreview(CameraPreview),
+    CameraBackground(crate::shell::camera_effects::BackgroundFacts),
     /// Opens something outside the panel (Channel notifications: the
     /// server card), drawn as a sub-page row is, with ›.
     Opens,
@@ -363,6 +367,10 @@ pub(crate) fn searchable(row: &Row) -> Vec<String> {
         Kind::Accents(accent) => words.push(accent_name(*accent).to_owned()),
         Kind::Directions(direction) => {
             words.extend(direction.map(|direction| direction_name(direction).to_owned()));
+        }
+        Kind::CameraBackground(_) => {
+            words.push(strings::camera_blur().to_owned());
+            words.push(strings::camera_add_image().to_owned());
         }
         Kind::Slider(slider) => words.push(slider_value(row.id, slider.value)),
         Kind::Switch(_)

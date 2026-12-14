@@ -45,6 +45,7 @@ fn context(appearance: &Appearance) -> Context<'_> {
             notifications_refused: false,
         },
         voice: super::rows::VoiceFacts {
+            background: None,
             settings: &VOICE,
             tests_ready: true,
             devices_unavailable: false,
@@ -269,6 +270,24 @@ fn clear_media_cache_asks_in_its_row_first() {
 }
 
 /// Voice and video's rows, by id, where processing runs or not.
+#[test]
+fn supported_background_appears_after_preview_with_its_current_status() {
+    let appearance = Appearance::default();
+    let mut cx = context(&appearance);
+    cx.voice.background = Some(crate::shell::camera_effects::BackgroundFacts {
+        selected: crate::shell::camera_effects::Choice::Hills,
+        strength: 55,
+        hint: "Loading",
+        pictures: std::sync::Arc::default(),
+        edit: crate::shell::camera_effects::Edit::Idle,
+        picking: None,
+    });
+    let rows = page(PageId::Voice, &cx).into_iter().next().unwrap().rows;
+    assert_eq!(rows[0].id, RowId::CameraPreview);
+    assert_eq!(rows[1].id, RowId::CameraBackground);
+    assert_eq!(rows[1].sub.as_deref(), Some("Loading"));
+}
+
 fn voice_rows(processing_available: bool) -> Vec<RowId> {
     let appearance = Appearance::default();
     let base = context(&appearance);

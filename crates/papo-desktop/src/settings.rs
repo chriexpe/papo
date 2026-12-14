@@ -29,6 +29,7 @@ mod actions;
 pub(crate) mod audit_filter;
 mod audit_view;
 pub(crate) mod audit_words;
+mod camera_background;
 mod camera_preview;
 mod chip;
 pub(crate) mod colour_field;

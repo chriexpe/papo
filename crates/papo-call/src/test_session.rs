@@ -92,6 +92,7 @@ impl DeviceTests {
 /// may want.
 #[derive(Clone)]
 pub(crate) struct CallLines {
+    pub(crate) effects: papo_sdk::CameraEffects,
     hub: Arc<Mutex<Option<CallLine>>>,
     /// The native device belongs to exactly one graph, from admission through release.
     microphone: Arc<Semaphore>,
@@ -104,6 +105,7 @@ pub(crate) struct CallLines {
 impl Default for CallLines {
     fn default() -> Self {
         Self {
+            effects: Default::default(),
             hub: Arc::default(),
             microphone: Arc::new(Semaphore::new(1)),
             own_cameras: Arc::default(),

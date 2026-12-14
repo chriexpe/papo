@@ -92,7 +92,7 @@ pub(crate) struct OpenedCamera {
     pub serial: u64,
     pub facing: CameraFacing,
     pub selection: u64,
-    pub result: Result<CameraCapture, CameraFailure>,
+    pub result: Result<Box<CameraCapture>, CameraFailure>,
 }
 
 /// Result of opening and starting a screen capture off the engine's command loop.

@@ -519,7 +519,12 @@ fn build_encoder_chain(
     let encoded = pad(&encoder, "src")?;
     let encoded_bytes = Arc::new(AtomicU64::new(0));
     count(&encoded, &encoded_bytes);
-    let mut elements = vec![input.clone().upcast(), queue(2, 0)?];
+    let pending = queue(2, 0)?;
+    if spec.content == VideoContent::Camera {
+        crate::camera_effects::delivery::guard(&pending)
+            .map_err(|()| papo_sdk::MediaFatalError::Internal)?;
+    }
+    let mut elements = vec![input.clone().upcast(), pending];
     if spec.capture_format != format {
         elements.push(element("videoconvert")?);
     }

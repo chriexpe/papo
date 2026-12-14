@@ -279,6 +279,11 @@ pub type MediaStartFuture =
 
 /// Platform-supplied media engine factory (injected via `ClientConfig::media_engine`).
 pub trait MediaEngineFactory: Send + Sync + 'static {
+    /// Shared background processing for this host's cameras, if supported.
+    fn camera_effects(&self) -> Option<crate::CameraEffects> {
+        None
+    }
+
     /// Prepares devices and peer infrastructure off Tokio workers for one attempt.
     ///
     /// A failed or cancelled start must release every acquired resource.

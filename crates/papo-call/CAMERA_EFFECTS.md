@@ -16,14 +16,15 @@ There are no new call messages, permissions, servers or screen processing steps.
   capture decoder, orientation, transparency handling and image bounds. Only the
   thumbnails stay in the gallery in memory. Android has no saved gallery UI yet.
 - The camera queue already drops its oldest buffers under pressure. Its streaming
-  thread runs a synchronous probe on the tee sink, once for both consumers.
-  No worker backlog, call-loop inference, additional encoder or bandwidth policy.
+  thread runs one probe on the rate converter's input, after scaling and
+  before duplication. The tee shares the result with both consumers. No frame
+  backlog, call-loop inference, additional encoder or bandwidth policy.
   With effects off the probe does no pixel mapping, copying, conversion or model
   initialization. The existing send handoff adds a small metadata ticket.
 - A capture lease and selection revision fence processing, status updates, preview
   delivery and the output of the raw send queue. Revoked pictures are dropped.
   Frames already encoded or handed to transport cannot be recalled. A new
-  selection, device or caps change starts a fresh processor. A discontinuity,
+  device starts a fresh processor. A selection or caps change, discontinuity,
   repeated or backward timestamp, or gap over 250 ms clears the prior mask and
   forces fresh inference. The model, thread pool, quality controller, prepared
   background and conversion buffers survive these timing changes. bgmatte 0.1
@@ -66,17 +67,27 @@ These results describe these adapters and weights only.
 
 RTen at one and two threads measured 14.85 and 10.49 ms full blur p95. Use a
 capture-local pool of up to four desktop threads. Android conservatively starts
-Light on two or fewer threads. The battery flag stays set on Android, so there
-is no automatic promotion there. Desktop Auto uses bgmatte's 60% frame budget
-and hysteresis. RTen still allocates model outputs. The pipeline reuses mask,
-blur and conversion buffers. Retry, switching and resizing incur fresh setup.
+Light on two or fewer threads. Desktop defaults to Auto. The SDK persists
+Light, Auto or Full independently of the chosen background. Explicit Auto
+uses bgmatte's 60% frame budget and hysteresis on both platforms. There is no
+live battery or thermal signal. A future host policy could feed power changes
+to the controller and cap Auto during thermal pressure after device testing.
+The generated Kotlin API exposes `setCameraEffectQuality` and a `quality` field
+on `FfiCameraEffectState`. Use `status` for the actual running level.
+
+RTen still allocates model outputs. Changing blur strength updates the mixer.
+Switching images reuses same-size pipeline storage when available. Resizing
+keeps the selected decoded photo and rebuilds the size-dependent buffers.
+Caps changes replace pixel conversion resources. A shape change loads only the
+new model and reuses the capture-local pool. Off, terminal failure and capture
+teardown release active processing resources.
 
 bgmatte and RTen are MIT OR Apache-2.0. Google's models and their ONNX Community
 conversions are Apache-2.0. The illustrations are original. Package notices
 are in `notices/licenses/camera-effects`. The published bgmatte still compiles
 dynamic ORT bindings, but this path never initializes them or ships a runtime.
 A separate default-on optional `onnx` feature patch passed upstream tests with
-and without ORT, Clippy and docs. No fork dependency or upstream submission.
+and without ORT, Clippy and docs. See upstream status below.
 
 ## Quality and alternatives
 
@@ -126,7 +137,7 @@ The second source was [Intel face-demographics-walking](https://github.com/intel
 starting at 4 s, with `fps=30,scale=1280:720,eq=brightness='-0.16*(1+sin(t*2))':eval=frame,format=nv12`.
 
 The benchmark clocks six seconds through capture pacing, leaky queue, converter,
-scaler, videorate, production probe, preview and guarded encoder queue, with a
+scaler, production probe, videorate, preview and guarded encoder queue, with a
 concurrent synthetic 48 kHz Opus stream. Sinks discard output. It excludes UI
 painting, physical camera latency, the appsrc bridge, WebRTC and network.
 The separate I420 integration test exercises the real bridge and preview.
@@ -136,7 +147,7 @@ by wall time (100% = one logical core). RSS is the median after 1 s and sampled
 high-water mark from Linux procfs at 50 ms intervals. First frame includes setup.
 Processing excludes that frame. Capture-to-encoded includes videorate buffering.
 
-## Measurements
+## Original measurements before the cadence changes
 
 Desktop runs, ms unless indicated. Full quality at 30 inferences/s. Each row
 delivered 180 preview frames, 180 encoded frames and 301 Opus buffers including
@@ -172,7 +183,7 @@ inputs before videorate, which duplicated four, with 49.10 ms processing p95.
 The corresponding off run lost none. Synthetic Opus cadence only measures output timing. Physical audio and
 echo cancellation under load still need device tests.
 
-### Repeated frame gaps
+### Repeated frame gaps before asynchronous preparation
 
 Run `cargo test --locked -p papo-call --lib slow_camera -- --ignored --nocapture`.
 This desktop test feeds synthetic 720p NV12 frames with timestamps 333 ms apart
@@ -185,20 +196,161 @@ to reproduce the previous behavior. Each run measures 100 frames after startup.
 | Rebuild on each gap | 215.85 / 315.78 / 339.45 | 182.22 / 194.38 / 195.23 |
 | Reset history in place | 6.27 / 7.35 / 8.01 | 6.36 / 7.58 / 8.05 |
 
-The first frame still loads the model and prepares the image (176 and 188 ms
+The synchronous first frame loaded the model and prepared the image (176 and 188 ms
 with reuse enabled). Physical low-light camera behavior was not measured here.
+
+## Source cadence and ownership review
+
+Four seconds of paced synthetic 1280×720 NV12 through `CameraCapture::open`,
+including the real leaky queue, conversion, scaling and rate negotiation.
+The low-light simulation advertises 30 fps with sparse capture timestamps.
+A reference timestamp identifies each input without reading its pixels. The
+benchmark observes output at the tee, before UI and encoder scheduling. Run
+the test executable on its own to exclude Cargo from CPU and peak RSS.
+
+```sh
+PAPO_FPS=5 PAPO_EFFECT=blur cargo test --locked -p papo-call --lib camera_cadence -- --ignored --nocapture
+```
+
+Repeat with 3, 10, 15, 30 and 60 fps. The control used the same probes with
+the processor from 44b4eb04 after rate conversion. Each pair is control → new
+in the optimized test profile on the Linux desktop. CPU is user + system time
+over wall time from wait4, with 100% equal to one core. RSS is process peak in
+MiB. Each blur pass ran one inference and one composite at Full quality.
+
+| Source fps | Unique inputs | Repeated outputs | Outputs | Passes | CPU % | Peak RSS |
+|---:|---:|---:|---:|---:|---:|---:|
+| 3 | 12 | 100 | 112 | 112 → 12 | 60.0 → 8.8 | 49.6 → 48.2 |
+| 5 | 20 | 96 | 116 | 116 → 20 | 65.5 → 12.2 | 49.8 → 48.1 |
+| 10 | 40 | 79 | 119 | 119 → 40 | 59.2 → 21.5 | 48.9 → 48.3 |
+| 15 | 60 | 60 | 120 | 120 → 60 | 58.0 → 31.7 | 48.4 → 48.2 |
+| 30 | 120 | 1 | 121 | 121 → 120 | 61.9 → 60.7 | 49.6 → 47.6 |
+
+All source IDs arrived, zero rate drops. Output timestamps were spaced at
+1/30 s, including repeats. These are finite streams. The last input and EOS
+determine the tail length. Repeats count outputs minus unique IDs, including
+the terminal repeat that the element's duplicate counter omits. The counters
+alone were 99, 95, 78, 59 and 0 respectively. Pacing timestamps do not imply
+uniform wall-clock arrival. A slow source still produces bursts.
+
+| fps | Processing median / p95 / p99, ms | Submission to tee median / p95 / p99, ms |
+|---:|---|---|
+| 3 | 8.57 / 10.30 / 11.34 → 9.22 / 10.82 / 10.82 | 99.07 / 377.27 / 380.57 → 11.02 / 343.60 / 344.24 |
+| 5 | 9.15 / 10.48 / 14.26 → 8.40 / 10.29 / 10.29 | 77.07 / 229.07 / 232.87 → 10.43 / 209.35 / 210.00 |
+| 10 | 8.18 / 9.42 / 9.73 → 8.30 / 9.78 / 9.81 | 24.93 / 109.34 / 115.35 → 8.75 / 109.12 / 109.87 |
+| 15 | 8.03 / 9.30 / 9.99 → 8.63 / 10.45 / 11.06 | 16.44 / 75.82 / 80.31 → 9.28 / 76.23 / 77.22 |
+| 30 | 8.43 / 10.06 / 10.66 → 8.41 / 9.87 / 10.21 | 8.54 / 10.51 / 24.66 → 8.51 / 9.93 / 10.58 |
+
+Processing excludes the first pass. The low-rate tails have very few samples.
+Latency includes every repeated output, timed against its own source ID.
+At 5 fps Off still produced 116 outputs, zero processing and 1.7% CPU.
+
+An unrestricted pre-rate probe processed all 240 inputs of a 60 fps camera
+and discarded 119 downstream. A drop-only limiter before conversion now takes
+240 → 120 when the source offers only rates above 30. This produced 120
+inferences, 120 composites, 121 outputs, 60.8% CPU and 48.3 MiB peak RSS.
+Applying the limiter unconditionally discarded a 30 fps picture at 99,999,999 ns
+due to rounding. Sources that offer 30 fps or below keep the original chain.
+If a multi-mode device nevertheless negotiates a faster mode, it can still
+incur extra work. The limiter decision is made at open.
+
+**Memory traffic.** Downstream of videorate every blur input was shared and
+every writable map replaced the GstMemory. Immediately upstream all the
+synthetic NV12 buffers were writable and none changed memory. The tee had not
+yet handed them to its arms in either case. Videorate retains a reference to
+repeat or retime the input. At 5 fps this removed 116 copy-on-write payloads
+of 1,382,400 bytes, about 153 MiB in four seconds. This measures buffer identity
+and visible bytes, not bus transactions. Camera drivers, conversion scratch,
+preview packing and encoder uploads may still copy. Black replacement allocates
+a new buffer deliberately. No pixel hashes or GPU interop were added.
+
+### Preparing photos and switching effects
+
+One worker job per capture can own the pipeline during photo decoding, cropping,
+scaling and preparation. It receives no camera buffer or capture lease. The probe
+polls once per source frame and sends timed black while loading. The next
+selection never waits for a result on the streaming thread. A running decode
+cannot be interrupted inside the decoder. Cancellation checks between stages,
+a single occupied slot, revision and dimension checks discard superseded work.
+Stopping a capture can leave the current decode finishing in the background.
+Image bounds cover both decoder output and expanded RGB, each at most 64 MiB.
+These bounds do not cap total process RSS.
+
+With `PAPO_FPS=30 PAPO_EFFECT=switch`, the test starts with a custom 3840×2160
+JPEG, switches to blur after a second, requests the image at two seconds,
+cancels it one frame later and selects it again at three seconds. The same
+test on 44b4eb04 blocked the first pass for 177.85 ms, lost nine source frames
+before videorate and ran 121 passes, one superseded before delivery. With the
+worker the first pass returned in 2.59 ms and all 120 inputs reached videorate.
+107 were composited and 13 safe black outputs covered startup, cancellation and
+the final switch (6, 1 and 6 frames). The first visible replacement still takes
+about 200 ms. No stale photo was allowed through on cancellation.
+
+| Switch test | Processing median / p95 / p99, ms | Nonblank input to tee median / p95 / p99, ms | CPU % | Peak RSS MiB |
+|---|---|---|---:|---:|
+| Synchronous | 7.56 / 9.69 / 175.48 | 7.93 / 183.64 / 200.49 | 72.1 | 151.9 |
+| Worker | 7.48 / 9.40 / 10.34 | 7.72 / 9.47 / 10.42 | 66.1 | 198.6 |
+
+Worker processing time covers polling and compositing, excluding worker CPU and
+the fallback fill. Process CPU and peak RSS include generating the JPEG and all
+threads. Peak RSS rose by 46.7 MiB in this workload. Measure memory on phones
+before increasing capture limits or retaining more than one decoded photo.
+
+### Color and audio
+
+The shipped path still uses GStreamer for other matrices and ranges. The
+720p30 BT.709 control measured 16.78 / 18.52 / 19.04 ms. After moving the probe
+it measured 16.89 / 18.69 / 19.62 ms and 93.3% CPU. The matrix conversion cost
+remained. A separate local bgmatte prototype uses the negotiated encoding at
+model resolution and when preparing the replacement. Its matching 120-frame
+BT.709 blur run measured 8.79 / 10.36 / 10.81 ms and 63.1% CPU, versus
+17.72 / 20.03 / 21.62 ms with GStreamer in the comparison run. A loaded
+prototype run lost six source frames. Both are short desktop measurements.
+Using the prototype in production would require carrying a fork until upstream
+ships a compatible version. Keep the correct conversions and original caps.
+
+The codec test `preview_and_h264_preserve_negotiated_colour` checks actual
+samples, matrix and range through NV12 preview and x264 → avdec_h264 for
+NV12 and I420, BT.601 and BT.709, full and limited. A padded NV12 test covers
+custom strides and offsets. The upstream prototype separately tested red model
+input and green replacement output for all four encodings and no allocations.
+
+With `PAPO_CAMERA_DSP=1` the clip benchmark runs webrtcdsp noise suppression
+and echo cancellation against a synthetic playback reference. Six seconds
+of 720p30 FFmpeg testsrc2 with x264 produced 180 preview, 180 encoded and 301
+Opus buffers in each run, without drops or duplicates. Blur ran 180 inferences
+at 8.23 / 9.58 / 10.06 ms, Hills ran 178 after two black loading frames at
+6.32 / 7.72 / 8.15 ms. Opus interval p99 was 20.10 and 20.08 ms. This checks
+scheduling on Linux. It does not measure acoustic quality or Android behavior.
+
+### Upstream status
+
+- [Reset PR #4](https://github.com/Mumcord/bgmatte/pull/4) exposes the existing
+  invalidations in one call. Until release, Papo restores the level immediately.
+- [Proposal #5](https://github.com/Mumcord/bgmatte/issues/5) keeps ONNX enabled
+  by default and permits custom segmenters to omit four normal dependencies.
+- [Proposal #6](https://github.com/Mumcord/bgmatte/issues/6) covers matrix and
+  range support. Both proposals await maintainer agreement before separate PRs.
+
+Each isolated patch passed formatting, all-target Clippy, tests, allocation
+checks and rustdoc on Linux. With ONNX Runtime 1.23.2 and ignored tests enabled,
+the reset, optional backend and color variants passed 40, 39 and 40 tests
+respectively. The optional backend also passed with default features disabled.
+Papo still uses the published bgmatte 0.1.0.
 
 ## Distribution and verification
 
-- SDK gate passed, including 2,194 Rust tests. Optional backend drift checks
+- SDK gate passed, including 2,196 Rust tests. Optional backend drift checks
   were skipped without PAPO_BACKEND. The desktop and shared workspace gate
-  passed (4,158 passed, 51 ignored, overlaps SDK). The opt-in benchmark ran
+  passed (4,180 passed, 55 ignored, overlaps SDK). The opt-in benchmark ran
   separately. Coverage includes startup cancellation, capture takeover, encoder
   recovery, publication suspension and resumption, device replacement, preview
   revocation and frame ownership. New tests exercise failed model/input, bad
   images, corrupt preferences, truncated frames, black output, reselection,
   stale tickets, strides, timing, resizing and concurrent preview and publishing.
-  Device and call lifecycle suites mostly use synthetic cameras with effects off.
+  Added effects-on coverage for device takeover, restart, canceled resize,
+  rapid switches, the Light cadence, persistent quality and duplicate tickets.
+  The broader call lifecycle suites mostly use synthetic cameras with effects off.
 - Linux offline desktop build and staged license install passed. Cargo vendoring
   and locked metadata resolution succeeded offline with an empty Cargo home.
   Ran the host-built benchmark inside the Freedesktop 26.08 runtime (GStreamer
@@ -213,7 +365,7 @@ with reuse enabled). Physical low-light camera behavior was not measured here.
   `PAPO_TEST_LOOPBACK_CAMERA`, receives five local frames each with effects off,
   blur and Hills, and checks preview shutdown. It does not assess visual quality
   or send video to another participant.
-- Android arm64-v8a, API 31 minimum, NDK 30. Rust/UniFFI, Compose formatting,
+- Earlier Android build before the quality API and cadence changes, arm64-v8a, API 31 minimum, NDK 30. Rust/UniFFI, Compose formatting,
   lint and 74 JVM tests passed. Fresh debug artifacts compared with 22322092
   using the same ABI and flags. APK 160,608,756 → 166,093,426 bytes (+5.23 MiB),
   AAB 57,020,537 → 59,405,165 (+2.27 MiB). Stripped SDK library 65,780,344 →

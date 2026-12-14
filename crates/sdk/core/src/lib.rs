@@ -13,6 +13,11 @@ pub use background::{
     BackgroundAccountResult, BackgroundCancellation, BackgroundOutcome, BackgroundReport,
     InteractiveSyncGuard,
 };
+mod camera_effects;
+pub use camera_effects::{
+    CameraBackground, CameraEffectCapture, CameraEffectState, CameraEffectStatus, CameraEffects,
+    MAX_CAMERA_IMAGE_BYTES,
+};
 mod calls;
 mod nickname;
 pub use calls::{

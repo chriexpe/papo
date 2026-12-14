@@ -209,6 +209,7 @@ impl Client {
             .as_ref()
             .ok_or(ClientError::Closed)?
             .block_on(async {
+                client.handle.restore_camera_background().await?;
                 client.handle.inner.removals.resume().await?;
                 client.handle.inner.publish_registry().await?;
                 client.handle.restore_accounts().await

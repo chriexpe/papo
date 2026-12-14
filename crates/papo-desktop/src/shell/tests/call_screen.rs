@@ -80,10 +80,7 @@ fn share_screen_turns_to_stop_sharing_which_stops_the_share() {
     let (mut rt, mut inbox) = with_camera(true);
     open_hangout(&mut rt);
     post(&mut rt, sharing(7, None));
-    #[cfg(unix)]
     assert_eq!(label_of(&rt, SHARE_KEY), strings::call_share(false));
-    #[cfg(target_os = "windows")]
-    assert!(rt.find(SHARE_KEY).is_none());
     post(&mut rt, sharing(7, Some(ScreenTransmission::Starting)));
     assert_eq!(label_of(&rt, SHARE_KEY), strings::call_share(true));
     sent(&mut inbox);

@@ -537,3 +537,47 @@ async fn screen_eos_and_error_before_opened_completion_are_preserved_by_serial()
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }
+
+#[tokio::test]
+async fn frames_a_host_pushes_reach_the_capture_whatever_their_size() {
+    crate::init_gstreamer().unwrap();
+    let (tx, mut told) = mpsc::channel(8);
+    let events = EventQueue::new(tx, CancellationToken::new());
+    let (screen, frames) = HostScreen::frames(|| {});
+    let capture = ScreenCapture::open(
+        screen.element().unwrap(),
+        "I420",
+        events,
+        1,
+        Arc::new(AtomicBool::new(false)),
+    )
+    .unwrap();
+    // Rows padded past the width, as a capture API pads them.
+    let push = |width: u32, height: u32| {
+        let bytes_per_row = usize::try_from(width).unwrap() * 4 + 16;
+        let pixels = vec![128u8; bytes_per_row * usize::try_from(height).unwrap()];
+        frames.push(crate::BgraFrame {
+            width,
+            height,
+            bytes_per_row,
+            pixels: &pixels,
+        })
+    };
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while !capture.flowed() {
+        assert!(std::time::Instant::now() < deadline, "no frame within 3 s");
+        push(64, 36);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    for _ in 0..5 {
+        assert!(push(80, 40), "a resized window's frames are taken");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(
+        !matches!(
+            told.try_recv(),
+            Ok(Event::Failure(..) | Event::ScreenCaptureFailed { .. } | Event::ScreenEnded(_))
+        ),
+        "unexpected end or failure"
+    );
+}

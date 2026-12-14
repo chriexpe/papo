@@ -323,7 +323,7 @@ fn actions(shown: &ShownCard<'_>, look: &Look) -> El {
         .child(icon(&JUMP, ROW_ICON_PT).color(look.palette.text_secondary))
         .child(action_words(&words, look));
     section(look)
-        .children((cfg!(unix) || sharing).then_some(share))
+        .child(share)
         .child(sound)
         .child(device_row(
             CardDevice::Audio(AudioDeviceKind::Microphone),

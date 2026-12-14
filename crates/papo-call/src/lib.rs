@@ -42,6 +42,7 @@ mod recording_source;
 mod round_trip;
 mod screen;
 mod screen_capture;
+mod screen_frames;
 mod screen_source;
 mod send_chain;
 mod send_level;
@@ -78,6 +79,7 @@ pub use microphone_test::{MicrophoneTest, MicrophoneTestSettings};
 #[cfg(unix)]
 pub use pipewire_camera::{CameraDevice, CameraDeviceId, list_cameras, open_camera};
 pub use platform::{DeviceChoice, MediaDevices};
+pub use screen_frames::{BgraFrame, ScreenFrames};
 pub use screen_source::HostScreen;
 pub use slots::ReceiveSlots;
 pub use synthetic_camera::{

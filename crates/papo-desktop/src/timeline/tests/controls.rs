@@ -1,6 +1,7 @@
 //! The reading controls over the rows: boundaries that move no row, ⌛
 //! and ↓ as the reader's place and the SDK's overlay say, ↓'s arrivals
-//! badge, ⌛'s pill with Cancel, and the presses each sends.
+//! badge, ⌛'s pill with Cancel, and the presses each sends; ⌛, ↓, ⌛'s pill and the saved
+//! pill leave as glass, each fading with its own lens.
 
 use std::sync::Arc;
 
@@ -253,4 +254,57 @@ fn down_fades_in_as_glass_over_the_rows() {
     let shown = glass_until_rest(&mut rt);
     crate::glass::tests::assert_fades(&shown, true, "↓ appearing");
     assert!(shows(&rt, "down"));
+}
+
+/// `rt` drawn with glass, `shown` (the glass that leaves) on it at rest, marks tracked.
+fn glassy(shown: impl FnOnce(&mut Host)) -> Runtime<Host> {
+    let look = crate::design::Look::glassy(crate::design::Theme::Graphite, 0.6);
+    let mut rt = super::runtime_with(turns(20), MessageLayout::default(), &look);
+    rt.update(move |host, _tx| shown(host));
+    // The seek pill's spinner turns: a fixed time, not a rest.
+    for _ in 0..60 {
+        rt.frame(FRAME_S);
+    }
+    rt.track_marks = true;
+    rt
+}
+
+/// `leave` takes `key` away from `rt`: on no frame meanwhile is glass in a layer, and what goes
+/// fades out with its own lens.
+fn leaves_by_its_lens(rt: &mut Runtime<Host>, key: &str, leave: impl FnOnce(&mut Host)) {
+    assert!(shows(rt, key), "{key} shows first");
+    rt.update(move |host, _tx| leave(host));
+    let mut frames = Vec::new();
+    for frame in 0..40 {
+        rt.frame(FRAME_S);
+        let (_, isolated, _) = crate::glass::tests::glass_isolation(rt);
+        assert_eq!(isolated, 0, "{key}: no glass in a layer on frame {frame}");
+        frames.push(crate::glass::tests::painted(rt));
+    }
+    crate::glass::tests::assert_fades(&frames, false, key);
+    assert!(!shows(rt, key), "{key} is gone");
+}
+
+#[test]
+fn hourglass_and_down_leave_as_glass_over_the_rows() {
+    let mut rt = glassy(|host| {
+        host.open
+            .reading
+            .overlay_changed(overlay(0, 0, Some((4, 9))));
+    });
+    assert!(shows(&rt, "hourglass"));
+    // Without the setting neither shows: the stack empties at once.
+    leaves_by_its_lens(&mut rt, "down", |host| host.hourglass = false);
+}
+
+#[test]
+fn the_seek_pill_leaves_as_glass_over_the_rows() {
+    let mut rt = glassy(|host| host.open.seek = Some(Seek::new(1).0));
+    leaves_by_its_lens(&mut rt, "seeking", |host| host.open.seek = None);
+}
+
+#[test]
+fn the_saved_pill_leaves_as_glass_over_the_rows() {
+    let mut rt = glassy(|host| host.saved_pill = Some("praia.jpg".to_owned()));
+    leaves_by_its_lens(&mut rt, "saved-pill", |host| host.saved_pill = None);
 }

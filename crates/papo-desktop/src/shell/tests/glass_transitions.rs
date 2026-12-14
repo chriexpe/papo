@@ -1,18 +1,23 @@
 //! Glass that comes and goes with what it belongs to: a call channel's stage and the header's
 //! pills land whole with their conversation, and the composer's pill stays whole as an edit
-//! changes it; the members sheet, the header's pills and the composer leave whole; no lens
+//! changes it; the members sheet, the header's pills, the composer (on a server switch and as
+//! a call's video hides the chat), the "Connected to" pill and the stage leave whole; no lens
 //! sits in a layer meanwhile. Glass faded inside a layer has no backdrop and draws solid, the
 //! dark flash of a fading holder.
 
 use rune::{Key, Runtime};
 
+use super::call_camera::{call, post, with_camera};
 use super::calls::{open_hangout, with_room};
+use super::composer::channel_id;
 use super::members_pane::with_members;
 use super::navigation::{click, named};
 use super::replying::{conversation, focus_composer};
 use super::sidebar::general;
 use super::update_notice::found;
 use super::{FRAME_S, Shell, press};
+use crate::call_stage::STAGE_KEY;
+use crate::channel_pane::channel_key;
 use crate::glass::tests::{Painted, assert_fades, glass_isolation, painted};
 use crate::members_pane::view::MEMBERS_SHEET_KEY;
 use crate::rail::tile_key;
@@ -158,4 +163,53 @@ fn the_header_s_pills_leave_whole_when_no_conversation_shows() {
         );
         assert_eq!(rt.find(OPENER_KEY).is_some(), width_pt < 700.0);
     }
+}
+
+#[test]
+fn the_connected_pill_leaves_whole() {
+    let mut rt = conversation("");
+    rt.update(|shell, _tx| {
+        if let crate::shell::Stage::Running { connected, .. } = &mut shell.stage {
+            *connected = Some("Lumen".to_owned());
+        }
+    });
+    leaves_whole(
+        &mut rt,
+        "connected",
+        |rt| click(rt, "connected-dismiss"),
+        "the connected pill",
+    );
+}
+
+/// In hangout's video call (person 2's camera on), the stage shown.
+fn in_video_call() -> Runtime<Shell> {
+    let (mut rt, _inbox) = with_camera(true);
+    open_hangout(&mut rt);
+    post(&mut rt, call(7, true, true));
+    rt
+}
+
+#[test]
+fn the_composer_leaves_whole_as_the_chat_hides() {
+    let mut rt = in_video_call();
+    leaves_whole(
+        &mut rt,
+        crate::shell::view::FOOT_KEY,
+        |rt| {
+            rt.update(|shell, _tx| shell.call_chat_pressed());
+            rt.frame(FRAME_S);
+        },
+        "the composer",
+    );
+}
+
+#[test]
+fn the_stage_leaves_whole_with_its_channel() {
+    let mut rt = in_video_call();
+    leaves_whole(
+        &mut rt,
+        STAGE_KEY,
+        |rt| click(rt, &channel_key(&channel_id(1))),
+        "the stage",
+    );
 }

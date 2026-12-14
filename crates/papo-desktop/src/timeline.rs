@@ -15,7 +15,7 @@ pub(crate) mod change_marks;
 pub(crate) mod changes;
 pub(crate) mod content;
 mod controls;
-pub(crate) use controls::saved_pill;
+pub(crate) use controls::{foot_place, saved_pill};
 pub(crate) mod echoes;
 mod grouping;
 pub(crate) mod hover_bar;

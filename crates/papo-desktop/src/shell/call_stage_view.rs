@@ -163,9 +163,10 @@ impl Shell {
             el().w_full()
                 .px(STAGE_INSET_PT)
                 .pt(look.space(SPACE_MD))
-                // No opacity entrance: fading this holder would put the stage's glass in a layer,
-                // where it draws solid.
-                .transition(Transition::identity())
+                // No fade in or out: fading this holder would put the stage's glass in a layer,
+                // where it draws solid. It goes in one frame with the stage when its channel
+                // does (`identity` would still fade it out: Rune fades every removal).
+                .transition(Transition::none())
                 // The rows the conversation scrolls under the stage don't light through it: a
                 // hover group occludes only while it takes the pointer itself.
                 .on_hover_change_any(|_, _| {})

@@ -16,7 +16,6 @@ import com.papo.sdk.generated.FfiAuditFamily
 import com.papo.sdk.generated.FfiAuditRequest
 import com.papo.sdk.generated.FfiChannelKind
 import com.papo.sdk.generated.FfiOperationValue
-import dev.chrisbanes.haze.hazeSource
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -158,7 +157,7 @@ internal fun ServerAudit(scope: AccountScope) {
     val colors = PapoTheme.colors
     // The entries by day, each day a block of rows under its date.
     val days = shown.groupBy(::auditDay).toList()
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-audit")) {
+    SettingsLazyColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-audit")) {
         item {
             SettingsSearchField(
                 person,

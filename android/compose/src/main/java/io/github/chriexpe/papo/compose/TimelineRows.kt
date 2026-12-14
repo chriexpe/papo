@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiTimelineDirection
 import com.papo.sdk.generated.FfiTimelineItem
-import dev.chrisbanes.haze.hazeSource
 import java.util.Date
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -145,7 +144,7 @@ internal fun ConversationRows(
         reverseLayout = true,
         modifier =
             Modifier.fillMaxSize()
-                .hazeSource(LocalHaze.current)
+                .glassBackdrop(LocalHaze.current)
                 .testTag("message-list")
                 .onGloballyPositioned { onBounds(it.boundsInWindow()) },
         contentPadding = contentPadding,

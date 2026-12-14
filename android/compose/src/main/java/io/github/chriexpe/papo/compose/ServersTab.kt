@@ -42,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAccountId
-import dev.chrisbanes.haze.hazeSource
 
 /** A row's height and its tile (§2.3). */
 private val ROW_HEIGHT = 68.dp
@@ -66,10 +65,10 @@ internal fun ServersTab(
 ) {
     val look = PapoTheme.look
     val colors = PapoTheme.colors
-    Column(Modifier.fillMaxSize().hazeSource(LocalHaze.current).testTag("servers-tab")) {
+    Column(Modifier.fillMaxSize().testTag("servers-tab")) {
         top()
         LazyColumn(
-            Modifier.weight(1f),
+            Modifier.weight(1f).glassBackdrop(LocalHaze.current),
             // Anchored to the bottom: a few servers sit just above the bar (§2.3).
             reverseLayout = true,
             contentPadding = PaddingValues(look.spaceLg, look.spaceMd, look.spaceLg, bottom),

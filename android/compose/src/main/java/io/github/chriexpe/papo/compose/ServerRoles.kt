@@ -36,7 +36,6 @@ import com.papo.sdk.generated.FfiOperationValue
 import com.papo.sdk.generated.FfiRoleDefinition
 import com.papo.sdk.generated.FfiRolePermissions
 import com.papo.sdk.generated.FfiRoleReplacement
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -111,7 +110,7 @@ internal fun ServerRoleList(
 ) {
     val roles = scope.roles
     var creating by remember { mutableStateOf(false) }
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-roles")) {
+    SettingsLazyColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-roles")) {
         item {
             RowGroup {
                 row {
@@ -213,7 +212,7 @@ internal fun ServerRoleEditor(
             .updateRole(id, FfiRoleReplacement(newName, newColor, newPermissions))
         definitions.reload()
     }
-    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-role-editor")) {
+    SettingsColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-role-editor")) {
         // A read that failed leaves the role as last read; saving would send that.
         if (definitions.failed)
             SettingsError(ui(R.string.role_edit_requires_refresh)) {

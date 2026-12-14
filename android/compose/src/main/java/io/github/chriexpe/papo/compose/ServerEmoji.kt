@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -73,7 +72,7 @@ internal fun ServerEmoji(scope: AccountScope, calls: AdminCalls) {
     val emoji = scope.emojis.values.sortedBy { it.name.lowercase() }
     val colors = PapoTheme.colors
     val look = PapoTheme.look
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-emoji")) {
+    SettingsLazyColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-emoji")) {
         item {
             RowGroup {
                 row {

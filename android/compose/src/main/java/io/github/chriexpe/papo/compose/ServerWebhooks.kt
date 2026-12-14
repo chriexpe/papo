@@ -25,7 +25,6 @@ import com.papo.sdk.generated.FfiCreateWebhookRequest
 import com.papo.sdk.generated.FfiCreatedWebhook
 import com.papo.sdk.generated.FfiOperationValue
 import com.papo.sdk.generated.FfiWebhook
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -101,7 +100,7 @@ internal fun ServerWebhooks(
     var creating by remember { mutableStateOf(false) }
     LaunchedEffect(list) { list.reload() }
     val hooks = list.hooks
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-webhooks")) {
+    SettingsLazyColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-webhooks")) {
         if (hooks != null)
             item {
                 RowGroup {

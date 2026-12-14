@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import com.papo.sdk.generated.FfiServerCapabilities
-import dev.chrisbanes.haze.hazeSource
 
 /** A page's row on the overview: its name, its state in one line, its icon. */
 private class OverviewRow(
@@ -103,7 +102,9 @@ internal fun ServerSettingsOverview(
                     )
                     .takeIf { ServerPage.Audit.allowed(can) },
             )
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("server-settings-overview")) {
+    SettingsLazyColumn(
+        Modifier.glassBackdrop(LocalHaze.current).testTag("server-settings-overview")
+    ) {
         item { ServerSettingsSearchField(query, onQuery) }
         if (query.isNotBlank()) {
             serverSettingsResults(serverSettingHits(scope, can), query, openHit)

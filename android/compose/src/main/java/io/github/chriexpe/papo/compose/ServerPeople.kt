@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiMemberItem
-import dev.chrisbanes.haze.hazeSource
 
 /** A person's avatar in a row. */
 private val AVATAR = 36.dp
@@ -39,7 +38,7 @@ internal fun ServerRolePeople(scope: AccountScope, calls: AdminCalls, id: String
                 compareByDescending<FfiMemberItem> { member -> member.roles.any { it.id == id } }
                     .thenBy { it.name.lowercase() }
             )
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-role-people")) {
+    SettingsLazyColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-role-people")) {
         item {
             SettingsSearchField(
                 query,
@@ -86,7 +85,7 @@ internal fun ServerPeople(scope: AccountScope, calls: AdminCalls) {
             searchFold("${it.name} ${it.username} ${it.id}").contains(searchFold(query))
         }
     val (banned, members) = people.partition { it.banned == true }
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-people")) {
+    SettingsLazyColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-people")) {
         item {
             SettingsSearchField(
                 query,

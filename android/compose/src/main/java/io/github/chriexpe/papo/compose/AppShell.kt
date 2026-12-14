@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAccountId
 import com.papo.sdk.generated.FfiClient
 import com.papo.sdk.generated.FfiSavedAccount
-import dev.chrisbanes.haze.hazeSource
 
 /** The bar's distance from the screen's edges (§10). */
 private val EDGE = 12.dp
@@ -240,7 +239,7 @@ internal fun AppShell(
             Box(
                 Modifier.fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
-                    .hazeSource(LocalHaze.current)
+                    .glassBackdrop(LocalHaze.current)
             ) {
                 ClientSettings(
                     scope,

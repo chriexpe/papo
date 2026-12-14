@@ -39,7 +39,6 @@ import com.papo.sdk.generated.FfiChannelKind
 import com.papo.sdk.generated.FfiCreateChannelRequest
 import com.papo.sdk.generated.FfiUpdateChannelRequest
 import com.papo.sdk.generated.administrationChannelMoveGroup
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -74,7 +73,7 @@ private fun FfiChannelKind.label(): String =
 internal fun ServerChannelList(scope: AccountScope, calls: AdminCalls, open: (String) -> Unit) {
     val channels = scope.channels.rows.items
     var creating by remember { mutableStateOf<FfiChannelKind?>(null) }
-    SettingsLazyColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-channels")) {
+    SettingsLazyColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-channels")) {
         item {
             RowGroup {
                 row {
@@ -306,7 +305,7 @@ internal fun ServerChannelEditor(
         calls.note(ui(R.string.channel_saved))
     }
     val nameTitle = ui(if (category) R.string.category_name else R.string.channel_name)
-    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-channel-editor")) {
+    SettingsColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-channel-editor")) {
         RowGroup {
             row {
                 SettingRow(

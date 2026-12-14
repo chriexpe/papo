@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 
 /**
  * The shell every media editor shares (`docs/design.md` §14.10's dialog shell, as a phone page):
@@ -91,7 +90,7 @@ internal fun ColumnScope.EditorBody(content: @Composable ColumnScope.() -> Unit)
     Column(
         Modifier.weight(1f)
             .fillMaxWidth()
-            .hazeSource(LocalHaze.current)
+            .glassBackdrop(LocalHaze.current)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = look.spaceLg),
         verticalArrangement = Arrangement.spacedBy(look.spaceMd),

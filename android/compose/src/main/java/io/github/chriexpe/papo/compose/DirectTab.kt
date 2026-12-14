@@ -37,7 +37,6 @@ import com.papo.sdk.directMessageDeliveries
 import com.papo.sdk.generated.FfiAccountId
 import com.papo.sdk.generated.FfiDirectMessageItem
 import com.papo.sdk.generated.displayName
-import dev.chrisbanes.haze.hazeSource
 
 /** One direct conversation in the Direct tab, with its server's name when several are saved. */
 @Composable
@@ -128,7 +127,7 @@ internal fun DirectTab(
                         }
                 }
             LazyColumn(
-                Modifier.weight(1f).hazeSource(LocalHaze.current).testTag("global-direct-list"),
+                Modifier.weight(1f).glassBackdrop(LocalHaze.current).testTag("global-direct-list"),
                 contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, bottom),
             ) {
                 if (rows.isEmpty())

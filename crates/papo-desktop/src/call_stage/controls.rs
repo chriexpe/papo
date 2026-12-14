@@ -136,7 +136,7 @@ pub(super) fn call_controls(
     let mut controls = controls
         .child(mic_control(mic, ink, look))
         .child(camera_control(camera, ink, look))
-        .child(share_control(sharing, ink, look))
+        .children((cfg!(unix) || sharing).then(|| share_control(sharing, ink, look)))
         .child(sound_control(mic.audio, ink, look))
         .child(divider(ink));
     // Hide chat only on the video stage, between its own dividers (§17.2).

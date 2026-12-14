@@ -296,6 +296,14 @@ impl Shell {
         (size, false)
     }
 
+    /// Sample native bounds after placement, and on drags that need no frame.
+    #[cfg(windows)]
+    pub(crate) fn sync_player_positions(&self) {
+        if let Some(views) = self.players.views() {
+            views.sync_positions();
+        }
+    }
+
     /// Player `key`'s box is at `rect` (window points): its page follows the box's size.
     pub(crate) fn player_moved(&mut self, key: PlayerKey, rect: [f32; 4]) {
         self.players.rects.insert(key, rect);

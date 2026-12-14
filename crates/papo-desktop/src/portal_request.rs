@@ -5,7 +5,7 @@
 //! or never come (the portal restarts, or the person leaves the dialog open), so it is waited
 //! for at most as long as the caller says.
 //!
-//! A request no longer wanted is closed ([`close`]): the portal ends its dialog.
+//! A request no longer wanted is closed (`close`): the portal ends its dialog.
 //!
 //! Owns the subscription, the wait and the close; what is asked, and what the answer means, is
 //! each portal's adapter's (`autostart/portal.rs`, `camera_portal.rs`, `screencast_portal.rs`).
@@ -75,6 +75,7 @@ impl Pending {
 
     /// Where the portal will put the request: known before it is made, so it can be closed even
     /// if what made it is given up first.
+    #[cfg(unix)]
     pub(crate) fn predicted(&self) -> Option<OwnedObjectPath> {
         OwnedObjectPath::try_from(self.predicted.as_str()).ok()
     }
@@ -103,6 +104,7 @@ impl Pending {
 
 /// Closes the request at `handle`: the portal ends its dialog and never answers. A request
 /// already answered, or gone, is no longer there to close: nothing to say.
+#[cfg(unix)]
 pub(crate) async fn close(connection: &zbus::Connection, handle: &OwnedObjectPath) {
     let closed = connection
         .call_method(
@@ -139,7 +141,7 @@ fn request_path(connection: &zbus::Connection, token: &str) -> String {
 }
 
 /// The Request path a fake portal on a test bus answers `sender`'s request with `options` at.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn fake_request_path(
     header: &zbus::message::Header<'_>,
     options: &HashMap<String, OwnedVariant>,

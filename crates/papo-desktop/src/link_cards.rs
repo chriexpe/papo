@@ -183,9 +183,26 @@ pub(crate) fn rule_gap_pt(look: &crate::design::Look, density: crate::design::De
 
 /// The bounds of a card's picture: Embed size's, less the rule and the lead gap beside it, so
 /// the card is as wide as Embed size.
-pub(crate) fn picture_bounds(embed_bounds: MediaBounds, lead_gap_pt: f32) -> MediaBounds {
+pub(crate) fn picture_bounds(
+    card: &papo_sdk_ui::LinkCard,
+    embed_bounds: MediaBounds,
+    lead_gap_pt: f32,
+) -> MediaBounds {
+    // The controls live outside WebView2. Reserve their column even before
+    // playback so a narrow timeline neither clips the buttons nor reflows.
+    let controls_pt = if cfg!(windows)
+        && (matches!(card.video, Some(CardVideo::Provider(Some(_)))) || card.track.is_some())
+    {
+        crate::design::PLAYER_GLASS_PT + crate::design::PLAYER_GLASS_GAP_PT
+    } else {
+        0.0
+    };
     MediaBounds {
-        max_width_pt: embed_bounds.max_width_pt - crate::design::CARD_RULE_PT - lead_gap_pt,
+        max_width_pt: (embed_bounds.max_width_pt
+            - crate::design::CARD_RULE_PT
+            - lead_gap_pt
+            - controls_pt)
+            .max(1.0),
         max_height_pt: embed_bounds.max_height_pt,
     }
 }
@@ -202,7 +219,7 @@ pub(crate) fn picture_box(
     match preview {
         LinkPreview::Card(card) => match card.video {
             Some(CardVideo::Clip { .. }) => None,
-            _ => card_box(card, picture_bounds(embed_bounds, lead_gap_pt)),
+            _ => card_box(card, picture_bounds(card, embed_bounds, lead_gap_pt)),
         },
         LinkPreview::Media(media) => Some(media_box(media.picture.size, image_bounds)),
     }
@@ -219,7 +236,9 @@ pub(crate) fn clip_box(
         return None;
     };
     match card.video {
-        Some(CardVideo::Clip { .. }) => card_box(card, picture_bounds(embed_bounds, lead_gap_pt)),
+        Some(CardVideo::Clip { .. }) => {
+            card_box(card, picture_bounds(card, embed_bounds, lead_gap_pt))
+        }
         _ => None,
     }
 }

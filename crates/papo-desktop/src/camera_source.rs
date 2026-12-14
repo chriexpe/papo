@@ -17,13 +17,28 @@
 //! Owns the access state, the portal's remote and the chosen camera's id; which camera is chosen
 //! and its name are `voice_settings`'.
 
+#[cfg(unix)]
 use std::os::fd::{AsFd, OwnedFd};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+#[cfg(unix)]
+use std::sync::Arc;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use gstreamer::Element;
 use papo_call::{CameraDevice, CameraDeviceId};
 
-use crate::camera_portal::CameraAccess;
+#[cfg(unix)]
+pub(crate) use crate::camera_portal::CameraAccess;
+
+/// Windows authorizes capture when a device is opened. The device
+/// monitor can check for a camera before presenting a choice.
+#[cfg(target_os = "windows")]
+#[derive(Clone, Copy)]
+pub(crate) enum CameraAccess {
+    Granted,
+    NoCamera,
+    #[cfg(test)]
+    Declined,
+}
 
 /// Whether the camera can be opened now, or why not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +54,7 @@ pub(crate) enum Readiness {
 
 /// Why the camera can't be used, after asking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(windows, expect(dead_code, reason = "Windows has no camera portal"))]
 pub(crate) enum Refusal {
     /// The person declined access.
     Declined,
@@ -54,6 +70,7 @@ pub(crate) struct CameraSource {
     /// Whether this build and run uses the synthetic camera.
     synthetic: bool,
     /// Whether Papo runs in a sandbox, where only the portal reaches a camera.
+    #[cfg(unix)]
     sandboxed: bool,
 }
 
@@ -68,8 +85,12 @@ enum Access {
     NotAsked,
     Asking,
     /// The portal's remote; shared so a listing can use it off the lock.
+    #[cfg(unix)]
     Granted(Arc<OwnedFd>),
+    #[cfg(target_os = "windows")]
+    Granted,
     /// No Camera portal on this desktop.
+    #[cfg(unix)]
     NoPortal,
     /// Declined, no camera, or unreachable: asked again on the next press.
     Refused,
@@ -89,6 +110,8 @@ impl CameraSource {
     }
 
     fn with(chosen: Option<String>, synthetic: bool, sandboxed: bool) -> CameraSource {
+        #[cfg(windows)]
+        let _ = sandboxed;
         if synthetic {
             log::info!("calls use the synthetic camera (PAPO_SYNTHETIC_CAMERA=1)");
         }
@@ -99,6 +122,7 @@ impl CameraSource {
                 selection: 0,
             }),
             synthetic,
+            #[cfg(unix)]
             sandboxed,
         }
     }
@@ -109,10 +133,17 @@ impl CameraSource {
             return Readiness::Ready;
         }
         match self.lock().access {
+            #[cfg(target_os = "windows")]
+            Access::Granted => Readiness::Ready,
+            #[cfg(unix)]
             Access::Granted(_) => Readiness::Ready,
+            #[cfg(unix)]
             Access::NoPortal if !self.sandboxed => Readiness::Ready,
+            #[cfg(unix)]
+            Access::NoPortal | Access::NotAsked | Access::Refused => Readiness::Ask,
             Access::Asking => Readiness::Asking,
-            Access::NotAsked | Access::NoPortal | Access::Refused => Readiness::Ask,
+            #[cfg(windows)]
+            Access::NotAsked | Access::Refused => Readiness::Ask,
         }
     }
 
@@ -129,11 +160,17 @@ impl CameraSource {
     /// The portal answered: what the camera can do now.
     pub(crate) fn answered(&self, access: CameraAccess) -> Result<(), Refusal> {
         let (access, outcome) = match access {
+            #[cfg(target_os = "windows")]
+            CameraAccess::Granted => (Access::Granted, Ok(())),
+            #[cfg(unix)]
             CameraAccess::Granted(remote) => (Access::Granted(Arc::new(remote)), Ok(())),
+            #[cfg(unix)]
             CameraAccess::NoPortal if !self.sandboxed => (Access::NoPortal, Ok(())),
+            #[cfg(unix)]
             CameraAccess::NoPortal | CameraAccess::Failed => {
                 (Access::Refused, Err(Refusal::Unavailable))
             }
+            #[cfg(any(unix, test))]
             CameraAccess::Declined => (Access::Refused, Err(Refusal::Declined)),
             CameraAccess::NoCamera => (Access::Refused, Err(Refusal::NoCamera)),
         };
@@ -157,6 +194,7 @@ impl CameraSource {
     /// The cameras to choose from; `None` until the portal's remote is held (nothing is listed
     /// without access, so listing never asks). Blocks while `PipeWire` answers: never on the UI
     /// thread.
+    #[cfg(unix)]
     pub(crate) fn list(&self) -> Option<Vec<CameraDevice>> {
         let remote = match &self.lock().access {
             Access::Granted(remote) => Arc::clone(remote),
@@ -165,6 +203,28 @@ impl CameraSource {
         Some(papo_call::list_cameras(remote.as_fd()))
     }
 
+    #[cfg(target_os = "windows")]
+    pub(crate) fn list(&self) -> Option<Vec<CameraDevice>> {
+        (self.readiness() == Readiness::Ready).then(papo_call::list_cameras)
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn open(&self) -> Option<Element> {
+        #[cfg(feature = "synthetic-camera")]
+        if self.synthetic {
+            return papo_call::synthetic_camera();
+        }
+        let chosen = {
+            let state = self.lock();
+            if !matches!(state.access, Access::Granted) {
+                return None;
+            }
+            state.chosen.clone()
+        };
+        papo_call::open_camera(chosen.as_ref())
+    }
+
+    #[cfg(unix)]
     /// A new, unopened source for the camera, if one can be had now.
     pub(crate) fn open(&self) -> Option<Element> {
         #[cfg(feature = "synthetic-camera")]
@@ -202,7 +262,7 @@ fn synthetic_requested() -> bool {
         && std::env::var_os("PAPO_SYNTHETIC_CAMERA").is_some_and(|value| value == "1")
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::os::unix::net::UnixStream;

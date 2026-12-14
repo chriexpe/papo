@@ -189,11 +189,13 @@ fn space_asks_for_a_site_not_allowed_and_enter_plays_once() {
     assert!(tree.contains("Playing loads YouTube's player."), "{tree}");
     press(&mut rt, Key::Enter);
     settle(&mut rt);
+    // Windows also reserves room for the two glass buttons beside the player.
+    let size = if cfg!(windows) { "361x203" } else { "395x222" };
     assert_eq!(
         opened(),
-        vec![
-            "open 1 youtube https://www.youtube.com/embed/aqz-KE-bpKQ?autoplay=1 muted=false size=395x222"
-        ]
+        vec![format!(
+            "open 1 youtube https://www.youtube.com/embed/aqz-KE-bpKQ?autoplay=1 muted=false size={size}"
+        )]
     );
     assert!(matches!(
         rt.state.players.store.phase(key),
@@ -414,6 +416,28 @@ fn embedded_players_lists_allowed_sites_and_sites_with_data() {
 }
 
 #[test]
+fn refreshing_media_under_a_message_menu_keeps_the_visible_page() {
+    use crate::timeline::TimelineHost;
+    let mut rt = with_youtube();
+    let key = player_key(&rt);
+    play_once(&mut rt);
+    let page = rt.state.players.store.page(key).unwrap();
+    rt.update(move |shell, tx| {
+        shell.web_event(WebEvent::Page(page, PageEvent::Painted), tx);
+        let timeline = shell.tabs.shown().unwrap().key;
+        shell.message_menu_requested(timeline, key.message, Some([510.0, 250.0]), tx);
+    });
+    settle(&mut rt);
+    rt.update(|shell, tx| {
+        shell.want_media();
+        shell.poll_players(100.0, tx);
+        shell.poll_players(111.0, tx);
+    });
+    assert_eq!(rt.state.players.store.page(key), Some(page));
+    assert!(!calls().iter().any(|call| call.starts_with("close ")));
+}
+
+#[test]
 fn a_live_player_whose_row_is_no_longer_drawn_is_released_after_ten_seconds() {
     let mut rt = with_youtube();
     let key = player_key(&rt);
@@ -575,12 +599,12 @@ fn retry_after_the_source_disappeared_never_dispatches_an_unowned_native_close()
 
 mod source_lifetime;
 
-/// On macOS a live page is a native view hosted under Rune's canvas (`El::native_view_under`),
+/// On macOS and Windows a live page is a native view hosted under Rune's canvas (`El::native_view_under`),
 /// in the viewer and back in its row: Rune draws it there, placed under, and no isolated layer
 /// around the viewer or the row hides it.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 #[test]
-fn on_macos_a_live_page_is_hosted_under_the_canvas_in_the_viewer_and_its_row() {
+fn a_native_live_page_is_hosted_under_the_canvas_in_the_viewer_and_its_row() {
     use rune::NativeViewPlacement;
     let under = |rt: &Runtime<Shell>| {
         rt.native_views()
@@ -609,4 +633,53 @@ fn on_macos_a_live_page_is_hosted_under_the_canvas_in_the_viewer_and_its_row() {
     settle(&mut rt);
     assert_eq!(rt.state.players.store.viewer(), None);
     assert_eq!(under(&rt), 1, "back in its row: {:?}", rt.native_views());
+}
+
+#[cfg(windows)]
+#[test]
+fn the_browser_occupies_the_poster_and_leaves_both_controls_inside_the_conversation() {
+    use crate::design::{PLAYER_GLASS_GAP_PT, PLAYER_GLASS_PT};
+    let mut rt = with_youtube();
+    let key = player_key(&rt);
+    let poster = rt.state.players.rects[&key];
+    play_once(&mut rt);
+    let page = rt.state.players.store.page(key).unwrap();
+    rt.update(move |shell, tx| {
+        shell.web_event(WebEvent::Page(page, PageEvent::Painted), tx);
+    });
+    settle(&mut rt);
+    let slot = rt
+        .native_views()
+        .iter()
+        .find(|draw| draw.placement == rune::NativeViewPlacement::Under)
+        .unwrap()
+        .rect;
+    for (actual, expected) in slot.iter().zip(poster) {
+        assert!(
+            (actual - expected).abs() <= 1.0,
+            "slot {slot:?}, poster {poster:?}"
+        );
+    }
+    let edge = rt
+        .elements()
+        .into_iter()
+        .find(|element| element.key.as_deref() == Some("player-edge"))
+        .unwrap()
+        .rect;
+    for (actual, expected) in edge.iter().zip(slot) {
+        assert!(
+            (actual - expected).abs() <= 1.0,
+            "edge {edge:?}, slot {slot:?}"
+        );
+    }
+    let conversation_rect = rt
+        .elements()
+        .into_iter()
+        .find(|element| element.key.as_deref() == Some("conversation"))
+        .unwrap()
+        .rect;
+    assert!(
+        slot[0] + slot[2] + PLAYER_GLASS_GAP_PT + PLAYER_GLASS_PT
+            <= conversation_rect[0] + conversation_rect[2]
+    );
 }

@@ -1,12 +1,11 @@
-//! The keyring backend on the macOS Keychain, through `rune::credentials`
-//! (generic passwords).
+//! System credentials through Rune, backed by the macOS Keychain or Windows Credential Manager.
 //!
-//! Owns the mapping from a [`SecretKey`] to a Keychain entry: one entry per
+//! Owns the mapping from a [`SecretKey`] to a system entry: one entry per
 //! account and credential generation, named by the same parts the Secret
 //! Service's attributes carry on Linux, so no two accounts or generations
 //! share an entry. Queueing and fencing belong to `keyring`.
 //!
-//! Every Keychain call blocks and can show a system prompt (an access
+//! Every credential call blocks and can show a system prompt (an access
 //! request for an app whose signature changed, say), so each runs on a
 //! blocking thread and the keyring worker awaits it. A read abandoned at exit
 //! is left to finish there; the process is ending.
@@ -17,37 +16,37 @@ use rune::credentials::{CredentialError, Credentials};
 use super::Backend;
 use crate::window::APP_ID;
 
-/// The Keychain's account field for every Papo entry. It names no server or
+/// The store's account field for every Papo entry. It names no server or
 /// account: the service name identifies the entry.
 const ACCOUNT: &str = "Papo sign-in";
 
-/// The Keychain, the person's own. Rune hands a headless run (`--script`,
+/// The person's operating system store. Rune hands a headless run (`--script`,
 /// `--snap`, or a process that made a headless runtime, as the shell's tests
 /// do) and `RUNE_CREDENTIALS=memory` an in-memory store instead. A run under
-/// `RUNE_DIRS_ROOT` still uses the person's Keychain: its entries are keyed
+/// `RUNE_DIRS_ROOT` still uses the person's store: its entries are keyed
 /// like the real profile's, so isolate credentials with
 /// `RUNE_CREDENTIALS=memory` too.
-pub(crate) struct Keychain {
+pub(crate) struct SystemCredentials {
     store: Credentials,
 }
 
-impl Keychain {
-    /// Whether this is the person's Keychain rather than Rune's memory store.
+impl SystemCredentials {
+    /// Whether this is the person's store rather than Rune's memory store.
     #[cfg(test)]
     pub(super) fn is_persistent(&self) -> bool {
         self.store.is_persistent()
     }
 }
 
-impl Default for Keychain {
-    fn default() -> Keychain {
-        Keychain {
+impl Default for SystemCredentials {
+    fn default() -> SystemCredentials {
+        SystemCredentials {
             store: Credentials::system(),
         }
     }
 }
 
-impl Keychain {
+impl SystemCredentials {
     /// Runs `call` on the store from a blocking thread.
     async fn run<T: Send + 'static>(
         &self,
@@ -60,13 +59,13 @@ impl Keychain {
             .map_err(|_| SecretStoreError::Failed)?
             .map_err(|error| category(&error));
         if let Err(error) = &result {
-            log::warn!("Keychain call failed: {error}");
+            log::warn!("credential call failed: {error}");
         }
         result
     }
 }
 
-impl Backend for Keychain {
+impl Backend for SystemCredentials {
     async fn read(&mut self, key: SecretKey) -> Result<Option<Vec<u8>>, SecretStoreError> {
         let service = service(key);
         self.run(move |store| {
@@ -90,7 +89,7 @@ impl Backend for Keychain {
     }
 }
 
-/// The Keychain service name of `key`'s entry: the app, then every part of
+/// The credential service name of `key`'s entry: the app, then every part of
 /// the key (the server's and the user's IDs, never an address or a name).
 pub(super) fn service(key: SecretKey) -> String {
     let account = key.account();
@@ -102,13 +101,13 @@ pub(super) fn service(key: SecretKey) -> String {
     )
 }
 
-/// The SDK's category for a Keychain failure. The OS's own text never leaves
+/// The SDK's category for a credential failure. The OS's own text never leaves
 /// this function.
 fn category(error: &CredentialError) -> SecretStoreError {
     match error {
         CredentialError::Denied => SecretStoreError::AccessDenied,
         CredentialError::Unsupported => SecretStoreError::Unavailable,
-        // The Keychain's own failure says nothing of whether a change landed,
+        // The store's own failure says nothing of whether a change landed,
         // so the SDK reads the entry back before trusting it.
         CredentialError::Empty | CredentialError::Invalid | CredentialError::Failed(_) => {
             SecretStoreError::Failed

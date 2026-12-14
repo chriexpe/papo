@@ -17,7 +17,7 @@ use rune::Tx;
 use super::{SettingChoice, Shell};
 use crate::call::{CallNotice, Event};
 use crate::call_devices::Device;
-use crate::camera_portal::CameraAccess;
+use crate::camera_source::CameraAccess;
 use crate::camera_source::Readiness;
 use crate::menu::{Entry, MenuAction, MenuItem, OpenMenu, Placement};
 use crate::settings::RowId;
@@ -102,6 +102,16 @@ impl Shell {
         };
         let updates = sdk.updates();
         sdk.run(move |_client| async move {
+            #[cfg(target_os = "windows")]
+            let access = if tokio::task::spawn_blocking(|| papo_call::open_camera(None).is_some())
+                .await
+                .unwrap_or(false)
+            {
+                CameraAccess::Granted
+            } else {
+                CameraAccess::NoCamera
+            };
+            #[cfg(unix)]
             let access = match zbus::Connection::session().await {
                 Ok(connection) => crate::camera_portal::ask(&connection).await,
                 Err(error) => {

@@ -54,6 +54,10 @@ pub(crate) enum CallNotice {
     /// Your screen couldn't be shared (it couldn't start or be sent, or the portal failed).
     ShareFailed,
     /// This system has no way to share a screen (no `ScreenCast` portal).
+    #[cfg_attr(
+        all(windows, not(test)),
+        expect(dead_code, reason = "requires the screen picker")
+    )]
     ShareUnreachable,
 }
 

@@ -98,6 +98,15 @@ impl Shell {
                 let cursor = cursor_of(&name);
                 self.players.cursors.insert(key, cursor) != Some(cursor)
             }
+            #[cfg(windows)]
+            PageEvent::Escape => {
+                if self.players.store.viewer() == Some(key) {
+                    self.close_player_viewer(tx);
+                } else {
+                    tx.focus(crate::timeline::rows::message_part_key(key.message), true);
+                }
+                true
+            }
             PageEvent::Used => {
                 self.player_used(key);
                 false

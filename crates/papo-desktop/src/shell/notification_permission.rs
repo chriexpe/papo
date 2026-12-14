@@ -1,9 +1,6 @@
 //! Whether the system lets Papo show notifications, for the line under Settings ›
-//! Notifications that says macOS turned them off, with Open System Settings (D12).
-//! macOS asks the person itself at the first notification and reports no change by
-//! itself, so the answer is read when Settings opens and when the window takes the
-//! keyboard back (someone fixing it in System Settings comes back that way). Only
-//! macOS shows the line: elsewhere there is no system page to send the person to.
+//! Notifications on Windows and macOS. Refresh when settings opens and when
+//! focus returns from the system settings page.
 //!
 //! Owns the last answer, asking for it and opening the system's page; the rows are
 //! `settings`'.
@@ -11,7 +8,7 @@
 use super::Shell;
 
 /// Whether this platform shows the line.
-const SHOWN: bool = cfg!(target_os = "macos");
+const SHOWN: bool = cfg!(any(target_os = "macos", target_os = "windows"));
 
 /// The last answer the system gave.
 #[derive(Default)]

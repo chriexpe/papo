@@ -11,7 +11,7 @@
 //! The rows are `settings`'; the hidden start is `lib`'s.
 
 mod entry;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod login_item;
 mod portal;
 
@@ -28,12 +28,12 @@ pub(crate) enum Place {
     Portal,
     /// Outside it: this autostart entry.
     #[cfg_attr(
-        all(target_os = "macos", not(test)),
-        expect(dead_code, reason = "macOS starts at login through its login items")
+        all(any(target_os = "macos", target_os = "windows"), not(test)),
+        expect(dead_code, reason = "macOS and Windows use system login items")
     )]
     Entry(PathBuf),
-    /// macOS: the system's login items (`login_item`).
-    #[cfg(target_os = "macos")]
+    /// macOS and Windows: the system's login items (`login_item`).
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     LoginItem,
 }
 
@@ -42,7 +42,7 @@ pub(crate) enum Place {
 pub(crate) enum Holds {
     Off,
     On,
-    /// macOS registered it, but the person must allow it in System Settings › Login Items.
+    /// Registered but disabled by the person in system settings.
     WaitingForApproval,
 }
 
@@ -70,11 +70,11 @@ pub(crate) enum AutostartError {
     PortalFailed,
     /// The portal gave no answer in time.
     PortalSilent,
-    /// macOS's login items refused the change.
-    #[cfg(target_os = "macos")]
+    /// The system's login items refused the change.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     LoginItem(rune::login_item::LoginItemError),
     /// macOS found no login item to register (an unbundled build), or the call ended early.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     LoginItemMissing,
 }
 
@@ -88,9 +88,9 @@ impl std::fmt::Display for AutostartError {
             AutostartError::Portal(error) => write!(f, "the Background portal: {error}"),
             AutostartError::PortalFailed => f.write_str("the Background portal's request failed"),
             AutostartError::PortalSilent => f.write_str("the Background portal did not answer"),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             AutostartError::LoginItem(error) => write!(f, "the login item: {error}"),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             AutostartError::LoginItemMissing => f.write_str("there is no login item to register"),
         }
     }
@@ -111,16 +111,16 @@ impl From<zbus::Error> for AutostartError {
 /// Where this process sets starting at login; none when it has nowhere to
 /// (outside Flatpak, without a configuration folder).
 #[cfg_attr(
-    target_os = "macos",
+    any(target_os = "macos", target_os = "windows"),
     expect(
         clippy::unnecessary_wraps,
-        reason = "macOS starts at login through its login items"
+        reason = "macOS and Windows use system login items"
     )
 )]
 pub(crate) fn place() -> Option<Place> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     return Some(Place::LoginItem);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     place_from(
         crate::sandbox::in_flatpak(),
         crate::config_dir::config_dir(),
@@ -129,7 +129,7 @@ pub(crate) fn place() -> Option<Place> {
 
 /// [`place`] from whether the process runs in Flatpak and its
 /// configuration folder.
-#[cfg(any(not(target_os = "macos"), test))]
+#[cfg(any(not(any(target_os = "macos", target_os = "windows")), test))]
 fn place_from(flatpak: bool, config: Option<PathBuf>) -> Option<Place> {
     if flatpak {
         return Some(Place::Portal);
@@ -162,7 +162,7 @@ pub(crate) async fn set(place: &Place, on: bool) -> Result<Holds, AutostartError
                 portal::request_background(&connection, on).await?,
             ))
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         Place::LoginItem => tokio::task::spawn_blocking(move || login_item::set(on))
             .await
             .map_err(|_| AutostartError::LoginItemMissing)?,
@@ -171,7 +171,7 @@ pub(crate) async fn set(place: &Place, on: bool) -> Result<Holds, AutostartError
 
 /// macOS: what the system holds for the login item now; none where Papo can't start at
 /// login. Blocks: run it off the UI thread.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn read_login_item() -> Option<Holds> {
     login_item::read()
 }

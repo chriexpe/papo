@@ -13,7 +13,7 @@ use crate::window::APP_ID;
 
 /// The entry's path under the configuration folder `config`.
 #[cfg_attr(
-    all(target_os = "macos", not(test)),
+    all(any(target_os = "macos", target_os = "windows"), not(test)),
     expect(dead_code, reason = "macOS starts at login through its login items")
 )]
 pub(super) fn path_in(config: &Path) -> PathBuf {

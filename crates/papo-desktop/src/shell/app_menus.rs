@@ -4,12 +4,15 @@
 //! Owns keeping the menus in the language in use; the items are `app_menus`'.
 
 use papo_sdk_ui::message_content::SelectionFormat;
-use rune::{AppHandle, MenuError, Tx};
+#[cfg(not(target_os = "windows"))]
+use rune::AppHandle;
+use rune::{MenuError, Tx};
 
 use super::Shell;
 
 impl Shell {
     /// The app runs: keeps `app` to set the menus with, and sets them.
+    #[cfg(not(target_os = "windows"))]
     pub(crate) fn start_menus(&mut self, app: &AppHandle<Shell>) {
         self.menus = Some(app.clone());
         self.set_menus();

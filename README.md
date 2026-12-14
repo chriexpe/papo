@@ -10,7 +10,8 @@ Clientes nativos para o [Papo](https://github.com/Papo-Chat/papo-backend), sem E
 | --- | --- | --- |
 | Android | arm64-v8a | APK assinado em [GitHub Releases](https://github.com/chriexpe/papo-frontend/releases) |
 | Linux | — | em desenvolvimento |
-| Windows, macOS | — | depois do Linux |
+| Windows 10 22H2 e Windows 11 | x64 | instalador por usuário em desenvolvimento |
+| macOS | — | em desenvolvimento |
 
 ## Arquitetura
 
@@ -23,12 +24,21 @@ Clientes nativos para o [Papo](https://github.com/Papo-Chat/papo-backend), sem E
 
 ## Desenvolvimento
 
-O projeto requer **Rust 1.99+**. As dependências de sistema (GStreamer e afins):
+O projeto requer **Rust 1.99+**. No Linux, instale as dependências do sistema e rode os testes.
 
 ```bash
 ./scripts/deps.sh --install
 cargo test --locked --workspace --exclude papo-desktop
 cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D warnings
+```
+
+No **Windows x64**, use o Rust MSVC, o Visual Studio Build Tools com C++ e o SDK do Windows, o GStreamer MSVC x64 com os arquivos de desenvolvimento e o WebView2 Runtime. No PowerShell, defina `GSTREAMER_1_0_ROOT_MSVC_X86_64` com o diretório do GStreamer e rode os comandos abaixo. Para gerar o instalador sem publicá-lo, instale também o Inno Setup 6 e execute `./scripts/papo-desktop-windows.ps1`.
+
+```powershell
+$gst = $env:GSTREAMER_1_0_ROOT_MSVC_X86_64
+$env:PATH = "$gst\bin;$env:PATH"
+$env:PKG_CONFIG_PATH = "$gst\lib\pkgconfig"
+cargo run --locked -p papo-desktop
 ```
 
 Android:

@@ -112,7 +112,7 @@ fn system_rows(rt: &mut Runtime<Shell>) -> String {
 }
 
 // Start at login waits for the login item on macOS (D12).
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 #[test]
 fn start_in_the_tray_shows_only_while_start_at_login_is_on_and_the_flip_writes_the_entry() {
     let config = tempfile::tempdir().unwrap();
@@ -133,7 +133,7 @@ fn start_in_the_tray_shows_only_while_start_at_login_is_on_and_the_flip_writes_t
 }
 
 // Start at login waits for the login item on macOS (D12).
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 #[test]
 fn a_start_at_login_that_cannot_change_says_so_under_its_row() {
     let config = tempfile::tempdir().unwrap();
@@ -153,7 +153,7 @@ fn a_start_at_login_that_cannot_change_says_so_under_its_row() {
 }
 
 // Start at login waits for the login item on macOS (D12).
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 #[test]
 fn while_the_portal_asks_the_switch_shows_on_and_the_row_says_it_waits() {
     let mut rt = with_tray(true);
@@ -176,7 +176,7 @@ fn while_the_portal_asks_the_switch_shows_on_and_the_row_says_it_waits() {
 }
 
 // Start at login waits for the login item on macOS (D12).
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 #[test]
 fn turning_it_off_through_the_portal_shows_no_waiting_line() {
     let mut rt = with_tray(true);
@@ -190,7 +190,7 @@ fn turning_it_off_through_the_portal_shows_no_waiting_line() {
 }
 
 // Start at login waits for the login item on macOS (D12).
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 #[test]
 fn a_declined_portal_request_turns_the_switch_back_off_and_says_so_until_the_next_change() {
     let mut rt = with_tray(true);
@@ -267,10 +267,15 @@ fn on_macos_system_offers_show_in_the_menu_bar_instead_of_close_to_tray() {
     assert_eq!(rt.shell_request, None, "closing still hides to the Dock");
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 #[test]
-fn on_macos_start_at_login_follows_the_system_s_login_item() {
+fn start_at_login_follows_the_system_s_login_item() {
     use crate::autostart::Holds;
+    let hidden = if cfg!(target_os = "windows") {
+        "Start in the tray"
+    } else {
+        "Start with the window hidden"
+    };
     let mut rt = with_tray(true);
     rt.update(|shell, _tx| {
         shell.read_start_at_login();
@@ -290,12 +295,12 @@ fn on_macos_start_at_login_follows_the_system_s_login_item() {
     };
     let off = rows_when(Some(Holds::Off));
     assert!(off.contains("Start at login"), "{off}");
-    assert!(!off.contains("Start with the window hidden"), "{off}");
+    assert!(!off.contains(hidden), "{off}");
     let waiting = rows_when(Some(Holds::WaitingForApproval));
     assert!(
         waiting.contains("Waiting for the system to allow it"),
         "{waiting}"
     );
     let on = rows_when(Some(Holds::On));
-    assert!(on.contains("Start with the window hidden"), "{on}");
+    assert!(on.contains(hidden), "{on}");
 }

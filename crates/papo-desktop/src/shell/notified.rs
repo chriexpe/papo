@@ -24,6 +24,25 @@ pub(super) struct Click {
 }
 
 impl Shell {
+    #[cfg(target_os = "windows")]
+    pub(crate) fn set_toast_opener(&mut self, app: rune::AppHandle<Self>) {
+        self.tray.toast_opener = Some(app);
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn toast_clicked(&mut self, url: &str, _: &mut Tx) {
+        let Some(click) = rune_notify::click_from_url(url) else {
+            return;
+        };
+        let Some(route) = Route::from_info(&click.info) else {
+            return;
+        };
+        if let Some(app) = &self.tray.toast_opener {
+            app.open();
+        }
+        self.notification_clicked(&click.id, Some(route));
+    }
+
     /// Notification `id` was clicked: what it opens is checked on the
     /// account's connection now, then opened. A notification this run didn't
     /// post (macOS keeps them after Papo quits) opens by the `route` it
@@ -325,7 +344,7 @@ impl Shell {
             // Back from System Settings, perhaps with notifications turned on.
             self.read_notification_permission();
             // Back from System Settings › Login Items, perhaps having allowed it.
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             self.read_login_item();
         }
         self.sync_seen_channel();

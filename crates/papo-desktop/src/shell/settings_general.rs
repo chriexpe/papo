@@ -196,7 +196,7 @@ pub(super) fn applied(current: &GeneralSettings, change: &Change) -> Option<Gene
         #[cfg(target_os = "macos")]
         Change::Switch(RowId::ShowInMenuBar, on) => next.menu_bar_icon = on,
         Change::Switch(RowId::TrayCounter, on) => next.tray_counter = on,
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         Change::DockBadge(choice) => next.dock_badge = choice,
         Change::Switch(RowId::StartInTray, on) => next.start_in_tray = on,
         Change::Switch(RowId::CheckForUpdates, on) => next.check_for_updates = on,

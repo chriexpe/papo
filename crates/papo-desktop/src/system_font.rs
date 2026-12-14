@@ -92,7 +92,11 @@ const PANGO_STYLE_WORDS: &[&str] = &[
 /// Finds the system's interface font and hands it to the shell; nothing
 /// when no installed family can be named.
 pub(crate) async fn run(_client: ClientHandle, updates: Updates<Shell>) {
-    let named = desktop_font().await;
+    let named = if cfg!(windows) {
+        Some(String::from("Segoe UI"))
+    } else {
+        desktop_font().await
+    };
     let found = tokio::task::spawn_blocking(move || {
         let mut fonts = Collection::new(CollectionOptions {
             shared: false,

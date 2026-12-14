@@ -39,11 +39,23 @@ impl Shell {
             .collect();
         // Provider players start lazily on Play press (`shell/player_presses.rs`) or in Settings ›
         // Embedded players so merely scrolling near a link card does not load WPE WebKit (~25 MiB).
+        // A timeline row gets its player key from the open conversation. A message
+        // can omit channel_id. Recomputing wants (e.g. when a menu opens) must not
+        // then discard the last layout of a player which is still on screen.
+        let timeline = self
+            .tabs
+            .shown()
+            .filter(|open| open.key.account == account)
+            .map(|open| open.key.channel);
         let drawn: std::collections::HashSet<crate::provider_players::PlayerKey> = messages
             .iter()
             .zip(&previews)
-            .flat_map(|((message, _), (previews, _))| {
-                let channel = message.channel_id.as_deref().and_then(|id| id.parse().ok());
+            .flat_map(|((message, still), (previews, _))| {
+                let channel = if *still {
+                    message.channel_id.as_deref().and_then(|id| id.parse().ok())
+                } else {
+                    timeline
+                };
                 let id = message.id.as_deref().and_then(|id| id.parse().ok());
                 previews.iter().filter_map(move |preview| {
                     let (LinkPreview::Card(card), Some(channel), Some(message)) =

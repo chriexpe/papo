@@ -300,13 +300,18 @@ fn run(shell: &mut Shell, act: &Act, tx: &mut Tx) {
 }
 
 /// Picks item `id`, as the menu would.
-#[cfg(test)]
+#[cfg(any(test, windows))]
 pub(crate) fn pick(shell: &mut Shell, id: &str, tx: &mut Tx) {
     let Some(spec) = SPECS.iter().find(|spec| spec.id == id) else {
         return;
     };
     run(shell, &(spec.act)(), tx);
 }
+
+#[cfg(windows)]
+mod caption;
+#[cfg(windows)]
+pub(crate) use caption::titlebar;
 
 #[cfg(test)]
 mod tests {

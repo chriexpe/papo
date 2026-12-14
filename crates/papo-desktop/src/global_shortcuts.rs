@@ -377,5 +377,6 @@ async fn create_session(
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 #[path = "global_shortcuts_tests.rs"]
 mod tests;

@@ -320,7 +320,7 @@ mod tests {
         let mut store = GeneralStore::read(&Prefs::at(&path));
         let mut changed = store.settings().clone();
         changed.language = Language::Locale("en-US");
-        changed.save_media_to = Some("/data/papo".into());
+        changed.save_media_to = Some(directory.path().join("papo"));
         changed.confirm_links = false;
         changed.anonymize_new = true;
         changed.check_for_updates = false;

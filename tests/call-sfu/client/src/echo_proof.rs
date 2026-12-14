@@ -8,10 +8,10 @@
 
 use super::{
     FIXTURE_CHANNEL, Result,
-    devices_proof::{until, upstream_level},
+    devices_proof::upstream_level,
     echo_room::{EchoPath, Room},
     endpoint::Endpoint,
-    login,
+    login, until,
 };
 use papo_sdk::{AudioProcessing, InitialMediaSettings, MediaCommand, NoiseSuppressionLevel};
 use std::{

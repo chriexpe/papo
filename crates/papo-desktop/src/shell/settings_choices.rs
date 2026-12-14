@@ -32,7 +32,7 @@ pub(crate) enum SettingChoice {
     /// Video storage's value.
     VideoStorage(crate::video_storage::VideoStorage),
     /// macOS: Dock badge's value.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     DockBadge(crate::dock_badge::DockBadge),
     /// A picture row's Change.
     ChangePicture(Use),
@@ -144,7 +144,7 @@ impl Shell {
                     .collect()
             }
             RowId::Photo | RowId::Banner => self.picture_menu(row),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             RowId::DockBadge => dock_badge_items(self.general.settings().dock_badge),
             _ => return,
         };
@@ -188,7 +188,7 @@ impl Shell {
             SettingChoice::KeepPlaying(choice) => Change::KeepPlaying(choice),
             SettingChoice::CompactVideos(choice) => Change::CompactVideos(choice),
             SettingChoice::VideoStorage(choice) => Change::VideoStorage(choice),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             SettingChoice::DockBadge(choice) => Change::DockBadge(choice),
             SettingChoice::NoiseSuppressionLevel(level) => Change::NoiseSuppressionLevel(level),
             SettingChoice::CallControls(controls) => Change::CallControls(controls),
@@ -253,7 +253,7 @@ fn video_storage_items(current: crate::video_storage::VideoStorage) -> Vec<MenuI
 }
 
 /// Dock badge's menu (macOS): each choice, `current` ticked.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 fn dock_badge_items(current: crate::dock_badge::DockBadge) -> Vec<MenuItem> {
     crate::dock_badge::DockBadge::ALL
         .into_iter()

@@ -57,7 +57,7 @@ fn levels(speech: &str, speech_volume: f64, noise: f64) -> Vec<(gst::ClockTime, 
     let description = format!(
         "audiomixer name=mix output-buffer-duration=10000000 ! {caps} ! level name=measure \
          ! appsink name=out sync=false \
-         filesrc location={speech} ! wavparse ! audioconvert ! audioresample \
+         filesrc name=speech ! wavparse ! audioconvert ! audioresample \
          ! volume volume={speech_volume} ! {caps} ! mix. \
          audiotestsrc wave=pink-noise volume={noise} samplesperbuffer=480 ! {caps} ! mix.",
         caps = "audio/x-raw,format=S16LE,layout=interleaved,rate=48000,channels=2",
@@ -66,6 +66,10 @@ fn levels(speech: &str, speech_volume: f64, noise: f64) -> Vec<(gst::ClockTime, 
         .unwrap()
         .downcast::<gst::Pipeline>()
         .unwrap();
+    graph
+        .by_name("speech")
+        .unwrap()
+        .set_property("location", speech);
     let measure = graph.by_name("measure").unwrap();
     measure.set_property("audio-level-meta", true);
     measure.set_property("post-messages", false);

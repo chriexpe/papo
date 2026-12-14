@@ -2,7 +2,7 @@
 //!
 //! Owns the keyring worker: one thread that runs every credential call, one
 //! at a time, in the order the SDK submitted them. Which keyring answers is
-//! the backend's business (`secret_service` on Linux, `keychain` on macOS);
+//! the backend's business (`secret_service` on Linux, `system_credentials` on macOS and Windows);
 //! deadlines, cancellation and
 //! uncertain outcomes are the SDK's (`papo_sdk::secret`).
 //!
@@ -27,10 +27,10 @@
 //! A call never starts before its future is first polled: the request is
 //! queued from inside the future.
 
-#[cfg(target_os = "macos")]
-mod keychain;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod secret_service;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod system_credentials;
 #[cfg(test)]
 mod tests;
 
@@ -44,11 +44,11 @@ use papo_sdk::secret::{
 use tokio::sync::{mpsc, oneshot, watch};
 
 /// The OS keyring this platform's builds use.
-#[cfg(target_os = "macos")]
-pub(crate) use keychain::Keychain as SystemKeyring;
-/// The OS keyring this platform's builds use.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub(crate) use secret_service::SecretService as SystemKeyring;
+/// The OS keyring this platform's builds use.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) use system_credentials::SystemCredentials as SystemKeyring;
 
 /// How long the exit fence waits for a keyring call still running (an open
 /// unlock prompt, a stalled daemon) before it leaves the thread behind.

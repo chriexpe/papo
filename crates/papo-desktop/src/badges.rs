@@ -137,7 +137,7 @@ impl Count {
 
     /// The number counted (a lower bound when the SDK gave one).
     #[cfg_attr(
-        not(any(target_os = "macos", test)),
+        not(any(target_os = "macos", target_os = "windows", test)),
         expect(dead_code, reason = "only the Dock badge reads the bare number")
     )]
     pub(crate) fn value(self) -> u64 {

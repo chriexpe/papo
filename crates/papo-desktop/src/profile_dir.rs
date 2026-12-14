@@ -4,7 +4,8 @@
 //! Owns only the choice of directories, which is each platform's convention as
 //! `rune::dirs` knows it: on Linux the XDG folders (`$XDG_DATA_HOME`, else
 //! `~/.local/share`; `$XDG_CACHE_HOME`, else `~/.cache`; Flatpak points them inside
-//! the app's sandbox), on macOS `~/Library/Application Support` and `~/Library/Caches`.
+//! the app's sandbox), on macOS `~/Library/Application Support` and `~/Library/Caches`,
+//! on Windows roaming app data for the profile and local app data for the cache.
 //! `RUNE_DIRS_ROOT` moves them all under one folder for an isolated run. The SDK
 //! creates the profile with private permissions, lays out its files and locks it
 //! against a second owner.
@@ -17,7 +18,7 @@ use crate::window::APP_ID;
 
 /// The profile directory: the app's data folder (`…/io.github.chriexpe.Papo`),
 /// or its `profile` folder where the data folder is also the config folder
-/// (macOS), so the SDK's root holds only the SDK's files and not Rune's
+/// (macOS and Windows), so the SDK's root holds only the SDK's files and not Rune's
 /// `prefs.json`. `None` when no home folder can be found.
 pub(crate) fn profile_dir() -> Option<PathBuf> {
     Some(profile_in(&AppDirs::new(APP_ID)?))
@@ -104,6 +105,18 @@ mod tests {
             cache,
             Path::new("/Users/u/Library/Caches/io.github.chriexpe.Papo")
         );
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn on_windows_only_the_profile_roams_and_preferences_stay_outside_it() {
+        let (data, cache) =
+            dirs(&[("APPDATA", r"C:\Roaming"), ("LOCALAPPDATA", r"C:\Local")]).unwrap();
+        assert_eq!(
+            data,
+            Path::new(r"C:\Roaming\io.github.chriexpe.Papo\profile")
+        );
+        assert_eq!(cache, Path::new(r"C:\Local\io.github.chriexpe.Papo\Cache"));
     }
 
     #[test]

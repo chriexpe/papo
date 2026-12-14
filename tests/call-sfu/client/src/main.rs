@@ -448,7 +448,25 @@ async fn drive(a: &mut Endpoint, b: &mut Endpoint) -> Result {
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
+/// Steps the call until `check` holds; fails after 5 s. Returns how long it took.
+async fn until(
+    client: &mut Endpoint,
+    what: &str,
+    mut check: impl FnMut(&Endpoint) -> Result<bool>,
+) -> Result<Duration> {
+    let start = std::time::Instant::now();
+    while !check(client)? {
+        if start.elapsed() > Duration::from_secs(5) {
+            return Err(format!("timed out waiting for {what}").into());
+        }
+        tokio::select! {
+            result = client.step() => result?,
+            () = tokio::time::sleep(Duration::from_millis(10)) => {}
+        }
+    }
+    Ok(start.elapsed())
+}
+
 /// The 880 Hz tone's mean magnitude over 20 output buffers, after 10 to let a change settle.
 async fn green_level(client: &mut Endpoint) -> Result<f64> {
     let (mut frames, mut total) = (0, 0.0);
@@ -467,6 +485,7 @@ async fn green_level(client: &mut Endpoint) -> Result<f64> {
     Ok(total / f64::from(frames - 10))
 }
 
+#[cfg(target_os = "linux")]
 async fn plateau(address: &str) -> Result {
     fn count(path: &str) -> Result<usize> {
         Ok(std::fs::read_dir(path)?.count())

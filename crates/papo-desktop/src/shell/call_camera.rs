@@ -17,7 +17,7 @@ use rune::Tx;
 use super::{SettingChoice, Shell};
 use crate::call::{CallNotice, Event};
 use crate::call_devices::Device;
-use crate::camera_portal::CameraAccess;
+use crate::camera_source::CameraAccess;
 use crate::camera_source::Readiness;
 use crate::menu::{Entry, MenuAction, MenuItem, OpenMenu, Placement};
 use crate::settings::RowId;
@@ -326,8 +326,21 @@ impl Shell {
     }
 }
 
+/// Windows asks nothing first: the camera is there if one opens.
+#[cfg(target_os = "windows")]
+async fn ask_camera() -> CameraAccess {
+    let opens = tokio::task::spawn_blocking(|| papo_call::open_camera(None).is_some())
+        .await
+        .unwrap_or(false);
+    if opens {
+        CameraAccess::Granted
+    } else {
+        CameraAccess::NoCamera
+    }
+}
+
 /// The Camera portal's answer, where the desktop has one.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 async fn ask_camera() -> CameraAccess {
     match zbus::Connection::session().await {
         Ok(connection) => crate::camera_portal::ask(&connection).await,

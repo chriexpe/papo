@@ -86,16 +86,18 @@ impl ByteSource for OnDisk {
     }
 
     fn read(&self, offset: u64, length: u64) -> Option<Vec<u8>> {
-        use std::os::unix::fs::FileExt;
         let end = offset.saturating_add(length).min(self.length);
         let wanted = usize::try_from(end.saturating_sub(offset)).ok()?;
         let mut bytes = vec![0; wanted];
         let mut filled = 0;
         while filled < wanted {
-            match self
-                .file
-                .read_at(&mut bytes[filled..], offset + filled as u64)
-            {
+            let at = offset + filled as u64;
+            #[cfg(unix)]
+            let read = std::os::unix::fs::FileExt::read_at(&self.file, &mut bytes[filled..], at);
+            #[cfg(windows)]
+            let read =
+                std::os::windows::fs::FileExt::seek_read(&self.file, &mut bytes[filled..], at);
+            match read {
                 Ok(0) => break,
                 Ok(read) => filled += read,
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}

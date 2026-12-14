@@ -8,7 +8,7 @@
 //! another call, when Stop sharing is pressed, and when its call ends or another takes its place:
 //! its portal dialog closes, and an answer that still comes shares nothing (its session closes).
 //! Closing the picker says nothing. Owns these transitions; the picker is `screen_picker`'s (the
-//! portal on Linux, `ScreenCaptureKit` on macOS), the call's share the SDK's.
+//! portal on Linux, `ScreenCaptureKit` on macOS and Windows Graphics Capture on Windows).
 
 use papo_sdk::{AccountId, CallAttemptId};
 use rune::Tx;

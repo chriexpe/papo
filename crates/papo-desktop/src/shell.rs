@@ -524,6 +524,15 @@ pub(crate) enum Presence {
     Closed,
 }
 
+#[cfg(target_os = "windows")]
+impl Shell {
+    pub(crate) fn reconnect(&self, hint: reconnect_hints::Hint) {
+        if let Some(sdk) = &self.sdk {
+            sdk.run(move |client| async move { reconnect_hints::reconnect_all(&client, hint) });
+        }
+    }
+}
+
 impl BridgeHost for Shell {
     fn sdk_opened(&mut self, sdk: Sdk<Self>) {
         sdk.watch(|client, updates| account_watch::run(client, updates, Shell::accounts_changed));
@@ -531,6 +540,7 @@ impl BridgeHost for Shell {
         sdk.watch(avatar_reads::watch);
         sdk.watch(|client, updates| live_watch::run(client, updates, Shell::activity_posted));
         sdk.watch(|client, updates| direct_list::run(client, updates, Shell::direct_posted));
+        #[cfg(unix)]
         sdk.run(reconnect_hints::run);
         sdk.watch(crate::system_font::run);
         let shown = Arc::clone(&self.notified);
@@ -681,7 +691,7 @@ pub(crate) mod deleting;
 mod description;
 pub(crate) mod device_menu;
 pub(crate) mod direct;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod dock_badge;
 mod draft_writes;
 mod editing;

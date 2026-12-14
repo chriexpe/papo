@@ -43,7 +43,7 @@ impl Shell {
         self.settings = Some(SettingsPanel::new());
         self.read_notification_permission();
         // macOS: whether Papo starts at login is the system's to say, read now.
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.read_login_item();
         self.refresh_showroom();
         self.recording_follows_view();
@@ -386,7 +386,7 @@ fn applied(
         | Change::LeavingCall(_)
         | Change::InputMode(_)
         | Change::Presence(_) => {}
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         Change::DockBadge(_) => {}
         Change::Colours(colour) => {
             let (background, now) = super::settings_colours::colours_applied(

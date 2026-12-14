@@ -41,12 +41,14 @@ pub mod call_video;
 mod call_videos;
 mod call_viewer;
 mod call_volumes;
+#[cfg(unix)]
 mod camera_portal;
 mod camera_source;
 mod channel_pane;
 mod checkbox;
 mod compact_videos;
 mod composer;
+#[cfg(unix)]
 mod config_dir;
 mod confirm;
 mod conversation_settings;
@@ -102,6 +104,7 @@ mod picker;
 mod playback;
 mod portal_request;
 #[cfg(test)]
+#[cfg(unix)]
 mod private_bus;
 mod profile_dir;
 mod progress_ring;
@@ -119,7 +122,7 @@ mod sandbox;
 mod save_folder;
 mod saving;
 mod screen_picker;
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 mod screencast_portal;
 mod sdk_bridge;
 mod server_card;
@@ -190,6 +193,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     web_view::name_program(window::APP_ID);
     init_logging();
     // Before anything else starts: a later launch only hands off and exits.
+    #[cfg(target_os = "windows")]
+    rune::url_schemes([TOAST_SCHEME]);
     let mut lifecycle = match Lifecycle::start() {
         Start::Running(lifecycle) => lifecycle,
         Start::HandedOff => return Ok(()),
@@ -230,9 +235,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .prewarm_effects(rune::PrewarmEffects::ISOLATION | rune::PrewarmEffects::BACKDROP_BLUR)
         // Liquid glass on the floating surfaces: Rune's frame, with a lens
         // at each glass surface (`glass`).
-        .compositor(glass::GlassCompositor::default())
+        .compositor(glass::GlassCompositor::default());
+    #[cfg(not(target_os = "windows"))]
+    let app = app
         // The system's app, Edit and Window menus on macOS, beside Papo's own (`app_menus`).
         .standard_menus();
+    #[cfg(target_os = "windows")]
+    let app = windows_app(app);
     // Push to talk and the call's keys, wherever the keyboard is (`shell/call_keys.rs`).
     let app = shell::call_keys::hear_call_keys(app);
     // Started hidden, the window opens from the tray's icon, or by itself
@@ -257,7 +266,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         Duration::ZERO
     };
     lifecycle.attach(Arc::new(app.handle()), tray_grace);
+    #[cfg(not(target_os = "windows"))]
     let menus = app.handle();
+    #[cfg(not(target_os = "windows"))]
     app.handle()
         .update(move |shell, _tx| shell.start_menus(&menus));
     listen_to_notifications(app.handle());
@@ -273,7 +284,14 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Otherwise opening the profile (SQLite, restoring sessions) waits for
     // the first frame. `on_ready` runs again when Wayland recreates the
     // window; the bridge starts once.
-    let app = app.on_ready(move |_window| {
+    let app = app.on_ready(move |window| {
+        #[cfg(not(windows))]
+        let _ = window;
+        #[cfg(target_os = "windows")]
+        {
+            let handle = window.clone();
+            post.update(move |shell, _| shell.attach_taskbar(handle));
+        }
         let mut slot = starter.borrow_mut();
         if matches!(*slot, BridgeSlot::NotStarted) {
             *slot = start_bridge(Arc::clone(&secrets), &post, &media.factory);
@@ -301,13 +319,57 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[cfg(windows)]
+fn windows_app(app: rune::App<Shell>) -> rune::App<Shell> {
+    app.titlebar(rune::Titlebar::new(36.0))
+        .window_options(
+            rune::WindowOptions::default()
+                .transparent(true)
+                .windows(|options| options.composition_topmost(true)),
+        )
+        // Rune moves native slots at presentation, after layout and polling.
+        .on_frame_drawn(|rt| rt.state.sync_player_positions())
+        .on_window_event(|shell, event, _| {
+            if matches!(event, rune::WindowEvent::Moved { .. }) {
+                shell.sync_player_positions();
+            }
+            false
+        })
+        .on_open_url(Shell::toast_clicked)
+        .on_power(|shell, event, _| {
+            if matches!(event, rune::PowerEvent::DidWake { .. }) {
+                shell.reconnect(reconnect_hints::Hint::Resumed);
+            }
+        })
+        .on_network_change(|shell, network, _| {
+            if network.online {
+                shell.reconnect(reconnect_hints::Hint::NetworkUp);
+            }
+        })
+}
+
+#[cfg(target_os = "windows")]
+const TOAST_SCHEME: &str = "papo-notification";
+
 /// Names the app to the notification server (its desktop entry gives the
 /// icon), and opens what a click on one of its notifications points at:
 /// the window comes forward with the server's activation token, as a later
 /// launch's does (`lifecycle`), and the shell opens the message.
 fn listen_to_notifications(app: rune::AppHandle<Shell>) {
     let identity = rune_notify::Identity::new(window::APP_ID, strings::window_title());
-    if let Err(error) = rune_notify::register(&identity) {
+    #[cfg(target_os = "windows")]
+    let identity = {
+        let open = app.clone();
+        app.update(move |shell, _| shell.set_toast_opener(open));
+        identity.activation(TOAST_SCHEME)
+    };
+    // Isolated builds must not register their executable for the installed app.
+    let registered = if cfg!(windows) && std::env::var_os("RUNE_DIRS_ROOT").is_some() {
+        rune_notify::adopt(&identity)
+    } else {
+        rune_notify::register(&identity)
+    };
+    if let Err(error) = registered {
         log::warn!("notifications carry no app name: {error}");
     }
     rune_notify::on_click(move |click| {

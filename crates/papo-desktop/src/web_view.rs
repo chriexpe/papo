@@ -11,7 +11,7 @@
 //!
 //! Without WPE WebKit (not installed, too old, or no GPU that imports dmabufs) the thread
 //! reports [`WebEvent::Unavailable`] and the players stay off (§15.7); nothing else changes.
-//! Other platforms (Windows) have no WebView adapter yet, so they report the same.
+//! Windows hosts WebView2 in the same under-canvas slots as macOS.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -29,7 +29,7 @@ mod glib;
 pub(crate) mod keys;
 #[cfg(target_os = "linux")]
 mod library;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod navigation;
 #[cfg(target_os = "linux")]
 mod page;
@@ -45,6 +45,10 @@ mod sites;
     test,
     expect(dead_code, reason = "unit tests use a recorder, not WebKit")
 )]
+mod webkit;
+#[cfg(windows)]
+#[cfg_attr(test, expect(dead_code, reason = "unit tests use a recorder"))]
+#[path = "web_view/windows.rs"]
 mod webkit;
 
 use keys::KeyPress;
@@ -64,14 +68,14 @@ pub(crate) fn name_program(app_id: &str) {
 /// picture. On macOS, the container of the page's own `WKWebView`, hosted beneath Rune's canvas
 /// (`El::native_view_under`): Rune leaves the page's box transparent and draws everything that
 /// is above it over the view.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub(crate) type PageTarget = rune::NativeSurface;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) type PageTarget = rune::NativeView;
 
 /// A target for a page opened now; on Linux, frames landing on it wake the window with `waker`.
 pub(crate) fn new_target(waker: Option<&rune::Waker>) -> PageTarget {
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let target = rune::NativeSurface::new();
         if let Some(waker) = waker {
@@ -79,7 +83,7 @@ pub(crate) fn new_target(waker: Option<&rune::Waker>) -> PageTarget {
         }
         target
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     {
         // The view draws itself; nothing has to wake the window.
         let _ = waker;
@@ -89,11 +93,11 @@ pub(crate) fn new_target(waker: Option<&rune::Waker>) -> PageTarget {
 
 /// `page` showing `target` across its box (its row's or the viewer's).
 pub(crate) fn show(page: El, target: &PageTarget) -> El {
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         page.native_surface(target, rune::SurfaceFit::Fill)
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     {
         page.native_view_under(target)
     }
@@ -101,9 +105,9 @@ pub(crate) fn show(page: El, target: &PageTarget) -> El {
 
 /// The page that embeds a player, as players ask (`YouTube` refuses to play without one):
 /// Papo's own identity, never a real site. Sent with the player's document.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 #[cfg_attr(
-    all(test, target_os = "macos"),
+    all(test, any(target_os = "macos", windows)),
     expect(dead_code, reason = "unit tests use a recorder, not WebKit")
 )]
 const REFERER: &std::ffi::CStr = c"https://io.github.chriexpe.papo/";
@@ -168,12 +172,15 @@ pub(crate) enum PageEvent {
         )
     )]
     Used,
+    /// WebView2 returned the keyboard to the host.
+    #[cfg(windows)]
+    Escape,
 }
 
 /// What a page opens with.
 #[derive(Clone)]
 #[cfg_attr(
-    not(target_os = "linux"),
+    any(target_os = "macos", windows),
     expect(
         dead_code,
         reason = "WPE renders at the box's size; a WKWebView takes its container's"
@@ -233,6 +240,11 @@ pub(crate) enum PageInput {
 
 /// What the players ask of the WebViews: [`WebViews`] in the app, a recorder in tests.
 pub(crate) trait PageHost {
+    #[cfg(windows)]
+    fn mount_pending(&self, _tx: &mut rune::Tx) {}
+    /// Notify already mounted controllers when their parent or a row moves.
+    #[cfg(windows)]
+    fn sync_positions(&self) {}
     /// Opens page `id` (an id still open is closed first).
     fn open(&self, id: PageId, spec: PageSpec);
     /// Page `id`'s box is now `size_pt` at `scale`.
@@ -264,15 +276,14 @@ pub(crate) struct WebViews {
     #[cfg(target_os = "linux")]
     thread: runtime::Thread,
     /// macOS: the pages, when WebKit could start (on the main thread).
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pages: Option<webkit::Pages>,
 }
 
 #[cfg_attr(
-    not(any(target_os = "linux", target_os = "macos")),
+    not(any(target_os = "linux", target_os = "macos", windows)),
     expect(
         clippy::needless_pass_by_value,
-        clippy::unused_self,
         reason = "no WebView on this platform yet"
     )
 )]
@@ -301,7 +312,7 @@ impl WebViews {
                 thread: runtime::Thread::start(root, render_node, events, target_bytes),
             }
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         {
             // No GPU to pick, and WebKit sizes its own caches.
             let _ = (render_node, target_bytes);
@@ -317,7 +328,7 @@ impl WebViews {
                 }
             }
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         {
             let _ = (root, render_node, target_bytes);
             events(WebEvent::Unavailable(
@@ -333,7 +344,7 @@ impl WebViews {
     }
 
     /// macOS: the pages, when WebKit started.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     fn pages(&self) -> Option<&webkit::Pages> {
         self.pages.as_ref()
     }
@@ -342,14 +353,26 @@ impl WebViews {
 // On macOS Rune sizes the page's view with its box, AppKit gives it the pointer and keys, and
 // Rune moves the keyboard into it: resize, input and focus have nothing to do there.
 impl PageHost for WebViews {
+    #[cfg(windows)]
+    fn sync_positions(&self) {
+        if let Some(pages) = self.pages() {
+            pages.sync_positions();
+        }
+    }
+    #[cfg(windows)]
+    fn mount_pending(&self, tx: &mut rune::Tx) {
+        if let Some(pages) = self.pages() {
+            pages.mount_pending(tx);
+        }
+    }
     fn open(&self, id: PageId, spec: PageSpec) {
         #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.open(id, spec));
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let Some(pages) = self.pages() {
             pages.open(id, &spec);
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         let _ = (id, spec);
     }
 
@@ -377,11 +400,11 @@ impl PageHost for WebViews {
     fn mute(&self, id: PageId, muted: bool) {
         #[cfg(target_os = "linux")]
         self.call(id, PageCall::Mute(muted));
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let Some(pages) = self.pages() {
             pages.mute(id, muted);
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         let _ = (id, muted);
     }
 
@@ -397,33 +420,33 @@ impl PageHost for WebViews {
     fn close(&self, id: PageId) {
         #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.close(id));
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let Some(pages) = self.pages() {
             pages.close(id);
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         let _ = id;
     }
 
     fn report_site(&self, site: String) {
         #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.report_site(&site));
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let Some(pages) = self.pages() {
             pages.report_site(&site);
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         let _ = site;
     }
 
     fn clear_site(&self, site: String) {
         #[cfg(target_os = "linux")]
         self.thread.run(move |runtime| runtime.clear_site(&site));
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let Some(pages) = self.pages() {
             pages.clear_site(&site);
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         let _ = site;
     }
 }

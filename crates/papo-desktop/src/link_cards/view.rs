@@ -108,7 +108,7 @@ fn card_view<S: TimelineHost>(
         parts = parts.child(line);
     }
     // The card's picture box bounds: the card is as wide as Embed size.
-    let bounds = super::picture_bounds(style.embed_bounds, lead_gap_pt);
+    let bounds = super::picture_bounds(card, style.embed_bounds, lead_gap_pt);
     // A provider's track in the conversation: its cover row, then its strip (§15.4), in
     // place of the title, description, fields and picture.
     let track = player_of(at, preview)
@@ -320,12 +320,10 @@ fn picture<S: TimelineHost>(
         cell = cell.label(label);
         let chip = provider_chip(&provider, chip_tile, look);
         let plays = style.interactive && style.surface == MediaSurface::Timeline;
-        cell = match player_of(at, preview).filter(|_| plays) {
-            // The player's layers sit beside the poster, not in it: the poster's keys (Enter
-            // and Space open the viewer) must not take the ask's.
-            // The box at its exact size: beside it sits the column for the live player's
-            // buttons, outside the card's width, so the box keeps Embed size.
-            Some((key, descriptor)) => player::player::<S>(
+        if let Some((key, descriptor)) = player_of(at, preview).filter(|_| plays) {
+            // Enter and Space belong to the ask, so its layers sit beside the poster.
+            // The player draws its own edge around the media, excluding its controls.
+            return Some(player::player::<S>(
                 el().size(boxed.width_pt, boxed.height_pt)
                     .radius(look.radius(RADIUS_CARD))
                     .clip_rounded(look.radius(RADIUS_CARD)),
@@ -339,11 +337,11 @@ fn picture<S: TimelineHost>(
                     players: &style.players,
                 },
                 look,
-            ),
-            // Pins, search and confirmations never play (§15.1), and a provider off the
-            // allowlist has no player: the page opens in the browser.
-            None => cell.child(chip).child(open_disc::<S>(at, style, look)),
-        };
+            ));
+        }
+        // Pins, search and confirmations never play (§15.1), and a provider off the
+        // allowlist has no player: the page opens in the browser.
+        cell = cell.child(chip).child(open_disc::<S>(at, style, look));
     }
     Some(cell.child(inner_edge(look)))
 }

@@ -6,6 +6,13 @@
 //! through.
 //!
 //! Owns the request and what its answer means; holding the remote is `camera_source`'s.
+#![cfg_attr(
+    target_os = "macos",
+    expect(
+        dead_code,
+        reason = "macOS asks `AVFoundation` (`system_access`); only the answer's type is used there"
+    )
+)]
 
 use std::collections::HashMap;
 use std::os::fd::OwnedFd;

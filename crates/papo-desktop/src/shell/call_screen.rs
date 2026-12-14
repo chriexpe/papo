@@ -50,6 +50,9 @@ pub(in crate::shell) enum Pick {
     Screen(SharedScreen),
     Cancelled,
     Unreachable,
+    /// macOS refused Papo recording the screen.
+    #[cfg(target_os = "macos")]
+    Refused,
     Failed,
 }
 
@@ -88,6 +91,8 @@ impl Shell {
                 }
                 screen_picker::Picked::Cancelled => (Pick::Cancelled, None),
                 screen_picker::Picked::Unreachable => (Pick::Unreachable, None),
+                #[cfg(target_os = "macos")]
+                screen_picker::Picked::Refused => (Pick::Refused, None),
                 screen_picker::Picked::Failed => (Pick::Failed, None),
             };
             updates.send_tx(move |shell, tx| shell.screen_picked(serial, pick, tx));
@@ -168,6 +173,11 @@ impl Shell {
             Pick::Cancelled => false,
             Pick::Unreachable => {
                 self.call_notice(CallNotice::ShareUnreachable, tx);
+                true
+            }
+            #[cfg(target_os = "macos")]
+            Pick::Refused => {
+                self.call_notice(CallNotice::ShareRefused, tx);
                 true
             }
             Pick::Failed => {

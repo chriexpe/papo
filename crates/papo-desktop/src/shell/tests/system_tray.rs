@@ -298,7 +298,7 @@ fn start_at_login_follows_the_system_s_login_item() {
     assert!(!off.contains(hidden), "{off}");
     let waiting = rows_when(Some(Holds::WaitingForApproval));
     assert!(
-        waiting.contains("Waiting for the system to allow it"),
+        waiting.contains(crate::strings::settings_start_at_login_waiting()),
         "{waiting}"
     );
     let on = rows_when(Some(Holds::On));

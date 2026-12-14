@@ -1,12 +1,12 @@
 //! The shell's side of the camera (`docs/design.md` §17.2, §17.6, §17.9): its presses on the
-//! stage and the pill, the camera beside Join, the Camera portal's access asked for on those
-//! presses only, the cameras' menu and the pick.
+//! stage and the pill, the camera beside Join, access asked for on those presses only (the
+//! Camera portal, or macOS), the cameras' menu and the pick.
 //!
-//! Turning the camera on needs access first: a press without it asks the portal and remembers
-//! what it was for (the call's camera, the camera beside Join, Test camera, the cameras' menu);
-//! the answer does each, if it still makes sense (the call it was pressed in, a Join not yet
-//! pressed), or says why not in a notice and leaves the camera off. Nothing else asks: opening a page, a conversation
-//! or a call never turns a camera on. Turning it off never waits.
+//! Turning the camera on needs access first: a press without it asks and remembers what it was
+//! for (the call's camera, the camera beside Join, Test camera, the cameras' menu); the answer
+//! does each, if it still makes sense (the call it was pressed in, a Join not yet pressed), or
+//! says why not in a notice and leaves the camera off. Nothing else asks: opening a page, a
+//! conversation or a call never turns a camera on. Turning it off never waits.
 //!
 //! Owns these transitions; the access and the camera's source are `camera_source`'s, the call's
 //! state `call`'s, Test camera `shell/camera_test.rs`'s.
@@ -94,31 +94,15 @@ impl Shell {
         }
     }
 
-    /// Asks the Camera portal, on the SDK's runtime: an unanswered dialog never holds the window
-    /// or quitting up. Only called with the SDK open.
+    /// Asks the Camera portal, or macOS, on the SDK's runtime: an unanswered dialog never holds
+    /// the window or quitting up. Only called with the SDK open.
     fn ask_camera_access(&self) {
         let Some(sdk) = &self.sdk else {
             return;
         };
         let updates = sdk.updates();
         sdk.run(move |_client| async move {
-            #[cfg(target_os = "windows")]
-            let access = if tokio::task::spawn_blocking(|| papo_call::open_camera(None).is_some())
-                .await
-                .unwrap_or(false)
-            {
-                CameraAccess::Granted
-            } else {
-                CameraAccess::NoCamera
-            };
-            #[cfg(unix)]
-            let access = match zbus::Connection::session().await {
-                Ok(connection) => crate::camera_portal::ask(&connection).await,
-                Err(error) => {
-                    log::warn!("no session bus for the Camera portal: {error}");
-                    CameraAccess::NoPortal
-                }
-            };
+            let access = ask_camera().await;
             updates.send_tx(move |shell, tx| shell.camera_access_answered(access, tx));
         });
     }
@@ -339,5 +323,41 @@ impl Shell {
         // A call's camera reopens with it; Test camera's own capture starts again with it.
         self.call_press(Event::DevicesChanged);
         self.restart_own_camera_test();
+    }
+}
+
+/// Windows asks nothing first: the camera is there if one opens.
+#[cfg(target_os = "windows")]
+async fn ask_camera() -> CameraAccess {
+    let opens = tokio::task::spawn_blocking(|| papo_call::open_camera(None).is_some())
+        .await
+        .unwrap_or(false);
+    if opens {
+        CameraAccess::Granted
+    } else {
+        CameraAccess::NoCamera
+    }
+}
+
+/// The Camera portal's answer, where the desktop has one.
+#[cfg(all(unix, not(target_os = "macos")))]
+async fn ask_camera() -> CameraAccess {
+    match zbus::Connection::session().await {
+        Ok(connection) => crate::camera_portal::ask(&connection).await,
+        Err(error) => {
+            log::warn!("no session bus for the Camera portal: {error}");
+            CameraAccess::NoPortal
+        }
+    }
+}
+
+/// macOS's answer: allowed, the system's own camera opens (no portal, outside a sandbox);
+/// refused, the notice says macOS refused it, with Open System Settings.
+#[cfg(target_os = "macos")]
+async fn ask_camera() -> CameraAccess {
+    if crate::system_access::ask(crate::system_access::Device::Camera).await {
+        CameraAccess::NoPortal
+    } else {
+        CameraAccess::Declined
     }
 }

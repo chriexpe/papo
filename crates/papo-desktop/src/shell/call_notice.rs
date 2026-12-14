@@ -13,8 +13,29 @@ use rune::{Align, Side, Tx};
 
 use super::Shell;
 use crate::call::CallNotice;
-use crate::notice::{Notice, NoticeAt, Refusal};
+use crate::notice::{Fix, Notice, NoticeAt, Refusal};
 use crate::strings;
+
+/// What puts `notice` right, where the system has a place for it: on macOS, the System Settings
+/// pane that allows what it refused.
+fn call_notice_fix(notice: CallNotice) -> Option<Fix> {
+    #[cfg(target_os = "macos")]
+    {
+        use crate::system_settings::Pane;
+        let pane = match notice {
+            CallNotice::CameraRefused(crate::camera_source::Refusal::Declined) => Pane::Camera,
+            CallNotice::MicrophoneRefused => Pane::Microphone,
+            CallNotice::ShareRefused => Pane::ScreenRecording,
+            _ => return None,
+        };
+        Some(Fix::SystemSettings(pane))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = notice;
+        None
+    }
+}
 
 impl Shell {
     /// Says `notice` in the notice pill.
@@ -22,7 +43,7 @@ impl Shell {
         let Some(words) = self.call_notice_words(notice) else {
             return;
         };
-        self.refuse(Refusal::Call(words), tx);
+        self.refuse(Refusal::Call(words, call_notice_fix(notice)), tx);
     }
 
     /// What `notice` says; none for a fallback with no device chosen any more (it was chosen
@@ -41,6 +62,10 @@ impl Shell {
             CallNotice::CameraRefused(refusal) => {
                 Some(strings::call_camera_refused(refusal).to_owned())
             }
+            #[cfg(target_os = "macos")]
+            CallNotice::MicrophoneRefused => Some(strings::call_mic_refused().to_owned()),
+            #[cfg(target_os = "macos")]
+            CallNotice::ShareRefused => Some(strings::call_share_refused().to_owned()),
             CallNotice::FellBack { device, reason } => {
                 let name = self.fallen_back_name(device)?;
                 Some(match reason {
@@ -63,7 +88,7 @@ impl Shell {
             side: Side::Top,
             align: Align::Start,
         };
-        if !matches!(notice.refusal, Refusal::Call(_)) {
+        if !matches!(notice.refusal, Refusal::Call(..)) {
             return composer;
         }
         if self.settings.is_some() {

@@ -724,6 +724,8 @@ mod navigate;
 mod new_message;
 mod notification_permission;
 mod notified;
+#[cfg(target_os = "macos")]
+mod os_access;
 mod outgoing;
 mod own_pictures;
 mod picker;

@@ -70,7 +70,11 @@ pub(crate) fn settings_start_at_login_failed() -> &'static str {
 
 /// Start at login's line while the system asks the person, and after they say no.
 pub(crate) fn settings_start_at_login_waiting() -> &'static str {
-    text!("settings.start_at_login_waiting")
+    if cfg!(target_os = "macos") {
+        text!("settings.start_at_login_waiting_mac")
+    } else {
+        text!("settings.start_at_login_waiting")
+    }
 }
 
 pub(crate) fn settings_start_at_login_declined() -> &'static str {

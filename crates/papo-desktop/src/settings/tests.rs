@@ -289,7 +289,7 @@ fn supported_background_appears_after_preview_with_its_current_status() {
     assert_eq!(rows[1].sub.as_deref(), Some("Loading"));
     // Quality follows the gallery, Blur strength only while Blur is chosen.
     assert_eq!(rows[2].id, RowId::CameraQuality);
-    assert!(matches!(&rows[2].kind, super::rows::Kind::Choice(name) if name == "Full"));
+    assert!(matches!(&rows[2].kind, Kind::Choice(name) if name == "Full"));
 }
 
 fn voice_rows(processing_available: bool) -> Vec<RowId> {

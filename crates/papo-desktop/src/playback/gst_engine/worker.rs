@@ -41,7 +41,6 @@ struct Steering {
     playing: bool,
     looping: bool,
     muted: bool,
-    volume: f32,
     /// A seek waiting for the first frame or for an in-flight seek to finish.
     pending_seek: Option<PendingSeek>,
     /// The seek currently flushing/prerolling on the pipeline, awaiting `AsyncDone`.
@@ -76,7 +75,6 @@ impl Worker {
             playing: self.setup.playing,
             looping: self.setup.looping,
             muted: self.setup.muted,
-            volume: self.setup.volume,
             pending_seek: (self.setup.start_ms > 0).then_some(PendingSeek {
                 position_ms: self.setup.start_ms,
                 seq: Some(0),
@@ -87,7 +85,11 @@ impl Worker {
             asked: gst::State::Paused,
             reroute: false,
         };
-        set_loudness(&graph, &steering);
+        {
+            let mut sound = loudness(&graph);
+            sound.set_muted(steering.muted);
+            sound.set_volume(self.setup.volume);
+        }
         if graph.pipeline.set_state(gst::State::Paused).is_err() {
             self.set_state(PlayerState::Failed(PlaybackFailure::Broken));
         }
@@ -157,16 +159,14 @@ impl Worker {
                 Command::Looping(looping) => steering.looping = looping,
                 Command::Muted(muted) => {
                     steering.muted = muted;
-                    set_loudness(graph, steering);
-                    // A muted player stayed out of the call; heard again, it may belong there.
-                    if !muted {
+                    if muted {
+                        loudness(graph).set_muted(steering.muted);
+                    } else {
+                        // Keep the old device silent until the call can take the sound.
                         steering.reroute = true;
                     }
                 }
-                Command::Volume(volume) => {
-                    steering.volume = volume;
-                    set_loudness(graph, steering);
-                }
+                Command::Volume(volume) => loudness(graph).set_volume(volume),
                 Command::FrameBox(box_px) => refit(graph, box_px),
                 Command::Reroute => steering.reroute = true,
             }
@@ -367,9 +367,18 @@ impl Worker {
             .filter_map(|(i, o)| (o.route != self.outputs.route_from(o.route, muted)).then_some(i))
             .collect();
         if indices.is_empty() {
+            drop(sound);
+            if !steering.reroute {
+                loudness(graph).set_muted(steering.muted);
+            }
             return true;
         }
-        // Build replacements before querying position and stopping the old sink.
+        // A call withdraws its route after silencing its speaker. Reopening
+        // the player's device can take time that nobody heard.
+        let leaving_call = indices.iter().all(|&i| sound[i].route.through_call());
+        let at_withdrawal = leaving_call
+            .then(|| graph.pipeline.query_position::<gst::ClockTime>())
+            .flatten();
         let Ok(replacements) = (0..indices.len())
             .map(|_| self.outputs.sink(muted))
             .collect::<Result<Vec<_>, _>>()
@@ -379,10 +388,12 @@ impl Worker {
             self.set_state(PlayerState::Failed(PlaybackFailure::Unavailable));
             return false;
         };
-        // Sample exact nanosecond position before stopping the old sink and advance by the
-        // elapsed clock time until the old sink reached Null while playing.
+        // Another call can take over while the old one still plays. In that case,
+        // as when leaving our own device, count audio until the old sink stops.
+        let at_withdrawal =
+            at_withdrawal.filter(|_| replacements.iter().all(|(route, _)| !route.through_call()));
         let playing = graph.pipeline.current_state() == gst::State::Playing;
-        let position = graph.pipeline.query_position::<gst::ClockTime>();
+        let position = at_withdrawal.or_else(|| graph.pipeline.query_position::<gst::ClockTime>());
         let before_stop = gst::SystemClock::obtain().time();
         let mut stopped_at = before_stop;
         let moved: Result<(), PlaybackFailure> = indices
@@ -399,9 +410,10 @@ impl Worker {
             self.set_state(PlayerState::Failed(PlaybackFailure::Unavailable));
             return false;
         }
+        loudness(graph).set_muted(steering.muted);
         let fallback = gst::ClockTime::from_mseconds(self.lock().position_ms);
         let mut cut = position.unwrap_or(fallback);
-        if playing && position.is_some() {
+        if playing && position.is_some() && at_withdrawal.is_none() {
             cut += stopped_at.saturating_sub(before_stop);
             if let Some(duration) = graph.pipeline.query_duration::<gst::ClockTime>() {
                 cut = cut.min(duration);
@@ -466,13 +478,12 @@ fn seek_time(graph: &Graph, position: gst::ClockTime) -> bool {
     graph.pipeline.seek_simple(flags, position).is_ok()
 }
 
-/// The sound as `steering` says.
-fn set_loudness(graph: &Graph, steering: &Steering) {
+/// The gain follows volume changes even while an unmute waits for the right output.
+fn loudness(graph: &Graph) -> std::sync::MutexGuard<'_, pipeline::Loudness> {
     graph
         .loudness
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .set(steering.muted, steering.volume);
 }
 
 /// A pipeline's frames fitted into `box_px` from now on; nothing before its video appeared.

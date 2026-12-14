@@ -57,11 +57,12 @@ impl Heard {
             .clone()
     }
 
-    /// A synchronised sink that records what it plays here, 5 ms at a time as a device plays
-    /// it: what it holds when stopped is never counted.
+    /// A synchronised sink that records what it plays here, 1 ms at a time as a device plays
+    /// it. A handoff records a whole buffer at its start, so measure more finely than the
+    /// 5 ms limit on a move.
     fn sink(self: &Arc<Heard>) -> gst::Element {
         let pieces = gst::ElementFactory::make("audiobuffersplit")
-            .property("output-buffer-duration", gst::Fraction::new(1, 200))
+            .property("output-buffer-duration", gst::Fraction::new(1, 1_000))
             .build()
             .unwrap();
         let sink = gst::ElementFactory::make("fakesink")
@@ -213,8 +214,8 @@ fn moves(order: &[u64]) -> Vec<(u64, u64)> {
         .collect()
 }
 
-/// Each sink stops partway through what it is playing, and the next starts where that is: at
-/// most a piece of sound (5 ms) is heard again, and none skipped beyond another piece.
+/// Each sink stops partway through what it is playing, and the next starts where that is.
+/// At most 5 ms of sound is heard again, and no more than 5 ms skipped.
 fn assert_moves_clean(moves: &[(u64, u64)]) {
     let piece = RATE / 200;
     for (from, to) in moves {

@@ -36,7 +36,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.request.ImageRequest
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -144,7 +143,7 @@ internal fun MediaViewer(
                     val center = with(density) { Offset(maxWidth.toPx() / 2, maxHeight.toPx() / 2) }
                     Box(
                         Modifier.fillMaxSize()
-                            .hazeSource(haze)
+                            .glassBackdrop(haze)
                             .testTag("viewer-backdrop")
                             .clickable(onClickLabel = ui(R.string.close_media), onClick = onClose)
                             .pointerInput(media.id, center, width, height) {

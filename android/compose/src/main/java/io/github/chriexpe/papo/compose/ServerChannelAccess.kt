@@ -26,7 +26,6 @@ import com.papo.sdk.generated.FfiChannelPermissions
 import com.papo.sdk.generated.FfiOperationValue
 import com.papo.sdk.generated.FfiUpdateChannelPermissionsRequest
 import com.papo.sdk.generated.newChannelRoleAccess
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -73,7 +72,7 @@ internal fun ServerChannelAccess(scope: AccountScope, calls: AdminCalls, id: Str
                 )
             load()
         }
-    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-channel-access")) {
+    SettingsColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-channel-access")) {
         SettingsNote(ui(R.string.channel_access_description))
         if (failed)
             SettingsError(ui(R.string.couldn_t_load_channel_access)) {

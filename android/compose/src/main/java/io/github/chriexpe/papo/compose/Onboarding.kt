@@ -51,7 +51,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeSource
 
 /** The column's widest: the screen keeps it in both its hosts (`docs/design.md` §7). */
 private val COLUMN_WIDTH = 340.dp
@@ -76,7 +75,7 @@ internal fun Welcome(
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     var choosingLanguage by remember { mutableStateOf(false) }
-    OnboardingScreen(Modifier.hazeSource(LocalHaze.current)) {
+    OnboardingScreen(Modifier.glassBackdrop(LocalHaze.current)) {
         OnboardingColumn {
             BrandMark()
             Spacer(Modifier.height(look.spaceXl))

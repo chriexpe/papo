@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAccountId
-import dev.chrisbanes.haze.hazeSource
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -97,7 +96,7 @@ internal fun ActivityTab(
         if (loading && entries.isEmpty())
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = look.spaceXl))
         LazyColumn(
-            Modifier.weight(1f).hazeSource(LocalHaze.current).testTag("notification-list"),
+            Modifier.weight(1f).glassBackdrop(LocalHaze.current).testTag("notification-list"),
             contentPadding = PaddingValues(look.spaceLg, look.spaceMd, look.spaceLg, bottom),
             verticalArrangement = Arrangement.spacedBy(look.spaceXs),
         ) {

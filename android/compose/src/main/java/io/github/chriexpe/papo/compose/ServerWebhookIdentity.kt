@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiUpdateWebhookIdentityRequest
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -78,7 +77,7 @@ internal fun ServerWebhookIdentity(
             }
         }
     val pick = { picker.launch(arrayOf("image/png", "image/jpeg", "image/gif", "image/webp")) }
-    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("admin-webhook")) {
+    SettingsColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("admin-webhook")) {
         RowGroup {
             row { SettingRow(ui(R.string.webhook_name), summary = hook.name.orEmpty()) }
             row {

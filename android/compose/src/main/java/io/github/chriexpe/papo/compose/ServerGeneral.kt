@@ -14,7 +14,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.SecretBytes
 import com.papo.sdk.generated.FfiPatchServerRequest
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -78,7 +77,7 @@ internal fun GeneralServerSettings(
                 )
             )
     }
-    SettingsColumn(Modifier.hazeSource(LocalHaze.current).testTag("server-general-settings")) {
+    SettingsColumn(Modifier.glassBackdrop(LocalHaze.current).testTag("server-general-settings")) {
         RowGroup {
             row {
                 SettingRow(

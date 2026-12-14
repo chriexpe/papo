@@ -2,6 +2,7 @@
 
 package io.github.chriexpe.papo.compose
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +24,7 @@ import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** Glass, 0–1 (Shape and type's slider): 0 is solid; above it, the more, the clearer the frost. */
+/** Glass, 0–1 (Shape and type's slider): 0 is solid; above it, the more, the clearer the glass. */
 internal val LocalGlass = compositionLocalOf { 0.5f }
 
 /** The frost's tint at Glass 0+ and how much clearer it gets at 100 %: 50 % keeps 0.78. */
@@ -39,34 +40,47 @@ internal fun GlassPill(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius.dp),
     content: @Composable () -> Unit,
 ) {
-    val color = MaterialTheme.colorScheme.surface
-    val level = LocalGlass.current
+    val colors = PapoTheme.colors
+    val color = colors.surfacePill
+    val background = colors.surfaceContent
+    val level = LocalGlass.current.coerceIn(0f, 1f)
     val haze = LocalHaze.current
+    val oled = colors.dark && background == Color.Black
     Box(
         modifier
+            .pillElevationShadow(shape, dark = colors.dark, oled = oled)
             .clip(shape)
             .then(
-                if (level > 0f)
-                    Modifier.hazeEffect(
-                        haze,
-                        style =
-                            HazeStyle(
-                                backgroundColor = MaterialTheme.colorScheme.background,
-                                tint =
-                                    HazeTint(
-                                        color.copy(alpha = FROST_TINT - FROST_CLEARING * level)
-                                    ),
-                                blurRadius = 24.dp,
-                                noiseFactor = 0.035f,
-                                fallbackTint = HazeTint(color),
-                            ),
-                    )
-                else Modifier.background(color)
+                when {
+                    level <= 0f -> Modifier.background(color)
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                        Modifier.liquidGlass(
+                            hazeState = haze,
+                            shape = shape,
+                            level = level,
+                            surfaceColor = color,
+                            backgroundColor = background,
+                            params =
+                                if (colors.dark) DarkLiquidGlassParams else LightLiquidGlassParams,
+                        )
+                    else ->
+                        Modifier.hazeEffect(
+                            haze,
+                            style =
+                                HazeStyle(
+                                    backgroundColor = background,
+                                    tint =
+                                        HazeTint(
+                                            color.copy(alpha = FROST_TINT - FROST_CLEARING * level)
+                                        ),
+                                    blurRadius = 24.dp,
+                                    noiseFactor = 0.035f,
+                                    fallbackTint = HazeTint(color),
+                                ),
+                        )
+                }
             )
-            .border(
-                BorderStroke(0.7.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
-                shape,
-            )
+            .border(BorderStroke(1.dp, colors.linePill), shape)
     ) {
         content()
     }

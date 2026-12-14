@@ -42,7 +42,6 @@ import com.papo.sdk.generated.FfiChannelKind
 import com.papo.sdk.generated.FfiConnectionState
 import com.papo.sdk.generated.FfiMemberItem
 import com.papo.sdk.generated.displayName
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 @Composable
@@ -136,7 +135,7 @@ internal fun ConversationList(
                     state = resultsList,
                     modifier =
                         Modifier.fillMaxSize()
-                            .hazeSource(LocalHaze.current)
+                            .glassBackdrop(LocalHaze.current)
                             .testTag("conversation-results"),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottom),
                 ) {

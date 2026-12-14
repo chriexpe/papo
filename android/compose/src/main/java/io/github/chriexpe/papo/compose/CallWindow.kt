@@ -76,6 +76,7 @@ internal fun CallWindowHost(content: @Composable () -> Unit) {
     }
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalCallPicturesHidden provides inWindow) { content() }
+        if (!inWindow) TalkButton(call)
         if (inWindow && call != null && spotlit != null) {
             val person = call.people.firstOrNull { it.userId == spotlit.userId }
             if (person != null)

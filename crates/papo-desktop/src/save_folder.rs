@@ -44,7 +44,8 @@ fn download_dir(text: &str, home: &Path) -> Option<PathBuf> {
     path.is_absolute().then_some(path)
 }
 
-#[cfg(all(unix, test))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     //! The Downloads folder as user-dirs files name it.
 

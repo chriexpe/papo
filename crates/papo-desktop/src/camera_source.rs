@@ -262,7 +262,8 @@ fn synthetic_requested() -> bool {
         && std::env::var_os("PAPO_SYNTHETIC_CAMERA").is_some_and(|value| value == "1")
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use super::*;
     use std::os::unix::net::UnixStream;

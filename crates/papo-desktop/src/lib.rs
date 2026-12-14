@@ -103,7 +103,8 @@ mod person_avatar;
 mod picker;
 mod playback;
 mod portal_request;
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod private_bus;
 mod profile_dir;
 mod progress_ring;

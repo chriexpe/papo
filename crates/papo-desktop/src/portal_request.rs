@@ -141,7 +141,8 @@ fn request_path(connection: &zbus::Connection, token: &str) -> String {
 }
 
 /// The Request path a fake portal on a test bus answers `sender`'s request with `options` at.
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 pub(crate) fn fake_request_path(
     header: &zbus::message::Header<'_>,
     options: &HashMap<String, OwnedVariant>,

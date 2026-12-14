@@ -12,7 +12,8 @@
 mod network;
 #[cfg(unix)]
 mod sleep;
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests;
 
 use papo_sdk::{ClientError, ClientHandle};

@@ -22,6 +22,10 @@ const KEEPALIVE: Duration = Duration::from_secs(1);
 const KEEPALIVE_LOOK: Duration = Duration::from_millis(250);
 /// Bytes in one BGRA pixel.
 const BYTES_PER_PIXEL: usize = 4;
+/// How long each frame is said to last: one frame at the most the call sends a second.
+/// `videorate` needs a duration on every buffer (GStreamer 1.24 aborts on one without), and a
+/// pushed frame has no rate of its own.
+const FRAME_DURATION: gst::ClockTime = gst::ClockTime::from_nseconds(1_000_000_000 / 30);
 
 /// The host's side of a frame-fed screen: where its frames go. Cloning shares the screen.
 #[derive(Clone)]
@@ -81,10 +85,11 @@ impl ScreenFrames {
             .field("framerate", gst::Fraction::new(0, 1))
             .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
             .build();
-        let sample = gst::Sample::builder()
-            .buffer(&gst::Buffer::from_mut_slice(packed))
-            .caps(&caps)
-            .build();
+        let mut buffer = gst::Buffer::from_mut_slice(packed);
+        if let Some(buffer) = buffer.get_mut() {
+            buffer.set_duration(FRAME_DURATION);
+        }
+        let sample = gst::Sample::builder().buffer(&buffer).caps(&caps).build();
         let mut feed = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
         if feed.closed {
             return false;

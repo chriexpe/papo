@@ -203,6 +203,8 @@ pub(crate) fn error_name_taken() -> &'static str {
 pub(crate) fn error_keyring() -> &'static str {
     if cfg!(target_os = "macos") {
         text!("sign_in.error.keyring_mac")
+    } else if cfg!(windows) {
+        text!("sign_in.error.keyring_windows")
     } else {
         text!("sign_in.error.keyring")
     }

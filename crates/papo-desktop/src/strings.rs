@@ -280,6 +280,52 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn windows_labels_name_the_services_and_distinguish_the_two_logo_keys() {
+        use rune::Modifier::{SuperLeft, SuperRight};
+        assert!(super::error_keyring().contains("Windows Credential Manager"));
+        assert_eq!(super::settings_version(), "Papo for Windows");
+        assert!(super::settings_close_to_tray_none().contains("system tray"));
+        assert!(super::settings_ptt_key_focus_sub().contains("active window"));
+        assert_eq!(super::file_show(), "Show in File Explorer");
+        assert_eq!(super::saved_show(), super::file_show());
+        assert_eq!(super::modifier_key(SuperLeft), "Left Windows key");
+        assert_eq!(super::modifier_key(SuperRight), "Right Windows key");
+        assert!(super::settings_ptt_key_types().contains("Windows key"));
+        for (catalog, manager, explorer) in [
+            (
+                include_str!("../strings/papo/en-US.json"),
+                "Windows Credential Manager",
+                "File Explorer",
+            ),
+            (
+                include_str!("../strings/papo/pt-BR.json"),
+                "Gerenciador de Credenciais do Windows",
+                "Explorador de Arquivos",
+            ),
+        ] {
+            let messages: Value = serde_json::from_str(catalog).unwrap();
+            assert!(
+                messages["sign_in.error.keyring_windows"]
+                    .as_str()
+                    .unwrap()
+                    .contains(manager)
+            );
+            for key in ["file.show_windows", "saved.show_windows"] {
+                assert!(messages[key].as_str().unwrap().contains(explorer));
+            }
+            for key in [
+                "key.super_left_windows",
+                "key.super_right_windows",
+                "settings.ptt_key_types_windows",
+            ] {
+                let line = messages[key].as_str().unwrap();
+                assert!(line.contains("Windows") && !line.contains("Super"));
+            }
+        }
+    }
+
     #[test]
     fn every_locale_translates_every_string() {
         let source = keys(include_str!("../strings/papo/en-US.json"));

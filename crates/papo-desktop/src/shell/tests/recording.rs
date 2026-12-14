@@ -257,3 +257,36 @@ fn hiding_or_closing_stops_an_opening_recorder_and_keeps_its_draft() {
         assert_eq!(rt.state.composer.shown().unwrap().1.edit.text, "keep");
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn a_windows_privacy_refusal_returns_to_the_composer() {
+    let mut rt = recording("");
+    rt.update(|shell, tx| {
+        assert!(!shell.recording_allowed(0, true, tx));
+        assert!(!shell.recording_allowed(1, false, tx));
+    });
+    rt.frame(FRAME_S);
+    assert!(rt.find(RECORDER_KEY).is_none());
+    assert!(tree(&rt).contains(crate::strings::microphone_blocked()));
+    click(&mut rt, crate::notice::NOTICE_FIX_KEY);
+    assert_eq!(
+        crate::system_settings::opened(),
+        Some(crate::system_settings::Pane::Microphone)
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn a_late_microphone_answer_does_not_start_a_stopped_recording() {
+    for allowed in [true, false] {
+        let mut rt = recording("");
+        rt.update(move |shell, tx| {
+            shell.record_pressed(tx);
+            assert!(!shell.recording_allowed(1, allowed, tx));
+            assert_eq!(shell.recording_stop_wanted(), None);
+            assert!(shell.notice.is_none());
+            assert!(!shell.recording_allowed(1, true, tx));
+        });
+    }
+}

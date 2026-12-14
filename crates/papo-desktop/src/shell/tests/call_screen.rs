@@ -285,3 +285,14 @@ fn a_screen_macos_refused_says_so_and_offers_its_settings() {
         Some(crate::system_settings::Pane::ScreenRecording)
     );
 }
+
+#[cfg(windows)]
+#[test]
+fn a_picker_denial_does_not_direct_people_to_the_programmatic_capture_switch() {
+    let (mut rt, _inbox) = with_camera(true);
+    open_hangout(&mut rt);
+    post(&mut rt, call(7, false, false));
+    answered(&mut rt, Pick::Refused);
+    assert!(tree(&rt).contains(strings::call_share_refused()));
+    assert!(rt.find(crate::notice::NOTICE_FIX_KEY).is_none());
+}

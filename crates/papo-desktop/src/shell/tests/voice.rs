@@ -104,6 +104,30 @@ fn losing_window_visibility_releases_the_microphone_test_on_its_own_page() {
     assert!(rt.state.voice.mic_test.is_none());
 }
 
+#[cfg(windows)]
+#[test]
+fn a_refused_microphone_test_stops_and_offers_the_settings_page() {
+    let mut rt = super::app();
+    open(&mut rt);
+    click(&mut rt, "settings-nav-Voice");
+    listed(&mut rt, lists(), true);
+    click(&mut rt, "settings-mic-test");
+    rt.update(|shell, tx| {
+        let number = shell.voice.tests_started;
+        assert!(!shell.test_mic_answered(number - 1, false, tx));
+        assert!(shell.test_mic_answered(number, false, tx));
+        assert!(!shell.test_mic_answered(number, true, tx));
+    });
+    rt.frame(FRAME_S);
+    assert!(rt.state.voice.mic_test.is_none());
+    assert!(tree(&rt).contains(crate::strings::microphone_blocked()));
+    click(&mut rt, crate::notice::NOTICE_FIX_KEY);
+    assert_eq!(
+        crate::system_settings::opened(),
+        Some(crate::system_settings::Pane::Microphone)
+    );
+}
+
 #[test]
 fn test_microphone_runs_only_while_pressed_and_stops_when_its_page_goes() {
     let mut rt = super::app();

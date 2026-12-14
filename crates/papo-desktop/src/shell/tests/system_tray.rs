@@ -33,7 +33,7 @@ fn with_a_tray_the_close_button_hides_the_window_and_the_app_runs_on() {
     assert!(!rt.state.window.shown());
 }
 
-// Linux: without a tray nothing reopens the window (macOS has the Dock).
+// Linux and Windows: without a tray nothing reopens the window (macOS has the Dock).
 #[cfg(not(target_os = "macos"))]
 #[test]
 fn without_a_tray_or_with_close_to_tray_off_the_close_button_quits() {
@@ -62,7 +62,7 @@ fn ctrl_w_hides_to_the_tray_and_ctrl_q_quits() {
     assert_eq!(quitting.shell_request, Some(rune::Shell::Quit));
 }
 
-// Linux: without a tray nothing reopens the window (macOS has the Dock).
+// Linux and Windows: without a tray nothing reopens the window (macOS has the Dock).
 #[cfg(not(target_os = "macos"))]
 #[test]
 fn without_a_tray_close_to_tray_says_why_instead_of_a_switch() {
@@ -71,7 +71,7 @@ fn without_a_tray_close_to_tray_says_why_instead_of_a_switch() {
     click(&mut rt, &format!("settings-nav-{:?}", PageId::General));
     let tree = tree(&rt);
     assert!(
-        tree.contains("No tray on this desktop, so closing quits"),
+        tree.contains(crate::strings::settings_close_to_tray_none()),
         "{tree}"
     );
     let row = rt
@@ -82,7 +82,7 @@ fn without_a_tray_close_to_tray_says_why_instead_of_a_switch() {
     assert!(!row.focusable, "nothing to flip");
 }
 
-// Linux: without a tray nothing reopens the window (macOS has the Dock).
+// Linux and Windows: without a tray nothing reopens the window (macOS has the Dock).
 #[cfg(not(target_os = "macos"))]
 #[test]
 fn a_hidden_start_waits_for_the_tray_and_shows_the_window_when_none_can_show_it() {
@@ -303,4 +303,14 @@ fn start_at_login_follows_the_system_s_login_item() {
     );
     let on = rows_when(Some(Holds::On));
     assert!(on.contains(hidden), "{on}");
+    assert!(rt.find("settings-open-login-items").is_none());
+    rt.update(|shell, _tx| {
+        shell.login_item_read(Some(Holds::WaitingForApproval));
+    });
+    rt.frame(FRAME_S);
+    click(&mut rt, "settings-open-login-items");
+    assert_eq!(
+        crate::system_settings::opened(),
+        Some(crate::system_settings::Pane::LoginItems)
+    );
 }

@@ -127,7 +127,16 @@ impl PushToTalkKey {
     /// written there): F9, Ctrl and the backquote key, Right Ctrl.
     pub(crate) fn label(&self) -> String {
         match self {
-            PushToTalkKey::Key(shortcut) => shortcut.keycaps().join(KEYCAP_JOINER),
+            PushToTalkKey::Key(shortcut) => shortcut
+                .keycaps()
+                .iter()
+                .map(|cap| match cap.as_str() {
+                    "Super" if cfg!(windows) => "Win",
+                    "Return" if cfg!(windows) => "Enter",
+                    other => other,
+                })
+                .collect::<Vec<_>>()
+                .join(KEYCAP_JOINER),
             PushToTalkKey::Modifier(modifier) => crate::strings::modifier_key(*modifier).to_owned(),
         }
     }

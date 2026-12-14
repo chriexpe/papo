@@ -79,7 +79,7 @@ impl Shell {
             self.camera_wish_refused(&wish);
             return;
         };
-        if media.devices.camera().readiness() == Readiness::Ready {
+        if media.devices.camera().on_press() == Readiness::Ready {
             self.camera_wish_granted(wish);
             return;
         }
@@ -326,9 +326,12 @@ impl Shell {
     }
 }
 
-/// Windows asks nothing first: the camera is there if one opens.
+/// Check Windows privacy settings before trying to open a camera.
 #[cfg(target_os = "windows")]
 async fn ask_camera() -> CameraAccess {
+    if !crate::system_access::ask(crate::system_access::Device::Camera).await {
+        return CameraAccess::Declined;
+    }
     let opens = tokio::task::spawn_blocking(|| papo_call::open_camera(None).is_some())
         .await
         .unwrap_or(false);

@@ -145,6 +145,14 @@ fn without_access_the_press_asks_first_and_a_refusal_turns_nothing_on() {
     let declined = crate::strings::call_camera_refused(crate::camera_source::Refusal::Declined);
     assert!(tree_now.contains(declined), "{tree_now}");
 
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        click(&mut rt, crate::notice::NOTICE_FIX_KEY);
+        assert_eq!(
+            crate::system_settings::opened(),
+            Some(crate::system_settings::Pane::Camera)
+        );
+    }
     // Pressed again, granted: on, for the call it was pressed in.
     click(&mut rt, CAMERA_KEY);
     rt.update(|shell, tx| {
@@ -403,4 +411,28 @@ fn join_pressed_before_access_came_leaves_the_next_join_s_camera_off() {
     sent(&mut inbox);
     granted(&mut rt);
     assert!(!rt.state.call.join_camera(), "the wish went with that Join");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_late_camera_grant_cannot_enable_video_during_a_join_mic_check() {
+    let (mut rt, mut inbox) = with_camera(false);
+    open_hangout(&mut rt);
+    click(&mut rt, CAMERA_KEY);
+    rt.update(|shell, _| {
+        // An outstanding microphone query keeps Join pending even without a live SDK.
+        shell.calls.mic_wish = Some(crate::shell::os_access::MicWish::Join {
+            account: lumen(),
+            channel: hangout(),
+        });
+        shell.call_join_pressed();
+    });
+    assert!(sent(&mut inbox).is_empty());
+    granted(&mut rt);
+    rt.update(|shell, tx| {
+        shell.microphone_answered(0, true, tx);
+    });
+    assert!(
+        matches!(sent(&mut inbox).as_slice(), [Command::Join {settings,..}] if !settings.camera_on)
+    );
 }

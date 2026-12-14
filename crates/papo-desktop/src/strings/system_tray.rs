@@ -56,7 +56,11 @@ pub(crate) fn settings_close_to_tray_sub() -> &'static str {
 
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn settings_close_to_tray_none() -> &'static str {
-    text!("settings.close_to_tray_none")
+    if cfg!(windows) {
+        text!("settings.close_to_tray_none_windows")
+    } else {
+        text!("settings.close_to_tray_none")
+    }
 }
 
 /// Start at login, and the line when it could not be changed.
@@ -72,6 +76,8 @@ pub(crate) fn settings_start_at_login_failed() -> &'static str {
 pub(crate) fn settings_start_at_login_waiting() -> &'static str {
     if cfg!(target_os = "macos") {
         text!("settings.start_at_login_waiting_mac")
+    } else if cfg!(windows) {
+        text!("settings.start_at_login_waiting_windows")
     } else {
         text!("settings.start_at_login_waiting")
     }

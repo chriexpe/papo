@@ -182,10 +182,16 @@ impl CallState {
             }
             Event::CameraPressed => self.camera_control(),
             Event::MicPressed => self.control(|audio| Control::Mute(!audio.mic_muted())),
+            #[cfg(windows)]
+            Event::ListenOnly => self.control(|_| Control::ListenOnly),
             Event::SoundPressed => self.control(|audio| Control::SoundOff(!audio.sound_off())),
             Event::PushToTalk(input) => self.control(|_| Control::PushToTalk(input)),
             Event::LeavePressed { account, channel } => self.leave_pressed(account, channel),
-            Event::RetryPressed { account, attempt } => self.retry_pressed(account, attempt),
+            Event::RetryPressed {
+                account,
+                attempt,
+                mic_allowed,
+            } => self.retry_pressed(account, attempt, mic_allowed),
             Event::EndingDismissed { account, attempt } => {
                 self.ending_dismissed(account, attempt);
                 Effects::none()
@@ -252,7 +258,7 @@ impl CallState {
     }
 
     /// Whether the next Join arrives with the microphone on.
-    #[cfg(any(test, target_os = "macos"))]
+    #[cfg(any(test, windows, target_os = "macos"))]
     pub(crate) fn join_mic(&self) -> bool {
         self.join_mic
     }

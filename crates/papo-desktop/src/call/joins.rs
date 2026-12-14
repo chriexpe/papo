@@ -76,6 +76,7 @@ impl CallState {
         &mut self,
         account: AccountId,
         attempt: CallAttemptId,
+        mic_allowed: bool,
     ) -> Effects<Effect> {
         let Some(ending) = self.shown_ending().filter(|ending| {
             ending.account == account
@@ -90,12 +91,17 @@ impl CallState {
         }
         // The ending stays until the new attempt replaces it: a Join refused before any call
         // starts leaves it, and its retry, where it was.
-        let mic_on = match self.last_audio {
-            Some((last, audio)) if last == attempt => !audio.mic_muted(),
-            _ => self.join_mic_default,
-        };
+        let mic_on = mic_allowed && self.retry_mic(attempt);
         // The camera starts off on every join, a Rejoin included (§17.2).
         self.join(account, channel, mic_on, false)
+    }
+
+    /// Whether a retry would reopen the microphone.
+    pub(crate) fn retry_mic(&self, attempt: CallAttemptId) -> bool {
+        match self.last_audio {
+            Some((last, audio)) if last == attempt => !audio.mic_muted(),
+            _ => self.join_mic_default,
+        }
     }
 
     /// The pill's ✕ on the ending of `account`'s `attempt`.

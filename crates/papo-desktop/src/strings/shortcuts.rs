@@ -158,7 +158,11 @@ pub(crate) fn shortcuts_bold_italic() -> &'static str {
 
 /// Ctrl+Z's row.
 pub(crate) fn shortcuts_undo() -> &'static str {
-    text!("shortcuts.undo")
+    if cfg!(windows) {
+        text!("shortcuts.undo_windows")
+    } else {
+        text!("shortcuts.undo")
+    }
 }
 
 /// A group: keys on a focused message.
@@ -289,4 +293,9 @@ pub(crate) fn jump_list() -> &'static str {
 /// Under a server's own row in Ctrl+K.
 pub(crate) fn jump_server() -> &'static str {
     text!("jump.server")
+}
+
+#[cfg(windows)]
+pub(crate) fn shortcuts_redo() -> &'static str {
+    text!("shortcuts.redo_windows")
 }

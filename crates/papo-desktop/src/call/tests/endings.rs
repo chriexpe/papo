@@ -210,6 +210,7 @@ fn rejoin_joins_the_same_call_with_the_microphone_as_it_was() {
         effects(
             &mut state,
             Event::RetryPressed {
+                mic_allowed: true,
                 account: me(),
                 attempt: other
             },
@@ -221,6 +222,7 @@ fn rejoin_joins_the_same_call_with_the_microphone_as_it_was() {
     let sent = effects(
         &mut state,
         Event::RetryPressed {
+            mic_allowed: true,
             account: me(),
             attempt,
         },
@@ -258,6 +260,45 @@ fn rejoin_joins_the_same_call_with_the_microphone_as_it_was() {
 }
 
 #[test]
+fn a_refused_retry_listens_even_if_the_last_call_sent_audio() {
+    let now = Instant::now();
+    let mut state = with_room(now);
+    let call = active(
+        me(),
+        7,
+        channel(1),
+        CallPhase::Connected,
+        LocalAudio::Live,
+        &[2],
+        &[],
+    );
+    state.step(Event::ClientPosted(Some(call)), now);
+    state.step(
+        Event::ClientPosted(Some(ended(
+            me(),
+            7,
+            channel(1),
+            CallEndReason::ConnectionLost,
+        ))),
+        now,
+    );
+    let attempt = papo_sdk::CallAttemptId::from_raw(7);
+    assert!(state.retry_mic(attempt));
+    let sent = effects(
+        &mut state,
+        Event::RetryPressed {
+            account: me(),
+            attempt,
+            mic_allowed: false,
+        },
+        now,
+    );
+    assert!(
+        matches!(sent.as_slice(), [Effect::Join { settings, .. }] if settings.audio == LocalAudio::MicOff)
+    );
+}
+
+#[test]
 fn no_retry_where_joining_is_not_allowed() {
     let t0 = Instant::now();
     let mut state = CallState::new(true, t0);
@@ -272,6 +313,7 @@ fn no_retry_where_joining_is_not_allowed() {
         effects(
             &mut state,
             Event::RetryPressed {
+                mic_allowed: true,
                 account: me(),
                 attempt
             },

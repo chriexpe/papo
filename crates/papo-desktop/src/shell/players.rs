@@ -298,9 +298,9 @@ impl Shell {
 
     /// Sample native bounds after placement, and on drags that need no frame.
     #[cfg(windows)]
-    pub(crate) fn sync_player_positions(&self) {
+    pub(crate) fn sync_player_positions(&self, draws: Option<(&[rune::NativeViewDraw], f32)>) {
         if let Some(views) = self.players.views() {
-            views.sync_positions();
+            views.sync_positions(draws);
         }
     }
 

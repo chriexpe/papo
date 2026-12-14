@@ -1,9 +1,10 @@
-# Compile an unsigned, per-user installer. No installation or publication.
+# Compile an unsigned, per-user installer. Only a disposable CI runner may test installation.
 param(
     [string]$Compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
     [string]$Runtime = $env:GSTREAMER_1_0_ROOT_MSVC_X86_64,
     [string]$Redist,
-    [switch]$TestDebug
+    [switch]$TestDebug,
+    [switch]$TestInstall
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -91,3 +92,6 @@ if ($LASTEXITCODE) { throw 'Windows installer compilation failed' }
 $name = "Papo-$version-windows-x86_64.exe"
 $hash = (Get-FileHash -LiteralPath "$output\$name" -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -LiteralPath "$output\$name.sha256" -Encoding ascii -Value "$hash  $name"
+if ($TestInstall) {
+    & "$PSScriptRoot\papo-desktop-install-test.ps1" -Installer "$output\$name" -Version $version -Stage $stage -Compiler $Compiler
+}

@@ -201,6 +201,12 @@ fn apply(client: &ClientHandle, account: AccountId, attempt: CallAttemptId, cont
     };
     let done = match control {
         Control::Mute(muted) => handle.set_muted(muted),
+        // Keep both changes on the same fenced handle. A failed mute must
+        // never be followed by a sound restore that could reopen the mic.
+        #[cfg(windows)]
+        Control::ListenOnly => handle
+            .set_muted(true)
+            .and_then(|()| handle.set_sound_off(false)),
         Control::SoundOff(off) => handle.set_sound_off(off),
         Control::Camera(on) => handle.set_camera(on),
         Control::Leave => {

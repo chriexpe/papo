@@ -64,9 +64,9 @@ fn lens(data: [f32; 4], shape: Shape, opacity: f32) -> FxLayer {
         tint,
         tint_amount: 0.0,
         veil: 1.0 - (1.0 - VEIL_LEAST) * clear,
-        // On macOS a live provider page shows through a hole in the canvas (`web_view`): over
+        // On Windows and macOS a live provider page shows through a hole in the canvas (`web_view`): over
         // it the glass lays its veil instead of an opaque fill. Over opaque pixels, no change.
-        preserve_backdrop_alpha: cfg!(target_os = "macos"),
+        preserve_backdrop_alpha: cfg!(any(windows, target_os = "macos")),
         ..LensParams::default()
     })
     .on(shape)

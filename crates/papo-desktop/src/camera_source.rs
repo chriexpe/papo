@@ -37,7 +37,6 @@ pub(crate) use crate::camera_portal::CameraAccess;
 pub(crate) enum CameraAccess {
     Granted,
     NoCamera,
-    #[cfg(test)]
     Declined,
 }
 
@@ -153,10 +152,21 @@ impl CameraSource {
         }
     }
 
+    /// A Windows privacy decision can change between presses. Check it
+    /// again on an explicit action, without polling during device scans.
+    pub(crate) fn on_press(&self) -> Readiness {
+        let ready = self.readiness();
+        #[cfg(windows)]
+        if !self.synthetic && ready == Readiness::Ready {
+            return Readiness::Ask;
+        }
+        ready
+    }
+
     /// A request for access starts: returns whether this caller should make it (none is on its
     /// way and the camera isn't ready).
     pub(crate) fn begin_asking(&self) -> bool {
-        if self.readiness() != Readiness::Ask {
+        if self.on_press() != Readiness::Ask {
             return false;
         }
         self.lock().access = Access::Asking;
@@ -182,7 +192,6 @@ impl CameraSource {
             CameraAccess::NoPortal | CameraAccess::Failed => {
                 (Access::Refused, Err(Refusal::Unavailable))
             }
-            #[cfg(any(unix, test))]
             CameraAccess::Declined => (Access::Refused, Err(Refusal::Declined)),
             CameraAccess::NoCamera => (Access::Refused, Err(Refusal::NoCamera)),
         };

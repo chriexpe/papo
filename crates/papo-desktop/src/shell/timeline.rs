@@ -350,7 +350,7 @@ impl Shell {
     pub(crate) fn poll(&mut self, clock_s: f64, tx: &mut Tx) -> bool {
         #[cfg(windows)]
         if let Some(pages) = self.players.views() {
-            pages.mount_pending(tx);
+            pages.mount_pending(tx, self.tray.taskbar.as_ref());
         }
         let navigated = self.notification_after_editor(tx);
         self.poll_composer(clock_s, tx);

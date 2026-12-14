@@ -143,7 +143,7 @@ pub(crate) enum WebEvent {
 /// What happens in a page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(
-    not(target_os = "linux"),
+    any(target_os = "macos", all(windows, test)),
     expect(
         dead_code,
         reason = "the page's cursor is WPE's (AppKit shows WebKit's); macOS unit tests use a recorder"
@@ -180,7 +180,7 @@ pub(crate) enum PageEvent {
 /// What a page opens with.
 #[derive(Clone)]
 #[cfg_attr(
-    any(target_os = "macos", windows),
+    target_os = "macos",
     expect(
         dead_code,
         reason = "WPE renders at the box's size; a WKWebView takes its container's"
@@ -234,6 +234,8 @@ pub(crate) enum PageInput {
         dx: f32,
         dy: f32,
         precise: bool,
+        #[cfg(windows)]
+        ticks: Option<f32>,
     },
     Key(KeyPress),
 }
@@ -241,10 +243,10 @@ pub(crate) enum PageInput {
 /// What the players ask of the WebViews: [`WebViews`] in the app, a recorder in tests.
 pub(crate) trait PageHost {
     #[cfg(windows)]
-    fn mount_pending(&self, _tx: &mut rune::Tx) {}
+    fn mount_pending(&self, _tx: &mut rune::Tx, _window: Option<&rune::WindowHandle>) {}
     /// Notify already mounted controllers when their parent or a row moves.
     #[cfg(windows)]
-    fn sync_positions(&self) {}
+    fn sync_positions(&self, _draws: Option<(&[rune::NativeViewDraw], f32)>) {}
     /// Opens page `id` (an id still open is closed first).
     fn open(&self, id: PageId, spec: PageSpec);
     /// Page `id`'s box is now `size_pt` at `scale`.
@@ -354,15 +356,15 @@ impl WebViews {
 // Rune moves the keyboard into it: resize, input and focus have nothing to do there.
 impl PageHost for WebViews {
     #[cfg(windows)]
-    fn sync_positions(&self) {
+    fn sync_positions(&self, draws: Option<(&[rune::NativeViewDraw], f32)>) {
         if let Some(pages) = self.pages() {
-            pages.sync_positions();
+            pages.sync_positions(draws);
         }
     }
     #[cfg(windows)]
-    fn mount_pending(&self, tx: &mut rune::Tx) {
+    fn mount_pending(&self, tx: &mut rune::Tx, window: Option<&rune::WindowHandle>) {
         if let Some(pages) = self.pages() {
-            pages.mount_pending(tx);
+            pages.mount_pending(tx, window);
         }
     }
     fn open(&self, id: PageId, spec: PageSpec) {
@@ -386,14 +388,22 @@ impl PageHost for WebViews {
     fn input(&self, id: PageId, input: PageInput) {
         #[cfg(target_os = "linux")]
         self.call(id, PageCall::Input(input));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        if let Some(pages) = self.pages() {
+            pages.input(id, input);
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _ = (id, input);
     }
 
     fn focus(&self, id: PageId, focused: bool) {
         #[cfg(target_os = "linux")]
         self.call(id, PageCall::Focus(focused));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        if let Some(pages) = self.pages() {
+            pages.focus(id, focused);
+        }
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _ = (id, focused);
     }
 
@@ -409,11 +419,11 @@ impl PageHost for WebViews {
     }
 
     fn in_viewer(&self, id: PageId, in_viewer: bool) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         if let Some(pages) = self.pages() {
             pages.in_viewer(id, in_viewer);
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = (id, in_viewer);
     }
 

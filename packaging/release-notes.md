@@ -2,7 +2,7 @@
 
 **Windows 10 22H2 and Windows 11, x64.** Download `Papo-<version>-windows-x86_64.exe` from this release. The installer is unsigned, so Windows may warn that the publisher is unknown. Check the file against its accompanying `.sha256` before opening it. It installs for your account without administrator access. GStreamer is included. Embedded players require the Microsoft Edge WebView2 Runtime. When Papo offers an update, download it and choose **Open installer**.
 
-**Windows 10 22H2 e Windows 11, x64.** Baixe `Papo-<versão>-windows-x86_64.exe` nesta página. O instalador não tem assinatura digital, então o Windows pode avisar que o fornecedor é desconhecido. Confira o arquivo com o `.sha256` correspondente antes de abri-lo. A instalação vale só para a sua conta e dispensa permissão de administrador. O GStreamer já vem incluído. Os players incorporados precisam do Microsoft Edge WebView2 Runtime. Quando o Papo oferecer uma atualização, baixe-a e escolha **Abrir instalador**.
+**Windows 10 22H2 e Windows 11, x64.** Baixe `Papo-<versão>-windows-x86_64.exe` nesta página. O instalador não tem assinatura digital, então o Windows pode avisar que o fornecedor é desconhecido. Confira o arquivo com o `.sha256` correspondente antes de abri-lo. A instalação vale só para a sua conta e dispensa permissão de administrador. O GStreamer já vem incluído. Os players incorporados precisam do Microsoft Edge WebView2 Runtime. Quando o Papo oferecer uma atualização, baixe-a e escolha **Abrir o instalador**.
 
 ## Installing on Linux / Instalando no Linux
 

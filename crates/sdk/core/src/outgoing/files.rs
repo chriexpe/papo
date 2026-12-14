@@ -161,13 +161,12 @@ pub(super) fn stage_stream<P>(
         size_bytes: total_bytes,
     };
     temp_file.sync_all().map_err(StorageError::from)?;
-    let charge = reservation::charge(
-        &temp_path,
-        &temp_file.metadata().map_err(StorageError::from)?,
-    )
-    .map_err(StorageError::from)?;
-    gate.seal(total_bytes, charge)?;
+    let metadata = temp_file.metadata().map_err(StorageError::from)?;
+    // NTFS releases temporary growth allocation on the writer's last
+    // close, even after a flush. Keep the reservation until publication.
     drop(temp_file);
+    let charge = reservation::charge(&temp_path, &metadata).map_err(StorageError::from)?;
+    gate.seal(total_bytes, charge)?;
     let published = promotion::publish(
         root,
         &directory,

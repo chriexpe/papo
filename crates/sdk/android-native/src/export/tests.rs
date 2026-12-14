@@ -10,6 +10,11 @@ use papo_sdk::{EncodeSettings, ExportJob, FrameCap, FrameRate, VideoRate};
 fn written(description: &str, path: PathBuf) -> Option<PathBuf> {
     gstreamer::init().ok()?;
     let pipeline = gstreamer::parse::launch(description).ok()?;
+    // Keep backslashes and spaces out of GStreamer's launch syntax.
+    pipeline
+        .downcast_ref::<gstreamer::Bin>()?
+        .by_name("output")?
+        .set_property("location", &path);
     pipeline.set_state(gstreamer::State::Playing).ok()?;
     let bus = pipeline.bus()?;
     let done = bus.timed_pop_filtered(
@@ -35,10 +40,9 @@ fn fixture(directory: &Path, name: &str) -> Option<PathBuf> {
             "videotestsrc num-buffers=300 pattern=ball ! \
              video/x-raw,width=320,height=240,framerate=30/1 ! \
              x264enc key-int-max=30 bframes=2 speed-preset=ultrafast ! h264parse ! \
-             {muxer} name=mux ! filesink location={} \
+             {muxer} name=mux ! filesink name=output \
              audiotestsrc num-buffers=469 samplesperbuffer=1024 ! audio/x-raw,rate=48000 ! \
-             {aac} ! aacparse ! mux.",
-            path.display()
+             {aac} ! aacparse ! mux."
         ),
         path,
     )
@@ -48,13 +52,10 @@ fn fixture(directory: &Path, name: &str) -> Option<PathBuf> {
 fn webm(directory: &Path) -> Option<PathBuf> {
     let path = directory.join("source.webm");
     written(
-        &format!(
-            "videotestsrc num-buffers=150 ! video/x-raw,width=320,height=240,framerate=25/1 ! \
-             vp8enc keyframe-max-dist=25 deadline=1 ! webmmux name=mux ! filesink location={} \
+        "videotestsrc num-buffers=150 ! video/x-raw,width=320,height=240,framerate=25/1 ! \
+             vp8enc keyframe-max-dist=25 deadline=1 ! webmmux name=mux ! filesink name=output \
              audiotestsrc num-buffers=300 samplesperbuffer=960 ! audio/x-raw,rate=48000 ! \
              opusenc ! mux.",
-            path.display()
-        ),
         path,
     )
 }
@@ -63,13 +64,10 @@ fn webm(directory: &Path) -> Option<PathBuf> {
 fn pcm_mov(directory: &Path) -> Option<PathBuf> {
     let path = directory.join("source.mov");
     written(
-        &format!(
-            "videotestsrc num-buffers=180 ! video/x-raw,width=320,height=240,framerate=30/1 ! \
+        "videotestsrc num-buffers=180 ! video/x-raw,width=320,height=240,framerate=30/1 ! \
              x264enc key-int-max=30 speed-preset=ultrafast ! h264parse ! qtmux name=mux ! \
-             filesink location={} audiotestsrc num-buffers=282 samplesperbuffer=1024 ! \
+             filesink name=output audiotestsrc num-buffers=282 samplesperbuffer=1024 ! \
              audio/x-raw,format=S16LE,rate=48000,channels=2 ! mux.",
-            path.display()
-        ),
         path,
     )
 }
@@ -82,7 +80,15 @@ fn export(
     max_bytes: u64,
     stop: &ExportStop,
 ) -> (Result<ExportedFile, ExportFailure>, tempfile::TempDir) {
+    #[cfg(not(windows))]
     let directory = tempfile::tempdir().unwrap();
+    // x264enc splits its statistics option at a drive-letter colon.
+    // Give it a relative scratch path so both passes use this test's files.
+    #[cfg(windows)]
+    let directory = tempfile::tempdir_in(".").unwrap();
+    #[cfg(windows)]
+    let work = Path::new(directory.path().file_name().unwrap()).join("work");
+    #[cfg(not(windows))]
     let work = directory.path().join("work");
     std::fs::create_dir(&work).unwrap();
     let output = directory.path().join("output");
@@ -319,10 +325,9 @@ fn surround(directory: &Path) -> Option<PathBuf> {
         &format!(
             "videotestsrc num-buffers=180 ! video/x-raw,width=320,height=240,framerate=30/1 ! \
              x264enc key-int-max=30 speed-preset=ultrafast ! h264parse ! mp4mux name=mux ! \
-             filesink location={} audiotestsrc num-buffers=282 samplesperbuffer=1024 ! \
+             filesink name=output audiotestsrc num-buffers=282 samplesperbuffer=1024 ! \
              audio/x-raw,rate=48000,channels=6,channel-mask=(bitmask)0x3f ! {aac} ! aacparse ! \
-             mux.",
-            path.display()
+             mux."
         ),
         path,
     )

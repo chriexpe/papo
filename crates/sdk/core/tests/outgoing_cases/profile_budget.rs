@@ -144,7 +144,21 @@ fn concurrent_small_copies_and_inline_input_respect_the_cap_and_release_cancelle
         })?;
         entered.await?;
         let client = f.client().handle();
-        assert_eq!(client.disk_usage().await?.outgoing_bytes, 8 * MIB);
+        let writing = client.disk_usage().await?.outgoing_bytes;
+        // NTFS can temporarily allocate extra clusters to the open writer.
+        // Closing the writer releases them before sealing the final charge.
+        #[cfg(windows)]
+        {
+            let root = DataRoot::new(f.profile.path());
+            let files = std::fs::read_dir(root.outgoing_files(session.account()))?
+                .collect::<std::io::Result<Vec<_>>>()?;
+            assert_eq!(files.len(), 1);
+            let paused = std::fs::File::open(files[0].path())?;
+            assert_eq!(paused.metadata()?.len(), 8 * MIB);
+            assert_eq!(writing, fs2::FileExt::allocated_size(&paused)?);
+        }
+        #[cfg(not(windows))]
+        assert_eq!(writing, 8 * MIB);
         let blocked = queue.begin_staging(std::io::repeat(2).take(5 * MIB))?;
         assert!(matches!(
             blocked.staged().await,

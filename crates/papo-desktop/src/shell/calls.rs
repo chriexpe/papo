@@ -29,9 +29,11 @@ use crate::timeline::TimelineKey;
 pub(crate) struct CallSide {
     /// Where the presses for the call go, once the SDK is open.
     pub(super) commands: Option<mpsc::UnboundedSender<Command>>,
-    /// What waits for macOS to answer about the microphone (`os_access`).
-    #[cfg(target_os = "macos")]
+    /// What waits for the system to answer about the microphone (`os_access`).
+    #[cfg(any(windows, target_os = "macos"))]
     pub(super) mic_wish: Option<super::os_access::MicWish>,
+    #[cfg(any(windows, target_os = "macos"))]
+    pub(super) mic_request: u64,
     /// When, on the window's clock, the shell wakes for a ring's hold or a talker's recency.
     pub(super) wake_s: Option<f64>,
     /// The stage's parts as last laid out, for how many avatars fit.
@@ -233,12 +235,13 @@ impl Shell {
 
     /// Join, on the shown call channel's stage.
     pub(crate) fn call_join_pressed(&mut self) {
+        // A pending camera grant must not change this Join during the mic check.
+        self.join_camera_settled();
         let Some(key) = self.shown_call_channel() else {
-            self.join_camera_settled();
             return;
         };
-        // macOS must let Papo hear the microphone first, or the call would send silence.
-        #[cfg(target_os = "macos")]
+        // Check microphone access before joining with it on.
+        #[cfg(any(windows, target_os = "macos"))]
         if self.call.join_mic() {
             let wish = super::os_access::MicWish::Join {
                 account: key.account,
@@ -253,13 +256,9 @@ impl Shell {
 
     /// Joins `account`'s `channel` now, with the microphone and camera as the stage set them.
     pub(super) fn join_now(&mut self, account: AccountId, channel: Uuid) {
-        self.join_camera_settled();
-        // A Join waiting for macOS's answer about the microphone is this one, or overtaken.
-        #[cfg(target_os = "macos")]
-        if matches!(
-            self.calls.mic_wish,
-            Some(super::os_access::MicWish::Join { .. })
-        ) {
+        // A waiting Join or Retry has been overtaken.
+        #[cfg(any(windows, target_os = "macos"))]
+        {
             self.calls.mic_wish = None;
         }
         // The devices are listed while the call starts, so a chosen one is found in time.
@@ -274,8 +273,8 @@ impl Shell {
 
     /// The call's microphone control.
     pub(crate) fn call_mic_pressed(&mut self) {
-        // Turning it on needs macOS to let Papo hear it first.
-        #[cfg(target_os = "macos")]
+        // Turning it on needs the system to let Papo hear it first.
+        #[cfg(any(windows, target_os = "macos"))]
         if let Some(active) = self.call.active()
             && active.settings.audio.mic_muted()
         {
@@ -292,6 +291,10 @@ impl Shell {
 
     /// The call's sound control.
     pub(crate) fn call_sound_pressed(&mut self) {
+        #[cfg(windows)]
+        if !self.sound_change_allowed() {
+            return;
+        }
         self.call_press(Event::SoundPressed);
     }
 

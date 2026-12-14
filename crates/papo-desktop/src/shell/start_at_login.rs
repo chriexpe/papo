@@ -101,7 +101,7 @@ impl Shell {
     /// person to allow it, or they said no. Turning it off asks nothing, and
     /// an entry's write answers at once, so neither has a line.
     pub(crate) fn start_at_login_note(&self) -> Option<AtLoginNote> {
-        // macOS and Windows holds it until the person allows it in System Settings.
+        // The login item is registered but disabled by the system.
         if self.at_login.login_item == Some(Holds::WaitingForApproval) {
             return Some(AtLoginNote::Waiting);
         }

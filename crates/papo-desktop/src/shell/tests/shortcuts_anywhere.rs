@@ -156,6 +156,8 @@ fn the_page_shows_the_desktop_s_keys_or_the_line_for_a_desktop_without_the_porta
     assert!(rt.find(&RowId::ShortcutSound.key()).is_none());
     let unavailable = if cfg!(target_os = "macos") {
         "macOS doesn"
+    } else if cfg!(windows) {
+        "On Windows, these shortcuts"
     } else {
         "This desktop doesn"
     };

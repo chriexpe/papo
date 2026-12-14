@@ -16,21 +16,22 @@ use crate::call::CallNotice;
 use crate::notice::{Fix, Notice, NoticeAt, Refusal};
 use crate::strings;
 
-/// What puts `notice` right, where the system has a place for it: on macOS, the System Settings
+/// What puts `notice` right, where the system has a place for it: the Settings
 /// pane that allows what it refused.
 fn call_notice_fix(notice: CallNotice) -> Option<Fix> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         use crate::system_settings::Pane;
         let pane = match notice {
             CallNotice::CameraRefused(crate::camera_source::Refusal::Declined) => Pane::Camera,
             CallNotice::MicrophoneRefused => Pane::Microphone,
+            #[cfg(target_os = "macos")]
             CallNotice::ShareRefused => Pane::ScreenRecording,
             _ => return None,
         };
         Some(Fix::SystemSettings(pane))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = notice;
         None
@@ -62,9 +63,9 @@ impl Shell {
             CallNotice::CameraRefused(refusal) => {
                 Some(strings::call_camera_refused(refusal).to_owned())
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             CallNotice::MicrophoneRefused => Some(strings::call_mic_refused().to_owned()),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             CallNotice::ShareRefused => Some(strings::call_share_refused().to_owned()),
             CallNotice::FellBack { device, reason } => {
                 let name = self.fallen_back_name(device)?;

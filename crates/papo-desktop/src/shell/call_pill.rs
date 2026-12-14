@@ -337,7 +337,21 @@ impl Shell {
 
     /// Try again or Rejoin on an ending's pill.
     pub(crate) fn call_retry_pressed(&mut self, account: AccountId, attempt: CallAttemptId) {
-        self.call_press(Event::RetryPressed { account, attempt });
+        #[cfg(windows)]
+        if self.call.retry_mic(attempt)
+            && !self.microphone_allows(super::os_access::MicWish::Retry { account, attempt })
+        {
+            return;
+        }
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            self.calls.mic_wish = None;
+        }
+        self.call_press(Event::RetryPressed {
+            account,
+            attempt,
+            mic_allowed: true,
+        });
     }
 
     /// ✕ on an ending's pill.

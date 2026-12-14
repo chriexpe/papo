@@ -59,6 +59,8 @@ pub(crate) fn settings_ptt_key() -> &'static str {
 pub(crate) fn settings_ptt_key_focus_sub() -> &'static str {
     if cfg!(target_os = "macos") {
         text!("settings.ptt_key_focus_sub_mac")
+    } else if cfg!(windows) {
+        text!("settings.ptt_key_focus_sub_windows")
     } else {
         text!("settings.ptt_key_focus_sub")
     }
@@ -85,6 +87,8 @@ pub(crate) fn settings_ptt_key_listening_sub() -> &'static str {
 pub(crate) fn settings_ptt_key_types() -> &'static str {
     if cfg!(target_os = "macos") {
         text!("settings.ptt_key_types_mac")
+    } else if cfg!(windows) {
+        text!("settings.ptt_key_types_windows")
     } else {
         text!("settings.ptt_key_types")
     }
@@ -149,6 +153,8 @@ pub(crate) fn modifier_key(modifier: Modifier) -> &'static str {
         Modifier::SuperLeft => {
             if cfg!(target_os = "macos") {
                 text!("key.super_left_mac")
+            } else if cfg!(windows) {
+                text!("key.super_left_windows")
             } else {
                 text!("key.super_left")
             }
@@ -156,6 +162,8 @@ pub(crate) fn modifier_key(modifier: Modifier) -> &'static str {
         Modifier::SuperRight => {
             if cfg!(target_os = "macos") {
                 text!("key.super_right_mac")
+            } else if cfg!(windows) {
+                text!("key.super_right_windows")
             } else {
                 text!("key.super_right")
             }
@@ -195,6 +203,8 @@ pub(crate) fn settings_shortcuts_dialog() -> &'static str {
 pub(crate) fn settings_shortcuts_unavailable() -> &'static str {
     if cfg!(target_os = "macos") {
         text!("settings.shortcuts_unavailable_mac")
+    } else if cfg!(windows) {
+        text!("settings.shortcuts_unavailable_windows")
     } else {
         text!("settings.shortcuts_unavailable")
     }

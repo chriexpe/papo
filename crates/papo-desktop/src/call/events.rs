@@ -38,6 +38,8 @@ pub(crate) enum Event {
     MicPressed,
     /// The call's sound control.
     SoundPressed,
+    #[cfg(windows)]
+    ListenOnly,
     /// A push-to-talk key or shortcut went down, came up, or was lost (`call_keys`).
     PushToTalk(PushToTalkInput),
     /// Leave, on `channel`'s stage seen from `account`: the Join on its way there, or the call
@@ -45,6 +47,8 @@ pub(crate) enum Event {
     LeavePressed { account: AccountId, channel: Uuid },
     /// Try again or Rejoin on the pill of the ending of `account`'s `attempt`.
     RetryPressed {
+        /// A privacy refusal overrides the last live microphone state.
+        mic_allowed: bool,
         account: AccountId,
         attempt: CallAttemptId,
     },
@@ -107,6 +111,8 @@ pub(crate) enum Control {
     Mute(bool),
     /// Turn the call's sound off (`true`) or on.
     SoundOff(bool),
+    #[cfg(windows)]
+    ListenOnly,
     /// Turn the camera on (`true`) or off.
     Camera(bool),
     /// Leave the call.

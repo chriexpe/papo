@@ -1,5 +1,7 @@
 //! A held GStreamer camera open must keep the client-wide SDK lease through its drain deadline.
 
+#![cfg(unix)] // The blocked-capture fixture requires a FIFO.
+
 use gst::prelude::*;
 use gstreamer as gst;
 use papo_call::{

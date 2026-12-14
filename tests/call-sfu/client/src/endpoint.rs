@@ -357,6 +357,7 @@ impl Endpoint {
 
     /// The fallback the engine last reported for `device`, if it reported one: `Some(None)`
     /// once the choice is back in use.
+    #[cfg(target_os = "linux")]
     pub(super) fn fallback(&self, device: AudioDeviceKind) -> Option<Option<FallbackReason>> {
         self.fallbacks.get(&device).copied()
     }

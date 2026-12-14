@@ -10,7 +10,7 @@
 use super::{
     FIXTURE_CHANNEL, Result,
     endpoint::Endpoint,
-    login,
+    login, until,
     virtual_devices::{NullSink, ProofDefaults, ToneSource, Watched, links_to},
 };
 use papo_call::{DeviceCatalog, SelectedDevices};
@@ -52,25 +52,6 @@ pub(super) fn upstream_level(address: &str) -> Result<i64> {
         .take_while(|c| *c == '-' || c.is_ascii_digit())
         .collect();
     Ok(digits.parse()?)
-}
-
-/// Steps the call until `check` holds; fails after 5 s. Returns how long it took.
-pub(super) async fn until(
-    client: &mut Endpoint,
-    what: &str,
-    mut check: impl FnMut(&Endpoint) -> Result<bool>,
-) -> Result<Duration> {
-    let start = Instant::now();
-    while !check(client)? {
-        if start.elapsed() > Duration::from_secs(5) {
-            return Err(format!("timed out waiting for {what}").into());
-        }
-        tokio::select! {
-            result = client.step() => result?,
-            () = tokio::time::sleep(Duration::from_millis(10)) => {}
-        }
-    }
-    Ok(start.elapsed())
 }
 
 pub(super) async fn run(address: &str) -> Result {

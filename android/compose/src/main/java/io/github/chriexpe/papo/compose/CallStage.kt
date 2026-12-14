@@ -95,7 +95,9 @@ internal fun CallStage(
             val now = call?.let { spotlightNow(it) }
             when {
                 people.isEmpty() -> Nobody()
-                call != null && now?.spotlit != null ->
+                call != null &&
+                    now != null &&
+                    (now.spotlit != null || yourPictures(call).isNotEmpty()) ->
                     CallVideoLayout(call, now, actions.onPerson, actions.onPeople)
                 else -> RoomOfAvatars(people, actions.onPerson)
             }

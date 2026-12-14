@@ -1,4 +1,4 @@
-//! Exercises the installed tee probe with a real SDK profile, including pass-through ownership,
+//! Exercises the installed processing probe with a real SDK profile, including pass-through ownership,
 //! failed settings, renegotiated caps and both consumers. Real footage is opt-in.
 
 use super::*;
@@ -97,6 +97,11 @@ fn switching_and_failure_are_shared_by_both_arms_and_recover_without_reopening()
     assert!(!delivery::preview(&off, &capture));
     assert!(!delivery::handoff(off.make_mut(), &capture));
     let mut replaced = push(frame(64, 1));
+    assert_eq!(changes.borrow().status, Status::Loading);
+    while changes.borrow().status == Status::Loading {
+        assert_eq!(&replaced.map_readable().unwrap()[..4096], &[16; 4096]);
+        replaced = push(frame(64, 1));
+    }
     assert!(delivery::preview(&replaced, &capture));
     assert!(delivery::handoff(replaced.make_mut(), &capture));
     assert!(
@@ -110,7 +115,11 @@ fn switching_and_failure_are_shared_by_both_arms_and_recover_without_reopening()
     for index in [2, 3] {
         let mut bright = frame(64, index);
         bright.make_mut().map_writable().unwrap().fill(204);
-        let safe = push(bright);
+        let mut safe = push(bright.clone());
+        while changes.borrow().status == Status::Loading {
+            assert_eq!(&safe.map_readable().unwrap()[..4096], &[16; 4096]);
+            safe = push(bright.clone());
+        }
         let pixels = safe.map_readable().unwrap();
         assert_eq!(&pixels[..4096], &[16; 4096]);
         assert_eq!(&pixels[4096..], &[128; 2048]);
@@ -199,36 +208,25 @@ fn a_profile_restores_the_image_before_capture_and_forgets_it_when_disabled() {
     ));
 }
 
-#[test]
-fn only_caps_changes_rebuild_the_model_and_invalid_buffers_fail() {
-    let dir = tempfile::tempdir().unwrap();
-    let (client, effects) = open(dir.path());
-    select(&client, CameraBackground::Blur(55));
-    let state = effects.open().current().unwrap();
-    let mut processor = Processor::default();
-    for (seq, width, runs) in [(0, 64, 1), (90, 64, 2), (2, 64, 3), (3, 80, 1)] {
-        processor
-            .frame(
-                &state,
-                &caps("NV12", width, "bt601"),
-                &mut frame(width as usize, seq),
-            )
-            .unwrap();
-        assert_eq!(processor.active.as_ref().unwrap().model.runs, runs);
+// Direct processor tests wait for a worker by resubmitting the untouched input.
+// The installed probe instead emits black while loading.
+fn process_ready(
+    processor: &mut Processor,
+    state: &CameraEffectState,
+    caps: &gst::Caps,
+    buffer: &mut gst::Buffer,
+) -> Result<Status, Status> {
+    loop {
+        match processor.frame(state, caps, buffer) {
+            Err(Status::Loading) => std::thread::yield_now(),
+            result => return result,
+        }
     }
-    assert!(
-        processor
-            .frame(&state, &caps("RGB", 64, "bt601"), &mut frame(64, 4))
-            .is_err()
-    );
-    assert!(
-        processor
-            .frame(&state, &caps("NV12", 64, "bt601"), &mut frame(1, 5))
-            .is_err()
-    );
 }
 
 pub(super) mod benchmark;
+mod color;
+mod lifecycle;
 mod timing;
 
 #[test]
@@ -286,7 +284,7 @@ fn an_i420_capture_survives_preview_conversion_and_the_publishing_handoff() {
             "I420"
         );
         preview = destination.take();
-        if preview.is_some() {
+        if preview.is_some() && effects.subscribe().borrow().status == Status::Full {
             break;
         }
     }

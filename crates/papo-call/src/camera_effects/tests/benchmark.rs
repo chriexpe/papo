@@ -46,19 +46,23 @@ fn percentiles_us(values: &mut [u128]) -> [u128; 3] {
     [50, 95, 99].map(|p| values[(p * values.len()).div_ceil(100) - 1])
 }
 
-#[test]
-#[ignore = "measures the processing cost of recurring gaps with a 4K custom image"]
-fn slow_camera() {
-    let _guard = BENCHMARK.lock().unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    let (client, effects) = open(dir.path());
+fn large_photo() -> CameraBackground {
     let mut jpeg = std::io::Cursor::new(Vec::new());
     decode_background(&CameraBackground::Hills)
         .unwrap()
         .resize_exact(3840, 2160, image::imageops::FilterType::Triangle)
         .write_to(&mut jpeg, image::ImageFormat::Jpeg)
         .unwrap();
-    select(&client, CameraBackground::Custom(jpeg.into_inner().into()));
+    CameraBackground::Custom(jpeg.into_inner().into())
+}
+
+#[test]
+#[ignore = "measures the processing cost of recurring gaps with a 4K custom image"]
+fn slow_camera() {
+    let _guard = BENCHMARK.lock().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let (client, effects) = open(dir.path());
+    select(&client, large_photo());
     let state = effects.open().current().unwrap();
     let mut caps = caps("NV12", 1280, "bt601");
     caps.make_mut().set("height", 720i32);
@@ -75,7 +79,7 @@ fn slow_camera() {
                 // Include teardown in the old behavior's cost on the streaming thread.
                 processor = Processor::default();
             }
-            let status = processor.frame(&state, &caps, &mut buffer).unwrap();
+            let status = process_ready(&mut processor, &state, &caps, &mut buffer).unwrap();
             let elapsed_us = start.elapsed().as_micros();
             if index == 0 {
                 eprintln!("first frame {status:?}: {elapsed_us} us");
@@ -120,6 +124,14 @@ fn camera_clip() {
     let dir = tempfile::tempdir().unwrap();
     let (client, effects) = open(dir.path());
     select(&client, effect);
+    let (dsp, reference) = if std::env::var_os("PAPO_CAMERA_DSP").is_some() {
+        (
+            "webrtcdsp probe=echo echo-cancel=true noise-suppression=true noise-suppression-level=high gain-control=false high-pass-filter=false !",
+            "audiotestsrc is-live=true num-buffers=300 samplesperbuffer=960 freq=330 ! audio/x-raw,format=S16LE,rate=48000,channels=1 ! webrtcechoprobe name=echo ! fakesink sync=false async=false",
+        )
+    } else {
+        ("", "")
+    };
     let description = format!(
         "filesrc name=clip ! rawvideoparse width=1280 height=720 format=nv12 framerate=30/1 colorimetry={color} ! \
          identity sync=true name=capture ! queue max-size-buffers=2 leaky=downstream ! \
@@ -128,7 +140,7 @@ fn camera_clip() {
          fakesink name=preview sync=false async=false split. ! queue name=pending max-size-buffers=2 leaky=downstream ! \
          {encoder} ! fakesink name=encoded sync=false async=false \
          audiotestsrc is-live=true num-buffers=300 samplesperbuffer=960 ! audio/x-raw,rate=48000 ! \
-         opusenc ! fakesink name=audio sync=false async=false"
+         {dsp} opusenc ! fakesink name=audio sync=false async=false {reference}"
     );
     let graph = gst::parse::launch(&description)
         .unwrap()
@@ -142,12 +154,12 @@ fn camera_clip() {
     watch(&graph, "capture", "src", &times, |t, now, _| {
         t.input.push_back(now)
     });
-    watch(&graph, "split", "sink", &times, |t, now, buffer| {
+    watch(&graph, "rate", "sink", &times, |t, now, buffer| {
         t.memory = buffer.peek_memory(0).as_ptr() as usize;
         t.start = Some(now)
     });
     let capture = Arc::new(effects.open());
-    install(&graph.by_name("split").unwrap(), capture.clone()).unwrap();
+    install(&graph.by_name("rate").unwrap(), capture.clone()).unwrap();
     let pending = graph.by_name("pending").unwrap();
     pending
         .static_pad("sink")
@@ -161,7 +173,7 @@ fn camera_clip() {
         })
         .unwrap();
     delivery::guard(&pending).unwrap();
-    watch(&graph, "split", "sink", &times, |t, now, buffer| {
+    watch(&graph, "rate", "sink", &times, |t, now, buffer| {
         t.changed += usize::from(t.memory != buffer.peek_memory(0).as_ptr() as usize);
         if let Some(start) = t.start.take() {
             t.processing_us.push(now.duration_since(start).as_micros());
@@ -216,3 +228,6 @@ fn camera_clip() {
         );
     }
 }
+
+mod cadence;
+pub(in crate::camera_effects) use cadence::{finish, start};

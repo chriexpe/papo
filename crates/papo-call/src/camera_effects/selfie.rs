@@ -14,6 +14,28 @@ pub(super) struct Selfie {
 
 impl Selfie {
     pub(super) fn new(shape: ModelShape) -> Result<Self, Error> {
+        let max_threads = if cfg!(target_os = "android") { 2 } else { 4 };
+        let threads = std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .min(max_threads);
+        Ok(Self {
+            shape,
+            model: Self::load(shape)?,
+            pool: Arc::new(ThreadPool::with_num_threads(threads)),
+            #[cfg(test)]
+            runs: 0,
+        })
+    }
+
+    pub(super) fn set_shape(&mut self, shape: ModelShape) -> Result<(), Error> {
+        if self.shape != shape {
+            self.model = Self::load(shape)?;
+            self.shape = shape;
+        }
+        Ok(())
+    }
+
+    fn load(shape: ModelShape) -> Result<Model, Error> {
         let weights = match shape {
             ModelShape::Square => {
                 include_bytes!("../../models/selfie_segmenter_square.onnx").as_slice()
@@ -22,22 +44,7 @@ impl Selfie {
                 include_bytes!("../../models/selfie_segmenter_landscape.onnx").as_slice()
             }
         };
-        Self::load(shape, weights)
-    }
-
-    fn load(shape: ModelShape, weights: &'static [u8]) -> Result<Self, Error> {
-        let model = Model::load_static_slice(weights).map_err(model_error)?;
-        let max_threads = if cfg!(target_os = "android") { 2 } else { 4 };
-        let threads = std::thread::available_parallelism()
-            .map_or(1, usize::from)
-            .min(max_threads);
-        Ok(Self {
-            shape,
-            model,
-            pool: Arc::new(ThreadPool::with_num_threads(threads)),
-            #[cfg(test)]
-            runs: 0,
-        })
+        Model::load_static_slice(weights).map_err(model_error)
     }
 }
 
@@ -80,9 +87,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn changing_model_shape_reuses_the_capture_pool() {
+        let mut model = Selfie::new(ModelShape::Square).unwrap();
+        let pool = model.pool.clone();
+        model.set_shape(ModelShape::Landscape).unwrap();
+        assert!(Arc::ptr_eq(&pool, &model.pool));
+        assert_eq!(model.shape(), ModelShape::Landscape);
+    }
+
+    #[test]
     fn invalid_weights_and_inference_input_are_errors_before_compositing() {
         let shape = ModelShape::Square;
-        assert!(Selfie::load(shape, b"invalid").is_err());
+        assert!(Model::load_static_slice(b"invalid").is_err());
         let mut model = Selfie::new(shape).unwrap();
         let mut mask = vec![0.0; 256 * 256];
         assert!(model.segment(&[], Duration::ZERO, &mut mask).is_err());

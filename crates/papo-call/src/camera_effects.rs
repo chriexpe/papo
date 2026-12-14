@@ -1,17 +1,17 @@
-//! One local background pass on the capture queue's streaming thread, before the tee.
+//! One local background pass on the capture queue's streaming thread, before rate conversion.
 //! This probe owns no call controls, network queue or encoder. Never pass a failed frame.
 
 pub(crate) mod delivery;
 mod pixels;
+mod preparation;
 mod selfie;
 
-use bgmatte::{
-    Background, BackgroundImage, Level, LevelController, ModelShape, Pipeline, Quality, Segmenter,
-};
+use bgmatte::{Background, BackgroundImage, Level, LevelController, ModelShape, Pipeline, Quality};
 use gst::prelude::*;
 use gstreamer as gst;
 use papo_sdk::{
-    CameraBackground, CameraEffectCapture, CameraEffectState, CameraEffectStatus as Status,
+    CameraBackground, CameraEffectCapture, CameraEffectQuality, CameraEffectState,
+    CameraEffectStatus as Status,
 };
 use pixels::Pixels;
 use selfie::Selfie;
@@ -25,9 +25,9 @@ const MAX_FRAME_GAP: Duration = Duration::from_millis(250);
 
 /// The existing leaky queue upstream bounds backpressure. Returning Drop also covers an
 /// unexpected buffer list, which must never bypass processing.
-pub(super) fn install(tee: &gst::Element, capture: Arc<CameraEffectCapture>) -> Result<(), ()> {
+pub(super) fn install(element: &gst::Element, capture: Arc<CameraEffectCapture>) -> Result<(), ()> {
     delivery::register();
-    let pad = tee.static_pad("sink").ok_or(())?;
+    let pad = element.static_pad("sink").ok_or(())?;
     // Pad callbacks are Fn + Sync. Only the streaming thread uses this slot, and the
     // expensive part runs with the processor moved out of it.
     let slot = Mutex::new(Processor::default());
@@ -44,12 +44,17 @@ pub(super) fn install(tee: &gst::Element, capture: Arc<CameraEffectCapture>) -> 
             );
             let result = catch_unwind(AssertUnwindSafe(|| {
                 if matches!(state.background, CameraBackground::Off) {
-                    processor = Processor::default();
+                    processor.clear();
                     return Ok(Status::Idle);
                 }
                 let buffer = info.buffer_mut().ok_or(Status::Failed)?;
                 let caps = pad.current_caps().ok_or(Status::Failed)?;
-                processor.frame(&state, &caps, buffer)
+                #[cfg(test)]
+                let sample = tests::benchmark::start(buffer);
+                let result = processor.frame(&state, &caps, buffer);
+                #[cfg(test)]
+                tests::benchmark::finish(sample, buffer, result.is_ok());
+                result
             }));
             let result = match result {
                 Ok(result) => {
@@ -90,14 +95,17 @@ pub(super) fn install(tee: &gst::Element, capture: Arc<CameraEffectCapture>) -> 
 #[derive(Default)]
 struct Processor {
     active: Option<Box<Active>>,
+    preparation: preparation::Preparation,
 }
 
 struct Active {
     revision: u64,
     caps: gst::Caps,
     pixels: Pixels,
-    pipeline: Pipeline,
+    pipeline: Option<Pipeline>,
+    selected: CameraBackground,
     model: Selfie,
+    policy: CameraEffectQuality,
     quality: LevelController,
     last: Option<Duration>,
 }
@@ -109,100 +117,164 @@ impl Processor {
         caps: &gst::Caps,
         buffer: &mut gst::Buffer,
     ) -> Result<Status, Status> {
+        let result = self.try_frame(state, caps, buffer);
+        if let Err(status) = result
+            && status != Status::Loading
+        {
+            // A terminal error may have partially written a mask. A retry starts clean.
+            self.clear();
+        }
+        result
+    }
+
+    fn clear(&mut self) {
+        self.active = None;
+        self.preparation.cancel();
+    }
+
+    fn try_frame(
+        &mut self,
+        state: &CameraEffectState,
+        caps: &gst::Caps,
+        buffer: &mut gst::Buffer,
+    ) -> Result<Status, Status> {
         if matches!(state.status, Status::InvalidImage | Status::Failed) {
             return Err(state.status);
         }
         let time = Duration::from_nanos(buffer.pts().ok_or(Status::Failed)?.nseconds());
-        if self
-            .active
-            .as_ref()
-            .is_some_and(|active| active.revision != state.revision() || active.caps != *caps)
-        {
-            self.active = None;
-        }
         let active = match &mut self.active {
             Some(active) => active,
             None => self.active.insert(Box::new(Active::new(state, caps)?)),
         };
-        let result = active.process(time, buffer);
-        if result.is_err() {
-            // An inference error may have partially written a mask. Never reuse it.
-            self.active = None;
+        if active.revision != state.revision() || buffer.flags().contains(gst::BufferFlags::DISCONT)
+        {
+            // Keep the reset pending if this frame only starts photo preparation.
+            active.last = None;
+            active.revision = state.revision();
         }
-        result
+        active.configure(state, caps, &mut self.preparation)?;
+        active.process(time, buffer)
+    }
+}
+
+fn controller(policy: CameraEffectQuality) -> LevelController {
+    let quality = match policy {
+        CameraEffectQuality::Light => Quality::Light,
+        CameraEffectQuality::Full => Quality::Best,
+        _ => Quality::Auto,
+    };
+    // Light is the SDK default on Android. Explicit Auto measures headroom on both
+    // platforms. Neither host currently supplies a live power-state signal.
+    LevelController::new(
+        quality,
+        crate::camera_capture::FRAMES_PER_SECOND as u32,
+        false,
+    )
+}
+
+fn same_selection(a: &CameraBackground, b: &CameraBackground) -> bool {
+    use CameraBackground::{Blur, Custom, Dusk, Hills};
+    match (a, b) {
+        (Hills, Hills) | (Dusk, Dusk) => true,
+        (Blur(a), Blur(b)) => a == b,
+        (Custom(a), Custom(b)) => Arc::ptr_eq(a, b),
+        _ => false,
     }
 }
 
 impl Active {
     fn new(state: &CameraEffectState, caps: &gst::Caps) -> Result<Self, Status> {
         let pixels = Pixels::new(caps).ok_or(Status::Failed)?;
-        let (width, height) = pixels.size();
-        let background = match &state.background {
-            CameraBackground::Blur(strength) => Background::Blur {
-                strength: *strength,
-            },
-            _ => {
-                let photo = decode_background(&state.background)?;
-                Background::Image(Arc::new(BackgroundImage::from_rgb(photo.into_rgb8())))
-            }
-        };
-        let mut pipeline = Pipeline::new(width, height, background).map_err(|_| Status::Failed)?;
-        let quality = LevelController::new(
-            Quality::Auto,
-            crate::camera_capture::FRAMES_PER_SECOND as u32,
-            cfg!(target_os = "android"),
-        );
-        pipeline.set_level(quality.level());
+        let quality = controller(state.quality);
         let model = Selfie::new(shape(quality.level())).map_err(|_| Status::Failed)?;
         Ok(Self {
             revision: state.revision(),
             caps: caps.clone(),
             pixels,
-            pipeline,
+            pipeline: None,
+            selected: CameraBackground::Off,
             model,
+            policy: state.quality,
             quality,
             last: None,
         })
     }
 
+    fn configure(
+        &mut self,
+        state: &CameraEffectState,
+        caps: &gst::Caps,
+        preparation: &mut preparation::Preparation,
+    ) -> Result<(), Status> {
+        if self.policy != state.quality {
+            self.policy = state.quality;
+            self.quality = controller(state.quality);
+        }
+        if self.caps != *caps {
+            self.pixels = Pixels::new(caps).ok_or(Status::Failed)?;
+            self.caps = caps.clone();
+            self.last = None;
+        }
+        let size = self.pixels.size();
+        let same = same_selection(&self.selected, &state.background);
+        if same && self.pipeline.as_ref().is_some_and(|p| p.size() == size) {
+            return Ok(());
+        }
+        if let CameraBackground::Blur(strength) = state.background {
+            preparation.cancel();
+            let blur = Background::Blur { strength };
+            if let Some(pipeline) = self.pipeline.as_mut().filter(|p| p.size() == size) {
+                pipeline.set_background(blur);
+            } else {
+                self.pipeline =
+                    Some(Pipeline::new(size.0, size.1, blur).map_err(|_| Status::Failed)?);
+            }
+        } else {
+            preparation.photo(state, size, &mut self.pipeline, same)?;
+        }
+        self.selected = state.background.clone();
+        Ok(())
+    }
+
     fn process(&mut self, time: Duration, buffer: &mut gst::Buffer) -> Result<Status, Status> {
+        let pipeline = self.pipeline.as_mut().ok_or(Status::Failed)?;
         let level = self.quality.level();
-        if self.model.shape() != shape(level) {
-            self.model = Selfie::new(shape(level)).map_err(|_| Status::Failed)?;
-            self.pipeline.set_level(level);
-        } else if self.last.is_some_and(|last| {
-            buffer.flags().contains(gst::BufferFlags::DISCONT)
-                || time <= last
-                || time - last > MAX_FRAME_GAP
-        }) {
-            self.reset_history();
+        self.model
+            .set_shape(shape(level))
+            .map_err(|_| Status::Failed)?;
+        if pipeline.level() != level {
+            pipeline.set_level(level);
+        } else if self
+            .last
+            .is_none_or(|last| time <= last || time - last > MAX_FRAME_GAP)
+        {
+            reset_history(pipeline);
         }
         let start = Instant::now();
         if !self.pixels.apply(buffer.make_mut(), |frame| {
-            self.pipeline.process(frame, time, &mut self.model).is_ok()
+            pipeline.process(frame, time, &mut self.model).is_ok()
         }) {
             return Err(Status::Failed);
         }
         self.last = Some(time);
-        self.quality
-            .record(Instant::now(), start.elapsed(), cfg!(target_os = "android"));
+        self.quality.record(Instant::now(), start.elapsed(), false);
         Ok(match level {
             Level::Full => Status::Full,
             Level::Light => Status::Light,
         })
     }
+}
 
-    fn reset_history(&mut self) {
-        // bgmatte 0.1 exposes a history and inference timer reset only on a level
-        // change. Restore the level before processing so the model, prepared image
-        // and scratch buffers stay warm even on cameras delivering 3 fps.
-        let level = self.pipeline.level();
-        self.pipeline.set_level(match level {
-            Level::Full => Level::Light,
-            Level::Light => Level::Full,
-        });
-        self.pipeline.set_level(level);
-    }
+fn reset_history(pipeline: &mut Pipeline) {
+    // bgmatte 0.1 exposes a history and inference timer reset only on a level
+    // change. Restore the level before processing so the model, prepared image
+    // and scratch buffers stay warm even on cameras delivering 3 fps.
+    let level = pipeline.level();
+    pipeline.set_level(match level {
+        Level::Full => Level::Light,
+        Level::Light => Level::Full,
+    });
+    pipeline.set_level(level);
 }
 
 fn shape(level: Level) -> ModelShape {
@@ -253,8 +325,11 @@ fn decode_background(background: &CameraBackground) -> Result<image::DynamicImag
     limits.max_alloc = Some(64 * 1024 * 1024);
     reader.limits(limits);
     let mut decoder = reader.into_decoder().map_err(|_| Status::InvalidImage)?;
-    if decoder.dimensions().0 == 0
-        || decoder.dimensions().1 == 0
+    let (width, height) = decoder.dimensions();
+    // Grayscale sources can expand threefold when retained as RGB.
+    if width == 0
+        || height == 0
+        || u64::from(width) * u64::from(height) > (64 * 1024 * 1024) / 3
         || decoder.total_bytes() > 64 * 1024 * 1024
     {
         return Err(Status::InvalidImage);

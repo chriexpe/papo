@@ -49,6 +49,8 @@ pub(crate) enum SettingChoice {
     LeavingCall(crate::voice_settings::LeavingShows),
     /// Input mode's value.
     InputMode(papo_sdk::InputMode),
+    /// Background quality's value.
+    CameraQuality(papo_sdk::CameraEffectQuality),
     /// The stage's devices menu: Voice and video settings.
     VoiceSettings,
     /// A server settings menu's pick.
@@ -74,6 +76,7 @@ impl Shell {
         } else {
             self.server_choice_items(row)
                 .or_else(|| super::settings_voice::voice_choice_items(self.voice_settings(), row))
+                .or_else(|| self.camera_quality_items(row))
                 .or_else(|| self.conversation_choice_items(row))
         };
         if let Some(items) = own_menu {
@@ -196,6 +199,7 @@ impl Shell {
             SettingChoice::InputMode(mode) => Change::InputMode(mode),
             SettingChoice::Device(kind, key) => return self.device_chosen(kind, key, tx),
             SettingChoice::Camera(key) => return self.camera_chosen(key, tx),
+            SettingChoice::CameraQuality(quality) => return self.set_camera_quality(quality),
             SettingChoice::VoiceSettings => return self.open_voice_settings(tx),
             SettingChoice::Server(choice) => return self.server_chosen(choice, tx),
             SettingChoice::RemoveServerImage => {

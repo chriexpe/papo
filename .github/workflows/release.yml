@@ -1,8 +1,8 @@
 name: release
 
 # A `v*` tag builds the signed Android APK, the desktop's Linux packages (the
-# Flatpak bundle and the tarball the AUR's papo-bin installs) and its macOS disk
-# image, and publishes them, with packaging/release-notes.md (installing, known
+# Flatpak bundle and the tarball the AUR's papo-bin installs), its macOS disk
+# image and Windows installer, and publishes them, with packaging/release-notes.md (installing, known
 # limitations) leading the notes. A manual run builds everything without
 # publishing; run it on main to prime the Flatpak's module cache, which tags
 # can read but not save for each other.
@@ -209,10 +209,37 @@ jobs:
             target/macos/Papo-*-macos-universal.dmg
             target/macos/Papo-*-macos-universal.dmg.sha256
 
+  desktop-windows:
+    needs: version
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: papo-windows-release
+      - name: Install GStreamer MSVC x64
+        shell: pwsh
+        run: ./scripts/papo-desktop-gstreamer.ps1
+      - name: Build and verify Windows installer
+        shell: pwsh
+        env:
+          PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
+        run: ./scripts/papo-desktop-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: papo-windows-x86_64
+          if-no-files-found: error
+          path: |
+            target/windows/Papo-*-windows-x86_64.exe
+            target/windows/Papo-*-windows-x86_64.exe.sha256
+
   publish:
-    needs: [android, desktop-flatpak, desktop-arch, desktop-macos]
+    needs: [android, desktop-flatpak, desktop-arch, desktop-macos, desktop-windows]
     runs-on: ubuntu-24.04
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     steps:
       # The notes every release starts with: installing and the known limitations.
       - uses: actions/checkout@v5
@@ -236,4 +263,6 @@ jobs:
             *.tar.zst.sha256
             *.dmg
             *.dmg.sha256
+            *.exe
+            *.exe.sha256
           generate_release_notes: true

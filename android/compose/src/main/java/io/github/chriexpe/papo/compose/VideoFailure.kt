@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiMediaException
-import com.papo.sdk.generated.FfiRequestFailure
 
 /** What a failed video can still do: be asked for again, or nothing, because it is gone. */
 internal enum class VideoFailure {
@@ -38,30 +37,18 @@ internal enum class VideoFailure {
  */
 internal data class VideoSource(val provider: String?, val page: String?)
 
-/** The HTTP statuses that mean the server refuses a video for good or no longer has it. */
-private val GONE_STATUSES = setOf<UShort>(403u, 404u, 410u)
-
 /**
- * Whether asking again cannot help, as the SDK's `MediaError::is_permanent` decides: the stream is
- * past its size limit, or the server answered 403, 404 or 410. The SDK's error is somewhere in the
- * failure's chain of causes (the player's error wraps the data source's, which wraps the SDK's).
+ * Whether asking again cannot help, as the SDK decides (`FfiMediaException.isPermanent`: past the
+ * stream limit, or refused or gone at the server). The SDK's error is somewhere in the failure's
+ * chain of causes (the player's error wraps the data source's, which wraps the SDK's).
  */
-internal fun Throwable.videoFailure(): VideoFailure {
+internal fun Throwable.videoFailure(
+    // The SDK's answer; a test gives its own, since the SDK's is native.
+    permanent: (FfiMediaException) -> Boolean = { it.isPermanent() }
+): VideoFailure {
     val media = generateSequence(this) { it.cause }.filterIsInstance<FfiMediaException>()
-    return if (media.any { it.isPermanent() }) VideoFailure.Gone else VideoFailure.Retry
+    return if (media.any(permanent)) VideoFailure.Gone else VideoFailure.Retry
 }
-
-private fun FfiMediaException.isPermanent(): Boolean =
-    when (this) {
-        is FfiMediaException.TooLarge -> true
-        is FfiMediaException.Request ->
-            when (val failure = reason) {
-                is FfiRequestFailure.Http -> failure.status in GONE_STATUSES
-                is FfiRequestFailure.Problem -> failure.status in GONE_STATUSES
-                else -> false
-            }
-        else -> false
-    }
 
 /**
  * The panel over a video that failed: what happened, then Retry ([onRetry]) when it may still play.

@@ -86,3 +86,69 @@ impl From<sdk::MediaError> for FfiMediaError {
         }
     }
 }
+
+#[uniffi::export]
+impl FfiMediaError {
+    /// Whether asking again cannot help, so a client offers no Retry: the server refused this
+    /// media or no longer has it (HTTP 403, 404 or 410, which a relay also answers when the site
+    /// it relays refuses for good), or it is past the size the SDK reads. The SDK's own rule
+    /// (`MediaError::is_permanent`), read from this binding's shape.
+    #[must_use]
+    pub fn is_permanent(&self) -> bool {
+        match self {
+            Self::TooLarge => true,
+            Self::Request {
+                reason:
+                    FfiRequestFailure::Http { status } | FfiRequestFailure::Problem { status, .. },
+            } => matches!(status, 403 | 404 | 410),
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The binding's permanence is the SDK's, for every shape a media failure takes.
+    use super::FfiMediaError;
+    use papo_sdk_ui::sdk;
+
+    fn agrees(error: sdk::MediaError) {
+        let permanent = error.is_permanent();
+        let ffi = FfiMediaError::from(error);
+        assert_eq!(ffi.is_permanent(), permanent, "{ffi:?}");
+    }
+
+    fn api(error: sdk::ApiError) -> sdk::MediaError {
+        sdk::MediaError::Transport(sdk::ApiMediaError::Api(error))
+    }
+
+    #[test]
+    fn every_status_is_as_permanent_as_the_sdk_says() {
+        for status in 400..=599 {
+            agrees(api(sdk::ApiError::Http { status }));
+            let problem = serde_json::from_value(serde_json::json!({
+                "type": "about:blank", "title": "Synthetic", "status": status
+            }))
+            .expect("a problem document");
+            agrees(api(sdk::ApiError::Problem { status, problem }));
+        }
+    }
+
+    #[test]
+    fn size_refusals_are_permanent_and_other_failures_are_not() {
+        for error in [
+            sdk::MediaError::TooLarge,
+            sdk::MediaError::Transport(sdk::ApiMediaError::TooLarge),
+            sdk::MediaError::Unavailable,
+            sdk::MediaError::InvalidData,
+            sdk::MediaError::Filesystem,
+            sdk::MediaError::TaskStopped,
+            api(sdk::ApiError::Transport),
+            api(sdk::ApiError::Decode),
+        ] {
+            agrees(error);
+        }
+        assert!(FfiMediaError::TooLarge.is_permanent());
+        assert!(!FfiMediaError::Unavailable.is_permanent());
+    }
+}

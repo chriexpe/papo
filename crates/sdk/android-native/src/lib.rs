@@ -12,6 +12,7 @@ mod integration_proof;
 mod logcat;
 mod picture_size;
 mod plugins;
+mod screen;
 mod surface;
 
 use jni::{

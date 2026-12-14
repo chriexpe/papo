@@ -581,3 +581,54 @@ async fn frames_a_host_pushes_reach_the_capture_whatever_their_size() {
         "unexpected end or failure"
     );
 }
+
+#[tokio::test]
+async fn a_screen_held_upright_is_sent_upright_as_sharp_as_a_wide_one() {
+    crate::init_gstreamer().unwrap();
+    let (tx, _told) = mpsc::channel(8);
+    let events = EventQueue::new(tx, CancellationToken::new());
+    let (screen, frames) = HostScreen::frames(|| {});
+    let mut capture = ScreenCapture::open(
+        screen.element().unwrap(),
+        "I420",
+        events,
+        1,
+        Arc::new(AtomicBool::new(false)),
+    )
+    .unwrap();
+    let line = gstreamer_app::AppSrc::builder().build();
+    capture.feed(&gst::Pipeline::new(), &line).unwrap();
+    // A phone's screen held upright, and then turned, as Android hands them out (RGBA).
+    let sent = |width: u32, height: u32| {
+        let bytes_per_row = usize::try_from(width).unwrap() * 4;
+        let pixels = vec![128u8; bytes_per_row * usize::try_from(height).unwrap()];
+        let size = |caps: &gst::Caps| {
+            let structure = caps.structure(0)?;
+            Some((
+                structure.get::<i32>("width").ok()?,
+                structure.get::<i32>("height").ok()?,
+            ))
+        };
+        let wanted = |caps: Option<gst::Caps>| {
+            caps.as_ref()
+                .and_then(size)
+                .filter(|(w, h)| (*w > *h) == (width > height))
+        };
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        loop {
+            frames.push_rgba(crate::RgbaFrame {
+                width,
+                height,
+                bytes_per_row,
+                pixels: &pixels,
+            });
+            if let Some(size) = wanted(line.caps()) {
+                return size;
+            }
+            assert!(std::time::Instant::now() < deadline, "no frame within 3 s");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    assert_eq!(sent(1080, 2400), (864, 1920), "upright, fitted tall");
+    assert_eq!(sent(2400, 1080), (1920, 864), "turned, fitted wide");
+}

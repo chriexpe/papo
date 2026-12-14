@@ -1,5 +1,6 @@
 //! One open shared screen: its source, at most [`MOST_FRAMES_PER_SECOND`], converted once into the
-//! call's raw video and fitted within [`LARGEST_PX`] (never scaled up), handed frame by frame to
+//! call's raw video and fitted within [`LARGEST_PX`] (never scaled up; turned upright for a screen
+//! taller than wide), handed frame by frame to
 //! the send line while attached. A screen's size changes with the window shared, so each frame
 //! goes with its caps and the line takes the new size from it. Its frame rate is the source's,
 //! capped here and by the line, never raised.
@@ -22,8 +23,10 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-/// The largest a screen is sent at, in pixels: larger ones are scaled down to fit, keeping their
-/// shape and so their text legible; a smaller one is sent at its own size.
+/// The largest a screen is sent at, in pixels, wide by tall: larger ones are scaled down to fit,
+/// keeping their shape and so their text legible; a smaller one is sent at its own size. A screen
+/// taller than wide (a phone held upright, a portrait monitor) fits it turned, tall by wide, so it
+/// is sent as sharp as a wide one rather than shrunk to the wide box's height.
 const LARGEST_PX: (i32, i32) = (1920, 1080);
 /// The most frames a second converted: no publication sends more, and a fast screen's extra
 /// frames are dropped before they cost a conversion.
@@ -51,12 +54,7 @@ impl ScreenCapture {
         serial: u64,
         cancelled: Arc<AtomicBool>,
     ) -> MediaResult<Self> {
-        let fitted = gst::Caps::builder("video/x-raw")
-            .field("format", format)
-            .field("width", gst::IntRange::with_step(2, LARGEST_PX.0, 2))
-            .field("height", gst::IntRange::with_step(2, LARGEST_PX.1, 2))
-            .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
-            .build();
+        let fit = filter(&fitted(format, false))?;
         let input = Arc::new(Mutex::new(None::<app::AppSrc>));
         let flowed = Arc::new(AtomicBool::new(false));
         let sink = sink(
@@ -67,7 +65,9 @@ impl ScreenCapture {
             Arc::clone(&cancelled),
         );
         let buffered = queue(2, 0)?;
-        square_pixels(&pad(&buffered, "src")?);
+        let announced = pad(&buffered, "src")?;
+        square_pixels(&announced);
+        fit_by_orientation(&announced, &fit, format.to_owned());
         let limit = element("videorate")?;
         limit.set_property("drop-only", true);
         limit.set_property("max-rate", MOST_FRAMES_PER_SECOND);
@@ -79,7 +79,7 @@ impl ScreenCapture {
             limit,
             element("videoconvert")?,
             element("videoscale")?,
-            filter(&fitted)?,
+            fit,
             sink.upcast(),
         ];
         for el in &elements {
@@ -177,6 +177,52 @@ impl Feed for ScreenCapture {
         // Each frame brings its own: the shared window's size changes.
         None
     }
+}
+
+/// The raw video in `format` a screen is fitted to: within [`LARGEST_PX`], turned when `upright`.
+fn fitted(format: &str, upright: bool) -> gst::Caps {
+    let (width, height) = if upright {
+        (LARGEST_PX.1, LARGEST_PX.0)
+    } else {
+        LARGEST_PX
+    };
+    gst::Caps::builder("video/x-raw")
+        .field("format", format)
+        .field("width", gst::IntRange::with_step(2, width, 2))
+        .field("height", gst::IntRange::with_step(2, height, 2))
+        .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
+        .build()
+}
+
+/// Turns the `fit` filter's box to the shape of each size the source announces through `pad`,
+/// before the scaler hears of it: a screen turned from wide to tall, or the reverse, is refitted.
+fn fit_by_orientation(pad: &gst::Pad, fit: &gst::Element, format: String) {
+    let fit = fit.downgrade();
+    let upright = AtomicBool::new(false);
+    pad.add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, info| {
+        let Some(gst::PadProbeData::Event(event)) = &info.data else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let gst::EventView::Caps(announced) = event.view() else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let size = announced.caps().structure(0).and_then(|structure| {
+            Some((
+                structure.get::<i32>("width").ok()?,
+                structure.get::<i32>("height").ok()?,
+            ))
+        });
+        let Some((width, height)) = size else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let now_upright = height > width;
+        if upright.swap(now_upright, Ordering::AcqRel) != now_upright
+            && let Some(fit) = fit.upgrade()
+        {
+            fit.set_property("caps", fitted(&format, now_upright));
+        }
+        gst::PadProbeReturn::Ok
+    });
 }
 
 /// Screen pixels are square, whatever the stream says: KWin's says 1/2147483647 (unset), which no

@@ -10,6 +10,11 @@
     public void close(long, boolean);
     native <methods>;
 }
+# Native code tells the shared screen's host it was let go of through this method, by name.
+-keep class com.papo.sdk.CallScreenCapture {
+    private void released();
+    native <methods>;
+}
 # The native surface writer tells each new picture size through this method, by name.
 -keep class com.papo.sdk.PictureSizeSink { void shown(int, int); }
 # JNA's own classes are reached by reflection and ship no R8 rules.

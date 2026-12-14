@@ -171,7 +171,7 @@ pub(crate) fn close(token: u64, wait: bool) {
 /// # Safety
 /// `buffer` must stay valid and unchanged until the returned slice is dropped: the host closes
 /// a frame's image only after `nativeFrame` returns.
-unsafe fn lent<'a>(env: &JNIEnv<'_>, buffer: &JByteBuffer<'_>) -> Option<&'a [u8]> {
+pub(crate) unsafe fn lent<'a>(env: &JNIEnv<'_>, buffer: &JByteBuffer<'_>) -> Option<&'a [u8]> {
     let address = env.get_direct_buffer_address(buffer).ok()?;
     let length = env.get_direct_buffer_capacity(buffer).ok()?;
     if address.is_null() {

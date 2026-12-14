@@ -19,6 +19,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -36,6 +39,14 @@ class VoiceCallService : Service() {
         /** Whether the service is up; [AppCalls] starts it again when it is not. Main thread. */
         internal var running = false
             private set
+
+        private val promisedProjection = MutableStateFlow(false)
+
+        /**
+         * Whether the running service holds Android's screen-capture type, which a projection needs
+         * before it is handed out ([AppCalls.projecting] asks for it).
+         */
+        internal val projectionPromised: StateFlow<Boolean> = promisedProjection.asStateFlow()
 
         /** [control] of [target]'s call, as a notification or the call's window runs it. */
         internal fun controlIntent(
@@ -58,6 +69,11 @@ class VoiceCallService : Service() {
 
     /** The foreground types promised so far; 0 before the first promise. */
     private var promisedTypes = 0
+        set(value) {
+            field = value
+            promisedProjection.value =
+                value and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION != 0
+        }
 
     /** The attempt this instance last showed, the only one its destruction may end. */
     private var shownTarget: CallControlTarget? = null
@@ -65,6 +81,7 @@ class VoiceCallService : Service() {
     /** Android refused the microphone type to this instance; it is not asked again. */
     private var microphoneRefused = false
     private var cameraRefused = false
+    private var projectionRefused = false
 
     /** Set when the service stopped itself because the call ended: nothing to tell the SDK. */
     private var stopRequested = false
@@ -95,7 +112,10 @@ class VoiceCallService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:call")
                 .apply { acquire() }
         scope.launch {
-            combine(calls.lease, calls.place, ::Pair).collect { (lease, place) ->
+            combine(calls.lease, calls.place, calls.shares.projecting, ::Triple).collect {
+                (lease, place, projecting) ->
+                // Refused for one share; the next one asks again.
+                if (!projecting) projectionRefused = false
                 if (lease == null) stopForCallEnd() else publish(lease, place)
             }
         }
@@ -118,6 +138,7 @@ class VoiceCallService : Service() {
 
     override fun onDestroy() {
         if (!stopRequested) running = false
+        promisedProjection.value = false
         scope.cancel()
         if (wakeLock?.isHeld == true) wakeLock?.release()
         wakeLock = null
@@ -192,17 +213,22 @@ class VoiceCallService : Service() {
                     .build()
             )
         }
-        show(notification.build(), camera = lease?.cameraOn == true)
+        show(
+            notification.build(),
+            camera = lease?.cameraOn == true,
+            projecting = calls.shares.projecting.value,
+        )
     }
 
     /**
      * Keeps the foreground promise once, and again only when the types change (the microphone
-     * permission was granted or taken back); later updates only replace the notification. Android
-     * refuses the microphone type while the app may not use it (from the background): the call then
-     * stays foreground for its sound, and a refused start ends this service.
+     * permission was granted or taken back, the camera or a share came or went); later updates only
+     * replace the notification. Android refuses a while-in-use type while the app may not use it
+     * (from the background): the type just asked for is then left out, the call staying foreground
+     * for the rest, and a refused start ends this service.
      */
-    private fun show(notification: Notification, camera: Boolean) {
-        val types = foregroundTypes(camera)
+    private fun show(notification: Notification, camera: Boolean, projecting: Boolean) {
+        val types = foregroundTypes(camera, projecting)
         if (types == promisedTypes) {
             getSystemService(NotificationManager::class.java).notify(ID, notification)
             return
@@ -211,15 +237,23 @@ class VoiceCallService : Service() {
             startForeground(ID, notification, types)
             promisedTypes = types
         } catch (refused: SecurityException) {
-            // A while-in-use type refused from the background: the camera's first, as it is
-            // the one that comes and goes mid-call; then the microphone's.
-            if (types and ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA != 0) cameraRefused = true
-            else microphoneRefused = true
             android.util.Log.w(
                 "PapoCall",
                 "call service type refused: ${refused::class.simpleName}",
             )
-            promise(notification, foregroundTypes(camera))
+            // Only a type this promise adds can be the one refused: a share's first, then the
+            // camera's, as they come and go mid-call; then the microphone's. A promise that only
+            // drops types keeps the one before.
+            val added = types and promisedTypes.inv()
+            when {
+                added and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION != 0 ->
+                    projectionRefused = true
+                added and ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA != 0 -> cameraRefused = true
+                added and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE != 0 ->
+                    microphoneRefused = true
+                else -> return
+            }
+            promise(notification, foregroundTypes(camera, projecting))
         } catch (refused: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException: Android will not let this run now.
             android.util.Log.w("PapoCall", "call service refused: ${refused::class.simpleName}")
@@ -239,9 +273,11 @@ class VoiceCallService : Service() {
             )
             microphoneRefused = true
             cameraRefused = true
+            projectionRefused = true
+            val sound = foregroundTypes(camera = false, projecting = false)
             try {
-                startForeground(ID, notification, foregroundTypes(camera = false))
-                promisedTypes = foregroundTypes(camera = false)
+                startForeground(ID, notification, sound)
+                promisedTypes = sound
             } catch (stopped: RuntimeException) {
                 android.util.Log.w("PapoCall", "call service refused: ${stopped::class.simpleName}")
                 stopForCallEnd()
@@ -254,9 +290,10 @@ class VoiceCallService : Service() {
 
     /**
      * Only the types whose permission is held now: Android refuses the start otherwise. The camera
-     * type comes while the call's camera is on, so it keeps sending from the background.
+     * type comes while the call's camera is on, so it keeps sending from the background; the
+     * screen-capture type while [projecting], as Android hands out a projection only then.
      */
-    private fun foregroundTypes(camera: Boolean): Int {
+    private fun foregroundTypes(camera: Boolean, projecting: Boolean): Int {
         var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         if (
             !microphoneRefused &&
@@ -270,6 +307,8 @@ class VoiceCallService : Service() {
                 checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
             types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+        if (projecting && !projectionRefused)
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         return types
     }
 

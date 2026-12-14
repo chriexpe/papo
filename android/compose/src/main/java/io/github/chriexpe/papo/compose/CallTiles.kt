@@ -137,6 +137,7 @@ internal fun CallTile(
     val colors = PapoTheme.colors
     val shape = RoundedCornerShape(PapoTheme.look.radiusCard)
     val share = video?.kind == FfiVideoKind.SCREEN
+    val yours = isYourShare(call, video)
     val name = if (person.you) ui(R.string.call_you) else person.name
     val spoken = if (share) ui(R.string.call_screen_of, name) else spokenPerson(person)
     BoxWithConstraints(
@@ -151,7 +152,8 @@ internal fun CallTile(
             )
             .semantics { contentDescription = spoken }
     ) {
-        if (video != null) CallPicture(call, video, Modifier.fillMaxSize())
+        if (yours) YourShareCard(call, Modifier.fillMaxSize())
+        else if (video != null) CallPicture(call, video, Modifier.fillMaxSize())
         else
             CallAvatar(
                 person.copy(talking = false),
@@ -160,8 +162,9 @@ internal fun CallTile(
             )
         if (person.talking && !share)
             Box(Modifier.fillMaxSize().border(CALL_RING, colors.callSpeaking, shape))
-        // Full screen fades the name with its controls; the talking ring stays.
-        if (chrome)
+        // Full screen fades the name with its controls; the talking ring stays. Your share's
+        // card says whose it is.
+        if (chrome && !yours)
             NameChip(
                 if (share) ui(R.string.call_screen_of, name) else name,
                 micOff = person.micOff && !share,

@@ -48,6 +48,7 @@ internal fun callImage(
         videos = data.participants.flatMap(::videosOf),
         notices = data.warnings.mapNotNull(::noticeOf).toSet(),
         cameraFacing = data.settings.cameraFacing,
+        share = data.screenShare,
     )
 }
 
@@ -56,6 +57,7 @@ private fun noticeOf(warning: FfiCallWarning): CallNotice? =
         FfiCallWarning.MicrophoneUnavailable -> CallNotice.NoMicrophone
         FfiCallWarning.CameraBusy -> CallNotice.CameraBusy
         FfiCallWarning.CameraUnavailable -> CallNotice.CameraFailed
+        FfiCallWarning.ScreenShareFailed -> CallNotice.ShareFailed
         else -> null
     }
 

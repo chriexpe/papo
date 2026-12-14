@@ -53,14 +53,15 @@ internal class CallStageActions(
     val onDismissNotice: () -> Unit = {},
     val onPeople: () -> Unit = {},
     val onFlipCamera: () -> Unit = {},
+    val onShare: () -> Unit = {},
 )
 
 /**
  * The call screen's Call side (papo-compose-design §7.4, §7.6): a caption with the call's place,
  * who is there, then the control pill. Not joined, the controls are how you arrive (the microphone
  * and camera as [joinMicrophone] and [joinCamera] say) and Join; joined ([call] set), Mic, Camera,
- * Sound and Leave. Without video, the people are a room of avatars (§17.12). [top] is the header's
- * height, which the content starts under.
+ * Share screen, Sound and Leave. Without video, the people are a room of avatars (§17.12). [top] is
+ * the header's height, which the content starts under.
  */
 @Composable
 internal fun CallStage(
@@ -94,7 +95,9 @@ internal fun CallStage(
             val now = call?.let { spotlightNow(it) }
             when {
                 people.isEmpty() -> Nobody()
-                call != null && now?.spotlit != null ->
+                call != null &&
+                    now != null &&
+                    (now.spotlit != null || yourPictures(call).isNotEmpty()) ->
                     CallVideoLayout(call, now, actions.onPerson, actions.onPeople)
                 else -> RoomOfAvatars(people, actions.onPerson)
             }
@@ -109,6 +112,7 @@ internal fun CallStage(
                     CameraButton(call.cameraOn, actions.onCamera, Modifier.weight(1f))
                     // Beside the camera once it is on (Christian, 2026-12-13).
                     if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, Modifier.weight(1f))
+                    ShareButton(call.share != null, actions.onShare, Modifier.weight(1f))
                     SoundButton(call.soundOff, actions.onSound, Modifier.weight(1f))
                     LeaveButton(actions.onLeave, Modifier.weight(1f))
                 }

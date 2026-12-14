@@ -1,7 +1,9 @@
 //! A screen whose frames the host pushes, one by one, as a capture API hands them over (macOS's
-//! ScreenCaptureKit), where no GStreamer element reads the screen itself.
+//! ScreenCaptureKit, Android's `MediaProjection`), where no GStreamer element reads the screen
+//! itself.
 //!
-//! The host holds [`ScreenFrames`] and pushes each frame, of any size, as BGRA; the engine asks
+//! The host holds [`ScreenFrames`] and pushes each frame, of any size, as BGRA or RGBA (whichever
+//! its capture API hands out, so it never swaps bytes itself); the engine asks
 //! the screen for a source element each time it opens a capture, and the newest one takes the
 //! frames from then on. A still screen sends nothing new, so the last frame goes again every
 //! [`KEEPALIVE`]: a capture opened on a still screen gets its first picture, and a receiver that
@@ -55,6 +57,15 @@ pub struct BgraFrame<'a> {
     pub pixels: &'a [u8],
 }
 
+/// A frame laid out as [`BgraFrame`], its pixels in RGBA order (Android's `RGBA_8888`).
+#[derive(Clone, Copy, Debug)]
+pub struct RgbaFrame<'a> {
+    pub width: u32,
+    pub height: u32,
+    pub bytes_per_row: usize,
+    pub pixels: &'a [u8],
+}
+
 impl ScreenFrames {
     /// A new frame-fed screen's feed. Its keepalive runs until every clone is dropped.
     pub(crate) fn new() -> Self {
@@ -75,11 +86,34 @@ impl ScreenFrames {
     /// Pushes `frame` to the capture open now. Returns whether it was taken: not before a
     /// capture opens, and not when the frame's sizes don't hold its pixels.
     pub fn push(&self, frame: BgraFrame<'_>) -> bool {
+        self.push_rows(frame, "BGRA")
+    }
+
+    /// [`push`](Self::push) for a frame whose pixels are in RGBA order.
+    pub fn push_rgba(&self, frame: RgbaFrame<'_>) -> bool {
+        let RgbaFrame {
+            width,
+            height,
+            bytes_per_row,
+            pixels,
+        } = frame;
+        // The same rows; only the caps say the bytes' order.
+        let rows = BgraFrame {
+            width,
+            height,
+            bytes_per_row,
+            pixels,
+        };
+        self.push_rows(rows, "RGBA")
+    }
+
+    /// Pushes `frame`'s rows as raw video in GStreamer's `format`.
+    fn push_rows(&self, frame: BgraFrame<'_>, format: &str) -> bool {
         let Some(packed) = packed_rows(frame) else {
             return false;
         };
         let caps = gst::Caps::builder("video/x-raw")
-            .field("format", "BGRA")
+            .field("format", format)
             .field("width", i32::try_from(frame.width).unwrap_or(i32::MAX))
             .field("height", i32::try_from(frame.height).unwrap_or(i32::MAX))
             .field("framerate", gst::Fraction::new(0, 1))
@@ -164,8 +198,8 @@ fn keep_alive(shared: &Weak<Mutex<Feed>>) {
     }
 }
 
-/// `frame`'s rows packed `width * 4` apart, as GStreamer's BGRA has them; `None` when its sizes
-/// are empty or don't fit its pixels.
+/// `frame`'s rows packed `width * 4` apart, as GStreamer's four-byte formats have them; `None`
+/// when its sizes are empty or don't fit its pixels.
 fn packed_rows(frame: BgraFrame<'_>) -> Option<Vec<u8>> {
     let width = usize::try_from(frame.width).ok()?;
     let height = usize::try_from(frame.height).ok()?;
@@ -228,6 +262,27 @@ mod tests {
         let second = frames.source();
         let taking = frames.shared.lock().unwrap().source.clone().unwrap();
         assert_eq!(taking.upcast::<gst::Element>(), second);
+    }
+
+    #[test]
+    fn each_frame_goes_in_the_byte_order_its_host_handed_out() {
+        crate::init_gstreamer().unwrap();
+        let frames = ScreenFrames::new();
+        let pixels = vec![9u8; 4 * 2 * 2];
+        let format = |frames: &ScreenFrames| {
+            let feed = frames.shared.lock().unwrap();
+            let caps = feed.last.as_ref().unwrap().0.caps().unwrap().to_owned();
+            caps.structure(0).unwrap().get::<String>("format").unwrap()
+        };
+        frames.push(frame(2, 2, 8, &pixels));
+        assert_eq!(format(&frames), "BGRA");
+        frames.push_rgba(RgbaFrame {
+            width: 2,
+            height: 2,
+            bytes_per_row: 8,
+            pixels: &pixels,
+        });
+        assert_eq!(format(&frames), "RGBA");
     }
 
     #[test]

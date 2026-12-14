@@ -4,6 +4,7 @@ import com.papo.sdk.generated.FfiCallParticipantItem
 import com.papo.sdk.generated.FfiCameraFacing
 import com.papo.sdk.generated.FfiParticipantVideoBinding
 import com.papo.sdk.generated.FfiRoomParticipantItem
+import com.papo.sdk.generated.FfiScreenTransmission
 import com.papo.sdk.generated.FfiVideoKind
 import com.papo.sdk.generated.FfiVoiceDeviceState
 import com.papo.sdk.generated.displayName
@@ -58,6 +59,8 @@ internal data class CallImage(
     val notices: Set<CallNotice> = emptySet(),
     /** Which of the phone's cameras sends; the front one unless you switched. */
     val cameraFacing: FfiCameraFacing = FfiCameraFacing.FRONT,
+    /** Your screen share and how it is sent; null while you share none. */
+    val share: FfiScreenTransmission? = null,
 )
 
 /** A device problem a notice tells about (docs/design.md §17.6). */
@@ -65,6 +68,7 @@ internal enum class CallNotice {
     NoMicrophone,
     CameraBusy,
     CameraFailed,
+    ShareFailed,
 }
 
 /** One picture the call carries: whose, and which kind. */

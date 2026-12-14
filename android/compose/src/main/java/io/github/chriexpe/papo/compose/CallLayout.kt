@@ -47,6 +47,19 @@ private const val WIDE_COLUMNS = 3
 private val BESIDE = 200.dp
 
 /**
+ * Your own pictures in [call], which take tiles as anyone's, even with no one else's on (Christian,
+ * 2026-12-14), and are never spotlit: your camera (its mirrored preview) and your share (its card,
+ * docs/design.md §17.2).
+ */
+internal fun yourPictures(call: CallImage): List<CallVideo> {
+    val you = call.people.firstOrNull(CallPerson::you) ?: return emptyList()
+    return listOfNotNull(
+        CallVideo(you.userId, FfiVideoKind.CAMERA).takeIf { call.cameraOn },
+        CallVideo(you.userId, FfiVideoKind.SCREEN).takeIf { call.share != null },
+    )
+}
+
+/**
  * The call with pictures, at any size (docs/design.md §17.12): tiles go to video. Several cameras
  * and no share make a grid while it fits (everyone in it when everyone fits); otherwise the
  * [spotlit] picture with a row of two under it. Someone talking with the camera off takes a spare
@@ -65,7 +78,8 @@ internal fun CallVideoLayout(
     chrome: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val spotlit = now.spotlit ?: return
+    // None when only your own pictures show: they are never spotlit, so they take the grid.
+    val spotlit = now.spotlit
     val spotlight = appCalls()?.spotlight
     // §7.6 (Christian, 2026-12-13): a tap on a picture switches between the grid and the
     // spotlight, which starts on the tapped picture and then follows whoever talks. Pinning and
@@ -76,7 +90,8 @@ internal fun CallVideoLayout(
         TileActions(
             onTap = { placed ->
                 val video = placed.video
-                val own = placed.person.you && video?.kind == FfiVideoKind.CAMERA
+                // Neither your camera nor your share.
+                val own = placed.person.you
                 when {
                     video == null -> onPerson(placed.person.userId)
                     alone -> Unit
@@ -114,34 +129,32 @@ internal fun CallVideoLayout(
         )
     if (alone) {
         // The picture alone, filling the screen (§7.6).
-        val owner = call.people.firstOrNull { it.userId == spotlit.userId } ?: return
-        TileRows(call, listOf(Placed(owner, spotlit)), tiles, Modifier.fillMaxSize())
+        val shown = spotlit ?: return
+        val owner = call.people.firstOrNull { it.userId == shown.userId } ?: return
+        TileRows(call, listOf(Placed(owner, shown)), tiles, Modifier.fillMaxSize())
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = TILE_GAP)) {
-        // Your own camera takes a tile as anyone's (its mirrored preview), never the spotlight.
-        val own =
-            call.people
-                .firstOrNull(CallPerson::you)
-                ?.takeIf { call.cameraOn }
-                ?.let { CallVideo(it.userId, FfiVideoKind.CAMERA) }
-        val pictures = (stagePictures(call) + listOfNotNull(own)).distinct()
-        val shares = pictures.any { it.kind == FfiVideoKind.SCREEN }
+        val theirs = stagePictures(call)
+        val pictures = (theirs + yourPictures(call)).distinct()
+        // Only someone else's share takes the spotlight by itself.
+        val shares = theirs.any { it.kind == FfiVideoKind.SCREEN }
         // Fullscreen (a phone on its side) takes the viewer's sizes (docs/design.md §17.12).
         val columns = if (wide) WIDE_COLUMNS else GRID_COLUMNS
         val from = if (wide) WIDE_GRID_FROM else GRID_FROM
         val rowsFit = ((maxHeight - tiles.band + TILE_GAP) / (from + TILE_GAP)).toInt()
         val cells = (rowsFit * columns).coerceAtLeast(0)
         val grid =
-            pictures.size >= 2 &&
-                when (now.choice) {
-                    CallLayoutChoice.Grid -> true
-                    CallLayoutChoice.Spotlight -> false
-                    CallLayoutChoice.Automatic -> !shares && pictures.size <= cells
-                }
+            spotlit == null ||
+                pictures.size >= 2 &&
+                    when (now.choice) {
+                        CallLayoutChoice.Grid -> true
+                        CallLayoutChoice.Spotlight -> false
+                        CallLayoutChoice.Automatic -> !shares && pictures.size <= cells
+                    }
         showingGrid = grid
         // The grid has no spotlit picture, so no pin.
-        if (grid)
+        if (grid || spotlit == null)
             GridLayout(
                 call,
                 pictures,

@@ -1,10 +1,14 @@
 package io.github.chriexpe.papo.compose
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,9 +57,11 @@ internal class CallDevices(private val calls: AppCalls?, private val context: Co
         ManagedActivityResultLauncher<Array<String>, Map<String, Boolean>>
     internal lateinit var microphonePermission: ManagedActivityResultLauncher<String, Boolean>
     internal lateinit var cameraPermission: ManagedActivityResultLauncher<String, Boolean>
+    internal lateinit var screenConsent: ManagedActivityResultLauncher<Intent, ActivityResult>
     private var pending: PendingJoin? = null
 
-    // The attempt a microphone or camera permission was asked for: the answer acts on it only.
+    // The attempt a microphone or camera permission, or a screen, was asked for: the answer acts
+    // on it only.
     private var askedFor: CallControlTarget? = null
 
     /**
@@ -131,6 +137,30 @@ internal class CallDevices(private val calls: AppCalls?, private val context: Co
         calls?.setCameraFacing(call.target, other)
     }
 
+    /**
+     * Shares the phone's screen in [call], or stops sharing it. Android's own prompt asks first
+     * which screen and whether to share it; Papo draws nothing before it (docs/design.md §17.2).
+     */
+    fun share(call: CallImage) {
+        if (call.share != null) {
+            calls?.shares?.stop(call.target)
+            return
+        }
+        // A share is starting already: one at a time.
+        if (calls?.shares?.projecting?.value == true) return
+        val projections = context.getSystemService(MediaProjectionManager::class.java) ?: return
+        askedFor = call.target
+        screenConsent.launch(projections.createScreenCaptureIntent())
+    }
+
+    internal fun screenAnswered(result: ActivityResult) {
+        val target = askedFor.also { askedFor = null } ?: return
+        val consent = result.data
+        // Cancelled: nothing to say, as when a picker is closed.
+        if (result.resultCode != Activity.RESULT_OK || consent == null) return
+        calls?.shares?.start(target, result.resultCode, consent)
+    }
+
     /** Opens [call]'s Sound sheet (papo-compose-design §7.6). */
     fun sound(call: CallImage) {
         soundFor = call.target
@@ -169,6 +199,14 @@ internal fun rememberCallDevices(): CallDevices {
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             devices.cameraAnswered(it)
         }
+    devices.screenConsent =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            devices.screenAnswered(it)
+        }
+    // A share Android refused before the call had it.
+    LaunchedEffect(calls) {
+        calls?.shares?.refusals?.collect { devices.notice = ui(R.string.call_share_failed) }
+    }
     val image by callImageState()
     // A device problem the call reports comes up once, as a notice.
     val notices = image?.notices.orEmpty()
@@ -225,4 +263,5 @@ private val CallNotice.text: Int
             CallNotice.NoMicrophone -> R.string.call_no_mic
             CallNotice.CameraBusy -> R.string.call_camera_busy
             CallNotice.CameraFailed -> R.string.call_camera_failed
+            CallNotice.ShareFailed -> R.string.call_share_failed
         }

@@ -41,6 +41,7 @@ impl Shell {
         }
         self.close_settings();
         self.settings = Some(SettingsPanel::new());
+        self.load_backgrounds();
         self.read_notification_permission();
         // macOS: whether Papo starts at login is the system's to say, read now.
         #[cfg(any(target_os = "macos", target_os = "windows"))]

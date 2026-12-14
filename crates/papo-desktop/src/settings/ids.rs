@@ -252,6 +252,7 @@ pub(crate) enum RowId {
     Camera,
     /// Camera effects applied to the preview and outgoing camera.
     CameraBackground,
+    CameraBlur,
     /// Voice and video › Call controls.
     CallControls,
     /// Voice and video › Leaving the call's channel (with the floating pill only).

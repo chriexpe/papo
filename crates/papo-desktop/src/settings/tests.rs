@@ -274,7 +274,14 @@ fn clear_media_cache_asks_in_its_row_first() {
 fn supported_background_appears_after_preview_with_its_current_status() {
     let appearance = Appearance::default();
     let mut cx = context(&appearance);
-    cx.voice.background = Some(("Hills", "Loading"));
+    cx.voice.background = Some(crate::shell::camera_effects::BackgroundFacts {
+        selected: crate::shell::camera_effects::Choice::Hills,
+        strength: 55,
+        hint: "Loading",
+        pictures: std::sync::Arc::default(),
+        edit: crate::shell::camera_effects::Edit::Idle,
+        picking: None,
+    });
     let rows = page(PageId::Voice, &cx).into_iter().next().unwrap().rows;
     assert_eq!(rows[0].id, RowId::CameraPreview);
     assert_eq!(rows[1].id, RowId::CameraBackground);

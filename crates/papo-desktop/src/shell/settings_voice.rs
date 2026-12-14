@@ -191,6 +191,15 @@ impl Shell {
     /// A Voice and video row's change: a volume's drag is heard at once and saved when it lets
     /// go; the rest are saved at once. Returns whether `change` was one of its rows'.
     pub(super) fn settings_voice_change(&mut self, change: &Change, tx: &mut Tx) -> bool {
+        if let Change::Slider {
+            row: RowId::CameraBlur,
+            value,
+            done,
+        } = *change
+        {
+            self.change_blur(value, done);
+            return true;
+        }
         let current = self.voice_settings().clone();
         let Some(next) = applied(&current, change) else {
             return false;

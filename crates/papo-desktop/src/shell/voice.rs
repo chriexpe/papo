@@ -88,7 +88,7 @@ impl Shell {
     /// What the Voice and video page shows.
     pub(crate) fn voice_facts(&self) -> VoiceFacts<'_> {
         VoiceFacts {
-            background: self.voice.effects.labels(),
+            background: self.voice.effects.facts(),
             settings: self.voice_settings(),
             tests_ready: self.device_tests_ready(),
             devices_unavailable: self.voice.catalog_failed,
@@ -155,6 +155,7 @@ impl Shell {
 
     /// A volume's drag ended without letting go: what it drew goes.
     pub(super) fn voice_drag_cancelled(&mut self) {
+        self.voice.effects.draft = None;
         if let Some(before) = self.voice.draft.take() {
             self.voice_in_effect(&before);
         }

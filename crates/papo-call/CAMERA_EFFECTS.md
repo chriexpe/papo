@@ -5,11 +5,16 @@ There are no new call messages, permissions, servers or screen processing steps.
 
 ## Ownership and failure policy
 
-- The SDK restores a device-local preference before media starts. It stores one
-  choice, including up to 8 MiB of compressed custom image data, in the local
-  registry. Switching away deletes or replaces the entry. No cloud sync. Rune
-  and Compose offer three blur strengths, Hills, Dusk and JPEG, PNG or WebP.
-  The SDK accepts the full 0–100 blur range. UniFFI observers receive no image bytes.
+- The SDK restores the device-local effect and remembers the last blur strength.
+  Desktop has a 0–100 slider, with Off separate because the minimum still blurs.
+  Compose retains its three presets. Both clients offer Hills, Dusk and custom
+  JPEG, PNG or WebP images. There is no cloud sync or image data in UniFFI events.
+- The desktop picker saves up to eight distinct local images (8 MiB each) by
+  content. Switching modes preserves saved copies. Select another effect to remove
+  an inactive image. The active preference keeps a separate copy for compatibility.
+  Desktop imports the previously active image on upgrade. Thumbnails share the
+  capture decoder, orientation, transparency handling and image bounds. Only the
+  thumbnails stay in the gallery in memory. Android has no saved gallery UI yet.
 - The camera queue already drops its oldest buffers under pressure. Its streaming
   thread runs a synchronous probe on the tee sink, once for both consumers.
   No worker backlog, call-loop inference, additional encoder or bandwidth policy.

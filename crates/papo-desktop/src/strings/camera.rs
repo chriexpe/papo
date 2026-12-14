@@ -258,21 +258,30 @@ pub(crate) fn camera_background() -> &'static str {
     text!("camera_effect.background")
 }
 
-/// The current selection or an action in its menu.
+pub(crate) fn camera_blur() -> &'static str {
+    text!("camera_effect.blur")
+}
+pub(crate) fn camera_blur_strength() -> &'static str {
+    text!("camera_effect.strength")
+}
+pub(crate) fn camera_add_image() -> &'static str {
+    text!("camera_effect.choose")
+}
+pub(crate) fn camera_library_full() -> &'static str {
+    text!("camera_effect.full")
+}
+
 pub(crate) fn camera_effect_name(
     choice: crate::shell::camera_effects::Choice,
-    menu: bool,
-) -> &'static str {
+    number: usize,
+) -> String {
     use crate::shell::camera_effects::Choice;
     match choice {
-        Choice::Off => text!("camera_effect.off"),
-        Choice::Light => text!("camera_effect.light"),
-        Choice::Medium => text!("camera_effect.medium"),
-        Choice::Strong => text!("camera_effect.strong"),
-        Choice::Hills => text!("camera_effect.hills"),
-        Choice::Dusk => text!("camera_effect.dusk"),
-        Choice::Custom if menu => text!("camera_effect.choose"),
-        Choice::Custom => text!("camera_effect.custom"),
+        Choice::Off => text!("camera_effect.off").to_owned(),
+        Choice::Blur => camera_blur().to_owned(),
+        Choice::Hills => text!("camera_effect.hills").to_owned(),
+        Choice::Dusk => text!("camera_effect.dusk").to_owned(),
+        Choice::Saved(_) => template!("camera_effect.custom", "number" => number.to_string()),
     }
 }
 

@@ -168,6 +168,7 @@ pub(super) fn plain_row(setting: Row, look: &Look) -> El {
         Kind::Slider(_)
         | Kind::Meter(..)
         | Kind::CameraPreview(_)
+        | Kind::CameraBackground(_)
         | Kind::ColourField
         | Kind::Directions(_)
         | Kind::DomainField

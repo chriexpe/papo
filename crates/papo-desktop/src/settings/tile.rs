@@ -54,6 +54,9 @@ pub(super) fn tile(setting: Row, first: bool, last: bool, cx: &Ctx<'_>) -> El {
     let body = match setting.kind {
         Kind::Slider(slider) => super::slider::view(&setting, slider, cx),
         Kind::Meter(meter, mark) => super::meter::view(&setting, meter, mark, look),
+        Kind::CameraBackground(ref background) => {
+            super::camera_background::view(&setting, background, look)
+        }
         Kind::CameraPreview(ref preview) => super::camera_preview::view(&setting, preview, look),
         Kind::ColourField => colour_field::view(cx.appearance, cx.colour, look),
         Kind::Directions(current) => directions(&setting, current, look),

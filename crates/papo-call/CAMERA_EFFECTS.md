@@ -180,6 +180,14 @@ echo cancellation under load still need device tests.
   1.28.6). VP8 blur and x264 Hills each took 180 distinct inputs through both
   arms. Processing p95 was 9.86 and 15.21 ms during builds. Full WebKit Flatpak
   bundle and sandboxed physical camera access remain unverified.
+- Native Linux preview passed with Iriun Webcam while the camera portal reported
+  no cameras. In that case Papo checks for virtual video nodes, asks for portal
+  permission, then lists capture-capable V4L2 loopback devices through GStreamer.
+  This fallback is disabled in Flatpak and when the portal reports a camera.
+  The opt-in `live_loopback_preview` test selects the device named by
+  `PAPO_TEST_LOOPBACK_CAMERA`, receives five local frames each with effects off,
+  blur and Hills, and checks preview shutdown. It does not assess visual quality
+  or send video to another participant.
 - Android arm64-v8a, API 31 minimum, NDK 30. Rust/UniFFI, Compose formatting,
   lint and 74 JVM tests passed. Fresh debug artifacts compared with 22322092
   using the same ABI and flags. APK 160,608,756 → 166,093,426 bytes (+5.23 MiB),

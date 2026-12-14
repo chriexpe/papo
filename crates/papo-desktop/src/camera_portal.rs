@@ -52,6 +52,9 @@ pub(crate) enum CameraAccess {
     Granted(OwnedFd),
     /// The person said no (the portal remembers it; asking again answers the same at once).
     Declined,
+    /// The portal granted access but `PipeWire` has no camera. Only native virtual devices.
+    #[cfg(target_os = "linux")]
+    Loopback(Vec<crate::camera_loopback::Loopback>),
     /// The portal sees no camera.
     NoCamera,
     /// There is no Camera portal on this desktop.
@@ -62,22 +65,28 @@ pub(crate) enum CameraAccess {
 
 /// Asks the Camera portal for the cameras over `connection`.
 pub(crate) async fn ask(connection: &zbus::Connection) -> CameraAccess {
-    ask_within(connection, ANSWER_WAIT).await
+    ask_within(connection, ANSWER_WAIT, crate::sandbox::in_flatpak()).await
 }
 
 /// [`ask`], waiting `wait` for the person's answer.
-async fn ask_within(connection: &zbus::Connection, wait: Duration) -> CameraAccess {
+async fn ask_within(
+    connection: &zbus::Connection,
+    wait: Duration,
+    sandboxed: bool,
+) -> CameraAccess {
     let Ok(portal) = CameraProxy::new(connection).await else {
         return CameraAccess::NoPortal;
     };
     // An unreadable property is a desktop without the Camera portal (or without any portal).
-    match portal.is_camera_present().await {
-        Ok(true) => {}
-        Ok(false) => return CameraAccess::NoCamera,
+    let present = match portal.is_camera_present().await {
+        Ok(present) => present,
         Err(error) => {
             log::info!("no Camera portal: {error}");
             return CameraAccess::NoPortal;
         }
+    };
+    if !present && (sandboxed || !virtual_camera_present().await) {
+        return CameraAccess::NoCamera;
     }
     match granted(connection, &portal, wait).await {
         Ok(true) => {}
@@ -87,12 +96,36 @@ async fn ask_within(connection: &zbus::Connection, wait: Duration) -> CameraAcce
             return CameraAccess::Failed;
         }
     }
+    #[cfg(target_os = "linux")]
+    if !present {
+        // The V4L2 provider probes devices, so even enumeration waits for consent.
+        return match tokio::task::spawn_blocking(crate::camera_loopback::list).await {
+            Ok(cameras) if cameras.is_empty() => CameraAccess::NoCamera,
+            Ok(cameras) => CameraAccess::Loopback(cameras),
+            Err(_) => CameraAccess::Failed,
+        };
+    }
     match portal.open_pipe_wire_remote(HashMap::new()).await {
         Ok(remote) => CameraAccess::Granted(remote.into()),
         Err(error) => {
             log::warn!("the Camera portal's PipeWire remote didn't open: {error}");
             CameraAccess::Failed
         }
+    }
+}
+
+/// A virtual camera can be absent from `PipeWire` even after its producer connected.
+/// Check only sysfs here. The camera request still goes through the desktop portal.
+async fn virtual_camera_present() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        tokio::task::spawn_blocking(crate::camera_loopback::present)
+            .await
+            .unwrap_or(false)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
     }
 }
 
@@ -207,7 +240,7 @@ mod tests {
             .await
             .unwrap();
         let app = bus.connect().await;
-        ask_within(&app, wait).await
+        ask_within(&app, wait, true).await
     }
 
     #[tokio::test]
@@ -248,7 +281,7 @@ mod tests {
         let bus = PrivateBus::start();
         let app = bus.connect().await;
         assert!(matches!(
-            ask_within(&app, ANSWER_WAIT).await,
+            ask_within(&app, ANSWER_WAIT, true).await,
             CameraAccess::NoPortal
         ));
     }

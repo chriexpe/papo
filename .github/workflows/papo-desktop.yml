@@ -1,8 +1,7 @@
 name: papo-desktop
 
-# The Rune desktop client on Linux and macOS (D12); Windows joins when the
-# client runs there. The workspace manifest is watched because Rune's crate
-# patches live in it.
+# The Rune desktop client on Linux, macOS and Windows. The workspace
+# manifest is watched because Rune’s crate patches live in it.
 on:
   # The desktop builds on papo-sdk, papo-sdk-ui (and papo-api through them) and papo-call,
   # so a change to any of them can break it. main and release tags always run it.
@@ -15,6 +14,9 @@ on:
       - crates/papo-call/**
       - scripts/papo-desktop-check.sh
       - scripts/deps.sh
+      - scripts/papo-desktop-gstreamer.ps1
+      - scripts/papo-desktop-windows.ps1
+      - packaging/windows/**
       - .github/workflows/papo-desktop.yml
       - Cargo.toml
       - Cargo.lock
@@ -88,3 +90,30 @@ jobs:
           # Homebrew's GStreamer is arm64; Clippy only reads its pkg-config data.
           PKG_CONFIG_ALLOW_CROSS: "1"
         run: cargo clippy --locked -p papo-desktop --all-targets --target x86_64-apple-darwin -- -D warnings
+
+  papo-desktop-windows:
+    runs-on: windows-2025
+    env:
+      RUST_MIN_STACK: "16777216"
+      RUST_TEST_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the x64 GStreamer development kit
+        shell: pwsh
+        run: ./scripts/papo-desktop-gstreamer.ps1
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.CLIPPY_TOOLCHAIN }}
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: papo-desktop-windows
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Check papo-desktop
+        shell: bash
+        run: bash scripts/papo-desktop-check.sh
+      - name: Build the Windows executable
+        run: cargo build --locked -p papo-desktop
+      - name: Package the test build and check its media plugins
+        shell: pwsh
+        run: ./scripts/papo-desktop-windows.ps1 -TestDebug

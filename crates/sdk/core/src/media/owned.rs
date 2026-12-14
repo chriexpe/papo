@@ -223,7 +223,13 @@ impl MediaStore {
         let lease = Arc::clone(&self.lease);
         tokio::task::spawn_blocking(move || {
             let (_pin, _lease) = (pin, lease);
-            File::open(&path)?.sync_all()?;
+            // Windows requires write access to flush a file, even if this
+            // handle only promotes an already complete cache entry.
+            File::options()
+                .read(true)
+                .write(cfg!(windows))
+                .open(&path)?
+                .sync_all()?;
             #[cfg(unix)]
             for directory in [
                 path.parent(),

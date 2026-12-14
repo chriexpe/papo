@@ -169,11 +169,16 @@ fn a_failed_disk_measurement_releases_only_its_new_claim() {
     let mut second = SourceReservation::new(Arc::clone(&reserved));
     assert!(first.take(root.path(), 20, 100, 0).unwrap());
     assert!(second.take(root.path(), 30, 100, 0).unwrap());
-    assert!(
-        first
-            .take(&root.path().join("missing"), 10, 100, 0)
-            .is_err()
-    );
+    // A missing path still has a measurable volume on Windows. Force a
+    // fresh inventory with an abandoned scratch file, then make the
+    // outgoing directory unreadable as a directory on every platform.
+    let bad = tempfile::tempdir().unwrap();
+    let scratch = bad.path().join("outgoing");
+    fs::write(&scratch, []).unwrap();
+    let mut abandoned = SourceReservation::new(Arc::clone(&reserved));
+    abandoned.track(&scratch);
+    drop(abandoned);
+    assert!(first.take(bad.path(), 10, 100, 0).is_err());
     assert_eq!(reserved.lock().unwrap().held, 50);
     assert!(second.take(root.path(), 50, 100, 0).unwrap());
     drop(first);

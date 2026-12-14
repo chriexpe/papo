@@ -526,20 +526,12 @@ fn header_panel(
 }
 
 /// Where "Connected to {server}" floats at the top, with the pill in it until dismissed.
-///
-/// The place stays, shown or not, and never fades: a fading place would put the glass pill in
-/// a layer of its own, away from the window behind it, where it draws solid. So the pill is
-/// what leaves, fading out with its own lens. Empty, it draws nothing and is not read.
 fn connected_place(server: Option<&str>, look: &Look) -> El {
-    let place = row()
+    row()
         .key("connected-place")
         .pin(Some(0.0), Some(look.space(SPACE_XL)), Some(0.0), None)
         .justify_center()
-        .transition(Transition::identity());
-    match server {
-        Some(server) => place.child(connected_pill(server, look)),
-        None => place.a11y_hidden(),
-    }
+        .holding_glass(server.map(|server| connected_pill(server, look)))
 }
 
 /// "Connected to {server}".

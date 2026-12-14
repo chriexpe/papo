@@ -20,7 +20,7 @@ use crate::menu::Entry;
 use crate::timeline::rows::message_key;
 
 /// The conversation with message 3 holding an album of two pictures.
-fn with_album() -> Runtime<Shell> {
+pub(super) fn with_album() -> Runtime<Shell> {
     let mut rt = conversation("");
     rt.update(|shell, _tx| {
         let id = message_id(3);

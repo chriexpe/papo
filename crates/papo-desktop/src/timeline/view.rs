@@ -224,7 +224,7 @@ pub(crate) fn view<S: TimelineHost>(host: &S, style: Style) -> El {
         today: style.today,
     };
     let stack = jump_stack::<S>(open, &style);
-    let [seeking, saved] = foot_places::<S>(open, &style);
+    let foot = foot_places::<S>(open, &style);
     let rows = col()
         .key("rows")
         // Its messages are the list ↑ and ↓ move along (`docs/design.md`
@@ -287,10 +287,13 @@ pub(crate) fn view<S: TimelineHost>(host: &S, style: Style) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
+        // Gone in one frame when it goes (Hide chat, no channel, one still opening): fading, it
+        // would put ⌛, ↓ and the foot's pills in its layer, solid while it faded.
+        .transition(rune::Transition::none())
         .child(viewport)
         .child(stack)
-        .child(seeking)
-        .child(saved)
+        .child(foot.seeking)
+        .child(foot.saved)
 }
 
 /// The viewport's key: each timeline has its own, so showing another opens

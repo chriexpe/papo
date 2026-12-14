@@ -77,8 +77,8 @@ pub(super) fn header(shell: &Shell, title: &Title<'_>, look: &Look, cx: &Cx<Shel
     let update = (!panel_open)
         .then(|| super::update_panel::pill(shell, call.is_some(), docked, look))
         .flatten();
-    // Neither row nor the header's column fades in or out, nor the pills' row in: their pills'
-    // glass would fade in the fading row's layer and show solid while it did. `identity` only
+    // Neither row, the pills' row nor the header's column fades in or out: their pills' glass
+    // would fade in the fading row's layer and show solid while it did. `identity` only
     // drops the entrance (Rune fades every removal); `none` drops the exit too, so a row that
     // goes takes its pills in the same frame, and a pill that goes alone fades with its own lens.
     let right = (actions.is_some() || update.is_some()).then(|| {
@@ -90,20 +90,17 @@ pub(super) fn header(shell: &Shell, title: &Title<'_>, look: &Look, cx: &Cx<Shel
             .children(actions)
     });
     // The sidebar's pill leads, and the call pill follows the title pill; the title shrinks
-    // before either does.
-    let left = if opener.is_some() || call.is_some() {
-        row()
-            .shrink()
-            .min_w(0.0)
-            .gap(look.space(SPACE_LG))
-            .center_y()
-            .transition(Transition::none())
-            .children(opener)
-            .child(title_pill)
-            .children(call)
-    } else {
-        title_pill
-    };
+    // before either does. The row holds the title even alone, so it stays as they come and
+    // go: they fade with their own lens, and the title is never remounted.
+    let left = row()
+        .shrink()
+        .min_w(0.0)
+        .gap(look.space(SPACE_LG))
+        .center_y()
+        .transition(Transition::none())
+        .children(opener)
+        .child(title_pill)
+        .children(call);
     let pills = pills_row(look)
         .on_layout(|shell: &mut Shell, rect: [f32; 4]| shell.header_measured(rect))
         .justify_between()
@@ -119,7 +116,7 @@ fn pills_row(look: &Look) -> El {
         .w_full()
         .px(look.space(SPACE_LG))
         .pt(look.space(SPACE_LG))
-        .transition(Transition::identity())
+        .transition(Transition::none())
         // A title pill stretched by its description stops one gap before
         // the actions pill.
         .gap(look.space(SPACE_LG))

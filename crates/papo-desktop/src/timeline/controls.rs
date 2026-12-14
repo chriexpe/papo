@@ -7,7 +7,7 @@
 //! Pure: what shows and what a press means are `reading`'s; the presses go
 //! to the host.
 
-use rune::{El, LoopSpec, Transition, col, icon, row, text};
+use rune::{El, LoopSpec, col, icon, row, text};
 
 use super::reading::Jump;
 use super::view::{Style, TimelineHost};
@@ -21,12 +21,8 @@ use crate::design::{
 use crate::icons::{ARROW_DOWN, HOURGLASS, SPINNER};
 use crate::strings;
 
-/// ⌛ over ↓ at the bottom right, each when it shows.
-///
-/// The stack stays, empty or not, and never fades: a fading stack would put its glass buttons
-/// in a layer of their own, away from the rows behind them, where they draw solid. So the
-/// buttons are what leave, each fading out with its own lens. Empty, it draws nothing and is
-/// not read.
+/// ⌛ over ↓ at the bottom right, each when it shows, in a stack that stays
+/// ([`Surfaces::holding_glass`]).
 pub(super) fn jump_stack<S: TimelineHost>(open: &OpenTimeline, style: &Style) -> El {
     let place = open.place(style.hourglass);
     let reading = &open.reading;
@@ -38,25 +34,11 @@ pub(super) fn jump_stack<S: TimelineHost>(open: &OpenTimeline, style: &Style) ->
     let down = reading.down_shown(place) && has_messages;
     let key = open.key;
     let look = &style.look;
-    let mut stack = col()
-        .key("jump")
-        .pin(
-            None,
-            None,
-            Some(look.space(JUMP_INSET)),
-            // Above the composer, which floats over the rows.
-            Some(style.insets_pt[1] + look.space(JUMP_INSET)),
-        )
-        .gap(look.space(JUMP_GAP))
-        .items_end()
-        .transition(Transition::identity());
-    if hourglass {
-        stack = stack.child(
-            round_button("hourglass", &HOURGLASS, strings::hourglass(), look)
-                .on_press(move |host: &mut S| host.hourglass_pressed(key)),
-        );
-    }
-    if down {
+    let hourglass = hourglass.then(|| {
+        round_button("hourglass", &HOURGLASS, strings::hourglass(), look)
+            .on_press(move |host: &mut S| host.hourglass_pressed(key))
+    });
+    let down = down.then(|| {
         let action = match reading.next_jump(place) {
             Jump::ClearBlock => strings::clear_block(),
             Jump::Message(_) => strings::first_new(),
@@ -85,17 +67,32 @@ pub(super) fn jump_stack<S: TimelineHost>(open: &OpenTimeline, style: &Style) ->
                     .child(badge),
             );
         }
-        stack = stack.child(button);
-    }
-    if !hourglass && !down {
-        stack = stack.a11y_hidden();
-    }
-    stack
+        button
+    });
+    col()
+        .key("jump")
+        .pin(
+            None,
+            None,
+            Some(look.space(JUMP_INSET)),
+            // Above the composer, which floats over the rows.
+            Some(style.insets_pt[1] + look.space(JUMP_INSET)),
+        )
+        .gap(look.space(JUMP_GAP))
+        .items_end()
+        .holding_glass(hourglass.into_iter().chain(down))
 }
 
-/// The timeline's foot: ⌛'s pill's place, and the saved pill's clear of the composer floating
-/// over the rows. The seek pill wins the foot while it pages.
-pub(super) fn foot_places<S: TimelineHost>(open: &OpenTimeline, style: &Style) -> [El; 2] {
+/// The places at the timeline's foot, each of which stays ([`Surfaces::holding_glass`]).
+pub(super) struct FootPlaces {
+    /// ⌛'s pill's, while it pages.
+    pub(super) seeking: El,
+    /// The saved pill's, clear of the composer floating over the rows.
+    pub(super) saved: El,
+}
+
+/// The timeline's foot places. The seek pill wins the foot while it pages.
+pub(super) fn foot_places<S: TimelineHost>(open: &OpenTimeline, style: &Style) -> FootPlaces {
     let look = &style.look;
     let seeking = open
         .seek
@@ -106,14 +103,14 @@ pub(super) fn foot_places<S: TimelineHost>(open: &OpenTimeline, style: &Style) -
         .as_deref()
         .filter(|_| seeking.is_none())
         .map(|name| saved_pill::<S>(name, look));
-    [
-        foot_place("seeking-place", seeking, look.space(JUMP_INSET)),
-        foot_place(
+    FootPlaces {
+        seeking: foot_place("seeking-place", seeking, look.space(JUMP_INSET)),
+        saved: foot_place(
             "saved-place",
             saved,
             style.insets_pt[1] + look.space(JUMP_INSET),
         ),
-    ]
+    }
 }
 
 /// A round glass button holding `glyph`, named `label`.
@@ -202,19 +199,11 @@ pub(crate) fn saved_pill<S: TimelineHost>(name: &str, look: &Look) -> El {
 }
 
 /// Where a pill at the foot shows (`key`), centred `bottom_pt` over the bottom edge, with `pill`
-/// in it while it shows.
-///
-/// It stays, shown or not, and never fades: a fading place would put the glass pill in a layer
-/// of its own, away from what is behind it, where it draws solid. So the pill is what leaves,
-/// fading out with its own lens. Empty, it draws nothing, takes no pointer and is not read.
+/// in it while it shows; it stays ([`Surfaces::holding_glass`]).
 pub(crate) fn foot_place(key: &'static str, pill: Option<El>, bottom_pt: f32) -> El {
-    let place = row()
+    row()
         .key(key)
         .pin(Some(0.0), None, Some(0.0), Some(bottom_pt))
         .justify_center()
-        .transition(Transition::identity());
-    match pill {
-        Some(pill) => place.child(pill),
-        None => place.a11y_hidden(),
-    }
+        .holding_glass(pill)
 }

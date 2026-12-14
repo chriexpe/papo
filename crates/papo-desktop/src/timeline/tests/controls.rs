@@ -269,42 +269,72 @@ fn glassy(shown: impl FnOnce(&mut Host)) -> Runtime<Host> {
     rt
 }
 
-/// `leave` takes `key` away from `rt`: on no frame meanwhile is glass in a layer, and what goes
-/// fades out with its own lens.
-fn leaves_by_its_lens(rt: &mut Runtime<Host>, key: &str, leave: impl FnOnce(&mut Host)) {
-    assert!(shows(rt, key), "{key} shows first");
+/// `leave` takes `keys` away from `rt`: on no frame meanwhile is glass in a layer. Returns
+/// those frames' glass.
+fn leaves(
+    rt: &mut Runtime<Host>,
+    keys: &[&str],
+    leave: impl FnOnce(&mut Host),
+) -> Vec<crate::glass::tests::Painted> {
+    for key in keys {
+        assert!(shows(rt, key), "{key} shows first");
+    }
     rt.update(move |host, _tx| leave(host));
     let mut frames = Vec::new();
     for frame in 0..40 {
         rt.frame(FRAME_S);
         let (_, isolated, _) = crate::glass::tests::glass_isolation(rt);
-        assert_eq!(isolated, 0, "{key}: no glass in a layer on frame {frame}");
+        assert_eq!(
+            isolated, 0,
+            "{keys:?}: no glass in a layer on frame {frame}"
+        );
         frames.push(crate::glass::tests::painted(rt));
     }
-    crate::glass::tests::assert_fades(&frames, false, key);
-    assert!(!shows(rt, key), "{key} is gone");
+    for key in keys {
+        assert!(!shows(rt, key), "{key} is gone");
+    }
+    frames
+}
+
+/// [`leaves`], and what goes fades out with its own lens.
+fn leaves_by_its_lens(rt: &mut Runtime<Host>, keys: &[&str], leave: impl FnOnce(&mut Host)) {
+    let frames = leaves(rt, keys, leave);
+    crate::glass::tests::assert_fades(&frames, false, &format!("{keys:?}"));
+}
+
+/// ⌛ and ↓ shown, over a skipped block.
+fn with_a_block(host: &mut Host) {
+    host.open
+        .reading
+        .overlay_changed(overlay(0, 0, Some((4, 9))));
 }
 
 #[test]
 fn hourglass_and_down_leave_as_glass_over_the_rows() {
-    let mut rt = glassy(|host| {
-        host.open
-            .reading
-            .overlay_changed(overlay(0, 0, Some((4, 9))));
-    });
-    assert!(shows(&rt, "hourglass"));
+    let mut rt = glassy(with_a_block);
     // Without the setting neither shows: the stack empties at once.
-    leaves_by_its_lens(&mut rt, "down", |host| host.hourglass = false);
+    leaves_by_its_lens(&mut rt, &["hourglass", "down"], |host| {
+        host.hourglass = false;
+    });
+}
+
+#[test]
+fn the_controls_go_whole_with_their_timeline() {
+    let mut rt = glassy(with_a_block);
+    // Another timeline still opening takes the place: the whole timeline goes.
+    leaves(&mut rt, &["hourglass", "down"], |host| {
+        host.open.phase = crate::timeline::Phase::Opening;
+    });
 }
 
 #[test]
 fn the_seek_pill_leaves_as_glass_over_the_rows() {
     let mut rt = glassy(|host| host.open.seek = Some(Seek::new(1).0));
-    leaves_by_its_lens(&mut rt, "seeking", |host| host.open.seek = None);
+    leaves_by_its_lens(&mut rt, &["seeking"], |host| host.open.seek = None);
 }
 
 #[test]
 fn the_saved_pill_leaves_as_glass_over_the_rows() {
     let mut rt = glassy(|host| host.saved_pill = Some("praia.jpg".to_owned()));
-    leaves_by_its_lens(&mut rt, "saved-pill", |host| host.saved_pill = None);
+    leaves_by_its_lens(&mut rt, &["saved-pill"], |host| host.saved_pill = None);
 }

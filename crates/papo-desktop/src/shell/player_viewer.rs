@@ -81,6 +81,8 @@ impl Shell {
                     dx: -wheel.dx,
                     dy: -wheel.dy,
                     precise: wheel.precise,
+                    #[cfg(windows)]
+                    ticks: wheel.ticks,
                 },
             );
         }

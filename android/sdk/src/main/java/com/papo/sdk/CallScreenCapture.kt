@@ -20,9 +20,9 @@ import java.util.concurrent.atomic.AtomicLong
  * The phone's screen for calls, captured through a [MediaProjection] the app was given: a virtual
  * display mirrors the screen (or the one app the person chose) into an [ImageReader], and frames go
  * to native code as `RGBA_8888`, at most 30 a second, where papo-call sends them as the call's
- * screen share. The display takes the screen's shape, at most 1920 × 1080 either way up (papo-call's
- * own limit, so nothing larger is copied), and on Android 14 and later a new size when what it
- * captures changes (a turn, another app).
+ * screen share. The display takes the screen's shape, at most 1920 × 1080 either way up
+ * (papo-call's own limit, so nothing larger is copied), and on Android 14 and later a new size when
+ * what it captures changes (a turn, another app).
  *
  * Owns the projection from [share] on, its virtual display, its reader and its thread, which every
  * one of them is touched on; consent and the foreground service the projection needs are the app's.

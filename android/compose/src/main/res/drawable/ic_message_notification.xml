@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Papo's notification glyph: the macOS menu bar's (the speech bubble with the gamepad cut out),
+     one colour, as Android draws small icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="18"
+    android:viewportHeight="18">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M20,2H4C2.9,2 2,2.9 2,4v18l4,-4h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM6,9h12v2H6V9zM14,14H6v-2h8v2zM18,8H6V6h12v2z" />
+        android:fillType="evenOdd"
+        android:pathData="M5.6,2.2h6.8a4.1,4.1 0,0 1,4.1 4.1v3.1a4.1,4.1 0,0 1,-4.1 4.1H7.1l-3.6,2.6c-0.4,0.3 -0.9,0 -0.8,-0.5l0.5,-2.4A4.1,4.1 0,0 1,1.5 9.4V6.3a4.1,4.1 0,0 1,4.1 -4.1zM4.7,6.9h1.2V5.7h1.3v1.2h1.2v1.3H7.2v1.2H5.9V8.2H4.7zM11.35,5.9a0.85,0.85 0,1 0,1.7 0a0.85,0.85 0,1 0,-1.7 0zM12.95,7.5a0.85,0.85 0,1 0,1.7 0a0.85,0.85 0,1 0,-1.7 0zM11.35,9.1a0.85,0.85 0,1 0,1.7 0a0.85,0.85 0,1 0,-1.7 0zM9.75,7.5a0.85,0.85 0,1 0,1.7 0a0.85,0.85 0,1 0,-1.7 0z" />
 </vector>

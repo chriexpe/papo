@@ -32,6 +32,8 @@ plugins!(
     gst_plugin_audiotestsrc_register,
     gst_plugin_level_register,
     gst_plugin_volume_register,
+    gst_plugin_webrtcdsp_register,
+    gst_plugin_mpg123_register,
     gst_plugin_opus_register,
     gst_plugin_opusparse_register,
     gst_plugin_rtp_register,

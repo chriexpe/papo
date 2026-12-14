@@ -284,6 +284,25 @@ pub trait MediaEngineFactory: Send + Sync + 'static {
         None
     }
 
+    /// `background`'s gallery thumbnail, decoded on the caller's (blocking) thread; none where
+    /// this engine can't decode it.
+    fn camera_thumbnail(
+        &self,
+        _background: &crate::CameraBackground,
+    ) -> Option<crate::CameraThumbnail> {
+        None
+    }
+
+    /// What this engine's microphone processing runs; nothing unless it says.
+    fn audio_support(&self) -> super::device_testing::AudioSupport {
+        super::device_testing::AudioSupport::default()
+    }
+
+    /// The settings' device tests on this engine's devices, if it offers them.
+    fn device_tests(&self) -> Option<Arc<dyn super::device_testing::DeviceTestPort>> {
+        None
+    }
+
     /// Prepares devices and peer infrastructure off Tokio workers for one attempt.
     ///
     /// A failed or cancelled start must release every acquired resource.

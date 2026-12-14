@@ -46,6 +46,32 @@ impl FfiVideoDestination {
         })
     }
 
+    /// A platform Surface for a preview outside any call (Test camera). The native writer
+    /// publishes `true` only after releasing its operating-system window.
+    #[must_use]
+    pub fn for_preview(
+        inner: Arc<dyn sdk::VideoDestination>,
+        released: tokio::sync::watch::Receiver<bool>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            inner,
+            owner: None,
+            released: Some(released),
+            closed: AtomicBool::new(false),
+        })
+    }
+
+    /// The destination of a preview outside any call.
+    pub(crate) fn unbound(&self) -> Result<Arc<dyn sdk::VideoDestination>, FfiError> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err(FfiError::Closed);
+        }
+        if self.owner.is_some() {
+            return Err(FfiError::InvalidInput);
+        }
+        Ok(Arc::clone(&self.inner))
+    }
+
     pub(crate) fn destination_for(
         &self,
         call: &sdk::CallHandle,

@@ -11,12 +11,12 @@
 
 use crate::{
     LocalPlayback, MediaDevices,
-    camera_test::{CameraTest, CameraTestEnd},
-    microphone_test::{MicrophoneTest, MicrophoneTestSettings},
+    camera_test::CameraTest,
+    microphone_test::MicrophoneTest,
     test_sound::{TestSound, TestSoundUnavailable},
 };
 use gstreamer as gst;
-use papo_sdk::VideoDestination;
+use papo_sdk::{CameraTestEnd, MicrophoneTestSettings, VideoDestination};
 use std::sync::{
     Arc, Mutex, MutexGuard, PoisonError,
     atomic::{AtomicBool, Ordering},
@@ -85,6 +85,34 @@ impl DeviceTests {
         finished: impl FnOnce() + Send + 'static,
     ) -> Result<TestSound, TestSoundUnavailable> {
         TestSound::play(self, output_volume_percent, Box::new(finished))
+    }
+}
+
+/// The tests as the SDK offers them to a host that doesn't link papo-call itself (Android).
+impl papo_sdk::DeviceTestPort for DeviceTests {
+    fn test_microphone(
+        &self,
+        settings: MicrophoneTestSettings,
+        level_dbov: Box<dyn Fn(Option<i8>) + Send>,
+    ) -> Box<dyn papo_sdk::MicrophoneTestRun> {
+        Box::new(DeviceTests::test_microphone(self, settings, level_dbov))
+    }
+
+    fn play_test_sound(
+        &self,
+        output_volume_percent: u16,
+        finished: Box<dyn FnOnce() + Send>,
+    ) -> Option<papo_sdk::DeviceTestRun> {
+        let sound = DeviceTests::play_test_sound(self, output_volume_percent, finished).ok()?;
+        Some(Box::new(sound))
+    }
+
+    fn test_camera(
+        &self,
+        destination: Arc<dyn VideoDestination>,
+        ended: Box<dyn FnOnce(CameraTestEnd) + Send>,
+    ) -> papo_sdk::DeviceTestRun {
+        Box::new(DeviceTests::test_camera(self, destination, ended))
     }
 }
 

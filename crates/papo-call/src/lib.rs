@@ -69,7 +69,7 @@ mod windows_camera;
 
 pub use audio_processing::{audio_processing_available, speech_detection_available};
 pub use camera_effects::camera_background_thumbnail;
-pub use camera_test::{CameraTest, CameraTestEnd};
+pub use camera_test::CameraTest;
 pub use cpu_video::{ArrivalClock, CpuVideoDestination, CpuVideoFrame, CpuVideoFrameLease};
 pub use device_catalog::{
     AudioDevice, AudioDeviceId, DeviceCatalog, DeviceCatalogUnavailable, DeviceChanges,
@@ -77,7 +77,9 @@ pub use device_catalog::{
 pub use device_choice::SelectedDevices;
 pub use gstreamer_init::{GstreamerUnavailable, init_gstreamer};
 pub use local_playback::{LocalPlayback, PlaybackRoute, PlaybackWatch, call_sink_refused};
-pub use microphone_test::{MicrophoneTest, MicrophoneTestSettings};
+pub use microphone_test::MicrophoneTest;
+// The device tests' terms are the SDK's, which offers the tests to hosts without papo-call.
+pub use papo_sdk::{CameraTestEnd, MicrophoneTestSettings};
 #[cfg(unix)]
 pub use pipewire_camera::{CameraDevice, CameraDeviceId, list_cameras, open_camera};
 pub use platform::{DeviceChoice, MediaDevices};
@@ -217,6 +219,32 @@ impl Drop for Lease {
 impl MediaEngineFactory for GstreamerMediaFactory {
     fn camera_effects(&self) -> Option<papo_sdk::CameraEffects> {
         Some(self.call_lines.effects.clone())
+    }
+
+    fn camera_thumbnail(
+        &self,
+        background: &papo_sdk::CameraBackground,
+    ) -> Option<papo_sdk::CameraThumbnail> {
+        let picture = camera_background_thumbnail(background)?;
+        Some(papo_sdk::CameraThumbnail {
+            width_px: picture.width(),
+            height_px: picture.height(),
+            rgba: picture.into_raw(),
+        })
+    }
+
+    fn audio_support(&self) -> papo_sdk::AudioSupport {
+        if init_gstreamer().is_err() {
+            return papo_sdk::AudioSupport::default();
+        }
+        papo_sdk::AudioSupport {
+            processing: audio_processing_available(),
+            speech_detection: audio_processing_available() && speech_detection_available(),
+        }
+    }
+
+    fn device_tests(&self) -> Option<Arc<dyn papo_sdk::DeviceTestPort>> {
+        Some(Arc::new(GstreamerMediaFactory::device_tests(self)))
     }
 
     fn start(

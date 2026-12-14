@@ -175,7 +175,7 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeCreateDestination(
             },
         };
         let size = picture_size::PictureSize::of(&env, &sizes);
-        destination::create(&call, target, window, size)
+        destination::for_call(&call, target, window, size)
     }));
     match result {
         Ok(Ok(destination)) => lower_destination(destination),
@@ -192,6 +192,37 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeCreateDestination(
         }
     }
 }
+/// A destination for Test camera's preview in `surface`, outside any call; the returned
+/// generated destination clone is owned by Kotlin and handed to `FfiDeviceTests.testCamera`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeCreatePreviewDestination(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    surface: JObject<'_>,
+    sizes: JObject<'_>,
+) -> jlong {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let window =
+            surface::Window::from_surface(&env, &surface).ok_or("native Surface unavailable")?;
+        let size = picture_size::PictureSize::of(&env, &sizes);
+        destination::for_preview(window, size)
+    }));
+    match result {
+        Ok(Ok(destination)) => lower_destination(destination),
+        Ok(Err(reason)) => {
+            let _ = env.throw_new("java/lang/IllegalStateException", reason);
+            0
+        }
+        Err(_) => {
+            let _ = env.throw_new(
+                "java/lang/IllegalStateException",
+                "native Surface creation failed",
+            );
+            0
+        }
+    }
+}
+
 fn lower_destination(destination: Arc<FfiVideoDestination>) -> jlong {
     <FfiVideoDestination as FfiConverterArc<papo_ffi::UniFfiTag>>::lower(destination)
         .as_raw()

@@ -4,7 +4,7 @@ use crate::{client::FfiClient, error::FfiError, subscription::Watch};
 use papo_sdk_ui::sdk::{
     CameraBackground, CameraEffectQuality, CameraEffectState, CameraEffectStatus,
 };
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Local background choice. Only a custom selection needs encoded image bytes.
 #[derive(Clone, Copy, uniffi::Enum)]
@@ -60,13 +60,18 @@ pub struct FfiCameraEffectState {
     pub quality: FfiCameraEffectQuality,
     /// Readiness of the camera.
     pub status: FfiCameraEffectStatus,
+    /// The blur strength last chosen, kept while another background is on.
+    pub last_blur: Option<u8>,
+    /// Which saved image is the background (`FfiClient::saved_camera_images`' identity).
+    pub image: Option<String>,
 }
 
-impl From<CameraEffectState> for FfiCameraEffectState {
-    fn from(value: CameraEffectState) -> Self {
-        let (background, strength) = match value.background {
+impl FfiCameraEffectState {
+    /// `value` with `image`, the current saved image's identity, worked out by the caller.
+    fn of(value: &CameraEffectState, image: Option<String>) -> Self {
+        let (background, strength) = match &value.background {
             CameraBackground::Off => (FfiCameraBackground::Off, 0),
-            CameraBackground::Blur(percent) => (FfiCameraBackground::Blur, percent),
+            CameraBackground::Blur(percent) => (FfiCameraBackground::Blur, *percent),
             CameraBackground::Hills => (FfiCameraBackground::Hills, 0),
             CameraBackground::Dusk => (FfiCameraBackground::Dusk, 0),
             _ => (FfiCameraBackground::Custom, 0),
@@ -88,6 +93,8 @@ impl From<CameraEffectState> for FfiCameraEffectState {
                 _ => FfiCameraEffectQuality::Auto,
             },
             status,
+            last_blur: value.last_blur,
+            image,
         }
     }
 }
@@ -96,6 +103,20 @@ impl From<CameraEffectState> for FfiCameraEffectState {
 #[derive(uniffi::Object)]
 pub struct FfiCameraEffects {
     stream: Watch<CameraEffectState>,
+    // The current saved image's identity by background revision: hashing an image is done once
+    // per image, by its shared bytes, not on each status or quality change.
+    image: Mutex<Option<(ImageKey, Option<String>)>>,
+    handle: papo_sdk_ui::sdk::ClientHandle,
+}
+
+/// One chosen background's bytes, by where they are shared and their length.
+type ImageKey = (usize, usize);
+
+fn image_key(background: &CameraBackground) -> ImageKey {
+    match background {
+        CameraBackground::Custom(bytes) => (bytes.as_ptr() as usize, bytes.len()),
+        _ => (0, 0),
+    }
 }
 
 #[uniffi::export]
@@ -104,7 +125,29 @@ impl FfiCameraEffects {
     /// # Errors
     /// Returns busy for a concurrent pull.
     pub async fn next(&self) -> Result<Option<FfiCameraEffectState>, FfiError> {
-        Ok(self.stream.next().await?.map(Into::into))
+        let Some(state) = self.stream.next().await? else {
+            return Ok(None);
+        };
+        let key = image_key(&state.background);
+        let known = self
+            .image
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .filter(|(seen, _)| *seen == key)
+            .map(|(_, image)| image.clone());
+        let image = if let Some(image) = known {
+            image
+        } else {
+            let id = self
+                .handle
+                .chosen_camera_image(state.background.clone())
+                .await?;
+            let image = id.map(|id| id.to_string());
+            *self.image.lock().unwrap_or_else(PoisonError::into_inner) = Some((key, image.clone()));
+            image
+        };
+        Ok(Some(FfiCameraEffectState::of(&state, image)))
     }
 
     /// Ends only this observation.
@@ -119,7 +162,11 @@ impl FfiClient {
     #[must_use]
     pub fn camera_effects(&self) -> Option<Arc<FfiCameraEffects>> {
         let stream = Watch::new(self.handle.camera_effects()?);
-        Some(Arc::new(FfiCameraEffects { stream }))
+        Some(Arc::new(FfiCameraEffects {
+            stream,
+            image: Mutex::new(None),
+            handle: self.handle.clone(),
+        }))
     }
 
     /// Updates processing quality without changing the selected effect.

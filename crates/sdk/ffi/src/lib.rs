@@ -33,6 +33,7 @@ pub mod call_view;
 pub mod call_warnings;
 pub mod calls;
 pub mod camera_effects;
+pub mod camera_gallery;
 pub mod capabilities;
 pub mod channel_badges;
 pub mod channels;
@@ -46,6 +47,7 @@ pub mod content;
 /// Explicit integration fixture; absent from production libraries.
 #[cfg(feature = "integration-proof")]
 pub mod credential_proof;
+pub mod device_testing;
 pub mod direct;
 pub mod discovery;
 pub mod disk;

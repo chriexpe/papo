@@ -186,7 +186,12 @@ impl Engine {
             audio,
             events,
             overflow,
-            camera: Camera::new(&settings, event_queue.clone(), capture_workers.clone()),
+            camera: Camera::new(
+                &settings,
+                event_queue.clone(),
+                capture_workers.clone(),
+                call_lines.effects.clone(),
+            ),
             screen: Screen::new(event_queue, capture_workers),
             send_rate: SendRate::new(estimate.available()),
             rate_source: None,

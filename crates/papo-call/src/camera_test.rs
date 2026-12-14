@@ -106,6 +106,9 @@ fn run(
     if session.calls.call_wants_camera() {
         return Some(CameraTestEnd::CallTookIt);
     }
+    let Some(effects) = session.calls.effects.open_preview() else {
+        return Some(CameraTestEnd::CallTookIt);
+    };
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build()
@@ -113,7 +116,7 @@ fn run(
         Ok(runtime) => runtime,
         Err(_) => return Some(CameraTestEnd::Failed(CameraFailure::Unavailable)),
     };
-    let mut open = match OpenTest::open(session, destination, &runtime) {
+    let mut open = match OpenTest::open(session, destination, &runtime, effects) {
         Ok(open) => open,
         Err(failure) => return Some(CameraTestEnd::Failed(failure)),
     };
@@ -144,13 +147,14 @@ impl OpenTest {
         session: &DeviceTests,
         destination: &Arc<dyn VideoDestination>,
         runtime: &tokio::runtime::Runtime,
+        effects: papo_sdk::CameraEffectCapture,
     ) -> Result<Self, CameraFailure> {
         crate::init_gstreamer().map_err(|_| CameraFailure::Unavailable)?;
         let source = session
             .devices
             .camera(CameraFacing::Front)
             .ok_or(CameraFailure::Unavailable)?;
-        let mut capture = CameraCapture::open(source, PREVIEW_FORMAT, None)?;
+        let mut capture = CameraCapture::open(source, PREVIEW_FORMAT, effects, None)?;
         runtime
             .block_on(capture.preview_to(Arc::clone(destination)))
             .map_err(|_| CameraFailure::Unavailable)?;

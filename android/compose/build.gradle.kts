@@ -42,6 +42,7 @@ val releaseKeystore = firebaseValue("PAPO_ANDROID_KEYSTORE")
 
 android {
     sourceSets["main"].java.srcDir(rootProject.file("shared/src/main/java"))
+    sourceSets["main"].assets.srcDir(rootProject.file("../crates/papo-call/notices"))
     namespace = "io.github.chriexpe.papo.compose"
     // Compose 1.13 builds against Android 37.1 or later.
     compileSdk { version = release(37) { minorApiLevel = 2 } }

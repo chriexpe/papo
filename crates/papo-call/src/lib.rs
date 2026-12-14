@@ -11,6 +11,7 @@ mod bandwidth_estimate;
 mod call_input;
 mod camera;
 mod camera_capture;
+mod camera_effects;
 mod camera_test;
 mod capture;
 mod capture_closing;
@@ -213,6 +214,10 @@ impl Drop for Lease {
 }
 
 impl MediaEngineFactory for GstreamerMediaFactory {
+    fn camera_effects(&self) -> Option<papo_sdk::CameraEffects> {
+        Some(self.call_lines.effects.clone())
+    }
+
     fn start(
         &self,
         attempt: CallAttemptId,

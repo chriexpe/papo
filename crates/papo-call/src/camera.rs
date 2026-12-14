@@ -44,6 +44,7 @@ use std::{
 };
 
 pub(crate) struct Camera {
+    effects: papo_sdk::CameraEffects,
     capture_workers: AttemptWorkers,
     publish: bool,
     facing: CameraFacing,
@@ -121,8 +122,10 @@ impl Camera {
         settings: &InitialMediaSettings,
         events: EventQueue,
         capture_workers: AttemptWorkers,
+        effects: papo_sdk::CameraEffects,
     ) -> Self {
         Self {
+            effects,
             capture_workers,
             publish: settings.camera_on,
             facing: settings.camera_facing,
@@ -251,6 +254,7 @@ impl Camera {
                     terminal_failure: None,
                 });
                 let closing = self.closing.clone();
+                let effects = self.effects.open();
                 self.capture_workers.spawn_blocking(move || {
                     // The device let go before must be gone before this one opens.
                     if let Some(closing) = closing {
@@ -259,6 +263,7 @@ impl Camera {
                     let result = CameraCapture::open(
                         source,
                         format,
+                        effects,
                         Some(CameraMonitor {
                             events: events.clone(),
                             serial,
@@ -273,7 +278,7 @@ impl Camera {
                         serial,
                         facing,
                         selection,
-                        result,
+                        result: result.map(Box::new),
                     }));
                 });
             }
@@ -332,7 +337,7 @@ impl Camera {
             Ok(capture) => {
                 pending.disarm();
                 self.capture = Some(OpenCapture {
-                    capture,
+                    capture: *capture,
                     facing: opened.facing,
                     selection: opened.selection,
                     serial: opened.serial,

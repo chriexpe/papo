@@ -14,6 +14,11 @@ benchmark-telemetry = []
 test-support = []
 
 [dependencies]
+# Decode local pictures with bounded memory and EXIF orientation before compositing.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+# CPU mask refinement and compositing. RTen runs the bundled ONNX weights without a native runtime.
+bgmatte = "=0.1.0"
+rten = { version = "=0.28.0", default-features = false, features = ["onnx_format"] }
 papo-sdk = { path = "../sdk/core" }
 gstreamer = "0.24"
 gstreamer-app = { version = "0.24", features = ["v1_20"] }

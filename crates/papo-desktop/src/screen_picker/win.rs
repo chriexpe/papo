@@ -17,10 +17,11 @@ use windows::Graphics::Capture::{
     Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCapturePicker, GraphicsCaptureSession,
 };
 use windows::Graphics::DirectX::DirectXPixelFormat;
+use windows::Win32::Foundation::{E_ABORT, E_ACCESSDENIED, ERROR_CANCELLED};
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
 use windows::Win32::UI::Shell::IInitializeWithWindow;
-use windows::core::{Interface, Result};
+use windows::core::{HRESULT, Interface, Result};
 
 use super::{Picked, Stopping};
 use crate::call::control::SharedScreen;
@@ -30,6 +31,16 @@ mod frames;
 
 const FORMAT: DirectXPixelFormat = DirectXPixelFormat::B8G8R8A8UIntNormalized;
 const BUFFERS: i32 = 2;
+
+fn failure(code: HRESULT) -> Picked {
+    if code == E_ACCESSDENIED {
+        Picked::Refused
+    } else if code == E_ABORT || code == ERROR_CANCELLED.to_hresult() {
+        Picked::Cancelled
+    } else {
+        Picked::Failed
+    }
+}
 
 pub(super) fn pick(
     mut abandoned: oneshot::Receiver<()>,
@@ -55,7 +66,7 @@ pub(super) fn pick(
         let operation = match opening {
             Ok(Some(operation)) => operation,
             Ok(None) => return Picked::Unreachable,
-            Err(_) => return Picked::Failed,
+            Err(error) => return failure(error.code()),
         };
         let item = tokio::select! {
             biased;
@@ -67,7 +78,7 @@ pub(super) fn pick(
                 Ok(item) => item,
                 // A dismissed picker completes successfully with a null item.
                 Err(error) if error.code().is_ok() => return Picked::Cancelled,
-                Err(_) => return Picked::Failed,
+                Err(error) => return failure(error.code()),
             },
         };
         tokio::select! {
@@ -87,7 +98,11 @@ async fn start(item: GraphicsCaptureItem) -> Picked {
             if unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_err() {
                 return;
             }
-            if let Err(error) = capture(&item, ready) {
+            let mut ready = Some(ready);
+            if let Err(error) = capture(&item, &mut ready) {
+                if let Some(ready) = ready {
+                    let _ = ready.send(failure(error.code()));
+                }
                 log::warn!("Screen capture stopped ({:?})", error.code());
             }
             drop(item);
@@ -105,7 +120,7 @@ enum End {
     Closed,
 }
 
-fn capture(item: &GraphicsCaptureItem, ready: oneshot::Sender<Picked>) -> Result<()> {
+fn capture(item: &GraphicsCaptureItem, ready: &mut Option<oneshot::Sender<Picked>>) -> Result<()> {
     let mut reader = frames::Reader::new()?;
     let mut size = item.Size()?;
     let mut pool =
@@ -118,7 +133,7 @@ fn capture(item: &GraphicsCaptureItem, ready: oneshot::Sender<Picked>) -> Result
         Ok(())
     }))?;
     let result = (|| {
-        if ready.is_closed() {
+        if ready.as_ref().is_none_or(oneshot::Sender::is_closed) {
             return Ok(());
         }
         session.StartCapture()?;
@@ -127,6 +142,9 @@ fn capture(item: &GraphicsCaptureItem, ready: oneshot::Sender<Picked>) -> Result
         });
         let (done, stopped) = oneshot::channel();
         let stopping = Stopping::new(async move { stopped.await.unwrap_or(true) });
+        let Some(ready) = ready.take() else {
+            return Ok(());
+        };
         if ready
             .send(Picked::Screen(SharedScreen(Arc::new(screen)), stopping))
             .is_err()
@@ -213,5 +231,24 @@ mod resize_tests {
         let later = now + Duration::from_millis(100);
         assert_eq!(refresh_deadline(pending, false, later), pending);
         assert_eq!(refresh_deadline(pending, true, later), None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dismissing_the_picker_is_not_a_privacy_refusal() {
+        assert!(matches!(failure(E_ACCESSDENIED), Picked::Refused));
+        assert!(matches!(failure(E_ABORT), Picked::Cancelled));
+        assert!(matches!(
+            failure(ERROR_CANCELLED.to_hresult()),
+            Picked::Cancelled
+        ));
+        assert!(matches!(
+            failure(windows::Win32::Foundation::E_FAIL),
+            Picked::Failed
+        ));
     }
 }

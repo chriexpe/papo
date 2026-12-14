@@ -138,8 +138,11 @@ mod sign_in;
 mod strings;
 #[cfg(target_os = "macos")]
 mod system_access;
+#[cfg(windows)]
+#[path = "windows_access.rs"]
+mod system_access;
 mod system_font;
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 mod system_settings;
 mod system_tray;
 mod tabs;

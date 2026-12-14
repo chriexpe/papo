@@ -50,7 +50,7 @@ pub(super) fn failed_line(setting_id: RowId, look: &Look) -> El {
 }
 
 /// Start at login's line while the system asks, or after the person said
-/// no: their choice, not a fault, so muted and without Try again. On macOS,
+/// no: their choice, not a fault, so muted and without Try again. On macOS and Windows,
 /// where it waits for the person in System Settings, it opens the pane.
 pub(super) fn at_login_line(note: AtLoginNote, look: &Look) -> El {
     let line = match note {
@@ -60,7 +60,7 @@ pub(super) fn at_login_line(note: AtLoginNote, look: &Look) -> El {
     let words = text(line)
         .font(look.font(TYPE_SMALL))
         .color(look.palette.text_muted);
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     if note == AtLoginNote::Waiting {
         return row()
             .px(ROW_INSET_PT)

@@ -39,8 +39,8 @@ pub(crate) enum Picked {
         )
     )]
     Unreachable,
-    /// macOS refused Papo recording the screen.
-    #[cfg(target_os = "macos")]
+    /// The system refused capture.
+    #[cfg(any(windows, target_os = "macos"))]
     Refused,
     /// The picker or the capture failed.
     Failed,

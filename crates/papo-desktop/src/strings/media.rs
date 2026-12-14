@@ -50,6 +50,8 @@ pub(crate) fn file_open() -> &'static str {
 pub(crate) fn file_show() -> &'static str {
     if cfg!(target_os = "macos") {
         text!("file.show_mac")
+    } else if cfg!(windows) {
+        text!("file.show_windows")
     } else {
         text!("file.show")
     }
@@ -103,6 +105,8 @@ pub(crate) fn saved_pill(name: &str) -> String {
 pub(crate) fn saved_show() -> &'static str {
     if cfg!(target_os = "macos") {
         text!("saved.show_mac")
+    } else if cfg!(windows) {
+        text!("saved.show_windows")
     } else {
         text!("saved.show")
     }

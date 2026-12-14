@@ -52,6 +52,48 @@ impl Shell {
         }
         self.voice.tests_started += 1;
         let number = self.voice.tests_started;
+        self.voice.mic_test = Some(MicTest {
+            number,
+            level_dbov: None,
+            running: None,
+        });
+        #[cfg(windows)]
+        if let Some(sdk) = &self.sdk {
+            let updates = sdk.updates();
+            sdk.run(move |_| async move {
+                let allowed =
+                    crate::system_access::ask(crate::system_access::Device::Microphone).await;
+                updates.send_tx(move |shell, tx| shell.test_mic_answered(number, allowed, tx));
+            });
+            return;
+        }
+        self.open_microphone_test(number);
+    }
+
+    /// A delayed result must not restart a stopped or replaced test.
+    #[cfg(windows)]
+    pub(super) fn test_mic_answered(&mut self, number: u64, allowed: bool, tx: &mut Tx) -> bool {
+        if self
+            .voice
+            .mic_test
+            .as_ref()
+            .is_none_or(|test| test.number != number)
+        {
+            return false;
+        }
+        if self.poll_microphone_test() {
+            return true;
+        }
+        if allowed {
+            self.open_microphone_test(number);
+        } else {
+            self.stop_microphone_test();
+            self.microphone_blocked(tx);
+        }
+        true
+    }
+
+    fn open_microphone_test(&mut self, number: u64) {
         let settings = self.voice_settings();
         let test_settings = papo_call::MicrophoneTestSettings {
             input_volume_percent: settings.input_percent,
@@ -66,11 +108,9 @@ impl Shell {
             }
             _ => None,
         };
-        self.voice.mic_test = Some(MicTest {
-            number,
-            level_dbov: None,
-            running,
-        });
+        if let Some(test) = &mut self.voice.mic_test {
+            test.running = running;
+        }
     }
 
     /// Whether the device tests can run: the catalog listed the devices, so GStreamer runs (the

@@ -241,6 +241,15 @@ fn composer() -> Group {
                     &[&["⌘", "B"], &["⌘", "I"]],
                 ),
             ),
+            #[cfg(windows)]
+            row_of(strings::shortcuts_undo(), &[], &[&["Ctrl", "Z"]]),
+            #[cfg(windows)]
+            row_of(
+                strings::shortcuts_redo(),
+                &[],
+                &[&["Ctrl", "Y"], &["Ctrl", "⇧", "Z"]],
+            ),
+            #[cfg(not(windows))]
             row_of(
                 strings::shortcuts_undo(),
                 &[],
@@ -394,6 +403,21 @@ fn window() -> Group {
 #[cfg(test)]
 mod tests {
     use super::groups;
+
+    #[test]
+    #[cfg(windows)]
+    fn windows_keycaps_match_the_editor_and_message_commands() {
+        let groups = groups();
+        let has = |action: &str, chord: &[&str]| {
+            groups.iter().flat_map(|g| &g.rows).any(|row| {
+                row.action == action && (row.papo.contains(&chord) || row.system.contains(&chord))
+            })
+        };
+        assert!(has("Redo", &["Ctrl", "Y"]));
+        assert!(has("Undo", &["Ctrl", "Z"]));
+        assert!(has("Send", &["Enter"]));
+        assert!(has("Delete (asks first)", &["Delete"]));
+    }
 
     #[test]
     fn every_key_on_the_sheet_is_this_platform_s() {

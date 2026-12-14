@@ -97,7 +97,11 @@ pub(crate) fn settings_group_about() -> &'static str {
 
 /// "Papo for desktop", beside the version.
 pub(crate) fn settings_version() -> &'static str {
-    text!("settings.version")
+    if cfg!(windows) {
+        text!("settings.version_windows")
+    } else {
+        text!("settings.version")
+    }
 }
 
 /// Connected's summary: "42 ms to Lumen".

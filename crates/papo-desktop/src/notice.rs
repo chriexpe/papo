@@ -27,7 +27,7 @@ const NOTICE_HEIGHT_PT: f32 = 32.0;
 /// The element key of the notice pill.
 pub(crate) const NOTICE_KEY: &str = "notice";
 /// The element key of its action.
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 pub(crate) const NOTICE_FIX_KEY: &str = "notice-fix";
 
 /// What did not happen.
@@ -117,8 +117,8 @@ impl Refusal {
 /// What a notice offers to put its refusal right: its one action, after its words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Fix {
-    /// macOS refused: Open System Settings, on the pane that allows it.
-    #[cfg(target_os = "macos")]
+    /// Open the system settings page for the blocked device.
+    #[cfg(any(windows, target_os = "macos"))]
     SystemSettings(crate::system_settings::Pane),
 }
 
@@ -204,9 +204,8 @@ pub(crate) fn view(notice: &Notice, at: NoticeAt, look: &Look) -> El {
                 .font(look.font(TYPE_SMALL))
                 .color(look.palette.text_primary),
         );
-    // Only macOS has a place that puts a refusal right.
     let pill = match notice.refusal.fix() {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         Some(fix) => pill.child(fix_action(fix, look)),
         _ => pill,
     };
@@ -216,7 +215,7 @@ pub(crate) fn view(notice: &Notice, at: NoticeAt, look: &Look) -> El {
 
 /// The notice's one action, after its words (§14.1's "at most one action": "Couldn't connect.
 /// *Try again*").
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 fn fix_action(fix: Fix, look: &Look) -> El {
     match fix {
         Fix::SystemSettings(pane) => {
@@ -230,8 +229,8 @@ fn fix_action(fix: Fix, look: &Look) -> El {
 }
 
 /// Open System Settings, as a line's one action (a notice's, Start at login's): in the accent,
-/// after the words that say what macOS refused. The caller says what a press does.
-#[cfg(target_os = "macos")]
+/// after the words that say what the system refused. The caller says what a press does.
+#[cfg(any(windows, target_os = "macos"))]
 pub(crate) fn system_settings_link(key: &'static str, look: &Look) -> El {
     text(strings::settings_open_system_settings())
         .key(key)

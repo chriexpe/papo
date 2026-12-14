@@ -53,12 +53,12 @@ pub(crate) enum CallNotice {
     CameraRefused(crate::camera_source::Refusal),
     /// Your screen couldn't be shared (it couldn't start or be sent, or the portal failed).
     ShareFailed,
-    /// macOS refused Papo the microphone: the call goes on listen-only (the shell's, from
+    /// The system refused Papo the microphone: the call goes on listen-only (the shell's, from
     /// `AVFoundation`'s answer, before it opens one).
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     MicrophoneRefused,
-    /// macOS refused Papo recording the screen.
-    #[cfg(target_os = "macos")]
+    /// The system refused Papo recording the screen.
+    #[cfg(any(windows, target_os = "macos"))]
     ShareRefused,
     /// This system has no way to share a screen (no `ScreenCast` portal).
     ShareUnreachable,
@@ -71,9 +71,9 @@ impl CallNotice {
     pub(crate) fn rank(self) -> u8 {
         match self {
             CallNotice::NoMicrophone => 0,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             CallNotice::MicrophoneRefused => 0,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             CallNotice::ShareRefused => 1,
             CallNotice::CameraFailed { .. }
             | CallNotice::CameraRefused(_)

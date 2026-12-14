@@ -112,6 +112,23 @@ impl Shell {
                 noise_suppression_level: voice.processing().noise_suppression_level,
             },
         };
+        #[cfg(windows)]
+        {
+            let updates = sdk.updates();
+            sdk.run(move |_| async move {
+                let allowed =
+                    crate::system_access::ask(crate::system_access::Device::Microphone).await;
+                updates.send_tx(move |shell, tx| {
+                    if shell.recording_allowed(number, allowed, tx)
+                        && let Some(sdk) = &shell.sdk
+                    {
+                        ask_to_record(sdk, number, key, request);
+                    }
+                    true
+                });
+            });
+        }
+        #[cfg(not(windows))]
         ask_to_record(&sdk, number, key, request);
         tx.focus(RECORD_KEY, true);
     }
@@ -175,6 +192,38 @@ impl Shell {
         } else {
             RecorderLook::Ready
         }
+    }
+
+    /// Revalidate after the privacy check, before the SDK opens a microphone.
+    #[cfg(windows)]
+    pub(super) fn recording_allowed(&mut self, number: u64, allowed: bool, tx: &mut Tx) -> bool {
+        let Some(current) = self
+            .recorder
+            .current
+            .as_ref()
+            .filter(|current| current.number == number)
+        else {
+            return false;
+        };
+        let Handle::Asked { stop_wanted } = current.handle else {
+            return false;
+        };
+        let wanted = !stop_wanted
+            && self.call.active().is_none()
+            && self.settings.is_none()
+            && self.window.shown()
+            && self
+                .composer
+                .shown()
+                .is_some_and(|(key, _)| key == current.key);
+        if wanted && allowed && self.sdk.is_some() {
+            return true;
+        }
+        self.recorder.current = None;
+        if wanted && !allowed {
+            self.microphone_blocked(tx);
+        }
+        false
     }
 
     /// The SDK answered start `number`.

@@ -281,9 +281,9 @@ fn a_crowded_room_folds_its_last_avatars_and_never_pushes_join_off_the_stage() {
     assert!(folded, "{tree}");
 }
 
-#[cfg(target_os = "macos")]
-mod macos_access {
-    //! macOS's answers about the microphone and the screen, and Open System Settings.
+#[cfg(any(windows, target_os = "macos"))]
+mod system_access {
+    //! System microphone access and the Settings action.
 
     use super::*;
     use crate::notice::NOTICE_FIX_KEY;
@@ -292,7 +292,7 @@ mod macos_access {
     use crate::system_settings::{self, Pane};
 
     #[test]
-    fn a_microphone_macos_refused_joins_listening_and_offers_its_settings() {
+    fn a_microphone_the_system_refused_joins_listening_and_offers_its_settings() {
         let (mut rt, mut inbox) = with_room(&[2], &[]);
         open_hangout(&mut rt);
         rt.update(|shell, tx| {
@@ -300,7 +300,9 @@ mod macos_access {
                 account: lumen(),
                 channel: hangout(),
             });
-            shell.microphone_answered(false, tx);
+            shell.calls.mic_request = 2;
+            assert!(!shell.microphone_answered(1, true, tx));
+            shell.microphone_answered(2, false, tx);
         });
         rt.frame(FRAME_S);
         let sent = sent(&mut inbox);
@@ -314,8 +316,39 @@ mod macos_access {
         assert!(rt.find(NOTICE_FIX_KEY).is_none(), "the notice goes");
     }
 
+    #[cfg(windows)]
     #[test]
-    fn a_microphone_macos_allowed_turns_on() {
+    fn restoring_sound_after_a_refusal_only_restores_listening() {
+        let (mut rt, mut inbox) = with_room(&[2], &[]);
+        open_hangout(&mut rt);
+        post_call(
+            &mut rt,
+            7,
+            CallPhase::Connected,
+            LocalAudio::SoundOff { mic_was_off: false },
+        );
+        sent(&mut inbox);
+        rt.update(|shell, tx| {
+            shell.calls.mic_wish = Some(MicWish::RestoreSound {
+                account: lumen(),
+                attempt: CallAttemptId::from_raw(7),
+            });
+            shell.microphone_answered(0, false, tx);
+        });
+        rt.frame(FRAME_S);
+        assert!(matches!(
+            sent(&mut inbox).as_slice(),
+            [Command::Control {
+                control: Control::ListenOnly,
+                ..
+            }]
+        ));
+        assert!(tree(&rt).contains(strings::call_mic_refused()));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn sound_off_supersedes_an_unmute_awaiting_permission() {
         let (mut rt, mut inbox) = with_room(&[2], &[]);
         open_hangout(&mut rt);
         post_call(&mut rt, 7, CallPhase::Connected, LocalAudio::MicOff);
@@ -325,7 +358,30 @@ mod macos_access {
                 account: lumen(),
                 attempt: CallAttemptId::from_raw(7),
             });
-            shell.microphone_answered(true, tx);
+            shell.call_sound_pressed();
+            assert!(!shell.microphone_answered(0, true, tx));
+        });
+        assert!(matches!(
+            sent(&mut inbox).as_slice(),
+            [Command::Control {
+                control: Control::SoundOff(true),
+                ..
+            }]
+        ));
+    }
+
+    #[test]
+    fn a_microphone_the_system_allowed_turns_on() {
+        let (mut rt, mut inbox) = with_room(&[2], &[]);
+        open_hangout(&mut rt);
+        post_call(&mut rt, 7, CallPhase::Connected, LocalAudio::MicOff);
+        sent(&mut inbox);
+        rt.update(|shell, tx| {
+            shell.calls.mic_wish = Some(MicWish::TurnOn {
+                account: lumen(),
+                attempt: CallAttemptId::from_raw(7),
+            });
+            shell.microphone_answered(0, true, tx);
         });
         let sent = sent(&mut inbox);
         assert!(

@@ -64,7 +64,7 @@ fn tap(rt: &mut Runtime<Shell>, (x, y): (f32, f32)) {
 }
 
 /// Lumen's #general with Mirante beside it in the rail, `width_pt` wide.
-fn general(width_pt: f32) -> Runtime<Shell> {
+pub(super) fn general(width_pt: f32) -> Runtime<Shell> {
     let mut rt = conversation("");
     rt.update(|shell, tx| {
         let mut servers = shell.nav.servers().servers.clone();

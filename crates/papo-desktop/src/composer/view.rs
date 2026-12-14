@@ -155,7 +155,10 @@ pub(crate) fn pill(composer: &Composer, context: &PillContext<'_>, look: &Look) 
         .w_full()
         .gap(look.space(SPACE_MD))
         .items_end()
-        .transition(Transition::identity())
+        // No fade in or out: it goes when there is nothing to write in (another server, no
+        // channel), and fading it would put its glass in its layer, solid while it faded.
+        // `identity` drops only the entrance (Rune fades every removal); `none` drops both.
+        .transition(Transition::none())
         .children(attach)
         .child(stack)
 }

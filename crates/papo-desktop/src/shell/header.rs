@@ -77,13 +77,15 @@ pub(super) fn header(shell: &Shell, title: &Title<'_>, look: &Look, cx: &Cx<Shel
     let update = (!panel_open)
         .then(|| super::update_panel::pill(shell, call.is_some(), docked, look))
         .flatten();
-    // Neither row nor the pills' row fades in: their pills' glass would fade in the row's layer
-    // and show solid while it did.
+    // Neither row nor the header's column fades in or out, nor the pills' row in: their pills'
+    // glass would fade in the fading row's layer and show solid while it did. `identity` only
+    // drops the entrance (Rune fades every removal); `none` drops the exit too, so a row that
+    // goes takes its pills in the same frame, and a pill that goes alone fades with its own lens.
     let right = (actions.is_some() || update.is_some()).then(|| {
         row()
             .gap(look.space(SPACE_LG))
             .center_y()
-            .transition(Transition::identity())
+            .transition(Transition::none())
             .children(update)
             .children(actions)
     });
@@ -95,7 +97,7 @@ pub(super) fn header(shell: &Shell, title: &Title<'_>, look: &Look, cx: &Cx<Shel
             .min_w(0.0)
             .gap(look.space(SPACE_LG))
             .center_y()
-            .transition(Transition::identity())
+            .transition(Transition::none())
             .children(opener)
             .child(title_pill)
             .children(call)
@@ -129,7 +131,7 @@ fn header_column(pills: Option<El>, stage: Option<El>) -> El {
     col()
         .key("conversation-header")
         .w_full()
-        .transition(Transition::identity())
+        .transition(Transition::none())
         .children(pills)
         .children(stage)
 }

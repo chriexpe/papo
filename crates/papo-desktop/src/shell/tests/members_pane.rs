@@ -91,7 +91,7 @@ fn channel() -> Runtime<Shell> {
 }
 
 /// [`channel`], its members posted.
-fn with_members(offline: usize) -> Runtime<Shell> {
+pub(super) fn with_members(offline: usize) -> Runtime<Shell> {
     let mut rt = channel();
     rt.update(move |shell, _tx| {
         let me = shell.members_account().unwrap().user();

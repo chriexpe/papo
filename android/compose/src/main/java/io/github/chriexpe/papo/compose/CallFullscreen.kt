@@ -191,6 +191,7 @@ private fun CallButtonSet(
     MicrophoneButton(call.microphoneOn, actions.onMicrophone, button)
     CameraButton(call.cameraOn, actions.onCamera, button)
     if (call.cameraOn) FlipCameraButton(actions.onFlipCamera, button)
+    ShareButton(call.share != null, actions.onShare, button)
     SoundButton(call.soundOff, actions.onSound, button)
     LeaveButton(actions.onLeave, leave)
 }

@@ -96,6 +96,7 @@ internal fun CallScreen(
             onDismissNotice = { devices?.notice = null },
             onPeople = { peopleSheet = true },
             onFlipCamera = { joined?.let { devices?.flipCamera(it) } },
+            onShare = { joined?.let { devices?.share(it) } },
         )
 
     val channelName = scope.channels.rows.items.firstOrNull { it.id == channelId }?.name.orEmpty()

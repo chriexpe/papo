@@ -1180,4 +1180,10 @@
     <string name="search_date_with_year">"%1$s, %2$d %3$s %4$d"</string>
     <string name="search_month_year">"%1$s %2$d"</string>
     <string name="search_year">"All of %1$d"</string>
+    <string name="call_share">"Share screen"</string>
+    <string name="call_stop_share">"Stop sharing"</string>
+    <string name="call_sharing">"You’re sharing your screen"</string>
+    <string name="call_share_starting">"Starting to share your screen…"</string>
+    <string name="call_share_paused">"Video paused: weak connection"</string>
+    <string name="call_share_failed">"Your screen couldn’t be shared."</string>
 </resources>

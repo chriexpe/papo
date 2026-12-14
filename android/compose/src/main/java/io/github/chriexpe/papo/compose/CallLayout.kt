@@ -76,7 +76,8 @@ internal fun CallVideoLayout(
         TileActions(
             onTap = { placed ->
                 val video = placed.video
-                val own = placed.person.you && video?.kind == FfiVideoKind.CAMERA
+                // Neither your camera nor your share.
+                val own = placed.person.you
                 when {
                     video == null -> onPerson(placed.person.userId)
                     alone -> Unit
@@ -119,14 +120,16 @@ internal fun CallVideoLayout(
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = TILE_GAP)) {
-        // Your own camera takes a tile as anyone's (its mirrored preview), never the spotlight.
-        val own =
-            call.people
-                .firstOrNull(CallPerson::you)
-                ?.takeIf { call.cameraOn }
-                ?.let { CallVideo(it.userId, FfiVideoKind.CAMERA) }
-        val pictures = (stagePictures(call) + listOfNotNull(own)).distinct()
-        val shares = pictures.any { it.kind == FfiVideoKind.SCREEN }
+        // Your own camera takes a tile as anyone's (its mirrored preview), and your share its card
+        // (docs/design.md §17.2); neither is ever spotlit.
+        val you = call.people.firstOrNull(CallPerson::you)
+        val own = you?.takeIf { call.cameraOn }?.let { CallVideo(it.userId, FfiVideoKind.CAMERA) }
+        val yourShare =
+            you?.takeIf { call.share != null }?.let { CallVideo(it.userId, FfiVideoKind.SCREEN) }
+        val theirs = stagePictures(call)
+        val pictures = (theirs + listOfNotNull(own, yourShare)).distinct()
+        // Only someone else's share takes the spotlight by itself.
+        val shares = theirs.any { it.kind == FfiVideoKind.SCREEN }
         // Fullscreen (a phone on its side) takes the viewer's sizes (docs/design.md §17.12).
         val columns = if (wide) WIDE_COLUMNS else GRID_COLUMNS
         val from = if (wide) WIDE_GRID_FROM else GRID_FROM

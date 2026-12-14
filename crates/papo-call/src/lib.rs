@@ -75,7 +75,7 @@ pub use local_playback::{LocalPlayback, PlaybackRoute, PlaybackWatch, call_sink_
 pub use microphone_test::{MicrophoneTest, MicrophoneTestSettings};
 pub use pipewire_camera::{CameraDevice, CameraDeviceId, list_cameras, open_camera};
 pub use platform::{DeviceChoice, MediaDevices};
-pub use screen_frames::{BgraFrame, ScreenFrames};
+pub use screen_frames::{BgraFrame, RgbaFrame, ScreenFrames};
 pub use screen_source::HostScreen;
 pub use slots::ReceiveSlots;
 pub use synthetic_camera::{

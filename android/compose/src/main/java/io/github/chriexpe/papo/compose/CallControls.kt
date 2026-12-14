@@ -16,6 +16,8 @@ import androidx.compose.material.icons.outlined.CallEnd
 import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material.icons.outlined.ScreenShare
+import androidx.compose.material.icons.outlined.StopScreenShare
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.VideocamOff
 import androidx.compose.material.icons.outlined.VolumeOff
@@ -146,6 +148,18 @@ internal fun FlipCameraButton(onClick: () -> Unit, modifier: Modifier = Modifier
         Icons.Outlined.Cameraswitch,
         ui(R.string.call_flip_camera),
         CallTone.Rest,
+        onClick,
+        modifier,
+    )
+}
+
+/** Share screen: off at rest, on in the accent while you share (docs/design.md §17.2). */
+@Composable
+internal fun ShareButton(on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    CallButton(
+        if (on) Icons.Outlined.StopScreenShare else Icons.Outlined.ScreenShare,
+        ui(if (on) R.string.call_stop_share else R.string.call_share),
+        if (on) CallTone.On else CallTone.Rest,
         onClick,
         modifier,
     )

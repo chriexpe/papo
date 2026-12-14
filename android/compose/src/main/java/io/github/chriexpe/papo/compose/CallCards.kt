@@ -337,6 +337,7 @@ internal fun CallCardFullscreen() {
             onMicrophone = { devices?.microphone(call) },
             onCamera = { devices?.camera(call) },
             onFlipCamera = { devices?.flipCamera(call) },
+            onShare = { devices?.share(call) },
             onSound = { devices?.sound(call) },
             onLeave = { devices?.leave(call) },
             onPerson = openProfile,

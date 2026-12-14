@@ -72,6 +72,9 @@ internal class AppCalls(private val application: Application, private val sdk: A
     /** The pictures the screens show, and their surfaces. */
     val videos = CallVideos(scope) { target -> runningFor(target) }
 
+    /** The phone's screen shared in the running call (docs/design.md §17.2). */
+    val shares = CallShares(application, scope) { target -> runningFor(target) }
+
     /** In-app players, which give way while a call runs. */
     val playback = CallPlaybackYield()
 

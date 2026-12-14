@@ -200,13 +200,13 @@ fn a_profile_restores_the_image_before_capture_and_forgets_it_when_disabled() {
 }
 
 #[test]
-fn stale_timestamps_and_resizes_start_new_masks() {
+fn only_caps_changes_rebuild_the_model_and_invalid_buffers_fail() {
     let dir = tempfile::tempdir().unwrap();
     let (client, effects) = open(dir.path());
     select(&client, CameraBackground::Blur(55));
     let state = effects.open().current().unwrap();
     let mut processor = Processor::default();
-    for (seq, width, runs) in [(0, 64, 1), (1, 64, 2), (90, 64, 1), (2, 64, 1), (3, 80, 1)] {
+    for (seq, width, runs) in [(0, 64, 1), (90, 64, 2), (2, 64, 3), (3, 80, 1)] {
         processor
             .frame(
                 &state,
@@ -229,6 +229,7 @@ fn stale_timestamps_and_resizes_start_new_masks() {
 }
 
 pub(super) mod benchmark;
+mod timing;
 
 #[test]
 fn an_i420_capture_survives_preview_conversion_and_the_publishing_handoff() {

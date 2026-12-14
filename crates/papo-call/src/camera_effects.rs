@@ -21,6 +21,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+const MAX_FRAME_GAP: Duration = Duration::from_millis(250);
+
 /// The existing leaky queue upstream bounds backpressure. Returning Drop also covers an
 /// unexpected buffer list, which must never bypass processing.
 pub(super) fn install(tee: &gst::Element, capture: Arc<CameraEffectCapture>) -> Result<(), ()> {
@@ -111,14 +113,11 @@ impl Processor {
             return Err(state.status);
         }
         let time = Duration::from_nanos(buffer.pts().ok_or(Status::Failed)?.nseconds());
-        if self.active.as_ref().is_some_and(|active| {
-            active.revision != state.revision()
-                || active.caps != *caps
-                || buffer.flags().contains(gst::BufferFlags::DISCONT)
-                || active
-                    .last
-                    .is_some_and(|last| time <= last || time - last > Duration::from_millis(250))
-        }) {
+        if self
+            .active
+            .as_ref()
+            .is_some_and(|active| active.revision != state.revision() || active.caps != *caps)
+        {
             self.active = None;
         }
         let active = match &mut self.active {
@@ -171,6 +170,12 @@ impl Active {
         if self.model.shape() != shape(level) {
             self.model = Selfie::new(shape(level)).map_err(|_| Status::Failed)?;
             self.pipeline.set_level(level);
+        } else if self.last.is_some_and(|last| {
+            buffer.flags().contains(gst::BufferFlags::DISCONT)
+                || time <= last
+                || time - last > MAX_FRAME_GAP
+        }) {
+            self.reset_history();
         }
         let start = Instant::now();
         if !self.pixels.apply(buffer.make_mut(), |frame| {
@@ -185,6 +190,18 @@ impl Active {
             Level::Full => Status::Full,
             Level::Light => Status::Light,
         })
+    }
+
+    fn reset_history(&mut self) {
+        // bgmatte 0.1 exposes a history and inference timer reset only on a level
+        // change. Restore the level before processing so the model, prepared image
+        // and scratch buffers stay warm even on cameras delivering 3 fps.
+        let level = self.pipeline.level();
+        self.pipeline.set_level(match level {
+            Level::Full => Level::Light,
+            Level::Light => Level::Full,
+        });
+        self.pipeline.set_level(level);
     }
 }
 

@@ -23,8 +23,12 @@ There are no new call messages, permissions, servers or screen processing steps.
 - A capture lease and selection revision fence processing, status updates, preview
   delivery and the output of the raw send queue. Revoked pictures are dropped.
   Frames already encoded or handed to transport cannot be recalled. A new
-  selection, device, caps change, discontinuity, backward timestamp or gap over
-  250 ms discards temporal history. Stopping the graph releases the local model.
+  selection, device or caps change starts a fresh processor. A discontinuity,
+  repeated or backward timestamp, or gap over 250 ms clears the prior mask and
+  forces fresh inference. The model, thread pool, quality controller, prepared
+  background and conversion buffers survive these timing changes. bgmatte 0.1
+  exposes this reset through a level change, so Papo restores the original
+  level before processing the frame. Stopping the graph releases the local model.
 - [bgmatte 0.1.0](https://github.com/Mumcord/bgmatte/tree/8364fddc47c3eebedbb89b7413b352829b52e575)
   leaves failed inputs untouched. Its high-level `Effects` can return success on
   later calls after reporting `Unavailable` once. Papo uses `Pipeline` directly
@@ -167,6 +171,22 @@ were not isolated. A separate VA blur run during compilation lost four of 180
 inputs before videorate, which duplicated four, with 49.10 ms processing p95.
 The corresponding off run lost none. Synthetic Opus cadence only measures output timing. Physical audio and
 echo cancellation under load still need device tests.
+
+### Repeated frame gaps
+
+Run `cargo test --locked -p papo-call --lib slow_camera -- --ignored --nocapture`.
+This desktop test feeds synthetic 720p NV12 frames with timestamps 333 ms apart
+and a 3840×2160 custom JPEG generated from Hills. It times the shared processor
+without capture pacing or encoding. The control drops the processor on each gap
+to reproduce the previous behavior. Each run measures 100 frames after startup.
+
+| Processing time in ms | Run 1 median / p95 / p99 | Run 2 median / p95 / p99 |
+| --- | ---: | ---: |
+| Rebuild on each gap | 215.85 / 315.78 / 339.45 | 182.22 / 194.38 / 195.23 |
+| Reset history in place | 6.27 / 7.35 / 8.01 | 6.36 / 7.58 / 8.05 |
+
+The first frame still loads the model and prepares the image (176 and 188 ms
+with reuse enabled). Physical low-light camera behavior was not measured here.
 
 ## Distribution and verification
 

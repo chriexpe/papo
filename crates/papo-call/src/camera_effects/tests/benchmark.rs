@@ -1,11 +1,13 @@
-//! Opt-in camera regression benchmark. Feed a six-second 1280×720 NV12 clip at 30 fps.
-//! Times cover the installed probe and the capture queue through H.264, with concurrent Opus.
+//! Opt-in camera benchmarks for synthetic frame gaps and a six-second 720p30 NV12 clip.
+//! Only the clip measures the capture queue through encoding, with concurrent Opus.
 
 use super::*;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub(in crate::camera_effects) static INFERENCES: AtomicUsize = AtomicUsize::new(0);
+// Keep the two opt-in workloads from sharing CPU time or the inference counter.
+static BENCHMARK: Mutex<()> = Mutex::new(());
 
 #[derive(Default)]
 struct Times {
@@ -45,8 +47,53 @@ fn percentiles_us(values: &mut [u128]) -> [u128; 3] {
 }
 
 #[test]
+#[ignore = "measures the processing cost of recurring gaps with a 4K custom image"]
+fn slow_camera() {
+    let _guard = BENCHMARK.lock().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let (client, effects) = open(dir.path());
+    let mut jpeg = std::io::Cursor::new(Vec::new());
+    decode_background(&CameraBackground::Hills)
+        .unwrap()
+        .resize_exact(3840, 2160, image::imageops::FilterType::Triangle)
+        .write_to(&mut jpeg, image::ImageFormat::Jpeg)
+        .unwrap();
+    select(&client, CameraBackground::Custom(jpeg.into_inner().into()));
+    let state = effects.open().current().unwrap();
+    let mut caps = caps("NV12", 1280, "bt601");
+    caps.make_mut().set("height", 720i32);
+    for rebuild in [true, false] {
+        let mut processor = Processor::default();
+        let mut samples_us = Vec::new();
+        for index in 0..=100 {
+            let mut buffer = gst::Buffer::from_mut_slice(vec![128u8; 1280 * 720 * 3 / 2]);
+            buffer
+                .make_mut()
+                .set_pts(gst::ClockTime::from_mseconds(index * 333));
+            let start = Instant::now();
+            if rebuild {
+                // Include teardown in the old behavior's cost on the streaming thread.
+                processor = Processor::default();
+            }
+            let status = processor.frame(&state, &caps, &mut buffer).unwrap();
+            let elapsed_us = start.elapsed().as_micros();
+            if index == 0 {
+                eprintln!("first frame {status:?}: {elapsed_us} us");
+            } else {
+                samples_us.push(elapsed_us);
+            }
+        }
+        eprintln!(
+            "rebuild={rebuild} p50/p95/p99 (us): {:?}",
+            percentiles_us(&mut samples_us)
+        );
+    }
+}
+
+#[test]
 #[ignore = "requires PAPO_CAMERA_NV12, real-time clock and a local encoder"]
 fn camera_clip() {
+    let _guard = BENCHMARK.lock().unwrap();
     let path = std::env::var("PAPO_CAMERA_NV12").unwrap();
     assert_eq!(
         std::fs::metadata(&path).unwrap().len(),

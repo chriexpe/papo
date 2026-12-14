@@ -175,7 +175,9 @@ mod tests {
             fs::write(path.join("cache/net"), [1; 4096]).unwrap();
             fs::write(path.join("cookies.sqlite"), [2; 4096]).unwrap();
             played(dir.path(), site).unwrap();
-            fs::File::open(path.join(LAST_PLAYED))
+            fs::OpenOptions::new()
+                .write(true)
+                .open(path.join(LAST_PLAYED))
                 .unwrap()
                 .set_modified(UNIX_EPOCH + Duration::from_secs(i as u64 + 1))
                 .unwrap();

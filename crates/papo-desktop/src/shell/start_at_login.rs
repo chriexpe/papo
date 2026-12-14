@@ -1,7 +1,7 @@
 //! Start at login from the shell's side (`docs/design.md` §8, General ›
 //! System): the row's value, and flipping it through `autostart` (the
 //! Background portal inside Flatpak, the XDG autostart entry outside, the
-//! system's login items on macOS, read when Settings opens and when the
+//! system's login items on macOS and Windows, read when Settings opens and when the
 //! window takes the keyboard back, and waiting while the person must allow
 //! it in System Settings),
 //! the row showing what was asked until the answer comes. While the portal
@@ -33,7 +33,7 @@ pub(crate) struct AtLogin {
     /// The person declined the portal's request to turn it on; cleared by
     /// the next change.
     declined: bool,
-    /// macOS: what the system holds, as last read; none until read, or
+    /// macOS and Windows: what the system holds, as last read; none until read, or
     /// where Papo can't start at login (the row is hidden then).
     login_item: Option<Holds>,
 }
@@ -56,9 +56,9 @@ impl Shell {
         };
     }
 
-    /// macOS: asks the system what it holds for the login item, off the UI
+    /// macOS and Windows: asks the system what it holds for the login item, off the UI
     /// thread; the row follows the answer.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(crate) fn read_login_item(&mut self) {
         if self.at_login.place != Some(Place::LoginItem) || self.at_login.asking.is_some() {
             return;
@@ -76,7 +76,7 @@ impl Shell {
     }
 
     /// What the system holds for the login item. Returns whether the row changed.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(crate) fn login_item_read(&mut self, holds: Option<Holds>) -> bool {
         let changed = self.at_login.login_item != holds;
         self.at_login.login_item = holds;
@@ -92,7 +92,7 @@ impl Shell {
         match place {
             Place::Portal => Some(self.general.settings().at_login_granted),
             Place::Entry(_) => Some(self.at_login.entry_enabled),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             Place::LoginItem => self.at_login.login_item.map(Holds::shown_on),
         }
     }
@@ -101,7 +101,7 @@ impl Shell {
     /// person to allow it, or they said no. Turning it off asks nothing, and
     /// an entry's write answers at once, so neither has a line.
     pub(crate) fn start_at_login_note(&self) -> Option<AtLoginNote> {
-        // macOS holds it until the person allows it in System Settings.
+        // macOS and Windows holds it until the person allows it in System Settings.
         if self.at_login.login_item == Some(Holds::WaitingForApproval) {
             return Some(AtLoginNote::Waiting);
         }
@@ -150,7 +150,7 @@ impl Shell {
     /// The change to `asked` landed with what holds now, or failed (none).
     fn start_at_login_set(&mut self, asked: bool, holds: Option<Holds>, tx: &mut Tx) {
         self.at_login.asking = None;
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if self.at_login.place == Some(Place::LoginItem) && holds.is_some() {
             self.at_login.login_item = holds;
         }
@@ -185,7 +185,7 @@ impl Shell {
     /// test's own.
     // Only the Linux tests use these: their places are the XDG entry and the portal.
     #[cfg(test)]
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub(crate) fn start_at_login_in(&mut self, path: std::path::PathBuf) {
         self.at_login = AtLogin {
             entry_enabled: autostart::entry_enabled(&path),
@@ -199,7 +199,7 @@ impl Shell {
     /// Start at login through the portal for a headless test, a request to
     /// set it `on` on its way, as `set_start_at_login` leaves it.
     #[cfg(test)]
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub(crate) fn start_at_login_asking_portal(&mut self, on: bool) {
         self.at_login = AtLogin {
             place: Some(Place::Portal),
@@ -212,7 +212,7 @@ impl Shell {
 
     /// The portal's answer for a headless test: what holds now.
     #[cfg(test)]
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub(crate) fn start_at_login_portal_answered(&mut self, holds: bool, tx: &mut Tx) {
         let Some(asked) = self.at_login.asking else {
             return;
@@ -223,7 +223,7 @@ impl Shell {
 
     /// The change for a headless test, without the SDK runtime: as it lands.
     #[cfg(test)]
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub(crate) fn set_start_at_login_now(&mut self, on: bool, tx: &mut Tx) {
         let Some(place) = self.at_login.place.clone() else {
             return;
@@ -235,7 +235,7 @@ impl Shell {
 
 /// Runs an entry write to its end: it never waits on anything.
 #[cfg(test)]
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn block_on<T>(future: impl Future<Output = T>) -> T {
     tokio::runtime::Builder::new_current_thread()
         .build()

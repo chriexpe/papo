@@ -165,12 +165,20 @@ pub(crate) fn call_tray_body_menu_bar(channel: &str) -> String {
 
 /// Notifications, when macOS refused them.
 pub(crate) fn settings_notifications_refused() -> &'static str {
-    text!("settings.notifications_refused")
+    if cfg!(target_os = "windows") {
+        text!("settings.windows_notifications_refused")
+    } else {
+        text!("settings.notifications_refused")
+    }
 }
 
 /// Notifications › Open System Settings.
 pub(crate) fn settings_open_system_settings() -> &'static str {
-    text!("settings.open_system_settings")
+    if cfg!(target_os = "windows") {
+        text!("settings.windows_open_system_settings")
+    } else {
+        text!("settings.open_system_settings")
+    }
 }
 
 /// macOS: General › System › Start with the window hidden.
@@ -179,31 +187,35 @@ pub(crate) fn settings_start_hidden() -> &'static str {
 }
 
 /// macOS: Notifications › Dock badge.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn settings_dock_badge() -> &'static str {
-    text!("settings.dock_badge")
+    if cfg!(target_os = "windows") {
+        text!("settings.windows_dock_badge")
+    } else {
+        text!("settings.dock_badge")
+    }
 }
 
 /// macOS: Dock badge's Count, else dot.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn settings_dock_badge_count_else_dot() -> &'static str {
     text!("settings.dock_badge_count_else_dot")
 }
 
 /// macOS: Dock badge's Count only.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn settings_dock_badge_count_only() -> &'static str {
     text!("settings.dock_badge_count_only")
 }
 
 /// macOS: Dock badge's Dot only.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn settings_dock_badge_dot_only() -> &'static str {
     text!("settings.dock_badge_dot_only")
 }
 
 /// macOS: Dock badge's Off.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn settings_dock_badge_off() -> &'static str {
     text!("settings.dock_badge_off")
 }

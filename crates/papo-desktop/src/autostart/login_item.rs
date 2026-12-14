@@ -1,3 +1,4 @@
+//! Windows registers the current executable with its login argument in the user’s Run key.
 //! macOS: Start at login through the system's login items (`SMAppService`, Rune's
 //! `login_item`), as a `LaunchAgent` the app bundle carries
 //! (`Contents/Library/LaunchAgents/`, from `packaging/macos/`) whose arguments hold
@@ -13,8 +14,18 @@ use rune::login_item::{self, LoginItemOptions, LoginItemStatus};
 use super::{AutostartError, Holds};
 
 /// The `LaunchAgent`'s file name inside the bundle.
+#[cfg(target_os = "macos")]
 pub(crate) const AGENT_PLIST: &str = "io.github.chriexpe.Papo.LoginItem.plist";
 
+#[cfg(target_os = "windows")]
+fn options() -> LoginItemOptions {
+    LoginItemOptions::new()
+        .app_id(crate::window::APP_ID)
+        .display_name("Papo")
+        .arg(super::AT_LOGIN_ARG)
+}
+
+#[cfg(target_os = "macos")]
 fn options() -> LoginItemOptions {
     LoginItemOptions::new().macos_agent_plist(AGENT_PLIST)
 }

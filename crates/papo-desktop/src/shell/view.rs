@@ -38,7 +38,7 @@ pub(crate) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> El {
     });
     // The grain lies over everything (`docs/design.md` §4), taking no
     // input.
-    col()
+    let root = col()
         .key(ROOT_KEY)
         .w_full()
         .h_full()
@@ -55,8 +55,13 @@ pub(crate) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> El {
         // Any press ends a control's tooltip, as Rune's own.
         .on_any_press(|shell: &mut Shell, _button, _press, tx| {
             crate::tooltip::TooltipHost::tooltip_dismissed(shell, tx);
-        })
-        .child(body(shell, &look, cx))
+        });
+    #[cfg(windows)]
+    let root = root.children(crate::app_menus::titlebar(cx));
+    let content = body(shell, &look, cx);
+    #[cfg(windows)]
+    let content = content.shrink();
+    root.child(content)
         .children(shell.tooltip_view(&look, cx))
         .children(grain)
 }

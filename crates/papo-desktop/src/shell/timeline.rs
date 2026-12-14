@@ -348,6 +348,10 @@ impl Shell {
     /// and names the new day once one starts.
     /// Returns whether the view changed.
     pub(crate) fn poll(&mut self, clock_s: f64, tx: &mut Tx) -> bool {
+        #[cfg(windows)]
+        if let Some(pages) = self.players.views() {
+            pages.mount_pending(tx);
+        }
         let navigated = self.notification_after_editor(tx);
         self.poll_composer(clock_s, tx);
         let restored = self.restore_shown(tx);

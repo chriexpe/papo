@@ -10,19 +10,24 @@
 //! Closing the picker says nothing. Owns these transitions; the portal is `screencast_portal`'s,
 //! the call's share the SDK's.
 
+#[cfg(unix)]
 use std::sync::Arc;
 
 use papo_sdk::{AccountId, CallAttemptId};
+#[cfg(any(unix, test))]
 use rune::Tx;
 
 use super::Shell;
+#[cfg(any(unix, test))]
 use crate::call::CallNotice;
 use crate::call::control::{Command, SharedScreen};
+#[cfg(unix)]
 use crate::screencast_portal::{self, Closing, ScreenChoice};
 
 /// The shares asked for from this window.
 #[derive(Debug, Default)]
 pub(crate) struct ScreenShares {
+    #[cfg(any(unix, test))]
     /// The last picker's number.
     serial: u64,
     /// The picker open now, the call it was pressed in, and what gives it up when dropped.
@@ -48,6 +53,7 @@ struct Picked {
 }
 
 /// What a picker came to, ready for the call.
+#[cfg(any(unix, test))]
 pub(in crate::shell) enum Pick {
     Screen(SharedScreen),
     Cancelled,
@@ -67,8 +73,15 @@ impl Shell {
             self.calls.screen.picking = None;
             self.calls.screen.shared = None;
             self.send_share(account, attempt, None);
+            #[cfg(unix)]
             return;
         }
+        #[cfg(unix)]
+        self.pick_screen(account, attempt);
+    }
+
+    #[cfg(unix)]
+    fn pick_screen(&mut self, account: AccountId, attempt: CallAttemptId) {
         let open_here = self.calls.screen.picking.as_ref().is_some_and(|picking| {
             picking.picked.account == account && picking.picked.attempt == attempt
         });
@@ -120,6 +133,7 @@ impl Shell {
 
     /// A picker opens for `account`'s call `attempt`, giving up any other: its number, and what
     /// resolves once it is given up.
+    #[cfg(any(unix, test))]
     pub(in crate::shell) fn begin_pick(
         &mut self,
         account: AccountId,
@@ -156,6 +170,7 @@ impl Shell {
 
     /// Picker `serial` answered: its screen goes to the call it was pressed in, if that call is
     /// still on and the picker wasn't given up; else it is let go, which closes its session.
+    #[cfg(any(unix, test))]
     pub(in crate::shell) fn screen_picked(&mut self, serial: u64, pick: Pick, tx: &mut Tx) -> bool {
         let answered = self
             .calls
@@ -196,6 +211,7 @@ impl Shell {
 
     /// The system closed session `serial`: if it was the last given to a call, that call's share
     /// stops (the SDK does nothing if it shares nothing; a call that is over is fenced off).
+    #[cfg(any(unix, test))]
     pub(in crate::shell) fn screen_session_closed(&mut self, serial: u64) -> bool {
         let Some(shared) = self
             .calls
@@ -224,6 +240,7 @@ impl Shell {
 
 /// The picked session as the call takes it: a screen whose release closes the session on the
 /// SDK's runtime (it must not block), and what hears the system close it until then.
+#[cfg(unix)]
 fn shared_screen(
     session: screencast_portal::ScreenSession,
 ) -> (SharedScreen, (Closing, tokio::sync::oneshot::Receiver<()>)) {

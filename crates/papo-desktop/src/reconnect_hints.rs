@@ -8,21 +8,27 @@
 //! no network monitor) costs time, not correctness. Runs on the SDK client's runtime, started when
 //! the client opens and cancelled by the exit fence.
 
+#[cfg(unix)]
 mod network;
+#[cfg(unix)]
 mod sleep;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;
 
 use papo_sdk::{ClientError, ClientHandle};
+#[cfg(unix)]
 use tokio::sync::mpsc;
+#[cfg(unix)]
 use zbus::Connection;
 
+#[cfg(unix)]
 use self::network::NetworkUps;
+#[cfg(unix)]
 use self::sleep::Resumes;
 
 /// Why the sockets should reconnect.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Hint {
+pub(crate) enum Hint {
     /// The machine woke from suspend: its sockets are likely dead, and
     /// nothing told the server.
     Resumed,
@@ -32,6 +38,7 @@ enum Hint {
 
 /// Runs until the client closes: watches the hint sources and reconnects
 /// every signed-in account on each hint.
+#[cfg(unix)]
 pub(crate) async fn run(client: ClientHandle) {
     if !crate::desktop_bus::PRESENT {
         // No logind or network monitor to hear from: the SDK's own backoff and heartbeat
@@ -55,6 +62,7 @@ pub(crate) async fn run(client: ClientHandle) {
     tokio::join!(sources, reconnects);
 }
 
+#[cfg(unix)]
 async fn connect(bus: &str, builder: zbus::connection::Builder<'_>) -> Option<Connection> {
     builder
         .build()
@@ -63,6 +71,7 @@ async fn connect(bus: &str, builder: zbus::connection::Builder<'_>) -> Option<Co
         .ok()
 }
 
+#[cfg(unix)]
 async fn watch_resumes(system: Option<&Connection>, hints: mpsc::UnboundedSender<Hint>) {
     let Some(system) = system else {
         return;
@@ -84,6 +93,7 @@ async fn watch_resumes(system: Option<&Connection>, hints: mpsc::UnboundedSender
     }
 }
 
+#[cfg(unix)]
 async fn watch_network(
     session: Option<&Connection>,
     system: Option<&Connection>,
@@ -105,7 +115,7 @@ async fn watch_network(
 /// SDK's heartbeat (up to two 25 s rounds). An online account's socket is
 /// checked within seconds and kept if it answers, with the call on it; any
 /// other reconnects now. A signed-out account cannot connect, and is left alone.
-fn reconnect_all(client: &ClientHandle, hint: Hint) {
+pub(crate) fn reconnect_all(client: &ClientHandle, hint: Hint) {
     let registry = std::sync::Arc::clone(&client.subscribe_registry().borrow());
     let mut reconnected = 0_usize;
     for account in &registry.accounts {

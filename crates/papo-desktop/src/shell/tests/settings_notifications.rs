@@ -129,7 +129,11 @@ fn a_refusal_by_the_system_shows_its_line_with_open_system_settings_until_allowe
     rt.frame(FRAME_S);
     let refused = tree(&rt);
     assert!(
-        refused.contains("Notifications are off for Papo in macOS."),
+        refused.contains(if cfg!(target_os = "windows") {
+            "Notifications are off for Papo in Windows."
+        } else {
+            "Notifications are off for Papo in macOS."
+        }),
         "{refused}"
     );
     assert!(rt.find(&RowId::OpenNotificationSettings.key()).is_some());
@@ -141,14 +145,21 @@ fn a_refusal_by_the_system_shows_its_line_with_open_system_settings_until_allowe
     assert!(rt.find(&RowId::OpenNotificationSettings.key()).is_none());
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 #[test]
-fn on_macos_dock_badge_shows_its_choice_and_a_pick_saves_it() {
+fn the_app_badge_shows_its_choice_and_a_pick_saves_it() {
     use crate::dock_badge::DockBadge;
     use crate::shell::SettingChoice;
     let mut rt = notifications_page();
     let shown = tree(&rt);
-    assert!(shown.contains("Dock badge"), "{shown}");
+    assert!(
+        shown.contains(if cfg!(target_os = "windows") {
+            "Taskbar badge"
+        } else {
+            "Dock badge"
+        }),
+        "{shown}"
+    );
     assert!(shown.contains("Count, else dot"), "the default: {shown}");
     rt.update(|shell, tx| {
         shell.settings_chosen(SettingChoice::DockBadge(DockBadge::DotOnly), tx);

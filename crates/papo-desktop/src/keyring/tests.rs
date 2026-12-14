@@ -1,7 +1,7 @@
 //! The keyring worker's contract with the SDK, against an in-memory backend:
 //! calls run in submission order, a dropped call still finishes, nothing
 //! starts before its first poll, and entries are scoped by the whole key.
-//! The real round trip (the Secret Service, or the Keychain on macOS) is the
+//! The real round trip (the Secret Service, or the system store on macOS and Windows) is the
 //! ignored test at the end.
 
 use std::collections::HashMap;
@@ -18,11 +18,11 @@ use tokio::sync::Semaphore;
 use super::{Backend, Keyring, SystemKeyring};
 
 /// What names an entry in this platform's keyring.
-#[cfg(target_os = "macos")]
-use super::keychain::service as entry;
-/// What names an entry in this platform's keyring.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 use super::secret_service::attributes as entry;
+/// What names an entry in this platform's keyring.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use super::system_credentials::service as entry;
 
 /// What the fake keyring holds and how often it was asked.
 #[derive(Default)]
@@ -244,7 +244,7 @@ fn every_part_of_the_key_names_a_different_entry() {
 /// Writes, reads back and deletes one entry in the session's real keyring,
 /// through the backend (the SDK's `SecretRead` does not show its value).
 /// Needs a Secret Service, the Secret portal inside Flatpak, or a logged-in
-/// macOS user's Keychain (tests get Rune's in-memory store only when
+/// user's system store (tests get Rune's in-memory store only when
 /// headless), so it runs only on request:
 /// `cargo test -p papo-desktop -- --ignored real_keyring`.
 #[test]
@@ -252,8 +252,8 @@ fn every_part_of_the_key_names_a_different_entry() {
 fn the_real_keyring_round_trips_an_entry() {
     let mut service = SystemKeyring::default();
     // Once any test made a headless runtime, Rune hands this process its memory
-    // store: the round trip would then prove nothing about the Keychain.
-    #[cfg(target_os = "macos")]
+    // store: the round trip would then prove nothing about the system store.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     assert!(
         service.is_persistent(),
         "run it alone: `cargo test -p papo-desktop -- --ignored real_keyring`"

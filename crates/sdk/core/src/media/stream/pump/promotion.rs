@@ -3,7 +3,11 @@
 //! space keeps and trimming it, `videos`'.
 
 use super::Download;
-use crate::media::{MediaError, index::Reference, stream::staging};
+use crate::media::{
+    MediaError,
+    index::Reference,
+    stream::{Instance, staging},
+};
 use std::sync::Arc;
 
 impl Download {
@@ -65,6 +69,7 @@ impl Download {
         .await
         .map_err(|_| MediaError::TaskStopped)??;
         store.verified.record(digest, &target);
+        let instance = Instance::of(&target);
         let reference = Reference {
             digest,
             content_type: self.content_type.clone(),
@@ -79,6 +84,10 @@ impl Download {
                 length_bytes,
             )
             .await?;
+        // A later launch reads it without hashing it again.
+        if let Some(instance) = instance {
+            store.keep_check(digest, instance).await;
+        }
         // Its waiters look again, and find the file held.
         drop(flight);
         // Eviction takes the gate. This stream pins its own file, so only older videos make

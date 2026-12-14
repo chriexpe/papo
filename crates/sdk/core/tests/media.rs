@@ -422,7 +422,11 @@ fn lost_or_corrupt_index_requires_a_new_authenticated_fetch_before_content_can_b
                 Err(MediaError::Unavailable)
             ));
             session.media().collect_orphans().await?;
-            assert!(f.client().handle().disk_usage().await?.media_bytes > 0);
+            // Its file survives collection within its grace, an orphan no index row names:
+            // outside the ordinary budget, which no eviction could relieve of it.
+            let usage = f.client().handle().disk_usage().await?;
+            assert!(usage.orphan_bytes > 0);
+            assert_eq!(usage.media_bytes, 0);
             assert_eq!(session.media().fetch(source).await?.value.bytes.len(), 8193);
             Ok::<_, Box<dyn std::error::Error>>(())
         })??;

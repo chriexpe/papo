@@ -2,17 +2,19 @@
 
 use super::{DiskBudget, DiskError, DiskReport};
 use crate::DataRoot;
-use std::{collections::HashSet, fs, path::Path};
+use crate::media::Space;
+use std::{collections::HashMap, fs, path::Path};
 
-/// Measures `root`'s allocation, `kept_videos` naming the content files in the video space.
+/// Measures `root`'s allocation, `indexed` naming each content file the index holds and its
+/// space.
 #[cfg(test)]
 pub(super) fn measure(
     root: &DataRoot,
     budget: DiskBudget,
-    kept_videos: &HashSet<[u8; 32]>,
+    indexed: &HashMap<[u8; 32], Space>,
     video_space_bytes: u64,
 ) -> Result<DiskReport, DiskError> {
-    classify(walk_profile(root, budget, video_space_bytes)?, kept_videos)
+    classify(walk_profile(root, budget, video_space_bytes)?, indexed)
 }
 
 /// A walked profile before kept videos are told apart: every content file counts as ordinary
@@ -22,23 +24,27 @@ pub(super) struct Walked {
     content: Vec<([u8; 32], u64)>,
 }
 
-/// Moves the content files `kept_videos` names into the video space, then sets the pressure.
+/// Moves each content file out of ordinary media by `indexed`: a kept video into the video
+/// space, one the index doesn't name among the orphans. Then sets the pressure.
 pub(super) fn classify(
     walked: Walked,
-    kept_videos: &HashSet<[u8; 32]>,
+    indexed: &HashMap<[u8; 32], Space>,
 ) -> Result<DiskReport, DiskError> {
     let Walked {
         mut report,
         content,
     } = walked;
     for (digest, bytes) in content {
-        if kept_videos.contains(&digest) {
-            report.media_bytes = report
-                .media_bytes
-                .checked_sub(bytes)
-                .ok_or(DiskError::Measurement)?;
-            add(&mut report.video_bytes, bytes)?;
-        }
+        let bucket = match indexed.get(&digest) {
+            Some(Space::Ordinary) => continue,
+            Some(Space::Video) => &mut report.video_bytes,
+            None => &mut report.orphan_bytes,
+        };
+        add(bucket, bytes)?;
+        report.media_bytes = report
+            .media_bytes
+            .checked_sub(bytes)
+            .ok_or(DiskError::Measurement)?;
     }
     report.update_pressure()?;
     Ok(report)

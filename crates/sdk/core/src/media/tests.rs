@@ -3,7 +3,7 @@
 use super::*;
 use crate::storage_tests::{Fixture, account, address};
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeSet, HashMap},
     time::{Duration, SystemTime},
 };
 
@@ -238,7 +238,10 @@ fn each_space_evicts_only_its_own_files() {
             })
             .await
             .unwrap();
-        assert_eq!(store.kept_videos().await.unwrap(), HashSet::from([video]));
+        assert_eq!(
+            store.indexed_files().await.unwrap(),
+            HashMap::from([(video, Space::Video), (picture, Space::Ordinary)])
+        );
         // The video is the least recently used, yet the ordinary cache takes the picture.
         assert!(store.evict_one(Space::Ordinary).await.unwrap().is_some());
         assert!(store.evict_one(Space::Ordinary).await.unwrap().is_none());

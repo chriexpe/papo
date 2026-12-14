@@ -8,7 +8,7 @@
 
 use super::{MediaError, MediaStore};
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -66,22 +66,25 @@ impl MediaStore {
         Ok(evicted)
     }
 
-    /// The digests of the files kept in the video space, for measurement.
+    /// Every file the index holds and the space it is in, for measurement: a content file it
+    /// doesn't name is an orphan.
     /// # Errors
     /// Returns index failures, or invalid data for a malformed digest.
-    pub(crate) async fn kept_videos(&self) -> Result<HashSet<[u8; 32]>, MediaError> {
-        let digests: Vec<Vec<u8>> = self
+    pub(crate) async fn indexed_files(&self) -> Result<HashMap<[u8; 32], Space>, MediaError> {
+        let rows: Vec<(Vec<u8>, bool)> = self
             .writer
             .cache_write(|tx| -> Result<_, MediaError> {
                 Ok(tx
-                    .prepare("SELECT digest FROM files WHERE video_bytes IS NOT NULL")?
-                    .query_map([], |row| row.get(0))?
+                    .prepare("SELECT digest,video_bytes IS NOT NULL FROM files")?
+                    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                     .collect::<Result<_, _>>()?)
             })
             .await?;
-        digests
-            .into_iter()
-            .map(|digest| digest.try_into().map_err(|_| MediaError::InvalidData))
+        rows.into_iter()
+            .map(|(digest, video)| {
+                let digest = digest.try_into().map_err(|_| MediaError::InvalidData)?;
+                Ok((digest, if video { Space::Video } else { Space::Ordinary }))
+            })
             .collect()
     }
 

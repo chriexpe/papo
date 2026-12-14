@@ -48,7 +48,7 @@ pub struct DiskReport {
     /// Physical allocation for databases, sidecars and encoded files, counted once.
     pub allocated_bytes: u64,
     /// Physical allocation charged to ordinary media/history pressure. Excludes all outgoing
-    /// files and the video space.
+    /// files, the video space and orphans.
     pub ordinary_bytes: u64,
     /// Database files plus exact WAL/SHM/journal sidecars, including state.sqlite.
     pub database_bytes: u64,
@@ -56,6 +56,11 @@ pub struct DiskReport {
     pub media_bytes: u64,
     /// The video space's physical allocation: kept videos and every stream's partial file.
     pub video_bytes: u64,
+    /// Content files the media index doesn't name (one cleared while a reader held it, an
+    /// install not yet granted, every file after the index was rebuilt). Outside the ordinary
+    /// budget, since no eviction can reclaim them; orphan collection removes them after their
+    /// grace.
+    pub orphan_bytes: u64,
     /// The video space's size when measured; zero when it is off.
     pub video_budget_bytes: u64,
     /// All physical outgoing allocation, including temporary copies and export scratch.
@@ -87,6 +92,7 @@ impl DiskReport {
             .database_bytes
             .checked_add(self.media_bytes)
             .and_then(|n| n.checked_add(self.video_bytes))
+            .and_then(|n| n.checked_add(self.orphan_bytes))
             .and_then(|n| n.checked_add(self.outgoing_bytes))
             .and_then(|n| n.checked_add(self.profile_bytes))
             .ok_or(DiskError::Measurement)?;
@@ -94,6 +100,7 @@ impl DiskReport {
             .allocated_bytes
             .checked_sub(self.outgoing_bytes)
             .and_then(|n| n.checked_sub(self.video_bytes))
+            .and_then(|n| n.checked_sub(self.orphan_bytes))
             .ok_or(DiskError::Measurement)?;
         self.pressure = self.ordinary_bytes > self.budget_bytes;
         Ok(())
@@ -188,7 +195,7 @@ impl ClientHandle {
 async fn measure(client: &ClientHandle) -> Result<DiskReport, DiskError> {
     let root = client.inner.media.root.clone();
     let budget = client.inner.config.disk;
-    let kept_before = client.inner.media.kept_videos().await?;
+    let indexed_before = client.inner.media.indexed_files().await?;
     let video_space_bytes = client.inner.media.video_space.bytes();
     let lease = Arc::clone(&client.inner.registry.lease);
     let walk = tokio::task::spawn_blocking(move || {
@@ -199,9 +206,10 @@ async fn measure(client: &ClientHandle) -> Result<DiskReport, DiskError> {
     })
     .await
     .map_err(|_| DiskError::Measurement)??;
-    let mut kept = client.inner.media.kept_videos().await?;
-    kept.extend(kept_before);
-    measurement::classify(walk, &kept)
+    // A file the index held before or after the walk is no orphan.
+    let mut indexed = indexed_before;
+    indexed.extend(client.inner.media.indexed_files().await?);
+    measurement::classify(walk, &indexed)
 }
 
 async fn trim(client: &ClientHandle) -> Result<DiskReport, DiskError> {

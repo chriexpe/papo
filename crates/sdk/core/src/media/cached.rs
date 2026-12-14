@@ -52,9 +52,9 @@ impl MediaStore {
                 session.inner.epochs.validate(epoch.generation)?;
                 Ok(Some((reference, data)))
             }
-            Err(MediaError::Unavailable | MediaError::InvalidData | MediaError::TooLarge)
-                if repair =>
-            {
+            // Too large to read whole is not damaged: a kept video past that size stays kept,
+            // and plays by ranges.
+            Err(MediaError::Unavailable | MediaError::InvalidData) if repair => {
                 self.revoke_current(session, epoch.generation, source)
                     .await?;
                 Ok(None)

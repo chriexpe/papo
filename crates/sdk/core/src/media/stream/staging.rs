@@ -19,7 +19,7 @@ use std::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicU64, Ordering},
     },
-    time::SystemTime,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 /// The piece a hash or a copy reads at a time.
@@ -126,14 +126,33 @@ pub(super) fn promote(
 
 /// What a content file looked like when its bytes were last checked against its digest: a file
 /// replaced or rewritten since reads as another instance and is checked again.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Instance {
-    length_bytes: u64,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::media) struct Instance {
+    pub(in crate::media) length_bytes: u64,
     modified: SystemTime,
 }
 
 impl Instance {
-    fn of(path: &Path) -> Option<Self> {
+    /// As the media index stores it: the length, and the modification time in nanoseconds
+    /// since the Unix epoch. None for a time it cannot hold.
+    pub(in crate::media) fn stored(self) -> Option<(i64, i64)> {
+        let modified_ns = self.modified.duration_since(UNIX_EPOCH).ok()?.as_nanos();
+        Some((
+            i64::try_from(self.length_bytes).ok()?,
+            i64::try_from(modified_ns).ok()?,
+        ))
+    }
+
+    /// The instance the media index stored as [`Instance::stored`].
+    pub(in crate::media) fn from_stored(length_bytes: i64, modified_ns: i64) -> Option<Self> {
+        Some(Self {
+            length_bytes: u64::try_from(length_bytes).ok()?,
+            modified: UNIX_EPOCH
+                .checked_add(Duration::from_nanos(u64::try_from(modified_ns).ok()?))?,
+        })
+    }
+
+    pub(in crate::media) fn of(path: &Path) -> Option<Self> {
         let metadata = fs::metadata(path).ok()?;
         Some(Self {
             length_bytes: metadata.len(),
@@ -169,6 +188,14 @@ impl Verified {
             entries.shrink_to_fit();
         }
         Ok(())
+    }
+
+    /// `digest`'s file is `instance`, which an earlier launch checked against its digest.
+    pub(in crate::media) fn trust(&self, digest: [u8; 32], instance: Instance) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(digest, instance);
     }
 
     /// `digest`'s file at `path` was just written from bytes hashed to it.

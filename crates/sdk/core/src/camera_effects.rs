@@ -1,6 +1,9 @@
 //! Profile-local camera preferences and capture lifetime. The media adapter owns pixels and
 //! reports readiness only for the capture and settings it actually processed.
 
+mod quality;
+pub use quality::CameraEffectQuality;
+
 use crate::{ClientError, ClientHandle, StorageError};
 use rusqlite::OptionalExtension;
 use std::sync::Arc;
@@ -52,11 +55,15 @@ pub enum CameraEffectStatus {
 pub struct CameraEffectState {
     /// Selected effect, including while the device is closed.
     pub background: CameraBackground,
+    /// Requested processing policy, retained when the effect is off.
+    pub quality: CameraEffectQuality,
     /// Status of the current capture only.
     pub status: CameraEffectStatus,
     /// Last selected blur strength, retained across changes of mode.
     pub last_blur: Option<u8>,
     revision: u64,
+    // A quality change invalidates pictures without superseding a pending background write.
+    background_revision: u64,
     capture: u64,
     owner: Option<Owner>,
 }
@@ -101,6 +108,7 @@ impl CameraEffects {
         self.state.send_modify(|state| {
             state.revision += 1;
             revision = state.revision;
+            state.background_revision = revision;
             if let CameraBackground::Blur(strength) = background {
                 state.last_blur = Some(strength);
             }
@@ -212,7 +220,7 @@ impl ClientHandle {
             return Ok(());
         };
         let registry = &self.inner.registry;
-        let (saved, blur) = registry
+        let (saved, blur, quality) = registry
             .readers
             .query(registry.path.clone(), |db| {
                 let saved: Option<Vec<u8>> = db
@@ -232,15 +240,23 @@ impl ClientHandle {
                         |row| row.get(0),
                     )
                     .optional()?;
-                Ok((saved, blur))
+                let quality: Option<Vec<u8>> = db
+                    .query_row(
+                        "SELECT value FROM settings WHERE key=?1 AND length(value)=1",
+                        [quality::KEY],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                Ok((saved, blur, quality))
             })
             .await
             .map_err(StorageError::from)?;
-        if let Some([strength @ 0..=100]) = blur.as_deref() {
-            effects
-                .state
-                .send_modify(|state| state.last_blur = Some(*strength));
-        }
+        effects.state.send_modify(|state| {
+            state.quality = CameraEffectQuality::restore(quality.as_deref());
+            if let Some([strength @ 0..=100]) = blur.as_deref() {
+                state.last_blur = Some(*strength);
+            }
+        });
         effects.select(decode(saved.as_deref()));
         Ok(())
     }
@@ -267,7 +283,7 @@ impl ClientHandle {
             let saved = registry
                 .writer
                 .write(move |tx| -> Result<bool, StorageError> {
-                    if effects.state.borrow().revision != revision {
+                    if effects.state.borrow().background_revision != revision {
                         return Ok(false);
                     }
                     if let CameraBackground::Blur(strength) = background {

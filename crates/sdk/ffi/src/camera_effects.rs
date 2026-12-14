@@ -1,7 +1,9 @@
 //! Translates the SDK's device-local background choice and readiness. Never exports image bytes.
 
 use crate::{client::FfiClient, error::FfiError, subscription::Watch};
-use papo_sdk_ui::sdk::{CameraBackground, CameraEffectState, CameraEffectStatus};
+use papo_sdk_ui::sdk::{
+    CameraBackground, CameraEffectQuality, CameraEffectState, CameraEffectStatus,
+};
 use std::sync::Arc;
 
 /// Local background choice. Only a custom selection needs encoded image bytes.
@@ -17,6 +19,17 @@ pub enum FfiCameraBackground {
     Dusk,
     /// User-selected image.
     Custom,
+}
+
+/// Saved processing policy. The status reports the actual level separately.
+#[derive(Clone, Copy, uniffi::Enum)]
+pub enum FfiCameraEffectQuality {
+    /// Adapt to measured processing headroom.
+    Auto,
+    /// Lower processing cost.
+    Light,
+    /// Larger model on every source frame.
+    Full,
 }
 
 /// Status of the current capture.
@@ -43,6 +56,8 @@ pub struct FfiCameraEffectState {
     pub background: FfiCameraBackground,
     /// Strength in percent for blur.
     pub strength: u8,
+    /// Requested quality, including while the camera is closed.
+    pub quality: FfiCameraEffectQuality,
     /// Readiness of the camera.
     pub status: FfiCameraEffectStatus,
 }
@@ -67,6 +82,11 @@ impl From<CameraEffectState> for FfiCameraEffectState {
         Self {
             background,
             strength,
+            quality: match value.quality {
+                CameraEffectQuality::Full => FfiCameraEffectQuality::Full,
+                CameraEffectQuality::Light => FfiCameraEffectQuality::Light,
+                _ => FfiCameraEffectQuality::Auto,
+            },
             status,
         }
     }
@@ -100,6 +120,22 @@ impl FfiClient {
     pub fn camera_effects(&self) -> Option<Arc<FfiCameraEffects>> {
         let stream = Watch::new(self.handle.camera_effects()?);
         Some(Arc::new(FfiCameraEffects { stream }))
+    }
+
+    /// Updates processing quality without changing the selected effect.
+    /// # Errors
+    /// Reports a closed host, unavailable effects, supersession or storage failure.
+    pub async fn set_camera_effect_quality(
+        &self,
+        quality: FfiCameraEffectQuality,
+    ) -> Result<(), FfiError> {
+        let policy = match quality {
+            FfiCameraEffectQuality::Auto => CameraEffectQuality::Auto,
+            FfiCameraEffectQuality::Light => CameraEffectQuality::Light,
+            FfiCameraEffectQuality::Full => CameraEffectQuality::Full,
+        };
+        self.handle.set_camera_effect_quality(policy).await?;
+        Ok(())
     }
 
     /// Sets the profile's selection, including while a camera is open.

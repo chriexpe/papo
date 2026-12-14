@@ -31,6 +31,7 @@ mod microphone_test;
 mod negotiation;
 mod opus_latency;
 mod pipeline;
+#[cfg(unix)]
 mod pipewire_camera;
 pub mod platform;
 mod publication;
@@ -61,6 +62,8 @@ mod video_encoder;
 mod video_pixels;
 mod video_route;
 mod voice_recorder;
+#[cfg(target_os = "windows")]
+mod windows_camera;
 
 pub use audio_processing::{audio_processing_available, speech_detection_available};
 pub use camera_test::{CameraTest, CameraTestEnd};
@@ -72,6 +75,7 @@ pub use device_choice::SelectedDevices;
 pub use gstreamer_init::{GstreamerUnavailable, init_gstreamer};
 pub use local_playback::{LocalPlayback, PlaybackRoute, PlaybackWatch, call_sink_refused};
 pub use microphone_test::{MicrophoneTest, MicrophoneTestSettings};
+#[cfg(unix)]
 pub use pipewire_camera::{CameraDevice, CameraDeviceId, list_cameras, open_camera};
 pub use platform::{DeviceChoice, MediaDevices};
 pub use screen_source::HostScreen;
@@ -84,6 +88,8 @@ pub use test_session::DeviceTests;
 pub use test_sound::{TestSound, TestSoundUnavailable};
 pub use video_colour::{ColourMatrix, ColourRange, ColourTransfer, VideoColour};
 pub use video_pixels::{Nv12Planes, PackedBgra, PackedNv12, VideoPixelsError, VideoRotation};
+#[cfg(target_os = "windows")]
+pub use windows_camera::{CameraDevice, CameraDeviceId, list_cameras, open_camera};
 
 use attempt_workers::AttemptWorkers;
 use engine::{Engine, QUEUE_CAPACITY};
@@ -280,7 +286,8 @@ impl MediaEngineFactory for GstreamerMediaFactory {
     }
 }
 
-#[cfg(test)]
+// The blocked-capture fixture holds a Unix FIFO open.
+#[cfg(all(test, unix))]
 mod capture_startup_tests;
 
 #[cfg(test)]

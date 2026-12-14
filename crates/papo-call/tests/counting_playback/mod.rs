@@ -215,15 +215,18 @@ impl Drop for TempFile {
 impl Player {
     pub(crate) fn new(local: &LocalPlayback) -> Self {
         let file = TempFile(counting_wav(4));
-        let pipeline = gst::parse::launch(&format!(
-            "filesrc location={} ! wavparse name=parse ! audioconvert ! audioresample ! volume name=volume \
+        let pipeline = gst::parse::launch(
+            "filesrc name=source ! wavparse name=parse ! audioconvert ! audioresample ! volume name=volume \
              videotestsrc ! video/x-raw,framerate=50/1,width=16,height=16 \
              ! fakesink name=frames sync=true signal-handoffs=true",
-            file.0.display()
-        ))
+        )
         .unwrap()
         .downcast::<gst::Pipeline>()
         .unwrap();
+        pipeline
+            .by_name("source")
+            .unwrap()
+            .set_property("location", &file.0);
         // As the call's: no device's clock, which goes when the device does.
         pipeline.use_clock(Some(&gst::SystemClock::obtain()));
         let (route, sink) = local

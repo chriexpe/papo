@@ -17,11 +17,10 @@
 
 use super::{
     FIXTURE_CHANNEL, Result,
-    devices_proof::until,
     endpoint::Endpoint,
     login,
     proof_mic::ProofMic,
-    speech_proof,
+    speech_proof, until,
     upstream_log::{Packet, carrying_between, first_after, now_ns, summary, upstream},
 };
 use papo_sdk::{AudioProcessing, InitialMediaSettings, MediaCommand, MicGate, Sends};

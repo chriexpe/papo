@@ -48,6 +48,7 @@ fn upstream(address: &str) -> Result<(u64, u64)> {
 }
 
 /// A destination for the local preview.
+#[cfg(target_os = "linux")]
 pub(super) fn preview_destination() -> Arc<CpuVideoDestination> {
     destination(100)
 }

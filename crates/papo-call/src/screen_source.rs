@@ -6,23 +6,20 @@
 //! The host's release (closing its capture session) runs when the last holder lets go: the SDK
 //! and the engine each hold the source while they use it (`papo_sdk::ScreenSource`).
 
-use crate::{
-    SyntheticCamera,
-    pipeline::{MediaResult, element},
-    synthetic_camera_with,
-};
+#[cfg(unix)]
+use crate::pipeline::element;
+use crate::{SyntheticCamera, pipeline::MediaResult, synthetic_camera_with};
 use gst::prelude::*;
 use gstreamer as gst;
 use papo_sdk::{MediaFatalError, ScreenSource};
-use std::{
-    any::Any,
-    os::fd::{AsRawFd, OwnedFd},
-    sync::Mutex,
-};
+#[cfg(unix)]
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::{any::Any, sync::Mutex};
 
 /// How long a still screen goes without a frame before PipeWire's last one is sent again: a
 /// screen that doesn't change sends nothing new, and a receiver that joins or asks for a
 /// keyframe then still gets a picture within this.
+#[cfg(unix)]
 const KEEPALIVE_MS: i32 = 1_000;
 
 /// A screen shared with the call. Dropping the last hold releases it.
@@ -32,6 +29,7 @@ pub struct HostScreen {
 }
 
 enum Stream {
+    #[cfg(unix)]
     PipeWire {
         /// The connection to the PipeWire remote the portal opened for this session only.
         remote: OwnedFd,
@@ -47,6 +45,7 @@ impl HostScreen {
     /// closes the host's session once nobody holds the screen. `release` must not block: it can
     /// run under the SDK's lock or on the engine's thread.
     #[must_use]
+    #[cfg(unix)]
     pub fn pipewire(
         remote: OwnedFd,
         node_id: u32,
@@ -86,6 +85,7 @@ impl HostScreen {
     /// element connects to a copy of it.
     pub(crate) fn element(&self) -> MediaResult<gst::Element> {
         match &self.stream {
+            #[cfg(unix)]
             Stream::PipeWire { remote, node_id } => {
                 let element = element("pipewiresrc")?;
                 // The portal gives the stream's node id, which `path` takes (`target-object`

@@ -77,7 +77,13 @@ internal fun ConversationList(
     }
     val connection = scope.connection
     val search = rememberMessageSearch(scope, query.text)
-    val picks = if (focused && searching) search.picks(query.selection.end) else emptyList()
+    // Focused: the filters to start while empty, then the values of the filter at the caret.
+    val picks =
+        when {
+            !focused -> emptyList()
+            searching -> search.picks(query.selection.end)
+            else -> search.filters()
+        }
     var selectedResult by remember(scope) { mutableStateOf<Pair<String, MessageItem>?>(null) }
     // The channel whose long-press sheet is open.
     var channelActions by remember(scope) { mutableStateOf<String?>(null) }
@@ -99,6 +105,7 @@ internal fun ConversationList(
             fieldModifier =
                 Modifier.testTag("global-search").onFocusChanged { focused = it.isFocused },
             keyboard = KeyboardOptions(imeAction = ImeAction.Search),
+            styling = searchFieldStyling(search),
             actions =
                 KeyboardActions(
                     onSearch = {

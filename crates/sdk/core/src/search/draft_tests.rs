@@ -294,3 +294,16 @@ fn relative_days_and_whole_months_become_local_day_ranges() {
         .unwrap();
     assert_eq!(days.first, Some(day("2026-01-01")));
 }
+
+#[test]
+fn a_direct_conversation_offers_no_channel_or_mention_filter() {
+    use SearchKeyword::{After, Before, During, From, Has, In, Mentions};
+    assert_eq!(
+        SearchKeyword::offered(false),
+        [From, In, Has, Mentions, Before, After, During]
+    );
+    assert_eq!(
+        SearchKeyword::offered(true),
+        [From, Has, Before, After, During]
+    );
+}

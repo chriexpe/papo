@@ -147,6 +147,21 @@ impl From<sdk::SearchDate> for FfiSearchDate {
         }
     }
 }
+/// The filters a search over `scope` offers to type, in a list's order, the dates last; a direct
+/// conversation offers no `in:` or `mentions:`.
+#[uniffi::export]
+#[must_use]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "UniFFI hands exported functions owned values."
+)]
+pub fn search_offered_filters(scope: FfiSearchScope) -> Vec<FfiSearchKeyword> {
+    let in_direct = matches!(scope, FfiSearchScope::Direct { .. });
+    sdk::SearchKeyword::offered(in_direct)
+        .into_iter()
+        .map(Into::into)
+        .collect()
+}
 /// Typed filter resolution, retaining incomplete and ambiguous evidence.
 #[derive(Clone, uniffi::Enum)]
 pub enum FfiSearchValue {

@@ -19,10 +19,12 @@ import com.papo.sdk.generated.FfiSearchCursor
 import com.papo.sdk.generated.FfiSearchDraft
 import com.papo.sdk.generated.FfiSearchDraftView
 import com.papo.sdk.generated.FfiSearchHit
+import com.papo.sdk.generated.FfiSearchKeyword
 import com.papo.sdk.generated.FfiSearchResults
 import com.papo.sdk.generated.FfiSearchScope
 import com.papo.sdk.generated.FfiSearchValue
 import com.papo.sdk.generated.FfiTimeZone
+import com.papo.sdk.generated.searchOfferedFilters
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
@@ -31,8 +33,16 @@ import kotlinx.coroutines.delay
 /** How long the field's text rests before it is searched (desktop's rule). */
 private const val SEARCH_AFTER_MS = 300L
 
-/** One value the list under the field offers for the filter at the caret. */
-internal data class SearchPick(val label: String, val detail: String?, val binding: String)
+/**
+ * One row of the list under the field: a value for the filter at the caret, or, in an empty field,
+ * a filter to start ([keyword]: [binding] is its spelling, colon included).
+ */
+internal data class SearchPick(
+    val label: String,
+    val detail: String?,
+    val binding: String,
+    val keyword: Boolean = false,
+)
 
 /**
  * Message search for one account, over the SDK's search surface: the field's text is read by the
@@ -60,6 +70,14 @@ internal class MessageSearch(private val scope: AccountScope) : AutoCloseable {
     var draft by mutableStateOf<FfiSearchDraft?>(null)
         private set
 
+    /** The text [draft] was read from: its ranges fit this text only. */
+    var draftText by mutableStateOf("")
+        private set
+
+    /** Where the field's text is searched. */
+    var place by mutableStateOf<FfiSearchScope>(FfiSearchScope.Server)
+        private set
+
     val view: FfiSearchDraftView?
         get() = draft?.let { runCatching { it.snapshot() }.getOrNull() }
 
@@ -79,6 +97,8 @@ internal class MessageSearch(private val scope: AccountScope) : AutoCloseable {
      * Reads [text] as a search over [place]: the server, one channel or one direct conversation.
      */
     fun read(text: String, place: FfiSearchScope) {
+        this.place = place
+        draftText = text
         draft =
             if (text.isBlank()) null
             else surface?.let { runCatching { it.read(text, place, calendar()) }.getOrNull() }
@@ -92,7 +112,21 @@ internal class MessageSearch(private val scope: AccountScope) : AutoCloseable {
             current.suggestions(at)
         }
             .getOrDefault(emptyList())
-            .map { SearchPick(it.name ?: it.binding, it.username, it.binding) }
+            .map { suggestion ->
+                // A `has:` kind is written in the reader's language, which the grammar reads too.
+                when (suggestion.value) {
+                    FfiSearchValue.Link ->
+                        ui(R.string.search_has_link).let { SearchPick(it, null, it) }
+                    FfiSearchValue.File ->
+                        ui(R.string.search_has_file).let { SearchPick(it, null, it) }
+                    else ->
+                        SearchPick(
+                            suggestion.name ?: suggestion.binding,
+                            suggestion.username,
+                            suggestion.binding,
+                        )
+                }
+            }
         val dates = runCatching {
             current.dateSuggestions(at)
         }
@@ -101,9 +135,26 @@ internal class MessageSearch(private val scope: AccountScope) : AutoCloseable {
         return values + dates
     }
 
-    /** Writes [pick] over the value of the filter at the caret, followed by one space. */
+    /**
+     * The filters this search offers to start, as the empty field lists them (the SDK's list for
+     * [place], in this language's spelling, each with what its value is).
+     */
+    fun filters(): List<SearchPick> =
+        searchOfferedFilters(place).map { keyword ->
+            val (spelling, hint) = keywordText(keyword)
+            SearchPick(ui(spelling), ui(hint), ui(spelling), keyword = true)
+        }
+
+    /**
+     * Writes [pick] over the value of the filter at the caret, followed by one space; a filter to
+     * start is written at the caret, ready for its value.
+     */
     fun apply(field: TextFieldValue, pick: SearchPick): TextFieldValue {
         val caret = field.selection.end
+        if (pick.keyword) {
+            val text = field.text.replaceRange(caret, caret, pick.binding)
+            return TextFieldValue(text, TextRange(caret + pick.binding.length))
+        }
         val filter =
             view?.filters?.firstOrNull {
                 caret.toULong() in it.keywordRange.start..it.valueRange.end
@@ -171,6 +222,18 @@ internal class MessageSearch(private val scope: AccountScope) : AutoCloseable {
         surface?.release()
     }
 }
+
+/** A filter keyword as this language writes it (colon included), and what its value is. */
+private fun keywordText(keyword: FfiSearchKeyword): Pair<Int, Int> =
+    when (keyword) {
+        FfiSearchKeyword.FROM -> R.string.search_keyword_from to R.string.search_hint_person
+        FfiSearchKeyword.IN -> R.string.search_keyword_in to R.string.search_hint_channel
+        FfiSearchKeyword.HAS -> R.string.search_keyword_has to R.string.search_hint_has
+        FfiSearchKeyword.MENTIONS -> R.string.search_keyword_mentions to R.string.search_hint_person
+        FfiSearchKeyword.BEFORE -> R.string.search_keyword_before to R.string.search_hint_date
+        FfiSearchKeyword.AFTER -> R.string.search_keyword_after to R.string.search_hint_date
+        FfiSearchKeyword.DURING -> R.string.search_keyword_during to R.string.search_hint_date
+    }
 
 /** The reader's calendar for date filters: today here, and this language's way to write dates. */
 private fun calendar(): FfiSearchCalendar {

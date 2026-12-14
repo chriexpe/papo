@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -44,7 +45,8 @@ internal val SEARCH_HEIGHT = 48.dp
 /**
  * A search field showing [placeholder] while empty; [clearLabel] names its clear button. [modifier]
  * places the well, [fieldModifier] goes on the text field itself (its test tag, its focus).
- * [keyboard] and [actions] set the keyboard's action key and answer it.
+ * [keyboard] and [actions] set the keyboard's action key and answer it; [styling] draws the text (a
+ * message search's filters, `SearchFieldStyling`).
  */
 @Composable
 internal fun SearchWell(
@@ -57,6 +59,7 @@ internal fun SearchWell(
     height: Dp = SEARCH_HEIGHT,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     actions: KeyboardActions = KeyboardActions.Default,
+    styling: VisualTransformation = VisualTransformation.None,
 ) {
     val look = PapoTheme.look
     val colors = PapoTheme.colors
@@ -89,6 +92,7 @@ internal fun SearchWell(
                 cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = keyboard,
                 keyboardActions = actions,
+                visualTransformation = styling,
             )
         }
         if (value.text.isNotEmpty())

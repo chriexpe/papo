@@ -215,3 +215,19 @@ fn release_gpu_clears_cached_renderer() {
     compositor.release_gpu();
     assert!(compositor.fx.is_none());
 }
+
+#[cfg(any(windows, target_os = "macos"))]
+#[test]
+fn a_lens_over_a_native_player_preserves_the_canvas_hole_throughout_a_fade() {
+    use rune_fx::{DistortParams, Fx, Shape};
+    let shape = Shape::rounded(0.0, 0.0, 128.0, 64.0, 12.0);
+    for alpha in [0.25, 0.5, 1.0] {
+        let layer = super::lens([0.6, 8.0, f32::from_bits(0x00ff_ffff), 0.0], shape, alpha);
+        let Fx::Distort(DistortParams::Lens(params)) = layer.fx else {
+            panic!("expected a glass lens");
+        };
+        assert!(params.preserve_backdrop_alpha);
+        assert!(params.veil > 0.0 && params.veil < 1.0);
+        assert!((layer.opacity - alpha).abs() < f32::EPSILON);
+    }
+}

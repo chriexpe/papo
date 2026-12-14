@@ -44,11 +44,10 @@ opt-level = 3
 # dependency's [patch], so every app that builds Rune repeats Rune's table.
 # All of them, and papo-desktop's `rune` and `rune-i18n`, name the same
 # revision; a bump changes them together (Rune's root Cargo.toml at the new
-# revision lists what to patch). The fork adds Windows under-canvas hosting
-# for WebView2 on top of anomalyco/rune dev.
+# revision lists what to patch).
 [patch.crates-io]
-winit = { git = "https://github.com/chriexpe/rune", rev = "6a77c7fcd3e63b697e54c7d50aef2e5144f4d1bf" }
-sctk-adwaita = { git = "https://github.com/chriexpe/rune", rev = "6a77c7fcd3e63b697e54c7d50aef2e5144f4d1bf" }
-parley_engine = { git = "https://github.com/chriexpe/rune", rev = "6a77c7fcd3e63b697e54c7d50aef2e5144f4d1bf" }
-wgpu-hal = { git = "https://github.com/chriexpe/rune", rev = "6a77c7fcd3e63b697e54c7d50aef2e5144f4d1bf" }
-naga = { git = "https://github.com/chriexpe/rune", rev = "6a77c7fcd3e63b697e54c7d50aef2e5144f4d1bf" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "6dc9021a57d58b887b422a04c1e2db22f7d0e9d8" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "6dc9021a57d58b887b422a04c1e2db22f7d0e9d8" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "6dc9021a57d58b887b422a04c1e2db22f7d0e9d8" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "6dc9021a57d58b887b422a04c1e2db22f7d0e9d8" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "6dc9021a57d58b887b422a04c1e2db22f7d0e9d8" }

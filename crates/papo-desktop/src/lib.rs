@@ -322,16 +322,20 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(windows)]
 fn windows_app(app: rune::App<Shell>) -> rune::App<Shell> {
     app.titlebar(rune::Titlebar::new(36.0))
+        // Request Rune's DirectComposition visual tree even without system material.
+        // WebView2 attaches below the canvas in that tree.
         .window_options(
             rune::WindowOptions::default()
                 .transparent(true)
                 .windows(|options| options.composition_topmost(true)),
         )
-        // Rune moves native slots at presentation, after layout and polling.
-        .on_frame_drawn(|rt| rt.state.sync_player_positions())
+        .on_frame_drawn(|rt| {
+            rt.state
+                .sync_player_positions(Some((rt.native_views(), rt.window_scale())));
+        })
         .on_window_event(|shell, event, _| {
             if matches!(event, rune::WindowEvent::Moved { .. }) {
-                shell.sync_player_positions();
+                shell.sync_player_positions(None);
             }
             false
         })

@@ -3,8 +3,10 @@
 use std::rc::Rc;
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_PERMISSION_STATE_DENY, ICoreWebView2, ICoreWebView2_4, ICoreWebView2_8,
+    COREWEBVIEW2_PERMISSION_STATE_DENY, ICoreWebView2, ICoreWebView2_4, ICoreWebView2_5,
+    ICoreWebView2_8, ICoreWebView2_10, ICoreWebView2_18,
     ICoreWebView2NavigationCompletedEventArgs2, ICoreWebView2NavigationStartingEventHandler,
+    ICoreWebView2Settings4,
 };
 use webview2_com::{
     ContainsFullScreenElementChangedEventHandler, DownloadStartingEventHandler,
@@ -21,13 +23,7 @@ pub(super) fn install(page: &Rc<Page>, web: &ICoreWebView2) -> Result<()> {
     // SAFETY: callbacks stay on the UI apartment. Each captures only a weak
     // page and the controller closes before its slot or apartment is released.
     unsafe {
-        let settings = web.Settings()?;
-        settings.SetAreDefaultContextMenusEnabled(false)?;
-        settings.SetAreDefaultScriptDialogsEnabled(false)?;
-        settings.SetAreDevToolsEnabled(false)?;
-        settings.SetIsWebMessageEnabled(false)?;
-        settings.SetAreHostObjectsAllowed(false)?;
-        settings.SetIsBuiltInErrorPageEnabled(false)?;
+        suppress_prompts(web)?;
         let mut token = 0;
         identify_embed(page, web)?;
         web.add_NavigationStarting(&starting(page, Target::MainFrame), &raw mut token)?;
@@ -201,6 +197,8 @@ fn media(page: &Rc<Page>, web: &ICoreWebView2) -> Result<()> {
                     web.ContainsFullScreenElement(&raw mut full)?;
                     if full.as_bool() {
                         p.tell(PageEvent::FullScreen);
+                    } else if p.in_viewer.get() {
+                        p.tell(PageEvent::Escape);
                     }
                 }
                 Ok(())
@@ -230,7 +228,7 @@ fn media(page: &Rc<Page>, web: &ICoreWebView2) -> Result<()> {
 pub(super) fn keyboard(page: &Rc<Page>, controller: &super::ICoreWebView2Controller) -> Result<()> {
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetKeyState, SetFocus, VK_CONTROL, VK_ESCAPE,
+        GetKeyState, SetFocus, VK_APPS, VK_CONTROL, VK_ESCAPE, VK_MENU,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GA_ROOT, GetAncestor, PostMessageW, WM_KEYDOWN, WM_KEYUP,
@@ -260,7 +258,13 @@ pub(super) fn keyboard(page: &Rc<Page>, controller: &super::ICoreWebView2Control
                         let _ = SetFocus(Some(root));
                         p.tell(PageEvent::Escape);
                     }
-                } else if GetKeyState(i32::from(VK_CONTROL.0)) < 0 {
+                } else if key == u32::from(VK_APPS.0)
+                    || papo_chord(
+                        key,
+                        GetKeyState(i32::from(VK_CONTROL.0)) < 0,
+                        GetKeyState(i32::from(VK_MENU.0)) < 0,
+                    )
+                {
                     args.SetHandled(true)?;
                     let message = if down { WM_KEYDOWN } else { WM_KEYUP };
                     PostMessageW(
@@ -269,7 +273,7 @@ pub(super) fn keyboard(page: &Rc<Page>, controller: &super::ICoreWebView2Control
                         WPARAM(key as usize),
                         LPARAM(bits as isize),
                     )?;
-                } else if down {
+                } else if down && bits & (1 << 30) == 0 && !(0x10..=0x12).contains(&key) {
                     p.tell(PageEvent::Used);
                 }
                 Ok(())
@@ -277,4 +281,112 @@ pub(super) fn keyboard(page: &Rc<Page>, controller: &super::ICoreWebView2Control
             &raw mut token,
         )
     }
+}
+
+// Keep text editing (including Shift variants) and AltGr input in the page.
+// The modifier on its own must reach the field before the chord is known.
+fn papo_chord(key: u32, ctrl: bool, alt: bool) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        VIRTUAL_KEY, VK_A, VK_BACK, VK_C, VK_CONTROL, VK_DELETE, VK_END, VK_HOME, VK_LEFT,
+        VK_RIGHT, VK_SHIFT, VK_V, VK_X, VK_Y, VK_Z,
+    };
+    ctrl && !alt
+        && !matches!(
+            VIRTUAL_KEY(u16::try_from(key).unwrap_or_default()),
+            VK_SHIFT
+                | VK_CONTROL
+                | VK_A
+                | VK_C
+                | VK_V
+                | VK_X
+                | VK_Y
+                | VK_Z
+                | VK_BACK
+                | VK_DELETE
+                | VK_LEFT
+                | VK_RIGHT
+                | VK_HOME
+                | VK_END
+        )
+}
+
+#[cfg(test)]
+#[test]
+fn editing_and_altgr_stay_in_the_player_but_app_shortcuts_leave_it() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        VK_BACK, VK_DELETE, VK_END, VK_HOME, VK_LEFT, VK_RIGHT,
+    };
+    for key in [VK_BACK, VK_DELETE, VK_LEFT, VK_RIGHT, VK_HOME, VK_END] {
+        assert!(!papo_chord(u32::from(key.0), true, false));
+    }
+    for key in b"ACVXYZ" {
+        assert!(!papo_chord(u32::from(*key), true, false));
+    }
+    for key in b"KQF" {
+        let key = u32::from(*key);
+        assert!(papo_chord(key, true, false));
+        assert!(!papo_chord(key, true, true));
+        assert!(!papo_chord(key, false, false));
+    }
+}
+
+fn suppress_prompts(web: &ICoreWebView2) -> Result<()> {
+    // SAFETY: synchronous registration on the UI apartment. No handler retains its arguments.
+    unsafe {
+        web.CallDevToolsProtocolMethod(
+            windows::core::w!("Page.setInterceptFileChooserDialog"),
+            windows::core::w!(r#"{"enabled":true,"cancel":true}"#),
+            None,
+        )?;
+        let settings = web.Settings()?;
+        settings.SetAreDefaultContextMenusEnabled(false)?;
+        settings.SetAreDefaultScriptDialogsEnabled(false)?;
+        settings.SetAreDevToolsEnabled(false)?;
+        settings.SetIsWebMessageEnabled(false)?;
+        settings.SetAreHostObjectsAllowed(false)?;
+        settings.SetIsBuiltInErrorPageEnabled(false)?;
+        let preferences = settings.cast::<ICoreWebView2Settings4>()?;
+        preferences.SetIsPasswordAutosaveEnabled(false)?;
+        preferences.SetIsGeneralAutofillEnabled(false)?;
+        preferences.SetAreBrowserAcceleratorKeysEnabled(false)?;
+        let mut token = 0;
+        web.cast::<ICoreWebView2_10>()?
+            .add_BasicAuthenticationRequested(
+                &webview2_com::BasicAuthenticationRequestedEventHandler::create(Box::new(
+                    |_, args| {
+                        if let Some(args) = args {
+                            args.SetCancel(true)?;
+                        }
+                        Ok(())
+                    },
+                )),
+                &raw mut token,
+            )?;
+        web.cast::<ICoreWebView2_5>()?
+            .add_ClientCertificateRequested(
+                &webview2_com::ClientCertificateRequestedEventHandler::create(Box::new(
+                    |_, args| {
+                        if let Some(args) = args {
+                            args.SetCancel(true)?;
+                            args.SetHandled(true)?;
+                        }
+                        Ok(())
+                    },
+                )),
+                &raw mut token,
+            )?;
+        web.cast::<ICoreWebView2_18>()?
+            .add_LaunchingExternalUriScheme(
+                &webview2_com::LaunchingExternalUriSchemeEventHandler::create(Box::new(
+                    |_, args| {
+                        if let Some(args) = args {
+                            args.SetCancel(true)?;
+                        }
+                        Ok(())
+                    },
+                )),
+                &raw mut token,
+            )?;
+    }
+    Ok(())
 }

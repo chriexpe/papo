@@ -144,27 +144,27 @@ fn capture(item: &GraphicsCaptureItem, ready: oneshot::Sender<Picked>) -> Result
                 Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
             }
+            // Recreate can leave a still, enlarged window waiting for
+            // another repaint. Request one fresh frame by starting a
+            // new session for the same picked item, once per resize.
+            if enlarged.is_some_and(|deadline| Instant::now() >= deadline) {
+                enlarged = None;
+                let fresh = Direct3D11CaptureFramePool::CreateFreeThreaded(
+                    &reader.device,
+                    FORMAT,
+                    BUFFERS,
+                    size,
+                )?;
+                let replacement = fresh.CreateCaptureSession(item)?;
+                replacement.StartCapture()?;
+                let _ = session.Close();
+                let _ = pool.Close();
+                session = replacement;
+                pool = fresh;
+            }
             let frame = match pool.TryGetNextFrame() {
                 Ok(frame) => frame,
                 Err(error) if error.code().is_ok() => {
-                    // Recreate can leave a still, enlarged window waiting for
-                    // another repaint. Request one fresh frame by starting a
-                    // new session for the same picked item, once per resize.
-                    if enlarged.is_some_and(|deadline| Instant::now() >= deadline) {
-                        enlarged = None;
-                        let fresh = Direct3D11CaptureFramePool::CreateFreeThreaded(
-                            &reader.device,
-                            FORMAT,
-                            BUFFERS,
-                            size,
-                        )?;
-                        let replacement = fresh.CreateCaptureSession(item)?;
-                        replacement.StartCapture()?;
-                        let _ = session.Close();
-                        let _ = pool.Close();
-                        session = replacement;
-                        pool = fresh;
-                    }
                     continue;
                 }
                 Err(error) => return Err(error),
@@ -172,13 +172,12 @@ fn capture(item: &GraphicsCaptureItem, ready: oneshot::Sender<Picked>) -> Result
             let next = frame.ContentSize()?;
             // A still window may never redraw after shrinking. Deliver
             // its last frame before Recreate discards the old pool.
-            reader.push(&frame, &feed)?;
+            let complete = reader.push(&frame, &feed)?;
             frame.Close()?;
             if next.Width <= 0 || next.Height <= 0 {
                 continue;
             }
-            enlarged = (next.Width > size.Width || next.Height > size.Height)
-                .then(|| Instant::now() + Duration::from_millis(250));
+            enlarged = refresh_deadline(enlarged, complete, Instant::now());
             if next != size {
                 pool.Recreate(&reader.device, FORMAT, BUFFERS, next)?;
                 size = next;
@@ -189,4 +188,30 @@ fn capture(item: &GraphicsCaptureItem, ready: oneshot::Sender<Picked>) -> Result
     let _ = session.Close();
     let _ = pool.Close();
     result
+}
+
+/// After Recreate, a queued texture from the old pool can still report
+/// the new content size. Only a complete copy clears the pending refresh.
+/// More clipped frames must not postpone it indefinitely.
+fn refresh_deadline(pending: Option<Instant>, complete: bool, now: Instant) -> Option<Instant> {
+    if complete {
+        None
+    } else {
+        pending.or_else(|| Some(now + Duration::from_millis(250)))
+    }
+}
+
+#[cfg(test)]
+mod resize_tests {
+    use super::*;
+
+    #[test]
+    fn another_clipped_texture_after_resize_keeps_the_first_deadline() {
+        let now = Instant::now();
+        let pending = refresh_deadline(None, false, now);
+        assert_eq!(pending, Some(now + Duration::from_millis(250)));
+        let later = now + Duration::from_millis(100);
+        assert_eq!(refresh_deadline(pending, false, later), pending);
+        assert_eq!(refresh_deadline(pending, true, later), None);
+    }
 }

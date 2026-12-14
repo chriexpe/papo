@@ -66,11 +66,12 @@ impl Reader {
         })
     }
 
+    /// Returns whether a complete frame was delivered to the feed.
     pub(super) fn push(
         &mut self,
         frame: &Direct3D11CaptureFrame,
         feed: &ScreenFrames,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let surface: IDirect3DDxgiInterfaceAccess = frame.Surface()?.cast()?;
         // SAFETY: the frame owns the surface through the copy. The interface
         // and its description come directly from this device's frame pool.
@@ -83,7 +84,7 @@ impl Reader {
         let Some((width, height)) = visible_size(content.Width, content.Height, texture) else {
             // The current pool has clipped an enlarged window. Wait for
             // a complete frame from the resized pool.
-            return Ok(());
+            return Ok(false);
         };
         if self
             .staging
@@ -115,6 +116,7 @@ impl Reader {
         // SAFETY: the BGRA staging texture is mapped for reading until
         // Unmap. D3D guarantees the actual pixels in each row, not the padding.
         let pixels = unsafe { packed_pixels(&mapped, row, height as usize, &mut self.packed) };
+        let complete = pixels.is_some();
         if let Some(pixels) = pixels {
             feed.push(BgraFrame {
                 width,
@@ -125,7 +127,7 @@ impl Reader {
         }
         // SAFETY: one successful Map of subresource zero. The feed copied the pixels.
         unsafe { self.context.Unmap(staging, 0) };
-        Ok(())
+        Ok(complete)
     }
 }
 

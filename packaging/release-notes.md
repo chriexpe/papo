@@ -13,11 +13,13 @@
 - Download `Papo-<version>-macos-universal.dmg`, open it and drag Papo into Applications. It runs on Macs with Apple silicon or Intel, on macOS 14 Sonoma or later. This build tells you when a new version is out.
 - Papo isn't signed by Apple, so the first time you open it macOS refuses ("Papo" Not Opened). Choose Done, open System Settings › Privacy & Security, scroll to the line about Papo, choose Open Anyway and confirm. Do this once for each new version.
 - After an update, macOS may ask again whether Papo can use your sign-in in the keychain: choose Always Allow.
+- To share your screen in a call, macOS may ask you to let Papo record the screen, and ask again after an update.
 - Start at login may not take, or may wait for you to allow it in System Settings › General › Login Items.
 
 - Baixe `Papo-<versão>-macos-universal.dmg`, abra e arraste o Papo para Aplicativos. Ele funciona em Macs com Apple silicon ou Intel, no macOS 14 Sonoma ou mais novo. Esta versão avisa quando sai uma nova.
 - O Papo não é assinado pela Apple, então na primeira vez que você o abrir o macOS recusa ("Papo" Não Aberto). Escolha OK, abra Ajustes do Sistema › Privacidade e Segurança, role até a linha sobre o Papo, escolha Abrir Mesmo Assim e confirme. Faça isso uma vez a cada nova versão.
 - Depois de uma atualização, o macOS pode perguntar de novo se o Papo pode usar seu login nas chaves: escolha Sempre Permitir.
+- Para compartilhar a tela numa chamada, o macOS pode pedir que você deixe o Papo gravar a tela, e pedir de novo depois de uma atualização.
 - Iniciar ao entrar pode não pegar, ou esperar que você o permita em Ajustes do Sistema › Geral › Itens de Início.
 
 ## Known limitations / Limitações conhecidas

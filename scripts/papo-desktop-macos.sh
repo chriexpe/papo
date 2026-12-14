@@ -44,7 +44,7 @@ plugins=(
 # Every element Papo makes, and what decodebin needs for attachments: each must load from the
 # app's own plugins.
 elements=(
-    appsink audiobuffersplit audioconvert audiomixer audioresample audiotestsrc capsfilter
+    appsink appsrc audiobuffersplit audioconvert audiomixer audioresample audiotestsrc capsfilter
     decodebin fakesink fakesrc h264parse identity level mpegaudioparse nicesrc opusdec opusenc
     queue rtpbin rtpgccbwe rtph264depay rtph264pay rtphdrextclientaudiolevel rtpjitterbuffer
     rtpopusdepay rtpopuspay rtpvp8depay rtpvp8pay tee videoconvert videorate videoscale

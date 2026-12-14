@@ -1,5 +1,5 @@
 //! The shell's side of sharing a screen (`docs/design.md` §17.2): Share screen opens the
-//! `ScreenCast` portal's own picker (Papo draws nothing before it); the screen picked is shared
+//! system's own picker (Papo draws nothing before it); the screen picked is shared
 //! with the call the press was made in, and only that call; Stop sharing stops it. A share also
 //! ends when the system closes its session (the desktop's own stop, a revoked capture), when its
 //! call ends (the SDK lets go of the screen, which closes the session) and when it fails.
@@ -7,10 +7,8 @@
 //! One picker at a time for the call on screen. A picker is given up when another opens for
 //! another call, when Stop sharing is pressed, and when its call ends or another takes its place:
 //! its portal dialog closes, and an answer that still comes shares nothing (its session closes).
-//! Closing the picker says nothing. Owns these transitions; the portal is `screencast_portal`'s,
-//! the call's share the SDK's.
-
-use std::sync::Arc;
+//! Closing the picker says nothing. Owns these transitions; the picker is `screen_picker`'s (the
+//! portal on Linux, `ScreenCaptureKit` on macOS), the call's share the SDK's.
 
 use papo_sdk::{AccountId, CallAttemptId};
 use rune::Tx;
@@ -18,7 +16,7 @@ use rune::Tx;
 use super::Shell;
 use crate::call::CallNotice;
 use crate::call::control::{Command, SharedScreen};
-use crate::screencast_portal::{self, Closing, ScreenChoice};
+use crate::screen_picker;
 
 /// The shares asked for from this window.
 #[derive(Debug, Default)]
@@ -80,40 +78,25 @@ impl Shell {
         };
         let (serial, abandoned) = self.begin_pick(account, attempt);
         let updates = sdk.updates();
-        // On the SDK's runtime: an open picker never holds the window or quitting up.
+        // Opened here, on the window's thread (macOS presents its picker there); waited for on
+        // the SDK's runtime, so an open picker never holds the window or quitting up.
+        let picking = screen_picker::pick(serial, abandoned);
         sdk.run(move |_client| async move {
-            let choice = match zbus::Connection::session().await {
-                Ok(connection) => {
-                    let abandoned = async {
-                        // Given up, or its picker dropped: either way abandoned.
-                        let _ = abandoned.await;
-                    };
-                    screencast_portal::choose(&connection, serial, abandoned).await
+            let (pick, stopping) = match picking.await {
+                screen_picker::Picked::Screen(screen, stopping) => {
+                    (Pick::Screen(screen), Some(stopping))
                 }
-                Err(error) => {
-                    log::warn!("no session bus for the ScreenCast portal: {error}");
-                    ScreenChoice::NoPortal
-                }
-            };
-            let (pick, watch) = match choice {
-                ScreenChoice::Chosen(session) => {
-                    let (screen, watch) = shared_screen(*session);
-                    (Pick::Screen(screen), Some(watch))
-                }
-                ScreenChoice::Cancelled => (Pick::Cancelled, None),
-                ScreenChoice::NoPortal => (Pick::Unreachable, None),
-                ScreenChoice::Failed => (Pick::Failed, None),
+                screen_picker::Picked::Cancelled => (Pick::Cancelled, None),
+                screen_picker::Picked::Unreachable => (Pick::Unreachable, None),
+                screen_picker::Picked::Failed => (Pick::Failed, None),
             };
             updates.send_tx(move |shell, tx| shell.screen_picked(serial, pick, tx));
-            // Heard after the pick is posted (posts arrive in order), so a close already
+            // Heard after the pick is posted (posts arrive in order), so a stop already
             // waiting stops the share it started.
-            if let Some((closing, let_go)) = watch {
-                tokio::select! {
-                    () = closing.closed() => updates.send_tx(move |shell, _tx| {
-                        shell.screen_session_closed(serial)
-                    }),
-                    _ = let_go => {}
-                }
+            if let Some(stopping) = stopping
+                && stopping.stopped().await
+            {
+                updates.send_tx(move |shell, _tx| shell.screen_session_closed(serial));
             }
         });
     }
@@ -220,19 +203,4 @@ impl Shell {
             });
         }
     }
-}
-
-/// The picked session as the call takes it: a screen whose release closes the session on the
-/// SDK's runtime (it must not block), and what hears the system close it until then.
-fn shared_screen(
-    session: screencast_portal::ScreenSession,
-) -> (SharedScreen, (Closing, tokio::sync::oneshot::Receiver<()>)) {
-    let (remote, node_id, closer, closing) = session.split();
-    let runtime = tokio::runtime::Handle::current();
-    let (released, let_go) = tokio::sync::oneshot::channel::<()>();
-    let screen = papo_call::HostScreen::pipewire(remote, node_id, move || {
-        let _ = released.send(());
-        runtime.spawn(closer.close());
-    });
-    (SharedScreen(Arc::new(screen)), (closing, let_go))
 }

@@ -118,6 +118,8 @@ mod sample_frame;
 mod sandbox;
 mod save_folder;
 mod saving;
+mod screen_picker;
+#[cfg(not(target_os = "macos"))]
 mod screencast_portal;
 mod sdk_bridge;
 mod server_card;

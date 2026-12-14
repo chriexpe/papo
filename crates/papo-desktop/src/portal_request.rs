@@ -75,6 +75,13 @@ impl Pending {
 
     /// Where the portal will put the request: known before it is made, so it can be closed even
     /// if what made it is given up first.
+    #[cfg_attr(
+        target_os = "macos",
+        expect(
+            dead_code,
+            reason = "only the ScreenCast portal closes its requests, and macOS shares through ScreenCaptureKit"
+        )
+    )]
     pub(crate) fn predicted(&self) -> Option<OwnedObjectPath> {
         OwnedObjectPath::try_from(self.predicted.as_str()).ok()
     }
@@ -103,6 +110,13 @@ impl Pending {
 
 /// Closes the request at `handle`: the portal ends its dialog and never answers. A request
 /// already answered, or gone, is no longer there to close: nothing to say.
+#[cfg_attr(
+    target_os = "macos",
+    expect(
+        dead_code,
+        reason = "only the ScreenCast portal closes its requests, and macOS shares through ScreenCaptureKit"
+    )
+)]
 pub(crate) async fn close(connection: &zbus::Connection, handle: &OwnedObjectPath) {
     let closed = connection
         .call_method(

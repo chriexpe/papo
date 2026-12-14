@@ -116,17 +116,16 @@ async fn ask_within(
 
 /// A virtual camera can be absent from `PipeWire` even after its producer connected.
 /// Check only sysfs here. The camera request still goes through the desktop portal.
+#[cfg(target_os = "linux")]
 async fn virtual_camera_present() -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        tokio::task::spawn_blocking(crate::camera_loopback::present)
-            .await
-            .unwrap_or(false)
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        false
-    }
+    tokio::task::spawn_blocking(crate::camera_loopback::present)
+        .await
+        .unwrap_or(false)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn virtual_camera_present() -> std::future::Ready<bool> {
+    std::future::ready(false)
 }
 
 /// Whether the person granted the cameras: `AccessCamera` and its Response (0 granted, 1

@@ -18,7 +18,7 @@ use rune::{El, GrowthSpec, KeyEvent, ScrollSpec, Tx, col, el, memo, row, text};
 
 use super::content::Press;
 use super::content::copy::{self, Source};
-use super::controls::{jump_stack, seeking_pill};
+use super::controls::{foot_places, jump_stack};
 use super::echoes::SendState;
 use super::grouping::previous_message;
 use super::hover_bar::BarPress;
@@ -224,16 +224,7 @@ pub(crate) fn view<S: TimelineHost>(host: &S, style: Style) -> El {
         today: style.today,
     };
     let stack = jump_stack::<S>(open, &style);
-    let seeking = open
-        .seek
-        .is_some()
-        .then(|| seeking_pill::<S>(key, &style.look));
-    // The seek pill wins the foot while it pages.
-    let saved = style
-        .saved_pill
-        .as_deref()
-        .filter(|_| seeking.is_none())
-        .map(|name| super::controls::saved_pill::<S>(name, style.insets_pt[1], &style.look));
+    let foot = foot_places::<S>(open, &style);
     let rows = col()
         .key("rows")
         // Its messages are the list ↑ and ↓ move along (`docs/design.md`
@@ -296,10 +287,13 @@ pub(crate) fn view<S: TimelineHost>(host: &S, style: Style) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
+        // Gone in one frame when it goes (Hide chat, no channel, one still opening): fading, it
+        // would put ⌛, ↓ and the foot's pills in its layer, solid while it faded.
+        .transition(rune::Transition::none())
         .child(viewport)
-        .children(stack)
-        .children(seeking)
-        .children(saved)
+        .child(stack)
+        .child(foot.seeking)
+        .child(foot.saved)
 }
 
 /// The viewport's key: each timeline has its own, so showing another opens

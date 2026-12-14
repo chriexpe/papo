@@ -63,9 +63,9 @@ pub(super) fn open(shell: &Shell, look: &Look) -> Option<El> {
         // it, and the keyboard goes back to where it opened from (the pill, or wherever Ctrl+\
         // was pressed), unless the change that closed it asks for it elsewhere.
         .modal_tx(true, Shell::close_sidebar);
-    // The holder stays out of the default opacity transition, as the members sheet's does; the
-    // sidebar comes in an instant commit (`shell::sidebar`), as its panes' fades would put the
-    // glass pills in an offscreen layer with no backdrop.
+    // The holder stays out of the default opacity transition, and the sidebar comes in an
+    // instant commit (`shell::sidebar`): its panes' fades would put the glass pills in an
+    // offscreen layer with no backdrop.
     Some(
         el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .transition(Transition::identity())

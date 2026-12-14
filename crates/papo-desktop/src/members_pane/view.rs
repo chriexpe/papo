@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 
 use papo_sdk_ui::{ListedMember, PresenceMark, display_name};
-use rune::{Color, El, GrowthSpec, ScrollSpec, Transition, col, el, icon, row, text};
+use rune::{Color, El, GrowthSpec, ScrollSpec, col, el, icon, row, text};
 
 use super::Block;
 use crate::avatar_photos::AvatarPhoto;
@@ -80,26 +80,24 @@ pub(crate) fn sheet(shell: &Shell, height_pt: f32, look: &Look) -> Option<El> {
     let top =
         look.space(SPACE_LG) + look.space(crate::design::HEADER_PILL_HEIGHT) + look.space(SPACE_MD);
     let height = (height_pt * SHEET_HEIGHT_SHARE).min(height_pt - top - look.space(SPACE_LG));
-    let sheet = col()
-        .key(MEMBERS_SHEET_KEY)
-        .w(MEMBERS_WIDTH_PT)
-        .h(height.max(0.0))
-        .padding(look.space(SPACE_SM))
-        .radius(look.radius(RADIUS_PILL))
-        .pill_surface(look)
-        .role("dialog")
-        .label(strings::members_title())
-        // As the settings panel: what is behind takes no hover or press while it shows, and
-        // Escape or a press outside closes it. A card opened from a row is a menu over it.
-        .modal_tx(true, Shell::close_members_sheet)
-        .child(list(shell, look.palette.surface_pill, look));
-    // The holder stays out of the default opacity transition, so it never isolates the glass
-    // sheet into an offscreen layer (as the settings panel's does).
+    // Pinned itself, as the pins panel is, with no holder: the sheet is what leaves, so its
+    // exit fade is its own lens's. A holder fades as it goes, putting the glass sheet in a
+    // layer of its own, away from the window behind it, where it draws solid.
     Some(
-        row()
+        col()
+            .key(MEMBERS_SHEET_KEY)
             .pin(None, Some(top), Some(look.space(SPACE_LG)), None)
-            .transition(Transition::identity())
-            .child(sheet),
+            .w(MEMBERS_WIDTH_PT)
+            .h(height.max(0.0))
+            .padding(look.space(SPACE_SM))
+            .radius(look.radius(RADIUS_PILL))
+            .pill_surface(look)
+            .role("dialog")
+            .label(strings::members_title())
+            // As the settings panel: what is behind takes no hover or press while it shows, and
+            // Escape or a press outside closes it. A card opened from a row is a menu over it.
+            .modal_tx(true, Shell::close_members_sheet)
+            .child(list(shell, look.palette.surface_pill, look)),
     )
 }
 

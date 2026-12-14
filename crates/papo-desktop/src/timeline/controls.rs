@@ -1,12 +1,13 @@
 //! The reading controls floating over the timeline's bottom right
 //! (`docs/design.md` §6, Reading controls): ⌛ over ↓, ↓'s arrivals badge,
 //! and the pill at the timeline's foot while ⌛ pages toward the skipped
-//! block, with Cancel.
+//! block, with Cancel; the places they show in, which stay while they come
+//! and go.
 //!
 //! Pure: what shows and what a press means are `reading`'s; the presses go
 //! to the host.
 
-use rune::{El, LoopSpec, Transition, col, icon, row, text};
+use rune::{El, LoopSpec, col, icon, row, text};
 
 use super::reading::Jump;
 use super::view::{Style, TimelineHost};
@@ -15,14 +16,14 @@ use crate::badges::{Count, count_pill};
 use crate::design::{
     FOCUS_RING_PT, HEADER_PILL_HEIGHT, JUMP_BUTTON_PT, JUMP_GAP, JUMP_ICON_PT, JUMP_INSET, Look,
     MENTION_PILL_OVERHANG_PT, MENTION_PILL_RING_PT, RADIUS_CONTROL, RADIUS_PILL, SPACE_LG,
-    SPACE_SM, SPINNER_PERIOD_S, SPINNER_PT, Surfaces, TYPE_SMALL, TYPE_SMALL_MEDIUM,
+    SPINNER_PERIOD_S, SPINNER_PT, Surfaces, TYPE_SMALL, TYPE_SMALL_MEDIUM,
 };
 use crate::icons::{ARROW_DOWN, HOURGLASS, SPINNER};
 use crate::strings;
 
-/// ⌛ over ↓ at the bottom right, each when it shows; none when neither
-/// does.
-pub(super) fn jump_stack<S: TimelineHost>(open: &OpenTimeline, style: &Style) -> Option<El> {
+/// ⌛ over ↓ at the bottom right, each when it shows, in a stack that stays
+/// ([`Surfaces::holding_glass`]).
+pub(super) fn jump_stack<S: TimelineHost>(open: &OpenTimeline, style: &Style) -> El {
     let place = open.place(style.hourglass);
     let reading = &open.reading;
     let has_messages = open
@@ -31,30 +32,13 @@ pub(super) fn jump_stack<S: TimelineHost>(open: &OpenTimeline, style: &Style) ->
         .any(|item| matches!(item.as_ref(), papo_sdk_ui::TimelineItem::Message { .. }));
     let hourglass = reading.hourglass_shown(style.hourglass) && open.seek.is_none();
     let down = reading.down_shown(place) && has_messages;
-    if !hourglass && !down {
-        return None;
-    }
     let key = open.key;
     let look = &style.look;
-    let mut stack = col()
-        .key("jump")
-        .pin(
-            None,
-            None,
-            Some(look.space(JUMP_INSET)),
-            // Above the composer, which floats over the rows.
-            Some(style.insets_pt[1] + look.space(JUMP_INSET)),
-        )
-        .gap(look.space(JUMP_GAP))
-        .items_end()
-        .transition(Transition::identity());
-    if hourglass {
-        stack = stack.child(
-            round_button("hourglass", &HOURGLASS, strings::hourglass(), look)
-                .on_press(move |host: &mut S| host.hourglass_pressed(key)),
-        );
-    }
-    if down {
+    let hourglass = hourglass.then(|| {
+        round_button("hourglass", &HOURGLASS, strings::hourglass(), look)
+            .on_press(move |host: &mut S| host.hourglass_pressed(key))
+    });
+    let down = down.then(|| {
         let action = match reading.next_jump(place) {
             Jump::ClearBlock => strings::clear_block(),
             Jump::Message(_) => strings::first_new(),
@@ -83,9 +67,50 @@ pub(super) fn jump_stack<S: TimelineHost>(open: &OpenTimeline, style: &Style) ->
                     .child(badge),
             );
         }
-        stack = stack.child(button);
+        button
+    });
+    col()
+        .key("jump")
+        .pin(
+            None,
+            None,
+            Some(look.space(JUMP_INSET)),
+            // Above the composer, which floats over the rows.
+            Some(style.insets_pt[1] + look.space(JUMP_INSET)),
+        )
+        .gap(look.space(JUMP_GAP))
+        .items_end()
+        .holding_glass(hourglass.into_iter().chain(down))
+}
+
+/// The places at the timeline's foot, each of which stays ([`Surfaces::holding_glass`]).
+pub(super) struct FootPlaces {
+    /// ⌛'s pill's, while it pages.
+    pub(super) seeking: El,
+    /// The saved pill's, clear of the composer floating over the rows.
+    pub(super) saved: El,
+}
+
+/// The timeline's foot places. The seek pill wins the foot while it pages.
+pub(super) fn foot_places<S: TimelineHost>(open: &OpenTimeline, style: &Style) -> FootPlaces {
+    let look = &style.look;
+    let seeking = open
+        .seek
+        .is_some()
+        .then(|| seeking_pill::<S>(open.key, look));
+    let saved = style
+        .saved_pill
+        .as_deref()
+        .filter(|_| seeking.is_none())
+        .map(|name| saved_pill::<S>(name, look));
+    FootPlaces {
+        seeking: foot_place("seeking-place", seeking, look.space(JUMP_INSET)),
+        saved: foot_place(
+            "saved-place",
+            saved,
+            style.insets_pt[1] + look.space(JUMP_INSET),
+        ),
     }
-    Some(stack)
 }
 
 /// A round glass button holding `glyph`, named `label`.
@@ -109,7 +134,7 @@ fn round_button(key: &'static str, glyph: &'static rune::Icon, label: &str, look
 
 /// "Loading earlier unread messages…" with Cancel, at the timeline's foot,
 /// while ⌛ pages toward the block.
-pub(super) fn seeking_pill<S: TimelineHost>(key: TimelineKey, look: &Look) -> El {
+fn seeking_pill<S: TimelineHost>(key: TimelineKey, look: &Look) -> El {
     let cancel = text(strings::seek_cancel())
         .key("seek-cancel")
         .font(look.font(TYPE_SMALL_MEDIUM))
@@ -119,7 +144,7 @@ pub(super) fn seeking_pill<S: TimelineHost>(key: TimelineKey, look: &Look) -> El
         .radius(look.radius(RADIUS_CONTROL))
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .on_press(move |host: &mut S| host.seek_cancelled(key));
-    let pill = row()
+    row()
         .key("seeking")
         .h(look.space(HEADER_PILL_HEIGHT))
         .px(look.space(SPACE_LG))
@@ -140,19 +165,12 @@ pub(super) fn seeking_pill<S: TimelineHost>(key: TimelineKey, look: &Look) -> El
                 .font(look.font(TYPE_SMALL))
                 .color(look.palette.text_primary),
         )
-        .child(cancel);
-    row()
-        .pin(Some(0.0), None, Some(0.0), Some(look.space(JUMP_INSET)))
-        .justify_center()
-        .gap(look.space(SPACE_SM))
-        .transition(Transition::identity())
-        .child(pill)
+        .child(cancel)
 }
 
-/// The pill a save ends with (§14.7), in the seek pill's shape at the foot of the timeline (or
-/// of the viewer, while it is open): "Saved praia.jpg" and Show in folder, clear of the
-/// composer floating `below_pt` over the rows.
-pub(crate) fn saved_pill<S: TimelineHost>(name: &str, below_pt: f32, look: &Look) -> El {
+/// The pill a save ends with (§14.7), in the seek pill's shape, for the foot of the timeline
+/// (or of the viewer, while it is open): "Saved praia.jpg" and Show in folder.
+pub(crate) fn saved_pill<S: TimelineHost>(name: &str, look: &Look) -> El {
     let show = text(strings::saved_show())
         .key("saved-show")
         .font(look.font(TYPE_SMALL_MEDIUM))
@@ -162,7 +180,7 @@ pub(crate) fn saved_pill<S: TimelineHost>(name: &str, below_pt: f32, look: &Look
         .radius(look.radius(RADIUS_CONTROL))
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .on_press(|host: &mut S, tx: &mut rune::Tx| host.saved_pill_shown(tx));
-    let pill = row()
+    row()
         .key("saved-pill")
         .h(look.space(HEADER_PILL_HEIGHT))
         .px(look.space(SPACE_LG))
@@ -177,15 +195,15 @@ pub(crate) fn saved_pill<S: TimelineHost>(name: &str, below_pt: f32, look: &Look
                 .font(look.font(TYPE_SMALL))
                 .color(look.palette.text_primary),
         )
-        .child(show);
+        .child(show)
+}
+
+/// Where a pill at the foot shows (`key`), centred `bottom_pt` over the bottom edge, with `pill`
+/// in it while it shows; it stays ([`Surfaces::holding_glass`]).
+pub(crate) fn foot_place(key: &'static str, pill: Option<El>, bottom_pt: f32) -> El {
     row()
-        .pin(
-            Some(0.0),
-            None,
-            Some(0.0),
-            Some(below_pt + look.space(JUMP_INSET)),
-        )
+        .key(key)
+        .pin(Some(0.0), None, Some(0.0), Some(bottom_pt))
         .justify_center()
-        .transition(Transition::identity())
-        .child(pill)
+        .holding_glass(pill)
 }

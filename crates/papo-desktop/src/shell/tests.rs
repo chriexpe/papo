@@ -43,7 +43,7 @@ mod emoji_suggestions;
 mod first_run;
 mod gif_favorites;
 mod gif_picker;
-mod glass_entrances;
+mod glass_transitions;
 mod last_place;
 mod links;
 mod media;

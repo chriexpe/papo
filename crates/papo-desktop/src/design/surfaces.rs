@@ -3,12 +3,13 @@
 //! its outline and its lift and contact shadows; the highlight a row takes
 //! on one; and a chrome surface's fill. A glass surface is an effect slot
 //! the window's compositor draws as a lens (`glass`), carrying what it
-//! needs in its four effect floats (`GlassData`).
+//! needs in its four effect floats (`GlassData`). The place glass floats
+//! in, which stays while the glass comes and goes.
 //!
 //! Owns how a surface is built from the look; the look's values are
 //! `look`'s.
 
-use rune::{Color, El};
+use rune::{Color, El, Transition};
 
 use super::look::Look;
 use super::{CHROME_GRADIENT_DEGREES, ChromeFill, PILL_OUTLINE_PT, Theme};
@@ -168,6 +169,13 @@ pub(crate) trait Surfaces {
     /// A chrome surface (the rail, a sidebar): its colour, or the
     /// background colours' gradient across it.
     fn chrome_fill(self, fill: &ChromeFill) -> Self;
+    /// This place, holding `glass` (each element with a glass surface) while it shows.
+    ///
+    /// The place stays, shown or not, and never fades: Rune fades every removal, and a fading
+    /// place would put its glass in a layer of its own, away from the window behind it, where
+    /// it draws solid. So the glass is what leaves, fading out with its own lens. Empty, it
+    /// draws nothing, takes no pointer and is not read.
+    fn holding_glass(self, glass: impl IntoIterator<Item = El>) -> Self;
 }
 
 impl Surfaces for El {
@@ -184,6 +192,16 @@ impl Surfaces for El {
         match fill.gradient() {
             Some(stops) => el.linear_gradient(CHROME_GRADIENT_DEGREES, stops),
             None => el,
+        }
+    }
+
+    fn holding_glass(self, glass: impl IntoIterator<Item = El>) -> El {
+        let glass: Vec<El> = glass.into_iter().collect();
+        let place = self.transition(Transition::identity());
+        if glass.is_empty() {
+            place.a11y_hidden()
+        } else {
+            place.children(glass)
         }
     }
 }

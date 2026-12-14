@@ -14,7 +14,7 @@ use crate::settings::{PageId, RowId};
 use crate::shell::update_panel::{UPDATE_PANEL_KEY, UPDATE_PILL_KEY};
 
 /// A check finds `version`, answered as the checks' answers are (with the ignored version).
-fn found(rt: &mut Runtime<Shell>, version: &str) {
+pub(super) fn found(rt: &mut Runtime<Shell>, version: &str) {
     let update = AvailableUpdate::for_test(version);
     rt.update(move |shell, tx| {
         let event = shell.update_checked(Ok(Some(update)));

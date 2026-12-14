@@ -102,10 +102,8 @@ fn body(shell: &Shell, look: &Look, cx: &mut Cx<Shell>) -> El {
                 }
             }
             _ => {
-                let mut app = app(shell, &look, cx);
-                if let Some(server) = connected {
-                    app = app.child(connected_pill(server, &look));
-                }
+                let mut app =
+                    app(shell, &look, cx).child(connected_place(connected.as_deref(), &look));
                 // The floating video, over the conversation and under every overlay (the
                 // pickers, Settings, the viewers, the call card) (§17.4).
                 app = app.children(shell.floating_video_view(cx, &look));
@@ -375,7 +373,7 @@ fn timeline_style(
 /// The header row's and the composer area's keys: they float over the
 /// rows, which keep their heights as room at their ends.
 const HEADER_KEY: &str = "conversation-header";
-const FOOT_KEY: &str = "conversation-foot";
+pub(super) const FOOT_KEY: &str = "conversation-foot";
 
 /// How far the header pills and the composer area reach over the
 /// conversation, from the last frame's layout; before the first, their
@@ -424,7 +422,9 @@ fn app(shell: &Shell, look: &Look, cx: &Cx<Shell>) -> El {
     let foot = col()
         .key(FOOT_KEY)
         .pin(Some(0.0), None, Some(0.0), Some(0.0))
-        .transition(Transition::identity())
+        // No fade in or out: it goes as a call's video takes the chat (Hide chat), and fading it
+        // would put the composer's glass in its layer, solid while it faded.
+        .transition(Transition::none())
         // A taller composer, a reply bar or the typing line covers more rows.
         .on_layout_tx(|shell: &mut Shell, rect, tx| {
             shell.floating_moved(super::reading::Floating::Foot, rect[3]);
@@ -525,7 +525,16 @@ fn header_panel(
         })
 }
 
-/// "Connected to {server}", floating at the top until dismissed.
+/// Where "Connected to {server}" floats at the top, with the pill in it until dismissed.
+fn connected_place(server: Option<&str>, look: &Look) -> El {
+    row()
+        .key("connected-place")
+        .pin(Some(0.0), Some(look.space(SPACE_XL)), Some(0.0), None)
+        .justify_center()
+        .holding_glass(server.map(|server| connected_pill(server, look)))
+}
+
+/// "Connected to {server}".
 fn connected_pill(server: &str, look: &Look) -> El {
     let dismiss = row()
         .key("connected-dismiss")
@@ -545,7 +554,7 @@ fn connected_pill(server: &str, look: &Look) -> El {
         .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
         .on_press(Shell::dismiss_connected)
         .child(icon(&crate::icons::X, PILL_ICON_PT).color(look.palette.text_secondary));
-    let pill = row()
+    row()
         .key("connected")
         .h(look.space(HEADER_PILL_HEIGHT))
         .pl(look.space(SPACE_XL))
@@ -561,12 +570,7 @@ fn connected_pill(server: &str, look: &Look) -> El {
                 .font(look.font(TYPE_BODY))
                 .color(look.palette.text_primary),
         )
-        .child(dismiss);
-    row()
-        .pin(Some(0.0), Some(look.space(SPACE_XL)), Some(0.0), None)
-        .justify_center()
-        .transition(Transition::identity())
-        .child(pill)
+        .child(dismiss)
 }
 
 /// Who else is typing in the shown conversation, over its composer.

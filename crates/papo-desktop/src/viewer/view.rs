@@ -123,9 +123,14 @@ pub(crate) fn view(shown: &Shown<'_>, look: &Look) -> El {
             look,
         ));
     }
-    if let Some(name) = shown.saved_pill {
-        root = root.child(crate::timeline::saved_pill::<Shell>(name, 0.0, look));
-    }
+    let saved = shown
+        .saved_pill
+        .map(|name| crate::timeline::saved_pill::<Shell>(name, look));
+    root = root.child(crate::timeline::foot_place(
+        "saved-place",
+        saved,
+        look.space(crate::design::JUMP_INSET),
+    ));
     if shown.ring {
         root = root.child(
             el().pin(None, Some(CLEAR_TOP_PT), Some(CLEAR_SIDE_PT), None)

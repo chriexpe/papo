@@ -64,6 +64,8 @@ struct Host {
     media: crate::message_media::received::MediaStyle,
     /// The photos avatars show.
     avatars: crate::avatar_photos::AvatarPhotos,
+    /// The saved pill's file name, while it shows.
+    saved_pill: Option<String>,
 }
 
 impl crate::message_media::received::MediaHost for Host {
@@ -360,7 +362,7 @@ fn host_view(host: &Host, _cx: &mut Cx<Host>) -> El {
         insets_pt: [0.0, 0.0],
         unsent: host.unsent.clone(),
         media: host.media.clone(),
-        saved_pill: None,
+        saved_pill: host.saved_pill.clone(),
         emoji: crate::emoji_images::EmojiLooks::default(),
         pointed: [None; 2],
         avatars: host.avatars.clone(),
@@ -428,6 +430,7 @@ fn runtime_with(
             400.0,
         )),
         avatars: crate::avatar_photos::AvatarPhotos::default(),
+        saved_pill: None,
     };
     let env = Env {
         system_dark: true,

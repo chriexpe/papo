@@ -141,6 +141,15 @@ internal fun settingsEntries(
     )
     add(
         SettingEntry(
+            "camera-background",
+            SettingsPages.GENERAL,
+            ui(R.string.camera_effect_background),
+            ui(R.string.camera_effect_hint),
+            ui(R.string.camera_effect_medium),
+        )
+    )
+    add(
+        SettingEntry(
             "language",
             SettingsPages.GENERAL,
             ui(R.string.language),

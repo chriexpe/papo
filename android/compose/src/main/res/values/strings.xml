@@ -1186,4 +1186,19 @@
     <string name="call_share_starting">"Starting to share your screen…"</string>
     <string name="call_share_paused">"Video paused: weak connection"</string>
     <string name="call_share_failed">"Your screen couldn’t be shared."</string>
+    <string name="camera_effect_background">Camera background</string>
+    <string name="camera_effect_off">Off</string>
+    <string name="camera_effect_light">Light blur</string>
+    <string name="camera_effect_medium">Medium blur</string>
+    <string name="camera_effect_strong">Strong blur</string>
+    <string name="camera_effect_hills">Hills</string>
+    <string name="camera_effect_dusk">Dusk</string>
+    <string name="camera_effect_choose">Choose an image…</string>
+    <string name="camera_effect_custom">Custom image</string>
+    <string name="camera_effect_loading">Preparing the background…</string>
+    <string name="camera_effect_failed">Video paused. Choose a background to try again.</string>
+    <string name="camera_effect_bad_image">Video paused. Choose a different image.</string>
+    <string name="camera_effect_unsaved">Could not save this choice. Try again.</string>
+    <string name="camera_effect_hint">Processed on this device. Parts of your surroundings may still show.</string>
+    <string name="camera_effect_file_error">Choose a JPEG, PNG or WebP image up to 8 MB.</string>
 </resources>

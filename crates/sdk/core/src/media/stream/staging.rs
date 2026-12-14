@@ -190,6 +190,15 @@ impl Verified {
         Ok(())
     }
 
+    /// Whether this launch already checked `digest`'s file as `instance`.
+    pub(in crate::media) fn knows(&self, digest: [u8; 32], instance: Instance) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&digest)
+            == Some(&instance)
+    }
+
     /// `digest`'s file is `instance`, which an earlier launch checked against its digest.
     pub(in crate::media) fn trust(&self, digest: [u8; 32], instance: Instance) {
         self.0

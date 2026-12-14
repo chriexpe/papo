@@ -14,7 +14,8 @@ pub struct FfiDiskReport {
     pub ordinary_bytes: u64,
     /// Database files plus exact WAL/SHM/journal sidecars, including state.sqlite.
     pub database_bytes: u64,
-    /// Shared encoded media files, including install staging and orphans; excludes the video space.
+    /// Shared encoded media files the index holds (or a retained GIF does), with install staging;
+    /// excludes the video space and orphans.
     pub media_bytes: u64,
     /// The video space's physical allocation: kept videos and every stream's partial file.
     pub video_bytes: u64,

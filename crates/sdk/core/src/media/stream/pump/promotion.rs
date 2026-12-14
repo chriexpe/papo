@@ -39,9 +39,18 @@ impl Download {
             drop(self.flight.take());
             return Ok(());
         }
-        let digest = tokio::task::spawn_blocking(move || staging::hash_file(&path))
-            .await
-            .map_err(|_| MediaError::TaskStopped)??;
+        let digest = tokio::task::spawn_blocking(move || {
+            // On disk before it is trusted: a later launch reads a kept file by its checked
+            // instance without hashing it (`checks`), so its bytes must survive a power loss.
+            std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .and_then(|file| file.sync_data())
+                .map_err(|_| MediaError::Filesystem)?;
+            staging::hash_file(&path)
+        })
+        .await
+        .map_err(|_| MediaError::TaskStopped)??;
         let gate = Arc::clone(&store.gate).lock_owned().await;
         let Some(flight) = self.flight.take() else {
             return Ok(());

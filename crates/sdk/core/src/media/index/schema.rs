@@ -79,14 +79,14 @@ fn add_checks(connection: &mut Connection) -> Result<(), WorkerError> {
         "ALTER TABLE files ADD COLUMN checked_bytes INTEGER CHECK(checked_bytes IS NULL OR checked_bytes>=0);
          ALTER TABLE files ADD COLUMN checked_modified_ns INTEGER;",
     )?;
-    transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    transaction.pragma_update(None, "user_version", 3)?;
     transaction.commit()?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    //! Moving a version 1 index forward, and refusing one from a newer build.
+    //! Moving a version 1 or 2 index forward, and refusing one from a newer build.
     use super::*;
 
     #[test]
@@ -119,6 +119,32 @@ mod tests {
             .unwrap();
         assert_eq!(checked, (None, None), "no file was checked yet");
         initialize(&mut connection).unwrap();
+    }
+
+    #[test]
+    fn a_version_2_index_gains_the_checks_and_keeps_its_kept_videos() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE files(digest BLOB PRIMARY KEY CHECK(length(digest)=32),last_used INTEGER NOT NULL,video_bytes INTEGER CHECK(video_bytes IS NULL OR video_bytes>=0));
+                 CREATE INDEX files_video_lru ON files(last_used,digest) WHERE video_bytes IS NOT NULL;
+                 CREATE TABLE refs(account BLOB NOT NULL,source BLOB NOT NULL,digest BLOB NOT NULL REFERENCES files(digest),metadata BLOB NOT NULL,PRIMARY KEY(account,source));
+                 CREATE TABLE history_access(account BLOB NOT NULL,channel BLOB NOT NULL,opened_order INTEGER NOT NULL,PRIMARY KEY(account,channel));
+                 INSERT INTO files VALUES(zeroblob(32),7,4096);
+                 PRAGMA user_version=2;",
+            )
+            .unwrap();
+        initialize(&mut connection).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, SCHEMA_VERSION);
+        let row: (Option<i64>, Option<i64>) = connection
+            .query_row("SELECT video_bytes,checked_bytes FROM files", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(row, (Some(4096), None));
     }
 
     #[test]

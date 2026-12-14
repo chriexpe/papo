@@ -52,7 +52,8 @@ pub struct DiskReport {
     pub ordinary_bytes: u64,
     /// Database files plus exact WAL/SHM/journal sidecars, including state.sqlite.
     pub database_bytes: u64,
-    /// Shared encoded media files, including install staging and orphans; excludes the video space.
+    /// Shared encoded media files the index holds (or a retained GIF does), with install staging;
+    /// excludes the video space and orphans.
     pub media_bytes: u64,
     /// The video space's physical allocation: kept videos and every stream's partial file.
     pub video_bytes: u64,
@@ -206,10 +207,17 @@ async fn measure(client: &ClientHandle) -> Result<DiskReport, DiskError> {
     })
     .await
     .map_err(|_| DiskError::Measurement)??;
-    // A file the index held before or after the walk is no orphan.
+    // A file the index held before or after the walk is no orphan, nor one a retained GIF holds.
     let mut indexed = indexed_before;
     indexed.extend(client.inner.media.indexed_files().await?);
-    measurement::classify(walk, &indexed)
+    let owned: std::collections::HashSet<[u8; 32]> = client
+        .inner
+        .media
+        .protected(walk.unindexed(&indexed))
+        .await?
+        .into_iter()
+        .collect();
+    measurement::classify(walk, &indexed, &owned)
 }
 
 async fn trim(client: &ClientHandle) -> Result<DiskReport, DiskError> {

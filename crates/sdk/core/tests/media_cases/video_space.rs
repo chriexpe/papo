@@ -1,9 +1,9 @@
 //! The video space: a finished stream is kept only when it fits the space, older kept videos
 //! make room for a newer one, a smaller space or turning it off evicts at once, and a kept video
-//! too large to read whole stays kept; after a restart, a kept video unchanged since its check is
-//! read without hashing it, and a rewritten one is hashed and fetched again. That each space
-//! evicts only its own files, and that a stream may be larger than an attachment, are unit
-//! tests.
+//! too large to read whole stays kept (an ordinary file past that size is damaged). After a
+//! restart, a kept video unchanged since its check is read without hashing it, and a rewritten
+//! one is hashed and fetched again. That each space evicts only its own files, and that a
+//! stream may be larger than an attachment, are unit tests.
 
 use super::stream::{kept, partial_files, read_all, serve, video};
 use super::*;
@@ -222,6 +222,33 @@ fn a_kept_video_rewritten_since_its_check_is_hashed_and_fetched_again() -> Resul
     f.run(async {
         let session = f.client().handle().session(account)?;
         rewatch(&session, &source, length).await?;
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}
+
+#[test]
+fn an_ordinary_file_grown_past_a_whole_read_is_damaged_and_fetched_again() -> Result {
+    use sha2::Digest;
+    let f = Fixture::new(Config::default())?;
+    f.run(async {
+        let (session, _) = accounts(&f).await?;
+        let id = Uuid::from_u128(3112);
+        let bytes = video(64 * 1024);
+        serve(&f, &session, id, bytes.clone(), true).await?;
+        let source = MediaSource::Attachment(id);
+        session.media().fetch(source.clone()).await?;
+        let digest: [u8; 32] = sha2::Sha256::digest(&bytes).into();
+        let path = papo_sdk::DataRoot::new(f.profile.path()).media_content(&digest);
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)?
+            .set_len(papo_sdk::MAX_ATTACHMENT_BYTES + 1)?;
+        // Written within the limit, a file past it is damaged: dropped and fetched again.
+        assert_eq!(
+            session.media().fetch(source).await?.value.bytes.to_vec(),
+            bytes
+        );
         Ok::<_, Box<dyn std::error::Error>>(())
     })??;
     f.finish()

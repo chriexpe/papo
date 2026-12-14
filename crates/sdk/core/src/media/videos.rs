@@ -7,6 +7,7 @@
 //! still plays: its partial file is read in place and removed when the stream drops.
 
 use super::{MediaError, MediaStore};
+use rusqlite::OptionalExtension;
 use std::{
     collections::HashMap,
     sync::{
@@ -86,6 +87,24 @@ impl MediaStore {
                 Ok((digest, if video { Space::Video } else { Space::Ordinary }))
             })
             .collect()
+    }
+
+    /// Whether `digest`'s file is kept in the video space.
+    /// # Errors
+    /// Returns index failures.
+    pub(crate) async fn is_kept_video(&self, digest: [u8; 32]) -> Result<bool, MediaError> {
+        self.writer
+            .cache_write(move |tx| -> Result<_, MediaError> {
+                Ok(tx
+                    .query_row(
+                        "SELECT 1 FROM files WHERE digest=?1 AND video_bytes IS NOT NULL",
+                        [digest.as_slice()],
+                        |_| Ok(()),
+                    )
+                    .optional()?
+                    .is_some())
+            })
+            .await
     }
 
     async fn kept_video_bytes(&self) -> Result<u64, MediaError> {

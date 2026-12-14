@@ -19,6 +19,16 @@ impl MediaStore {
         digest: [u8; 32],
         path: PathBuf,
     ) -> Result<Option<u64>, MediaError> {
+        let (verified, seen_path) = (self.verified.clone(), path.clone());
+        let known = tokio::task::spawn_blocking(move || {
+            Instance::of(&seen_path).filter(|seen| verified.knows(digest, *seen))
+        })
+        .await
+        .map_err(|_| MediaError::TaskStopped)?;
+        if let Some(known) = known {
+            // Checked earlier this launch: neither the index nor a hash is asked again.
+            return Ok(Some(known.length_bytes));
+        }
         let stored = self.stored_check(digest).await.unwrap_or_else(|error| {
             log::debug!("a held file's last check was not read: {error}");
             None

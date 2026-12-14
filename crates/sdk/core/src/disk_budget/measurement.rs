@@ -3,18 +3,27 @@
 use super::{DiskBudget, DiskError, DiskReport};
 use crate::DataRoot;
 use crate::media::Space;
-use std::{collections::HashMap, fs, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::Path,
+};
 
 /// Measures `root`'s allocation, `indexed` naming each content file the index holds and its
-/// space.
+/// space, `owned` the durable files no index row names (retained GIFs).
 #[cfg(test)]
 pub(super) fn measure(
     root: &DataRoot,
     budget: DiskBudget,
     indexed: &HashMap<[u8; 32], Space>,
+    owned: &HashSet<[u8; 32]>,
     video_space_bytes: u64,
 ) -> Result<DiskReport, DiskError> {
-    classify(walk_profile(root, budget, video_space_bytes)?, indexed)
+    classify(
+        walk_profile(root, budget, video_space_bytes)?,
+        indexed,
+        owned,
+    )
 }
 
 /// A walked profile before kept videos are told apart: every content file counts as ordinary
@@ -24,11 +33,24 @@ pub(super) struct Walked {
     content: Vec<([u8; 32], u64)>,
 }
 
+impl Walked {
+    /// The content files `indexed` doesn't name: orphans, unless something durable holds them.
+    pub(super) fn unindexed(&self, indexed: &HashMap<[u8; 32], Space>) -> Vec<[u8; 32]> {
+        self.content
+            .iter()
+            .map(|(digest, _)| *digest)
+            .filter(|digest| !indexed.contains_key(digest))
+            .collect()
+    }
+}
+
 /// Moves each content file out of ordinary media by `indexed`: a kept video into the video
-/// space, one the index doesn't name among the orphans. Then sets the pressure.
+/// space, one neither the index names nor `owned` holds among the orphans. Then sets the
+/// pressure.
 pub(super) fn classify(
     walked: Walked,
     indexed: &HashMap<[u8; 32], Space>,
+    owned: &HashSet<[u8; 32]>,
 ) -> Result<DiskReport, DiskError> {
     let Walked {
         mut report,
@@ -38,6 +60,7 @@ pub(super) fn classify(
         let bucket = match indexed.get(&digest) {
             Some(Space::Ordinary) => continue,
             Some(Space::Video) => &mut report.video_bytes,
+            None if owned.contains(&digest) => continue,
             None => &mut report.orphan_bytes,
         };
         add(bucket, bytes)?;

@@ -174,6 +174,7 @@ fn allocation_includes_database_wal_shm_and_counts_shared_bytes_once() {
             ..DiskBudget::default()
         },
         &std::collections::HashMap::new(),
+        &std::collections::HashSet::new(),
         0,
     )
     .unwrap();
@@ -187,6 +188,7 @@ fn allocation_includes_database_wal_shm_and_counts_shared_bytes_once() {
                 ..DiskBudget::default()
             },
             &std::collections::HashMap::new(),
+            &std::collections::HashSet::new(),
             0,
         )
         .unwrap()
@@ -195,7 +197,7 @@ fn allocation_includes_database_wal_shm_and_counts_shared_bytes_once() {
 }
 
 #[test]
-fn kept_videos_partial_files_and_orphans_stay_out_of_the_ordinary_budget() {
+fn kept_videos_partial_files_and_orphans_stay_out_of_the_ordinary_budget_but_retained_gifs_dont() {
     use crate::media::Space;
     use std::io::Write;
     let directory = tempfile::tempdir().unwrap();
@@ -204,8 +206,9 @@ fn kept_videos_partial_files_and_orphans_stay_out_of_the_ordinary_budget() {
     let picture = root.media_content(&[0x22; 32]);
     let partial = root.media_content(&[0x33; 32]).with_extension("partial");
     let orphan = root.media_content(&[0x44; 32]);
+    let retained = root.media_content(&[0x55; 32]);
     let mut sizes = Vec::new();
-    for path in [&kept, &picture, &partial, &orphan] {
+    for path in [&kept, &picture, &partial, &orphan, &retained] {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let mut file = std::fs::File::create(path).unwrap();
         file.write_all(&[7; 8193]).unwrap();
@@ -216,9 +219,12 @@ fn kept_videos_partial_files_and_orphans_stay_out_of_the_ordinary_budget() {
         ([0x11; 32], Space::Video),
         ([0x22; 32], Space::Ordinary),
     ]);
-    let report = measurement::measure(&root, DiskBudget::default(), &indexed, 4096).unwrap();
+    // A retained GIF's file has no index row, yet something durable holds it: no orphan.
+    let owned = std::collections::HashSet::from([[0x55; 32]]);
+    let report =
+        measurement::measure(&root, DiskBudget::default(), &indexed, &owned, 4096).unwrap();
     assert_eq!(report.video_bytes, sizes[0] + sizes[2]);
-    assert_eq!(report.media_bytes, sizes[1]);
+    assert_eq!(report.media_bytes, sizes[1] + sizes[4]);
     assert_eq!(report.orphan_bytes, sizes[3], "no index row names it");
     assert_eq!(report.video_budget_bytes, 4096);
     assert_eq!(

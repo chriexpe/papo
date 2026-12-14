@@ -86,6 +86,7 @@ pub(crate) struct CallSide {
 impl Shell {
     /// Starts the call's watches and its control task on the open client.
     pub(super) fn start_calls(&mut self, sdk: &Sdk<Shell>) {
+        Self::watch_camera_effects(sdk);
         sdk.watch(|client, updates| {
             call::watch::client_call(client, updates, Shell::client_call_posted)
         });

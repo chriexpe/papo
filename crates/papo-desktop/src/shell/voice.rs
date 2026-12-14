@@ -33,6 +33,7 @@ pub(crate) struct EngineParts {
 /// Voice and video as the shell holds it.
 #[derive(Default)]
 pub(crate) struct VoiceSide {
+    pub(super) effects: super::camera_effects::BackgroundRow,
     pub(super) store: VoiceStore,
     /// A volume being dragged: drawn and heard, saved when it lets go.
     pub(super) draft: Option<VoiceSettings>,
@@ -87,6 +88,7 @@ impl Shell {
     /// What the Voice and video page shows.
     pub(crate) fn voice_facts(&self) -> VoiceFacts<'_> {
         VoiceFacts {
+            background: self.voice.effects.labels(),
             settings: self.voice_settings(),
             tests_ready: self.device_tests_ready(),
             devices_unavailable: self.voice.catalog_failed,

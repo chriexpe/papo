@@ -250,6 +250,8 @@ pub(crate) enum RowId {
     TestSound,
     /// Voice and video › Camera.
     Camera,
+    /// Camera effects applied to the preview and outgoing camera.
+    CameraBackground,
     /// Voice and video › Call controls.
     CallControls,
     /// Voice and video › Leaving the call's channel (with the floating pill only).

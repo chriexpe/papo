@@ -42,6 +42,7 @@ pub(crate) enum SettingChoice {
     Device(papo_sdk::AudioDeviceKind, Option<u64>),
     /// The cameras' menu's camera (keyed as `call_camera` keys it), or the system default.
     Camera(Option<u64>),
+    CameraBackground(super::camera_effects::Choice),
     /// Noise suppression level's value.
     NoiseSuppressionLevel(papo_sdk::NoiseSuppressionLevel),
     /// Call controls' value.
@@ -63,6 +64,10 @@ impl Shell {
     pub(crate) fn settings_choice(&mut self, row: RowId, drawn: Theme, tx: &mut Tx) {
         if let Some(kind) = crate::settings::rows::device_kind(row) {
             self.open_device_menu(kind, row.key(), tx);
+            return;
+        }
+        if row == RowId::CameraBackground {
+            self.open_choice_menu(row, self.background_items(), tx);
             return;
         }
         if row == RowId::Camera {
@@ -196,6 +201,7 @@ impl Shell {
             SettingChoice::InputMode(mode) => Change::InputMode(mode),
             SettingChoice::Device(kind, key) => return self.device_chosen(kind, key, tx),
             SettingChoice::Camera(key) => return self.camera_chosen(key, tx),
+            SettingChoice::CameraBackground(choice) => return self.choose_background(choice, tx),
             SettingChoice::VoiceSettings => return self.open_voice_settings(tx),
             SettingChoice::Server(choice) => return self.server_chosen(choice, tx),
             SettingChoice::RemoveServerImage => {

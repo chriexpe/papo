@@ -252,3 +252,47 @@ pub(crate) fn call_layouts_of(name: &str) -> String {
 pub(crate) fn call_picture_in_picture() -> &'static str {
     text!("call.picture_in_picture")
 }
+
+/// Settings row and file dialog.
+pub(crate) fn camera_background() -> &'static str {
+    text!("camera_effect.background")
+}
+
+/// The current selection or an action in its menu.
+pub(crate) fn camera_effect_name(
+    choice: crate::shell::camera_effects::Choice,
+    menu: bool,
+) -> &'static str {
+    use crate::shell::camera_effects::Choice;
+    match choice {
+        Choice::Off => text!("camera_effect.off"),
+        Choice::Light => text!("camera_effect.light"),
+        Choice::Medium => text!("camera_effect.medium"),
+        Choice::Strong => text!("camera_effect.strong"),
+        Choice::Hills => text!("camera_effect.hills"),
+        Choice::Dusk => text!("camera_effect.dusk"),
+        Choice::Custom if menu => text!("camera_effect.choose"),
+        Choice::Custom => text!("camera_effect.custom"),
+    }
+}
+
+/// Readiness and limits of person segmentation.
+pub(crate) fn camera_effect_hint(status: papo_sdk::CameraEffectStatus) -> &'static str {
+    use papo_sdk::CameraEffectStatus;
+    match status {
+        CameraEffectStatus::Loading => text!("camera_effect.loading"),
+        CameraEffectStatus::Failed => text!("camera_effect.failed"),
+        CameraEffectStatus::InvalidImage => text!("camera_effect.bad_image"),
+        _ => text!("camera_effect.hint"),
+    }
+}
+
+/// Invalid input from the system file dialog.
+pub(crate) fn camera_image_error() -> &'static str {
+    text!("camera_effect.file_error")
+}
+
+/// The SDK could not commit this change.
+pub(crate) fn camera_save_error() -> &'static str {
+    text!("camera_effect.unsaved")
+}

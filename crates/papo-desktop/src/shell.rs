@@ -682,6 +682,7 @@ pub(crate) mod call_stage_view;
 mod call_videos;
 mod call_viewer;
 mod calls;
+pub(crate) mod camera_effects;
 mod camera_test;
 mod composer;
 mod composer_input;

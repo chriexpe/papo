@@ -23,6 +23,8 @@ use crate::voice_settings::{CallControls, ChosenDevice, LeavingShows, VoiceSetti
 /// What the page shows that its settings don't hold.
 #[derive(Clone, Debug)]
 pub(crate) struct VoiceFacts<'a> {
+    /// Current background and status text when available.
+    pub(crate) background: Option<(&'static str, &'static str)>,
     /// The settings drawn: a volume's drag while one runs, else the saved ones.
     pub(crate) settings: &'a VoiceSettings,
     /// Whether the device tests can run (the devices are listed): until then Test microphone
@@ -193,7 +195,15 @@ fn preview_group(voice: &VoiceFacts<'_>) -> Group {
             title: strings::settings_camera_preview().to_owned(),
             sub: Some(strings::settings_camera_preview_sub().to_owned()),
             kind: Kind::CameraPreview(voice.camera.clone()),
-        }],
+        }]
+        .into_iter()
+        .chain(voice.background.map(|(name, hint)| Row {
+            id: RowId::CameraBackground,
+            title: strings::camera_background().to_owned(),
+            sub: Some(hint.to_owned()),
+            kind: Kind::Choice(name.to_owned()),
+        }))
+        .collect(),
     }
 }
 

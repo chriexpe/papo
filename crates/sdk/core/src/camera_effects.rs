@@ -8,6 +8,7 @@ use tokio::sync::watch;
 
 /// Maximum compressed size of a local replacement image.
 pub const MAX_CAMERA_IMAGE_BYTES: usize = 8 * 1024 * 1024;
+const BLUR_KEY: &str = "camera.blur.v1";
 const KEY: &str = "camera.background.v1";
 
 /// A local camera choice. Custom bytes never enter call signalling or account settings.
@@ -53,6 +54,8 @@ pub struct CameraEffectState {
     pub background: CameraBackground,
     /// Status of the current capture only.
     pub status: CameraEffectStatus,
+    /// Last selected blur strength, retained across changes of mode.
+    pub last_blur: Option<u8>,
     revision: u64,
     capture: u64,
     owner: Option<Owner>,
@@ -98,6 +101,9 @@ impl CameraEffects {
         self.state.send_modify(|state| {
             state.revision += 1;
             revision = state.revision;
+            if let CameraBackground::Blur(strength) = background {
+                state.last_blur = Some(strength);
+            }
             state.background = background;
             state.reset();
         });
@@ -206,21 +212,35 @@ impl ClientHandle {
             return Ok(());
         };
         let registry = &self.inner.registry;
-        let saved: Option<Vec<u8>> = registry
+        let (saved, blur) = registry
             .readers
             .query(registry.path.clone(), |db| {
-                db.query_row(
-                    "SELECT substr(value,1,?2) FROM settings WHERE key=?1",
-                    rusqlite::params![
-                        KEY,
-                        i64::try_from(MAX_CAMERA_IMAGE_BYTES + 2).unwrap_or(i64::MAX)
-                    ],
-                    |row| row.get(0),
-                )
-                .optional()
+                let saved: Option<Vec<u8>> = db
+                    .query_row(
+                        "SELECT substr(value,1,?2) FROM settings WHERE key=?1",
+                        rusqlite::params![
+                            KEY,
+                            i64::try_from(MAX_CAMERA_IMAGE_BYTES + 2).unwrap_or(i64::MAX)
+                        ],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                let blur: Option<Vec<u8>> = db
+                    .query_row(
+                        "SELECT value FROM settings WHERE key=?1 AND length(value)=1",
+                        [BLUR_KEY],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                Ok((saved, blur))
             })
             .await
             .map_err(StorageError::from)?;
+        if let Some([strength @ 0..=100]) = blur.as_deref() {
+            effects
+                .state
+                .send_modify(|state| state.last_blur = Some(*strength));
+        }
         effects.select(decode(saved.as_deref()));
         Ok(())
     }
@@ -249,6 +269,12 @@ impl ClientHandle {
                 .write(move |tx| -> Result<bool, StorageError> {
                     if effects.state.borrow().revision != revision {
                         return Ok(false);
+                    }
+                    if let CameraBackground::Blur(strength) = background {
+                        tx.execute(
+                            "INSERT OR REPLACE INTO settings(key,value) VALUES(?1,?2)",
+                            rusqlite::params![BLUR_KEY, [strength].as_slice()],
+                        )?;
                     }
                     if let CameraBackground::Off = background {
                         tx.execute("DELETE FROM settings WHERE key=?1", [KEY])?;

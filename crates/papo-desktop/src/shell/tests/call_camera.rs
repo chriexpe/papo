@@ -142,10 +142,8 @@ fn without_access_the_press_asks_first_and_a_refusal_turns_nothing_on() {
     rt.frame(FRAME_S);
     assert_eq!(said(&mut inbox), Vec::<String>::new());
     let tree_now = tree(&rt);
-    assert!(
-        tree_now.contains("Papo isn't allowed to use the camera"),
-        "{tree_now}"
-    );
+    let declined = crate::strings::call_camera_refused(crate::camera_source::Refusal::Declined);
+    assert!(tree_now.contains(declined), "{tree_now}");
 
     // Pressed again, granted: on, for the call it was pressed in.
     click(&mut rt, CAMERA_KEY);

@@ -169,7 +169,10 @@ impl Shell {
     /// nav, a row, or the panel moving to the first page an account may use.
     pub(super) fn page_opened(&mut self, page: PageId) {
         match page {
-            PageId::Voice => self.want_devices(),
+            PageId::Voice => {
+                self.load_backgrounds();
+                self.want_devices();
+            }
             PageId::Diagnostics => self.measure_media_cache(),
             PageId::Profile => self.read_own_profile(),
             PageId::Players => self.players_page_opened(),

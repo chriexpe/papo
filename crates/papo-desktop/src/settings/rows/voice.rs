@@ -60,9 +60,8 @@ pub(crate) struct AnywhereFacts {
 pub(crate) struct CameraPreview {
     /// Test camera runs.
     pub(crate) testing: bool,
-    /// The camera's picture and its shape (as a tile takes it), while the test's presenter
-    /// has one: drawn as others see it.
-    pub(crate) picture: Option<(rune::NativeSurface, f32)>,
+    /// The camera's picture while the presenter has one, drawn as others see it.
+    pub(crate) picture: Option<rune::NativeSurface>,
     /// Whose avatar stands in for the picture.
     pub(crate) name: String,
 }

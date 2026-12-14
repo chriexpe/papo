@@ -88,3 +88,30 @@ fn saved_images_stay_on_the_page_and_only_inactive_ones_can_be_removed() {
     click(&mut rt, "camera-background-Off");
     assert!(rt.find(&format!("{key}-remove")).is_some());
 }
+
+#[test]
+fn only_testing_expands_the_camera_and_stop_sits_above_the_picture() {
+    let (mut rt, _inbox) = super::call_camera::with_camera(true);
+    show(&mut rt.state, Choice::Hills);
+    rt.update(Shell::open_voice_settings);
+    super::settles(&mut rt);
+    let picture = "settings-camera-preview";
+    let button = "settings-test-camera";
+    let compact = rt.presented(picture).unwrap().0;
+    assert_eq!(&compact[2..], &[256.0, 144.0]);
+    click(&mut rt, button);
+    super::settles(&mut rt);
+    let [x, y, w, h] = rt.presented(picture).unwrap().0;
+    let [bx, by, bw, bh] = rt.presented(button).unwrap().0;
+    let [left, _, width, _] = rt.presented(&RowId::CameraBackground.key()).unwrap().0;
+    let inset = crate::design::settings::ROW_INSET_PT;
+    assert!((x - left - inset).abs() < 1.0 && (w - width + 2.0 * inset).abs() < 1.0);
+    assert!(w > compact[2] && (h - w * 9.0 / 16.0).abs() < 1.0);
+    assert!(by + bh <= y && (bx + bw - x - w).abs() < 1.0);
+    assert!(tree(&rt).contains("Stop the test"));
+    click(&mut rt, button);
+    super::settles(&mut rt);
+    assert!(rt.state.voice.camera_test.is_none());
+    assert_eq!(rt.presented(picture).unwrap().0, compact);
+    assert!(tree(&rt).contains("Test camera"));
+}

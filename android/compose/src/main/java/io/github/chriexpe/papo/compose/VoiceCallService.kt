@@ -36,6 +36,21 @@ class VoiceCallService : Service() {
         /** Whether the service is up; [AppCalls] starts it again when it is not. Main thread. */
         internal var running = false
             private set
+
+        /** [control] of [target]'s call, as a notification or the call's window runs it. */
+        internal fun controlIntent(
+            context: android.content.Context,
+            target: CallControlTarget,
+            control: CallControl,
+        ): PendingIntent =
+            PendingIntent.getService(
+                context,
+                0,
+                Intent(context, VoiceCallService::class.java)
+                    .setAction(control.action)
+                    .setData(target.uri(control)),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -259,12 +274,5 @@ class VoiceCallService : Service() {
     }
 
     private fun action(target: CallControlTarget, control: CallControl): PendingIntent =
-        PendingIntent.getService(
-            this,
-            0,
-            Intent(this, VoiceCallService::class.java)
-                .setAction(control.action)
-                .setData(target.uri(control)),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        controlIntent(this, target, control)
 }

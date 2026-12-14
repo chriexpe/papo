@@ -129,7 +129,8 @@ fun PapoApp() {
                         .grain(appearance.grain, PapoTheme.colors.dark)
                 ) {
                     when (val profile = opening) {
-                        is SdkOpening.Ready -> PapoShell(profile.client, application)
+                        is SdkOpening.Ready ->
+                            CallWindowHost { PapoShell(profile.client, application) }
                         else -> {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator()

@@ -174,8 +174,16 @@ internal class AppCalls(private val application: Application, private val sdk: A
         return when (control) {
             CallControl.ToggleMute -> setMicrophone(target, !lease.microphoneOn)
             CallControl.Leave -> leave(target)
+            // The camera is turned on only with its permission, which is asked for in the app.
+            CallControl.ToggleCamera ->
+                (lease.cameraOn || cameraAllowed()) && setCamera(target, !lease.cameraOn)
         }
     }
+
+    /** Whether the app may open the phone's camera. */
+    fun cameraAllowed(): Boolean =
+        application.checkSelfPermission(android.Manifest.permission.CAMERA) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
 
     /** Android ended [target]'s attempt underneath it (the service was destroyed while it ran). */
     fun hostTerminated(target: CallControlTarget) {

@@ -50,15 +50,30 @@ pub(super) fn failed_line(setting_id: RowId, look: &Look) -> El {
 }
 
 /// Start at login's line while the system asks, or after the person said
-/// no: their choice, not a fault, so muted and without Try again.
+/// no: their choice, not a fault, so muted and without Try again. On macOS,
+/// where it waits for the person in System Settings, it opens the pane.
 pub(super) fn at_login_line(note: AtLoginNote, look: &Look) -> El {
     let line = match note {
         AtLoginNote::Waiting => strings::settings_start_at_login_waiting(),
         AtLoginNote::Declined => strings::settings_start_at_login_declined(),
     };
-    el().px(ROW_INSET_PT).role("status").child(
-        text(line)
-            .font(look.font(TYPE_SMALL))
-            .color(look.palette.text_muted),
-    )
+    let words = text(line)
+        .font(look.font(TYPE_SMALL))
+        .color(look.palette.text_muted);
+    #[cfg(target_os = "macos")]
+    if note == AtLoginNote::Waiting {
+        return row()
+            .px(ROW_INSET_PT)
+            .gap(look.space(SPACE_MD))
+            .role("status")
+            .child(words)
+            .child(
+                crate::notice::system_settings_link("settings-open-login-items", look).on_press(
+                    |_shell: &mut Shell| {
+                        crate::system_settings::open(crate::system_settings::Pane::LoginItems);
+                    },
+                ),
+            );
+    }
+    el().px(ROW_INSET_PT).role("status").child(words)
 }

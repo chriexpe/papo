@@ -26,6 +26,9 @@ pub(crate) const NOTICE_FOR_S: f64 = 4.0;
 const NOTICE_HEIGHT_PT: f32 = 32.0;
 /// The element key of the notice pill.
 pub(crate) const NOTICE_KEY: &str = "notice";
+/// The element key of its action.
+#[cfg(target_os = "macos")]
+pub(crate) const NOTICE_FIX_KEY: &str = "notice-fix";
 
 /// What did not happen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,13 +64,23 @@ pub(crate) enum Refusal {
     Gif,
     /// A GIF favorite added or removed that the device did not keep.
     Favorite,
-    /// A call's device or processing changed under it (`docs/design.md` §17.6), as said.
-    Call(String),
+    /// A call's device or processing changed under it, or the system refused it something
+    /// (`docs/design.md` §17.6), as said, with what puts it right if the system has a place for
+    /// it.
+    Call(String, Option<Fix>),
     /// A voice recording that didn't start, ended early or kept nothing, as said.
     Recording(String),
 }
 
 impl Refusal {
+    /// What puts it right, if anything does.
+    fn fix(&self) -> Option<Fix> {
+        match self {
+            Refusal::Call(_, fix) => *fix,
+            _ => None,
+        }
+    }
+
     fn words(&self) -> std::borrow::Cow<'static, str> {
         let words = match self {
             Refusal::Reaction => strings::notice_reaction_failed(),
@@ -95,10 +108,18 @@ impl Refusal {
                 }
                 .into();
             }
-            Refusal::Call(words) | Refusal::Recording(words) => return words.clone().into(),
+            Refusal::Call(words, _) | Refusal::Recording(words) => return words.clone().into(),
         };
         words.into()
     }
+}
+
+/// What a notice offers to put its refusal right: its one action, after its words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fix {
+    /// macOS refused: Open System Settings, on the pane that allows it.
+    #[cfg(target_os = "macos")]
+    SystemSettings(crate::system_settings::Pane),
 }
 
 /// The notice shown, and until when.
@@ -182,7 +203,41 @@ pub(crate) fn view(notice: &Notice, at: NoticeAt, look: &Look) -> El {
             text(notice.refusal.words())
                 .font(look.font(TYPE_SMALL))
                 .color(look.palette.text_primary),
-        )
-        .child(close);
+        );
+    // Only macOS has a place that puts a refusal right.
+    let pill = match notice.refusal.fix() {
+        #[cfg(target_os = "macos")]
+        Some(fix) => pill.child(fix_action(fix, look)),
+        _ => pill,
+    };
+    let pill = pill.child(close);
     pill.anchored(at.key, at.side, at.align, look.space(SPACE_MD))
+}
+
+/// The notice's one action, after its words (§14.1's "at most one action": "Couldn't connect.
+/// *Try again*").
+#[cfg(target_os = "macos")]
+fn fix_action(fix: Fix, look: &Look) -> El {
+    match fix {
+        Fix::SystemSettings(pane) => {
+            system_settings_link(NOTICE_FIX_KEY, look).on_press(move |shell: &mut Shell| {
+                crate::system_settings::open(pane);
+                // The notice did its part.
+                shell.close_notice();
+            })
+        }
+    }
+}
+
+/// Open System Settings, as a line's one action (a notice's, Start at login's): in the accent,
+/// after the words that say what macOS refused. The caller says what a press does.
+#[cfg(target_os = "macos")]
+pub(crate) fn system_settings_link(key: &'static str, look: &Look) -> El {
+    text(strings::settings_open_system_settings())
+        .key(key)
+        .font(look.font(crate::design::TYPE_SMALL_MEDIUM))
+        .color(look.palette.accent)
+        .role("button")
+        .focusable(true)
+        .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
 }

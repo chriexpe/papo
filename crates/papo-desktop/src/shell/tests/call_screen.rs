@@ -270,3 +270,18 @@ fn your_share_says_whether_it_is_starting_sent_or_paused() {
         );
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_screen_macos_refused_says_so_and_offers_its_settings() {
+    let (mut rt, _inbox) = with_camera(true);
+    open_hangout(&mut rt);
+    post(&mut rt, call(7, false, false));
+    answered(&mut rt, Pick::Refused);
+    assert!(tree(&rt).contains(strings::call_share_refused()));
+    click(&mut rt, crate::notice::NOTICE_FIX_KEY);
+    assert_eq!(
+        crate::system_settings::opened(),
+        Some(crate::system_settings::Pane::ScreenRecording)
+    );
+}

@@ -12,7 +12,7 @@ use objc2::{AllocAnyThread, DefinedClass, Message, define_class, msg_send};
 use objc2_foundation::NSError;
 use objc2_screen_capture_kit::{
     SCContentFilter, SCContentSharingPicker, SCContentSharingPickerObserver, SCStream,
-    SCStreamDelegate,
+    SCStreamDelegate, SCStreamErrorCode,
 };
 use tokio::sync::oneshot;
 
@@ -22,7 +22,14 @@ use super::mac::{OnMain, update};
 pub(super) enum Answer {
     Picked(OnMain<SCContentFilter>),
     Cancelled,
+    /// macOS refused Papo recording the screen.
+    Refused,
     Failed,
+}
+
+/// Whether `error` is macOS refusing Papo recording the screen.
+pub(super) fn refused(error: &NSError) -> bool {
+    error.code() == SCStreamErrorCode::UserDeclined.0
 }
 
 define_class!(
@@ -61,7 +68,11 @@ define_class!(
         #[unsafe(method(contentSharingPickerStartDidFailWithError:))]
         fn failed(&self, error: &NSError) {
             log::warn!("the screen picker failed: code {}", error.code());
-            self.answer(Answer::Failed);
+            self.answer(if refused(error) {
+                Answer::Refused
+            } else {
+                Answer::Failed
+            });
         }
     }
 );

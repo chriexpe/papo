@@ -51,6 +51,7 @@ pub(crate) fn call_camera_failed() -> &'static str {
 /// The notice when turning the camera on was refused before it started.
 pub(crate) fn call_camera_refused(refusal: Refusal) -> &'static str {
     match refusal {
+        Refusal::Declined if cfg!(target_os = "macos") => text!("call.camera_declined_mac"),
         Refusal::Declined => text!("call.camera_declined"),
         Refusal::NoCamera => text!("call.no_camera"),
         Refusal::Unavailable => text!("call.camera_unreachable"),
@@ -119,6 +120,12 @@ pub(crate) fn call_stop_share() -> &'static str {
 /// A share that couldn't start or be sent.
 pub(crate) fn call_share_failed() -> &'static str {
     text!("call.share_failed")
+}
+
+/// macOS refused Papo recording the screen.
+#[cfg(target_os = "macos")]
+pub(crate) fn call_share_refused() -> &'static str {
+    text!("call.share_refused")
 }
 
 /// No `ScreenCast` portal (or none reachable) on this system.

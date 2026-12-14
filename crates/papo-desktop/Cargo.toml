@@ -116,7 +116,7 @@ env_logger = "0.11"
 # at the versions Rune already locks; objc2-web-kit is the one new crate.
 block2 = "0.6.2"
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSEvent", "NSGraphicsContext", "NSMenu", "NSResponder", "NSView"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSEvent", "NSGraphicsContext", "NSMenu", "NSResponder", "NSView", "NSWorkspace"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSDate", "NSDictionary", "NSError", "NSObject", "NSProcessInfo", "NSString", "NSURL", "NSURLAuthenticationChallenge", "NSURLCredential", "NSURLError", "NSURLProtectionSpace", "NSURLRequest", "NSURLResponse", "NSURLSession", "NSUUID", "NSValue"] }
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "WKContentWorld", "WKFrameInfo", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKNavigationResponse", "WKOpenPanelParameters", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKSecurityOrigin", "WKUIDelegate", "WKUserContentController", "WKUserScript", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataRecord", "WKWebsiteDataStore", "WKWindowFeatures"] }
@@ -124,9 +124,12 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"
 # read through Core Media and Core Video, its objects kept on the main queue (dispatch2). The
 # objc2 family at the versions Rune already locks; objc2-screen-capture-kit is the one new crate.
 dispatch2 = { version = "0.3.1", default-features = false, features = ["std", "block2", "objc2"] }
+# Camera and microphone access on macOS (`system_access`): AVFoundation's question and answer.
+# Already locked through Rune.
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "AVCaptureDevice", "AVMediaFormat"] }
 objc2-core-media = { version = "0.3.2", default-features = false, features = ["std", "CMBase", "CMSampleBuffer", "CMTime", "objc2-core-video"] }
 objc2-core-video = { version = "0.3.2", default-features = false, features = ["std", "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
-objc2-screen-capture-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "dispatch2", "objc2-core-foundation", "objc2-core-media", "SCContentSharingPicker", "SCStream"] }
+objc2-screen-capture-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "dispatch2", "objc2-core-foundation", "objc2-core-media", "SCContentSharingPicker", "SCError", "SCStream"] }
 
 # Off macOS only: macOS keeps sign-in in the Keychain (`rune::credentials`) and
 # writes the menu bar's count beside its glyph.

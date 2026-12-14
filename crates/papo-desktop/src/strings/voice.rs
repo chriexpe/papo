@@ -136,6 +136,12 @@ pub(crate) fn call_devices_settings() -> &'static str {
     text!("call.devices_settings")
 }
 
+/// macOS refused Papo the microphone: the call goes on listen-only.
+#[cfg(target_os = "macos")]
+pub(crate) fn call_mic_refused() -> &'static str {
+    text!("call.mic_refused")
+}
+
 /// The notice when no microphone could be opened.
 pub(crate) fn call_no_mic() -> &'static str {
     text!("call.no_mic")

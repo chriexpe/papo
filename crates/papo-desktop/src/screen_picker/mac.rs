@@ -35,7 +35,7 @@ use objc2_screen_capture_kit::{
 };
 use tokio::sync::oneshot;
 
-use super::mac_callbacks::{Answer, PickerObserver, StreamDelegate};
+use super::mac_callbacks::{Answer, PickerObserver, StreamDelegate, refused};
 use super::mac_output::FrameOutput;
 use super::{Picked, Stopping};
 use crate::call::control::SharedScreen;
@@ -163,6 +163,7 @@ pub(super) fn pick(
         match answer {
             Answer::Picked(filter) => start(guard, filter).await,
             Answer::Cancelled => Picked::Cancelled,
+            Answer::Refused => Picked::Refused,
             Answer::Failed => Picked::Failed,
         }
     }
@@ -197,7 +198,7 @@ fn open(mtm: MainThreadMarker) -> (Guard, oneshot::Receiver<Answer>) {
 /// Starts the stream of `filter` on the main thread; the screen once it runs, else `Failed`.
 async fn start(guard: Guard, filter: OnMain<SCContentFilter>) -> Picked {
     let (stopped_tx, stopped) = oneshot::channel::<()>();
-    let (started_tx, started) = oneshot::channel::<bool>();
+    let (started_tx, started) = oneshot::channel::<Started>();
     let held = Arc::new(Mutex::new(Held::Pending));
     let (released, let_go) = oneshot::channel::<()>();
     let on_release = Arc::clone(&held);
@@ -211,7 +212,7 @@ async fn start(guard: Guard, filter: OnMain<SCContentFilter>) -> Picked {
     let session = guard.take();
     on_main(move |mtm| {
         let Some(session) = session else {
-            let _ = started_tx.send(false);
+            let _ = started_tx.send(Started::Failed);
             return;
         };
         let mut session = session.into_inner(mtm);
@@ -220,7 +221,7 @@ async fn start(guard: Guard, filter: OnMain<SCContentFilter>) -> Picked {
             // Let go of before it started (its pick dropped half-way): nothing starts.
             drop(held);
             session.close();
-            let _ = started_tx.send(false);
+            let _ = started_tx.send(Started::Failed);
             return;
         }
         let filter = filter.into_inner(mtm);
@@ -238,13 +239,15 @@ async fn start(guard: Guard, filter: OnMain<SCContentFilter>) -> Picked {
         match starting {
             Some(stream) => start_capture(&stream, started_tx),
             None => {
-                let _ = started_tx.send(false);
+                let _ = started_tx.send(Started::Failed);
             }
         }
     });
-    // Dropping `screen` on failure lets go of it, which closes the session.
-    if !started.await.unwrap_or(false) {
-        return Picked::Failed;
+    // Dropping `screen` when it didn't start lets go of it, which closes the session.
+    match started.await.unwrap_or(Started::Failed) {
+        Started::Running => {}
+        Started::Refused => return Picked::Refused,
+        Started::Failed => return Picked::Failed,
     }
     let stopping = Stopping::new(async move {
         tokio::select! {
@@ -298,21 +301,40 @@ fn stream(
     Some((stream, output, delegate))
 }
 
-/// Starts `stream`, telling `started` whether it runs.
-fn start_capture(stream: &SCStream, started: oneshot::Sender<bool>) {
+/// How starting a stream ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Started {
+    Running,
+    /// macOS refused Papo recording the screen.
+    Refused,
+    Failed,
+}
+
+/// Starts `stream`, telling `started` how that ended.
+fn start_capture(stream: &SCStream, started: oneshot::Sender<Started>) {
     let started = Mutex::new(Some(started));
     let block = block2::RcBlock::new(move |error: *mut NSError| {
-        if !error.is_null() {
+        let outcome = if error.is_null() {
+            Started::Running
+        } else {
             // SAFETY: a non-null error `ScreenCaptureKit` hands over, valid for this call.
-            let code = unsafe { &*error }.code();
-            log::warn!("the shared screen's stream didn't start: code {code}");
-        }
+            let error = unsafe { &*error };
+            log::warn!(
+                "the shared screen's stream didn't start: code {}",
+                error.code()
+            );
+            if refused(error) {
+                Started::Refused
+            } else {
+                Started::Failed
+            }
+        };
         let started = started
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
         if let Some(started) = started {
-            let _ = started.send(error.is_null());
+            let _ = started.send(outcome);
         }
     });
     // SAFETY: starting a stream made on the main thread; Objective-C copies the block.

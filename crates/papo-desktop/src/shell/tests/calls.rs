@@ -280,3 +280,63 @@ fn a_crowded_room_folds_its_last_avatars_and_never_pushes_join_off_the_stage() {
     let folded = (1..=11).any(|n| tree.contains(&format!("\"{n} more, opens the people list\"")));
     assert!(folded, "{tree}");
 }
+
+#[cfg(target_os = "macos")]
+mod macos_access {
+    //! macOS's answers about the microphone and the screen, and Open System Settings.
+
+    use super::*;
+    use crate::notice::NOTICE_FIX_KEY;
+    use crate::shell::os_access::MicWish;
+    use crate::strings;
+    use crate::system_settings::{self, Pane};
+
+    #[test]
+    fn a_microphone_macos_refused_joins_listening_and_offers_its_settings() {
+        let (mut rt, mut inbox) = with_room(&[2], &[]);
+        open_hangout(&mut rt);
+        rt.update(|shell, tx| {
+            shell.calls.mic_wish = Some(MicWish::Join {
+                account: lumen(),
+                channel: hangout(),
+            });
+            shell.microphone_answered(false, tx);
+        });
+        rt.frame(FRAME_S);
+        let sent = sent(&mut inbox);
+        assert!(
+            matches!(sent.as_slice(), [Command::Join { settings, .. }] if settings.audio == LocalAudio::MicOff),
+            "{sent:?}"
+        );
+        assert!(tree(&rt).contains(strings::call_mic_refused()));
+        click(&mut rt, NOTICE_FIX_KEY);
+        assert_eq!(system_settings::opened(), Some(Pane::Microphone));
+        assert!(rt.find(NOTICE_FIX_KEY).is_none(), "the notice goes");
+    }
+
+    #[test]
+    fn a_microphone_macos_allowed_turns_on() {
+        let (mut rt, mut inbox) = with_room(&[2], &[]);
+        open_hangout(&mut rt);
+        post_call(&mut rt, 7, CallPhase::Connected, LocalAudio::MicOff);
+        sent(&mut inbox);
+        rt.update(|shell, tx| {
+            shell.calls.mic_wish = Some(MicWish::TurnOn {
+                account: lumen(),
+                attempt: CallAttemptId::from_raw(7),
+            });
+            shell.microphone_answered(true, tx);
+        });
+        let sent = sent(&mut inbox);
+        assert!(
+            matches!(
+                sent.as_slice(),
+                [Command::Control {
+                    control: Control::Mute(false),
+                    ..
+                }]
+            ),
+            "{sent:?}"
+        );
+    }
+}

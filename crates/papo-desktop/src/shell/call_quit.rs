@@ -111,7 +111,8 @@ impl Shell {
     /// The tray's Turn off (on) microphone, made for `call`: only while it is still the call.
     pub(super) fn tray_call_mic(&mut self, call: &TrayCall) {
         if self.is_call(call) {
-            self.call_press(Event::MicPressed);
+            // As the call's own control: turning it on asks macOS first.
+            self.call_mic_pressed();
         }
     }
 

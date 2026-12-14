@@ -252,7 +252,7 @@ impl CallState {
     }
 
     /// Whether the next Join arrives with the microphone on.
-    #[cfg(test)]
+    #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn join_mic(&self) -> bool {
         self.join_mic
     }

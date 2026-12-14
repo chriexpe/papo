@@ -3,7 +3,8 @@
 //! `Spotlight::featured`) one gap under the floating pill with its left edge on the pill's, 360 pt
 //! wide or up to 8 pt from the conversation's right edge, whichever is less, and as tall as its
 //! picture's shape, never past the composer's lines nor into the header (a tall picture is
-//! narrower); with the call's controls above your account (the sidebar docked) it floats in the
+//! narrower); never more than 40 % of the conversation's width or height (Christian, 2026-12-14),
+//! so a phone's upright camera doesn't cover the chat; with the call's controls above your account (the sidebar docked) it floats in the
 //! conversation's bottom-left corner, 16 pt in, above the composer. It shows only someone else's video that is on, and never
 //! in the call's own channel: there the stage is the call.
 //!
@@ -40,6 +41,8 @@ use crate::voice_settings::CallControls;
 
 /// The floating video's width, at most (§17.4).
 const FLOATING_WIDTH_PT: f32 = 360.0;
+/// The most of the conversation's width, and of its height, it takes.
+const FLOATING_SHARE: f32 = 0.4;
 /// Its least distance from the conversation's right edge.
 const FLOATING_EDGE_PT: f32 = 8.0;
 /// Its distance from the conversation's left edge, above your account's pill (§17.3).
@@ -87,17 +90,14 @@ impl Shell {
             }
             CallControls::AboveAccount => (conv_x + FLOATING_CORNER_PT, None),
         };
-        let mut width = FLOATING_WIDTH_PT
-            .min(conv_x + conv_w - FLOATING_EDGE_PT - x)
-            .max(TILE_BUTTON_PT * 2.0);
-        // Never past the composer's lines, nor into the header: a tall picture is narrower.
+        // Never past the composer's lines, nor into the header.
         let bottom_pt = conv_y + conv_h - self.floating_insets_pt[1] - gap;
         let top_pt = top.unwrap_or(conv_y + self.floating_insets_pt[0] + gap);
-        let room_pt = (bottom_pt - top_pt).max(TILE_BUTTON_PT * 2.0);
-        if width / aspect > room_pt {
-            width = (room_pt * aspect).floor();
-        }
-        let height = (width / aspect).round();
+        let (width, height) = floating_size(
+            [conv_w, conv_h],
+            [conv_x + conv_w - FLOATING_EDGE_PT - x, bottom_pt - top_pt],
+            aspect,
+        );
         let y = top.unwrap_or(bottom_pt - height);
         let ink = TileInk::of(look);
         let radius = look.radius(TILE_RADIUS);
@@ -220,6 +220,23 @@ impl Shell {
 
 /// The floating video's name chip (bottom left) and its ✕ (top right), both shown only with
 /// the pointer or the keyboard on it: tinted, not glass, so they fade.
+/// The floating video's size in points for a picture of `aspect` (width ÷ height): 360 wide at
+/// most, and no more of the conversation (`conversation`, width and height) than its share, nor of
+/// the `room` it has (to the right edge, and between the pill or header and the composer). A tall
+/// picture is narrower. Never smaller than its two buttons.
+fn floating_size(conversation: [f32; 2], room: [f32; 2], aspect: f32) -> (f32, f32) {
+    let least = TILE_BUTTON_PT * 2.0;
+    let mut width = FLOATING_WIDTH_PT
+        .min(conversation[0] * FLOATING_SHARE)
+        .min(room[0])
+        .max(least);
+    let tallest = room[1].min(conversation[1] * FLOATING_SHARE).max(least);
+    if width / aspect > tallest {
+        width = (tallest * aspect).floor();
+    }
+    (width, (width / aspect).round())
+}
+
 fn floating_marks(name: &str, kind: VideoKind, ink: &TileInk, look: &Look) -> (El, El) {
     let mark = (kind == VideoKind::Screen).then_some(&SCREEN_SHARE);
     let chip = tint(
@@ -284,4 +301,30 @@ fn full_screen(tile: TileKey, ink: &TileInk) -> El {
 /// The 120 ms fade its buttons come and go with (the video cells' own).
 fn fade() -> Curve {
     Curve::tween(crate::design::VIDEO_FADE_S, Easing::EASE_OUT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::floating_size;
+
+    #[test]
+    fn an_upright_phone_camera_takes_at_most_two_fifths_of_a_small_chat() {
+        // A 1280 × 800 window's conversation, the picture 9 : 16.
+        let (width, height) = floating_size([900.0, 700.0], [880.0, 600.0], 9.0 / 16.0);
+        assert!(height <= 280.0, "{height}");
+        assert!((width / height - 9.0 / 16.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_wide_picture_keeps_its_360_in_a_large_chat() {
+        let (width, height) = floating_size([1600.0, 1000.0], [1500.0, 900.0], 16.0 / 9.0);
+        assert!((width - 360.0).abs() < f32::EPSILON);
+        assert!((height - 203.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_narrow_chat_narrows_the_picture() {
+        let (width, _) = floating_size([500.0, 900.0], [490.0, 800.0], 16.0 / 9.0);
+        assert!((width - 200.0).abs() < f32::EPSILON);
+    }
 }

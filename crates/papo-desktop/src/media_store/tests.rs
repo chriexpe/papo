@@ -58,6 +58,28 @@ fn images() -> rune::ImageCache {
     rune::ImageCache::new(Arc::new(|| {}))
 }
 
+// Exercise the same encoded bytes as avatars, server icons and chat pictures.
+// The RGBA fixtures below bypass Rune's format-specific decoders.
+#[test]
+fn the_desktop_decodes_every_supported_picture_format() {
+    use image::{DynamicImage, ImageFormat};
+
+    let images = images();
+    for format in [
+        ImageFormat::WebP,
+        ImageFormat::Jpeg,
+        ImageFormat::Png,
+        ImageFormat::Gif,
+    ] {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        DynamicImage::new_rgb8(16, 12)
+            .write_to(&mut bytes, format)
+            .unwrap();
+        let picture = images.load_scaled(bytes.into_inner(), 64.0, 1.0);
+        assert_eq!(picture.wait().unwrap(), [16, 12], "{format:?}");
+    }
+}
+
 /// A decoded picture `side` pixels square.
 fn picture(images: &rune::ImageCache, side: u32, shade: u8) -> Image {
     let bytes = vec![shade; (side * side * 4) as usize];

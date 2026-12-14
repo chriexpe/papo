@@ -52,6 +52,11 @@ impl MediaStore {
                 session.inner.epochs.validate(epoch.generation)?;
                 Ok(Some((reference, data)))
             }
+            // Too large to read whole is not damaged for a kept video, which plays by ranges;
+            // any other file was written within that size, so past it, it is.
+            Err(MediaError::TooLarge) if repair && self.is_kept_video(reference.digest).await? => {
+                Err(MediaError::TooLarge)
+            }
             Err(MediaError::Unavailable | MediaError::InvalidData | MediaError::TooLarge)
                 if repair =>
             {

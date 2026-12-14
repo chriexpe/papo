@@ -7,8 +7,9 @@
 //! still plays: its partial file is read in place and removed when the stream drops.
 
 use super::{MediaError, MediaStore};
+use rusqlite::OptionalExtension;
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -66,23 +67,44 @@ impl MediaStore {
         Ok(evicted)
     }
 
-    /// The digests of the files kept in the video space, for measurement.
+    /// Every file the index holds and the space it is in, for measurement: a content file it
+    /// doesn't name is an orphan.
     /// # Errors
     /// Returns index failures, or invalid data for a malformed digest.
-    pub(crate) async fn kept_videos(&self) -> Result<HashSet<[u8; 32]>, MediaError> {
-        let digests: Vec<Vec<u8>> = self
+    pub(crate) async fn indexed_files(&self) -> Result<HashMap<[u8; 32], Space>, MediaError> {
+        let rows: Vec<(Vec<u8>, bool)> = self
             .writer
             .cache_write(|tx| -> Result<_, MediaError> {
                 Ok(tx
-                    .prepare("SELECT digest FROM files WHERE video_bytes IS NOT NULL")?
-                    .query_map([], |row| row.get(0))?
+                    .prepare("SELECT digest,video_bytes IS NOT NULL FROM files")?
+                    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
                     .collect::<Result<_, _>>()?)
             })
             .await?;
-        digests
-            .into_iter()
-            .map(|digest| digest.try_into().map_err(|_| MediaError::InvalidData))
+        rows.into_iter()
+            .map(|(digest, video)| {
+                let digest = digest.try_into().map_err(|_| MediaError::InvalidData)?;
+                Ok((digest, if video { Space::Video } else { Space::Ordinary }))
+            })
             .collect()
+    }
+
+    /// Whether `digest`'s file is kept in the video space.
+    /// # Errors
+    /// Returns index failures.
+    pub(crate) async fn is_kept_video(&self, digest: [u8; 32]) -> Result<bool, MediaError> {
+        self.writer
+            .cache_write(move |tx| -> Result<_, MediaError> {
+                Ok(tx
+                    .query_row(
+                        "SELECT 1 FROM files WHERE digest=?1 AND video_bytes IS NOT NULL",
+                        [digest.as_slice()],
+                        |_| Ok(()),
+                    )
+                    .optional()?
+                    .is_some())
+            })
+            .await
     }
 
     async fn kept_video_bytes(&self) -> Result<u64, MediaError> {

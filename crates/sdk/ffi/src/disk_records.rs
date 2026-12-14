@@ -10,16 +10,20 @@ pub struct FfiDiskReport {
     /// Physical allocation for databases, sidecars and encoded files, counted once.
     pub allocated_bytes: u64,
     /// Physical allocation charged to ordinary media/history pressure. Excludes all outgoing
-    /// files and the video space.
+    /// files, the video space and orphans.
     pub ordinary_bytes: u64,
     /// Database files plus exact WAL/SHM/journal sidecars, including state.sqlite.
     pub database_bytes: u64,
-    /// Shared encoded media files, including install staging and orphans; excludes the video space.
+    /// Shared encoded media files the index holds (or a retained GIF does), with install staging;
+    /// excludes the video space and orphans.
     pub media_bytes: u64,
     /// The video space's physical allocation: kept videos and every stream's partial file.
     pub video_bytes: u64,
     /// The video space's size when measured; zero when it is off.
     pub video_budget_bytes: u64,
+    /// Content files the media index doesn't name, outside the ordinary budget until orphan
+    /// collection removes them.
+    pub orphan_bytes: u64,
     /// All physical outgoing allocation, including temporary copies and export scratch.
     pub outgoing_bytes: u64,
     /// Physical bytes of the outgoing bucket used by in-progress copies, oversized originals
@@ -52,6 +56,7 @@ impl From<sdk::DiskReport> for FfiDiskReport {
             media_bytes: value.media_bytes,
             video_bytes: value.video_bytes,
             video_budget_bytes: value.video_budget_bytes,
+            orphan_bytes: value.orphan_bytes,
             outgoing_bytes: value.outgoing_bytes,
             staging_bytes: value.staging_bytes,
             staging_budget_bytes: value.staging_budget_bytes,

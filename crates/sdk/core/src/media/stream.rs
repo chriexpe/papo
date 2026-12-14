@@ -38,7 +38,7 @@ use std::{
 use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-pub(in crate::media) use staging::Verified;
+pub(in crate::media) use staging::{Instance, Verified};
 
 /// How far a download may run ahead of where the reader reads.
 const READ_AHEAD_BYTES: u64 = 8 * 1024 * 1024;
@@ -238,16 +238,7 @@ async fn held(
         }
     };
     let path = store.content_path(&reference.digest);
-    let (verified, digest, checked) = (store.verified.clone(), reference.digest, path.clone());
-    let sound = tokio::task::spawn_blocking(move || {
-        let length = std::fs::metadata(&checked).map(|metadata| metadata.len());
-        verified
-            .check(digest, &checked)
-            .map(|sound| (sound, length.ok()))
-    })
-    .await
-    .map_err(|_| MediaError::TaskStopped)?;
-    let (true, Some(total)) = sound.unwrap_or((false, None)) else {
+    let Some(total) = store.check_held(reference.digest, path.clone()).await? else {
         let _gate = store.gate.lock().await;
         store
             .revoke_current(session, epoch.generation, source)

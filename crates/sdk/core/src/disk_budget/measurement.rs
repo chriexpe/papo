@@ -2,17 +2,28 @@
 
 use super::{DiskBudget, DiskError, DiskReport};
 use crate::DataRoot;
-use std::{collections::HashSet, fs, path::Path};
+use crate::media::Space;
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::Path,
+};
 
-/// Measures `root`'s allocation, `kept_videos` naming the content files in the video space.
+/// Measures `root`'s allocation, `indexed` naming each content file the index holds and its
+/// space, `owned` the durable files no index row names (retained GIFs).
 #[cfg(test)]
 pub(super) fn measure(
     root: &DataRoot,
     budget: DiskBudget,
-    kept_videos: &HashSet<[u8; 32]>,
+    indexed: &HashMap<[u8; 32], Space>,
+    owned: &HashSet<[u8; 32]>,
     video_space_bytes: u64,
 ) -> Result<DiskReport, DiskError> {
-    classify(walk_profile(root, budget, video_space_bytes)?, kept_videos)
+    classify(
+        walk_profile(root, budget, video_space_bytes)?,
+        indexed,
+        owned,
+    )
 }
 
 /// A walked profile before kept videos are told apart: every content file counts as ordinary
@@ -22,23 +33,41 @@ pub(super) struct Walked {
     content: Vec<([u8; 32], u64)>,
 }
 
-/// Moves the content files `kept_videos` names into the video space, then sets the pressure.
+impl Walked {
+    /// The content files `indexed` doesn't name: orphans, unless something durable holds them.
+    pub(super) fn unindexed(&self, indexed: &HashMap<[u8; 32], Space>) -> Vec<[u8; 32]> {
+        self.content
+            .iter()
+            .map(|(digest, _)| *digest)
+            .filter(|digest| !indexed.contains_key(digest))
+            .collect()
+    }
+}
+
+/// Moves each content file out of ordinary media by `indexed`: a kept video into the video
+/// space, one neither the index names nor `owned` holds among the orphans. Then sets the
+/// pressure.
 pub(super) fn classify(
     walked: Walked,
-    kept_videos: &HashSet<[u8; 32]>,
+    indexed: &HashMap<[u8; 32], Space>,
+    owned: &HashSet<[u8; 32]>,
 ) -> Result<DiskReport, DiskError> {
     let Walked {
         mut report,
         content,
     } = walked;
     for (digest, bytes) in content {
-        if kept_videos.contains(&digest) {
-            report.media_bytes = report
-                .media_bytes
-                .checked_sub(bytes)
-                .ok_or(DiskError::Measurement)?;
-            add(&mut report.video_bytes, bytes)?;
-        }
+        let bucket = match indexed.get(&digest) {
+            Some(Space::Ordinary) => continue,
+            Some(Space::Video) => &mut report.video_bytes,
+            None if owned.contains(&digest) => continue,
+            None => &mut report.orphan_bytes,
+        };
+        add(bucket, bytes)?;
+        report.media_bytes = report
+            .media_bytes
+            .checked_sub(bytes)
+            .ok_or(DiskError::Measurement)?;
     }
     report.update_pressure()?;
     Ok(report)

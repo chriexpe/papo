@@ -2,6 +2,7 @@
 //! decoding and durable uploads live elsewhere.
 
 mod cached;
+mod checks;
 mod collection;
 mod download;
 mod emojis;

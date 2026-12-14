@@ -142,10 +142,10 @@ impl Active {
             CameraBackground::Blur(strength) => Background::Blur {
                 strength: *strength,
             },
-            CameraBackground::Hills => image(include_bytes!("../backgrounds/hills.jpg"))?,
-            CameraBackground::Dusk => image(include_bytes!("../backgrounds/dusk.jpg"))?,
-            CameraBackground::Custom(bytes) => image(bytes)?,
-            _ => return Err(Status::Failed),
+            _ => {
+                let photo = decode_background(&state.background)?;
+                Background::Image(Arc::new(BackgroundImage::from_rgb(photo.into_rgb8())))
+            }
         };
         let mut pipeline = Pipeline::new(width, height, background).map_err(|_| Status::Failed)?;
         let quality = LevelController::new(
@@ -195,9 +195,32 @@ fn shape(level: Level) -> ModelShape {
     }
 }
 
-fn image(data: &[u8]) -> Result<Background, Status> {
+/// A 16:9 preview decoded with the same orientation, formats and limits as live video.
+/// Run on a blocking worker. Invalid images and non-image modes have no thumbnail.
+#[must_use]
+pub fn camera_background_thumbnail(background: &CameraBackground) -> Option<image::RgbaImage> {
+    let photo = decode_background(background).ok()?;
+    // Crop before resizing so a very narrow source cannot create a huge intermediate.
+    let (w, h) = (photo.width(), photo.height());
+    let crop_w = w.min((h * 16 + 4) / 9).max(1);
+    let crop_h = h.min((w * 9 + 8) / 16).max(1);
+    let cropped = photo.crop_imm((w - crop_w) / 2, (h - crop_h) / 2, crop_w, crop_h);
+    Some(
+        cropped
+            .resize_exact(192, 108, image::imageops::FilterType::Triangle)
+            .into_rgba8(),
+    )
+}
+
+fn decode_background(background: &CameraBackground) -> Result<image::DynamicImage, Status> {
     use image::{ImageDecoder, ImageReader, Limits};
     use std::io::Cursor;
+    let data: &[u8] = match background {
+        CameraBackground::Hills => include_bytes!("../backgrounds/hills.jpg"),
+        CameraBackground::Dusk => include_bytes!("../backgrounds/dusk.jpg"),
+        CameraBackground::Custom(bytes) => bytes,
+        _ => return Err(Status::Failed),
+    };
     let mut reader = ImageReader::new(Cursor::new(data))
         .with_guessed_format()
         .map_err(|_| Status::InvalidImage)?;
@@ -213,14 +236,29 @@ fn image(data: &[u8]) -> Result<Background, Status> {
     limits.max_alloc = Some(64 * 1024 * 1024);
     reader.limits(limits);
     let mut decoder = reader.into_decoder().map_err(|_| Status::InvalidImage)?;
-    if decoder.total_bytes() > 64 * 1024 * 1024 {
+    if decoder.dimensions().0 == 0
+        || decoder.dimensions().1 == 0
+        || decoder.total_bytes() > 64 * 1024 * 1024
+    {
         return Err(Status::InvalidImage);
     }
     let orientation = decoder.orientation().map_err(|_| Status::InvalidImage)?;
     let mut photo = image::DynamicImage::from_decoder(decoder).map_err(|_| Status::InvalidImage)?;
     photo.apply_orientation(orientation);
-    let image = BackgroundImage::from_rgb(photo.into_rgb8());
-    Ok(Background::Image(Arc::new(image)))
+    if photo.color().has_alpha() {
+        // Video is opaque. Composite over black for both the picker and the outgoing
+        // image so transparent pixels never expose their hidden RGB channels.
+        let mut rgba = photo.into_rgba8();
+        for pixel in rgba.pixels_mut() {
+            let alpha = u16::from(pixel[3]);
+            for channel in &mut pixel.0[..3] {
+                *channel = u8::try_from((u16::from(*channel) * alpha + 127) / 255).unwrap_or(0);
+            }
+            pixel[3] = 255;
+        }
+        photo = image::DynamicImage::ImageRgba8(rgba);
+    }
+    Ok(photo)
 }
 
 #[cfg(test)]

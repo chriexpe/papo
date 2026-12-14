@@ -152,7 +152,11 @@ fn padded_planes_keep_the_offsets_and_process_every_visible_row() {
     let mut pipeline = Pipeline::new(
         64,
         64,
-        image(include_bytes!("../../backgrounds/hills.jpg")).unwrap(),
+        Background::Image(Arc::new(BackgroundImage::from_rgb(
+            decode_background(&CameraBackground::Hills)
+                .unwrap()
+                .into_rgb8(),
+        ))),
     )
     .unwrap();
     let mut model = Selfie::new(ModelShape::Landscape).unwrap();
@@ -289,4 +293,84 @@ fn an_i420_capture_survives_preview_conversion_and_the_publishing_handoff() {
     graph.set_state(gst::State::Null).unwrap();
     assert_eq!(effects.subscribe().borrow().status, Status::Full);
     assert!(preview.unwrap().pack_nv12().is_ok());
+}
+
+#[test]
+fn library_and_blur_survive_switches_and_restart_without_turning_on_video() {
+    let dir = tempfile::tempdir().unwrap();
+    let first: Arc<[u8]> = include_bytes!("../../backgrounds/hills.jpg")
+        .as_slice()
+        .into();
+    let second: Arc<[u8]> = include_bytes!("../../backgrounds/dusk.jpg")
+        .as_slice()
+        .into();
+    let id = {
+        let (client, _) = open(dir.path());
+        let handle = client.handle();
+        let mut ids = Vec::new();
+        for bytes in [&first, &second, &first] {
+            let id = client
+                .block_on(handle.save_camera_image(bytes.clone()))
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            ids.push(id);
+            select(&client, CameraBackground::Custom(bytes.clone()));
+        }
+        assert_eq!(ids[0], ids[2]);
+        select(&client, CameraBackground::Blur(37));
+        select(&client, CameraBackground::Off);
+        ids[0]
+    };
+    let (client, effects) = open(dir.path());
+    let state = effects.open().current().unwrap();
+    assert!(matches!(state.background, CameraBackground::Off));
+    assert_eq!(state.last_blur, Some(37));
+    let handle = client.handle();
+    client
+        .block_on(async {
+            assert_eq!(
+                handle.saved_camera_images().await.unwrap(),
+                [id, papo_sdk::CameraImageId::of(&second)]
+            );
+            assert_eq!(handle.saved_camera_image(id).await.unwrap(), Some(first));
+            handle.remove_camera_image(id).await.unwrap();
+            assert!(handle.saved_camera_image(id).await.unwrap().is_none());
+            assert_eq!(
+                handle.saved_camera_images().await.unwrap(),
+                [papo_sdk::CameraImageId::of(&second)]
+            );
+        })
+        .unwrap();
+}
+
+#[test]
+fn thumbnails_require_a_decodable_camera_image() {
+    for mode in [CameraBackground::Hills, CameraBackground::Dusk] {
+        assert_eq!(
+            camera_background_thumbnail(&mode).unwrap().dimensions(),
+            (192, 108)
+        );
+    }
+    assert!(camera_background_thumbnail(&CameraBackground::Custom(Arc::from([0, 1]))).is_none());
+}
+
+#[test]
+fn a_thin_transparent_image_cannot_reveal_hidden_colour_or_expand_before_cropping() {
+    let hidden = image::RgbaImage::from_pixel(1, 8192, image::Rgba([255, 32, 0, 0]));
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    hidden
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    let background = CameraBackground::Custom(bytes.into_inner().into());
+    let preview = camera_background_thumbnail(&background).unwrap();
+    assert_eq!(preview.dimensions(), (192, 108));
+    assert!(preview.pixels().all(|p| p.0 == [0, 0, 0, 255]));
+    assert!(
+        decode_background(&background)
+            .unwrap()
+            .into_rgb8()
+            .pixels()
+            .all(|p| p.0 == [0, 0, 0])
+    );
 }

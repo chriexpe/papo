@@ -91,6 +91,7 @@ fn granted(answer: &Answer) -> Result<bool, AutostartError> {
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
     //! The portal on a private bus.
 

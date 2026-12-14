@@ -1,6 +1,6 @@
 //! The system's own screen picker, per platform (`docs/design.md` §17.2: Share screen opens it,
 //! and Papo draws nothing before it): the `ScreenCast` portal where the desktop has one
-//! (`portal`, Linux), `ScreenCaptureKit`'s sharing picker on macOS (`mac`), and none elsewhere.
+//! (`portal`, Linux), `ScreenCaptureKit`'s sharing picker on macOS (`mac`), and Windows Graphics Capture on Windows.
 //!
 //! Owns turning a pick into what the call takes: the screen, and what hears the system stop
 //! sharing it (the person stopped it from the system, or the system revoked it). Which call gets
@@ -19,8 +19,10 @@ mod mac;
 mod mac_callbacks;
 #[cfg(target_os = "macos")]
 mod mac_output;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 mod portal;
+#[cfg(windows)]
+mod win;
 
 /// What a picker came to.
 pub(crate) enum Picked {
@@ -63,12 +65,17 @@ pub(crate) fn pick(
     serial: u64,
     abandoned: oneshot::Receiver<()>,
 ) -> impl Future<Output = Picked> + Send + 'static {
+    #[cfg(windows)]
+    {
+        let _ = serial;
+        win::pick(abandoned)
+    }
     #[cfg(target_os = "macos")]
     {
         let _ = serial;
         mac::pick(abandoned)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         portal::pick(serial, abandoned)
     }

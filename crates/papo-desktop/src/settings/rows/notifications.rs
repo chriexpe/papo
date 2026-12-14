@@ -127,13 +127,16 @@ fn switches(account: &AccountFacts) -> Vec<Row> {
     ]
 }
 
-/// Dock badge, on macOS only: the Dock is the Mac's.
+/// The device's Dock or taskbar badge.
 #[cfg_attr(
-    target_os = "macos",
-    expect(clippy::unnecessary_wraps, reason = "no Dock badge row off macOS")
+    any(target_os = "macos", target_os = "windows"),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "the badge row only exists on macOS and Windows"
+    )
 )]
 fn dock_badge(cx: &Context<'_>) -> Option<Row> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         Some(Row {
             id: RowId::DockBadge,
@@ -142,7 +145,7 @@ fn dock_badge(cx: &Context<'_>) -> Option<Row> {
             kind: Kind::Choice(dock_badge_name(cx.general.dock_badge).to_owned()),
         })
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = cx;
         None
@@ -150,7 +153,7 @@ fn dock_badge(cx: &Context<'_>) -> Option<Row> {
 }
 
 /// A Dock badge choice's name, as its row and menu write it (macOS).
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn dock_badge_name(choice: crate::dock_badge::DockBadge) -> &'static str {
     use crate::dock_badge::DockBadge;
     match choice {

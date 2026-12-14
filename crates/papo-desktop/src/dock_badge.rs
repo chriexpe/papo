@@ -52,7 +52,7 @@ impl DockBadge {
     /// What the Dock shows for `unread`, every account's badges summed; `None` shows nothing.
     /// A count the SDK gives only as a lower bound shows as that number.
     #[cfg_attr(
-        not(any(target_os = "macos", test)),
+        not(any(target_os = "macos", target_os = "windows", test)),
         expect(dead_code, reason = "the Dock is macOS's")
     )]
     pub(crate) fn shows(self, unread: Badge) -> Option<AppBadge> {

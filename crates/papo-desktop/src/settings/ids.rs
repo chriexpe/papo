@@ -182,7 +182,7 @@ pub(crate) enum RowId {
     /// Notifications › Tray counter.
     TrayCounter,
     /// macOS: Notifications › Dock badge.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     DockBadge,
     Language,
     ConfirmLinks,
@@ -316,7 +316,7 @@ pub(crate) enum Change {
     /// Video storage's menu.
     VideoStorage(crate::video_storage::VideoStorage),
     /// macOS: Dock badge's menu.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     DockBadge(crate::dock_badge::DockBadge),
     /// Noise suppression level's menu.
     NoiseSuppressionLevel(papo_sdk::NoiseSuppressionLevel),
@@ -342,7 +342,7 @@ impl Change {
             Change::KeepPlaying(_) => RowId::KeepPlaying,
             Change::CompactVideos(_) => RowId::CompactVideos,
             Change::VideoStorage(_) => RowId::VideoStorage,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             Change::DockBadge(_) => RowId::DockBadge,
             Change::NoiseSuppressionLevel(_) => RowId::NoiseSuppressionLevel,
             Change::CallControls(_) => RowId::CallControls,

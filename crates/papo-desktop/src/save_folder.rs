@@ -3,8 +3,18 @@
 //! name it (`user-dirs.dirs`), else `~/Downloads`. Owns only finding it; the setting is
 //! `general_settings`', the save the SDK's.
 
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 
+#[cfg(windows)]
+pub(crate) fn downloads_folder() -> Option<PathBuf> {
+    rune::dirs::AppDirs::new(crate::window::APP_ID)?
+        .downloads()
+        .map(std::path::Path::to_path_buf)
+}
+
+#[cfg(unix)]
 /// The system's Downloads folder; none when neither the user directories nor `HOME` say.
 pub(crate) fn downloads_folder() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
@@ -16,6 +26,7 @@ pub(crate) fn downloads_folder() -> Option<PathBuf> {
 }
 
 /// `XDG_DOWNLOAD_DIR` in a `user-dirs.dirs` file's `text`: `"$HOME/…"` or an absolute path.
+#[cfg(unix)]
 fn download_dir(text: &str, home: &Path) -> Option<PathBuf> {
     let value = text
         .lines()
@@ -34,6 +45,7 @@ fn download_dir(text: &str, home: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
     //! The Downloads folder as user-dirs files name it.
 

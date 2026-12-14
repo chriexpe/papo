@@ -22,7 +22,7 @@ use crate::call::fixtures::active;
 use crate::call_devices::CallDevices;
 use crate::call_stage::CAMERA_KEY;
 use crate::call_videos::VideoCommand;
-use crate::camera_portal::CameraAccess;
+use crate::camera_source::CameraAccess;
 use crate::camera_source::CameraSource;
 use crate::channel_pane::channel_key;
 
@@ -150,8 +150,13 @@ fn without_access_the_press_asks_first_and_a_refusal_turns_nothing_on() {
     // Pressed again, granted: on, for the call it was pressed in.
     click(&mut rt, CAMERA_KEY);
     rt.update(|shell, tx| {
+        #[cfg(unix)]
         let remote = std::os::unix::net::UnixStream::pair().unwrap().0.into();
-        shell.camera_access_answered(CameraAccess::Granted(remote), tx);
+        #[cfg(unix)]
+        let access = CameraAccess::Granted(remote);
+        #[cfg(target_os = "windows")]
+        let access = CameraAccess::Granted;
+        shell.camera_access_answered(access, tx);
     });
     assert_eq!(said(&mut inbox), ["Camera(true)"]);
 }
@@ -165,8 +170,13 @@ fn access_granted_after_the_call_changed_turns_nothing_on() {
     post(&mut rt, call(8, false, false));
     sent(&mut inbox);
     rt.update(|shell, tx| {
+        #[cfg(unix)]
         let remote = std::os::unix::net::UnixStream::pair().unwrap().0.into();
-        shell.camera_access_answered(CameraAccess::Granted(remote), tx);
+        #[cfg(unix)]
+        let access = CameraAccess::Granted(remote);
+        #[cfg(target_os = "windows")]
+        let access = CameraAccess::Granted;
+        shell.camera_access_answered(access, tx);
     });
     assert!(
         said(&mut inbox).is_empty(),
@@ -353,8 +363,13 @@ fn a_picture_arriving_turns_a_square_avatar_tile_into_the_picture_s_shape() {
 /// The portal grants access.
 fn granted(rt: &mut Runtime<Shell>) {
     rt.update(|shell, tx| {
+        #[cfg(unix)]
         let remote = std::os::unix::net::UnixStream::pair().unwrap().0.into();
-        shell.camera_access_answered(CameraAccess::Granted(remote), tx);
+        #[cfg(unix)]
+        let access = CameraAccess::Granted(remote);
+        #[cfg(target_os = "windows")]
+        let access = CameraAccess::Granted;
+        shell.camera_access_answered(access, tx);
     });
     rt.frame(FRAME_S);
 }

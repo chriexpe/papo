@@ -40,8 +40,12 @@ pub(crate) struct TrayState {
     /// The badge the icon carries now, and whether the tooltip says a call.
     mark: Option<(Mark, bool)>,
     /// macOS: what the Dock's badge shows, as Papo last set it (`dock_badge`).
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(super) dock: super::dock_badge::DockShown,
+    #[cfg(target_os = "windows")]
+    pub(super) taskbar: Option<rune::WindowHandle>,
+    #[cfg(target_os = "windows")]
+    pub(super) toast_opener: Option<AppHandle<Shell>>,
 }
 
 /// Papo's tray icon.
@@ -87,7 +91,7 @@ impl Shell {
     /// is set only when its badge changes. On macOS the Dock's badge follows
     /// too, with or without the menu bar's icon.
     pub(crate) fn sync_tray_badge(&mut self) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.sync_dock_badge();
         let Some(tray) = self.tray.tray() else {
             return;

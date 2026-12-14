@@ -27,6 +27,20 @@ fn encoders_installed() -> bool {
         .all(|name| gst::ElementFactory::find(name).is_some())
 }
 
+// Pass the path as a property so the pipeline parser never interprets
+// Windows backslashes or spaces as part of the description.
+fn file_pipeline(description: &str, path: &std::path::Path) -> gst::Pipeline {
+    let pipeline = gst::parse::launch(description)
+        .unwrap()
+        .downcast::<gst::Pipeline>()
+        .unwrap();
+    pipeline
+        .by_name("output")
+        .unwrap()
+        .set_property("location", path);
+    pipeline
+}
+
 /// A `WebM` of `seconds` (30 frames a second at `size_px`, with a Vorbis track when `sound`),
 /// encoded to a file and read back.
 fn webm(size_px: [i32; 2], seconds: i32, sound: bool) -> Arc<[u8]> {
@@ -36,10 +50,8 @@ fn webm(size_px: [i32; 2], seconds: i32, sound: bool) -> Arc<[u8]> {
     let frames = seconds * 30;
     let mut description = format!(
         "videotestsrc num-buffers={frames} ! video/x-raw,width={},height={},framerate=30/1 \
-         ! vp8enc deadline=1 ! webmmux name=mux ! filesink location={}",
-        size_px[0],
-        size_px[1],
-        path.display()
+         ! vp8enc deadline=1 ! webmmux name=mux ! filesink name=output",
+        size_px[0], size_px[1],
     );
     if sound {
         // 1,024 samples a buffer at 44.1 kHz: enough buffers for the same length.
@@ -49,7 +61,7 @@ fn webm(size_px: [i32; 2], seconds: i32, sound: bool) -> Arc<[u8]> {
             " audiotestsrc num-buffers={buffers} ! audioconvert ! vorbisenc ! mux."
         );
     }
-    let pipeline = gst::parse::launch(&description).unwrap();
+    let pipeline = file_pipeline(&description, &path);
     pipeline.set_state(gst::State::Playing).unwrap();
     let bus = pipeline.bus().unwrap();
     let message = bus
@@ -70,12 +82,11 @@ fn ogg(seconds: i32) -> Arc<[u8]> {
     let path = directory.path().join("tone.ogg");
     let half = seconds * 44_100 / 1_024 / 2;
     let description = format!(
-        "concat name=c ! audioconvert ! vorbisenc ! oggmux ! filesink location={} \
+        "concat name=c ! audioconvert ! vorbisenc ! oggmux ! filesink name=output \
          audiotestsrc num-buffers={half} wave=sine ! audio/x-raw,rate=44100,channels=2 ! c. \
          audiotestsrc num-buffers={half} wave=silence ! audio/x-raw,rate=44100,channels=2 ! c.",
-        path.display()
     );
-    let pipeline = gst::parse::launch(&description).unwrap();
+    let pipeline = file_pipeline(&description, &path);
     pipeline.set_state(gst::State::Playing).unwrap();
     let bus = pipeline.bus().unwrap();
     let message = bus
@@ -414,18 +425,14 @@ fn single_keyframe_two_tone_webm(
     let path = directory.path().join("single-kf.webm");
     let description = format!(
         "concat name=c ! vp8enc deadline=1 keyframe-mode=disabled keyframe-max-dist=9999 \
-         ! webmmux ! filesink location={} \
+         ! webmmux ! filesink name=output \
          videotestsrc pattern=black num-buffers={dark_frames} \
          ! video/x-raw,width={},height={},framerate=30/1 ! c. \
          videotestsrc pattern=white num-buffers={bright_frames} \
          ! video/x-raw,width={},height={},framerate=30/1 ! c.",
-        path.display(),
-        size_px[0],
-        size_px[1],
-        size_px[0],
-        size_px[1],
+        size_px[0], size_px[1], size_px[0], size_px[1],
     );
-    let pipeline = gst::parse::launch(&description).unwrap();
+    let pipeline = file_pipeline(&description, &path);
     pipeline.set_state(gst::State::Playing).unwrap();
     let bus = pipeline.bus().unwrap();
     let message = bus

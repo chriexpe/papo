@@ -14,16 +14,17 @@ use rune::machine::Effects;
 
 /// The repository whose releases carry this app.
 const REPOSITORY: &str = "chriexpe/papo-frontend";
-/// The end of the release file this build installs from (`release.yml` names it): the Flatpak
-/// on Linux, the disk image on macOS.
-#[cfg(not(target_os = "macos"))]
+/// The end of the release file this build installs from (`release.yml` names it).
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 const FILE_SUFFIX: &str = "-linux-x86_64.flatpak";
 #[cfg(target_os = "macos")]
 const FILE_SUFFIX: &str = "-macos-universal.dmg";
+#[cfg(target_os = "windows")]
+const FILE_SUFFIX: &str = "-windows-x86_64.exe";
 
-/// Where this build's updates come from: only the Flatpak and the macOS disk image a release
-/// attaches, which the release CI builds with `PAPO_UPDATES_FROM=github`. Other builds (the
-/// AUR's, development builds) have none, and show nothing of the notice.
+/// Where this build's updates come from: only packages a GitHub release attaches, which the release
+/// CI builds with `PAPO_UPDATES_FROM=github`. Other builds (the AUR's, development builds) have
+/// none, and show nothing of the notice.
 pub(crate) fn source() -> Option<UpdateSource> {
     if !this_build_checks() {
         return None;

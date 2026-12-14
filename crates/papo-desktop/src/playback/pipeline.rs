@@ -56,9 +56,14 @@ impl Loudness {
         }
     }
 
-    /// Sets the sound to `muted` at `volume` (0 to 1), now or when its stream appears.
-    pub(super) fn set(&mut self, muted: bool, volume: f32) {
+    /// Mutes or unmutes now or when the stream appears.
+    pub(super) fn set_muted(&mut self, muted: bool) {
         self.muted = muted;
+        self.apply();
+    }
+
+    /// Changes the volume without unmuting a stream waiting to switch outputs.
+    pub(super) fn set_volume(&mut self, volume: f32) {
         self.volume = f64::from(volume.clamp(0.0, 1.0));
         self.apply();
     }

@@ -145,6 +145,17 @@ pub(crate) fn player<S: TimelineHost>(
                 .child(chip)
                 .child(ask::<S>(at, key, shown.provider, look)),
             Phase::Loading { .. } => {
+                // Mount beneath the poster first. WebView2 must not navigate
+                // until Rune has accepted the slot on a compatible canvas.
+                #[cfg(windows)]
+                let holder = if let Some(target) = &state.target {
+                    holder.child(crate::web_view::show(
+                        el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)),
+                        target,
+                    ))
+                } else {
+                    holder
+                };
                 let built = holder.child(poster).child(dim::<S>()).child(chip);
                 if state.ring {
                     built.child(ring())
@@ -198,7 +209,7 @@ pub(crate) fn player<S: TimelineHost>(
         .on_hover_change(move |host: &mut S, inside, tx| {
             host.player_event(at, key, PlayerEvent::Hover(inside), tx);
         })
-        .child(boxed)
+        .child(boxed.child(crate::message_media::inner_edge(look).key("player-edge")))
         .child(column)
 }
 

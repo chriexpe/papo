@@ -178,5 +178,34 @@ fn a_click_this_run_did_not_post_waits_for_the_sdk_with_its_route() {
     });
 }
 
+#[cfg(windows)]
+#[test]
+fn a_windows_protocol_click_recovers_the_message_before_the_sdk_opens() {
+    let identity =
+        rune_notify::Identity::new(crate::window::APP_ID, "Papo").activation(crate::TOAST_SCHEME);
+    rune_notify::adopt(&identity).unwrap();
+    let mut rt = app_on(lumen(ana("Lumen")));
+    let route = crate::notifier::route::Route {
+        account: ana("Lumen").id,
+        channel: GENERAL,
+        message: Uuid::from_u128(9),
+        at: None,
+        direct: true,
+    };
+    let query = route
+        .info()
+        .into_iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>()
+        .join("&");
+    rt.update(move |shell, tx| {
+        shell.toast_clicked(&format!("other://notification/id?{query}"), tx);
+        assert_eq!(shell.clicked_before_sdk, None);
+        let scheme = crate::TOAST_SCHEME;
+        shell.toast_clicked(&format!("{scheme}://notification/id?{query}"), tx);
+        assert_eq!(shell.clicked_before_sdk, Some(route));
+    });
+}
+
 mod restored;
 mod selection;

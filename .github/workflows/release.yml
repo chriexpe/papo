@@ -236,7 +236,7 @@ jobs:
         shell: pwsh
         env:
           PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
-        run: ./scripts/papo-desktop-windows.ps1
+        run: ./scripts/papo-desktop-windows.ps1 -TestInstall
       - uses: actions/upload-artifact@v4
         with:
           name: papo-windows-x86_64

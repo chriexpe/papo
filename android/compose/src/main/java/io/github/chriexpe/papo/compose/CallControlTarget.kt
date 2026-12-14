@@ -9,7 +9,10 @@ internal enum class CallControl(val action: String) {
     ToggleMute("papo.call.MUTE"),
 
     /** Leaves the call. */
-    Leave("papo.call.LEAVE");
+    Leave("papo.call.LEAVE"),
+
+    /** Turns your camera on, or off (the call's picture-in-picture window). */
+    ToggleCamera("papo.call.CAMERA");
 
     companion object {
         fun of(action: String?): CallControl? = entries.firstOrNull { it.action == action }

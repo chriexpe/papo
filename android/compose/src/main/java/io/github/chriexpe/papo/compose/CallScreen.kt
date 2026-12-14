@@ -128,7 +128,13 @@ internal fun CallScreen(
             val pictures = joined?.let(::stagePictures).orEmpty()
             FollowSensor(on = pictures.isNotEmpty())
             var top by remember { mutableStateOf(90.dp) }
-            if (joined != null && pictures.isNotEmpty() && landscape())
+            // The call's window is wide too, but it is not the phone turned.
+            if (
+                joined != null &&
+                    pictures.isNotEmpty() &&
+                    landscape() &&
+                    !LocalCallPicturesHidden.current
+            )
                 CallFullscreen(joined, spotlightNow(joined), actions)
             else
                 Box(Modifier.fillMaxSize().background(PapoTheme.colors.surfaceContent)) {

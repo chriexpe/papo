@@ -62,8 +62,11 @@ internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier =
     val local =
         video.kind == FfiVideoKind.CAMERA && call.people.any { it.you && it.userId == video.userId }
     val mirrored = local && call.cameraFacing == FfiCameraFacing.FRONT
+    // While the call's window shows a picture, the app's own stay dark under it.
+    val hidden = LocalCallPicturesHidden.current
     BoxWithConstraints(modifier.background(LETTERBOX), contentAlignment = Alignment.Center) {
         val videos = appCalls()?.videos ?: return@BoxWithConstraints
+        if (hidden) return@BoxWithConstraints
         // The tile takes this shape too (callTileAspect), so the picture fills it; a picture past
         // 9 : 16 or 21 : 9 is fitted inside it, with bars.
         val shape = videos.shapeOf(video)

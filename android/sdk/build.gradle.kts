@@ -52,7 +52,6 @@ listOf("debug", "release").forEach { variant ->
                         "**/Cargo.toml",
                         "**/Cargo.lock",
                         "**/build.rs",
-                        "**/exports.map",
                         "**/src/**",
                         "**/uniffi.toml",
                     )

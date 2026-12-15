@@ -116,16 +116,9 @@ fn main() {
     // Android rejects unresolved native imports at dlopen, not at APK packaging time.
     println!("cargo:rustc-link-arg=-Wl,--no-undefined");
     if env::var("PAPO_ANDROID_RELEASE_SHRINK").as_deref() == Ok("1") {
-        let exports = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"))
-            .join("exports.map");
-        println!("cargo:rerun-if-changed={}", exports.display());
-        println!("cargo:rustc-link-arg=-Wl,--gc-sections");
+        // rustc already passes --gc-sections and a cdylib version script that hides non-Rust
+        // static archive symbols while preserving UniFFI metadata from libpapo_ffi.rlib.
         println!("cargo:rustc-link-arg=-Wl,--icf=safe");
-        println!("cargo:rustc-link-arg=-Wl,--exclude-libs,ALL");
-        println!(
-            "cargo:rustc-link-arg=-Wl,--version-script={}",
-            exports.display()
-        );
     }
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     for plugin in PLUGINS {

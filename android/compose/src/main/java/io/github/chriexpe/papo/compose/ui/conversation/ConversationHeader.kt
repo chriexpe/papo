@@ -1,7 +1,6 @@
 package io.github.chriexpe.papo.compose.ui.conversation
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,8 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -57,22 +54,6 @@ internal fun BoxScope.ConversationHeader(
 ) {
     val dimensions = LocalUiDimensions.current
     val density = LocalDensity.current
-    // Content can continue behind glass, while system status symbols keep a quiet,
-    // legible background even when a message scrolls under them.
-    Box(
-        Modifier.align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 20.dp)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.background,
-                        Color.Transparent,
-                    )
-                )
-            )
-    )
     Column(
         Modifier.align(Alignment.TopCenter)
             .statusBarsPadding()

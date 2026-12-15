@@ -14,15 +14,21 @@ import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.common.GlassPill
 import io.github.chriexpe.papo.compose.ui.icons.ArrowDownward
+import io.github.chriexpe.papo.compose.ui.icons.DoneAll
 import io.github.chriexpe.papo.compose.ui.icons.HourglassEmpty
 import io.github.chriexpe.papo.compose.ui.theme.LocalUiDimensions
 
-/** The pills above the composer: the catch-up hourglass and Latest with its arrival count. */
+/**
+ * The pills above the composer: the catch-up hourglass and the bottom action (first new arrival /
+ * latest messages when away from the bottom, or an explicit clear-catch-up checkmark once settled
+ * at the latest message with an active catch-up block).
+ */
 @Composable
 internal fun BoxScope.ConversationShortcuts(
     composerHeight: Dp,
     hourglass: Boolean,
     latest: Boolean,
+    clearsCatchUp: Boolean,
     arrivals: Int,
     latestLabel: String,
     onHourglass: () -> Unit,
@@ -53,13 +59,22 @@ internal fun BoxScope.ConversationShortcuts(
         if (latest)
             BadgedBox(
                 badge = {
-                    if (arrivals > 0)
+                    if (!clearsCatchUp && arrivals > 0)
                         Badge(Modifier.testTag("latest-count")) { Text(shortcutCount(arrivals)) }
                 }
             ) {
-                GlassPill(Modifier.testTag("latest-messages"), radius = 18) {
+                GlassPill(
+                    Modifier.testTag(if (clearsCatchUp) "clear-catch-up" else "latest-messages"),
+                    radius = 18,
+                ) {
                     IconButton(onClick = onLatest, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Outlined.ArrowDownward, latestLabel)
+                        if (clearsCatchUp)
+                            Icon(
+                                Icons.Outlined.DoneAll,
+                                latestLabel,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        else Icon(Icons.Outlined.ArrowDownward, latestLabel)
                     }
                 }
             }
@@ -72,5 +87,4 @@ private fun shortcutCount(count: Int) = if (count > 99) "99+" else count.toStrin
 internal enum class LatestPhase {
     FirstNew,
     Latest,
-    ClearCatchUp,
 }

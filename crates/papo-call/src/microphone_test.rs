@@ -26,7 +26,7 @@ use crate::{
 };
 use gst::prelude::*;
 use gstreamer as gst;
-use papo_sdk::{AudioDeviceKind, AudioProcessing};
+use papo_sdk::{AudioDeviceKind, MicrophoneTestSettings};
 use std::{
     sync::mpsc::{self, RecvTimeoutError},
     time::{Duration, Instant},
@@ -34,15 +34,6 @@ use std::{
 
 /// How often the meter hears the level.
 const METER_PERIOD: Duration = Duration::from_millis(50);
-
-/// What a test measures with, as the person set it for calls.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MicrophoneTestSettings {
-    /// The input volume, 0–200 %.
-    pub input_volume_percent: u16,
-    /// Noise suppression applies; echo cancellation is left out of a test of its own.
-    pub processing: AudioProcessing,
-}
 
 /// A running Test microphone. Dropping it stops the test and lets the microphone go, on the
 /// test's thread: dropping never waits.
@@ -74,6 +65,12 @@ impl MicrophoneTest {
     /// follows the call's input volume, which the call is told about.
     pub fn set_input_volume(&self, percent: u16) {
         let _ = self.commands.send(Command::InputVolume(percent));
+    }
+}
+
+impl papo_sdk::MicrophoneTestRun for MicrophoneTest {
+    fn set_input_volume(&self, percent: u16) {
+        MicrophoneTest::set_input_volume(self, percent);
     }
 }
 

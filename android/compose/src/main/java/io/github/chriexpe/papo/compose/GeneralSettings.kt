@@ -58,7 +58,6 @@ internal fun GeneralSettings(
                 )
             }
         }
-        CameraBackgroundSetting()
         RowGroup(label = ui(R.string.links_group)) {
             row {
                 SettingRow(

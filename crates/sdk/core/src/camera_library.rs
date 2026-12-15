@@ -21,6 +21,14 @@ impl CameraImageId {
         Self(Sha256::digest(bytes).into())
     }
 
+    pub(crate) fn bytes(self) -> [u8; 32] {
+        self.0
+    }
+
+    pub(crate) fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+
     fn key(self) -> String {
         format!("camera.image.v1.{}", URL_SAFE_NO_PAD.encode(self.0))
     }
@@ -34,30 +42,34 @@ impl ClientHandle {
         if self.is_closed() {
             return Err(ClientError::Closed);
         }
-        let registry = &self.inner.registry;
-        let images = registry
-            .readers
-            .query(registry.path.clone(), |db| {
-                let mut query = db.prepare(
-                    "SELECT key FROM settings WHERE key GLOB 'camera.image.v1.*'
+        let registry = self.inner.registry.clone();
+        // On the SDK's runtime: a foreign caller's executor has no blocking pool.
+        self.dispatch(async move {
+            let images = registry
+                .readers
+                .query(registry.path.clone(), |db| {
+                    let mut query = db.prepare(
+                        "SELECT key FROM settings WHERE key GLOB 'camera.image.v1.*'
                  ORDER BY rowid LIMIT ?1",
-                )?;
-                let mut rows = query.query([MAX_SAVED_CAMERA_IMAGES])?;
-                let mut images = Vec::new();
-                while let Some(row) = rows.next()? {
-                    let key: String = row.get(0)?;
-                    if let Some(encoded) = key.strip_prefix("camera.image.v1.")
-                        && let Ok(bytes) = URL_SAFE_NO_PAD.decode(encoded)
-                        && let Ok(id) = bytes.try_into()
-                    {
-                        images.push(CameraImageId(id));
+                    )?;
+                    let mut rows = query.query([MAX_SAVED_CAMERA_IMAGES])?;
+                    let mut images = Vec::new();
+                    while let Some(row) = rows.next()? {
+                        let key: String = row.get(0)?;
+                        if let Some(encoded) = key.strip_prefix("camera.image.v1.")
+                            && let Ok(bytes) = URL_SAFE_NO_PAD.decode(encoded)
+                            && let Ok(id) = bytes.try_into()
+                        {
+                            images.push(CameraImageId(id));
+                        }
                     }
-                }
-                Ok(images)
-            })
-            .await
-            .map_err(StorageError::from)?;
-        Ok(images)
+                    Ok(images)
+                })
+                .await
+                .map_err(StorageError::from)?;
+            Ok(images)
+        })
+        .await
     }
 
     /// Reads a saved copy for selection. Missing images never resolve to another image.
@@ -70,24 +82,27 @@ impl ClientHandle {
         if self.is_closed() {
             return Err(ClientError::Closed);
         }
-        let registry = &self.inner.registry;
-        let image = registry
-            .readers
-            .query(registry.path.clone(), move |db| {
-                let size = i64::try_from(MAX_CAMERA_IMAGE_BYTES).unwrap_or(i64::MAX);
-                let bytes: Option<Vec<u8>> = db.query_row(
+        let registry = self.inner.registry.clone();
+        self.dispatch(async move {
+            let image = registry
+                .readers
+                .query(registry.path.clone(), move |db| {
+                    let size = i64::try_from(MAX_CAMERA_IMAGE_BYTES).unwrap_or(i64::MAX);
+                    let bytes: Option<Vec<u8>> = db.query_row(
                     "SELECT value FROM settings WHERE key=?1 AND length(value) BETWEEN 1 AND ?2",
                     rusqlite::params![id.key(), size],
                     |row| row.get(0),
                 )
                 .optional()?;
-                Ok(bytes
-                    .filter(|data| CameraImageId::of(data) == id)
-                    .map(Arc::from))
-            })
-            .await
-            .map_err(StorageError::from)?;
-        Ok(image)
+                    Ok(bytes
+                        .filter(|data| CameraImageId::of(data) == id)
+                        .map(Arc::from))
+                })
+                .await
+                .map_err(StorageError::from)?;
+            Ok(image)
+        })
+        .await
     }
 
     /// Saves a validated image without replacing earlier imports. Reimports are idempotent.

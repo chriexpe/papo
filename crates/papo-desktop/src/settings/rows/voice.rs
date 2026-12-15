@@ -215,6 +215,14 @@ fn preview_group(voice: &VoiceFacts<'_>) -> Group {
                 }),
             });
         }
+        rows.push(Row {
+            id: RowId::CameraQuality,
+            title: strings::camera_quality().to_owned(),
+            sub: Some(strings::camera_quality_sub().to_owned()),
+            kind: Kind::Choice(
+                crate::shell::camera_effects::quality::quality_name(background.quality).to_owned(),
+            ),
+        });
     }
     Group { title: None, rows }
 }

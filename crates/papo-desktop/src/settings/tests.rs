@@ -281,11 +281,15 @@ fn supported_background_appears_after_preview_with_its_current_status() {
         pictures: std::sync::Arc::default(),
         edit: crate::shell::camera_effects::Edit::Idle,
         picking: None,
+        quality: papo_sdk::CameraEffectQuality::Full,
     });
     let rows = page(PageId::Voice, &cx).into_iter().next().unwrap().rows;
     assert_eq!(rows[0].id, RowId::CameraPreview);
     assert_eq!(rows[1].id, RowId::CameraBackground);
     assert_eq!(rows[1].sub.as_deref(), Some("Loading"));
+    // Quality follows the gallery, Blur strength only while Blur is chosen.
+    assert_eq!(rows[2].id, RowId::CameraQuality);
+    assert!(matches!(&rows[2].kind, Kind::Choice(name) if name == "Full"));
 }
 
 fn voice_rows(processing_available: bool) -> Vec<RowId> {

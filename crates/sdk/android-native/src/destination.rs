@@ -72,12 +72,42 @@ impl Drop for Drained {
     }
 }
 
-pub(crate) fn create(
+/// A destination for `call`'s picture of `target`.
+pub(crate) fn for_call(
     call: &FfiCall,
     target: VideoTarget,
     window: Window,
-    mut size: Option<PictureSize>,
+    size: Option<PictureSize>,
 ) -> Result<Arc<FfiVideoDestination>, &'static str> {
+    let (native, released) = create(target, window, size)?;
+    Ok(FfiVideoDestination::for_call(
+        native,
+        call.native_handle(),
+        released,
+    ))
+}
+
+/// A destination for Test camera's preview, outside any call.
+pub(crate) fn for_preview(
+    window: Window,
+    size: Option<PictureSize>,
+) -> Result<Arc<FfiVideoDestination>, &'static str> {
+    // The preview shows no one's picture in a call: the target only labels the writer.
+    let target = VideoTarget {
+        participant: papo_sdk::Uuid::nil(),
+        kind: papo_sdk::VideoKind::Camera,
+    };
+    let (native, released) = create(target, window, size)?;
+    Ok(FfiVideoDestination::for_preview(native, released))
+}
+
+/// Starts the writer for `window`: the native destination, and the signal published once its
+/// window is released.
+fn create(
+    target: VideoTarget,
+    window: Window,
+    mut size: Option<PictureSize>,
+) -> Result<(Arc<CpuVideoDestination>, watch::Receiver<bool>), &'static str> {
     let slot = Slot::acquire()?;
     let raw = NEXT_DESTINATION
         .try_update(Ordering::AcqRel, Ordering::Acquire, |v| v.checked_add(1))
@@ -113,11 +143,7 @@ pub(crate) fn create(
             );
         })
         .map_err(|_| "native surface worker unavailable")?;
-    Ok(FfiVideoDestination::for_call(
-        native,
-        call.native_handle(),
-        observer,
-    ))
+    Ok((native, observer))
 }
 
 /// Writes each current frame into `window` until revoked; `shown` hears the size (width,

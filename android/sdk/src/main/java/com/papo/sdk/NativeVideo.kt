@@ -98,6 +98,32 @@ object NativeVideo {
         create(call, surface, userId, FfiVideoKind.CAMERA) { call.bindLocalPreview(it) }
 
     /**
+     * A destination for Test camera's preview in [surface], outside any call: hand it to
+     * `FfiDeviceTests.testCamera`, which revokes it when the test ends. Owned and released as
+     * [bind]'s.
+     */
+    suspend fun bindTestPreview(surface: Surface): FfiVideoDestination {
+        var destination: FfiVideoDestination? = null
+        try {
+            withContext(Dispatchers.IO) {
+                nativeLibrary
+                val sink = PictureSizeSink()
+                val made =
+                    FfiConverterTypeFfiVideoDestination.lift(
+                        nativeCreatePreviewDestination(surface, sink)
+                    )
+                destination = made
+                sizes[made] = sink
+            }
+            currentCoroutineContext().ensureActive()
+            return checkNotNull(destination)
+        } catch (failure: Throwable) {
+            destination?.let { release(it) }
+            throw failure
+        }
+    }
+
+    /**
      * The size of the picture [destination] shows, in pixels, upright: none until its first frame,
      * then each new size (a turn, a new resolution). A destination not made here has none.
      */
@@ -178,6 +204,12 @@ object NativeVideo {
         surface: Surface,
         userId: String,
         screen: Boolean,
+        sizes: PictureSizeSink,
+    ): Long
+
+    @JvmStatic
+    private external fun nativeCreatePreviewDestination(
+        surface: Surface,
         sizes: PictureSizeSink,
     ): Long
 }

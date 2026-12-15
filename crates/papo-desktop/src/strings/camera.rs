@@ -310,3 +310,24 @@ pub(crate) fn camera_image_error() -> &'static str {
 pub(crate) fn camera_save_error() -> &'static str {
     text!("camera_effect.unsaved")
 }
+
+/// Background quality, its line and its three values.
+pub(crate) fn camera_quality() -> &'static str {
+    text!("camera_effect.quality")
+}
+
+pub(crate) fn camera_quality_sub() -> &'static str {
+    text!("camera_effect.quality_sub")
+}
+
+pub(crate) fn camera_quality_light() -> &'static str {
+    text!("camera_effect.quality_light")
+}
+
+pub(crate) fn camera_quality_auto() -> &'static str {
+    text!("camera_effect.quality_auto")
+}
+
+pub(crate) fn camera_quality_full() -> &'static str {
+    text!("camera_effect.quality_full")
+}

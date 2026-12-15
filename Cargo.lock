@@ -534,8 +534,7 @@ dependencies = [
 [[package]]
 name = "bgmatte"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "98e079b1a827c67b7e95122ae868e585efeff826d04620346d9e4e0b9c15172c"
+source = "git+https://github.com/chriexpe/bgmatte?rev=f91524c51a6e9d2765d975e383ec4985486d34da#f91524c51a6e9d2765d975e383ec4985486d34da"
 dependencies = [
  "image",
  "log",

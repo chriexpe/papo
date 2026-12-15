@@ -17,7 +17,9 @@ test-support = []
 # Decode local pictures with bounded memory and EXIF orientation before compositing.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 # CPU mask refinement and compositing. RTen runs the bundled ONNX weights without a native runtime.
-bgmatte = "=0.1.0"
+# The fork has blur strength 0 as the sharp background (Mumcord/bgmatte#7); back to the
+# crates.io release once it carries the fix.
+bgmatte = { git = "https://github.com/chriexpe/bgmatte", rev = "f91524c51a6e9d2765d975e383ec4985486d34da" }
 rten = { version = "=0.28.0", default-features = false, features = ["onnx_format"] }
 papo-sdk = { path = "../sdk/core" }
 gstreamer = "0.24"

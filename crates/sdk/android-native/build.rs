@@ -11,6 +11,11 @@ const PLUGINS: &[&str] = &[
     "audiotestsrc",
     "level",
     "volume",
+    // Echo cancellation and noise suppression on the call's microphone (papo-call's
+    // `audio_processing.rs`), as on the desktop.
+    "webrtcdsp",
+    // Play a test sound's MP3 (papo-call's `test_sound.rs`).
+    "mpg123",
     "opus",
     // Opus's own parser: a muxer takes Opus only parsed.
     "opusparse",
@@ -50,6 +55,10 @@ const ARCHIVES: &[&str] = &[
     "gstpbutils-1.0",
     // The static Ogg plugin also registers its OGM parsers, which require RIFF caps.
     "gstriff-1.0",
+    // webrtcdsp's own: GStreamer's bad audio base, and WebRTC's audio processing (abseil inside).
+    "gstbadaudio-1.0",
+    "webrtc-audio-processing-2",
+    "mpg123",
     "gstaudio-1.0",
     "gsttag-1.0",
     "gstvideo-1.0",

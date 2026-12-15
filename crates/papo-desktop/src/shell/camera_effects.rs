@@ -2,13 +2,14 @@
 //! last blur strength and saved images. Gallery decoding stays on blocking workers.
 
 mod gallery;
+pub(crate) mod quality;
 
 use super::Shell;
 use crate::{
     sdk_bridge::{RequestSlot, Sdk},
     strings,
 };
-use papo_sdk::{CameraBackground, CameraEffectStatus, CameraImageId};
+use papo_sdk::{CameraBackground, CameraEffectQuality, CameraEffectStatus, CameraImageId};
 use rune::{FileDialogOptions, Pixels, Tx};
 use std::{path::PathBuf, sync::Arc};
 
@@ -37,12 +38,15 @@ pub(crate) struct BackgroundFacts {
     pub(crate) strength: u8,
     pub(crate) hint: &'static str,
     pub(crate) pictures: Arc<[Picture]>,
+    /// The processing quality asked for.
+    pub(crate) quality: CameraEffectQuality,
 }
 
 #[derive(Default)]
 pub(super) struct BackgroundRow {
     selection: Option<(Choice, CameraEffectStatus)>,
     strength: Option<u8>,
+    quality: CameraEffectQuality,
     pub(super) draft: Option<u8>,
     pictures: Arc<[Picture]>,
     gallery: RequestSlot,
@@ -51,6 +55,9 @@ pub(super) struct BackgroundRow {
     request: RequestSlot,
     saves: Arc<tokio::sync::Mutex<u64>>,
     issued: u64,
+    /// Background quality's own ordering, as `saves` and `issued` for the background.
+    quality_saves: Arc<tokio::sync::Mutex<u64>>,
+    quality_issued: u64,
     error: Option<Failure>,
 }
 
@@ -86,6 +93,7 @@ impl BackgroundRow {
             hint,
             strength: self.draft.or(self.strength).unwrap_or(DEFAULT_BLUR),
             pictures: self.pictures.clone(),
+            quality: self.quality,
         })
     }
 }
@@ -108,15 +116,16 @@ impl Shell {
                         CameraBackground::Blur(_) => Choice::Blur,
                         CameraBackground::Hills => Choice::Hills,
                         CameraBackground::Dusk => Choice::Dusk,
-                        CameraBackground::Custom(bytes) => {
-                            let bytes = bytes.clone();
-                            let Ok(id) =
-                                tokio::task::spawn_blocking(move || CameraImageId::of(&bytes))
-                                    .await
+                        background @ CameraBackground::Custom(_) => {
+                            let background = background.clone();
+                            let Ok(id) = tokio::task::spawn_blocking(move || {
+                                papo_sdk::chosen_camera_image(&background)
+                            })
+                            .await
                             else {
                                 break;
                             };
-                            Choice::Saved(id)
+                            id.map_or(Choice::Off, Choice::Saved)
                         }
                         _ => break,
                     },
@@ -136,6 +145,7 @@ impl Shell {
                     }
                     row.selection = Some((choice, state.status));
                     row.strength = state.last_blur;
+                    row.quality = state.quality;
                     if first && shell.settings.is_some() {
                         shell.load_backgrounds();
                     }

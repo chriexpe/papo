@@ -48,6 +48,8 @@ internal class AppCalls(private val application: Application, private val sdk: A
     // Each person's kept volume, given to the attempt once when they are first seen in it.
     private val volumes =
         CallVolumes(application.getSharedPreferences(VOLUMES, android.content.Context.MODE_PRIVATE))
+    // Voice and video's settings (§7.7): joins start from them, the running call follows them.
+    private val voice = CallVoiceSettings(application) { call }
 
     private val mutableLease = MutableStateFlow<CallLease?>(null)
     private val mutablePlace = MutableStateFlow(CallPlace())
@@ -86,6 +88,7 @@ internal class AppCalls(private val application: Application, private val sdk: A
     fun start() {
         if (started) return
         started = true
+        voice.start()
         scope.launch {
             sdk.opening.collectLatest { opening ->
                 if (opening is SdkOpening.Ready) follow(opening.client)
@@ -112,7 +115,9 @@ internal class AppCalls(private val application: Application, private val sdk: A
         microphone: Boolean,
         camera: Boolean,
     ): Boolean =
-        attempt("join") { session.joinCall(channelId, joinSettings(microphone, camera)).close() }
+        attempt("join") {
+            session.joinCall(channelId, voice.joinSettings(microphone, camera)).close()
+        }
 
     /** Turns [target]'s microphone on or off; on asks for audio focus again first. */
     fun setMicrophone(target: CallControlTarget, on: Boolean): Boolean =
@@ -294,6 +299,8 @@ internal class AppCalls(private val application: Application, private val sdk: A
                 }
             } ?: return
         call = running
+        // A change of the settings while the call connected reaches it now.
+        voice.give(running)
         // Pictures shown before the handle came are asked for and bound now.
         videos.callArrived(target)
         if (!audio.acquire(listenerFor(target))) {

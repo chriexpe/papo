@@ -13,6 +13,8 @@ pub use background::{
     BackgroundAccountResult, BackgroundCancellation, BackgroundOutcome, BackgroundReport,
     InteractiveSyncGuard,
 };
+mod camera_gallery;
+pub use camera_gallery::{CameraImport, CameraThumbnail, chosen_camera_image};
 mod camera_library;
 pub use camera_library::{CameraImageId, MAX_SAVED_CAMERA_IMAGES};
 mod camera_effects;
@@ -23,21 +25,22 @@ pub use camera_effects::{
 mod calls;
 mod nickname;
 pub use calls::{
-    ActiveCallLease, AudioDeviceKind, AudioProcessing, AudioRoute, AudioSource, AudioTarget,
-    CallAttemptId, CallConfig, CallEndReason, CallEnding, CallError, CallHandle, CallParticipant,
-    CallPhase, CallSettings, CallSnapshot, CallWarning, Calls, CameraFacing, CameraFailure,
-    CameraTransmission, CaptureState, ClientCallStatus, ConnectionMetrics, ConnectionQuality,
-    FallbackReason, IceServerConfig, InitialMediaSettings, InputMode, InputSettings, LocalAudio,
-    LocalVolumes, MAX_LOCAL_VOLUME_PERCENT, MAX_PLAYBACK_GAIN_PERCENT, MAX_RELEASE_DELAY_MS,
+    ActiveCallLease, AudioDeviceKind, AudioProcessing, AudioRoute, AudioSource, AudioSupport,
+    AudioTarget, CallAttemptId, CallConfig, CallEndReason, CallEnding, CallError, CallHandle,
+    CallParticipant, CallPhase, CallSettings, CallSnapshot, CallWarning, Calls, CameraFacing,
+    CameraFailure, CameraTestEnd, CameraTransmission, CaptureState, ClientCallStatus,
+    ConnectionMetrics, ConnectionQuality, DeviceTestPort, DeviceTestRun, FallbackReason,
+    IceServerConfig, InitialMediaSettings, InputMode, InputSettings, LocalAudio, LocalVolumes,
+    MAX_LOCAL_VOLUME_PERCENT, MAX_PLAYBACK_GAIN_PERCENT, MAX_RELEASE_DELAY_MS,
     MEDIA_REPORT_CHANNEL_CAPACITY, MIN_SENSITIVITY_DBOV, MediaCommand, MediaEngineFactory,
     MediaFatalError, MediaLease, MediaLeaseError, MediaReport, MediaReportKind, MediaReportSink,
     MediaReportSinkError, MediaStartError, MediaStartFuture, MediaTransportState, MediaWarning,
-    MicGate, MicTransmission, NoiseSuppressionLevel, ParticipantPlayback, PlaybackSettings,
-    Publishing, PushToTalkSource, RoomMember, RoomsSnapshot, SCREEN_AUDIO_SLOTS, ScreenShareEnd,
-    ScreenSource, ScreenTransmission, SendAdaptation, Sends, SpeakingState, VideoBinding,
-    VideoCodec, VideoDestination, VideoDestinationId, VideoKind, VideoRouteFence, VideoSlotBinding,
-    VideoTarget, VoiceDeviceState, VoiceErrorCode, VoiceErrorDisposition, VoiceRoom,
-    classify_voice_error, is_fatal_voice_code,
+    MicGate, MicTransmission, MicrophoneTestRun, MicrophoneTestSettings, NoiseSuppressionLevel,
+    ParticipantPlayback, PlaybackSettings, Publishing, PushToTalkSource, RoomMember, RoomsSnapshot,
+    SCREEN_AUDIO_SLOTS, ScreenShareEnd, ScreenSource, ScreenTransmission, SendAdaptation, Sends,
+    SpeakingState, VideoBinding, VideoCodec, VideoDestination, VideoDestinationId, VideoKind,
+    VideoRouteFence, VideoSlotBinding, VideoTarget, VoiceDeviceState, VoiceErrorCode,
+    VoiceErrorDisposition, VoiceRoom, classify_voice_error, is_fatal_voice_code,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use calls::{FakeMediaFactory, FakeMediaLeaseHandle, FakeStartBehavior, FakeVideoDestination};

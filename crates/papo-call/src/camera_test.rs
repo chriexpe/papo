@@ -17,7 +17,7 @@ use crate::{
     test_session::DeviceTests,
 };
 use gstreamer as gst;
-use papo_sdk::{CameraFacing, CameraFailure, VideoDestination};
+use papo_sdk::{CameraFacing, CameraFailure, CameraTestEnd, VideoDestination};
 use std::{
     sync::{
         Arc,
@@ -30,16 +30,6 @@ use std::{
 const WATCH_PERIOD: Duration = Duration::from_millis(50);
 /// The raw format the test captures in: what the preview takes, so it passes through.
 const PREVIEW_FORMAT: &str = "NV12";
-
-/// Why a Test camera ended by itself.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum CameraTestEnd {
-    /// The camera couldn't open, or stopped.
-    Failed(CameraFailure),
-    /// A call opened its camera: the test let it go.
-    CallTookIt,
-}
 
 /// A running Test camera. Dropping it stops the test, lets the camera go and revokes the
 /// destination, on the test's thread: dropping never waits.

@@ -6,6 +6,7 @@ pub(crate) mod camera;
 mod connection_quality;
 pub(crate) mod controls;
 pub(crate) mod coordinator;
+mod device_testing;
 pub(crate) mod errors;
 #[cfg(any(test, feature = "test-support"))]
 pub mod fake_media;
@@ -64,6 +65,10 @@ mod screen_audio_tests;
 mod screen_tests;
 
 pub use connection_quality::{ConnectionMetrics, ConnectionQuality};
+pub use device_testing::{
+    AudioSupport, CameraTestEnd, DeviceTestPort, DeviceTestRun, MicrophoneTestRun,
+    MicrophoneTestSettings,
+};
 pub use errors::{
     VoiceErrorCode, VoiceErrorDisposition, classify_voice_error, is_fatal_voice_code,
 };

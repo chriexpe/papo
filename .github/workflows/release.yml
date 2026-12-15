@@ -17,9 +17,15 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
+  pull-requests: read
 
 jobs:
+  checks:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
   version:
     runs-on: ubuntu-24.04
     steps:
@@ -67,7 +73,7 @@ jobs:
       # The app's only native image is the SDK's, which links GStreamer.
       - uses: ./.github/actions/provision-gstreamer-android
         with:
-          root: ${{ github.workspace }}/.papo/gstreamer-android-1.28.7
+          root: ${{ github.workspace }}/.papo/gstreamer-android
           abis: arm64
 
       - name: Prepare Android signing key
@@ -83,7 +89,7 @@ jobs:
 
       - name: Build signed Android APK
         env:
-          GSTREAMER_ROOT_ANDROID: ${{ github.workspace }}/.papo/gstreamer-android-1.28.7
+          GSTREAMER_ROOT_ANDROID: ${{ github.workspace }}/.papo/gstreamer-android
           PAPO_ANDROID_KEYSTORE: ${{ runner.temp }}/papo-release.jks
           PAPO_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           PAPO_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -121,6 +127,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: papo-android-arm64
           path: |
             ${{ env.ANDROID_APK }}
@@ -143,8 +150,7 @@ jobs:
       - name: Install Flatpak tools
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq flatpak flatpak-builder
+          bash scripts/ci-apt.sh flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       # flatpak-builder's module cache: an unchanged WebKit is not built again.
       - uses: actions/cache@v4
@@ -163,10 +169,12 @@ jobs:
           version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)"
           bundle="Papo-$version-linux-x86_64.flatpak"
           scripts/papo-desktop-flatpak.sh --bundle "$bundle"
+          bash scripts/flatpak-media.sh
           sha256sum "$bundle" > "$bundle.sha256"
           echo "FLATPAK_BUNDLE=$bundle" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: papo-linux-flatpak
           path: |
             ${{ env.FLATPAK_BUNDLE }}
@@ -184,6 +192,7 @@ jobs:
         run: scripts/papo-desktop-arch.sh
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: papo-linux-arch
           path: |
             target/arch/papo-*.tar.zst
@@ -213,6 +222,7 @@ jobs:
         run: scripts/papo-desktop-macos.sh --install-gstreamer
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: papo-macos-universal
           path: |
             target/macos/Papo-*-macos-universal.dmg
@@ -239,39 +249,34 @@ jobs:
         run: ./scripts/papo-desktop-windows.ps1 -TestInstall
       - uses: actions/upload-artifact@v4
         with:
-          name: papo-windows-x86_64
           if-no-files-found: error
+          name: papo-windows-x86_64
           path: |
             target/windows/Papo-*-windows-x86_64.exe
             target/windows/Papo-*-windows-x86_64.exe.sha256
 
   publish:
-    needs: [android, desktop-flatpak, desktop-arch, desktop-macos, desktop-windows]
+    permissions:
+      contents: write
+    needs: [checks, android, desktop-flatpak, desktop-arch, desktop-macos, desktop-windows]
     runs-on: ubuntu-24.04
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     steps:
-      # The notes every release starts with: installing and the known limitations.
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: packaging/release-notes.md
-          sparse-checkout-cone-mode: false
-          path: source
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
+          pattern: 'papo-{android-arm64,linux-flatpak,linux-arch,macos-universal,windows-x86_64}'
+          path: release
           merge-multiple: true
+      - name: Verify every package and render the AUR recipe
+        run: |
+          python3 scripts/release_assets.py release "${GITHUB_REF_NAME#v}"
+          bash -n release/PKGBUILD
       - uses: softprops/action-gh-release@v2
         with:
-          # GitHub's generated list of changes follows these notes.
-          body_path: source/packaging/release-notes.md
-          files: |
-            *.apk
-            *.apk.sha256
-            *.flatpak
-            *.flatpak.sha256
-            *.tar.zst
-            *.tar.zst.sha256
-            *.dmg
-            *.dmg.sha256
-            *.exe
-            *.exe.sha256
+          body_path: packaging/release-notes.md
+          files: release/*
+          fail_on_unmatched_files: true
           generate_release_notes: true

@@ -1,33 +1,8 @@
 name: papo-desktop
 
-# The Rune desktop client on Linux, macOS and Windows. The workspace
-# manifest is watched because Rune’s crate patches live in it.
 on:
-  # The desktop builds on papo-sdk, papo-sdk-ui (and papo-api through them) and papo-call,
-  # so a change to any of them can break it. main and release tags always run it.
-  pull_request:
-    paths:
-      - crates/papo-desktop/**
-      - crates/sdk/api/**
-      - crates/sdk/core/**
-      - crates/sdk/ui/**
-      - crates/papo-call/**
-      - scripts/papo-desktop-check.sh
-      - scripts/deps.sh
-      - scripts/papo-desktop-gstreamer.ps1
-      - scripts/papo-desktop-windows.ps1
-      - packaging/windows/**
-      - .github/workflows/papo-desktop.yml
-      - Cargo.toml
-      - Cargo.lock
-  push:
-    branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  workflow_call:
 
 env:
   CARGO_PROFILE_DEV_DEBUG: "0"
@@ -37,18 +12,13 @@ env:
 jobs:
   papo-desktop:
     runs-on: ubuntu-24.04
-    # Arch, the libraries the AUR package runs on (the Flatpak's SDK is as current): the tests
-    # see the GStreamer and the rest that users get, not the runner's.
     container: archlinux:latest
     steps:
       # git first, so the checkout is a real clone.
       - name: Base packages
         run: pacman -Syu --noconfirm --needed git curl
       - uses: actions/checkout@v5
-      - name: System packages
-        timeout-minutes: 15
-        # scripts/deps.sh prints "sudo pacman -S --needed <packages>" here; the container is root.
-        run: pacman -S --noconfirm --needed $(sh scripts/deps.sh --command | cut -d' ' -f5-)
+      - uses: ./.github/actions/arch
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.CLIPPY_TOOLCHAIN }}
@@ -72,7 +42,10 @@ jobs:
       - uses: actions/checkout@v5
       - name: System packages
         timeout-minutes: 15
-        run: brew install gstreamer pkgconf
+        run: |
+          brew install pkgconf
+          scripts/papo-desktop-macos.sh --provision-only
+          echo "PKG_CONFIG_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/pkgconfig" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.CLIPPY_TOOLCHAIN }}
@@ -87,7 +60,7 @@ jobs:
         run: bash scripts/papo-desktop-check.sh
       - name: Clippy for Intel Macs
         env:
-          # Homebrew's GStreamer is arm64; Clippy only reads its pkg-config data.
+          # The pinned framework contains both architectures.
           PKG_CONFIG_ALLOW_CROSS: "1"
         run: cargo clippy --locked -p papo-desktop --all-targets --target x86_64-apple-darwin -- -D warnings
 

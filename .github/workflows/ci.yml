@@ -3,116 +3,154 @@ name: ci
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+  schedule:
+    - cron: '17 6 * * 1'
+
+permissions:
+  contents: read
+  pull-requests: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: checks-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Keep shared dependency caches small; PRs only restore main's caches.
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
-  # O clippy ganha lints novos a cada versão do Rust. Com `stable` o portão
-  # vira uma bomba-relógio: a cada seis semanas um repositório em que
-  # ninguém mexeu fica vermelho. A versão que barra o merge é fixa e sobe
-  # quando alguém decide subir; o job `clippy-novo` avisa do que vem por aí
-  # sem derrubar nada.
-  CLIPPY_TOOLCHAIN: 1.99.1
 
 jobs:
-  test:
+  scope:
     runs-on: ubuntu-24.04
+    outputs:
+      workspace: ${{ steps.scope.outputs.workspace }}
+      deps: ${{ steps.scope.outputs.deps }}
+      desktop: ${{ steps.scope.outputs.desktop }}
+      compose: ${{ steps.scope.outputs.compose }}
+      format: ${{ steps.scope.outputs.format }}
+      script: ${{ steps.scope.outputs.script }}
+      core: ${{ steps.scope.outputs.core }}
+      protocol: ${{ steps.scope.outputs.protocol }}
+      arm64: ${{ steps.scope.outputs.arm64 }}
+      proof: ${{ steps.scope.outputs.proof }}
+      native: ${{ steps.scope.outputs.native }}
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Dependências de sistema
-        timeout-minutes: 15
-        uses: ./.github/actions/install-linux-deps
-      - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The SDK crates' tests run in papo-sdk.yml (`scripts/papo-sdk-check.sh`, with their
-      # features), on every change that can affect them; repeating them here only doubled
-      # the slowest job. This covers papo-call, the call proof client and the legacy crates.
-      - run: >-
-          cargo test --locked --workspace --exclude papo-desktop
-          --exclude papo-api --exclude papo-sdk --exclude papo-sdk-ui
-          --exclude papo-ffi --exclude papo-test-server
-
-  clippy:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.CLIPPY_TOOLCHAIN }}
-          components: clippy
-      - name: Dependências de sistema
-        timeout-minutes: 15
-        uses: ./.github/actions/install-linux-deps
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: clippy
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D warnings
-
-  # Avisa dos lints que a próxima versão do Rust vai cobrar. Falhar aqui não
-  # barra nada: serve para o aviso chegar antes de virar problema.
-  clippy-novo:
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - name: Dependências de sistema
-        timeout-minutes: 15
-        uses: ./.github/actions/install-linux-deps
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: clippy-stable
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D warnings
-
-  # O `stable` do runner some por baixo dos pés: uma dependência que suba o
-  # mínimo dela passaria batido e só quebraria na máquina de quem instala.
-  # Este job compila exatamente com o rust-version do Cargo.toml.
-  msrv:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - id: msrv
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s tests -p test_ci_scope.py
+      - id: scope
+        if: github.event_name != 'schedule'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/ci_scope.py
+      - name: Validate packaging and build scripts
+        shell: bash
         run: |
-          version=$(grep -m1 '^rust-version' Cargo.toml | cut -d'"' -f2)
+          for script in scripts/*.sh packaging/*.sh packaging/aur/*.sh packaging/aur/PKGBUILD*; do
+            bash -n "$script"
+          done
+          python3 -m py_compile scripts/papo-desktop-macos-libs.py
+          python3 -B -m unittest discover -s tests -p test_release.py
+
+  rust:
+    needs: scope
+    if: needs.scope.outputs.workspace == 'true' || github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(github.event_name == 'schedule' && '["clippy-novo"]' || '["test","clippy","msrv"]') }}
+    steps:
+      - run: pacman -Syu --noconfirm --needed git curl
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/arch
+      - id: rust
+        shell: bash
+        run: |
+          case "${{ matrix.check }}" in
+            msrv) version=$(sed -n 's/^rust-version = "\([^"]*\)"/\1/p' Cargo.toml) ;;
+            clippy) version=1.99.1 ;;
+            *) version=stable ;;
+          esac
+          test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ steps.msrv.outputs.version }}
-      - name: Dependências de sistema
-        timeout-minutes: 15
-        uses: ./.github/actions/install-linux-deps
+          toolchain: ${{ steps.rust.outputs.version }}
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
-          key: msrv
+          key: arch-${{ matrix.check }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo build --locked --workspace --exclude papo-desktop
+      - if: matrix.check == 'test'
+        env:
+          PAPO_REQUIRE_MEDIA_FIXTURES: "1"
+        run: cargo test --locked -p papo-call -p papo-call-proof -p papo-sdk-android-native
+      - if: matrix.check == 'clippy'
+        run: cargo fmt -p papo-call -p papo-call-proof --check
+      - if: startsWith(matrix.check, 'clippy')
+        run: cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D warnings
+      - if: matrix.check == 'msrv'
+        run: cargo build --locked --workspace --exclude papo-desktop
 
-  # Os nomes de pacote em scripts/deps.sh são promessa feita a quem instala.
-  # Este job prova que os do apt existem de verdade, sem baixar nada.
   deps:
+    needs: scope
+    if: needs.scope.outputs.deps == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          sudo apt-get update
-          ./scripts/deps.sh --command \
-            | sed 's/install -y/install -y --dry-run/' | sh
-      - name: Validar scripts de shell
+      - name: Check Ubuntu source-build package names
         run: |
-          bash -n scripts/deps.sh
-          bash -n scripts/ci-install-linux-deps.sh
-          bash -n scripts/papo-desktop-check.sh
+          packages=$(sh scripts/deps.sh --command)
+          [[ $packages == 'sudo apt-get install -y '* ]]
+          read -ra args <<< "${packages#sudo apt-get install -y }"
+          bash scripts/ci-apt.sh --dry-run "${args[@]}"
+
+  desktop:
+    needs: scope
+    if: needs.scope.outputs.desktop == 'true'
+    uses: ./.github/workflows/papo-desktop.yml
+
+  android:
+    needs: scope
+    if: needs.scope.outputs.compose == 'true' || needs.scope.outputs.format == 'true' || needs.scope.outputs.script == 'true'
+    uses: ./.github/workflows/android.yml
+    with:
+      compose: ${{ needs.scope.outputs.compose == 'true' }}
+      format: ${{ needs.scope.outputs.format == 'true' }}
+      script: ${{ needs.scope.outputs.script == 'true' }}
+    secrets: inherit
+
+  sdk:
+    needs: scope
+    if: >-
+      needs.scope.outputs.core == 'true' || needs.scope.outputs.protocol == 'true' ||
+      needs.scope.outputs.arm64 == 'true' || needs.scope.outputs.proof == 'true' ||
+      needs.scope.outputs.native == 'true'
+    uses: ./.github/workflows/papo-sdk.yml
+    with:
+      core: ${{ needs.scope.outputs.core == 'true' }}
+      protocol: ${{ needs.scope.outputs.protocol == 'true' }}
+      arm64: ${{ needs.scope.outputs.arm64 == 'true' }}
+      proof: ${{ needs.scope.outputs.proof == 'true' }}
+      native: ${{ needs.scope.outputs.native == 'true' }}
+
+  passed:
+    name: CI passed
+    if: always()
+    needs: [scope, rust, deps, desktop, android, sdk]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all selected jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e 'all(.[]; .result == "success" or .result == "skipped") and .scope.result == "success"' <<< "$RESULTS"
+          if [[ $GITHUB_REF == refs/tags/* ]]; then
+            jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+          fi

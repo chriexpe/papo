@@ -10,7 +10,7 @@ arrays, or frame handles cross JNI. The native client connects only to loopback.
 
 Install Rust's `x86_64-linux-android` and `aarch64-linux-android` targets,
 Cargo NDK, SDK 37 and NDK 30.0.16248370. Extract the GStreamer **Android**
-1.28.7 universal development archive so that `GSTREAMER_ROOT_ANDROID` contains
+1.28.10 universal development archive so that `GSTREAMER_ROOT_ANDROID` contains
 both `x86_64/lib/pkgconfig` and `arm64/lib/pkgconfig` (defaults to
 `~/Android/gst`). Do not use the host Linux GStreamer packages.
 

@@ -70,10 +70,7 @@ fn chunk_bounds(chunk: &papo_sdk::HistoryChunk) -> Option<(MessageKey, MessageKe
 }
 
 /// The chunk covering `key`, if any.
-fn chunk_of<'a>(
-    snapshot: &'a HistorySnapshot,
-    key: MessageKey,
-) -> Option<&'a papo_sdk::HistoryChunk> {
+fn chunk_of(snapshot: &HistorySnapshot, key: MessageKey) -> Option<&papo_sdk::HistoryChunk> {
     snapshot
         .chunks
         .iter()
@@ -109,46 +106,8 @@ pub(super) async fn load(
     opening: &Opening,
     page_size: u8,
 ) -> Result<Loaded, TimelineError> {
-    let limit = usize::from(page_size);
     match opening {
-        Opening::Live => {
-            let subscription = history.subscribe().await?;
-            if let Some(newest_chunk) = subscription
-                .snapshot
-                .chunks
-                .last()
-                .filter(|chunk| chunk.newest_complete)
-                && let Some((chunk_first, chunk_last)) = chunk_bounds(newest_chunk)
-            {
-                let in_chunk = messages_in_bounds(&subscription.snapshot, chunk_first, chunk_last);
-                if !in_chunk.is_empty() {
-                    let messages: Vec<Arc<Message>> =
-                        in_chunk.into_iter().rev().take(limit).collect();
-                    let mut revalidations = Vec::new();
-                    if !newest_fresh(&subscription.snapshot)
-                        && let Some(guard) = history.revalidate(HistoryQuery {
-                            cursor: None,
-                            order: HistoryOrder::Desc,
-                            limit: Some(page_size),
-                        })
-                    {
-                        revalidations.push(guard);
-                    }
-                    return Ok(Loaded {
-                        messages,
-                        subscription,
-                        revalidations,
-                    });
-                }
-            }
-            let messages = newest(history, page_size).await?;
-            let subscription = history.subscribe().await?;
-            Ok(Loaded {
-                messages,
-                subscription,
-                revalidations: Vec::new(),
-            })
-        }
+        Opening::Live => load_live(history, page_size).await,
         Opening::Focused(cursor) => {
             let messages = neighborhood(history, cursor, page_size).await?;
             let subscription = history.subscribe().await?;
@@ -158,168 +117,218 @@ pub(super) async fn load(
                 revalidations: Vec::new(),
             })
         }
-        Opening::LiveAt(anchor) => {
-            let subscription = history.subscribe().await?;
-            if let Some(newest_chunk) = subscription
-                .snapshot
-                .chunks
-                .last()
-                .filter(|chunk| chunk.newest_complete)
-                && let Some((newest_first, newest_last)) = chunk_bounds(newest_chunk)
-                && let Ok((message, newer)) = held(&subscription.snapshot, *anchor)
+        Opening::LiveAt(anchor) => load_live_at(history, *anchor, page_size).await,
+        Opening::FocusedAt(anchor) => load_focused_at(history, *anchor, page_size).await,
+    }
+}
+
+async fn load_live(history: &HistoryHandle, page_size: u8) -> Result<Loaded, TimelineError> {
+    let limit = usize::from(page_size);
+    let subscription = history.subscribe().await?;
+    if let Some(newest_chunk) = subscription
+        .snapshot
+        .chunks
+        .last()
+        .filter(|chunk| chunk.newest_complete)
+        && let Some((chunk_first, chunk_last)) = chunk_bounds(newest_chunk)
+    {
+        let in_chunk = messages_in_bounds(&subscription.snapshot, chunk_first, chunk_last);
+        if !in_chunk.is_empty() {
+            let messages: Vec<Arc<Message>> = in_chunk.into_iter().rev().take(limit).collect();
+            let mut revalidations = Vec::new();
+            if !newest_fresh(&subscription.snapshot)
+                && let Some(guard) = history.revalidate(&HistoryQuery {
+                    cursor: None,
+                    order: HistoryOrder::Desc,
+                    limit: Some(page_size),
+                })
             {
-                if newer >= MAX_REACH_BACK_PAGES * limit {
-                    return Err(TimelineError::AnchorTooFar);
-                }
-                let cursor = message.cursor().ok_or(TimelineError::InvalidCursor)?;
-                let anchor_key = MessageKey::from_cursor(&cursor)?;
-                if let Some(anchor_chunk) = chunk_of(&subscription.snapshot, anchor_key)
-                    && let Some((anchor_first, _)) = chunk_bounds(anchor_chunk)
-                {
-                    // Stay strictly within `anchor_chunk` so we never bridge an unknown gap.
-                    let older_in_chunk: Vec<Arc<Message>> = subscription
-                        .snapshot
-                        .messages
-                        .iter()
-                        .filter(|m| {
-                            m.cursor()
-                                .and_then(|c| MessageKey::from_cursor(&c).ok())
-                                .is_some_and(|k| k >= anchor_first && k < anchor_key)
-                        })
-                        .cloned()
-                        .collect();
-                    let older_covered =
-                        older_in_chunk.len() >= limit || anchor_chunk.oldest_complete;
-                    let newest_in_chunk =
-                        messages_in_bounds(&subscription.snapshot, newest_first, newest_last);
-                    if older_covered && !newest_in_chunk.is_empty() {
-                        let mut messages: Vec<Arc<Message>> =
-                            newest_in_chunk.into_iter().rev().take(limit).collect();
-                        messages.extend(older_in_chunk.into_iter().rev().take(limit));
-                        messages.push(message);
-                        let mut revalidations = Vec::new();
-                        if !newest_fresh(&subscription.snapshot)
-                            && let Some(guard) = history.revalidate(HistoryQuery {
-                                cursor: None,
-                                order: HistoryOrder::Desc,
-                                limit: Some(page_size),
-                            })
-                        {
-                            revalidations.push(guard);
-                        }
-                        if anchor_chunk.generation != Some(subscription.snapshot.generation)
-                            && let Some(guard) = history.revalidate(HistoryQuery {
-                                cursor: Some(&cursor),
-                                order: HistoryOrder::Desc,
-                                limit: Some(page_size),
-                            })
-                        {
-                            revalidations.push(guard);
-                        }
-                        return Ok(Loaded {
-                            messages,
-                            subscription,
-                            revalidations,
-                        });
-                    }
-                }
+                revalidations.push(guard);
             }
-            // Fall back to synchronous load when the anchor or its older context isn't cached.
-            let newest = newest(history, page_size).await?;
-            let subscription = history.subscribe().await?;
-            let (message, newer) = held(&subscription.snapshot, *anchor)?;
-            let cursor = message.cursor().ok_or(TimelineError::InvalidCursor)?;
-            if newer >= MAX_REACH_BACK_PAGES * limit {
-                return Err(TimelineError::AnchorTooFar);
-            }
-            let mut messages = newest;
-            messages.extend(older(history, &cursor, page_size).await?);
-            messages.push(message);
-            Ok(Loaded {
+            return Ok(Loaded {
                 messages,
                 subscription,
-                revalidations: Vec::new(),
-            })
-        }
-        Opening::FocusedAt(anchor) => {
-            let subscription = history.subscribe().await?;
-            if let Ok((message, _)) = held(&subscription.snapshot, *anchor) {
-                let cursor = message.cursor().ok_or(TimelineError::InvalidCursor)?;
-                let anchor_key = MessageKey::from_cursor(&cursor)?;
-                if let Some(anchor_chunk) = chunk_of(&subscription.snapshot, anchor_key)
-                    && let Some((anchor_first, anchor_last)) = chunk_bounds(anchor_chunk)
-                {
-                    let older_in_chunk: Vec<Arc<Message>> = subscription
-                        .snapshot
-                        .messages
-                        .iter()
-                        .filter(|m| {
-                            m.cursor()
-                                .and_then(|c| MessageKey::from_cursor(&c).ok())
-                                .is_some_and(|k| k >= anchor_first && k < anchor_key)
-                        })
-                        .cloned()
-                        .collect();
-                    let newer_in_chunk: Vec<Arc<Message>> = subscription
-                        .snapshot
-                        .messages
-                        .iter()
-                        .filter(|m| {
-                            m.cursor()
-                                .and_then(|c| MessageKey::from_cursor(&c).ok())
-                                .is_some_and(|k| k > anchor_key && k <= anchor_last)
-                        })
-                        .cloned()
-                        .collect();
-                    let older_covered =
-                        older_in_chunk.len() >= limit || anchor_chunk.oldest_complete;
-                    let newer_covered =
-                        newer_in_chunk.len() >= limit || anchor_chunk.newest_complete;
-                    if older_covered && newer_covered {
-                        let mut messages: Vec<Arc<Message>> =
-                            newer_in_chunk.into_iter().take(limit).collect();
-                        messages.extend(older_in_chunk.into_iter().rev().take(limit));
-                        messages.push(message);
-                        let mut revalidations = Vec::new();
-                        if anchor_chunk.generation != Some(subscription.snapshot.generation) {
-                            if let Some(guard) = history.revalidate(HistoryQuery {
-                                cursor: Some(&cursor),
-                                order: HistoryOrder::Asc,
-                                limit: Some(page_size),
-                            }) {
-                                revalidations.push(guard);
-                            }
-                            if let Some(guard) = history.revalidate(HistoryQuery {
-                                cursor: Some(&cursor),
-                                order: HistoryOrder::Desc,
-                                limit: Some(page_size),
-                            }) {
-                                revalidations.push(guard);
-                            }
-                        }
-                        return Ok(Loaded {
-                            messages,
-                            subscription,
-                            revalidations,
-                        });
-                    }
-                }
-            }
-            // Fall back to synchronous load when the anchor or its neighborhood isn't cached.
-            let _ = newest(history, page_size).await?;
-            let subscription = history.subscribe().await?;
-            let (message, _) = held(&subscription.snapshot, *anchor)?;
-            let cursor = message.cursor().ok_or(TimelineError::InvalidCursor)?;
-            let mut messages = page(history, Some(&cursor), HistoryOrder::Asc, page_size).await?;
-            messages.extend(older(history, &cursor, page_size).await?);
-            messages.push(message);
-            Ok(Loaded {
-                messages,
-                subscription,
-                revalidations: Vec::new(),
-            })
+                revalidations,
+            });
         }
     }
+    let messages = newest(history, page_size).await?;
+    let subscription = history.subscribe().await?;
+    Ok(Loaded {
+        messages,
+        subscription,
+        revalidations: Vec::new(),
+    })
+}
+
+async fn load_live_at(
+    history: &HistoryHandle,
+    anchor: Uuid,
+    page_size: u8,
+) -> Result<Loaded, TimelineError> {
+    let limit = usize::from(page_size);
+    let subscription = history.subscribe().await?;
+    if let Some(newest_chunk) = subscription
+        .snapshot
+        .chunks
+        .last()
+        .filter(|chunk| chunk.newest_complete)
+        && let Some((newest_first, newest_last)) = chunk_bounds(newest_chunk)
+        && let Ok((message, newer)) = held(&subscription.snapshot, anchor)
+    {
+        if newer >= MAX_REACH_BACK_PAGES * limit {
+            return Err(TimelineError::AnchorTooFar);
+        }
+        let cursor = message.cursor().ok_or(TimelineError::InvalidCursor)?;
+        let anchor_key = MessageKey::from_cursor(&cursor)?;
+        if let Some(anchor_chunk) = chunk_of(&subscription.snapshot, anchor_key)
+            && let Some((anchor_first, _)) = chunk_bounds(anchor_chunk)
+        {
+            // Stay strictly within `anchor_chunk` so we never bridge an unknown gap.
+            let older_in_chunk: Vec<Arc<Message>> = subscription
+                .snapshot
+                .messages
+                .iter()
+                .filter(|m| {
+                    m.cursor()
+                        .and_then(|c| MessageKey::from_cursor(&c).ok())
+                        .is_some_and(|k| k >= anchor_first && k < anchor_key)
+                })
+                .cloned()
+                .collect();
+            let older_covered = older_in_chunk.len() >= limit || anchor_chunk.oldest_complete;
+            let newest_in_chunk =
+                messages_in_bounds(&subscription.snapshot, newest_first, newest_last);
+            if older_covered && !newest_in_chunk.is_empty() {
+                let mut messages: Vec<Arc<Message>> =
+                    newest_in_chunk.into_iter().rev().take(limit).collect();
+                messages.extend(older_in_chunk.into_iter().rev().take(limit));
+                messages.push(message);
+                let mut revalidations = Vec::new();
+                if !newest_fresh(&subscription.snapshot)
+                    && let Some(guard) = history.revalidate(&HistoryQuery {
+                        cursor: None,
+                        order: HistoryOrder::Desc,
+                        limit: Some(page_size),
+                    })
+                {
+                    revalidations.push(guard);
+                }
+                if anchor_chunk.generation != Some(subscription.snapshot.generation)
+                    && let Some(guard) = history.revalidate(&HistoryQuery {
+                        cursor: Some(&cursor),
+                        order: HistoryOrder::Desc,
+                        limit: Some(page_size),
+                    })
+                {
+                    revalidations.push(guard);
+                }
+                return Ok(Loaded {
+                    messages,
+                    subscription,
+                    revalidations,
+                });
+            }
+        }
+    }
+    // Fall back to synchronous load when the anchor or its older context isn't cached.
+    let newest = newest(history, page_size).await?;
+    let subscription = history.subscribe().await?;
+    let (message, newer) = held(&subscription.snapshot, anchor)?;
+    let cursor = message.cursor().ok_or(TimelineError::InvalidCursor)?;
+    if newer >= MAX_REACH_BACK_PAGES * limit {
+        return Err(TimelineError::AnchorTooFar);
+    }
+    let mut messages = newest;
+    messages.extend(older(history, &cursor, page_size).await?);
+    messages.push(message);
+    Ok(Loaded {
+        messages,
+        subscription,
+        revalidations: Vec::new(),
+    })
+}
+
+async fn load_focused_at(
+    history: &HistoryHandle,
+    anchor: Uuid,
+    page_size: u8,
+) -> Result<Loaded, TimelineError> {
+    let limit = usize::from(page_size);
+    let subscription = history.subscribe().await?;
+    if let Ok((message, _)) = held(&subscription.snapshot, anchor) {
+        let cursor = message.cursor().ok_or(TimelineError::InvalidCursor)?;
+        let anchor_key = MessageKey::from_cursor(&cursor)?;
+        if let Some(anchor_chunk) = chunk_of(&subscription.snapshot, anchor_key)
+            && let Some((anchor_first, anchor_last)) = chunk_bounds(anchor_chunk)
+        {
+            let older_in_chunk: Vec<Arc<Message>> = subscription
+                .snapshot
+                .messages
+                .iter()
+                .filter(|m| {
+                    m.cursor()
+                        .and_then(|c| MessageKey::from_cursor(&c).ok())
+                        .is_some_and(|k| k >= anchor_first && k < anchor_key)
+                })
+                .cloned()
+                .collect();
+            let newer_in_chunk: Vec<Arc<Message>> = subscription
+                .snapshot
+                .messages
+                .iter()
+                .filter(|m| {
+                    m.cursor()
+                        .and_then(|c| MessageKey::from_cursor(&c).ok())
+                        .is_some_and(|k| k > anchor_key && k <= anchor_last)
+                })
+                .cloned()
+                .collect();
+            let older_covered = older_in_chunk.len() >= limit || anchor_chunk.oldest_complete;
+            let newer_covered = newer_in_chunk.len() >= limit || anchor_chunk.newest_complete;
+            if older_covered && newer_covered {
+                let mut messages: Vec<Arc<Message>> =
+                    newer_in_chunk.into_iter().take(limit).collect();
+                messages.extend(older_in_chunk.into_iter().rev().take(limit));
+                messages.push(message);
+                let mut revalidations = Vec::new();
+                if anchor_chunk.generation != Some(subscription.snapshot.generation) {
+                    if let Some(guard) = history.revalidate(&HistoryQuery {
+                        cursor: Some(&cursor),
+                        order: HistoryOrder::Asc,
+                        limit: Some(page_size),
+                    }) {
+                        revalidations.push(guard);
+                    }
+                    if let Some(guard) = history.revalidate(&HistoryQuery {
+                        cursor: Some(&cursor),
+                        order: HistoryOrder::Desc,
+                        limit: Some(page_size),
+                    }) {
+                        revalidations.push(guard);
+                    }
+                }
+                return Ok(Loaded {
+                    messages,
+                    subscription,
+                    revalidations,
+                });
+            }
+        }
+    }
+    // Fall back to synchronous load when the anchor or its neighborhood isn't cached.
+    let _ = newest(history, page_size).await?;
+    let subscription = history.subscribe().await?;
+    let (message, _) = held(&subscription.snapshot, anchor)?;
+    let cursor = message.cursor().ok_or(TimelineError::InvalidCursor)?;
+    let mut messages = page(history, Some(&cursor), HistoryOrder::Asc, page_size).await?;
+    messages.extend(older(history, &cursor, page_size).await?);
+    messages.push(message);
+    Ok(Loaded {
+        messages,
+        subscription,
+        revalidations: Vec::new(),
+    })
 }
 
 async fn newest(

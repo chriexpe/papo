@@ -261,7 +261,7 @@ impl HistoryHandle {
     /// through the canonical `HistorySubscription` watch stream. Dropping the returned guard
     /// cancels any in-flight work.
     #[must_use]
-    pub fn revalidate(&self, query: HistoryQuery<'_>) -> Option<HistoryRevalidation> {
+    pub fn revalidate(&self, query: &HistoryQuery<'_>) -> Option<HistoryRevalidation> {
         let cursor = query.cursor.map(Point::from);
         let order = query.order;
         let limit = usize::from(query.limit.unwrap_or(30));

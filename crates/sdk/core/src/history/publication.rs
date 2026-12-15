@@ -270,17 +270,16 @@ impl Publication {
             return Ok(());
         }
         let payload = if let Some(old) = previous {
-            let old_bytes = match &old.bytes {
-                Some(bytes) => Arc::clone(bytes),
-                None => {
-                    self.counters
-                        .publication_encodes
-                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    Arc::from(
-                        serde_json::to_vec(old.message.as_ref())
-                            .map_err(|_| CacheError::InvalidData)?,
-                    )
-                }
+            let old_bytes = if let Some(bytes) = &old.bytes {
+                Arc::clone(bytes)
+            } else {
+                self.counters
+                    .publication_encodes
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                Arc::from(
+                    serde_json::to_vec(old.message.as_ref())
+                        .map_err(|_| CacheError::InvalidData)?,
+                )
             };
             let new_bytes = serde_json::to_vec(message).map_err(|_| CacheError::InvalidData)?;
             self.counters

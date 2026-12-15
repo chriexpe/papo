@@ -20,3 +20,5 @@
 # JNA's own classes are reached by reflection and ship no R8 rules.
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }
+# JNA's AWT helper references desktop-only AWT classes absent on Android.
+-dontwarn java.awt.**

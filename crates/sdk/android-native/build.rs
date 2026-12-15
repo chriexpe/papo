@@ -110,10 +110,23 @@ fn main() {
         return;
     }
     println!("cargo:rerun-if-env-changed=PAPO_GST_ABI_ROOT");
+    println!("cargo:rerun-if-env-changed=PAPO_ANDROID_RELEASE_SHRINK");
     let lib =
         PathBuf::from(env::var_os("PAPO_GST_ABI_ROOT").expect("set PAPO_GST_ABI_ROOT")).join("lib");
     // Android rejects unresolved native imports at dlopen, not at APK packaging time.
     println!("cargo:rustc-link-arg=-Wl,--no-undefined");
+    if env::var("PAPO_ANDROID_RELEASE_SHRINK").as_deref() == Ok("1") {
+        let exports = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"))
+            .join("exports.map");
+        println!("cargo:rerun-if-changed={}", exports.display());
+        println!("cargo:rustc-link-arg=-Wl,--gc-sections");
+        println!("cargo:rustc-link-arg=-Wl,--icf=safe");
+        println!("cargo:rustc-link-arg=-Wl,--exclude-libs,ALL");
+        println!(
+            "cargo:rustc-link-arg=-Wl,--version-script={}",
+            exports.display()
+        );
+    }
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     for plugin in PLUGINS {
         println!(

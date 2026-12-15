@@ -1,0 +1,47 @@
+package io.github.chriexpe.papo.compose.ui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.dp
+
+/**
+ * The old Interface density, still read once as Shape and type's starting Spacing (`DeviceLook`);
+ * its dimensions stay at Normal.
+ */
+internal enum class UiDensity(val value: String) {
+    Compact("compact"),
+    Normal("normal"),
+    Comfortable("comfortable"),
+}
+
+/**
+ * Spacing changes independently of Android density/fontScale. Hit regions never shrink below 48dp.
+ */
+@Immutable
+internal data class UiDimensions(val density: UiDensity = UiDensity.Normal) {
+    private fun <T> choose(compact: T, normal: T, comfortable: T): T =
+        when (density) {
+            UiDensity.Compact -> compact
+            UiDensity.Normal -> normal
+            UiDensity.Comfortable -> comfortable
+        }
+
+    val touchSize = 48.dp
+    val screenPadding = choose(12.dp, 20.dp, 24.dp)
+    val floatingPadding = choose(8.dp, 12.dp, 16.dp)
+    val surfaceInset = choose(2.dp, 6.dp, 10.dp)
+    val contentGap = choose(8.dp, 12.dp, 16.dp)
+    val headerHeight = touchSize + surfaceInset * 2
+    val avatarInset = choose(4.dp, 2.dp, 0.dp)
+    val rowPadding = choose(12.dp, 16.dp, 20.dp)
+    val rowVerticalPadding = choose(4.dp, 8.dp, 12.dp)
+    val rowHeight = choose(48.dp, 56.dp, 64.dp)
+    val listIcon = choose(36.dp, 44.dp, 48.dp)
+    val settingsLinkHeight = choose(64.dp, 80.dp, 96.dp)
+    val composerPadding = choose(8.dp, 12.dp, 16.dp)
+    val composerGap = choose(6.dp, 10.dp, 14.dp)
+    val composerTextVertical = choose(8.dp, 12.dp, 16.dp)
+    val attachmentSize = headerHeight
+}
+
+internal val LocalUiDimensions = staticCompositionLocalOf { UiDimensions() }

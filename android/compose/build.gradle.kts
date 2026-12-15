@@ -41,7 +41,6 @@ fun firebaseConfig(debug: Boolean) =
 val releaseKeystore = firebaseValue("PAPO_ANDROID_KEYSTORE")
 
 android {
-    sourceSets["main"].java.srcDir(rootProject.file("shared/src/main/java"))
     sourceSets["main"].assets.srcDir(rootProject.file("../crates/papo-call/notices"))
     namespace = "io.github.chriexpe.papo.compose"
     // Compose 1.13 builds against Android 37.1 or later.
@@ -74,7 +73,12 @@ android {
     buildTypes {
         getByName("debug") { applicationIdSuffix = ".compose" }
         getByName("release") {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
         create("benchmark") {
@@ -114,7 +118,10 @@ android {
             resValue("string", "app_name", if (debug) "Papo Compose" else "Papo")
         }
     }
-    // Both supported languages must remain available when an installed app changes locale offline.
+    // Keep only the two supported languages so unused AndroidX/Play Services translations are
+    // dropped,
+    // while keeping both available offline when switching locale.
+    androidResources { localeFilters += listOf("en", "pt-rBR") }
     bundle { language { enableSplit = false } }
     buildFeatures {
         compose = true
@@ -130,16 +137,22 @@ android {
     }
 }
 
+// Compress native libraries and DEX only in release APKs (distributed directly on GitHub Releases),
+// keeping debug builds uncompressed for fast local install/iteration.
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    variant.packaging.jniLibs.useLegacyPackaging.set(true)
+    variant.packaging.dex.useLegacyPackaging.set(true)
+}
+
 dependencies {
     implementation(project(":sdk"))
-    implementation(libs.work.runtime)
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation(libs.work.runtime.ktx)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     // Captures the content layer once and samples it behind the floating

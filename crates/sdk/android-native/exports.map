@@ -1,0 +1,11 @@
+{
+  global:
+    Java_*;
+    JNI_OnLoad;
+    JNI_OnUnload;
+    uniffi_*;
+    UNIFFI_*;
+    ffi_*;
+  local:
+    *;
+};

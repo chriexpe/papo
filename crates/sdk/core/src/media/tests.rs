@@ -196,7 +196,7 @@ fn global_media_eviction_uses_last_access_and_retires_all_shared_refs() {
             })
             .await
             .unwrap();
-        store.touch(first).await.unwrap();
+        store.touch(first);
         assert!(store.evict_one(Space::Ordinary).await.unwrap().is_some());
         assert!(store.root.media_content(&first).exists());
         assert!(!store.root.media_content(&second).exists());

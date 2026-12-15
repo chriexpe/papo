@@ -51,10 +51,7 @@ impl MediaStore {
             }
         }
         // Repairable read failure: acquire exclusive write gate, re-check authorization, and revoke.
-        let error = match result {
-            Ok(_) => unreachable!(),
-            Err(error) => error,
-        };
+        let Err(error) = result else { unreachable!() };
         let _gate = self.gate.write().await;
         session.inner.epochs.validate(epoch.generation)?;
         if self.reference(session.account(), source).await?.as_ref() != Some(&reference) {

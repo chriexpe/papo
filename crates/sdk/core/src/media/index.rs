@@ -292,7 +292,7 @@ impl MediaStore {
         }
         let account = account_key(account);
         let source = source_key(source)?;
-        let row: Option<(Vec<u8>, Vec<u8>, Option<i64>, Option<i64>)> = self
+        let row: Option<RefCheckRow> = self
             .read_index(move |tx| {
                 tx.query_row(
                     "SELECT refs.digest,metadata,files.checked_bytes,files.checked_modified_ns
@@ -620,11 +620,12 @@ impl MediaStore {
     }
 
     /// Marks `digest`'s file the most recently used, so eviction takes it last.
-    pub(super) async fn touch(&self, digest: [u8; 32]) -> Result<(), MediaError> {
+    pub(super) fn touch(&self, digest: [u8; 32]) {
         self.note_access(digest, None);
-        Ok(())
     }
 }
+
+type RefCheckRow = (Vec<u8>, Vec<u8>, Option<i64>, Option<i64>);
 
 /// Who hears that a picture reads differently, and which picture.
 #[derive(Clone)]

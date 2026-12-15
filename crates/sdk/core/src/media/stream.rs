@@ -245,10 +245,8 @@ async fn held(
             .await?;
         return Ok(None);
     };
-    // Watched again: the video space evicts it last. The file plays all the same if this fails.
-    if let Err(error) = store.touch(reference.digest).await {
-        log::debug!("a held video was not marked used: {error}");
-    }
+    // Watched again: the video space evicts it last.
+    store.touch(reference.digest);
     let mut coverage = Coverage::default();
     coverage.insert(0, total);
     Ok(Some(MediaStream {

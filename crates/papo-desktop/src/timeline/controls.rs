@@ -121,6 +121,9 @@ fn round_button(key: &'static str, glyph: &'static rune::Icon, label: &str, look
         .center()
         .radius(JUMP_BUTTON_PT / 2.0)
         .pill_surface(look)
+        // Rune commits scroll observers immediately. Let the jump controls fade in
+        // while the rows take their new positions in the same frame.
+        .enter_in_instant()
         .role("button")
         .label(label.to_owned())
         .focusable(true)

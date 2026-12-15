@@ -24,9 +24,12 @@ synthetic-camera = []
 # Rune is pre-release and moves daily. It is pinned to one upstream `dev`
 # revision, matching the workspace [patch] table.
 # Select features explicitly. Papo registers its own fonts (src/fonts.rs).
-rune = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b79a47589e5fd532900", default-features = false, features = [
+rune = { git = "https://github.com/anomalyco/rune", rev = "a5696b614af0d679ce891a22dbce43ad1bf85e17", default-features = false, features = [
     "accessibility",
+    # Keep the software startup path and Linux GL fallback across Rune’s feature split.
+    "cpu-boot",
     "dbus",
+    "gles",
     # Rune gates each decoder separately from the image crate used for copying.
     # These cover avatars, server icons, chat pictures and animated media.
     "gif",
@@ -34,6 +37,8 @@ rune = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b
     "png",
     "webp",
     "metal-backend",
+    # Retain the Metal fallback and WGSL compiler for Papo’s glass compositor.
+    "wgpu-metal-fallback",
     # The FileChooser portal on Linux (rfd on macOS and Windows), for
     # attaching files (docs/design.md §14.1).
     "native-file-dialog",
@@ -46,13 +51,13 @@ rune = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b
     # without a title in them, as the fork built them.
     "wayland-csd-frame",
 ] }
-rune-i18n = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b79a47589e5fd532900" }
+rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "a5696b614af0d679ce891a22dbce43ad1bf85e17" }
 # A control's own tooltip (`tooltip`): Rune's headless delay machine and floating placement,
 # since `El::help` draws one look per window. Rune's own crate; no new third-party crates.
-rune-headless = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b79a47589e5fd532900" }
+rune-headless = { git = "https://github.com/anomalyco/rune", rev = "a5696b614af0d679ce891a22dbce43ad1bf85e17" }
 # System notifications (`docs/design.md` §8): the Notification portal in
 # Flatpak, org.freedesktop.Notifications outside it (R-010).
-rune-notify = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b79a47589e5fd532900" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "a5696b614af0d679ce891a22dbce43ad1bf85e17" }
 papo-sdk = { path = "../sdk/core" }
 # The rail's per-server badge aggregates (ServerListService::subscribe_badges).
 papo-sdk-ui = { path = "../sdk/ui" }
@@ -79,10 +84,10 @@ chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 unicode-segmentation = "1.13"
 icu_properties = { version = "2.3", default-features = false, features = ["compiled_data"] }
 # Code blocks' syntax colours: Rune's highlighter, at Rune's revision.
-rune-highlights = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b79a47589e5fd532900" }
+rune-highlights = { git = "https://github.com/anomalyco/rune", rev = "a5696b614af0d679ce891a22dbce43ad1bf85e17" }
 # Liquid glass on the floating surfaces (`docs/design.md` §5): `Fx::lens` bends
 # what is behind a pill at its rim. Rune's own effect layers, at Rune's pin.
-rune-fx = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b79a47589e5fd532900" }
+rune-fx = { git = "https://github.com/anomalyco/rune", rev = "a5696b614af0d679ce891a22dbce43ad1bf85e17" }
 # The texture format of Rune's isolated layers, which the glass compositor
 # names to rune-fx; the version Rune locks.
 wgpu = { version = "30.0.1", default-features = false }
@@ -161,7 +166,7 @@ glib-sys = "0.21.5"
 gobject-sys = "0.21.5"
 
 [build-dependencies]
-rune-i18n = { git = "https://github.com/chriexpe/rune", rev = "51cbe630b8fe04ee8bb59b79a47589e5fd532900", features = ["codegen"] }
+rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "a5696b614af0d679ce891a22dbce43ad1bf85e17", features = ["codegen"] }
 
 [dev-dependencies]
 papo-test-server = { path = "../sdk/test-server" }

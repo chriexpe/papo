@@ -35,11 +35,17 @@ internal sealed interface ViewportEvent {
 
     data class Positioned(val serial: ULong) : ViewportEvent
 
+    /** A user gesture interrupted an active jump animation without superseding it. */
+    data class Interrupted(val serial: ULong, val nearBottom: Boolean) : ViewportEvent
+
     data class Terminal(val serial: ULong, val result: NavigationResult) : ViewportEvent
 
     data object LatestRequested : ViewportEvent
 
     data object Settled : ViewportEvent
+
+    /** A user gesture interrupted an active return-to-latest animation before it reached bottom. */
+    data class LatestInterrupted(val nearBottom: Boolean) : ViewportEvent
 
     data class NearBottomChanged(val nearBottom: Boolean) : ViewportEvent
 
@@ -71,6 +77,10 @@ internal fun reduceViewport(phase: ViewportPhase, event: ViewportEvent): Viewpor
             if (phase is ViewportPhase.Navigating && phase.serial == event.serial)
                 ViewportPhase.Free(following = false)
             else phase
+        is ViewportEvent.Interrupted ->
+            if (phase is ViewportPhase.Navigating && phase.serial == event.serial)
+                ViewportPhase.Free(following = event.nearBottom)
+            else phase
         is ViewportEvent.Terminal ->
             if (
                 phase is ViewportPhase.Navigating &&
@@ -82,6 +92,10 @@ internal fun reduceViewport(phase: ViewportPhase, event: ViewportEvent): Viewpor
         ViewportEvent.LatestRequested -> ViewportPhase.ReturningToLatest
         ViewportEvent.Settled ->
             if (phase is ViewportPhase.ReturningToLatest) ViewportPhase.Free(following = true)
+            else phase
+        is ViewportEvent.LatestInterrupted ->
+            if (phase is ViewportPhase.ReturningToLatest)
+                ViewportPhase.Free(following = event.nearBottom)
             else phase
         is ViewportEvent.NearBottomChanged ->
             if (phase is ViewportPhase.Free && !phase.autoScrolling)

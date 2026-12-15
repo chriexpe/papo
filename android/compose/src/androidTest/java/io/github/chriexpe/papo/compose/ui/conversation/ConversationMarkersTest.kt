@@ -3,8 +3,10 @@ package io.github.chriexpe.papo.compose.ui.conversation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -13,44 +15,42 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import io.github.chriexpe.papo.compose.session.label
-import io.github.chriexpe.papo.compose.ui.messages.key
-import io.github.chriexpe.papo.compose.ui.settings.label
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
 class ConversationMarkersTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun movingMarkersDoNotMoveReverseLayoutMessagesOrInterceptTouches() = exercise(true)
-
-    @Test fun movingMarkersDoNotMoveNormalLayoutMessagesOrInterceptTouches() = exercise(false)
-
-    @Test fun endMarkerTracksTheBottomOfAReverseLayoutMessage() = exercise(true, before = false)
-
-    private fun exercise(reverse: Boolean, before: Boolean = true) {
-        val marker = mutableStateOf("row-6")
-        val label = if (before) "Unread below" else "Unread above"
-        val avatars = mutableStateOf(true)
-        val viewportHeight = mutableStateOf(400)
+    @Test
+    fun halosAnchorToOuterScreenEdgesWithoutMovingRowsOrBlockingTouches() {
+        val haloState = mutableStateOf(UnreadHaloState(top = true, bottom = true))
+        val headerHeight = mutableStateOf(56)
+        val composerHeight = mutableStateOf(64)
         var clicked: Int? = null
         lateinit var list: LazyListState
+
         compose.setContent {
             MaterialTheme {
                 list = rememberLazyListState(initialFirstVisibleItemIndex = 4)
-                Box(Modifier.size(320.dp, viewportHeight.value.dp)) {
+                Box(Modifier.size(320.dp, 420.dp).testTag("screen-root")) {
                     LazyColumn(
                         state = list,
-                        reverseLayout = reverse,
-                        contentPadding = PaddingValues(top = 40.dp, bottom = 64.dp),
-                        modifier = Modifier.testTag("marker-test-list"),
+                        reverseLayout = true,
+                        contentPadding =
+                            PaddingValues(
+                                top = headerHeight.value.dp,
+                                bottom = composerHeight.value.dp,
+                            ),
+                        modifier = Modifier.fillMaxSize().testTag("marker-test-list"),
                     ) {
                         items((0..20).toList(), key = { "row-$it" }) { n ->
                             Box(
@@ -62,63 +62,92 @@ class ConversationMarkersTest {
                             }
                         }
                     }
-                    ReadBoundaryOverlay(
-                        list,
-                        listOf(
-                            ReadBoundary(
-                                marker.value,
-                                label,
-                                "boundary",
-                                before,
-                                if (before) "↓" else "↑",
-                            )
-                        ),
-                        40.dp,
-                        64.dp,
-                        avatars.value,
+                    UnreadEdgeHalos(state = haloState.value, modifier = Modifier.fillMaxSize())
+                    // Floating header & composer pills layered in front of the halos.
+                    Box(
+                        Modifier.align(Alignment.TopCenter)
+                            .padding(top = 12.dp)
+                            .fillMaxWidth()
+                            .height(headerHeight.value.dp)
+                            .testTag("floating-header")
+                    )
+                    Box(
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = 12.dp)
+                            .fillMaxWidth()
+                            .height(composerHeight.value.dp)
+                            .testTag("floating-composer")
                     )
                 }
             }
         }
-        compose.onNodeWithTag("boundary").assertIsDisplayed()
+
+        val rootBounds = compose.onNodeWithTag("screen-root").fetchSemanticsNode().boundsInRoot
+        val topHaloBounds =
+            compose
+                .onNodeWithTag("unread-halo-top")
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val bottomHaloBounds =
+            compose
+                .onNodeWithTag("unread-halo-bottom")
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+
+        // Halos must originate from the actual outer screen edges, NOT inner header/composer edges.
+        assertEquals(rootBounds.top, topHaloBounds.top, 1f)
+        assertEquals(rootBounds.bottom, bottomHaloBounds.bottom, 1f)
+
         val boundsBefore =
-            (4..7).associateWith {
+            (5..7).associateWith {
                 compose.onNodeWithTag("row-$it").fetchSemanticsNode().boundsInRoot
             }
         val index = list.firstVisibleItemIndex
         val offset = list.firstVisibleItemScrollOffset
-        fun assertAnchor(row: Int) {
-            val line = compose.onNodeWithTag("boundary").fetchSemanticsNode().boundsInRoot.center.y
-            val rowBounds = compose.onNodeWithTag("row-$row").fetchSemanticsNode().boundsInRoot
-            val top = if (before) rowBounds.top else rowBounds.bottom
-            assertEquals("Overlay must follow the physical message boundary", top, line, 2f)
-        }
-        assertAnchor(6)
-        compose.runOnIdle { marker.value = "row-5" }
+
+        // Changing halo state independently must not shift message geometry or scroll position.
+        compose.runOnIdle { haloState.value = UnreadHaloState(top = true, bottom = false) }
         compose.waitForIdle()
+        compose.onNodeWithTag("unread-halo-top").assertIsDisplayed()
+        compose.onNodeWithTag("unread-halo-bottom").assertDoesNotExist()
         assertEquals(index, list.firstVisibleItemIndex)
         assertEquals(offset, list.firstVisibleItemScrollOffset)
         boundsBefore.forEach { (n, bounds) ->
             assertEquals(
-                "Changing only the unread ID must not change row geometry",
+                "Changing unread halo visibility must not move rows",
                 bounds,
                 compose.onNodeWithTag("row-$n").fetchSemanticsNode().boundsInRoot,
             )
         }
-        assertAnchor(5)
-        compose.onNodeWithTag("boundary").performTouchInput {
-            click(Offset(10f, center.y + if (before) 4f else -4f))
-        }
+
+        // Expanding composer and header must not displace the outer screen-edge halo anchors.
         compose.runOnIdle {
-            assertEquals("Read indicators must not consume message taps", 5, clicked)
+            haloState.value = UnreadHaloState(top = true, bottom = true)
+            headerHeight.value = 96
+            composerHeight.value = 128
         }
-        compose.runOnIdle { avatars.value = false }
-        compose.onNodeWithContentDescription(label).assertIsDisplayed()
-        assertAnchor(5)
-        compose.runOnIdle { viewportHeight.value = 340 }
         compose.waitForIdle()
-        assertAnchor(5)
-        compose.onNodeWithTag("marker-test-list").performScrollToIndex(15)
-        compose.onNodeWithTag("boundary").assertDoesNotExist()
+        assertEquals(
+            rootBounds.top,
+            compose.onNodeWithTag("unread-halo-top").fetchSemanticsNode().boundsInRoot.top,
+            1f,
+        )
+        assertEquals(
+            rootBounds.bottom,
+            compose.onNodeWithTag("unread-halo-bottom").fetchSemanticsNode().boundsInRoot.bottom,
+            1f,
+        )
+
+        // Halos must never intercept message taps.
+        compose.onNodeWithTag("row-6").performClick()
+        compose.runOnIdle { assertEquals(6, clicked) }
+
+        // Clearing both halos removes both semantic indicators cleanly.
+        compose.runOnIdle { haloState.value = UnreadHaloState(top = false, bottom = false) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("unread-halo-top").assertDoesNotExist()
+        compose.onNodeWithTag("unread-halo-bottom").assertDoesNotExist()
     }
 }

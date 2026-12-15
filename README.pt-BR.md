@@ -149,16 +149,29 @@ E melhor ainda: **o desfoque e a troca de fundo da câmera rodam 100% localmente
 ## Quatro plataformas, um núcleo em Rust
 
 ```mermaid
-flowchart LR
-    BE["papo-backend (Servidor auto-hospedado)"] <--> API["crates/sdk/api - REST & Gateway"]
-    API <--> CORE["crates/sdk/core - Sync, Cache, Estado, IA Câmera"]
-    CORE --> UI["crates/sdk/ui - Timelines e View Models"]
-    CORE --> CALL["crates/papo-call - WebRTC + GStreamer"]
-    UI --> DESK["crates/papo-desktop - Rust + Rune"]
+flowchart TD
+    BE["papo-backend — Servidor auto-hospedado"]
+
+    subgraph RUST["Núcleo Rust Compartilhado"]
+        API["crates/sdk/api — REST / Gateway"]
+        CORE["crates/sdk/core — Sync, Cache, IA Câmera"]
+        UI["crates/sdk/ui — Timelines, View Models"]
+        CALL["crates/papo-call — WebRTC, GStreamer"]
+        API --> CORE
+        CORE --> UI
+        CORE --> CALL
+    end
+
+    FFI["crates/sdk/ffi + android-native — UniFFI"]
+    DESK["crates/papo-desktop — Rust + Rune (Linux, Windows, macOS)"]
+    AND["android/compose — Kotlin + Jetpack Compose"]
+
+    BE --> API
+    UI --> DESK
     CALL --> DESK
-    UI --> FFI["crates/sdk/ffi + android-native - UniFFI"]
+    UI --> FFI
     CALL --> FFI
-    FFI --> AND["android/compose - Kotlin + Jetpack Compose"]
+    FFI --> AND
 ```
 
 | Plataforma | Arquitetura | Empacotamento |

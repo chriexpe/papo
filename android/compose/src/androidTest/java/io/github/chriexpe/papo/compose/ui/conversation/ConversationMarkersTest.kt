@@ -2,6 +2,7 @@ package io.github.chriexpe.papo.compose.ui.conversation
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +33,8 @@ class ConversationMarkersTest {
 
     @Test
     fun halosAnchorToOuterScreenEdgesWithoutMovingRowsOrBlockingTouches() {
-        val haloState = mutableStateOf(UnreadHaloState(top = true, bottom = true))
+        val haloState =
+            mutableStateOf(UnreadHaloState(top = 1f, bottom = 0.6f, remainingCatchUp = 8))
         val headerHeight = mutableStateOf(56)
         val composerHeight = mutableStateOf(64)
         var clicked: Int? = null
@@ -53,17 +55,22 @@ class ConversationMarkersTest {
                         modifier = Modifier.fillMaxSize().testTag("marker-test-list"),
                     ) {
                         items((0..20).toList(), key = { "row-$it" }) { n ->
-                            Box(
-                                Modifier.fillMaxWidth().height(64.dp).testTag("row-$n").clickable {
-                                    clicked = n
+                            Column(Modifier.fillMaxWidth()) {
+                                if (n == 6) NewMessagesDivider()
+                                Box(
+                                    Modifier.fillMaxWidth()
+                                        .height(64.dp)
+                                        .testTag("row-$n")
+                                        .clickable {
+                                            clicked = n
+                                        }
+                                ) {
+                                    Text("Message $n")
                                 }
-                            ) {
-                                Text("Message $n")
                             }
                         }
                     }
                     UnreadEdgeHalos(state = haloState.value, modifier = Modifier.fillMaxSize())
-                    // Floating header & composer pills layered in front of the halos.
                     Box(
                         Modifier.align(Alignment.TopCenter)
                             .padding(top = 12.dp)
@@ -96,6 +103,9 @@ class ConversationMarkersTest {
                 .fetchSemanticsNode()
                 .boundsInRoot
 
+        // Stationary inline "New messages" divider is visible alongside the catch-up halos.
+        compose.onNodeWithTag("new-messages-divider").assertIsDisplayed()
+
         // Halos must originate from the actual outer screen edges, NOT inner header/composer edges.
         assertEquals(rootBounds.top, topHaloBounds.top, 1f)
         assertEquals(rootBounds.bottom, bottomHaloBounds.bottom, 1f)
@@ -107,8 +117,10 @@ class ConversationMarkersTest {
         val index = list.firstVisibleItemIndex
         val offset = list.firstVisibleItemScrollOffset
 
-        // Changing halo state independently must not shift message geometry or scroll position.
-        compose.runOnIdle { haloState.value = UnreadHaloState(top = true, bottom = false) }
+        // Changing halo intensity independently must not shift message geometry or scroll position.
+        compose.runOnIdle {
+            haloState.value = UnreadHaloState(top = 0.4f, bottom = 0f, remainingCatchUp = 4)
+        }
         compose.waitForIdle()
         compose.onNodeWithTag("unread-halo-top").assertIsDisplayed()
         compose.onNodeWithTag("unread-halo-bottom").assertDoesNotExist()
@@ -116,7 +128,7 @@ class ConversationMarkersTest {
         assertEquals(offset, list.firstVisibleItemScrollOffset)
         boundsBefore.forEach { (n, bounds) ->
             assertEquals(
-                "Changing unread halo visibility must not move rows",
+                "Changing unread halo intensity must not move rows",
                 bounds,
                 compose.onNodeWithTag("row-$n").fetchSemanticsNode().boundsInRoot,
             )
@@ -124,7 +136,7 @@ class ConversationMarkersTest {
 
         // Expanding composer and header must not displace the outer screen-edge halo anchors.
         compose.runOnIdle {
-            haloState.value = UnreadHaloState(top = true, bottom = true)
+            haloState.value = UnreadHaloState(top = 1f, bottom = 1f, remainingCatchUp = 4)
             headerHeight.value = 96
             composerHeight.value = 128
         }
@@ -145,7 +157,9 @@ class ConversationMarkersTest {
         compose.runOnIdle { assertEquals(6, clicked) }
 
         // Clearing both halos removes both semantic indicators cleanly.
-        compose.runOnIdle { haloState.value = UnreadHaloState(top = false, bottom = false) }
+        compose.runOnIdle {
+            haloState.value = UnreadHaloState(top = 0f, bottom = 0f, remainingCatchUp = null)
+        }
         compose.waitForIdle()
         compose.onNodeWithTag("unread-halo-top").assertDoesNotExist()
         compose.onNodeWithTag("unread-halo-bottom").assertDoesNotExist()

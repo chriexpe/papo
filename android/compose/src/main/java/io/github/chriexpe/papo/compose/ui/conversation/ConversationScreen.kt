@@ -259,6 +259,8 @@ internal fun ConversationScreen(
     var pickerTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     var composerHeight by remember { mutableStateOf(90.dp) }
     var highlighted by remember(draftKey) { mutableStateOf<String?>(null) }
+    var heldNewMessagesBefore by remember(draftKey) { mutableStateOf<String?>(null) }
+    var newMessagesCaptured by remember(draftKey) { mutableStateOf(false) }
     var navigationSerial by remember(draftKey) { mutableLongStateOf(0L) }
     var jumpWindowRequest by remember(draftKey) { mutableStateOf<Pair<ULong, Int>?>(null) }
     var pendingSeekRequest by remember(draftKey) { mutableStateOf<Int?>(null) }
@@ -309,6 +311,30 @@ internal fun ConversationScreen(
             showingMembers ||
             reactingTo != null
     val currentBlocked by rememberUpdatedState(readingBlocked)
+    val liveUnreadStart =
+        remember(rows) {
+            rows.firstNotNullOfOrNull { (it as? FfiTimelineItem.Unread)?.beforeMessageId }
+        }
+    LaunchedEffect(draftKey, liveUnreadStart, nearBottom, readingBlocked, positionReady) {
+        if (!newMessagesCaptured && rows.any { it.messageId() != null }) {
+            heldNewMessagesBefore = liveUnreadStart
+            newMessagesCaptured = true
+        } else if (
+            heldNewMessagesBefore == null &&
+                liveUnreadStart != null &&
+                (!nearBottom || readingBlocked || !positionReady)
+        ) {
+            heldNewMessagesBefore = liveUnreadStart
+        }
+    }
+    val unreadHaloState =
+        rememberUnreadHaloState(
+            list = listState,
+            rows = rows,
+            catchUp = catchUp,
+            catchUpEnabled = appearance.catchUpHourglass,
+            olderExhausted = window?.olderExhausted == true,
+        )
 
     fun rowAt(index: Int): FfiTimelineItem = rows.newestFirst(index)
     val target: String? =
@@ -580,6 +606,7 @@ internal fun ConversationScreen(
                     // The pressed message stays lit above its sheet (§5); the message replied to or
                     // edited while its bar is open (`docs/design.md` §4, highlight.selected).
                     lit = selected ?: editing?.id ?: composer.reply,
+                    newMessagesBefore = heldNewMessagesBefore,
                     interactive = !overlayBlocking && viewedMedia == null,
                     activePlayer = activeMedia,
                     interactions = routed,
@@ -610,18 +637,7 @@ internal fun ConversationScreen(
                 )
             }
 
-            ConversationUnreadHalos(
-                list = listState,
-                rows = rows,
-                unreadStartId =
-                    rows.firstNotNullOfOrNull { (it as? FfiTimelineItem.Unread)?.beforeMessageId },
-                catchUp = catchUp,
-                catchUpEnabled = appearance.catchUpHourglass,
-                arrivals = reading?.arrivals,
-                live = live,
-                olderExhausted = window?.olderExhausted == true,
-                newerExhausted = window?.newerExhausted == true,
-            )
+            ConversationUnreadHalos(state = unreadHaloState)
 
             Box(Modifier.fillMaxSize().navigationBarsPadding()) {
                 // The call row tucks into its capsule while reading older messages or typing
@@ -667,6 +683,7 @@ internal fun ConversationScreen(
                 ConversationShortcuts(
                     composerHeight = composerHeight,
                     hourglass = appearance.catchUpHourglass && catchUp != null,
+                    haloState = unreadHaloState,
                     latest =
                         (!nearBottom || !live || appearance.catchUpHourglass && catchUp != null) &&
                             rows.isNotEmpty(),

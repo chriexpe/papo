@@ -1,24 +1,20 @@
 package io.github.chriexpe.papo.compose.ui.conversation
 
-import com.papo.sdk.generated.FfiHistoryCursor
-import com.papo.sdk.generated.FfiTimelineArrivals
 import com.papo.sdk.generated.FfiTimelineCatchUp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UnreadHalosTest {
-    private val ids = (0..19).map { "m-$it" }
+    private val ids = (0..59).map { "m-$it" }
 
     private fun halos(
         oldestVisible: Int?,
         newestVisible: Int?,
-        unreadStartId: String? = null,
         catchUp: FfiTimelineCatchUp? = null,
         catchUpEnabled: Boolean = true,
-        arrivals: FfiTimelineArrivals? = null,
-        live: Boolean = true,
         olderExhausted: Boolean = false,
-        newerExhausted: Boolean = true,
         rowIds: List<String?> = ids,
         gapIndices: Set<Int> = emptySet(),
     ): UnreadHaloState =
@@ -28,105 +24,27 @@ class UnreadHalosTest {
             isGapAt = { it in gapIndices },
             oldestVisibleChrono = oldestVisible,
             newestVisibleChrono = newestVisible,
-            unreadStartId = unreadStartId,
             catchUp = catchUp,
             catchUpEnabled = catchUpEnabled,
-            arrivals = arrivals,
-            live = live,
             olderExhausted = olderExhausted,
-            newerExhausted = newerExhausted,
         )
 
     @Test
-    fun noUnreadStateProducesNoHalos() {
-        assertEquals(UnreadHaloState(top = false, bottom = false), halos(10, 19))
-    }
-
-    @Test
-    fun arrivalsBelowViewportShowOnlyBottomHalo() {
-        val arrivals =
-            FfiTimelineArrivals(
-                count = 3uL,
-                oldestUnseen = FfiHistoryCursor(createdAt = "2026-12-15T00:00:17Z", id = "m-17"),
-                liveHead = FfiHistoryCursor(createdAt = "2026-12-15T00:00:19Z", id = "m-19"),
-            )
-        assertEquals(
-            UnreadHaloState(top = false, bottom = true),
-            halos(oldestVisible = 5, newestVisible = 14, arrivals = arrivals),
-        )
-        // Once scrolled down to expose liveHead, bottom halo clears.
-        assertEquals(
-            UnreadHaloState(top = false, bottom = false),
-            halos(oldestVisible = 12, newestVisible = 19, arrivals = arrivals),
-        )
-    }
-
-    @Test
-    fun unreadStartAboveOrBelowViewportTriggersCorrespondingHalos() {
-        // Unread begins at m-10; viewing m-0..m-8 -> unread below.
-        assertEquals(
-            UnreadHaloState(top = false, bottom = true),
-            halos(oldestVisible = 0, newestVisible = 8, unreadStartId = "m-10"),
-        )
-        // Viewing m-12..m-15 -> unread both above (m-10..m-11) and below (m-16..m-19).
-        assertEquals(
-            UnreadHaloState(top = true, bottom = true),
-            halos(oldestVisible = 12, newestVisible = 15, unreadStartId = "m-10"),
-        )
-        // Viewing m-12..m-19 -> unread only above.
-        assertEquals(
-            UnreadHaloState(top = true, bottom = false),
-            halos(oldestVisible = 12, newestVisible = 19, unreadStartId = "m-10"),
-        )
-    }
-
-    @Test
-    fun catchUpBlockSupportsSimultaneousAndIndependentHalos() {
+    fun noCatchUpOrDisabledProducesNoHalos() {
+        assertEquals(UnreadHaloState(0f, 0f, null), halos(50, 59))
         val catchUp =
             FfiTimelineCatchUp(
-                startAfterId = "m-3",
-                startTargetId = "m-4",
-                endBeforeId = "m-15",
-                needsHistory = false,
-                seeking = false,
-            )
-        // At bottom (m-15..m-19): catch-up is strictly above -> top only.
-        assertEquals(
-            UnreadHaloState(top = true, bottom = false),
-            halos(oldestVisible = 15, newestVisible = 19, catchUp = catchUp),
-        )
-        // Inside middle of catch-up (m-8..m-11): unread catch-up both above and below -> both!
-        assertEquals(
-            UnreadHaloState(top = true, bottom = true),
-            halos(oldestVisible = 8, newestVisible = 11, catchUp = catchUp),
-        )
-        // Scrolled to start of catch-up (m-4..m-9): nothing above, unread below -> bottom only.
-        assertEquals(
-            UnreadHaloState(top = false, bottom = true),
-            halos(oldestVisible = 4, newestVisible = 9, catchUp = catchUp),
-        )
-        // Entire catch-up visible (m-4..m-14): both clear.
-        assertEquals(
-            UnreadHaloState(top = false, bottom = false),
-            halos(oldestVisible = 4, newestVisible = 14, catchUp = catchUp),
-        )
-    }
-
-    @Test
-    fun catchUpDisabledSuppressesCatchUpHalosWhileKeepingArrivals() {
-        val catchUp =
-            FfiTimelineCatchUp(
-                startAfterId = "m-3",
-                startTargetId = "m-4",
-                endBeforeId = "m-15",
+                startAfterId = "m-39",
+                startTargetId = "m-40",
+                endBeforeId = "m-50",
                 needsHistory = false,
                 seeking = false,
             )
         assertEquals(
-            UnreadHaloState(top = false, bottom = false),
+            UnreadHaloState(0f, 0f, null),
             halos(
-                oldestVisible = 15,
-                newestVisible = 19,
+                oldestVisible = 50,
+                newestVisible = 57,
                 catchUp = catchUp,
                 catchUpEnabled = false,
             ),
@@ -134,8 +52,72 @@ class UnreadHalosTest {
     }
 
     @Test
-    fun unloadedCatchUpHistoryKeepsTopHaloActive() {
+    fun distantCatchUpBlockStaysQuietAndRampsInWhenNear() {
+        // Catch-up covers m-10..m-19 (10 messages, endBefore = m-20).
         val catchUp =
+            FfiTimelineCatchUp(
+                startAfterId = "m-9",
+                startTargetId = "m-10",
+                endBeforeId = "m-20",
+                needsHistory = false,
+                seeking = false,
+            )
+        // Far below (viewing m-45..m-52, 25 rows away from m-19): completely quiet!
+        val farBelow = halos(oldestVisible = 45, newestVisible = 52, catchUp = catchUp)
+        assertEquals(0f, farBelow.top, 0.0001f)
+        assertEquals(0f, farBelow.bottom, 0.0001f)
+        assertEquals(10, farBelow.remainingCatchUp)
+
+        // Entering proximity window (viewing m-28..m-35, gapRows = 8 <= 10): soft glow.
+        val approaching = halos(oldestVisible = 28, newestVisible = 35, catchUp = catchUp)
+        assertTrue("Expected soft top glow when approaching", approaching.top in 0.01f..0.5f)
+        assertEquals(0f, approaching.bottom, 0.0001f)
+
+        // Closer (viewing m-23..m-30, gapRows = 3): stronger glow than approaching.
+        val closer = halos(oldestVisible = 23, newestVisible = 30, catchUp = catchUp)
+        assertTrue("Expected stronger glow closer to boundary", closer.top > approaching.top)
+        assertTrue(closer.top < 1f)
+
+        // Immediately adjacent (viewing m-20..m-27, m-19 is right off top edge, gapRows = 0): full
+        // glow.
+        val adjacent = halos(oldestVisible = 20, newestVisible = 27, catchUp = catchUp)
+        assertEquals(1f, adjacent.top, 0.0001f)
+        assertEquals(0f, adjacent.bottom, 0.0001f)
+    }
+
+    @Test
+    fun catchUpBlockSupportsSimultaneousAndIndependentHalos() {
+        val catchUp =
+            FfiTimelineCatchUp(
+                startAfterId = "m-9",
+                startTargetId = "m-10",
+                endBeforeId = "m-30",
+                needsHistory = false,
+                seeking = false,
+            )
+        // Inside middle of catch-up (m-16..m-21): unread immediately above (m-15) and below (m-22).
+        val inside = halos(oldestVisible = 16, newestVisible = 21, catchUp = catchUp)
+        assertEquals(1f, inside.top, 0.0001f)
+        assertEquals(1f, inside.bottom, 0.0001f)
+        assertEquals(20, inside.remainingCatchUp)
+
+        // Scrolled to start of catch-up (m-10..m-15): nothing above, unread immediately below.
+        val atStart = halos(oldestVisible = 10, newestVisible = 15, catchUp = catchUp)
+        assertEquals(0f, atStart.top, 0.0001f)
+        assertEquals(1f, atStart.bottom, 0.0001f)
+
+        // Far above catch-up (m-0..m-4, m-10 is 5 rows below -> approaching bottom).
+        val aboveNear = halos(oldestVisible = 0, newestVisible = 4, catchUp = catchUp)
+        assertEquals(0f, aboveNear.top, 0.0001f)
+        assertTrue(
+            "Expected bottom glow when approaching from above",
+            aboveNear.bottom in 0.05f..0.95f,
+        )
+    }
+
+    @Test
+    fun unloadedHistoryOrInteriorGapDoesNotFabricateRemainingCount() {
+        val needsHistoryCatchUp =
             FfiTimelineCatchUp(
                 startAfterId = null,
                 startTargetId = null,
@@ -143,40 +125,57 @@ class UnreadHalosTest {
                 needsHistory = true,
                 seeking = false,
             )
-        assertEquals(
-            UnreadHaloState(top = true, bottom = false),
-            halos(oldestVisible = 0, newestVisible = 19, catchUp = catchUp),
-        )
+        // Near top edge (viewing m-0..m-7): top halo glows, remainingCatchUp is null (unloaded).
+        val nearUnloaded =
+            halos(oldestVisible = 0, newestVisible = 7, catchUp = needsHistoryCatchUp)
+        assertEquals(1f, nearUnloaded.top, 0.0001f)
+        assertNull(nearUnloaded.remainingCatchUp)
+
+        // Far below (viewing m-40..m-47): quiet even when needsHistory is true.
+        val farUnloaded =
+            halos(oldestVisible = 40, newestVisible = 47, catchUp = needsHistoryCatchUp)
+        assertEquals(0f, farUnloaded.top, 0.0001f)
+        assertNull(farUnloaded.remainingCatchUp)
+
+        // Contiguous boundaries but an interior Gap exists at index 14: remainingCatchUp must be
+        // null.
+        val rowIds = ids.mapIndexed { idx, id -> if (idx == 14) null else id }
+        val gappedCatchUp =
+            FfiTimelineCatchUp(
+                startAfterId = "m-9",
+                startTargetId = "m-10",
+                endBeforeId = "m-20",
+                needsHistory = false,
+                seeking = false,
+            )
+        val gapped =
+            halos(
+                oldestVisible = 10,
+                newestVisible = 13,
+                catchUp = gappedCatchUp,
+                rowIds = rowIds,
+                gapIndices = setOf(14),
+            )
+        assertEquals(1f, gapped.bottom, 0.0001f)
+        assertNull(gapped.remainingCatchUp)
     }
 
     @Test
     fun dateSeparatorAloneDoesNotTriggerFalseHalo() {
-        // Row 14 is a date separator (null messageId, not a gap) right before endBeforeId (m-15).
-        val rowIds = (0..19).map { if (it == 14) null else "m-$it" }
+        val rowIds = ids.mapIndexed { idx, id -> if (idx == 19) null else id }
         val catchUp =
             FfiTimelineCatchUp(
-                startAfterId = "m-3",
-                startTargetId = "m-4",
-                endBeforeId = "m-15",
+                startAfterId = "m-9",
+                startTargetId = "m-10",
+                endBeforeId = "m-20",
                 needsHistory = false,
                 seeking = false,
             )
-        // Visible m-4..m-13: row 14 is only a date header, so bottom halo should be false.
-        assertEquals(
-            UnreadHaloState(top = false, bottom = false),
-            halos(oldestVisible = 4, newestVisible = 13, catchUp = catchUp, rowIds = rowIds),
-        )
-        // If row 14 is an unknown Gap instead of a date separator, unknown history MUST keep halo
-        // on.
-        assertEquals(
-            UnreadHaloState(top = false, bottom = true),
-            halos(
-                oldestVisible = 4,
-                newestVisible = 13,
-                catchUp = catchUp,
-                rowIds = rowIds,
-                gapIndices = setOf(14),
-            ),
-        )
+        // Visible m-10..m-18: row 19 is only a date header, so bottom halo should be 0f.
+        val state =
+            halos(oldestVisible = 10, newestVisible = 18, catchUp = catchUp, rowIds = rowIds)
+        assertEquals(0f, state.top, 0.0001f)
+        assertEquals(0f, state.bottom, 0.0001f)
+        assertEquals(9, state.remainingCatchUp)
     }
 }

@@ -35,6 +35,7 @@ import io.github.chriexpe.papo.compose.ui.common.LocalHaze
 import io.github.chriexpe.papo.compose.ui.conversation.ConversationDateHeader
 import io.github.chriexpe.papo.compose.ui.conversation.ConversationWindow
 import io.github.chriexpe.papo.compose.ui.conversation.HistoryGapFailed
+import io.github.chriexpe.papo.compose.ui.conversation.NewMessagesDivider
 import io.github.chriexpe.papo.compose.ui.theme.LocalMessageAppearance
 import io.github.chriexpe.papo.compose.ui.theme.glassBackdrop
 import java.util.Date
@@ -121,6 +122,8 @@ internal fun ConversationRows(
     highlighted: String?,
     /** The message lit as selected: pressed, replied to or edited (§5). */
     lit: String?,
+    /** Stationary "New messages" divider held for this visit before this message id, if any. */
+    newMessagesBefore: String? = null,
     interactive: Boolean,
     activePlayer: String?,
     interactions: TimelineInteractions,
@@ -188,26 +191,55 @@ internal fun ConversationRows(
                     val newerRow = messageNeighbour(rows.size, index, -1, ::rowAt)
                     val older = olderRow?.let { window?.item(it) }
                     val newer = newerRow?.let { window?.item(it) }
-                    val grouped = groupingEnabled && older != null && continues(older, message)
-                    TimelineMessage(
-                        message,
-                        grouped = grouped,
-                        afterMedia = grouped && older?.hasMedia == true,
-                        canReply = interactive,
-                        highlighted = highlighted == message.id,
-                        lit = lit == message.id,
-                        joinPrevious =
-                            message.highlightKind.isNotBlank() &&
-                                older?.highlightKind == message.highlightKind,
-                        joinNext =
-                            message.highlightKind.isNotBlank() &&
-                                newer?.highlightKind == message.highlightKind,
-                        viewport = viewport,
-                        mediaVisible = interactive,
-                        activePlayer = activePlayer,
-                        interactions = interactions,
-                        showCompactTime = !grouped,
-                    )
+                    val startsNewMessages =
+                        newMessagesBefore != null && message.id == newMessagesBefore
+                    val grouped =
+                        groupingEnabled &&
+                            !startsNewMessages &&
+                            older != null &&
+                            continues(older, message)
+                    if (startsNewMessages) {
+                        Column(Modifier.fillMaxWidth()) {
+                            NewMessagesDivider()
+                            TimelineMessage(
+                                message,
+                                grouped = false,
+                                afterMedia = false,
+                                canReply = interactive,
+                                highlighted = highlighted == message.id,
+                                lit = lit == message.id,
+                                joinPrevious = false,
+                                joinNext =
+                                    message.highlightKind.isNotBlank() &&
+                                        newer?.highlightKind == message.highlightKind,
+                                viewport = viewport,
+                                mediaVisible = interactive,
+                                activePlayer = activePlayer,
+                                interactions = interactions,
+                                showCompactTime = true,
+                            )
+                        }
+                    } else {
+                        TimelineMessage(
+                            message,
+                            grouped = grouped,
+                            afterMedia = grouped && older?.hasMedia == true,
+                            canReply = interactive,
+                            highlighted = highlighted == message.id,
+                            lit = lit == message.id,
+                            joinPrevious =
+                                message.highlightKind.isNotBlank() &&
+                                    older?.highlightKind == message.highlightKind,
+                            joinNext =
+                                message.highlightKind.isNotBlank() &&
+                                    newer?.highlightKind == message.highlightKind,
+                            viewport = viewport,
+                            mediaVisible = interactive,
+                            activePlayer = activePlayer,
+                            interactions = interactions,
+                            showCompactTime = !grouped,
+                        )
+                    }
                 }
                 is FfiTimelineItem.Date ->
                     ConversationDateHeader(java.time.LocalDate.ofEpochDay(row.day))

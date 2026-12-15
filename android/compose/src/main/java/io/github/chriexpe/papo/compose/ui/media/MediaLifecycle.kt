@@ -28,6 +28,7 @@ import io.github.chriexpe.papo.compose.ui.messages.key
 internal val LocalMediaOverlayBlocking = compositionLocalOf { false }
 internal val LocalMediaViewport = compositionLocalOf<Rect?> { null }
 internal val LocalTimelineMediaVisible = compositionLocalOf { true }
+internal val LocalTimelineAnimationsVisible = compositionLocalOf { true }
 internal val LocalPlaybackBookmarks = compositionLocalOf<PlaybackBookmarks?> { null }
 internal val LocalMediaVisibilityRegistry = compositionLocalOf<MediaVisibilityRegistry?> { null }
 internal val LocalMediaRowId = compositionLocalOf<String?> { null }
@@ -274,7 +275,10 @@ internal fun ManagedAsyncImage(
         remember(imageKey) {
             mutableStateOf(retained?.result?.image?.asDrawable(context.resources) as? Animatable)
         }
-    val visible = activity.visible && LocalClientPreferences.current.animations
+    val visible =
+        activity.visible &&
+            LocalTimelineAnimationsVisible.current &&
+            LocalClientPreferences.current.animations
     DisposableEffect(animation, registry, row) {
         val old = animation
         registry?.register(owner, row) { old?.stop() }

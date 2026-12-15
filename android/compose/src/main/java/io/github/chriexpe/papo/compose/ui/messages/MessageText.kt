@@ -403,8 +403,16 @@ internal fun markdownHref(server: String, href: String): String? = runCatching {
 internal fun CustomEmojiGlyph(id: String, raw: String, size: Int) {
     val scope = LocalAccountScope.current
     val emoji = scope?.customEmoji(id)
-    val image = emoji?.let { scope.emojiImage(it) }
+    val image = remember(scope, emoji?.id, emoji?.createdAt) { emoji?.let { scope.emojiImage(it) } }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val sizePx = with(density) { size.dp.roundToPx().coerceAtLeast(1) }
+    val request =
+        remember(image, sizePx) {
+            image?.let {
+                coil3.request.ImageRequest.Builder(context).data(it).size(sizePx).build()
+            }
+        }
     var loaded by remember(image) { mutableStateOf(false) }
     Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) {
         if (!loaded)
@@ -413,14 +421,15 @@ internal fun CustomEmojiGlyph(id: String, raw: String, size: Int) {
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
             )
-        if (image != null)
+        if (request != null && image != null && emoji != null)
             ManagedAsyncImage(
-                model = image,
+                model = request,
                 description = ":${emoji.name}:",
                 imageLoader = MediaImages.loader(context),
                 modifier = Modifier.matchParentSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 retentionKey = "emoji/${image.identity}/$size",
+                eager = true,
                 onSuccess = { loaded = true },
                 onError = { loaded = false },
             )

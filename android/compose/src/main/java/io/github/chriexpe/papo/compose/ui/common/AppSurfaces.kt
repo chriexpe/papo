@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -59,42 +60,58 @@ internal fun GlassPill(
     val haze = LocalHaze.current
     val oled = colors.dark && background == Color.Black
     Box(
-        modifier
-            .pillElevationShadow(shape, dark = colors.dark, oled = oled)
-            .clip(shape)
-            .then(
-                when {
-                    level <= 0f -> Modifier.background(color)
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                        Modifier.liquidGlass(
-                            hazeState = haze,
-                            shape = shape,
-                            level = level,
-                            surfaceColor = color,
-                            backgroundColor = background,
-                            params =
-                                if (colors.dark) DarkLiquidGlassParams else LightLiquidGlassParams,
-                        )
-                    else ->
-                        Modifier.hazeEffect(
-                            haze,
-                            style =
-                                HazeStyle(
-                                    backgroundColor = background,
-                                    tint =
-                                        HazeTint(
-                                            color.copy(alpha = FROST_TINT - FROST_CLEARING * level)
-                                        ),
-                                    blurRadius = 24.dp,
-                                    noiseFactor = 0.035f,
-                                    fallbackTint = HazeTint(color),
-                                ),
-                        )
-                }
-            )
-            .border(BorderStroke(1.dp, colors.linePill), shape)
+        modifier.pillElevationShadow(shape, dark = colors.dark, oled = oled),
+        propagateMinConstraints = true,
     ) {
-        content()
+        // Isolate the glass backdrop from foreground draw invalidations (such as scrolling grids or
+        // animated emoji tiles inside the picker) so foreground redraws never re-record and
+        // re-shade the backdrop layer.
+        Spacer(
+            Modifier.matchParentSize()
+                .clip(shape)
+                .then(
+                    when {
+                        level <= 0f -> Modifier.background(color)
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                            Modifier.liquidGlass(
+                                hazeState = haze,
+                                shape = shape,
+                                level = level,
+                                surfaceColor = color,
+                                backgroundColor = background,
+                                params =
+                                    if (colors.dark) DarkLiquidGlassParams
+                                    else LightLiquidGlassParams,
+                            )
+                        else ->
+                            Modifier.hazeEffect(
+                                haze,
+                                style =
+                                    HazeStyle(
+                                        backgroundColor = background,
+                                        tint =
+                                            HazeTint(
+                                                color.copy(
+                                                    alpha = FROST_TINT - FROST_CLEARING * level
+                                                )
+                                            ),
+                                        blurRadius = 24.dp,
+                                        noiseFactor = 0.035f,
+                                        fallbackTint = HazeTint(color),
+                                    ),
+                            )
+                    }
+                )
+        )
+        Box(
+            Modifier.graphicsLayer {
+                this.shape = shape
+                clip = true
+            }
+        ) {
+            content()
+        }
+        Spacer(Modifier.matchParentSize().border(BorderStroke(1.dp, colors.linePill), shape))
     }
 }
 

@@ -6,7 +6,9 @@
 
 package io.github.chriexpe.papo.compose.ui.theme
 
+import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.Modifier
@@ -18,6 +20,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -144,6 +147,8 @@ private class LiquidGlassNode(
     private var windowId: Any? = null
     private var backdropLayer: GraphicsLayer? = null
     private var shader: RuntimeShader? = null
+    private var cachedBlurPx: Float = Float.NaN
+    private var cachedBlurEffect: AndroidRenderEffect? = null
     private var cachedEffectKey: EffectCacheKey? = null
 
     fun update(
@@ -199,6 +204,8 @@ private class LiquidGlassNode(
             }
         }
         backdropLayer = null
+        cachedBlurPx = Float.NaN
+        cachedBlurEffect = null
         cachedEffectKey = null
         pillPositionOnScreen = Offset.Unspecified
         windowId = null
@@ -245,6 +252,7 @@ private class LiquidGlassNode(
         val cornerRadiusDp = resolveCornerRadiusPx(shape, size, layoutDirection, this) / density
         val layer = obtainBackdropLayer()
         layer.clip = true
+        layer.compositingStrategy = CompositingStrategy.Offscreen
         updateRenderEffectIfNeeded(
             layer = layer,
             widthPx = widthPx,
@@ -361,6 +369,18 @@ private class LiquidGlassNode(
         if (key == cachedEffectKey) return
 
         val runtimeShader = shader ?: createLiquidGlassShader().also { shader = it }
+        val blurEffect =
+            if (blurPx >= 0.5f) {
+                if (cachedBlurEffect == null || cachedBlurPx != blurPx) {
+                    cachedBlurPx = blurPx
+                    AndroidRenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
+                        .also { cachedBlurEffect = it }
+                } else {
+                    cachedBlurEffect
+                }
+            } else {
+                null
+            }
         layer.renderEffect =
             buildLiquidGlassRenderEffect(
                     runtimeShader = runtimeShader,
@@ -375,6 +395,7 @@ private class LiquidGlassNode(
                     blurPx = blurPx,
                     surfaceColor = surfaceColor,
                     params = params,
+                    cachedBlurEffect = blurEffect,
                 )
                 .asComposeRenderEffect()
         cachedEffectKey = key

@@ -52,6 +52,7 @@ internal fun buildLiquidGlassRenderEffect(
     blurPx: Float,
     surfaceColor: Color,
     params: LiquidGlassParams,
+    cachedBlurEffect: RenderEffect? = null,
 ): RenderEffect {
     val g = level.coerceIn(0f, 1f)
     val clear = sqrt(g)
@@ -93,7 +94,8 @@ internal fun buildLiquidGlassRenderEffect(
 
     val lensEffect = RenderEffect.createRuntimeShaderEffect(runtimeShader, "backdrop")
     return if (blurPx >= 0.5f) {
-        val blurEffect = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
+        val blurEffect =
+            cachedBlurEffect ?: RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
         RenderEffect.createChainEffect(lensEffect, blurEffect)
     } else {
         lensEffect
@@ -189,33 +191,38 @@ half4 main(float2 fragCoord) {
         return half4(0.0, 0.0, 0.0, 0.0);
     }
 
-    float e = 0.5;
-    float gx = sd_rrect(q + float2(e, 0.0), pillHalfDp, radiusDp)
-             - sd_rrect(q - float2(e, 0.0), pillHalfDp, radiusDp);
-    float gy = sd_rrect(q + float2(0.0, e), pillHalfDp, radiusDp)
-             - sd_rrect(q - float2(0.0, e), pillHalfDp, radiusDp);
-    float2 nrm = float2(gx, gy) / max(length(float2(gx, gy)), 1e-5);
-
     float depth = max(-d, 0.0);
     float bevel = max(bevelDp, 0.5);
-    float tt = clamp(depth / bevel, 0.0, 1.0);
-    float bend = depthDp * bend_at(tt);
-    float2 inward = -nrm;
-
     float2 minCoord = float2(0.5);
     float2 maxCoord = layerSize - float2(0.5);
-    float2 srcG = clamp(pillCenter + ((q + inward * bend) / magnification) * density, minCoord, maxCoord);
-    float2 srcR = clamp(pillCenter + ((q + inward * bend * (1.0 - dispersion)) / magnification) * density, minCoord, maxCoord);
-    float2 srcB = clamp(pillCenter + ((q + inward * bend * (1.0 + dispersion)) / magnification) * density, minCoord, maxCoord);
-
-    float3 srgbCol = float3(
-        backdrop.eval(srcR).r,
-        backdrop.eval(srcG).g,
-        backdrop.eval(srcB).b
-    );
+    float bend = 0.0;
+    float2 srcG;
+    float3 srgbCol;
+    if (depth >= bevel) {
+        // Interior flat body: bend is identically 0, so R/G/B sample the same coordinate once
+        // without evaluating the four central-difference SDF neighbours.
+        srcG = clamp(pillCenter + (q / magnification) * density, minCoord, maxCoord);
+        srgbCol = backdrop.eval(srcG).rgb;
+    } else {
+        float e = 0.5;
+        float gx = sd_rrect(q + float2(e, 0.0), pillHalfDp, radiusDp)
+                 - sd_rrect(q - float2(e, 0.0), pillHalfDp, radiusDp);
+        float gy = sd_rrect(q + float2(0.0, e), pillHalfDp, radiusDp)
+                 - sd_rrect(q - float2(0.0, e), pillHalfDp, radiusDp);
+        float2 inward = -float2(gx, gy) / max(length(float2(gx, gy)), 1e-5);
+        bend = depthDp * bend_at(clamp(depth / bevel, 0.0, 1.0));
+        srcG = clamp(pillCenter + ((q + inward * bend) / magnification) * density, minCoord, maxCoord);
+        float2 srcR = clamp(pillCenter + ((q + inward * bend * (1.0 - dispersion)) / magnification) * density, minCoord, maxCoord);
+        float2 srcB = clamp(pillCenter + ((q + inward * bend * (1.0 + dispersion)) / magnification) * density, minCoord, maxCoord);
+        srgbCol = float3(
+            backdrop.eval(srcR).r,
+            backdrop.eval(srcG).g,
+            backdrop.eval(srcB).b
+        );
+    }
     float3 col = to_lin(clamp(srgbCol, 0.0, 1.0));
 
-    if (rimSoften > 0.001 && depthDp > 0.1) {
+    if (bend > 0.0 && rimSoften > 0.001 && depthDp > 0.1) {
         float rim = clamp(bend / max(1.118 * depthDp, 1e-3), 0.0, 1.0);
         float soften = min((rim > 0.0 ? pow(rim, 1.5) : 0.0) * 0.55, 1.0) * rimSoften;
         if (soften > 0.005) {

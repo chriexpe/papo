@@ -8,7 +8,7 @@ package io.github.chriexpe.papo.compose.ui.theme
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -30,14 +30,16 @@ private val LIGHT_SHADOW_INK = Color(0xFF191E2D)
 
 /**
  * Draws Rune's dual outer elevation shadows (soft lift + tight contact) outside [shape] without
- * darkening the pill interior.
+ * darkening the pill interior. Resources are cached per size/theme in [drawWithCache].
  */
 internal fun Modifier.pillElevationShadow(
     shape: Shape,
     dark: Boolean,
     oled: Boolean = false,
-): Modifier = drawBehind {
-    if (size.minDimension < 1f) return@drawBehind
+): Modifier = drawWithCache {
+    if (size.minDimension < 1f) {
+        return@drawWithCache onDrawBehind {}
+    }
     val cornerPx = resolveCornerRadiusPx(shape, size, layoutDirection, this)
     val pillPath =
         Path().apply {
@@ -55,40 +57,44 @@ internal fun Modifier.pillElevationShadow(
     val liftBlurSigmaPx = 12.dp.toPx()
     val contactOffsetYPx = 1.dp.toPx()
     val contactBlurSigmaPx = 1.8.dp.toPx()
+    val liftPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink.copy(alpha = liftAlpha).toArgb()
+            maskFilter = BlurMaskFilter(liftBlurSigmaPx, BlurMaskFilter.Blur.NORMAL)
+        }
+    val contactPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink.copy(alpha = contactAlpha).toArgb()
+            maskFilter = BlurMaskFilter(contactBlurSigmaPx, BlurMaskFilter.Blur.NORMAL)
+        }
+    val w = size.width
+    val h = size.height
 
-    // Exclude the pill interior so shadows never tint translucent glass or API < 33 fallbacks.
-    clipPath(pillPath, clipOp = ClipOp.Difference) {
-        drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            if (!native.isHardwareAccelerated) return@drawIntoCanvas
-            val liftPaint =
-                Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = ink.copy(alpha = liftAlpha).toArgb()
-                    maskFilter = BlurMaskFilter(liftBlurSigmaPx, BlurMaskFilter.Blur.NORMAL)
-                }
-            native.drawRoundRect(
-                0f,
-                liftOffsetYPx,
-                size.width,
-                size.height + liftOffsetYPx,
-                cornerPx,
-                cornerPx,
-                liftPaint,
-            )
-            val contactPaint =
-                Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = ink.copy(alpha = contactAlpha).toArgb()
-                    maskFilter = BlurMaskFilter(contactBlurSigmaPx, BlurMaskFilter.Blur.NORMAL)
-                }
-            native.drawRoundRect(
-                0f,
-                contactOffsetYPx,
-                size.width,
-                size.height + contactOffsetYPx,
-                cornerPx,
-                cornerPx,
-                contactPaint,
-            )
+    onDrawBehind {
+        // Exclude the pill interior so shadows never tint translucent glass or API < 33 fallbacks.
+        clipPath(pillPath, clipOp = ClipOp.Difference) {
+            drawIntoCanvas { canvas ->
+                val native = canvas.nativeCanvas
+                if (!native.isHardwareAccelerated) return@drawIntoCanvas
+                native.drawRoundRect(
+                    0f,
+                    liftOffsetYPx,
+                    w,
+                    h + liftOffsetYPx,
+                    cornerPx,
+                    cornerPx,
+                    liftPaint,
+                )
+                native.drawRoundRect(
+                    0f,
+                    contactOffsetYPx,
+                    w,
+                    h + contactOffsetYPx,
+                    cornerPx,
+                    cornerPx,
+                    contactPaint,
+                )
+            }
         }
     }
 }

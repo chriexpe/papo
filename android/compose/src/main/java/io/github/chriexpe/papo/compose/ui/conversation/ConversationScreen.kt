@@ -53,6 +53,7 @@ import io.github.chriexpe.papo.compose.ui.composer.EmojiDetails
 import io.github.chriexpe.papo.compose.ui.composer.ExpressionPicker
 import io.github.chriexpe.papo.compose.ui.composer.PickerTab
 import io.github.chriexpe.papo.compose.ui.composer.ReactionEmojiSheet
+import io.github.chriexpe.papo.compose.ui.composer.UnicodeEmojiCatalog
 import io.github.chriexpe.papo.compose.ui.composer.closePickerOutside
 import io.github.chriexpe.papo.compose.ui.composer.composerToken
 import io.github.chriexpe.papo.compose.ui.composer.rememberConversationComposer
@@ -61,6 +62,7 @@ import io.github.chriexpe.papo.compose.ui.media.LocalMediaOverlayBlocking
 import io.github.chriexpe.papo.compose.ui.media.LocalMediaViewer
 import io.github.chriexpe.papo.compose.ui.media.LocalMediaVisibilityRegistry
 import io.github.chriexpe.papo.compose.ui.media.LocalPlaybackBookmarks
+import io.github.chriexpe.papo.compose.ui.media.LocalTimelineAnimationsVisible
 import io.github.chriexpe.papo.compose.ui.media.LocalViewedMedia
 import io.github.chriexpe.papo.compose.ui.media.MediaViewer
 import io.github.chriexpe.papo.compose.ui.media.MediaVisibilityRegistry
@@ -114,8 +116,13 @@ internal fun ConversationScreen(
     val draftKey = "${scope.account.serverId}/${scope.account.userId}/$channelId"
     val appearance = LocalClientPreferences.current
     val composer = rememberConversationComposer(scope, channelId)
-    // Names in rows come from the member list; start it with the conversation.
+    // Names in rows come from the member list; start it with the conversation, and warm the
+    // expression library + Unicode emoji catalog off-main so the picker opens without a stall.
     scope.members
+    LaunchedEffect(scope) {
+        scope.warmExpressions()
+        UnicodeEmojiCatalog.warmAsync()
+    }
     val composerDraft = composer.draft
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val openProfile = LocalOpenProfile.current
@@ -502,25 +509,27 @@ internal fun ConversationScreen(
                     picker = null
                 }
         ) {
-            ConversationRows(
-                scope,
-                window,
-                rows,
-                listState,
-                refused = refused,
-                channelName = channelName,
-                contentPadding =
-                    PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
-                highlighted = highlighted,
-                // The pressed message stays lit above its sheet (§5); the message replied to or
-                // edited while its bar is open (`docs/design.md` §4, highlight.selected).
-                lit = selected ?: editing?.id ?: composer.reply,
-                interactive = !overlayBlocking && viewedMedia == null,
-                activePlayer = activeMedia,
-                interactions = routed,
-                onBounds = { listBounds = it },
-                viewport = listBounds,
-            )
+            CompositionLocalProvider(LocalTimelineAnimationsVisible provides (picker == null)) {
+                ConversationRows(
+                    scope,
+                    window,
+                    rows,
+                    listState,
+                    refused = refused,
+                    channelName = channelName,
+                    contentPadding =
+                        PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
+                    highlighted = highlighted,
+                    // The pressed message stays lit above its sheet (§5); the message replied to or
+                    // edited while its bar is open (`docs/design.md` §4, highlight.selected).
+                    lit = selected ?: editing?.id ?: composer.reply,
+                    interactive = !overlayBlocking && viewedMedia == null,
+                    activePlayer = activeMedia,
+                    interactions = routed,
+                    onBounds = { listBounds = it },
+                    viewport = listBounds,
+                )
+            }
 
             ConversationReadMarkers(
                 listState,

@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: checks-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
@@ -31,13 +30,14 @@ jobs:
       compose: ${{ steps.scope.outputs.compose }}
       format: ${{ steps.scope.outputs.format }}
       script: ${{ steps.scope.outputs.script }}
+      budgets: ${{ steps.scope.outputs.budgets }}
       core: ${{ steps.scope.outputs.core }}
       protocol: ${{ steps.scope.outputs.protocol }}
       arm64: ${{ steps.scope.outputs.arm64 }}
       proof: ${{ steps.scope.outputs.proof }}
       native: ${{ steps.scope.outputs.native }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -67,7 +67,7 @@ jobs:
         check: ${{ fromJSON(github.event_name == 'schedule' && '["clippy-novo"]' || '["test","clippy","msrv"]') }}
     steps:
       - run: pacman -Syu --noconfirm --needed git curl
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/arch
       - id: rust
         shell: bash
@@ -103,7 +103,7 @@ jobs:
     if: needs.scope.outputs.deps == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check Ubuntu source-build package names
         run: |
           packages=$(sh scripts/deps.sh --command)
@@ -134,6 +134,7 @@ jobs:
       needs.scope.outputs.native == 'true'
     uses: ./.github/workflows/papo-sdk.yml
     with:
+      budgets: ${{ needs.scope.outputs.budgets == 'true' }}
       core: ${{ needs.scope.outputs.core == 'true' }}
       protocol: ${{ needs.scope.outputs.protocol == 'true' }}
       arm64: ${{ needs.scope.outputs.arm64 == 'true' }}

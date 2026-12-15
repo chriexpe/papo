@@ -9,41 +9,63 @@ def select(paths, full=False):
     def touches(*prefixes):
         return full or any(path.startswith(prefixes) for path in paths)
 
-    all_jobs = touches(".github/workflows/ci.yml", "scripts/ci_scope.py", "scripts/release_assets.py", "scripts/flatpak-media.sh",
-                       "tests/test_release.py",
-                       "tests/test_ci_scope.py", ".github/workflows/release.yml")
+    all_jobs = touches(
+        ".github/workflows/ci.yml", ".github/workflows/release.yml",
+        "scripts/ci_scope.py", "scripts/release_assets.py", "scripts/flatpak-media.sh",
+        "tests/test_ci_scope.py", "tests/test_release.py",
+    )
     rust = all_jobs or touches("Cargo.", "clippy.toml", "rust-toolchain", ".cargo/")
-    sdk = rust or touches("crates/sdk/")
-    shared = rust or touches("crates/papo-call/", "crates/sdk/api/", "crates/sdk/core/",
-                             "crates/sdk/ui/", "crates/sdk/test-server/", "tests/fixtures/")
+    shared_sdk = rust or touches(
+        "crates/sdk/api/", "crates/sdk/core/", "crates/sdk/ui/",
+        "crates/sdk/test-server/", "tests/fixtures/",
+    )
+    headless = shared_sdk or touches("crates/sdk/ffi/")
+    calls = touches("crates/papo-call/")
+    media_crates = headless or calls or touches("crates/sdk/android-native/")
     arch = touches("scripts/deps.sh", ".github/actions/arch/")
-    gradle = touches("android/gradle", "android/settings.gradle", "android/build.gradle",
-                     ".github/actions/install-cargo-ndk/")
+    gradle = touches(
+        "android/gradle", "android/settings.gradle", "android/build.gradle",
+        ".github/actions/install-cargo-ndk/",
+    )
     media = touches(".github/actions/provision-gstreamer-android/", "scripts/ci-apt.sh")
-    bindings = touches("android/sdk/", "scripts/papo-sdk-android.sh",
-                       "scripts/papo-sdk-android-release.sh")
+    bindings = touches(
+        "android/sdk/", "scripts/papo-sdk-android.sh", "scripts/papo-sdk-android-release.sh",
+    )
     android = all_jobs or touches(".github/workflows/android.yml")
     sdk_ci = all_jobs or touches(".github/workflows/papo-sdk.yml")
-    protocol = sdk_ci or touches("scripts/papo-api-", "scripts/papo-backend-proof",
-                                 "scripts/papo-permission-proof", "scripts/papo-operations-proof",
-                                 "scripts/papo-provisioning-proof", "tests/test_papo_api_contract.py")
+    protocol = sdk_ci or touches(
+        "scripts/papo-api-", "scripts/papo-backend-proof", "scripts/papo-permission-proof",
+        "scripts/papo-operations-proof", "scripts/papo-provisioning-proof",
+        "tests/test_papo_api_contract.py",
+    )
     return {
-        "workspace": shared or sdk or arch or touches("tests/call-sfu/client/"),
+        "workspace": media_crates or arch or touches("tests/call-sfu/client/"),
         "deps": all_jobs or arch or touches("scripts/ci-apt.sh"),
-        "desktop": shared or arch or touches("crates/papo-desktop/", "packaging/", "assets/icons/",
-                                            "scripts/papo-desktop-", ".github/workflows/papo-desktop.yml"),
-        "compose": android or shared or sdk or gradle or media or bindings or touches("android/compose/",
-                     "scripts/compose-instrumentation.sh"),
+        "desktop": shared_sdk or calls or arch or touches(
+            "crates/papo-desktop/", "packaging/", "assets/icons/",
+            "scripts/papo-desktop-", ".github/workflows/papo-desktop.yml",
+        ),
+        "compose": android or media_crates or gradle or media or bindings or touches(
+            "android/compose/", "scripts/compose-instrumentation.sh",
+        ),
         "format": android or gradle or touches("android/compose/"),
-        "script": android or touches("scripts/android-compose.sh", "tests/test_android_compose_script.py"),
-        "core": sdk_ci or sdk or protocol or touches("scripts/papo-sdk-check.sh",
-                         "scripts/check-sdk-boundaries.py", "tests/test_sdk_boundaries.py"),
-        "protocol": protocol or sdk,
-        "arm64": sdk_ci or sdk or gradle or bindings,
-        "proof": sdk_ci or sdk or gradle or bindings or touches("android/sdk-proof/",
-                     "scripts/papo-sdk-android-proof.sh", "scripts/papo-sdk-emulator-test.sh"),
-        "native": sdk_ci or shared or sdk or gradle or media or bindings or touches(
-                     "android/sdk-native-proof/", "scripts/papo-sdk-native-emulator-test.sh"),
+        "script": android or touches(
+            "scripts/android-compose.sh", "tests/test_android_compose_script.py",
+        ),
+        "core": headless or protocol or touches(
+            "scripts/papo-sdk-check.sh", "scripts/check-sdk-boundaries.py",
+            "tests/test_sdk_boundaries.py",
+        ),
+        "budgets": sdk_ci or shared_sdk,
+        "protocol": protocol or shared_sdk,
+        "arm64": sdk_ci or headless or gradle or bindings,
+        "proof": sdk_ci or headless or gradle or bindings or touches(
+            "android/sdk-proof/", "scripts/papo-sdk-android-proof.sh",
+            "scripts/papo-sdk-emulator-test.sh",
+        ),
+        "native": sdk_ci or media_crates or gradle or media or bindings or touches(
+            "android/sdk-native-proof/", "scripts/papo-sdk-native-emulator-test.sh",
+        ),
     }
 
 

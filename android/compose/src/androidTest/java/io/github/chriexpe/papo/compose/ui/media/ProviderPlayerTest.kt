@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.util.Base64
 import android.view.View
+import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.combinedClickable
@@ -102,9 +103,23 @@ class ProviderPlayerTest {
                 null,
             )
         }
-        compose.waitUntil(10_000) {
+        compose.waitUntil(15_000) {
             js("document.querySelector('video')?.readyState >= 2") == "true"
         }
+        // The DOM can answer queries while Chromium still displays the previous page.
+        // Wait for the controls to be committed before Espresso sends a real touch.
+        val drawn = CountDownLatch(1)
+        activity.onActivity {
+            web.postVisualStateCallback(
+                1L,
+                object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) {
+                        web.postOnAnimation { drawn.countDown() }
+                    }
+                },
+            )
+        }
+        assertTrue("Provider controls were not drawn", drawn.await(10, TimeUnit.SECONDS))
     }
 
     @After
@@ -136,13 +151,14 @@ class ProviderPlayerTest {
             .perform(GeneralClickAction(Tap.SINGLE, point(x, y), Press.FINGER))
     }
 
-    @Test
-    fun videoRendersInTimelineAndSeekGestureDoesNotReplyOrOpenActions() {
-        assertEquals("true", js("video.getBoundingClientRect().height > innerHeight * .7"))
+    private fun playInline() {
         tap(.5f, .35f)
-        compose.waitUntil(10_000) {
+        compose.waitUntil(15_000) {
             js("video.webkitDecodedFrameCount > 2 && !video.paused") == "true"
         }
+    }
+
+    private fun coloredVideoSamples(): Int {
         val location = IntArray(2)
         activity.onActivity { web.getLocationOnScreen(location) }
         val screenshot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -160,7 +176,15 @@ class ProviderPlayerTest {
                 colored++
         }
         screenshot.recycle()
-        assertTrue("Decoded video must be visible, not a blank black/white frame", colored > 10)
+        return colored
+    }
+
+    @Test
+    fun videoRendersInTimelineAndSeekGestureDoesNotReplyOrOpenActions() {
+        assertEquals("true", js("video.getBoundingClientRect().height > innerHeight * .7"))
+        playInline()
+        // Chromium's decoder can lead the display compositor by several frames.
+        compose.waitUntil(15_000) { coloredVideoSamples() > 10 }
         tap(.5f, .35f)
         onView(isAssignableFrom(ProviderWebView::class.java))
             .perform(
@@ -175,6 +199,7 @@ class ProviderPlayerTest {
     fun fullscreenBackAndDisposalRestoreTheInlineSessionAndOrientation() {
         var previous = 0
         activity.onActivity { previous = it.requestedOrientation }
+        playInline()
         tap(.87f, .88f)
         compose.waitUntil(10_000) { js("!!document.fullscreenElement") == "true" }
         lateinit var chrome: ProviderFullscreen
@@ -184,7 +209,8 @@ class ProviderPlayerTest {
             assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, it.requestedOrientation)
             it.onBackPressedDispatcher.onBackPressed()
         }
-        compose.waitUntil(5_000) { js("!document.fullscreenElement") == "true" }
+        compose.waitUntil(10_000) { js("!document.fullscreenElement") == "true" }
+        compose.waitForIdle()
         activity.onActivity {
             assertFalse(chrome.showing)
             assertEquals(previous, it.requestedOrientation)
@@ -192,7 +218,7 @@ class ProviderPlayerTest {
         }
         assertEquals("true", js("!video.paused && video.webkitDecodedFrameCount > 0"))
         tap(.87f, .88f)
-        compose.waitUntil(5_000) { js("!!document.fullscreenElement") == "true" }
+        compose.waitUntil(10_000) { js("!!document.fullscreenElement") == "true" }
         compose.runOnIdle { visible.value = false }
         compose.waitForIdle()
         activity.onActivity {

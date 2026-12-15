@@ -313,3 +313,63 @@ fn a_saved_reading_position_reopens_after_a_restart_and_is_left_unchanged() -> R
     })??;
     fixture.finish()
 }
+
+#[test]
+fn live_open_after_restart_serves_authorized_cache_immediately_then_revalidates() -> Result {
+    let mut fixture = Fixture::new(40, vec![])?;
+    let arrival = Uuid::parse_str("90000000-0000-4000-8000-000000000099")?;
+    let account = fixture.run(async {
+        let session = fixture.signed_in("cache-reopen").await?;
+        let initial = Timeline::live(session.clone(), channel(), config()).await?;
+        let sub = initial.subscribe()?;
+        // Mark the initial page read so startup unread-channel refresh does not prefetch it.
+        initial
+            .report_visible(
+                sub.version,
+                sub.generation,
+                &ids(&sub),
+                papo_sdk::VisibilityContinuity::Continuous,
+            )
+            .await?;
+        Ok::<_, Box<dyn std::error::Error>>(session.account())
+    })??;
+    fixture.reopen()?;
+    fixture.run(async {
+        let session = fixture.client().handle().session(account)?;
+        online(&session).await?;
+        fixture
+            .server()
+            .seed_messages(
+                CHANNEL,
+                vec![Message {
+                    id: Some(arrival.to_string()),
+                    channel_id: Some(CHANNEL.into()),
+                    author_id: fixture.messages[0].author_id.clone(),
+                    content: Some("arrived while away".into()),
+                    created_at: Some("2026-01-01T00:00:09.123456Z".into()),
+                    ..Message::default()
+                }],
+            )
+            .await?;
+        let mut hold = fixture
+            .server()
+            .hold_next_rest("GET", &message_path())
+            .await?;
+        let timeline = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            Timeline::live(session, channel(), config()),
+        )
+        .await??;
+        let mut subscription = timeline.subscribe()?;
+        assert_eq!(
+            ids(&subscription),
+            id_range(&fixture.messages[36..])?,
+            "authorized cached messages must appear before REST revalidation finishes"
+        );
+        hold.wait_started().await?;
+        hold.release();
+        until(&mut subscription, |state| ids(state).contains(&arrival)).await?;
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    fixture.finish()
+}

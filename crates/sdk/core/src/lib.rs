@@ -86,9 +86,9 @@ mod media_export;
 pub use history::{
     HistoryBudget, HistoryChunk, HistoryClosedReason, HistoryCoverage, HistoryDiagnostics,
     HistoryError, HistoryGap, HistoryHandle, HistoryMessageObserver, HistoryPage, HistoryRange,
-    HistorySnapshot, HistorySource, HistorySubscription, HistoryUpdate, HistoryWork,
-    InvalidMessageKey, LocatedMessage, MessageKey, MessageLocator, ResolvedKey, authored_by_other,
-    parse_message_timestamp_us,
+    HistoryRevalidation, HistorySnapshot, HistorySource, HistorySubscription, HistoryUpdate,
+    HistoryWork, InvalidMessageKey, LocatedMessage, MessageKey, MessageLocator, ResolvedKey,
+    authored_by_other, parse_message_timestamp_us,
 };
 pub use papo_api::media::MediaError as ApiMediaError;
 pub use papo_api::wire::Message;

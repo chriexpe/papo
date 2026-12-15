@@ -161,6 +161,7 @@ pub(crate) struct Owner {
     observer: papo_sdk::ReadingObserver,
     state: Mutex<WindowState>,
     reading: Mutex<crate::timeline_reading::ReadingOverlay>,
+    _revalidations: Vec<papo_sdk::HistoryRevalidation>,
 }
 
 impl Owner {
@@ -269,6 +270,7 @@ impl Timeline {
         let opening::Loaded {
             messages,
             subscription,
+            revalidations,
         } = opening::load(&history, &opening, config.page_size).await?;
         let live = opening.is_live();
         let reading = session.subscribe_reading();
@@ -319,6 +321,7 @@ impl Timeline {
                 observer,
                 state: Mutex::new(state),
                 reading: Mutex::new(reading_overlay),
+                _revalidations: revalidations,
             }),
         })
     }

@@ -37,8 +37,39 @@ pub(super) struct Publication {
 struct Payload {
     revision: u64,
     key: super::message_key::MessageKey,
-    bytes: Arc<[u8]>,
+    /// Lazily encoded canonical JSON bytes, populated only when an existing message is updated
+    /// and needs byte-level equality checking to preserve `Arc<Message>` identity.
+    bytes: Option<Arc<[u8]>>,
+    /// Byte estimate tracked for residency budget accounting without eagerly encoding every row.
+    size_bytes: usize,
     message: Arc<Message>,
+}
+
+/// Fast, allocation-free byte-size estimate of a wire message for residency accounting.
+fn message_size_estimate(message: &Message) -> usize {
+    let opt_str = |s: &Option<String>| s.as_ref().map_or(0, String::len);
+    let mut total = 64
+        + opt_str(&message.id)
+        + opt_str(&message.channel_id)
+        + opt_str(&message.author_id)
+        + opt_str(&message.content)
+        + opt_str(&message.created_at)
+        + opt_str(&message.edited_at)
+        + opt_str(&message.reply_to)
+        + opt_str(&message.webhook_id);
+    if let Some(attachments) = &message.attachments {
+        total = total.saturating_add(attachments.len().saturating_mul(160));
+    }
+    if let Some(embeds) = &message.embeds {
+        total = total.saturating_add(embeds.len().saturating_mul(256));
+    }
+    if let Some(reactions) = &message.reactions {
+        total = total.saturating_add(reactions.len().saturating_mul(64));
+    }
+    if let Some(own) = &message.user_reactions {
+        total = total.saturating_add(own.len().saturating_mul(48));
+    }
+    total
 }
 
 pub(super) fn published_chunk(chunk: &super::model::Chunk) -> HistoryChunk {
@@ -238,21 +269,47 @@ impl Publication {
         if same && previous.is_some_and(|old| old.revision == entry.revision && old.key == key) {
             return Ok(());
         }
-        let bytes = serde_json::to_vec(message).map_err(|_| CacheError::InvalidData)?;
-        self.counters
-            .publication_encodes
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let payload = if let Some(old) = previous.filter(|old| old.bytes.as_ref() == bytes) {
-            Payload {
-                revision: entry.revision,
-                key,
-                ..old.clone()
+        let payload = if let Some(old) = previous {
+            let old_bytes = match &old.bytes {
+                Some(bytes) => Arc::clone(bytes),
+                None => {
+                    self.counters
+                        .publication_encodes
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    Arc::from(
+                        serde_json::to_vec(old.message.as_ref())
+                            .map_err(|_| CacheError::InvalidData)?,
+                    )
+                }
+            };
+            let new_bytes = serde_json::to_vec(message).map_err(|_| CacheError::InvalidData)?;
+            self.counters
+                .publication_encodes
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if old_bytes.as_ref() == new_bytes.as_slice() {
+                Payload {
+                    revision: entry.revision,
+                    key,
+                    size_bytes: old_bytes.len(),
+                    bytes: Some(old_bytes),
+                    message: Arc::clone(&old.message),
+                }
+            } else {
+                let size_bytes = new_bytes.len();
+                Payload {
+                    revision: entry.revision,
+                    key,
+                    bytes: Some(new_bytes.into()),
+                    size_bytes,
+                    message: Arc::new(message.clone()),
+                }
             }
         } else {
             Payload {
                 revision: entry.revision,
                 key,
-                bytes: bytes.into(),
+                bytes: None,
+                size_bytes: message_size_estimate(message),
                 message: Arc::new(message.clone()),
             }
         };
@@ -267,7 +324,7 @@ impl Publication {
             if !Arc::ptr_eq(&self.messages[index], &payload.message) {
                 self.messages.set(index, Arc::clone(&payload.message));
             }
-            self.payload_bytes = self.payload_bytes.saturating_sub(old.bytes.len());
+            self.payload_bytes = self.payload_bytes.saturating_sub(old.size_bytes);
         } else {
             let index = self
                 .keys
@@ -277,7 +334,7 @@ impl Publication {
             self.keys.insert(index, key);
             self.messages.insert(index, Arc::clone(&payload.message));
         }
-        self.payload_bytes = self.payload_bytes.saturating_add(payload.bytes.len());
+        self.payload_bytes = self.payload_bytes.saturating_add(payload.size_bytes);
         self.payloads.insert(id, payload);
         Ok(())
     }
@@ -290,7 +347,7 @@ impl Publication {
                 .map_err(|_| CacheError::InvalidData)?;
             self.keys.remove(index);
             self.messages.remove(index);
-            self.payload_bytes = self.payload_bytes.saturating_sub(old.bytes.len());
+            self.payload_bytes = self.payload_bytes.saturating_sub(old.size_bytes);
         }
         Ok(())
     }

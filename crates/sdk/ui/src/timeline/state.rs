@@ -268,9 +268,11 @@ impl WindowState {
             self.outgoing_version = outgoing_version;
             return Ok(());
         }
-        let reset = self.raw.generation != next.generation
-            || (self.raw.version != next.version
-                && self.raw.version.checked_add(1) != Some(next.version));
+        // A generation change resets subscribers so stale epochs never mix; within the same
+        // generation, `publisher.items` already holds the exact last delivered state so
+        // `list_diff::between` produces exact identity-preserving diffs even when intermediate raw
+        // snapshots were coalesced by the watch channel.
+        let reset = self.raw.generation != next.generation;
         self.raw = next;
         self.reading_version = reading_version;
         self.outgoing_version = outgoing_version;

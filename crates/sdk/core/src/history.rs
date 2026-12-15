@@ -65,8 +65,8 @@ use std::sync::Arc;
 
 pub use authorship::authored_by_other;
 pub(crate) use authorship::person_author;
-pub use channel::HistoryHandle;
 pub(crate) use channel::HistoryStore;
+pub use channel::{HistoryHandle, HistoryRevalidation};
 pub use diagnostics::{HistoryBudget, HistoryDiagnostics, HistoryWork};
 pub(crate) use message_key::validate_descending_page;
 pub use message_key::{InvalidMessageKey, MessageKey, parse_message_timestamp_us};

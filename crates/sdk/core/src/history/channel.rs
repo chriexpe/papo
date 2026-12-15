@@ -202,6 +202,17 @@ impl Drop for HistoryHandle {
     }
 }
 
+/// Guard for an in-flight asynchronous history revalidation; dropping it cancels the request.
+pub struct HistoryRevalidation {
+    cancel: tokio_util::sync::CancellationToken,
+}
+
+impl Drop for HistoryRevalidation {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
+
 impl HistoryHandle {
     /// The owning account. Account replacement never retargets an existing handle.
     #[must_use]
@@ -243,6 +254,44 @@ impl HistoryHandle {
             };
             Ok(result)
         }).await.map_err(HistoryError::from)?
+    }
+
+    /// Schedules an asynchronous, generation-fenced background revalidation of `query` on the
+    /// client's runtime without blocking the caller on network latency. Accepted updates publish
+    /// through the canonical `HistorySubscription` watch stream. Dropping the returned guard
+    /// cancels any in-flight work.
+    #[must_use]
+    pub fn revalidate(&self, query: HistoryQuery<'_>) -> Option<HistoryRevalidation> {
+        let cursor = query.cursor.map(Point::from);
+        let order = query.order;
+        let limit = usize::from(query.limit.unwrap_or(30));
+        if limit == 0 || limit > 100 {
+            return None;
+        }
+        if let Some(cursor) = &cursor
+            && cursor.key().is_err()
+        {
+            return None;
+        }
+        if self.session.is_closed() || self.channel.check().is_err() {
+            return None;
+        }
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let child = cancel.clone();
+        let handle = self.clone();
+        let token = self.session.inner.tasks.token();
+        self.session.client.inner.runtime.spawn(async move {
+            let _token = token;
+            let epoch = handle.session.inner.epochs.current();
+            tokio::select! {
+                biased;
+                () = child.cancelled() => {}
+                () = handle.session.inner.root.cancelled() => {}
+                () = epoch.cancel.cancelled() => {}
+                _ = handle.page_current(cursor, order, limit, epoch.generation) => {}
+            }
+        });
+        Some(HistoryRevalidation { cancel })
     }
 
     /// Fetches the channel's pin list when online, then reads the pins, newest pin first,

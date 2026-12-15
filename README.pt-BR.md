@@ -10,7 +10,7 @@ Uma alternativa rápida, altamente personalizável e auto-hospedada ao Discord �
 
 [English](README.md) · **Português (pt-BR)**
 
-[Desktop](#desktop-sem-peso-morto) · [Chamadas e Desfoque IA](#chamadas-em-tempo-real-desfoque-de-câmera-sem-nuvem) · [Plataformas](#quatro-plataformas-um-núcleo-em-rust) · [V1 → V2](#da-v1-para-a-v2) · [Compilar](#compilando-do-código-fonte)
+[Desktop](#desktop-sem-peso-morto) · [Chamadas e Desfoque IA](#chamadas-em-tempo-real-desfoque-de-câmera-sem-nuvem) · [Mídia e Privacidade](#estúdio-de-mídia-integrado-e-anonimizador-estrito) · [Plataformas](#quatro-plataformas-um-núcleo-em-rust) · [V1 → V2](#da-v1-para-a-v2) · [Compilar](#compilando-do-código-fonte)
 
 <br />
 
@@ -34,6 +34,7 @@ A maioria dos clientes de chat modernos empacota um Chromium inteiro em cada jan
 | **Motor Compartilhado** | `crates/sdk/` + `crates/papo-call/` (Rust direto) | `crates/sdk/` via UniFFI (`libpapo_sdk_android.so`) |
 | **Chamadas e Mídia** | WebRTC + GStreamer, captura nativa de tela, players embutidos | WebRTC + GStreamer, `MediaProjection`, players Media3 / WebView |
 | **IA de Câmera** | Desfoque e fundos locais com `bgmatte` + `rten` | Mesmo modelo local `bgmatte` + `rten`, zero envio à nuvem |
+| **Mídia e Privacidade** | Anonimizador por lista de permissão, recorte, corte sem perdas e compressor de vídeo | Mesmo pipeline Rust compartilhado e editores em tela cheia |
 | **Sistema Visual** | 4 temas · Liquid Glass `0–100%` · disco OKLCH · 16 presets + granulação | Paridade 1-para-1 em temas, vidro, presets, granulação e tipografia |
 
 ---
@@ -143,6 +144,23 @@ E melhor ainda: **o desfoque e a troca de fundo da câmera rodam 100% localmente
 </picture>
 
 </details>
+
+---
+
+## Estúdio de mídia integrado e anonimizador estrito
+
+Antes de um único byte sair do seu dispositivo, o Papo V2 permite recortar imagens, cortar trechos de áudio e vídeo, comprimir clipes pesados até um teto exato de tamanho, marcar spoilers e remover todos os metadados ocultos sob um nome aleatório — tudo sobre o mesmo pipeline de mídia em Rust no **Desktop e no Android**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/media-editor-dark.webp" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/media-editor-light.webp" />
+  <img src="assets/screenshots/media-editor-dark.webp" alt="Editores de anexo integrados do Papo V2: recorte e anonimização de imagem, corte em tira de quadros e compressor de vídeo Ajustar ao tamanho, e corte de áudio por forma de onda sem perdas" width="100%" />
+</picture>
+
+- **Anonimizador fail-closed por lista de permissão** — Em vez de listas negras frágeis de EXIF, o SDK em Rust reescreve os contêineres mantendo apenas o estritamente necessário e verifica cada byte do resultado (recusando com segurança formatos que não consegue limpar, como HEIC, TIFF ou RAW). Copia pixels, perfis de cor, quadros de animação e fluxos de áudio/vídeo **sem recodificar** em `JPEG`, `PNG`, `GIF`, `WebP`, `Ogg` (Opus/Vorbis/FLAC), `WAV`, `FLAC`, `MP3`, `MP4`/`MOV`/`M4A` e `Matroska`/`WebM`, sempre com um nome aleatório de 15 caracteres. Ative por anexo ou por padrão em *Privacidade e segurança*.
+- **Recorte e rotação de imagens** — Enquadramento não destrutivo (`Original`, `Livre` e `Quadrado`) com zoom, rotação de 90° e desfoque de spoiler — o mesmo editor usado em avatares, banners `3:1`, ícones de servidor e emojis animados.
+- **Corte de áudio sem perdas alinhado a quadros** — Editor interativo por forma de onda que corta entre quadros reais do codec sem recodificar (`Ogg Opus`, `WAV`, `FLAC` e `M4A`), garantindo que o trecho reproduzido seja exatamente o arquivo enviado.
+- **Corte e compressão inteligente de vídeo** — O corte por tira de quadros começa com um **corte instantâneo sem perdas em keyframe**, ou permite ativar corte exato e compressão com orçamento de bitrate: `Original`, `Compactar mantendo a qualidade` (só aplicado se economizar ≥ 20%), `Compactar em arquivo menor` (limita a 30 fps primeiro e ajusta conforme necessário) ou `Ajustar ao tamanho` (defina um teto exato em MB com estimativa em tempo real antes de exportar, consentimento explícito antes de reduzir resolução e recusa segura em vez de corromper vídeos 10-bit/HDR).
 
 ---
 

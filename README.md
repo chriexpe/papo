@@ -10,7 +10,7 @@ A fast, deeply customizable, self-hosted Discord alternative — compiled native
 
 **English** · [Português (pt-BR)](README.pt-BR.md)
 
-[The Craft](#desktop-without-the-bloat) · [Calls & AI Blur](#real-time-calls-zero-cloud-camera-blur) · [Platforms](#four-platforms-one-rust-core) · [V1 → V2](#from-v1-to-v2) · [Build](#build-from-source)
+[The Craft](#desktop-without-the-bloat) · [Calls & AI Blur](#real-time-calls-zero-cloud-camera-blur) · [Media & Privacy](#built-in-media-studio--strict-anonymizer) · [Platforms](#four-platforms-one-rust-core) · [V1 → V2](#from-v1-to-v2) · [Build](#build-from-source)
 
 <br />
 
@@ -34,6 +34,7 @@ Most modern chat clients ship an entire Chromium runtime per window and treat vi
 | **Shared Engine** | `crates/sdk/` + `crates/papo-call/` (direct Rust) | `crates/sdk/` via UniFFI (`libpapo_sdk_android.so`) |
 | **Calls & Media** | WebRTC + GStreamer, native screen capture, inline web players | WebRTC + GStreamer, `MediaProjection`, Media3 / WebView players |
 | **Camera AI** | On-device `bgmatte` + `rten` background blur & backdrops | Same on-device `bgmatte` + `rten` model, zero cloud upload |
+| **Media & Privacy** | Fail-closed keep-list anonymizer, cropper, lossless trimmer & video compressor | Same shared Rust media pipeline & full-screen editors |
 | **Visual System** | 4 themes · `0–100%` Liquid Glass · OKLCH disc · 16 presets + grain | 1-to-1 parity across themes, glass, presets, grain & typography |
 
 ---
@@ -143,6 +144,23 @@ Even better: **camera background blur and replacement run 100% locally** via `bg
 </picture>
 
 </details>
+
+---
+
+## Built-in media studio & strict anonymizer
+
+Before a single byte leaves your device, Papo V2 lets you crop pictures, trim audio and video, compress oversized clips to an exact size ceiling, mark spoilers, and strip every hidden tag under a random filename — all driven by one shared Rust media pipeline across **Desktop and Android**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/media-editor-dark.webp" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/media-editor-light.webp" />
+  <img src="assets/screenshots/media-editor-dark.webp" alt="Papo V2 built-in attachment editors: image crop and anonymize, video filmstrip trim and Fit to size compressor, and lossless audio waveform trimmer" width="100%" />
+</picture>
+
+- **Fail-closed keep-list anonymizer** — Rather than fragile EXIF blacklists, the Rust SDK rewrites containers to a strict keep-list and verifies every byte of the output (failing closed on formats it cannot clean, such as HEIC, TIFF, or RAW). It copies image pixels, colour profiles, animation frames, and A/V codec streams **without re-encoding** across `JPEG`, `PNG`, `GIF`, `WebP`, `Ogg` (Opus/Vorbis/FLAC), `WAV`, `FLAC`, `MP3`, `MP4`/`MOV`/`M4A`, and `Matroska`/`WebM`, always under a 15-character random filename. Toggle per attachment or enable by default in *Privacy & Security*.
+- **Image cropper & rotator** — Non-destructive `Original`, `Free`, and `Square` framing with zoom, 90° rotation, and spoiler blur — also powering avatars, `3:1` banners, server icons, and animated custom emojis.
+- **Lossless frame-snapped audio trimmer** — Interactive waveform editor that cuts between real codec frames with zero re-encoding (`Ogg Opus`, `WAV`, `FLAC`, and `M4A`), so the range you preview is byte-exact what gets sent.
+- **Smart video trimmer & compressor** — Filmstrip trimming defaults to an instant **lossless keyframe cut**, or switch to frame-accurate cutting and bitrate-budget compression: `Original`, `Compact, keep quality` (only kept if it saves ≥ 20%), `Compact, smaller file` (caps at 30 fps first, then scales as needed), or `Fit to size` (pick an exact MB ceiling with a live size estimate before export, explicit consent before lowering resolution, and safe refusal rather than silently mangling 10-bit/HDR video).
 
 ---
 

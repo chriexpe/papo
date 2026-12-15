@@ -132,6 +132,19 @@ internal class AppCalls(private val application: Application, private val sdk: A
     fun setSoundOff(target: CallControlTarget, off: Boolean): Boolean =
         withCall(target, "sound") { it.setSoundOff(off) }
 
+    /**
+     * Hold to talk pressed ([held]) or let go on [target]'s call; a let-go starts the release
+     * delay. [lost] lets go at once (the app left the screen): nothing is sent unseen.
+     */
+    fun holdToTalk(target: CallControlTarget, held: Boolean, lost: Boolean = false): Boolean =
+        withCall(target, "push to talk") { running ->
+            when {
+                held -> running.pressPushToTalk(TALK_BUTTON)
+                lost -> running.cancelPushToTalk(TALK_BUTTON)
+                else -> running.releasePushToTalk(TALK_BUTTON)
+            }
+        }
+
     /** Turns [target]'s camera on or off. The caller holds the camera permission. */
     fun setCamera(target: CallControlTarget, on: Boolean): Boolean =
         withCall(target, "camera") { it.setCamera(on) }
@@ -398,5 +411,7 @@ internal class AppCalls(private val application: Application, private val sdk: A
     private companion object {
         const val TAG = "PapoCall"
         const val VOLUMES = "call-volumes"
+        // Push to talk's one input on the phone: the floating Hold to talk button.
+        val TALK_BUTTON: ULong = 1u
     }
 }

@@ -89,4 +89,15 @@ class VoiceSettingsTest {
         assertEquals(0.5f, meterShare(-30), 0.0001f)
         assertEquals(1f, meterShare(0), 0f)
     }
+
+    @Test
+    fun push_to_talk_reaches_the_call_with_its_release_delay() {
+        val stored = mapOf(VoiceKeys.PUSH_TO_TALK to true, VoiceKeys.RELEASE_DELAY to 2_000)
+        val input = VoiceSettings.of(stored, defaults).input(defaults.input)
+        assertEquals(FfiInputMode.PUSH_TO_TALK, input.mode)
+        assertEquals(RELEASE_DELAY_MOST_MS.toUShort(), input.releaseDelayMs)
+        val unset = VoiceSettings.of(emptyMap<String, Any>(), defaults)
+        assertFalse(unset.pushToTalk)
+        assertEquals(TalkButtonSide.Right, unset.talkButtonSide)
+    }
 }

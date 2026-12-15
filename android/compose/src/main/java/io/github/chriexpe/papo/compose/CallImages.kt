@@ -4,8 +4,10 @@ import com.papo.sdk.generated.FfiActiveCallData
 import com.papo.sdk.generated.FfiCallPhase
 import com.papo.sdk.generated.FfiCallWarning
 import com.papo.sdk.generated.FfiConnectionQuality
+import com.papo.sdk.generated.FfiInputMode
 import com.papo.sdk.generated.FfiLocalAudio
 import com.papo.sdk.generated.FfiMediaTransportState
+import com.papo.sdk.generated.FfiMicTransmission
 import com.papo.sdk.generated.FfiSpeakingState
 import com.papo.sdk.generated.FfiTalkerView
 
@@ -44,6 +46,8 @@ internal fun callImage(
         notices = data.warnings.mapNotNull(::noticeOf).toSet(),
         cameraFacing = data.settings.cameraFacing,
         share = data.screenShare,
+        pushToTalk = data.settings.input.mode == FfiInputMode.PUSH_TO_TALK,
+        sending = data.microphoneTransmission == FfiMicTransmission.SENDING,
     )
 }
 

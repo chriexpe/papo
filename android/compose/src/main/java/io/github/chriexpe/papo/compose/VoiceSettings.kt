@@ -32,6 +32,9 @@ internal object VoiceKeys {
     const val AUTOMATIC_SENSITIVITY = "call-automatic-sensitivity"
     const val SENSITIVITY = "call-sensitivity"
     const val JOIN_MICROPHONE_OFF = "call-join-microphone-off"
+    const val PUSH_TO_TALK = "call-push-to-talk"
+    const val RELEASE_DELAY = "call-release-delay"
+    const val TALK_BUTTON_SIDE = "call-talk-button-side"
 
     /** Every key whose change a running call follows. */
     val call =
@@ -43,7 +46,25 @@ internal object VoiceKeys {
             ECHO_CANCELLATION,
             AUTOMATIC_SENSITIVITY,
             SENSITIVITY,
+            PUSH_TO_TALK,
+            RELEASE_DELAY,
         )
+}
+
+/** The release delay's step on its slider, as the desktop's. */
+internal const val RELEASE_DELAY_STEP_MS = 10
+
+/** The longest release delay, as the SDK takes it. */
+internal const val RELEASE_DELAY_MOST_MS = 1000
+
+/** Which edge of the screen Hold to talk floats on. */
+internal enum class TalkButtonSide(val value: String, val labelId: Int) {
+    Right("right", R.string.voice_talk_side_right),
+    Left("left", R.string.voice_talk_side_left);
+
+    companion object {
+        fun from(value: String?) = entries.firstOrNull { it.value == value } ?: Right
+    }
 }
 
 /** The page's values. */
@@ -61,6 +82,11 @@ internal data class VoiceSettings(
     val sensitivityDbov: Int,
     /** The join controls start with the microphone off. */
     val joinMicrophoneOff: Boolean,
+    /** Push to talk: the microphone is sent only while Hold to talk is held. */
+    val pushToTalk: Boolean = false,
+    /** How long the microphone stays open after Hold to talk is let go, in milliseconds. */
+    val releaseDelayMs: Int = 200,
+    val talkButtonSide: TalkButtonSide = TalkButtonSide.Right,
 ) {
     companion object {
         /** The stored [values] (a preferences file's), over the SDK's [defaults]. */
@@ -86,6 +112,15 @@ internal data class VoiceSettings(
                     int(VoiceKeys.SENSITIVITY, defaults.input.sensitivityDbov.toInt())
                         .coerceIn(SENSITIVITY_FLOOR_DBOV, 0),
                 joinMicrophoneOff = boolean(VoiceKeys.JOIN_MICROPHONE_OFF, false),
+                pushToTalk =
+                    boolean(
+                        VoiceKeys.PUSH_TO_TALK,
+                        defaults.input.mode == FfiInputMode.PUSH_TO_TALK,
+                    ),
+                releaseDelayMs =
+                    int(VoiceKeys.RELEASE_DELAY, defaults.input.releaseDelayMs.toInt())
+                        .coerceIn(0, RELEASE_DELAY_MOST_MS),
+                talkButtonSide = TalkButtonSide.from(values[VoiceKeys.TALK_BUTTON_SIDE] as? String),
             )
         }
     }
@@ -112,12 +147,13 @@ internal fun VoiceSettings.joinSettings(
         input = input(defaults.input),
     )
 
-/** Voice activity as this page says: push to talk is left out on the phone (§7.7). */
+/** Voice activity or push to talk, as this page says. */
 internal fun VoiceSettings.input(defaults: FfiInputSettings): FfiInputSettings =
     defaults.copy(
-        mode = FfiInputMode.VOICE_ACTIVITY,
+        mode = if (pushToTalk) FfiInputMode.PUSH_TO_TALK else FfiInputMode.VOICE_ACTIVITY,
         automaticSensitivity = automaticSensitivity,
         sensitivityDbov = sensitivityDbov.toByte(),
+        releaseDelayMs = releaseDelayMs.toUShort(),
     )
 
 /**

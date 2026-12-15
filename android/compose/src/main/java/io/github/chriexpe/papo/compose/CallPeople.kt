@@ -61,6 +61,10 @@ internal data class CallImage(
     val cameraFacing: FfiCameraFacing = FfiCameraFacing.FRONT,
     /** Your screen share and how it is sent; null while you share none. */
     val share: FfiScreenTransmission? = null,
+    /** Push to talk: the microphone is sent only while Hold to talk is held. */
+    val pushToTalk: Boolean = false,
+    /** The microphone is being sent now (push to talk held, or its release delay). */
+    val sending: Boolean = false,
 )
 
 /** A device problem a notice tells about (docs/design.md §17.6). */

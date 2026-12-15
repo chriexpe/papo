@@ -1238,4 +1238,16 @@
     <string name="camera_quality_light">"Light"</string>
     <string name="camera_quality_auto">"Automatic"</string>
     <string name="camera_quality_full">"Full"</string>
+    <string name="voice_input_mode">"Input mode"</string>
+    <string name="voice_activity">"Voice activity"</string>
+    <string name="voice_push_to_talk">"Push to talk"</string>
+    <string name="voice_release_delay">"Release delay"</string>
+    <string name="voice_release_delay_value">"%1$d ms"</string>
+    <string name="voice_talk_side">"Button side"</string>
+    <string name="voice_talk_side_sub">"Hold to talk floats on this edge during calls."</string>
+    <string name="voice_talk_side_right">"Right"</string>
+    <string name="voice_talk_side_left">"Left"</string>
+    <string name="voice_hold_to_talk">"Hold to talk"</string>
+    <string name="voice_talk_sending">"Sending your voice"</string>
+    <string name="voice_talk_waiting">"Not sending"</string>
 </resources>

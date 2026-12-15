@@ -1238,4 +1238,16 @@
     <string name="camera_quality_light">"Leve"</string>
     <string name="camera_quality_auto">"Automática"</string>
     <string name="camera_quality_full">"Máxima"</string>
+    <string name="voice_input_mode">"Modo de entrada"</string>
+    <string name="voice_activity">"Ativação por voz"</string>
+    <string name="voice_push_to_talk">"Apertar para falar"</string>
+    <string name="voice_release_delay">"Atraso ao soltar"</string>
+    <string name="voice_release_delay_value">"%1$d ms"</string>
+    <string name="voice_talk_side">"Lado do botão"</string>
+    <string name="voice_talk_side_sub">"Segure para falar fica nesta borda durante as chamadas."</string>
+    <string name="voice_talk_side_right">"Direita"</string>
+    <string name="voice_talk_side_left">"Esquerda"</string>
+    <string name="voice_hold_to_talk">"Segure para falar"</string>
+    <string name="voice_talk_sending">"Enviando a sua voz"</string>
+    <string name="voice_talk_waiting">"Sem enviar"</string>
 </resources>

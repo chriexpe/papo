@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.papo.sdk.generated.FfiHistoryClosedReason
 import com.papo.sdk.generated.FfiReactionEmoji
@@ -83,11 +84,13 @@ import io.github.chriexpe.papo.compose.ui.messages.isMessageKey
 import io.github.chriexpe.papo.compose.ui.messages.key
 import io.github.chriexpe.papo.compose.ui.messages.messageId
 import io.github.chriexpe.papo.compose.ui.messages.newestFirst
+import io.github.chriexpe.papo.compose.ui.messages.rowKey
 import io.github.chriexpe.papo.compose.ui.messages.setReaction
 import io.github.chriexpe.papo.compose.ui.messages.token
 import io.github.chriexpe.papo.compose.ui.theme.LocalMessageAppearance
 import io.github.chriexpe.papo.compose.ui.theme.LocalUiDimensions
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -204,7 +207,30 @@ internal fun ConversationScreen(
     val coroutines = rememberCoroutineScope()
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
     val overlayBlocking by rememberUpdatedState(LocalMediaOverlayBlocking.current)
+    val mediaEnabled =
+        viewedMedia == null && !overlayBlocking && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val currentRows by rememberUpdatedState(rows)
+    LaunchedEffect(mediaVisibility, listState, mediaEnabled) {
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val visible =
+                layout.visibleItemsInfo
+                    .filter {
+                        it.offset < layout.viewportEndOffset &&
+                            it.offset + it.size > layout.viewportStartOffset
+                    }
+                    .mapNotNull { it.key as? String }
+                    .toSet()
+            Triple(visible, currentRows, layout.viewportSize)
+        }
+            .distinctUntilChanged()
+            .collect { (visible, snapshotRows, _) ->
+                val order = List(snapshotRows.size) { rowKey(snapshotRows.newestFirst(it)) }
+                mediaVisibility.sync(listState.layoutInfo, order, visible, mediaEnabled)
+            }
+    }
     val density = LocalDensity.current
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current

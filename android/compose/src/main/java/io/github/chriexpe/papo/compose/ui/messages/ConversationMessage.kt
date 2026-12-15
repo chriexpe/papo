@@ -432,6 +432,11 @@ internal fun WebhookAvatar(message: MessageItem, modifier: Modifier) {
     val author = message.authorName()
     val image = webhook?.let { LocalAccountScope.current?.webhookAvatar(it) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val loader = remember(context) { MediaImages.loader(context) }
+    val request =
+        remember(context, image) {
+            image?.let { coil3.request.ImageRequest.Builder(context).data(it).build() }
+        }
     var loaded by remember(image) { mutableStateOf(false) }
     Box(
         modifier.size(40.dp).clip(avatarShape()).semantics {
@@ -440,11 +445,11 @@ internal fun WebhookAvatar(message: MessageItem, modifier: Modifier) {
         }
     ) {
         if (!loaded) Avatar(author, Modifier.fillMaxSize())
-        if (image != null)
+        if (image != null && request != null)
             ManagedAsyncImage(
-                image,
+                request,
                 null,
-                MediaImages.loader(context),
+                loader,
                 Modifier.fillMaxSize(),
                 androidx.compose.ui.layout.ContentScale.Crop,
                 onSuccess = { loaded = true },

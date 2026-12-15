@@ -122,8 +122,16 @@ internal object MediaImages {
                             add(AnimatedImageDecoder.Factory())
                         }
                         .memoryCache {
+                            // Scale the decoded bitmap cache with the device heap while staying
+                            // strictly bounded; the SDK owns the canonical encoded-media disk
+                            // cache.
+                            val budget =
+                                (Runtime.getRuntime().maxMemory() / 6L).coerceIn(
+                                    MIN_MEMORY_CACHE_BYTES,
+                                    MAX_MEMORY_CACHE_BYTES,
+                                )
                             MemoryCache.Builder()
-                                .maxSizeBytes(24L * 1024 * 1024)
+                                .maxSizeBytes(budget)
                                 .weakReferencesEnabled(false)
                                 .build()
                         }
@@ -132,3 +140,6 @@ internal object MediaImages {
                         .also { shared = it }
             }
 }
+
+private const val MIN_MEMORY_CACHE_BYTES = 24L * 1024 * 1024
+private const val MAX_MEMORY_CACHE_BYTES = 64L * 1024 * 1024

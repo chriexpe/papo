@@ -279,6 +279,7 @@ internal fun ManagedAsyncImage(
         activity.visible &&
             LocalTimelineAnimationsVisible.current &&
             LocalClientPreferences.current.animations
+    val canAnimate by rememberUpdatedState(visible && registry?.isVisible(row) != false)
     DisposableEffect(animation, registry, row) {
         val old = animation
         registry?.register(owner, row) { old?.stop() }
@@ -296,25 +297,26 @@ internal fun ManagedAsyncImage(
     LaunchedEffect(retained, frame) { retained?.let(::reportSuccess) }
     SideEffect {
         animation?.let {
-            if (visible && registry?.isVisible(row) != false) {
+            if (canAnimate) {
                 if (!it.isRunning) it.start()
             } else it.stop()
         }
     }
+    // Acquisition and decoding run as soon as the composable enters the bounded lazy cache window;
+    // animation playback stays strictly gated by viewport visibility above.
     Box(
         modifier.then(activity.modifier).semantics {
             this[MediaAnimationRunning] = { animation?.isRunning == true }
         }
     ) {
-        val shown = eager || activity.retained
-        if (shown && retained != null)
+        if (retained != null)
             Image(
                 retained.painter,
                 description,
                 Modifier.fillMaxSize(),
                 contentScale = contentScale,
             )
-        else if (shown)
+        else
             AsyncImage(
                 request,
                 description,
@@ -322,7 +324,10 @@ internal fun ManagedAsyncImage(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale,
                 onSuccess = { result ->
-                    animation = result.result.image.asDrawable(context.resources) as? Animatable
+                    val animatable =
+                        result.result.image.asDrawable(context.resources) as? Animatable
+                    if (animatable != null && !canAnimate) animatable.stop()
+                    animation = animatable
                     if (imageKey.isNotBlank()) registry?.retainImage(imageKey, row, result)
                     reportSuccess(result)
                 },

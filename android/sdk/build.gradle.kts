@@ -58,19 +58,32 @@ listOf("debug", "release").forEach { variant ->
                 }
             )
             inputs.files(fileTree(rootProject.file("../crates/papo-call")))
-            inputs.file(rootProject.file("../scripts/papo-sdk-android.sh"))
+            val buildScript =
+                if (variant == "release") "scripts/papo-sdk-android-release.sh"
+                else "scripts/papo-sdk-android.sh"
+            inputs.file(rootProject.file("../$buildScript"))
             inputs.property("abis", sdkAbis)
             inputs.property("profile", variant)
             nativeOutput.set(nativeDirectory)
             kotlinOutput.set(generatedDirectory)
-            commandLine(
-                "bash",
-                "scripts/papo-sdk-android.sh",
-                variant,
-                nativeDirectory.get().asFile.absolutePath,
-                generatedDirectory.get().asFile.absolutePath,
-                sdkAbis.joinToString(","),
-            )
+            if (variant == "release") {
+                commandLine(
+                    "bash",
+                    buildScript,
+                    nativeDirectory.get().asFile.absolutePath,
+                    generatedDirectory.get().asFile.absolutePath,
+                    sdkAbis.joinToString(","),
+                )
+            } else {
+                commandLine(
+                    "bash",
+                    buildScript,
+                    variant,
+                    nativeDirectory.get().asFile.absolutePath,
+                    generatedDirectory.get().asFile.absolutePath,
+                    sdkAbis.joinToString(","),
+                )
+            }
             doFirst {
                 environment(
                     "ANDROID_NDK_HOME",

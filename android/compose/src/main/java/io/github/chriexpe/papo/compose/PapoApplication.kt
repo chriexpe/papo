@@ -1,6 +1,13 @@
 package io.github.chriexpe.papo.compose
 
 import android.app.Application
+import io.github.chriexpe.papo.compose.call.AppCalls
+import io.github.chriexpe.papo.compose.notifications.AppNotifications
+import io.github.chriexpe.papo.compose.notifications.BackgroundSyncWorker
+import io.github.chriexpe.papo.compose.notifications.NotifiedMessage
+import io.github.chriexpe.papo.compose.session.AppLanguage
+import io.github.chriexpe.papo.compose.session.AppSdk
+import io.github.chriexpe.papo.compose.update.AppUpdates
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

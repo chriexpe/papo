@@ -1,5 +1,13 @@
 package io.github.chriexpe.papo.compose
 
+import io.github.chriexpe.papo.compose.media.AudioWaveformTest
+import io.github.chriexpe.papo.compose.ui.common.PickerHeightStateTest
+import io.github.chriexpe.papo.compose.ui.common.PickerHeightTest
+import io.github.chriexpe.papo.compose.ui.composer.ComposerMarkdownTest
+import io.github.chriexpe.papo.compose.ui.conversation.ConversationMarkersTest
+import io.github.chriexpe.papo.compose.ui.conversation.StateMachineRegressionTest
+import io.github.chriexpe.papo.compose.ui.media.MediaLifecycleTest
+import io.github.chriexpe.papo.compose.ui.media.ProviderPlayerTest
 import org.junit.runner.RunWith
 import org.junit.runners.Suite
 

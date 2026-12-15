@@ -110,10 +110,16 @@ fn main() {
         return;
     }
     println!("cargo:rerun-if-env-changed=PAPO_GST_ABI_ROOT");
+    println!("cargo:rerun-if-env-changed=PAPO_ANDROID_RELEASE_SHRINK");
     let lib =
         PathBuf::from(env::var_os("PAPO_GST_ABI_ROOT").expect("set PAPO_GST_ABI_ROOT")).join("lib");
     // Android rejects unresolved native imports at dlopen, not at APK packaging time.
     println!("cargo:rustc-link-arg=-Wl,--no-undefined");
+    if env::var("PAPO_ANDROID_RELEASE_SHRINK").as_deref() == Ok("1") {
+        // rustc already passes --gc-sections and a cdylib version script that hides non-Rust
+        // static archive symbols while preserving UniFFI metadata from libpapo_ffi.rlib.
+        println!("cargo:rustc-link-arg=-Wl,--icf=safe");
+    }
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     for plugin in PLUGINS {
         println!(

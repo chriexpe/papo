@@ -26,9 +26,9 @@
         </provider>
         <service android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync" tools:node="merge" />
-        <service android:name=".VoiceCallService" android:exported="false" android:stopWithTask="false"
+        <service android:name=".call.VoiceCallService" android:exported="false" android:stopWithTask="false"
             android:foregroundServiceType="microphone|mediaPlayback|camera|mediaProjection" />
-        <service android:name=".PapoMessagingService" android:exported="false">
+        <service android:name=".notifications.PapoMessagingService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="messages" />

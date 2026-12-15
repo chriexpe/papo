@@ -51,7 +51,7 @@ impl Download {
         })
         .await
         .map_err(|_| MediaError::TaskStopped)??;
-        let gate = Arc::clone(&store.gate).lock_owned().await;
+        let gate = Arc::clone(&store.gate).write_owned().await;
         let Some(flight) = self.flight.take() else {
             return Ok(());
         };

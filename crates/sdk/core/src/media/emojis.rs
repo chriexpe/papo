@@ -65,10 +65,7 @@ impl MediaService {
             if images.len() > 25 || page.has_more.is_none() {
                 return Err(MediaError::InvalidData);
             }
-            let mut emojis = Vec::new();
-            for image in images {
-                emojis.push(install(&session, epoch.generation, image).await?);
-            }
+            let emojis = install_page(&session, epoch.generation, images).await?;
             let next_cursor = if page.has_more == Some(true) {
                 let last = emojis.last().ok_or(MediaError::InvalidData)?;
                 let next = HistoryCursor {
@@ -98,13 +95,12 @@ impl MediaService {
     }
 }
 
-/// Validates one listed emoji and moves its inline image into the shared media store under its
-/// [`MediaSource::Emoji`] source for `generation`.
-async fn install(
-    session: &crate::Session,
-    generation: crate::Generation,
-    mut image: papo_api::wire::Emoji,
-) -> Result<EmojiMetadata, MediaError> {
+struct DecodedEmoji {
+    meta: EmojiMetadata,
+    bytes: Vec<u8>,
+}
+
+fn decode_emoji(mut image: papo_api::wire::Emoji) -> Result<DecodedEmoji, MediaError> {
     let id = image
         .id
         .as_deref()
@@ -129,26 +125,89 @@ async fn install(
     if bytes.len() > 256 * 1024 {
         return Err(MediaError::TooLarge);
     }
+    Ok(DecodedEmoji {
+        meta: EmojiMetadata {
+            id,
+            name,
+            format,
+            created_at,
+            source,
+        },
+        bytes,
+    })
+}
+
+/// Validates one listed emoji and moves its inline image into the shared media store under its
+/// [`MediaSource::Emoji`] source for `generation`.
+async fn install(
+    session: &crate::Session,
+    generation: crate::Generation,
+    image: papo_api::wire::Emoji,
+) -> Result<EmojiMetadata, MediaError> {
+    let decoded = decode_emoji(image)?;
     let store = &session.client.inner.media;
-    let _gate = store.gate.lock().await;
-    let digest = store.install(bytes.into()).await?;
+    let _gate = store.gate.write().await;
+    let (digest, checked) = store.install_with_instance(decoded.bytes.into()).await?;
     store
-        .grant(
+        .grant_checked(
             session.clone(),
             generation,
-            source.clone(),
+            decoded.meta.source.clone(),
             Reference {
                 digest,
-                content_type: Some(format!("image/{format}")),
+                content_type: Some(format!("image/{}", decoded.meta.format)),
                 range: None,
             },
+            checked,
         )
         .await?;
-    Ok(EmojiMetadata {
-        id,
-        name,
-        format,
-        created_at,
-        source,
+    Ok(decoded.meta)
+}
+
+/// Validates and decodes an entire emoji page outside the media gate, then installs missing files
+/// and commits all references in one batched SQLite transaction.
+async fn install_page(
+    session: &crate::Session,
+    generation: crate::Generation,
+    images: Vec<papo_api::wire::Emoji>,
+) -> Result<Vec<EmojiMetadata>, MediaError> {
+    if images.is_empty() {
+        return Ok(Vec::new());
+    }
+    let decoded = tokio::task::spawn_blocking(move || {
+        images
+            .into_iter()
+            .map(decode_emoji)
+            .collect::<Result<Vec<_>, _>>()
     })
+    .await
+    .map_err(|_| MediaError::TaskStopped)??;
+    let mut metas = Vec::with_capacity(decoded.len());
+    let mut payloads = Vec::with_capacity(decoded.len());
+    for entry in decoded {
+        metas.push(entry.meta);
+        payloads.push(entry.bytes);
+    }
+    let store = &session.client.inner.media;
+    let _gate = store.gate.write().await;
+    let installed = store.install_batch(payloads).await?;
+    let grants = metas
+        .iter()
+        .zip(installed)
+        .map(|(meta, (digest, checked))| {
+            (
+                meta.source.clone(),
+                Reference {
+                    digest,
+                    content_type: Some(format!("image/{}", meta.format)),
+                    range: None,
+                },
+                checked,
+            )
+        })
+        .collect();
+    store
+        .grant_batch(session.clone(), generation, grants)
+        .await?;
+    Ok(metas)
 }

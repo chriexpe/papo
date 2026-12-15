@@ -27,11 +27,17 @@ mod videos;
 
 use crate::{
     ClientError, DataRoot, StorageError,
-    storage_worker::{DatabaseWriter, WorkerError},
+    storage_worker::{DatabaseWriter, ReadPool, WorkerError},
 };
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
-use tokio::sync::Mutex;
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, AtomicUsize},
+    },
+};
+use tokio::sync::{Notify, OnceCell, RwLock};
 
 pub(crate) use collection::parse_digest;
 pub use emojis::{EmojiMetadata, EmojiPage};
@@ -236,10 +242,22 @@ impl From<StorageError> for MediaError {
 pub(crate) struct MediaStore {
     pub(crate) root: DataRoot,
     pub(crate) writer: DatabaseWriter,
+    readers: Arc<ReadPool>,
+    index_path: PathBuf,
+    index_ready: Arc<OnceCell<()>>,
     registry: crate::Registry,
-    gate: Arc<Mutex<()>>,
+    gate: Arc<RwLock<()>>,
+    ref_version: Arc<AtomicU64>,
     lease: Arc<crate::data_root::ProfileLease>,
+    /// Bounded 2-slot pool for potentially large full-object downloads so they never monopolize
+    /// bandwidth or in-memory staging while awaiting the media gate.
     fetches: Arc<tokio::sync::Semaphore>,
+    /// Dedicated 4-slot pool for small interactive visual media (thumbnails, avatars, embed images)
+    /// so visible UI pictures never stall behind slow full-size attachments.
+    small_fetches: Arc<tokio::sync::Semaphore>,
+    background_fetches: Arc<tokio::sync::Semaphore>,
+    foreground_waiters: Arc<AtomicUsize>,
+    foreground_idle: Arc<Notify>,
     owned_acquisitions: Arc<tokio::sync::Semaphore>,
     flights: flights::Flights,
     refreshes: refreshes::Refreshes,
@@ -249,6 +267,7 @@ pub(crate) struct MediaStore {
     pins: pins::ReadPins,
     /// Content files checked against their digest this launch, as they were then.
     verified: stream::Verified,
+    pending_updates: Arc<std::sync::Mutex<index::PendingUpdates>>,
     collection: Arc<std::sync::Mutex<collection::Scan>>,
     /// The credential-free HTTP client for provider media and catalogs, built once so its
     /// connections are reused.
@@ -259,23 +278,32 @@ pub(crate) struct MediaStore {
 
 impl MediaStore {
     pub(crate) fn new(storage: &crate::Storage) -> Result<Self, StorageError> {
-        let writer =
-            storage.register_rebuildable(storage.root().media_index(), index::initialize)?;
+        let index_path = storage.root().media_index();
+        let writer = storage.register_rebuildable(index_path.clone(), index::initialize)?;
         Ok(Self {
             root: storage.root().clone(),
             writer,
+            readers: storage.readers(),
+            index_path,
+            index_ready: Arc::new(OnceCell::new()),
             registry: storage.registry(),
-            gate: Arc::default(),
+            gate: Arc::new(RwLock::new(())),
+            ref_version: Arc::new(AtomicU64::new(0)),
             lease: Arc::clone(&storage.registry().lease),
             fetches: Arc::new(tokio::sync::Semaphore::new(2)),
+            small_fetches: Arc::new(tokio::sync::Semaphore::new(4)),
+            background_fetches: Arc::new(tokio::sync::Semaphore::new(1)),
+            foreground_waiters: Arc::new(AtomicUsize::new(0)),
+            foreground_idle: Arc::new(Notify::new()),
             owned_acquisitions: Arc::new(tokio::sync::Semaphore::new(2)),
             flights: flights::Flights::default(),
             refreshes: refreshes::Refreshes::default(),
-            reads: Arc::new(tokio::sync::Semaphore::new(2)),
+            reads: Arc::new(tokio::sync::Semaphore::new(4)),
             #[cfg(test)]
             read_probe: Arc::default(),
             pins: pins::ReadPins::default(),
             verified: stream::Verified::default(),
+            pending_updates: Arc::default(),
             collection: Arc::default(),
             anonymous: Arc::default(),
             video_space: videos::VideoSpace::default(),

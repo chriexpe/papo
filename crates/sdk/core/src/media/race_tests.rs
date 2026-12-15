@@ -46,7 +46,7 @@ async fn session(client: &Client, user: u128) -> Session {
 }
 async fn grant(session: &Session, source: MediaSource, bytes: &[u8]) -> [u8; 32] {
     let store = &session.client.inner.media;
-    let _gate = store.gate.lock().await;
+    let _gate = store.gate.write().await;
     let digest = store.install(Arc::from(bytes)).await.unwrap();
     store
         .grant(
@@ -75,7 +75,7 @@ fn denial_queued_on_media_gate_cannot_revoke_a_reconnected_generations_grant() {
             grant(&session, source.clone(), b"old encoded fixture").await;
             let store = &session.client.inner.media;
             let old = session.inner.epochs.current();
-            let gate = store.gate.lock().await;
+            let gate = store.gate.write().await;
             let joined = store
                 .flights
                 .join(session.account(), old.generation, &source)
@@ -176,7 +176,7 @@ fn held_read_allows_other_account_hits_and_survives_eviction_collection_and_ref_
             let reading = tokio::spawn(async move { media.cached(source).await });
             entered.notified().await;
             assert!(
-                store.gate.try_lock().is_ok(),
+                store.gate.try_write().is_ok(),
                 "file hashing must not retain global exclusion"
             );
             assert_eq!(

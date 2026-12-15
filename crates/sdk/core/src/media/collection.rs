@@ -127,7 +127,7 @@ impl MediaStore {
         grace: Duration,
         now: SystemTime,
     ) -> Result<CollectionStep, MediaError> {
-        let gate = Arc::new(Arc::clone(&self.gate).lock_owned().await);
+        let gate = Arc::new(Arc::clone(&self.gate).write_owned().await);
         let root = self.root.clone();
         let lease = Arc::clone(&self.lease);
         let held = Arc::clone(&gate);

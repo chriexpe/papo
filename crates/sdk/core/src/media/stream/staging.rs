@@ -154,6 +154,10 @@ impl Instance {
 
     pub(in crate::media) fn of(path: &Path) -> Option<Self> {
         let metadata = fs::metadata(path).ok()?;
+        Self::from_metadata(&metadata)
+    }
+
+    pub(in crate::media) fn from_metadata(metadata: &fs::Metadata) -> Option<Self> {
         Some(Self {
             length_bytes: metadata.len(),
             modified: metadata.modified().ok()?,

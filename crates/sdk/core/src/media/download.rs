@@ -107,6 +107,21 @@ pub(super) fn denied(error: &MediaError) -> bool {
     )
 }
 
+/// Authoritative absence (404/410) as opposed to authorization failures (401/403) or transient
+/// transport/server errors, which must never populate the negative avatar cache.
+pub(super) fn authoritative_absence(error: &MediaError) -> bool {
+    matches!(
+        error,
+        MediaError::Transport(papo_api::media::MediaError::Api(
+            papo_api::Error::Http { status: 404 | 410 }
+                | papo_api::Error::Problem {
+                    status: 404 | 410,
+                    ..
+                }
+        ))
+    )
+}
+
 async fn external(
     store: &super::MediaStore,
     url: &str,

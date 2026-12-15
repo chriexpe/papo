@@ -17,54 +17,61 @@ impl MediaStore {
             .acquire_owned()
             .await
             .map_err(|_| MediaError::TaskStopped)?;
-        let (reference, pin) = {
-            let _gate = self.gate.lock().await;
+        let (stored, version_before, pin) = {
+            let _gate = self.gate.read().await;
+            let version = self.ref_version();
             session.inner.epochs.validate(epoch.generation)?;
-            let Some(reference) = self.reference(session.account(), source).await? else {
+            let Some(stored) = self.reference_with_check(session.account(), source).await? else {
                 return Ok(None);
             };
-            let pin = self.pins.pin(reference.digest);
-            (reference, pin)
+            let pin = self.pins.pin(stored.reference.digest);
+            (stored, version, pin)
         };
-        let result = self.read_reference(reference.clone(), pin, permit).await;
-        let _gate = self.gate.lock().await;
+        let reference = stored.reference;
+        let result = self
+            .read_reference(reference.clone(), stored.checked, pin, permit)
+            .await;
+        // Post-read authorization check under the shared read gate: re-queries SQLite only if a
+        // reference mutation occurred during the read (or for OwnedGif, whose origin table is
+        // updated independently of media `refs`).
+        {
+            let _gate = self.gate.read().await;
+            session.inner.epochs.validate(epoch.generation)?;
+            let mutated =
+                self.ref_version() != version_before || matches!(source, MediaSource::OwnedGif(_));
+            if mutated
+                && self.reference(session.account(), source).await?.as_ref() != Some(&reference)
+            {
+                return Err(MediaError::Unavailable);
+            }
+            if let Ok((data, checked, _permit)) = result {
+                self.note_access(reference.digest, checked);
+                session.inner.epochs.validate(epoch.generation)?;
+                return Ok(Some((reference, data)));
+            }
+        }
+        // Repairable read failure: acquire exclusive write gate, re-check authorization, and revoke.
+        let error = match result {
+            Ok(_) => unreachable!(),
+            Err(error) => error,
+        };
+        let _gate = self.gate.write().await;
         session.inner.epochs.validate(epoch.generation)?;
         if self.reference(session.account(), source).await?.as_ref() != Some(&reference) {
             return Err(MediaError::Unavailable);
         }
-        match result {
-            Ok((data, _permit)) => {
-                let owner = Arc::clone(&session.inner);
-                let generation = epoch.generation;
-                let digest = reference.digest;
-                let sql = "UPDATE files SET last_used=(SELECT coalesce(max(last_used),0)+1
-                           FROM files) WHERE digest=?1";
-                self.writer
-                    .cache_write(move |tx| {
-                        owner
-                            .epochs
-                            .apply(generation, || -> Result<(), MediaError> {
-                                tx.execute(sql, [digest.as_slice()])?;
-                                Ok(())
-                            })?
-                    })
-                    .await?;
-                session.inner.epochs.validate(epoch.generation)?;
-                Ok(Some((reference, data)))
-            }
+        match error {
             // Too large to read whole is not damaged for a kept video, which plays by ranges;
             // any other file was written within that size, so past it, it is.
-            Err(MediaError::TooLarge) if repair && self.is_kept_video(reference.digest).await? => {
+            MediaError::TooLarge if repair && self.is_kept_video(reference.digest).await? => {
                 Err(MediaError::TooLarge)
             }
-            Err(MediaError::Unavailable | MediaError::InvalidData | MediaError::TooLarge)
-                if repair =>
-            {
+            MediaError::Unavailable | MediaError::InvalidData | MediaError::TooLarge if repair => {
                 self.revoke_current(session, epoch.generation, source)
                     .await?;
                 Ok(None)
             }
-            Err(error) => Err(error),
+            error => Err(error),
         }
     }
 }

@@ -63,7 +63,7 @@ impl MediaStore {
         format: Option<&str>,
     ) -> Result<(), MediaError> {
         let stated = server_icon(blob, format);
-        let _gate = self.gate.lock().await;
+        let _gate = self.gate.write().await;
         self.keep(session, generation, MediaSource::ServerIcon, stated)
             .await
     }
@@ -82,7 +82,7 @@ impl MediaStore {
     ) -> Result<(), MediaError> {
         let source = MediaSource::UserAvatar { user };
         let stated = avatar(profile);
-        let _gate = self.gate.lock().await;
+        let _gate = self.gate.write().await;
         session.inner.epochs.validate(generation)?;
         if !current() {
             return Ok(());
@@ -111,13 +111,13 @@ impl MediaStore {
                 if held.is_some_and(|held| held.digest == digest) {
                     return Ok(());
                 }
-                let digest = self.install(bytes.into()).await?;
+                let (digest, checked) = self.install_with_instance(bytes.into()).await?;
                 let reference = Reference {
                     digest,
                     content_type: None,
                     range: None,
                 };
-                self.grant(session.clone(), generation, source, reference)
+                self.grant_checked(session.clone(), generation, source, reference, checked)
                     .await
             }
             Stated::None => self.revoke_current(session, generation, &source).await,

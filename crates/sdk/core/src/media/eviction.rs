@@ -6,8 +6,10 @@ use crate::AccountId;
 
 impl MediaStore {
     pub(crate) async fn clear_refs(&self, account: AccountId) -> Result<(), MediaError> {
-        let gate = std::sync::Arc::new(std::sync::Arc::clone(&self.gate).lock_owned().await);
+        let gate = std::sync::Arc::new(std::sync::Arc::clone(&self.gate).write_owned().await);
         self.flights.end(account, |_| true);
+        self.refreshes.clear_account(account);
+        self.bump_ref_version();
         let account = account_key(account);
         loop {
             let account = account.clone();
@@ -80,10 +82,13 @@ impl MediaStore {
     /// Evicts the least recently used file of `space` that no reader pins and nothing durable
     /// holds, returning its physical size; none when there is no such file.
     pub(crate) async fn evict_one(&self, space: Space) -> Result<Option<u64>, MediaError> {
-        let gate = std::sync::Arc::clone(&self.gate).lock_owned().await;
+        let gate = std::sync::Arc::clone(&self.gate).write_owned().await;
+        // Flush any coalesced cache-hit LRU updates before choosing the least recently used victim.
+        let _ = self.flush_pending_updates().await;
         let Some(digest) = self.evictable(space).await? else {
             return Ok(None);
         };
+        self.bump_ref_version();
         loop {
             let changed: usize = self.writer.cache_write(move |tx| -> Result<_, MediaError> {
                 Ok(tx.execute("DELETE FROM refs WHERE rowid IN (SELECT rowid FROM refs WHERE digest=?1 LIMIT 100)", [digest.as_slice()])?)

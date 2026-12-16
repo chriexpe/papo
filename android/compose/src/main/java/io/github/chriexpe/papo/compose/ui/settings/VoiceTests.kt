@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.papo.sdk.generated.FfiDeviceTests
+import com.papo.sdk.generated.FfiMicrophoneLevel
 import com.papo.sdk.generated.FfiMicrophoneTest
 import com.papo.sdk.generated.FfiNoiseSuppressionLevel
 import com.papo.sdk.generated.FfiTestSound
@@ -117,7 +118,7 @@ internal fun MicrophoneLevelRow(
     LaunchedEffect(running) {
         val test = running ?: return@LaunchedEffect
         try {
-            while (true) level = test.next()?.levelDbov?.toInt() ?: break
+            followLevels({ test.next() }) { level = it }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (_: Exception) {
@@ -172,6 +173,21 @@ internal fun StopOnBackground(onStop: () -> Unit) {
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+}
+
+/**
+ * Hands each of Test microphone's readings to [onLevel] until the test stops, when [next] gives no
+ * reading. A reading with no level (nothing measured yet, as the first one is) empties the meter
+ * and the test goes on.
+ */
+internal suspend fun followLevels(
+    next: suspend () -> FfiMicrophoneLevel?,
+    onLevel: (Int?) -> Unit,
+) {
+    while (true) {
+        val reading = next() ?: return
+        onLevel(reading.levelDbov?.toInt())
     }
 }
 

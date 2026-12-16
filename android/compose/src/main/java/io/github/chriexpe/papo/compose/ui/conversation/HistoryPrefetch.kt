@@ -31,10 +31,16 @@ internal fun HistoryPrefetch(
             val layout = list.layoutInfo
             val items = layout.visibleItemsInfo
             if (!enabled || busy || items.isEmpty()) null
-            // The list is reversed: index zero is the newer end. Start a page before reaching
-            // an edge, allowing disk reads and server refreshes to overlap ordinary scrolling.
-            else if (older && items.last().index >= layout.totalItemsCount - 8) true
-            else if (newer && items.first().index <= 6) false else null
+            else {
+                // The list is reversed: index zero is the newer end. Scale prefetch thresholds with
+                // viewport row count so disk reads and server refreshes overlap normal scrolling
+                // well before reaching an edge.
+                val visibleCount = items.size
+                val olderThreshold = maxOf(MIN_OLDER_PREFETCH_ROWS, visibleCount * 2)
+                val newerThreshold = maxOf(MIN_NEWER_PREFETCH_ROWS, visibleCount)
+                if (older && items.last().index >= layout.totalItemsCount - olderThreshold) true
+                else if (newer && items.first().index <= newerThreshold) false else null
+            }
         }
             .distinctUntilChanged()
             .collect { direction ->
@@ -46,3 +52,6 @@ internal fun HistoryPrefetch(
             }
     }
 }
+
+private const val MIN_OLDER_PREFETCH_ROWS = 16
+private const val MIN_NEWER_PREFETCH_ROWS = 12

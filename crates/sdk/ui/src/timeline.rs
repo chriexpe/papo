@@ -161,6 +161,8 @@ pub(crate) struct Owner {
     observer: papo_sdk::ReadingObserver,
     state: Mutex<WindowState>,
     reading: Mutex<crate::timeline_reading::ReadingOverlay>,
+    /// Dropped with `Owner` to stop awaiting background revalidations and cancel pending fetches.
+    _revalidation_stop: Option<tokio::sync::watch::Sender<()>>,
 }
 
 impl Owner {
@@ -266,44 +268,41 @@ impl Timeline {
             papo_sdk::MessageKey::from_cursor(cursor)?;
         }
         let history = session.history(channel).await?;
+        let emoji_catalog = session.emoji_catalog();
+        let outgoing = session.outgoing();
+        // Subscribe to emoji catalog and outgoing concurrently with initial history loading so
+        // secondary initializers do not serialize on the critical open path.
+        let (loaded, emoji_updates, outgoing_updates) = tokio::join!(
+            opening::load(&history, &opening, config.page_size),
+            emoji_catalog.subscribe(),
+            outgoing.subscribe(),
+        );
         let opening::Loaded {
-            messages,
+            cursors,
             subscription,
-        } = opening::load(&history, &opening, config.page_size).await?;
+            revalidations,
+        } = loaded?;
         let live = opening.is_live();
         let reading = session.subscribe_reading();
         let catch_up = session.subscribe_catch_up();
         let observer = session.reading_observer();
         // A catalog that can't be followed leaves `:name:` as text; the window still opens.
-        let emoji_updates = session.emoji_catalog().subscribe().await.ok();
-        let mut state = WindowState::new(
+        let emoji_updates = emoji_updates.ok();
+        let state = WindowState::new(
             subscription,
-            reading.clone(),
-            messages,
+            reading,
+            cursors,
             live,
             Some(session.account()),
             channel,
             emoji_updates,
+            Some(outgoing_updates.map_err(TimelineError::Outgoing)?),
             &config,
         )?;
-        // Every window draws pending edits and deletions; only a live one draws echoes.
-        state.outgoing = Some(
-            session
-                .outgoing()
-                .subscribe()
-                .await
-                .map_err(TimelineError::Outgoing)?,
-        );
-        state.refresh(&config)?;
-        // The anchor must still be held once its pages are in: a deletion or an eviction may
-        // have landed while they were fetched.
-        if let Some(anchor) = opening.anchor() {
-            match state.raw.locate(anchor)? {
-                papo_sdk::LocatedMessage::Held { .. } => {}
-                papo_sdk::LocatedMessage::Deleted => return Err(TimelineError::AnchorDeleted),
-                papo_sdk::LocatedMessage::Unknown => return Err(TimelineError::FocusMissing),
-            }
+        if state.raw.generation != session.generation() {
+            return Err(TimelineError::StaleSnapshot);
         }
+        opening.check_anchor(&state.raw)?;
         let reading_overlay = crate::timeline_reading::ReadingOverlay::new(
             &session,
             channel,
@@ -311,16 +310,25 @@ impl Timeline {
             state.history.clone(),
             catch_up,
         )?;
-        Ok(Self {
-            inner: Arc::new(Owner {
-                session,
-                history,
-                config,
-                observer,
-                state: Mutex::new(state),
-                reading: Mutex::new(reading_overlay),
-            }),
-        })
+        let (stop_tx, stop_rx) = if revalidations.is_empty() {
+            (None, None)
+        } else {
+            let (tx, rx) = tokio::sync::watch::channel(());
+            (Some(tx), Some(rx))
+        };
+        let owner = Arc::new(Owner {
+            session,
+            history,
+            config,
+            observer,
+            state: Mutex::new(state),
+            reading: Mutex::new(reading_overlay),
+            _revalidation_stop: stop_tx,
+        });
+        if let Some(stop_rx) = stop_rx {
+            opening::reconcile(&owner, revalidations, &stop_rx);
+        }
+        Ok(Self { inner: owner })
     }
 
     /// What message `id` of this channel is, as history knows it now: held (with its parsed

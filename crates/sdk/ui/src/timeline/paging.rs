@@ -1,7 +1,7 @@
 //! Window-local pagination and cancellation cleanup; canonical page validation/merging remains in the SDK.
 
 use super::{Owner, Timeline, TimelineDirection, TimelineError, TimelineItem};
-use papo_sdk::{Generation, HistoryCursor, HistoryGap, HistoryOrder, HistoryQuery};
+use papo_sdk::{Generation, HistoryGap, HistoryOrder, HistoryQuery};
 use std::sync::Arc;
 
 /// Metadata about one completed page; contents remain in the observable window.
@@ -17,15 +17,18 @@ pub struct TimelinePage {
 struct Loading {
     owner: Arc<Owner>,
     index: usize,
+    finished: bool,
 }
 impl Drop for Loading {
     fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
         let mut state = self.owner.lock();
         if !state.loading[self.index] {
             return;
         }
-        state.loading[self.index] = false;
-        let _ = state.reproject(&self.owner.config, false);
+        let _ = state.refresh_with_page(&self.owner.config, None, Some(self.index));
     }
 }
 
@@ -38,15 +41,7 @@ impl Timeline {
         &self,
         direction: TimelineDirection,
     ) -> Result<TimelinePage, TimelineError> {
-        let cursor = {
-            let mut state = self.inner.lock();
-            state.refresh(&self.inner.config)?;
-            match direction {
-                TimelineDirection::Older => state.older_cursor.clone(),
-                TimelineDirection::Newer => state.newer_cursor.clone(),
-            }
-        };
-        self.page_at(cursor, direction).await
+        self.page_at(None, direction).await
     }
 
     /// Fill an explicit gap currently displayed in this window. Its exact cursor is validated
@@ -54,46 +49,51 @@ impl Timeline {
     /// # Errors
     /// Returns stale gap, busy, closure, generation, transport or storage failures.
     pub async fn fill_gap(&self, gap: &HistoryGap) -> Result<TimelinePage, TimelineError> {
-        {
-            let mut state = self.inner.lock();
-            state.refresh(&self.inner.config)?;
-            let gap_present = state.publisher.items.iter().any(|item| {
-                matches!(
-                    item.as_ref(),
-                    TimelineItem::Gap(current)
-                        if current.cursor == gap.cursor && current.order == gap.order
-                )
-            });
-            if !gap_present {
-                return Err(TimelineError::StaleSnapshot);
-            }
-        }
         let direction = if gap.order == HistoryOrder::Desc {
             TimelineDirection::Older
         } else {
             TimelineDirection::Newer
         };
-        self.page_at(Some(gap.cursor.clone()), direction).await
+        self.page_at(Some(gap), direction).await
     }
 
     async fn page_at(
         &self,
-        cursor: Option<HistoryCursor>,
+        gap: Option<&HistoryGap>,
         direction: TimelineDirection,
     ) -> Result<TimelinePage, TimelineError> {
         let index = usize::from(direction == TimelineDirection::Newer);
-        {
+        let (cursor, generation) = {
             let mut state = self.inner.lock();
             state.refresh(&self.inner.config)?;
+            let cursor = if let Some(gap) = gap {
+                let present = state.publisher.items.iter().any(
+                    |item| matches!(item.as_ref(), TimelineItem::Gap(current) if current == gap),
+                );
+                if !present {
+                    return Err(TimelineError::StaleSnapshot);
+                }
+                Some(gap.cursor.clone())
+            } else {
+                match direction {
+                    TimelineDirection::Older => state.older_cursor.clone(),
+                    TimelineDirection::Newer => state.newer_cursor.clone(),
+                }
+            };
             if state.loading[index] {
                 return Err(TimelineError::Busy);
             }
             state.loading[index] = true;
-            state.reproject(&self.inner.config, false)?;
-        }
-        let loading = Loading {
+            if let Err(error) = state.reproject(&self.inner.config, false) {
+                state.loading[index] = false;
+                return Err(error);
+            }
+            (cursor, state.raw.generation)
+        };
+        let mut loading = Loading {
             owner: Arc::clone(&self.inner),
             index,
+            finished: false,
         };
         let page = self
             .inner
@@ -106,18 +106,12 @@ impl Timeline {
             .await?;
         {
             let mut state = self.inner.lock();
-            state.refresh(&self.inner.config)?;
-            for message in &page.messages {
-                state.include(&message.cursor().ok_or(TimelineError::InvalidCursor)?)?;
+            if page.generation != generation || generation != self.inner.session.generation() {
+                return Err(TimelineError::StaleSnapshot);
             }
-            if let Some(cursor) = &page.next_cursor {
-                state.include(cursor)?;
-            }
-            state.loading[index] = false;
-            state.reproject(&self.inner.config, false)?;
+            state.refresh_with_page(&self.inner.config, Some(&page), Some(index))?;
+            loading.finished = true;
         }
-        // Prevent a duplicate final publication; the guard still cleans up every early exit.
-        drop(loading);
         Ok(TimelinePage {
             generation: page.generation,
             message_count: page.messages.len(),

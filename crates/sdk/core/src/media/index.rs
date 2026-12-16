@@ -95,21 +95,43 @@ impl MediaStore {
         }
         removed.map(|_| ())
     }
+    /// Opens may finish out of order. A single writer captures the previous launch's
+    /// maximum once, then applies the caller's logical order, even on rapid reopen.
     pub(crate) async fn opened(
         &self,
-        account: AccountId,
+        session: &Session,
         channel: crate::Uuid,
+        order: u64,
     ) -> Result<(), MediaError> {
-        let account = account_key(account);
+        let session = session.clone();
+        let order = i64::try_from(order).map_err(|_| MediaError::InvalidData)?;
         self.writer
             .cache_write(move |tx| -> Result<(), MediaError> {
+                // Removal deletes rows on this same writer after closing the session.
+                // A delayed admission must never recreate them.
+                if session.is_closed() {
+                    return Ok(());
+                }
+                let base = &session.client.inner.history_access_base;
+                if base.get().is_none() {
+                    let highest = tx.query_row(
+                        "SELECT coalesce(max(opened_order),0) FROM history_access",
+                        [],
+                        |row| row.get::<_, i64>(0),
+                    )?;
+                    let _ = base.set(highest);
+                }
+                let stamp = base
+                    .get()
+                    .and_then(|value| value.checked_add(order))
+                    .ok_or(MediaError::InvalidData)?;
                 tx.execute(
                     "INSERT INTO history_access(account,channel,opened_order)
-                     VALUES(?1,?2,(SELECT coalesce(max(opened_order),0)+1
-                     FROM history_access))
+                     VALUES(?1,?2,?3)
                      ON CONFLICT(account,channel)
-                     DO UPDATE SET opened_order=excluded.opened_order",
-                    params![account, channel.as_bytes()],
+                     DO UPDATE SET opened_order=excluded.opened_order
+                     WHERE excluded.opened_order > history_access.opened_order",
+                    params![account_key(session.account()), channel.as_bytes(), stamp],
                 )?;
                 Ok(())
             })

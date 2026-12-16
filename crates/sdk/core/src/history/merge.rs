@@ -1,7 +1,10 @@
 //! Checked page reconciliation: validation, message merging and deletion by omission. Recording
 //! what the page proves lives in `chunk_join`; events and persistence live elsewhere.
 
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    ops::Bound::{Excluded, Included, Unbounded},
+};
 
 use papo_api::{HistoryOrder, wire::Message};
 
@@ -81,18 +84,32 @@ impl Model {
             .iter()
             .map(|point| point.key().map(MessageKey::id_bytes))
             .collect::<Result<_, _>>()?;
-        let cursor = ticket.cursor.as_ref().map(Point::key).transpose()?;
-        let far = points.last().map(Point::key).transpose()?;
+        // Validation proved strict progress from the excluded cursor. Only a terminal
+        // page proves omissions past its last message, including an empty response.
+        let near = ticket
+            .cursor
+            .as_ref()
+            .map(Point::key)
+            .transpose()?
+            .map_or(Unbounded, Excluded);
+        let far = if has_more {
+            Included(points.last().ok_or(HistoryError::InvalidPage)?.key()?)
+        } else {
+            Unbounded
+        };
+        let covered = match ticket.order {
+            HistoryOrder::Desc => (far, near),
+            HistoryOrder::Asc => (near, far),
+        };
         let removed: Vec<_> = self
             .order
-            .iter()
-            .filter(|(key, id)| {
+            .range(covered)
+            .filter(|(_, id)| {
                 !present.contains(*id)
                     && self
                         .entries
                         .get(*id)
                         .is_some_and(|entry| entry.revision <= ticket.revision)
-                    && covered(**key, cursor, far, ticket.order, has_more)
             })
             .map(|(key, id)| (*key, *id))
             .collect();
@@ -202,24 +219,5 @@ impl Model {
         self.order.insert(key, key.id_bytes());
         self.dirty.insert(key.id_bytes());
         Ok(())
-    }
-}
-
-fn covered(
-    key: MessageKey,
-    cursor: Option<MessageKey>,
-    far: Option<MessageKey>,
-    order: HistoryOrder,
-    has_more: bool,
-) -> bool {
-    match order {
-        HistoryOrder::Desc => {
-            cursor.is_none_or(|cursor| key < cursor)
-                && (!has_more || far.is_some_and(|far| key >= far))
-        }
-        HistoryOrder::Asc => {
-            cursor.is_none_or(|cursor| key > cursor)
-                && (!has_more || far.is_some_and(|far| key <= far))
-        }
     }
 }

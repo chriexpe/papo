@@ -105,9 +105,8 @@ fn step(fixture: &mut Fixture, action: u8, selector: u8) -> bool {
             fixture.publish(3);
             for (view, before) in fixture.views.iter().zip(resets) {
                 assert_eq!(
-                    view.fast.resets,
-                    before + 1,
-                    "coalesced raw versions must reset"
+                    view.fast.resets, before,
+                    "same-generation coalesced raw versions reconcile via diffs without a full reset"
                 );
             }
         }

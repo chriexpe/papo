@@ -218,7 +218,7 @@ fn live_without_current_generation_edge_leaves_a_fillable_gap() {
     let cached = model
         .page(Some(&point(&message(7))), HistoryOrder::Desc, 10, 2)
         .unwrap();
-    assert_eq!(cached.messages.len(), 0);
+    assert_eq!(cached.ids.len(), 0);
     assert!(cached.gap.is_some());
 }
 

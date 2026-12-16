@@ -380,6 +380,8 @@ mod badge_tests;
 #[cfg(test)]
 mod freshness_tests;
 #[cfg(test)]
+mod open_tests;
+#[cfg(test)]
 mod sequence_tests;
 #[cfg(test)]
 mod tests;

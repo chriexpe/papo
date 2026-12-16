@@ -28,6 +28,8 @@ mod permission_lifecycle;
 mod read_upload;
 #[path = "history_cases/reconnect.rs"]
 mod reconnect;
+#[path = "history_cases/revalidation.rs"]
+mod revalidation;
 #[path = "history_cases/routing.rs"]
 mod routing;
 #[path = "history_cases/server_reset.rs"]

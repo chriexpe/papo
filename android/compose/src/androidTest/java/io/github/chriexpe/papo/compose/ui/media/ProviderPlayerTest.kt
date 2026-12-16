@@ -90,11 +90,9 @@ class ProviderPlayerTest {
                 <!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
                 <style>html,body{margin:0;width:100%;height:100%;background:#000}
                 video{position:absolute;top:0;left:0;width:100%;height:75vh;object-fit:fill}
-                input{position:absolute;left:0;bottom:0;width:70%;height:24%}
-                button{position:absolute;right:0;bottom:0;width:25%;height:24%}</style>
+                input{position:absolute;left:0;bottom:0;width:100%;height:24%;margin:0}</style>
                 <video id="video" loop playsinline src="data:video/mp4;base64,$clip"></video>
-                <input id="seek" type="range" min="0" max="100" value="0" oninput="video.currentTime=this.value/100*video.duration">
-                <button onclick="video.play();video.requestFullscreen()">Fullscreen</button>
+                <input id="seek" type="range" min="0" max="100" value="60" oninput="video.currentTime=this.value/100*video.duration">
                 <script>video.onclick=()=>video.paused?video.play():video.pause();</script>
             """
                     .trimIndent(),
@@ -106,6 +104,10 @@ class ProviderPlayerTest {
         compose.waitUntil(15_000) {
             js("document.querySelector('video')?.readyState >= 2") == "true"
         }
+        awaitDraw()
+    }
+
+    private fun awaitDraw() {
         // The DOM can answer queries while Chromium still displays the previous page.
         // Wait for the controls to be committed before Espresso sends a real touch.
         val drawn = CountDownLatch(1)
@@ -158,6 +160,33 @@ class ProviderPlayerTest {
         }
     }
 
+    private fun enterFullscreen() {
+        // Enter from a trusted touch on the playing video. Ask Chromium to present the
+        // entire player (including its controls), as an embedded provider does.
+        js(
+            """
+            window.requestState = "waiting for click";
+            video.onclick = async () => {
+                window.requestState = "requested";
+                try {
+                    const player = document.documentElement;
+                    await (player.requestFullscreen || player.webkitRequestFullscreen).call(player);
+                    window.requestState = "entered";
+                } catch (error) { window.requestState = String(error); }
+            };
+            """
+                .trimIndent()
+        )
+        tap(.5f, .35f)
+        try {
+            compose.waitUntil(10_000) { js(FULLSCREEN) == "true" }
+        } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {
+            val details = js("[requestState, document.fullscreenEnabled, navigator.userAgent]")
+            throw AssertionError("WebView did not enter fullscreen: $details", error)
+        }
+        compose.waitForIdle()
+    }
+
     private fun coloredVideoSamples(): Int {
         val location = IntArray(2)
         activity.onActivity { web.getLocationOnScreen(location) }
@@ -190,7 +219,10 @@ class ProviderPlayerTest {
             .perform(
                 GeneralSwipeAction(Swipe.SLOW, point(.60f, .88f), point(.10f, .88f), Press.FINGER)
             )
-        assertTrue(js("Number(document.querySelector('input').value)").toDouble() < 40)
+        // The slider starts at 60, so a swipe that misses it cannot pass.
+        compose.waitUntil(5_000) {
+            js("Number(document.querySelector('input').value)").toDouble() < 40
+        }
         assertEquals(0, replies)
         assertEquals(0, actions)
     }
@@ -200,8 +232,7 @@ class ProviderPlayerTest {
         var previous = 0
         activity.onActivity { previous = it.requestedOrientation }
         playInline()
-        tap(.87f, .88f)
-        compose.waitUntil(10_000) { js("!!document.fullscreenElement") == "true" }
+        enterFullscreen()
         lateinit var chrome: ProviderFullscreen
         activity.onActivity {
             chrome = web.webChromeClient as ProviderFullscreen
@@ -209,21 +240,25 @@ class ProviderPlayerTest {
             assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, it.requestedOrientation)
             it.onBackPressedDispatcher.onBackPressed()
         }
-        compose.waitUntil(10_000) { js("!document.fullscreenElement") == "true" }
+        compose.waitUntil(10_000) { js(FULLSCREEN) == "false" }
         compose.waitForIdle()
         activity.onActivity {
             assertFalse(chrome.showing)
             assertEquals(previous, it.requestedOrientation)
             assertTrue(web.isAttachedToWindow)
         }
+        awaitDraw()
         assertEquals("true", js("!video.paused && video.webkitDecodedFrameCount > 0"))
-        tap(.87f, .88f)
-        compose.waitUntil(10_000) { js("!!document.fullscreenElement") == "true" }
+        enterFullscreen()
         compose.runOnIdle { visible.value = false }
         compose.waitForIdle()
         activity.onActivity {
             assertFalse(chrome.showing)
             assertEquals(previous, it.requestedOrientation)
         }
+    }
+
+    private companion object {
+        const val FULLSCREEN = "!!(document.fullscreenElement || document.webkitFullscreenElement)"
     }
 }

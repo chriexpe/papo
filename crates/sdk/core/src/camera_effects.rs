@@ -21,7 +21,7 @@ pub enum CameraBackground {
     /// Pass the original picture.
     #[default]
     Off,
-    /// Blur strength from 0 (light) to 100 (strong).
+    /// Blur strength from 0 (sharp) to 100 (strong). Off skips processing entirely.
     Blur(u8),
     /// Bundled landscape.
     Hills,

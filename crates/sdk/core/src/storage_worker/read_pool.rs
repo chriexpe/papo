@@ -20,18 +20,35 @@ use crate::data_root::ProfileLease;
 const IDLE_TTL: Duration = Duration::from_secs(30);
 const MAX_TOTAL_IDLE: usize = 16;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FileIdentity {
+    #[cfg(unix)]
+    dev_ino: (u64, u64),
+    #[cfg(not(unix))]
+    created: Option<std::time::SystemTime>,
+}
+
+fn file_identity(path: &Path) -> Option<FileIdentity> {
+    let meta = std::fs::metadata(path).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(FileIdentity {
+            dev_ino: (meta.dev(), meta.ino()),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        Some(FileIdentity {
+            created: meta.created().ok(),
+        })
+    }
+}
+
 struct IdleConnection {
     connection: Connection,
     last_used: Instant,
-    #[cfg(unix)]
-    identity: (u64, u64),
-}
-
-#[cfg(unix)]
-fn file_identity(path: &Path) -> Option<(u64, u64)> {
-    use std::os::unix::fs::MetadataExt;
-    let meta = std::fs::metadata(path).ok()?;
-    Some((meta.dev(), meta.ino()))
+    identity: FileIdentity,
 }
 
 struct IdlePool {
@@ -247,7 +264,6 @@ impl ReadPool {
         let fence = Arc::clone(&self.inner);
         tokio::task::spawn_blocking(move || {
             let _active_read = active_read;
-            #[cfg(unix)]
             let current_identity = file_identity(&path);
             let (reused, taken_epoch) = {
                 let mut idle = fence
@@ -259,7 +275,6 @@ impl ReadPool {
                 let conn = idle.connections.get_mut(&path).and_then(|list| {
                     while let Some(entry) = list.pop() {
                         popped += 1;
-                        #[cfg(unix)]
                         if current_identity != Some(entry.identity) {
                             continue;
                         }
@@ -280,34 +295,30 @@ impl ReadPool {
             let transaction = connection.transaction()?;
             let result = query(&transaction)?;
             transaction.commit()?;
-            #[cfg(unix)]
             let put_identity = current_identity.or_else(|| file_identity(&path));
-            if !fence.capacity.is_closed() {
+            if let Some(identity) = put_identity
+                && !fence.capacity.is_closed()
+            {
                 let mut idle = fence
                     .idle
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if idle.epoch == taken_epoch && !fence.capacity.is_closed() {
-                    let per_path_count = idle.connections.get(&path).map_or(0, Vec::len);
-                    #[cfg(unix)]
-                    let can_pool = per_path_count < fence.max_connections && put_identity.is_some();
-                    #[cfg(not(unix))]
-                    let can_pool = per_path_count < fence.max_connections;
-                    if can_pool {
-                        if idle.total >= MAX_TOTAL_IDLE {
-                            idle.evict_oldest();
-                        }
-                        idle.connections
-                            .entry(path)
-                            .or_default()
-                            .push(IdleConnection {
-                                connection,
-                                last_used: Instant::now(),
-                                #[cfg(unix)]
-                                identity: put_identity.unwrap_or((0, 0)),
-                            });
-                        idle.total += 1;
+                if idle.epoch == taken_epoch
+                    && !fence.capacity.is_closed()
+                    && idle.connections.get(&path).map_or(0, Vec::len) < fence.max_connections
+                {
+                    if idle.total >= MAX_TOTAL_IDLE {
+                        idle.evict_oldest();
                     }
+                    idle.connections
+                        .entry(path)
+                        .or_default()
+                        .push(IdleConnection {
+                            connection,
+                            last_used: Instant::now(),
+                            identity,
+                        });
+                    idle.total += 1;
                 }
             }
             Ok::<T, WorkerError>(result)

@@ -26,7 +26,7 @@ impl Shell {
     pub(crate) fn look(&self, system_dark: bool) -> Look {
         look_of(
             &self.shown_appearance(),
-            self.conversations.settings().mention_hue_degrees,
+            self.conversations.settings().highlight_hues(),
             system_dark,
             self.system_font,
         )
@@ -41,7 +41,7 @@ impl Shell {
         }
         look_of(
             &appearance,
-            self.conversations.settings().mention_hue_degrees,
+            self.conversations.settings().highlight_hues(),
             system_dark,
             self.system_font,
         )
@@ -161,7 +161,7 @@ pub(super) fn keep_place(reading: Option<Anchor>, tx: &mut Tx) {
 /// that setting is on and one was found.
 pub(crate) fn look_of(
     appearance: &Appearance,
-    mention_hue_degrees: f32,
+    highlight_hues: crate::design::HighlightHues,
     system_dark: bool,
     system_font: Option<&'static str>,
 ) -> Look {
@@ -182,7 +182,7 @@ pub(crate) fn look_of(
             shadow_depth: shape.shadow_depth,
         },
         font_family: system_font.filter(|_| appearance.system_font),
-        mention_hue_degrees,
+        highlight_hues,
         locale: crate::strings::locale_index(),
     })
 }

@@ -49,6 +49,7 @@ impl Composer {
         let text = mentions::wire(&draft.edit);
         let emoji = emoji_used(&emojis.parse(&text));
         let reply_to = draft.mode.reply().map(|reply| reply.id);
+        let notify_reply = draft.mode.reply().map(|reply| reply.mention);
         let tiles = draft.tray.take();
         draft.mode = Mode::default();
         // A sent message never comes back through undo.
@@ -64,6 +65,7 @@ impl Composer {
             key,
             text,
             reply_to,
+            notify_reply,
             tiles,
             local,
             seq,

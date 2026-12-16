@@ -5,7 +5,8 @@
 //! the mention and reply highlights' hue swatches, Media (Image size, Video
 //! size and Embed size with Custom's Max width and Max height, Animate GIFs
 //! and stickers, Autoplay videos, Keep playing when hidden; §14.9, §15.7),
-//! and Show link previews. Mention when replying waits for B-006.
+//! and Show link previews. Mention when replying is the account's
+//! (`notifyReply`), shown as the server confirmed it.
 //!
 //! Owns these pages' rows; the settings are `conversation_settings`'.
 
@@ -39,6 +40,29 @@ fn switch(id: RowId, title: &str, sub: Option<&str>, on: bool) -> Row {
         sub: sub.map(str::to_owned),
         kind: Kind::Switch(on),
     }
+}
+
+/// When writing: Enter to send (the device's), and Mention when replying (the
+/// panel's account's, until its connection read it a value that says so).
+fn writing(cx: &Context<'_>) -> Vec<Row> {
+    let mut rows = vec![switch(
+        RowId::EnterSends,
+        strings::settings_enter_sends(),
+        Some(strings::settings_enter_sends_sub()),
+        cx.conversations.enter_sends,
+    )];
+    if let Some(account) = cx.account {
+        rows.push(Row {
+            id: RowId::MentionWhenReplying,
+            title: strings::settings_mention_when_replying().to_owned(),
+            sub: Some(strings::settings_mention_when_replying_sub(&account.server)),
+            kind: account.notifications.map_or_else(
+                || Kind::Value(strings::settings_offline().to_owned()),
+                |switches| Kind::Switch(switches.notify_reply),
+            ),
+        });
+    }
+    rows
 }
 
 pub(super) fn conversations(cx: &Context<'_>) -> Vec<Group> {
@@ -87,12 +111,7 @@ pub(super) fn conversations(cx: &Context<'_>) -> Vec<Group> {
     vec![
         Group {
             title: Some(strings::settings_group_writing().to_owned()),
-            rows: vec![switch(
-                RowId::EnterSends,
-                strings::settings_enter_sends(),
-                Some(strings::settings_enter_sends_sub()),
-                settings.enter_sends,
-            )],
+            rows: writing(cx),
         },
         Group {
             title: Some(strings::settings_group_conversation().to_owned()),

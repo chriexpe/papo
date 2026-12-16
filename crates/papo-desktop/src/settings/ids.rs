@@ -127,6 +127,8 @@ pub(crate) enum RowId {
     SystemFont,
     Glass,
     EnterSends,
+    /// When writing › Mention when replying: the account's `notifyReply`.
+    MentionWhenReplying,
     ShowTimes,
     ShowAvatars,
     OpenAtNewest,

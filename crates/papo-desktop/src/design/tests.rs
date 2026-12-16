@@ -5,7 +5,7 @@
 
 use rune::Color;
 
-use super::colour::{MENTION_HIGHLIGHT_HUE_DEGREES, contrast};
+use super::colour::contrast;
 use super::floors;
 use super::*;
 
@@ -50,7 +50,18 @@ fn sweep() -> impl Iterator<Item = (Case, Palette)> {
                     };
                     // The mention highlight is the user's hue too: the
                     // sweep's hue tries every one.
-                    (case, Palette::with(theme, accent, &background, hue_degrees))
+                    (
+                        case,
+                        Palette::with(
+                            theme,
+                            accent,
+                            &background,
+                            HighlightHues {
+                                mention_degrees: hue_degrees,
+                                reply_degrees: hue_degrees,
+                            },
+                        ),
+                    )
                 })
             })
         })
@@ -71,6 +82,7 @@ fn text_meets_its_contrast_floor_on_every_surface_it_sits_on() {
             (palette.surface_pill_selected, "pill selected"),
             (palette.surface_code, "code"),
             (palette.highlight_mention, "mention highlight"),
+            (palette.highlight_reply, "reply highlight"),
             (palette.surface_tile, "settings tile"),
             (palette.surface_panel, "settings panel"),
         ]
@@ -142,7 +154,7 @@ fn with_no_background_colour_the_neutrals_are_grey() {
             theme,
             Accent::Blue,
             &Background::new(&[], 0.4),
-            MENTION_HIGHLIGHT_HUE_DEGREES,
+            HighlightHues::default(),
         );
         let pill = palette.surface_pill;
         assert!(
@@ -227,7 +239,7 @@ fn a_second_colour_makes_a_gradient_across_the_chrome_only() {
         Theme::Graphite,
         Accent::Blue,
         &Background::new(&two, 0.5),
-        MENTION_HIGHLIGHT_HUE_DEGREES,
+        HighlightHues::default(),
     );
     assert_eq!(
         palette.rail_fill.gradient().map(|stops| stops.len()),
@@ -241,7 +253,7 @@ fn a_second_colour_makes_a_gradient_across_the_chrome_only() {
         Theme::Graphite,
         Accent::Blue,
         &Background::new(&two[..1], 0.5),
-        MENTION_HIGHLIGHT_HUE_DEGREES,
+        HighlightHues::default(),
     );
     assert_eq!(one.rail_fill.gradient(), None);
     assert_eq!(

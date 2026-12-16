@@ -338,6 +338,7 @@ fn build(
     message = match parts.highlight {
         Highlight::Selected => message.fill(look.palette.surface_selected),
         Highlight::Mention => message.fill(look.palette.highlight_mention),
+        Highlight::Reply => message.fill(look.palette.highlight_reply),
         Highlight::None => message
             .focus_fill(look.palette.surface_hover)
             .hover_fill(look.palette.surface_hover),

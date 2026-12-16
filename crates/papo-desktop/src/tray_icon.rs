@@ -17,7 +17,7 @@ use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, MetadataProvider};
 
 use crate::badges::Mark;
-use crate::design::{Accent, Background, MENTION_HIGHLIGHT_HUE_DEGREES, Palette, Theme};
+use crate::design::{Accent, Background, HighlightHues, Palette, Theme};
 
 /// The icon's side, in pixels.
 const ICON_PX: u32 = 64;
@@ -58,7 +58,7 @@ pub(crate) fn icon(mark: &Mark) -> Option<TrayIcon> {
         Theme::Graphite,
         Accent::default(),
         &Background::default(),
-        MENTION_HIGHLIGHT_HUE_DEGREES,
+        HighlightHues::default(),
     )
     .mention;
     let pixels = badged(base, mark, red, Color::WHITE);

@@ -531,6 +531,8 @@
   "settings.enter_sends_mac": "Return to send",
   "settings.enter_sends_sub": "Shift+Enter adds a line",
   "settings.enter_sends_sub_mac": "⇧Return adds a line",
+  "settings.mention_when_replying": "Mention when replying",
+  "settings.mention_when_replying_sub": "New replies start with @ on. Follows your account on {{server}}.",
   "settings.group_conversation": "In the conversation",
   "settings.show_times": "Show times",
   "settings.show_avatars": "Show avatars",

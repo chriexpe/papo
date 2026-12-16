@@ -61,8 +61,8 @@ pub(super) fn save_effect(
     });
 }
 
-/// Queues `message` with identity `local`. "Mention when replying" is not
-/// sent: the backend does not store it yet (the switch is a mock).
+/// Queues `message` with identity `local`, its reply's @ choice
+/// (`notify_reply`) as the caller set it.
 pub(super) async fn queue_message(
     session: &Session,
     channel: Uuid,

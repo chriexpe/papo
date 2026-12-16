@@ -1,11 +1,12 @@
 //! The Conversations settings (`docs/design.md` §8, Conversations): how the
-//! composer takes Enter and starts a reply, what a row shows (its time, its
-//! avatar), how a timeline opens and what it shows of skipped messages, the
-//! channel description on opening, the mention and reply highlights'
-//! hues (the reply highlight is drawn once B-006 lands), and the Media group
+//! composer takes Enter, what a row shows (its time, its avatar), how a
+//! timeline opens and what it shows of skipped messages, the channel
+//! description on opening, the mention and reply highlights' hues, and the
+//! Media group
 //! (Image size, Video size, Embed size, Animate GIFs and emoji, Autoplay
 //! videos, Keep playing when hidden), and Show link previews. Every
-//! one is this device's: times and avatars could follow the account
+//! one is this device's (Mention when replying is the account's, from the
+//! SDK): times and avatars could follow the account
 //! (`display.show_timestamps`, `display.show_avatars`) only once the
 //! backend can save one field without the others (B-020).
 //!
@@ -30,8 +31,6 @@ use saved_size::{SavedSize, saved_size};
 
 /// "Enter to send".
 const ENTER_SENDS_KEY: &str = "enter_sends";
-/// "Mention when replying" (no row until B-006; kept as it was saved).
-const MENTION_REPLY_KEY: &str = "mention_when_replying";
 /// "Show times".
 const SHOW_TIMES_KEY: &str = "show_times";
 /// "Show avatars".
@@ -76,8 +75,6 @@ const VIDEO_STORAGE_KEY: &str = "video_storage";
 pub(crate) struct ConversationSettings {
     /// Enter sends and Shift+Enter adds a line; off, the reverse.
     pub(crate) enter_sends: bool,
-    /// A reply's @ switch starts on.
-    pub(crate) mention_when_replying: bool,
     /// Rows show their time; off, only the message menu gives it.
     pub(crate) show_times: bool,
     /// Rows show their author's avatar; off, every spacing draws Extra
@@ -129,6 +126,14 @@ impl ConversationSettings {
     pub(crate) fn autoplays_videos(&self, reduced_motion: bool) -> bool {
         self.autoplay_videos.unwrap_or(!reduced_motion)
     }
+
+    /// The mention and reply highlights' hues, as the palette takes them.
+    pub(crate) fn highlight_hues(&self) -> crate::design::HighlightHues {
+        crate::design::HighlightHues {
+            mention_degrees: self.mention_hue_degrees,
+            reply_degrees: self.reply_hue_degrees,
+        }
+    }
 }
 
 impl Default for ConversationSettings {
@@ -138,7 +143,6 @@ impl Default for ConversationSettings {
     fn default() -> ConversationSettings {
         ConversationSettings {
             enter_sends: true,
-            mention_when_replying: true,
             show_times: true,
             show_avatars: true,
             open_at_newest: false,
@@ -187,7 +191,6 @@ impl ConversationStore {
         };
         let settings = ConversationSettings {
             enter_sends: switch(ENTER_SENDS_KEY, defaults.enter_sends),
-            mention_when_replying: switch(MENTION_REPLY_KEY, defaults.mention_when_replying),
             show_times: switch(SHOW_TIMES_KEY, defaults.show_times),
             show_avatars: switch(SHOW_AVATARS_KEY, defaults.show_avatars),
             open_at_newest: switch(OPEN_AT_NEWEST_KEY, defaults.open_at_newest),
@@ -287,7 +290,6 @@ impl ConversationStore {
 fn entries(settings: &ConversationSettings) -> Vec<(&'static str, Value)> {
     vec![
         (ENTER_SENDS_KEY, json!(settings.enter_sends)),
-        (MENTION_REPLY_KEY, json!(settings.mention_when_replying)),
         (SHOW_TIMES_KEY, json!(settings.show_times)),
         (SHOW_AVATARS_KEY, json!(settings.show_avatars)),
         (OPEN_AT_NEWEST_KEY, json!(settings.open_at_newest)),

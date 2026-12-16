@@ -531,6 +531,8 @@
   "settings.enter_sends_mac": "Return para enviar",
   "settings.enter_sends_sub": "Shift+Enter quebra a linha",
   "settings.enter_sends_sub_mac": "⇧Return quebra a linha",
+  "settings.mention_when_replying": "Mencionar ao responder",
+  "settings.mention_when_replying_sub": "Novas respostas começam com @ ligado. Segue sua conta em {{server}}.",
   "settings.group_conversation": "Na conversa",
   "settings.show_times": "Mostrar horários",
   "settings.show_avatars": "Mostrar avatares",

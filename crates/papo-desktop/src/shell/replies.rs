@@ -20,6 +20,16 @@ use crate::timeline::rows::anchor_key;
 use crate::timeline::{OpenTimeline, TimelineKey};
 
 impl Shell {
+    /// Where a new reply's @ switch starts for `account`: its "Mention when
+    /// replying" as the server confirmed it, on until then (the backend's
+    /// default).
+    pub(crate) fn mention_when_replying(&self, account: papo_sdk::AccountId) -> bool {
+        self.activity
+            .get(&account)
+            .and_then(|activity| activity.notifications)
+            .is_none_or(|switches| switches.notify_reply)
+    }
+
     /// R on message `id` of timeline `key`: a reply to it opens in the
     /// composer, which takes the keyboard.
     pub(crate) fn reply_to(&mut self, key: TimelineKey, id: Uuid, tx: &mut Tx) -> bool {
@@ -32,7 +42,7 @@ impl Shell {
         if !actions.reply {
             return false;
         }
-        let mention = self.conversations.settings().mention_when_replying;
+        let mention = self.mention_when_replying(key.account);
         let effects = self.composer.start_reply(key, id, Some(original), mention);
         self.run_composer(effects, Some(tx));
         tx.scroll_into_view(anchor_key(id));

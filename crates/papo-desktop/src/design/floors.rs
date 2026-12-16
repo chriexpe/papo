@@ -224,13 +224,14 @@ pub(crate) fn role_chip(role: Color, palette: &Palette) -> Color {
 }
 
 /// Every surface a role-coloured name sits on.
-pub(crate) fn role_name_surfaces(palette: &Palette) -> [Color; 5] {
+pub(crate) fn role_name_surfaces(palette: &Palette) -> [Color; 6] {
     [
         palette.surface_sidebar,
         palette.surface_hover,
         palette.surface_content,
         palette.surface_selected,
         palette.highlight_mention,
+        palette.highlight_reply,
     ]
 }
 

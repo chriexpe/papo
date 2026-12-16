@@ -316,8 +316,9 @@ impl Shell {
             return;
         };
         let reply_to = draft.mode.reply().map(|reply| reply.id);
+        let notify_reply = draft.mode.reply().map(|reply| reply.mention);
         // A GIF that can't be sent leaves the reply and the tab as they were, and says so.
-        if !self.send_gif(key, &gif, reply_to) {
+        if !self.send_gif(key, &gif, reply_to, notify_reply) {
             self.refuse(crate::notice::Refusal::Gif, tx);
             return;
         }
@@ -334,18 +335,20 @@ impl Shell {
     }
 
     /// Queues `gif` in conversation `key` as its own message, a reply to `reply_to` when one
-    /// was being written. Returns whether it went to the queue; one the queue refuses later is
-    /// said, as a refused send is.
+    /// was being written, notifying its author as the reply's @ switch says. Returns whether
+    /// it went to the queue; one the queue refuses later is said, as a refused send is.
     fn send_gif(
         &mut self,
         key: crate::timeline::TimelineKey,
         gif: &Gif,
         reply_to: Option<papo_sdk::Uuid>,
+        notify_reply: Option<bool>,
     ) -> bool {
         let (Some(sdk), Ok(mut message)) = (&self.sdk, gif.message()) else {
             return false;
         };
         message.reply_to = reply_to.map(MessageTarget::Remote);
+        message.notify_reply = notify_reply;
         let local = (self.local_ids)();
         let updates = sdk.updates();
         sdk.run(move |client| async move {

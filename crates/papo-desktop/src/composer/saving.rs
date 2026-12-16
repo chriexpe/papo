@@ -77,6 +77,7 @@ impl Composer {
                 .map(|binding| binding.id)
                 .collect(),
             reply_to: reply.map(|reply| reply.id),
+            notify_reply: reply.map(|reply| reply.mention),
             tiles: draft
                 .tray
                 .tiles()

@@ -20,6 +20,8 @@ pub(crate) enum Effect {
         text: String,
         mentions: Vec<Uuid>,
         reply_to: Option<Uuid>,
+        /// The reply's @ switch: whether it notifies the original's author.
+        notify_reply: Option<bool>,
         /// The tray's staged tiles, in order; a tile still copying waits
         /// for its own save.
         tiles: Vec<Tile>,
@@ -33,6 +35,8 @@ pub(crate) enum Effect {
         key: TimelineKey,
         text: String,
         reply_to: Option<Uuid>,
+        /// The reply's @ switch: whether it notifies the original's author.
+        notify_reply: Option<bool>,
         tiles: Vec<Tile>,
         local: Uuid,
         seq: u64,
@@ -52,6 +56,19 @@ pub(crate) enum Effect {
     ReportTyping(TimelineKey),
     /// Call the composer's poll again in this many seconds.
     WakeAfter(f64),
+}
+
+impl Effect {
+    /// The conversation the effect is for; none for a wake.
+    pub(crate) fn key(&self) -> Option<TimelineKey> {
+        match self {
+            Effect::Load(key) | Effect::ReportTyping(key) => Some(*key),
+            Effect::Save { key, .. } | Effect::Send { key, .. } | Effect::Edit { key, .. } => {
+                Some(*key)
+            }
+            Effect::WakeAfter(_) => None,
+        }
+    }
 }
 
 /// What pressing Send (or Enter) did.

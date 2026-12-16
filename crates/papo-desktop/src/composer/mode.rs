@@ -34,9 +34,9 @@ pub(crate) struct Reply {
     /// conversation does not show it; none until a restored reply is
     /// looked up.
     pub(crate) original: Option<ReplyOriginal>,
-    /// The @ switch, "Mention when replying". A mock until the backend
-    /// stores `notify_reply` (Christian, 2026-11-22): it shows, toggles and
-    /// is spoken, and nothing is sent for it.
+    /// The @ switch: whether the reply notifies the original's author
+    /// (`notify_reply`). It starts at the account's "Mention when replying"
+    /// and is saved with the draft and sent with the reply.
     pub(crate) mention: bool,
 }
 

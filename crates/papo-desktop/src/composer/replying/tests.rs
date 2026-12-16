@@ -87,6 +87,37 @@ fn a_reply_goes_with_its_message_and_comes_back_if_it_fails() {
 }
 
 #[test]
+fn the_switch_a_reply_shows_is_saved_with_it_and_sent_with_it() {
+    let mut composer = showing("");
+    let started = composer.start_reply(key(), original(), None, true);
+    let saved = started.iter().find_map(|effect| match effect {
+        Effect::Save { notify_reply, .. } => Some(*notify_reply),
+        _ => None,
+    });
+    assert_eq!(saved, Some(Some(true)));
+    composer.toggle_reply_mention();
+    composer.field_mut().insert("quietly");
+    composer.edited(1.0, &CustomEmojis::default());
+    let Sent::Queued(Effect::Send { notify_reply, .. }) =
+        composer.send(Uuid::from_u128(5), &CustomEmojis::default())
+    else {
+        panic!("sent");
+    };
+    assert_eq!(notify_reply, Some(false));
+    composer.field_mut().insert("no reply");
+    composer.edited(2.0, &CustomEmojis::default());
+    let Sent::Queued(Effect::Send { notify_reply, .. }) =
+        composer.send(Uuid::from_u128(6), &CustomEmojis::default())
+    else {
+        panic!("sent");
+    };
+    assert_eq!(
+        notify_reply, None,
+        "a message that replies to nothing says nothing"
+    );
+}
+
+#[test]
 fn an_edit_is_never_saved_and_never_wakes_the_poll() {
     let mut composer = showing("half a thought");
     composer.start_edit(key(), original(), plain("the message"));

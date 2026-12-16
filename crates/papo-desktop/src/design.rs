@@ -161,7 +161,8 @@ pub(crate) use call_video::*;
 pub(crate) use cards::*;
 pub(crate) use code_ink::CodeInk;
 pub(crate) use colour::{
-    MENTION_HIGHLIGHT_HUE_DEGREES, Palette, REPLY_HIGHLIGHT_HUE_DEGREES, contrast, srgb8,
+    HighlightHues, MENTION_HIGHLIGHT_HUE_DEGREES, Palette, REPLY_HIGHLIGHT_HUE_DEGREES, contrast,
+    srgb8,
 };
 pub(crate) use content::*;
 pub(crate) use density::*;

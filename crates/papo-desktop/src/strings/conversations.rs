@@ -33,6 +33,14 @@ pub(crate) fn settings_enter_sends() -> &'static str {
 }
 
 /// Enter to send's summary.
+pub(crate) fn settings_mention_when_replying() -> &'static str {
+    text!("settings.mention_when_replying")
+}
+
+pub(crate) fn settings_mention_when_replying_sub(server: &str) -> String {
+    template!("settings.mention_when_replying_sub", "server" => server)
+}
+
 pub(crate) fn settings_enter_sends_sub() -> &'static str {
     if cfg!(target_os = "macos") {
         text!("settings.enter_sends_sub_mac")

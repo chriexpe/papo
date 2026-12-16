@@ -42,6 +42,10 @@ for filename in ['websocket/events.go', 'websocket/presence.go', 'webrtc/events.
             if field != 'type':
                 fields.append([field, typ, opts])
         structs[name] = fields
+# The rest of this file is database rows; only the gateway's read record is parsed.
+read_source = (backend / 'models/user_channel_state.go').read_text(encoding='utf-8')
+read_body = re.search(r'type ReadState struct \{(.*?)\n\}', read_source, re.S).group(1)
+structs['ReadState'] = [[field, typ, ''] for typ, field in re.findall(r'\w+\s+([\w.]+)\s+`json:"(\w+)"`', read_body)]
 names = {}
 for filename in ['websocket/events.go', 'webrtc/events.go']:
     for name, kind in re.findall(r'EventType(\w+)\s+(?:EventType\s+)?=\s+"([^"]+)"', (backend / filename).read_text(encoding='utf-8')):
@@ -54,7 +58,7 @@ for name, fields in structs.items():
 for name in ['VoiceJoined', 'VoiceAnswer', 'VoiceOffer', 'VoiceICECandidate', 'VoiceStateUpdate',
              'VoiceLeave', 'ActiveSpeakerUpdate', 'VoiceAudioRoutes', 'VoiceVideoRoutes']:
     manifest[names[name]] = {'name': name + 'Event', 'fields': structs[name]}
-for name in ['PresenceMember', 'VoiceState', 'VoiceAudioRoute', 'VoiceVideoRoute', 'EmojiSummary']:
+for name in ['PresenceMember', 'VoiceState', 'VoiceAudioRoute', 'VoiceVideoRoute', 'EmojiSummary', 'ReadState']:
     manifest['_' + name] = {'name': name, 'fields': structs[name]}
 # VoiceError shares the "error" discriminator with ErrorOutbound and adds optional voice scope fields.
 existing_error_fields = {field for field, _, _ in manifest['error']['fields']}
@@ -71,7 +75,8 @@ scalar = {'string': 'String', 'int': 'i64', 'uint8': 'u8', 'uint16': 'u16', 'uin
           'models.DirectConversation': 'crate::wire::DirectConversation',
           'models.VoiceState': 'VoiceState', 'PresenceMember': 'PresenceMember',
           'VoiceAudioRoute': 'VoiceAudioRoute', 'VoiceVideoRoute': 'VoiceVideoRoute',
-          'EmojiSummary': 'EmojiSummary'}
+          'EmojiSummary': 'EmojiSummary', 'models.ReadState': 'ReadState',
+          'models.UserSettings': 'crate::wire::UserSettings'}
 
 def rust_type(typ):
     if typ.startswith('*'):
@@ -82,7 +87,7 @@ def rust_type(typ):
 
 files = {}
 mods = []
-groups = {name: {} for name in ['messages', 'channels', 'presence', 'membership', 'direct_messages', 'notifications', 'control', 'voice']}
+groups = {name: {} for name in ['messages', 'channels', 'presence', 'membership', 'direct_messages', 'notifications', 'account', 'control', 'voice']}
 for kind, record in manifest.items():
     if kind.startswith(('voice_', 'active_speaker_', '_Voice')):
         group = 'voice'
@@ -94,8 +99,10 @@ for kind, record in manifest.items():
         group = 'membership'
     elif kind == 'dm_update':
         group = 'direct_messages'
-    elif kind == 'new_notification':
+    elif kind in ['new_notification', 'read_state', '_ReadState']:
         group = 'notifications'
+    elif kind == 'user_settings_update':
+        group = 'account'
     elif kind in ['heartbeat_ack', 'error']:
         group = 'control'
     else:
@@ -119,6 +126,11 @@ for name, records in groups.items():
                 typ = '*' + typ
                 text += ('    #[serde(default, deserialize_with = "crate::gateway::optional_route_number", '
                          'skip_serializing_if = "Option::is_none")]\n')
+            elif kind == 'message' and field == 'notify_reply':
+                # Servers before backend #65 omit it, and a known event that fails to decode
+                # drops the connection; optional like the REST Message's field.
+                typ = '*' + typ
+                text += '    #[serde(default)]\n'
             elif 'omitempty' in opts:
                 text += '    #[serde(default)]\n'
             text += f'    pub {field}: {rust_type(typ)},\n'
@@ -145,7 +157,7 @@ files[API / 'src/gateway/known.rs'] = text
 failed = False
 for path, text in files.items():
     # Records only need imports for cross-record references.
-    imports = [name for name in ['PresenceMember', 'VoiceState', 'VoiceAudioRoute', 'VoiceVideoRoute', 'EmojiSummary'] if f'Vec<{name}>' in text and f'pub struct {name} ' not in text]
+    imports = [name for name in ['PresenceMember', 'VoiceState', 'VoiceAudioRoute', 'VoiceVideoRoute', 'EmojiSummary', 'ReadState'] if f'Vec<{name}>' in text and f'pub struct {name} ' not in text]
     text = text.replace('use super::*;\n', ('use super::{' + ', '.join(imports) + '};\n') if imports else '')
     text = subprocess.run(['rustfmt', '--edition', '2024', '--emit', 'stdout'], input=text,
                           text=True, capture_output=True, check=True).stdout

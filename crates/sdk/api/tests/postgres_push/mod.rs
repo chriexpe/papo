@@ -74,6 +74,7 @@ fn registration(token: &str) -> PushDeviceRequest {
     PushDeviceRequest {
         token: token.into(),
         platform: Some("android".into()),
+        data_only: None,
         device_name: None,
         provider: Some("fcm".into()),
         app_id: Some("synthetic-proof-app".into()),

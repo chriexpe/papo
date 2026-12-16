@@ -14,8 +14,9 @@ use super::Shell;
 use crate::app_update::{Event, Phase};
 use crate::confirm::{action_button, plain_button};
 use crate::design::{
-    FOCUS_RING_PT, HEADER_PILL_HEIGHT, Look, PILL_BUTTON_PT, PILL_ICON_PT, RADIUS_PILL, SPACE_LG,
-    SPACE_MD, SPACE_SM, Surfaces, TYPE_BODY, TYPE_BODY_STRONG, TYPE_SMALL, TYPE_TITLE,
+    FOCUS_RING_PT, HEADER_PILL_HEIGHT, Look, PILL_BUTTON_PT, PILL_ICON_PT, PressedKeyboard,
+    RADIUS_PILL, SPACE_LG, SPACE_MD, SPACE_SM, Surfaces, TYPE_BODY, TYPE_BODY_STRONG, TYPE_SMALL,
+    TYPE_TITLE,
 };
 use crate::strings;
 use crate::timeline::content::{self, Doc, Draw};
@@ -162,7 +163,8 @@ pub(super) fn panel(shell: &Shell, style: &Style, cx: &Cx<Shell>) -> Option<El> 
                 }
                 false
             })
-            .focusable(true)
+            // Its keys are its own: Escape closes it.
+            .floating::<Shell>(PressedKeyboard::TakenBySurface)
             .child(head)
             .child(body),
     )

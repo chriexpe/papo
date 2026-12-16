@@ -6,7 +6,9 @@
 
 use rune::{Align, El, Side, col};
 
-use crate::design::{EMOJI_PICKER_GAP_PT, EMOJI_PICKER_MAX_PT, Look, RADIUS_PILL, Surfaces};
+use crate::design::{
+    EMOJI_PICKER_GAP_PT, EMOJI_PICKER_MAX_PT, Look, PressedKeyboard, RADIUS_PILL, Surfaces,
+};
 use crate::emoji_picker::EmojiPicker;
 use crate::gif_picker::GifPicker;
 
@@ -56,6 +58,9 @@ impl Frame<'_> {
             .clip_rounded(look.radius(RADIUS_PILL))
             .role("dialog")
             .label(label.to_owned())
+            // Not modal: the field keeps typing, and the conversation beneath never sees the
+            // pointer (a press on an empty spot is not a press outside).
+            .floating::<crate::shell::Shell>(PressedKeyboard::StaysWhereItWas)
             .anchored_fit(self.anchor, Side::Top, Align::End, EMOJI_PICKER_GAP_PT)
     }
 }

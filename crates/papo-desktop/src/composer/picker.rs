@@ -17,8 +17,8 @@ use rune::{Align, Cx, El, ScrollSpec, Side, TextStyle, col, row, text};
 use crate::avatar_photos::{AvatarPhoto, AvatarPhotos};
 use crate::channel_pane::avatar;
 use crate::design::{
-    Look, MENU_ROW_HEIGHT_PT, RADIUS_PILL, SPACE_LG, SPACE_SM, Surfaces, TYPE_BODY, TYPE_SMALL,
-    WEIGHT_SEMIBOLD, emoji_box,
+    Look, MENU_ROW_HEIGHT_PT, PressedKeyboard, RADIUS_PILL, SPACE_LG, SPACE_SM, Surfaces,
+    TYPE_BODY, TYPE_SMALL, WEIGHT_SEMIBOLD, emoji_box,
 };
 use crate::emoji_images::{EmojiKey, EmojiLooks, emoji_square};
 use crate::shell::Shell;
@@ -229,9 +229,9 @@ pub(crate) fn view(
         .pill_surface(look)
         .role("listbox")
         .label(label)
-        // A press on a row leaves the keyboard in the field: the picker shows only while the
-        // field is focused, so a blur at the press would take the row away before it is picked.
-        .preserve_focus_on_press(true)
+        // The picker shows only while the field is focused: a press that blurred it would take
+        // the row away before it was picked.
+        .floating::<Shell>(PressedKeyboard::StaysWhereItWas)
         .anchored(pill_key, Side::Top, Align::Start, look.space(SPACE_SM))
         .child(list);
     if let Some(width) = width {

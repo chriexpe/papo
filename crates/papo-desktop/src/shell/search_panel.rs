@@ -18,8 +18,8 @@ use super::search_field::{FieldList, field_spans};
 use super::title::Title;
 use super::{search_hits, search_list};
 use crate::design::{
-    FOCUS_RING_PT, HEADER_PILL_HEIGHT, Look, PILL_BUTTON_PT, PILL_ICON_PT, RADIUS_PILL, SPACE_LG,
-    SPACE_MD, SPACE_SM, SPACE_XL, Surfaces, TYPE_BODY, TYPE_SMALL,
+    FOCUS_RING_PT, HEADER_PILL_HEIGHT, Look, PILL_BUTTON_PT, PILL_ICON_PT, PressedKeyboard,
+    RADIUS_PILL, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, Surfaces, TYPE_BODY, TYPE_SMALL,
 };
 use crate::shell::call_keys::text_field;
 use crate::strings;
@@ -109,9 +109,14 @@ pub(super) fn panel(shell: &Shell, title: &Title<'_>, style: &Style, cx: &Cx<She
                     shell.search_left();
                 }
             })
-            .on_background_press(|shell: &mut Shell, tx: &mut Tx| {
-                shell.search_hovered(tx);
-            })
+            // A press on it stretches it as coming back onto it does, and the search field
+            // keeps its typing.
+            .floating_pressed(
+                PressedKeyboard::StaysWhereItWas,
+                |shell: &mut Shell, tx: &mut Tx| {
+                    shell.search_hovered(tx);
+                },
+            )
             .child(head)
             .children(body),
     )

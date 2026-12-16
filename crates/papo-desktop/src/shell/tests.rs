@@ -42,6 +42,7 @@ mod editing;
 mod emoji_picker;
 mod emoji_suggestions;
 mod first_run;
+mod floating_surfaces;
 mod gif_favorites;
 mod gif_picker;
 mod glass_transitions;

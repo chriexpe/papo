@@ -115,9 +115,6 @@ internal class ClientPreferences(
 
     fun setMessageGrouping(enabled: Boolean) = set("message-grouped", enabled)
 
-    val replyNotifications
-        get() = boolean("reply-notifications")
-
     val enterToSend
         get() = boolean("enter-to-send", false)
 

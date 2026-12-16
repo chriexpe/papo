@@ -8,6 +8,7 @@ import com.papo.sdk.generated.FfiContent
 import com.papo.sdk.generated.FfiExternalAuthor
 import com.papo.sdk.generated.FfiMentionTarget
 import com.papo.sdk.generated.FfiMessage
+import com.papo.sdk.generated.FfiMessageAttention
 import com.papo.sdk.generated.FfiMessageTarget
 import com.papo.sdk.generated.FfiOperation
 import com.papo.sdk.generated.FfiOperationKind
@@ -101,6 +102,18 @@ internal fun AccountScope.standaloneItem(
     return messageItem(id, message, parsed, null, null)
 }
 
+/**
+ * The row's highlight (docs/design.md §4): the strongest reason wins, a mention before a reply, and
+ * a reply that pings you is a mention; a quiet reply to you keeps the reply colour.
+ */
+internal fun highlightKind(attention: FfiMessageAttention): String =
+    when {
+        attention.mentionsYou || attention.replyPingsYou -> "direct"
+        attention.mentionsEveryone -> "role"
+        attention.repliesToYou -> "reply"
+        else -> ""
+    }
+
 private fun AccountScope.messageItem(
     id: String,
     message: FfiMessage,
@@ -131,13 +144,7 @@ private fun AccountScope.messageItem(
         replyText = replyText(reply),
         pinned = false,
         mine = view.authorId == account.userId,
-        highlightKind =
-            when {
-                attention.mentionsYou -> "direct"
-                attention.repliesToYou -> "reply"
-                attention.mentionsEveryone -> "role"
-                else -> ""
-            },
+        highlightKind = highlightKind(attention),
         reactions =
             view.reactions.orEmpty().map { total ->
                 MessageReaction(

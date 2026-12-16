@@ -152,7 +152,12 @@ internal fun MessageRow(
                 )
                 .semantics {
                     if (highlight) stateDescription = ui(R.string.original_message)
-                    else if (hasHighlight) stateDescription = ui(R.string.message_mentions_you)
+                    else if (hasHighlight)
+                        stateDescription =
+                            ui(
+                                if (message.highlightKind == "reply") R.string.highlight_reply
+                                else R.string.message_mentions_you
+                            )
                     else if (grouped)
                         stateDescription =
                             ui(R.string.continued_message_from_1_s_at_2_s, author, time)

@@ -545,6 +545,8 @@
     <string name="unread_below">"Não lidas ↓"</string>
     <string name="unread_above">"Não lidas ↑"</string>
     <string name="edited">"editada"</string>
+    <string name="mention_when_replying">"Mencionar ao responder"</string>
+    <string name="mention_when_replying_summary">"Novas respostas começam com @ ligado. Segue sua conta em %1$s."</string>
     <string name="mention_named">"Mencionar %1$s"</string>
     <string name="session_short">"Sessão …%1$s"</string>
     <string name="open_named">"Abrir %1$s"</string>

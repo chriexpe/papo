@@ -15,6 +15,11 @@ internal data class ComposerBody(
     val draft: ComposerDraft = ComposerDraft(),
     /** The message being replied to, by its backend id. */
     val reply: String? = null,
+    /**
+     * The reply bar's @: whether the reply notifies the original's author. Null without a reply, or
+     * for a draft saved before the choice existed (the account's setting decides).
+     */
+    val notifyReply: Boolean? = null,
     /** The files to send with the text, in order. */
     val tiles: List<ComposerTile> = emptyList(),
     /** The custom embeds to send with the text, in order. */
@@ -33,6 +38,7 @@ internal data class ComposerBody(
     fun withPayloadOf(payload: FfiOutgoingMessage): ComposerBody =
         copy(
             reply = payload.replyId(),
+            notifyReply = payload.notifyReply,
             tiles =
                 restoredTiles(payload).mapIndexed { index, back ->
                     val own = tiles.getOrNull(index)?.payload

@@ -28,10 +28,10 @@ use crate::call_spotlight::TileKey;
 use crate::call_video::CallVideo;
 use crate::call_videos::VideoKey;
 use crate::design::{
-    Look, PIP_TALKER_INSET_PT, PIP_TALKER_PT, SPACE_LG, TILE_BUTTON_GAP_PT, TILE_BUTTON_ICON_PT,
-    TILE_BUTTON_PT, TILE_CHIP_GAP_PT, TILE_CHIP_INSET_PT, TILE_CHIP_MARK_PT, TILE_CHIP_PAD_PT,
-    TILE_CHIP_PT, TILE_CHIP_RADIUS, TILE_RADIUS, TILE_RING_PT, TYPE_SMALL_MEDIUM, TileInk,
-    row_avatar,
+    Look, PIP_TALKER_INSET_PT, PIP_TALKER_PT, PressedKeyboard, SPACE_LG, Surfaces,
+    TILE_BUTTON_GAP_PT, TILE_BUTTON_ICON_PT, TILE_BUTTON_PT, TILE_CHIP_GAP_PT, TILE_CHIP_INSET_PT,
+    TILE_CHIP_MARK_PT, TILE_CHIP_PAD_PT, TILE_CHIP_PT, TILE_CHIP_RADIUS, TILE_RADIUS, TILE_RING_PT,
+    TYPE_SMALL_MEDIUM, TileInk, row_avatar,
 };
 use crate::icons::{FULLSCREEN, SCREEN_SHARE, X};
 use crate::message_media::video_bar::tint;
@@ -117,8 +117,8 @@ impl Shell {
             // No opacity entrance: its glass chip would show solid while it faded in.
             .transition(Transition::identity())
             .hover_motion(fade(), fade())
-            // The rows under it don't light through it (it takes the pointer itself).
-            .on_hover_change_any(|_, _| {})
+            // The rows under it don't light through it, nor take a press or a right click.
+            .floating::<Shell>(PressedKeyboard::StaysWhereItWas)
             .role("region")
             .label(name.clone());
         if let Some(video) = video {

@@ -4,12 +4,13 @@
 //! on one; and a chrome surface's fill. A glass surface is an effect slot
 //! the window's compositor draws as a lens (`glass`), carrying what it
 //! needs in its four effect floats (`GlassData`). The place glass floats
-//! in, which stays while the glass comes and goes.
+//! in, which stays while the glass comes and goes. How a floating surface
+//! that isn't modal takes the pointer and the keyboard ([`Surfaces::floating`]).
 //!
 //! Owns how a surface is built from the look; the look's values are
 //! `look`'s.
 
-use rune::{Color, El, Transition};
+use rune::{Color, El, IntoPressHandler, Transition};
 
 use super::look::Look;
 use super::{CHROME_GRADIENT_DEGREES, ChromeFill, PILL_OUTLINE_PT, Theme};
@@ -160,6 +161,15 @@ impl Look {
     }
 }
 
+/// Where the keyboard goes when a floating surface is pressed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PressedKeyboard {
+    /// It stays where it was: a field inside or beside the surface keeps its typing.
+    StaysWhereItWas,
+    /// The surface takes it: a panel whose own keys move through it.
+    TakenBySurface,
+}
+
 /// The surfaces a view puts under its elements, as builder steps.
 pub(crate) trait Surfaces {
     /// A floating pill's surface: glass or solid, outline and shadows.
@@ -176,6 +186,20 @@ pub(crate) trait Surfaces {
     /// it draws solid. So the glass is what leaves, fading out with its own lens. Empty, it
     /// draws nothing, takes no pointer and is not read.
     fn holding_glass(self, glass: impl IntoIterator<Item = El>) -> Self;
+    /// A floating surface that isn't modal: a picker, a panel, a pill over the conversation.
+    /// Its whole rect is the surface's, so the pointer over it never reaches what is beneath
+    /// (no hover, press, right click or wheel there), and a press on it is never a press
+    /// outside, which closes the other surfaces. `keyboard` says where the keyboard goes at a
+    /// press; a press on the background does nothing else, and assistive technology is
+    /// offered no action for it. `S` is the app's state. Modal surfaces get all of this from
+    /// Rune's modal isolation and don't call it.
+    fn floating<S: 'static>(self, keyboard: PressedKeyboard) -> Self;
+    /// [`Surfaces::floating`], where a press on the background runs `press`.
+    fn floating_pressed<M>(
+        self,
+        keyboard: PressedKeyboard,
+        press: impl IntoPressHandler<M>,
+    ) -> Self;
 }
 
 impl Surfaces for El {
@@ -202,6 +226,28 @@ impl Surfaces for El {
             place.a11y_hidden()
         } else {
             place.children(glass)
+        }
+    }
+
+    fn floating<S: 'static>(self, keyboard: PressedKeyboard) -> El {
+        match keyboard {
+            // A focusable element is already the target of every press over it.
+            PressedKeyboard::TakenBySurface => self.focusable(true),
+            // A press that does nothing is no action to offer.
+            PressedKeyboard::StaysWhereItWas => self
+                .floating_pressed(keyboard, |_: &mut S| {})
+                .a11y_actions(&[]),
+        }
+    }
+
+    fn floating_pressed<M>(self, keyboard: PressedKeyboard, press: impl IntoPressHandler<M>) -> El {
+        // Rune makes an element a pointer target only through a handler. A background press
+        // is the one that holds hover, both presses and the wheel without making a button.
+        let surface = self.on_background_press(press);
+        match keyboard {
+            PressedKeyboard::StaysWhereItWas => surface.preserve_focus_on_press(true),
+            // After the background press, which leaves the element unfocusable.
+            PressedKeyboard::TakenBySurface => surface.focusable(true),
         }
     }
 }

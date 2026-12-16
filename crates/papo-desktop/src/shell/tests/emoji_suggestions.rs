@@ -14,7 +14,7 @@ use crate::composer::picker::PICKER_KEY;
 use crate::live_watch::Posted;
 
 /// Types `text` key by key, as a person would.
-fn keys(rt: &mut Runtime<Shell>, text: &str) {
+pub(super) fn keys(rt: &mut Runtime<Shell>, text: &str) {
     for character in text.chars() {
         rt.key(KeyEvent {
             key: Key::Text(character.to_string()),
@@ -25,7 +25,7 @@ fn keys(rt: &mut Runtime<Shell>, text: &str) {
 }
 
 /// The shown conversation, its account's catalog holding `:gato:`.
-fn with_gato() -> Runtime<Shell> {
+pub(super) fn with_gato() -> Runtime<Shell> {
     let mut rt = conversation("");
     rt.update(|shell, tx| {
         let account = shell.tabs.shown().unwrap().key.account;

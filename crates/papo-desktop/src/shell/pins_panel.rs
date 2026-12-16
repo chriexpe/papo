@@ -14,8 +14,8 @@ use super::Shell;
 use super::pins::{PINS_PANEL_KEY, PinsPanel, pin_row_key};
 use crate::design::{
     FOCUS_RING_PT, HEADER_PILL_HEIGHT, Look, PILL_BUTTON_PT, PILL_ICON_PT, PILL_OUTLINE_PT,
-    RADIUS_PILL, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, Surfaces, TYPE_BODY_STRONG, TYPE_SMALL,
-    TYPE_TITLE,
+    PressedKeyboard, RADIUS_PILL, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XL, Surfaces,
+    TYPE_BODY_STRONG, TYPE_SMALL, TYPE_TITLE,
 };
 use crate::strings;
 use crate::timeline::pinned::Pin;
@@ -106,15 +106,16 @@ pub(super) fn panel(shell: &Shell, style: &Style, cx: &Cx<Shell>) -> Option<El> 
                     shell.pins_left();
                 }
             })
-            // A press on the shrunk panel stretches it back.
-            .on_background_press(|shell: &mut Shell, tx: &mut rune::Tx| {
-                if shell.shown_pins_panel().is_some_and(|panel| panel.peek) {
-                    shell.pins_pressed(false, tx);
-                }
-            })
-            // After the background press, which leaves an element unfocusable:
-            // the panel takes the keyboard Ctrl+P gives it.
-            .focusable(true)
+            // A press on the shrunk panel stretches it back. The panel takes
+            // the keyboard, as Ctrl+P gives it.
+            .floating_pressed(
+                PressedKeyboard::TakenBySurface,
+                |shell: &mut Shell, tx: &mut rune::Tx| {
+                    if shell.shown_pins_panel().is_some_and(|panel| panel.peek) {
+                        shell.pins_pressed(false, tx);
+                    }
+                },
+            )
             .child(head)
             .children(body),
     )

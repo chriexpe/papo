@@ -8,6 +8,7 @@ use papo_sdk::{Generation, ResourceSnapshot, UserSummary, Uuid};
 use rune::{Ime, Key, KeyEvent, Mods, Runtime};
 
 use super::composer::{field, writing};
+use super::emoji_suggestions::click_with_pointer;
 use super::{FRAME_S, Shell, press};
 use crate::composer::COMPOSER_KEY;
 use crate::composer::picker::PICKER_KEY;
@@ -190,6 +191,15 @@ fn an_at_opens_the_picker_and_enter_picks() {
         .map(|(_, id)| id.to_owned())
         .collect();
     assert_eq!(pills, [Uuid::from_u128(3).to_string()]);
+}
+
+#[test]
+fn a_click_on_a_person_picks_them() {
+    let mut rt = with_roster("");
+    keys(&mut rt, "oi @mari");
+    click_with_pointer(&mut rt, &format!("mention-{}", Uuid::from_u128(3)));
+    assert_eq!(field(&rt), "oi @mariana ");
+    assert!(rt.find(PICKER_KEY).is_none());
 }
 
 #[test]

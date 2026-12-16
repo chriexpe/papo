@@ -53,7 +53,6 @@ impl AccountCaches {
             }
             registered.take();
             let path = inner.root.account_cache(account);
-            inner.readers.evict_path(&path);
             let parent = path.parent().ok_or(CacheError::InvalidData)?.to_path_buf();
             tokio::task::spawn_blocking(move || std::fs::create_dir_all(parent))
                 .await
@@ -67,7 +66,6 @@ impl AccountCaches {
                 let _ = writer.close().await;
                 return Err(error.into());
             }
-            inner.readers.evict_path(&path);
             let cache = Arc::new(AccountCache {
                 account,
                 path,

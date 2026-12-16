@@ -1,7 +1,7 @@
 //! SQLite connection policy and rebuildable-file recovery; callers supply all schemas.
 
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -10,6 +10,7 @@ use rusqlite::Connection;
 use super::{WorkerError, scheduler::Specification};
 
 pub(super) struct OpenConnection {
+    pub path: PathBuf,
     pub connection: Connection,
     pub last_used: Instant,
 }
@@ -73,6 +74,7 @@ fn open_once(specification: &Specification) -> Result<OpenConnection, WorkerErro
     connection.pragma_update(None, "foreign_keys", "ON")?;
     connection.busy_timeout(Duration::ZERO)?;
     Ok(OpenConnection {
+        path: specification.path.clone(),
         connection,
         last_used: Instant::now(),
     })
@@ -85,9 +87,9 @@ fn rebuildable(error: &WorkerError) -> bool {
     ) || matches!(error, WorkerError::Sqlite { code: Some(code) } if code & 0xff == rusqlite::ffi::SQLITE_CORRUPT || code & 0xff == rusqlite::ffi::SQLITE_NOTADB)
 }
 
-fn remove_database(path: &Path) -> Result<(), WorkerError> {
+pub(super) fn remove_database(path: &Path) -> Result<(), WorkerError> {
     // Only registered, rebuildable SQLite files and their exact sidecars are removed.
-    for suffix in ["-wal", "-shm", ""] {
+    for suffix in ["-wal", "-shm", "-journal", ""] {
         let mut target = path.as_os_str().to_os_string();
         target.push(suffix);
         match std::fs::remove_file(target) {

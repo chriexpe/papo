@@ -110,11 +110,12 @@ impl Storage {
             },
             error => error.into(),
         })?;
-        let shared = StorageWorker::shared(config.writer.clone())?;
         let readers = Arc::new(ReadPool::with_profile_lease(
             config.read_connections,
             Arc::clone(&lease),
         )?);
+        let shared =
+            StorageWorker::shared_with_readers(config.writer.clone(), Arc::clone(&readers))?;
         let registry = Registry {
             writer,
             readers,

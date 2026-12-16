@@ -12,7 +12,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-fn client(directory: &tempfile::TempDir) -> Client {
+pub(super) fn client(directory: &tempfile::TempDir) -> Client {
     Client::open(
         DataRoot::new(directory.path()),
         Arc::new(ScriptedSecretStore::default()),
@@ -26,7 +26,7 @@ fn client(directory: &tempfile::TempDir) -> Client {
     )
     .unwrap()
 }
-async fn session(client: &Client, user: u128) -> Session {
+pub(super) async fn session(client: &Client, user: u128) -> Session {
     let handle = client.handle();
     let address = crate::storage_tests::address(1);
     let account = crate::AccountId::new(address.id(), Uuid::from_u128(user));
@@ -44,7 +44,7 @@ async fn session(client: &Client, user: u128) -> Session {
         client: handle,
     }
 }
-async fn grant(session: &Session, source: MediaSource, bytes: &[u8]) -> [u8; 32] {
+pub(super) async fn grant(session: &Session, source: MediaSource, bytes: &[u8]) -> [u8; 32] {
     let store = &session.client.inner.media;
     let _gate = store.gate.write().await;
     let digest = store.install(Arc::from(bytes)).await.unwrap();

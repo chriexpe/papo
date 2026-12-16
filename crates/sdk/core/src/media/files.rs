@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io::{Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -33,66 +33,103 @@ fn install_checked(
     pins: &super::pins::ReadPins,
 ) -> Result<[u8; 32], MediaError> {
     let digest = content_digest(bytes);
-    let path = root.media_content(&digest);
-    let parent = path.parent().ok_or(MediaError::InvalidData)?;
-    crate::private_fs::staging_directory(parent)?;
-    if path.exists() {
-        if read_hashed(&path, digest).is_ok_and(|existing| existing.as_ref() == bytes) {
-            return Ok(digest);
-        }
-        if pins.contains(&digest) {
-            return Err(MediaError::Unavailable);
-        }
-        unlink(&path)?;
+    if let Some(staged) = stage(root, digest, bytes)? {
+        staged.publish(root, pins)?;
     }
+    Ok(digest)
+}
+
+/// A private, synced file. No existing content is disturbed until publication under the gate.
+pub(super) struct Staged {
+    digest: [u8; 32],
+    temporary: PathBuf,
+}
+
+/// The caller holds the gate or a digest pin until publication, including during collection.
+pub(super) fn stage(
+    root: &crate::DataRoot,
+    digest: [u8; 32],
+    bytes: &[u8],
+) -> Result<Option<Staged>, MediaError> {
+    let path = root.media_content(&digest);
+    if read_bounded(&path, digest, bytes.len()).is_ok() {
+        return Ok(None);
+    }
+    crate::private_fs::staging_directory(path.parent().ok_or(MediaError::InvalidData)?)?;
     let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let temporary = path.with_extension(format!("partial.{seq}"));
     let mut file = crate::private_fs::staged_file(&temporary)?;
-    let write_result = file
+    let result = file
         .set_len(0)
         .and_then(|()| file.write_all(bytes))
         .and_then(|()| file.sync_all());
     drop(file);
-    if write_result.is_err() {
+    if result.is_err() {
         let _ = unlink(&temporary);
         return Err(MediaError::Filesystem);
     }
-    if fs::rename(&temporary, &path).is_err() {
-        let _ = unlink(&temporary);
-        return Err(MediaError::Filesystem);
+    Ok(Some(Staged { digest, temporary }))
+}
+
+impl Staged {
+    pub(super) fn publish(
+        self,
+        root: &crate::DataRoot,
+        pins: &super::pins::ReadPins,
+    ) -> Result<(), MediaError> {
+        let path = root.media_content(&self.digest);
+        if path.try_exists().map_err(|_| MediaError::Filesystem)? && pins.contains(&self.digest) {
+            let _ = unlink(&self.temporary);
+            return Err(MediaError::Unavailable);
+        }
+        if fs::rename(&self.temporary, &path).is_err() {
+            let _ = unlink(&self.temporary);
+            return Err(MediaError::Filesystem);
+        }
+        Ok(())
     }
-    Ok(digest)
 }
 
 /// Reads `path` with strict symlink rejection, bounded allocation (immune to mid-read growth),
 /// and full SHA-256 verification against `digest`.
 pub(super) fn read_hashed(path: &Path, digest: [u8; 32]) -> Result<Arc<[u8]>, MediaError> {
+    read_bounded(path, digest, MAX_MEDIA_BYTES)
+}
+
+fn read_bounded(
+    path: &Path,
+    digest: [u8; 32],
+    limit_bytes: usize,
+) -> Result<Arc<[u8]>, MediaError> {
     let symlink_meta = fs::symlink_metadata(path).map_err(|_| MediaError::Unavailable)?;
-    if symlink_meta.file_type().is_symlink() {
+    if !symlink_meta.is_file() {
         return Err(MediaError::InvalidData);
     }
-    if symlink_meta.len() > MAX_MEDIA_BYTES as u64 {
+    if symlink_meta.len() > limit_bytes as u64 {
         return Err(MediaError::TooLarge);
     }
     let file = File::open(path).map_err(|_| MediaError::Unavailable)?;
     let open_meta = file.metadata().map_err(|_| MediaError::Unavailable)?;
-    if open_meta.len() > MAX_MEDIA_BYTES as u64 {
+    if open_meta.len() > limit_bytes as u64 {
         return Err(MediaError::TooLarge);
     }
-    let capacity = usize::try_from(open_meta.len())
-        .unwrap_or(0)
-        .min(MAX_MEDIA_BYTES);
-    let mut bytes = Vec::with_capacity(capacity);
-    file.take((MAX_MEDIA_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
+    let length = usize::try_from(open_meta.len()).map_err(|_| MediaError::TooLarge)?;
+    let mut bytes = std::iter::repeat_n(0_u8, length).collect::<Arc<[u8]>>();
+    // Read directly into the result. A one-byte probe detects growth without growing the buffer.
+    let mut file = file;
+    file.read_exact(Arc::get_mut(&mut bytes).ok_or(MediaError::InvalidData)?)
         .map_err(|_| MediaError::Unavailable)?;
-    if bytes.len() > MAX_MEDIA_BYTES {
-        return Err(MediaError::TooLarge);
+    if file.read(&mut [0]).map_err(|_| MediaError::Unavailable)? != 0 {
+        return Err(if length == limit_bytes {
+            MediaError::TooLarge
+        } else {
+            MediaError::InvalidData
+        });
     }
     if content_digest(&bytes) != digest {
         return Err(MediaError::InvalidData);
     }
-    Ok(bytes.into())
+    Ok(bytes)
 }
 
 pub(super) fn unlink(path: &Path) -> Result<(), MediaError> {
@@ -107,6 +144,7 @@ impl MediaStore {
     pub(super) async fn read_reference(
         &self,
         reference: Reference,
+        small: bool,
         pin: super::pins::ReadPin,
         permit: tokio::sync::OwnedSemaphorePermit,
     ) -> Result<(MediaData, tokio::sync::OwnedSemaphorePermit), MediaError> {
@@ -124,7 +162,15 @@ impl MediaStore {
             if let Some(probe) = probe {
                 probe(reference.digest);
             }
-            let bytes = read_hashed(&path, reference.digest)?;
+            let bytes = if small {
+                read_bounded(
+                    &path,
+                    reference.digest,
+                    papo_api::media::SMALL_VISUAL_LIMIT_BYTES,
+                )?
+            } else {
+                read_hashed(&path, reference.digest)?
+            };
             Ok::<_, MediaError>((bytes, permit))
         })
         .await
@@ -154,25 +200,5 @@ impl MediaStore {
         self.verified
             .record(digest, &self.root.media_content(&digest));
         Ok(digest)
-    }
-
-    /// Installs a batch of small encoded files (such as an emoji page) in one blocking hop.
-    pub(super) async fn install_batch(
-        &self,
-        items: Vec<Vec<u8>>,
-    ) -> Result<Vec<[u8; 32]>, MediaError> {
-        let root = self.root.clone();
-        let lease = Arc::clone(&self.lease);
-        let pins = self.pins.clone();
-        tokio::task::spawn_blocking(move || {
-            let _lease = lease;
-            let mut installed = Vec::with_capacity(items.len());
-            for bytes in items {
-                installed.push(install_checked(&root, &bytes, &pins)?);
-            }
-            Ok(installed)
-        })
-        .await
-        .map_err(|_| MediaError::TaskStopped)?
     }
 }

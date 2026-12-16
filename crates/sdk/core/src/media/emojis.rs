@@ -3,6 +3,7 @@
 use super::{MediaError, MediaService, MediaSource, index::Reference};
 use crate::{Generated, HistoryCursor};
 use base64::Engine;
+use std::sync::Arc;
 
 /// One metadata-only emoji entry; encoded image bytes are retrieved through its account-scoped source.
 #[derive(Clone)]
@@ -36,9 +37,12 @@ impl MediaService {
         &self,
         emoji: papo_api::wire::Emoji,
     ) -> Result<EmojiMetadata, MediaError> {
-        self.run(
-            move |session, epoch| async move { install(&session, epoch.generation, emoji).await },
-        )
+        self.run(move |session, epoch| async move {
+            install_page(&session, epoch.generation, vec![emoji])
+                .await?
+                .pop()
+                .ok_or(MediaError::InvalidData)
+        })
         .await
     }
 
@@ -137,35 +141,116 @@ fn decode_emoji(mut image: papo_api::wire::Emoji) -> Result<DecodedEmoji, MediaE
     })
 }
 
-/// Validates one listed emoji and moves its inline image into the shared media store under its
-/// [`MediaSource::Emoji`] source for `generation`.
-async fn install(
-    session: &crate::Session,
-    generation: crate::Generation,
-    image: papo_api::wire::Emoji,
-) -> Result<EmojiMetadata, MediaError> {
-    let decoded = decode_emoji(image)?;
-    let store = &session.client.inner.media;
-    let digest = store.install(decoded.bytes.into()).await?;
-    let _gate = store.gate.write().await;
-    store
-        .grant(
-            session.clone(),
-            generation,
-            decoded.meta.source.clone(),
-            Reference {
-                digest,
-                content_type: Some(format!("image/{}", decoded.meta.format)),
-                range: None,
-            },
-        )
-        .await?;
-    Ok(decoded.meta)
+/// A pin covers both the verified content and its numbered staging file until publication.
+/// A cancelled or interrupted installation leaves only collectible, unreferenced files.
+struct PreparedPage {
+    entries: Vec<(EmojiMetadata, Reference)>,
+    staged: Vec<super::files::Staged>,
+    pins: Vec<super::pins::ReadPin>,
 }
 
-/// Validates and decodes an entire emoji page outside the media gate, skips emojis whose granted
-/// digest and on-disk content file are already intact, installs new/changed files outside the
-/// exclusive write gate, and commits references in one batched SQLite transaction.
+impl PreparedPage {
+    async fn prepare(
+        store: &super::MediaStore,
+        images: Vec<papo_api::wire::Emoji>,
+    ) -> Result<Self, MediaError> {
+        let decoded = tokio::task::spawn_blocking(move || {
+            let mut entries = Vec::with_capacity(images.len());
+            let mut payloads = std::collections::BTreeMap::new();
+            for image in images {
+                let DecodedEmoji { meta, bytes } = decode_emoji(image)?;
+                let digest = super::files::content_digest(&bytes);
+                payloads.insert(digest, bytes);
+                let reference = Reference {
+                    digest,
+                    content_type: Some(format!("image/{}", meta.format)),
+                    range: None,
+                };
+                entries.push((meta, reference));
+            }
+            Ok::<_, MediaError>((entries, payloads))
+        })
+        .await
+        .map_err(|_| MediaError::TaskStopped)??;
+        let (entries, payloads) = decoded;
+        let pins = {
+            let _gate = store.gate.read().await;
+            payloads
+                .keys()
+                .map(|digest| store.pins.pin(*digest))
+                .collect()
+        };
+        let root = store.root.clone();
+        let lease = Arc::clone(&store.lease);
+        tokio::task::spawn_blocking(move || {
+            let _lease = lease;
+            let mut staged = Vec::new();
+            for (digest, bytes) in payloads {
+                if let Some(file) = super::files::stage(&root, digest, &bytes)? {
+                    staged.push(file);
+                }
+            }
+            Ok(Self {
+                entries,
+                staged,
+                pins,
+            })
+        })
+        .await
+        .map_err(|_| MediaError::TaskStopped)?
+    }
+
+    async fn publish(
+        self,
+        session: &crate::Session,
+        generation: crate::Generation,
+    ) -> Result<Vec<EmojiMetadata>, MediaError> {
+        let store = &session.client.inner.media;
+        let gate = Arc::clone(&store.gate).write_owned().await;
+        session.inner.epochs.validate(generation)?;
+        // Check the current account grants only here. Clear or eviction may have run during staging.
+        let keys = self
+            .entries
+            .iter()
+            .map(|(meta, _)| super::index::source_key(&meta.source))
+            .collect::<Result<Vec<_>, _>>()?;
+        let held = store
+            .references_for_sources(session.account(), keys.clone())
+            .await?;
+        drop(self.pins);
+        let _gate = if self.staged.is_empty() {
+            gate
+        } else {
+            let owner = store.clone();
+            tokio::task::spawn_blocking(move || {
+                for file in self.staged {
+                    file.publish(&owner.root, &owner.pins)?;
+                }
+                Ok::<_, MediaError>(gate)
+            })
+            .await
+            .map_err(|_| MediaError::TaskStopped)??
+        };
+        let entries = self.entries;
+        let mut metas = Vec::with_capacity(entries.len());
+        let mut grants = Vec::new();
+        for ((meta, reference), key) in entries.into_iter().zip(keys) {
+            if held.get(&key) != Some(&reference) {
+                grants.push((meta.source.clone(), reference));
+            }
+            metas.push(meta);
+        }
+        session
+            .client
+            .inner
+            .media
+            .grant_batch(session.clone(), generation, grants)
+            .await?;
+        session.inner.epochs.validate(generation)?;
+        Ok(metas)
+    }
+}
+
 async fn install_page(
     session: &crate::Session,
     generation: crate::Generation,
@@ -174,72 +259,135 @@ async fn install_page(
     if images.is_empty() {
         return Ok(Vec::new());
     }
-    let decoded = tokio::task::spawn_blocking(move || {
-        images
-            .into_iter()
-            .map(|image| {
-                let entry = decode_emoji(image)?;
-                let digest = super::files::content_digest(&entry.bytes);
-                let source_key = super::index::source_key(&entry.meta.source)?;
-                Ok::<_, MediaError>((entry, digest, source_key))
-            })
-            .collect::<Result<Vec<_>, _>>()
-    })
-    .await
-    .map_err(|_| MediaError::TaskStopped)??;
+    PreparedPage::prepare(&session.client.inner.media, images)
+        .await?
+        .publish(session, generation)
+        .await
+}
 
-    let store = &session.client.inner.media;
-    let source_keys: Vec<Vec<u8>> = decoded.iter().map(|(_, _, key)| key.clone()).collect();
-    let existing_refs = store
-        .references_for_sources(session.account(), source_keys)
-        .await?;
+#[cfg(test)]
+mod tests {
+    //! Exercise the boundary between staging, concurrent maintenance and final admission.
+    use super::*;
+    use crate::media::{
+        Space,
+        race_tests::{client, session},
+    };
+    use std::time::{Duration, SystemTime};
 
-    let metas: Vec<EmojiMetadata> = decoded.iter().map(|(e, _, _)| e.meta.clone()).collect();
-    let root = store.root.clone();
-    let lease = std::sync::Arc::clone(&store.lease);
-    // Filter out emojis that are already granted with the exact same digest and intact file on
-    // disk — doing the filesystem check outside the exclusive media gate.
-    let pending: Vec<(EmojiMetadata, Vec<u8>)> = tokio::task::spawn_blocking(move || {
-        let _lease = lease;
-        let mut needed = Vec::new();
-        for (entry, digest, source_key) in decoded {
-            let already_held = existing_refs.get(&source_key) == Some(&digest)
-                && super::files::read_hashed(&root.media_content(&digest), digest)
-                    .is_ok_and(|bytes| bytes.as_ref() == entry.bytes.as_slice());
-            if !already_held {
-                needed.push((entry.meta, entry.bytes));
-            }
+    fn emoji() -> papo_api::wire::Emoji {
+        papo_api::wire::Emoji {
+            id: Some(crate::Uuid::from_u128(7).to_string()),
+            created_at: Some("2026-01-01T00:00:00Z".into()),
+            format: Some("png".into()),
+            name: Some("fixture".into()),
+            image_blob: Some("AQID".into()),
+            ..Default::default()
         }
-        needed
-    })
-    .await
-    .map_err(|_| MediaError::TaskStopped)?;
-
-    if pending.is_empty() {
-        return Ok(metas);
     }
 
-    let (pending_metas, payloads): (Vec<_>, Vec<_>) = pending.into_iter().unzip();
-    // Install new/changed content files (with fsync + atomic rename) OUTSIDE the exclusive write
-    // gate so concurrent cache reads and interactive downloads are never blocked.
-    let installed_digests = store.install_batch(payloads).await?;
-    let grants: Vec<(MediaSource, Reference)> = pending_metas
-        .into_iter()
-        .zip(installed_digests)
-        .map(|(meta, digest)| {
-            (
-                meta.source,
-                Reference {
-                    digest,
-                    content_type: Some(format!("image/{}", meta.format)),
-                    range: None,
-                },
-            )
-        })
-        .collect();
-    let _gate = store.gate.write().await;
-    store
-        .grant_batch(session.clone(), generation, grants)
-        .await?;
-    Ok(metas)
+    #[test]
+    fn staging_survives_collection_and_an_unchanged_file_needs_a_current_grant() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut client = client(&directory);
+        client
+            .block_on(async {
+                let owner = session(&client, 1).await;
+                let store = &owner.client.inner.media;
+                let generation = owner.generation();
+                let page = PreparedPage::prepare(store, vec![emoji()]).await.unwrap();
+                let source = page.entries[0].0.source.clone();
+                let path = store.root.media_content(&page.entries[0].1.digest);
+                assert!(!path.exists());
+                store
+                    .collect_at(Duration::ZERO, SystemTime::UNIX_EPOCH)
+                    .await
+                    .unwrap();
+                page.publish(&owner, generation).await.unwrap();
+                let again = PreparedPage::prepare(store, vec![emoji()]).await.unwrap();
+                assert_eq!(again.staged.len(), 0);
+                assert_eq!(store.evict_one(Space::Ordinary).await.unwrap(), None);
+                store.clear_refs(owner.account()).await.unwrap();
+                assert!(path.exists());
+                assert!(
+                    store
+                        .reference(owner.account(), &source)
+                        .await
+                        .unwrap()
+                        .is_none()
+                );
+                again.publish(&owner, generation).await.unwrap();
+                assert_eq!(
+                    owner
+                        .media()
+                        .cached(source)
+                        .await
+                        .unwrap()
+                        .value
+                        .bytes
+                        .as_ref(),
+                    [1, 2, 3]
+                );
+            })
+            .unwrap();
+        client.shutdown().unwrap();
+    }
+
+    #[test]
+    fn interrupted_staging_is_collectible_after_restart_without_adopting_content() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut first = client(&directory);
+        let (source, path) = first
+            .block_on(async {
+                let owner = session(&first, 1).await;
+                let store = &owner.client.inner.media;
+                let page = PreparedPage::prepare(store, vec![emoji()]).await.unwrap();
+                let path = store.root.media_content(&page.entries[0].1.digest);
+                (page.entries[0].0.source.clone(), path)
+            })
+            .unwrap();
+        first.shutdown().unwrap();
+        drop(first);
+        let parent = path.parent().unwrap();
+        let partial = std::fs::read_dir(parent)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert!(
+            partial
+                .file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .contains(".partial.")
+        );
+        let unrelated = path.with_extension("partial.other");
+        std::fs::write(&unrelated, []).unwrap();
+        let mut second = client(&directory);
+        second
+            .block_on(async {
+                let owner = session(&second, 1).await;
+                let store = &owner.client.inner.media;
+                store
+                    .collect_at(Duration::ZERO, SystemTime::UNIX_EPOCH)
+                    .await
+                    .unwrap();
+                assert!(!path.exists() && !partial.exists() && unrelated.exists());
+                assert!(
+                    store
+                        .reference(owner.account(), &source)
+                        .await
+                        .unwrap()
+                        .is_none()
+                );
+                install_page(&owner, owner.generation(), vec![emoji()])
+                    .await
+                    .unwrap();
+                assert!(owner.media().cached(source).await.is_ok());
+            })
+            .unwrap();
+        second.shutdown().unwrap();
+    }
 }

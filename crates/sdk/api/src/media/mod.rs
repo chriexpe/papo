@@ -364,12 +364,25 @@ pub(crate) async fn bounded_body(
     }
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| Error::Transport)? {
-        if chunk.len() > limit_bytes.saturating_sub(bytes.len()) {
-            return Err(MediaError::TooLarge);
-        }
-        bytes.extend_from_slice(&chunk);
+        append_chunk(&mut bytes, &chunk, limit_bytes)?;
     }
     Ok(bytes)
+}
+
+/// Cap geometric growth too. A final small chunk must not double a nearly full buffer.
+fn append_chunk(bytes: &mut Vec<u8>, chunk: &[u8], limit_bytes: usize) -> Result<(), MediaError> {
+    if chunk.len() > limit_bytes.saturating_sub(bytes.len()) {
+        return Err(MediaError::TooLarge);
+    }
+    let needed = bytes.len() + chunk.len();
+    if needed > bytes.capacity() {
+        let target = needed
+            .max(bytes.capacity().saturating_mul(2))
+            .min(limit_bytes);
+        bytes.reserve_exact(target - bytes.len());
+    }
+    bytes.extend_from_slice(chunk);
+    Ok(())
 }
 
 impl RestClient {
@@ -433,6 +446,20 @@ fn representation_headers(source: &header::HeaderMap) -> header::HeaderMap {
 mod tests {
     //! Covers input validation and metadata selection without network access.
     use super::*;
+
+    #[test]
+    fn unknown_length_chunk_growth_never_allocates_past_the_limit() {
+        let mut bytes = Vec::new();
+        for chunk in [6, 3, 1] {
+            append_chunk(&mut bytes, &[0; 6][..chunk], 10).unwrap();
+            assert!(bytes.capacity() <= 10);
+        }
+        assert!(matches!(
+            append_chunk(&mut bytes, &[0], 10),
+            Err(MediaError::TooLarge)
+        ));
+        assert_eq!((bytes.len(), bytes.capacity()), (10, 10));
+    }
 
     #[test]
     fn ranges_encode_single_inclusive_and_suffix_ranges() {

@@ -54,7 +54,19 @@ impl Scan {
                     let Some(name) = name.to_str() else {
                         continue;
                     };
-                    let raw = name.strip_suffix(".partial").unwrap_or(name);
+                    let raw = match name.split_once(".partial") {
+                        Some((raw, "")) => raw,
+                        Some((raw, suffix))
+                            if suffix.strip_prefix('.').is_some_and(|seq| {
+                                !seq.is_empty()
+                                    && seq.bytes().all(|b| b.is_ascii_digit())
+                                    && seq.parse::<u64>().is_ok()
+                            }) =>
+                        {
+                            raw
+                        }
+                        _ => name,
+                    };
                     let Some(digest) = parse_digest(raw) else {
                         continue;
                     };

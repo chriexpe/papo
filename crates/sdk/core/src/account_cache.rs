@@ -159,10 +159,7 @@ impl AccountCaches {
             let Some(cache) = registered.as_ref() else {
                 return Ok(());
             };
-            let mut closed = Arc::clone(&cache.serial).lock_owned().await;
-            *closed = true;
-            inner.readers.evict_path(&cache.path);
-            let result = cache.writer.close().await.map_err(CacheError::from);
+            let result = cache.close_connections().await;
             registered.take();
             result
         })
@@ -206,27 +203,13 @@ impl AccountCaches {
             }
             let mut close_result = Ok(());
             if let Some(cache) = registered.as_ref() {
-                let mut closed = Arc::clone(&cache.serial).lock_owned().await;
-                *closed = true;
-                close_result = cache.writer.close().await.map_err(CacheError::from);
+                close_result = cache.close_connections().await;
                 registered.take();
             }
             let path = inner.root.account_cache(account);
-            inner.readers.evict_path(&path);
-            tokio::task::spawn_blocking(move || {
-                for suffix in ["-wal", "-shm", ""] {
-                    let mut target = path.as_os_str().to_os_string();
-                    target.push(suffix);
-                    match std::fs::remove_file(target) {
-                        Ok(()) => {}
-                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                        Err(_) => return Err(CacheError::Storage(WorkerError::System)),
-                    }
-                }
-                Ok(())
-            })
-            .await
-            .map_err(|_| CacheError::TaskStopped)??;
+            tokio::task::spawn_blocking(move || inner.readers.remove_database(&path))
+                .await
+                .map_err(|_| CacheError::TaskStopped)??;
             close_result
         })
         .await
@@ -235,6 +218,19 @@ impl AccountCaches {
 }
 
 impl AccountCache {
+    /// Fence new work and drain reads before the writer's truncating checkpoint.
+    /// A cancelled query can still be completing on the blocking pool.
+    async fn close_connections(&self) -> Result<(), CacheError> {
+        let mut closed = self.serial.lock().await;
+        *closed = true;
+        let readers = Arc::clone(&self.readers);
+        let path = self.path.clone();
+        tokio::task::spawn_blocking(move || readers.with_closed_path(&path, || ()))
+            .await
+            .map_err(|_| CacheError::TaskStopped)?;
+        self.writer.close().await.map_err(CacheError::from)
+    }
+
     pub(crate) fn writer_failed(&self) -> bool {
         self.writer.failed()
     }

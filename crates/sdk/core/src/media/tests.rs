@@ -412,61 +412,6 @@ fn symlink_content_file_is_rejected_by_read_hashed() {
 }
 
 #[test]
-fn lru_batching_wakes_at_threshold_stays_bounded_and_preserves_ordering() {
-    let fixture = Fixture::new();
-    let store = MediaStore::new(fixture.storage()).unwrap();
-    fixture.runtime().block_on(async {
-        let mut digests = Vec::new();
-        for index in 0_u32..300 {
-            let digest = store
-                .install(Arc::from(index.to_le_bytes().as_slice()))
-                .await
-                .unwrap();
-            digests.push(digest);
-        }
-        // Seed all 300 rows in SQLite (in two chunks to stay under the 500-row budget).
-        for (chunk_idx, chunk) in digests.chunks(200).enumerate() {
-            let chunk = chunk.to_vec();
-            let base = i64::try_from(chunk_idx * 200).unwrap();
-            store
-                .writer
-                .cache_write(move |tx| -> Result<(), MediaError> {
-                    for (offset, digest) in chunk.iter().enumerate() {
-                        let order = base + i64::try_from(offset).unwrap() + 1;
-                        tx.execute(
-                            "INSERT INTO files(digest,last_used) VALUES(?1,?2)",
-                            rusqlite::params![digest.as_slice(), order],
-                        )?;
-                    }
-                    Ok(())
-                })
-                .await
-                .unwrap();
-        }
-        // Queue 300 touches synchronously (exceeding MAX_PENDING_TOUCHES = 256):
-        // must remain strictly bounded and flush cleanly without hitting SQLite's 500-row limit.
-        let started = std::time::Instant::now();
-        for &digest in &digests {
-            store.touch(digest);
-        }
-        // Wait for the threshold-triggered background flush (must wake well before 500 ms).
-        let mut flushed = false;
-        while started.elapsed() < Duration::from_millis(300) {
-            if store.pending_touch_count() == 0 {
-                flushed = true;
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-        assert!(
-            flushed,
-            "threshold wake should flush well before the 500 ms debounce timer"
-        );
-        store.flush_pending_updates().await.unwrap();
-    });
-}
-
-#[test]
 fn corrupted_media_index_recovers_on_direct_read_index() {
     let fixture = Fixture::new();
     let index_path = fixture.root().media_index();

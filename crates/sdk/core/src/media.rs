@@ -11,6 +11,7 @@ mod files;
 mod flights;
 mod index;
 mod inline_pictures;
+mod lru;
 mod owned;
 mod pins;
 #[cfg(test)]
@@ -282,8 +283,9 @@ pub(crate) struct MediaStore {
     pins: pins::ReadPins,
     /// Content files checked against their digest this launch, as they were then.
     verified: stream::Verified,
-    pending_updates: Arc<std::sync::Mutex<index::PendingUpdates>>,
+    pending_updates: Arc<std::sync::Mutex<lru::PendingUpdates>>,
     pending_notify: Arc<Notify>,
+    flush_cancel: tokio_util::sync::CancellationToken,
     flush_lock: Arc<tokio::sync::Mutex<()>>,
     collection: Arc<std::sync::Mutex<collection::Scan>>,
     /// The credential-free HTTP client for provider media and catalogs, built once so its
@@ -322,6 +324,7 @@ impl MediaStore {
             verified: stream::Verified::default(),
             pending_updates: Arc::default(),
             pending_notify: Arc::new(Notify::new()),
+            flush_cancel: storage.cancellation(),
             flush_lock: Arc::new(tokio::sync::Mutex::new(())),
             collection: Arc::default(),
             anonymous: Arc::default(),

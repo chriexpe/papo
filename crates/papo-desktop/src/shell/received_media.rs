@@ -161,6 +161,14 @@ impl Shell {
         let mut videos = Vec::new();
         if let Some(account) = account {
             self.want_shown_avatars(account, &shown);
+            // Only the conversation's GIFs take a star: not the pins' or the search's.
+            self.want_saved_copies(
+                account,
+                shown
+                    .iter()
+                    .filter(|(_, whole)| !whole)
+                    .map(|(message, _)| message),
+            );
             self.media_of_shown(
                 account,
                 &shown,

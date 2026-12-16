@@ -68,7 +68,9 @@ pub(crate) fn previews<S: TimelineHost>(
                     look,
                 )
                 .child(inner_edge(look));
-                crate::gif_star::with_star::<S>(cell, at, message, media.embed, style, look)
+                let gif =
+                    crate::gif_star::gif_at(message, crate::gif_star::GifAt::Embed(media.embed));
+                crate::gif_star::with_star::<S>(cell, at, gif.as_ref(), style, look)
             }
         });
     }

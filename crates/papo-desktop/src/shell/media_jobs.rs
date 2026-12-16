@@ -66,8 +66,8 @@ impl Shell {
         }
     }
 
-    /// Where `job`'s bytes come from: an attachment's thumbnail or original, else the exact
-    /// source its preview or GIF tile names. None for a clip, whose frames are the video
+    /// Where `job`'s bytes come from: an attachment's thumbnail or original, the account's own
+    /// GIF copy, else the exact source its preview or GIF tile names. None for a clip, whose frames are the video
     /// store's.
     fn media_source(&self, job: Job) -> Option<MediaSource> {
         match (job.key.of, job.fetch) {
@@ -78,6 +78,7 @@ impl Shell {
             (MediaOf::EmbedPicture { .. } | MediaOf::External { .. }, _) => {
                 self.relayed.get(&job.key).cloned()
             }
+            (MediaOf::OwnedGif, _) => Some(MediaSource::OwnedGif(job.key.id)),
             (MediaOf::EmbedClip, _) => None,
         }
     }

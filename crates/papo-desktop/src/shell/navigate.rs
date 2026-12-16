@@ -422,8 +422,8 @@ impl Shell {
                 self.toggle_reaction(key, id, &emoji);
             }
             MenuAction::MoreEmoji { key, id } => self.reaction_picker(key, id, ReactFrom::Menu, tx),
-            MenuAction::FavoriteGif { key, id, embed } => {
-                self.star_message_gif(key, id, embed, tx);
+            MenuAction::FavoriteGif { key, id, at } => {
+                self.star_message_gif(key, id, at, tx);
             }
             MenuAction::Person { key, user, action } => self.person_action(key, user, action, tx),
             MenuAction::CallPerson { user, action } => self.call_person_action(user, action, tx),

@@ -86,9 +86,9 @@ fn tile(picker: &GifPicker, placed: Placed, width_pt: f32, given: &GifLook<'_>) 
     let drawn = given.media.get(key);
     let image = drawn.and_then(|drawn| drawn.picture(given.media.animates(key)));
     let at = placed.at;
-    let favorite = given.favorites.contains(&gif.id);
+    let favorite = given.favorites.is_favorite(&gif.favorite());
     let keyboard = picker.cursor == Some(at);
-    let mut label = strings::picker_gif_tile(&gif.title);
+    let mut label = strings::picker_gif_tile(gif.title());
     if favorite {
         label = format!("{label}, {}", strings::fav_is());
     }

@@ -2,7 +2,7 @@
 //! and height give at the column's width (reserved before its picture loads, so nothing moves
 //! when it does), each in the shortest column, in GIPHY's order.
 
-use papo_sdk::Gif;
+use super::PickedGif;
 
 /// The grid's columns.
 pub(crate) const COLUMNS: usize = 3;
@@ -21,7 +21,7 @@ pub(crate) struct Placed {
 }
 
 /// `gifs` in [`COLUMNS`] columns `width_pt` wide.
-pub(crate) fn columns(gifs: &[Gif], width_pt: f32) -> [Vec<Placed>; COLUMNS] {
+pub(crate) fn columns(gifs: &[PickedGif], width_pt: f32) -> [Vec<Placed>; COLUMNS] {
     let mut columns: [Vec<Placed>; COLUMNS] = Default::default();
     let mut heights = [0.0_f32; COLUMNS];
     for (at, gif) in gifs.iter().enumerate() {
@@ -44,12 +44,9 @@ pub(crate) fn column_width(inner_pt: f32) -> f32 {
 }
 
 /// A tile's height at `width_pt`: from the preview's size, else the original's, else square.
-fn height(gif: &Gif, width_pt: f32) -> f32 {
-    let sizes = [
-        (gif.preview_width, gif.preview_height),
-        (gif.width, gif.height),
-    ];
-    let ratio = sizes
+fn height(gif: &PickedGif, width_pt: f32) -> f32 {
+    let ratio = gif
+        .sizes()
         .into_iter()
         .find(|(width, height)| *width > 0 && *height > 0)
         .map_or(1.0, |(width, height)| {
@@ -65,13 +62,14 @@ mod tests {
     use papo_sdk::Gif;
 
     use super::{COLUMNS, columns};
+    use crate::gif_picker::PickedGif;
 
-    fn gif(width: u32, height: u32) -> Gif {
-        Gif {
+    fn gif(width: u32, height: u32) -> PickedGif {
+        PickedGif::Provider(Gif {
             preview_width: width,
             preview_height: height,
             ..Gif::default()
-        }
+        })
     }
 
     #[test]

@@ -57,7 +57,7 @@ impl Shell {
         }
         match &event.key {
             Key::Text(letter) if letter.eq_ignore_ascii_case("s") => {
-                self.star_message_gif(key, id, None, tx)
+                self.star_message_gif(key, id, crate::gif_star::GifAt::First, tx)
             }
             Key::Text(letter) if letter.eq_ignore_ascii_case("r") => self.reply_to(key, id, tx),
             Key::Text(letter) if letter.eq_ignore_ascii_case("e") => self.edit(key, id, tx),

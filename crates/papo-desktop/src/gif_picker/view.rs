@@ -5,6 +5,8 @@
 //! the tab and hands presses to the shell.
 
 use papo_sdk::{AccountId, Gif};
+
+use super::PickedGif;
 use rune::{El, KeyEvent, el, icon, row, text};
 
 use super::masonry;
@@ -41,19 +43,23 @@ pub(crate) struct GifLook<'a> {
     pub(crate) media: &'a MediaView,
     /// The account the tab sends as: tiles are fetched as its.
     pub(crate) account: AccountId,
-    /// Its favorite GIFs, by GIPHY's ID, as they stand now: the stars' fill. (The Favorites
-    /// shelf itself is the library as the tab opened.)
-    pub(crate) favorites: std::sync::Arc<std::collections::HashSet<String>>,
+    /// Its GIF favorites as they stand now: the stars' fill. (The Favorites shelf itself is
+    /// the library as the tab opened.)
+    pub(crate) favorites: std::sync::Arc<crate::favorite_gifs::FavoriteGifs>,
 }
 
 /// The element key of GIF `gif`'s tile at place `at`: GIPHY may repeat a GIF across pages.
-pub(crate) fn tile_key(at: usize, gif: &Gif) -> String {
-    format!("gif-tile-{at}-{}", gif.id)
+pub(crate) fn tile_key(at: usize, gif: &PickedGif) -> String {
+    format!("gif-tile-{at}-{}", gif.id())
 }
 
-/// The media key of `gif`'s picture in the grid: its preview, else its original.
-pub(crate) fn tile_media(account: AccountId, gif: &Gif) -> MediaKey {
-    MediaKey::external(account, tile_url(gif))
+/// The media key of `gif`'s picture in the grid: GIPHY's preview, else its original; the
+/// account's own copy, as the SDK keeps it.
+pub(crate) fn tile_media(account: AccountId, gif: &PickedGif) -> MediaKey {
+    match gif {
+        PickedGif::Provider(gif) => MediaKey::external(account, tile_url(gif)),
+        PickedGif::Owned(gif) => MediaKey::owned_gif(account, gif.id),
+    }
 }
 
 /// The URL a tile draws: GIPHY's grid rendition, else the original.

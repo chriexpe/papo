@@ -127,8 +127,7 @@ fn draw<S: TimelineHost>(
         message: id,
         index: 0,
     };
-    let attachments = message.attachments.as_deref().unwrap_or_default();
-    let media = received::attachments::<S>(at, attachments, &style.media, &look);
+    let media = received::attachments::<S>(at, message, &style.media, &look);
     let previews = crate::link_cards::view::previews::<S>(
         at,
         message,

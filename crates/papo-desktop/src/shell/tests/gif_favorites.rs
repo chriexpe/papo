@@ -10,7 +10,8 @@ use rune::{Key, KeyEvent, Runtime};
 
 use super::replying::{conversation, message_id};
 use super::{FRAME_S, Shell, press};
-use crate::gif_picker::GifPicker;
+use crate::favorite_gifs::FavoriteKey;
+use crate::gif_picker::{GifPicker, PickedGif};
 use crate::menu::Entry;
 use crate::picker::{OpenPicker, PICKER_KEY};
 use crate::timeline::rows::message_key;
@@ -81,7 +82,9 @@ fn with_gifs(rt: &mut Runtime<Shell>, ids: &[&str]) {
 
 fn favorite(rt: &Runtime<Shell>) -> bool {
     let account = rt.state.tabs.shown().unwrap().key.account;
-    rt.state.favorite_gifs(account).contains(GIPHY_ID)
+    rt.state
+        .favorite_gifs(account)
+        .contains(&FavoriteKey::Provider(GIPHY_ID.to_owned()))
 }
 
 fn focus_message(rt: &mut Runtime<Shell>, n: u128) {
@@ -124,7 +127,7 @@ fn s_on_a_gif_message_stars_it_and_again_unstars_it_and_its_menu_says_which() {
 }
 
 #[test]
-fn a_message_without_a_giphy_gif_takes_no_star() {
+fn a_message_without_a_gif_takes_no_star() {
     let mut rt = conversation("");
     focus_message(&mut rt, 2);
     press(&mut rt, Key::Text("s".to_owned()));
@@ -150,7 +153,7 @@ fn ctrl_d_in_the_picker_stars_the_keyboards_gif_which_is_then_spoken_as_a_favori
             title: "Football".to_owned(),
             ..Gif::default()
         };
-        let mut picker = GifPicker::new(true, vec![gif], Vec::new());
+        let mut picker = GifPicker::new(true, vec![PickedGif::Provider(gif)], Vec::new());
         picker.step(1);
         shell.picker = Some(OpenPicker::Gif(picker));
     });
@@ -188,8 +191,8 @@ fn each_gif_of_a_message_has_its_own_star() {
     });
     let favorites = rt.state.favorite_gifs(key.account);
     assert!(
-        favorites.contains("bbb222"),
+        favorites.contains(&FavoriteKey::Provider("bbb222".to_owned())),
         "the second picture's star stars the second GIF"
     );
-    assert!(!favorites.contains("aaa111"));
+    assert!(!favorites.contains(&FavoriteKey::Provider("aaa111".to_owned())));
 }

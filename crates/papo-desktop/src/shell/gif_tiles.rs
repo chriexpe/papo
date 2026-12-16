@@ -1,6 +1,7 @@
 //! The GIF tab's tiles from the shell's side (`docs/design.md` §16.3): where each is, which are
-//! near enough to load (their pictures fetched from GIPHY through the SDK's anonymous source,
-//! `MediaSource::External`, and kept in the media store with the conversation's), and which show
+//! near enough to load (GIPHY's pictures fetched from GIPHY through the SDK's anonymous source,
+//! `MediaSource::External`; the account's own copies read from the SDK, `MediaSource::OwnedGif`;
+//! both kept in the media store with the conversation's), and which show
 //! enough to animate: at least half within the tab's list, as the conversation's GIFs do. The
 //! next page is asked for as the last tiles come near.
 //!
@@ -10,6 +11,8 @@
 use std::collections::BTreeSet;
 
 use papo_sdk::{AccountId, Gif, MediaSource};
+
+use crate::gif_picker::PickedGif;
 use rune::Tx;
 
 use super::Shell;
@@ -54,7 +57,7 @@ impl TilePlaces {
 
     /// Each of `gifs`' tiles, by its place in the shelf: its picture's key and its rect in the
     /// window, as the masonry lays them out in the grid.
-    fn rects(&self, account: AccountId, gifs: &[Gif]) -> Vec<(usize, MediaKey, [f32; 4])> {
+    fn rects(&self, account: AccountId, gifs: &[PickedGif]) -> Vec<(usize, MediaKey, [f32; 4])> {
         let Some([x, y, width, _]) = self.grid else {
             return Vec::new();
         };
@@ -105,7 +108,18 @@ impl TilePlaces {
     }
 }
 
-/// Whether `gif`'s tile may be fetched: from GIPHY over HTTPS only.
+/// Where `gif`'s tile picture comes from: GIPHY's from GIPHY over HTTPS only (none from
+/// elsewhere), the account's own copy from the SDK.
+fn tile_source(gif: &PickedGif) -> Option<MediaSource> {
+    match gif {
+        PickedGif::Provider(gif) => {
+            fetchable(gif).then(|| MediaSource::External(tile_url(gif).to_owned()))
+        }
+        PickedGif::Owned(gif) => Some(MediaSource::OwnedGif(gif.id)),
+    }
+}
+
+/// Whether GIPHY's `gif`'s tile may be fetched: from GIPHY over HTTPS only.
 fn fetchable(gif: &Gif) -> bool {
     url::Url::parse(tile_url(gif)).is_ok_and(|url| {
         url.scheme() == "https"
@@ -135,7 +149,7 @@ impl Shell {
             .into_iter()
             .filter(|(at, _, _)| self.gif.tiles.near.contains(at))
             .filter_map(|(at, key, [_, _, width, height])| {
-                let gif = picker.gifs().get(at).filter(|gif| fetchable(gif))?;
+                let source = tile_source(picker.gifs().get(at)?)?;
                 let box_pt = width.max(height);
                 let want = Want {
                     key,
@@ -151,7 +165,7 @@ impl Shell {
                     box_px: box_pt * scale,
                     gif: true,
                 };
-                Some((want, MediaSource::External(tile_url(gif).to_owned())))
+                Some((want, source))
             })
             .collect()
     }
@@ -253,9 +267,10 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    use papo_sdk::{AccountId, Gif, ServerAddress, Uuid};
+    use papo_sdk::{AccountId, Gif, MediaSource, OwnedGif, ServerAddress, Uuid};
 
-    use super::{TilePlaces, fetchable};
+    use super::{TilePlaces, fetchable, tile_source};
+    use crate::gif_picker::PickedGif;
 
     fn account() -> AccountId {
         AccountId::new(
@@ -264,7 +279,7 @@ mod tests {
         )
     }
 
-    fn gif(n: u32) -> Gif {
+    fn giphy(n: u32) -> Gif {
         Gif {
             id: n.to_string(),
             url: format!("https://media.giphy.com/media/{n}/giphy.gif"),
@@ -274,9 +289,13 @@ mod tests {
         }
     }
 
+    fn gif(n: u32) -> PickedGif {
+        PickedGif::Provider(giphy(n))
+    }
+
     #[test]
     fn tiles_follow_the_grid_and_load_near_the_list_that_stayed_where_it_was() {
-        let gifs: Vec<Gif> = (0..30).map(gif).collect();
+        let gifs: Vec<PickedGif> = (0..30).map(gif).collect();
         let mut places = TilePlaces {
             viewport: Some([0.0, 0.0, 308.0, 300.0]),
             grid: Some([0.0, 0.0, 308.0, 3000.0]),
@@ -314,8 +333,20 @@ mod tests {
     }
 
     #[test]
-    fn only_giphy_tiles_are_fetched() {
-        assert!(fetchable(&gif(1)));
+    fn only_giphy_tiles_are_fetched_and_own_copies_are_read_from_the_sdk() {
+        assert!(fetchable(&giphy(1)));
+        let owned = OwnedGif {
+            id: Uuid::from_u128(5),
+            title: "klipy.gif".to_owned(),
+            size_bytes: 35,
+            width: 1,
+            height: 1,
+            animated: true,
+        };
+        assert_eq!(
+            tile_source(&PickedGif::Owned(owned)),
+            Some(MediaSource::OwnedGif(Uuid::from_u128(5)))
+        );
         let elsewhere = Gif {
             url: "https://example.org/a.gif".to_owned(),
             ..Gif::default()

@@ -65,6 +65,7 @@ mod drop_card;
 mod embedded_players;
 mod emoji_images;
 mod emoji_picker;
+mod favorite_gifs;
 mod ffmpeg;
 mod first_run;
 mod fonts;

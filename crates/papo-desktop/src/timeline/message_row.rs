@@ -482,8 +482,8 @@ pub(crate) fn created_us(message: &Message) -> Option<i64> {
         .map(|key| key.created_at_us)
 }
 
-/// Which of the row's GIFs are favorites: their stars' fill, so adding or removing one redraws
-/// the row.
+/// Which of the row's GIFs are favorites (GIPHY's and the account's own copies): their stars'
+/// fill, so adding or removing one, or the SDK saying a copy is kept, redraws the row.
 fn starred(row_message: &RowMessage<'_>, style: &Style) -> Vec<bool> {
     crate::gif_star::starred(row_message.message, &style.media.favorite_gifs)
 }

@@ -3,15 +3,13 @@
 
 use super::{
     Background, BackgroundImage, CameraBackground, CameraEffectState, Pipeline, Status,
-    decode_background,
+    decode_background, pixels::PipelineFormat,
 };
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
     mpsc::{self, TryRecvError},
 };
-
-type Size = (u32, u32);
 
 #[derive(Default)]
 pub(super) struct Preparation {
@@ -20,7 +18,7 @@ pub(super) struct Preparation {
 
 struct Job {
     revision: u64,
-    size: Size,
+    format: PipelineFormat,
     cancelled: Arc<AtomicBool>,
     result: mpsc::Receiver<Result<Pipeline, Status>>,
 }
@@ -46,14 +44,14 @@ impl Preparation {
     pub(super) fn photo(
         &mut self,
         state: &CameraEffectState,
-        size: Size,
+        format: PipelineFormat,
         pipeline: &mut Option<Pipeline>,
         same_image: bool,
     ) -> Result<(), Status> {
         if let Some(job) = &self.job {
             if job.cancelled.load(Ordering::Acquire)
                 || job.revision != state.revision()
-                || job.size != size
+                || job.format != format
             {
                 self.cancel();
                 if self.job.is_some() {
@@ -79,7 +77,7 @@ impl Preparation {
         std::thread::Builder::new()
             .name("camera-photo".into())
             .spawn(move || {
-                let prepared = prepare(previous, size, same_image, &selection, &stop);
+                let prepared = prepare(previous, format, same_image, &selection, &stop);
                 if !stop.load(Ordering::Acquire) {
                     let _ = sender.send(prepared);
                 }
@@ -87,7 +85,7 @@ impl Preparation {
             .map_err(|_| Status::Failed)?;
         self.job = Some(Job {
             revision: state.revision(),
-            size,
+            format,
             cancelled,
             result,
         });
@@ -97,7 +95,7 @@ impl Preparation {
 
 fn prepare(
     mut previous: Option<Pipeline>,
-    size: Size,
+    format: PipelineFormat,
     same_image: bool,
     selection: &CameraBackground,
     stop: &AtomicBool,
@@ -123,10 +121,10 @@ fn prepare(
         return Err(Status::Loading);
     }
     let background = Background::Image(image);
-    if let Some(mut pipeline) = previous.filter(|p| p.size() == size) {
+    if let Some(mut pipeline) = previous.filter(|p| format.matches(p)) {
         pipeline.set_background(background);
         Ok(pipeline)
     } else {
-        Pipeline::new(size.0, size.1, background).map_err(|_| Status::Failed)
+        format.pipeline(background)
     }
 }

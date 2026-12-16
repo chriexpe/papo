@@ -1,8 +1,8 @@
-//! Maps the negotiated camera buffer to bgmatte's tightly packed BT.601 limited NV12.
-//! Noncanonical frames use GStreamer's plane-aware converter and reusable scratch. The
-//! capture's own caps and encoder format never change when an effect switches.
+//! Map camera buffers to packed NV12 in their negotiated matrix and range when supported.
+//! GStreamer handles other encodings, planar layouts, padding and resizing in reusable scratch.
 
-use bgmatte::Frame;
+use super::Status;
+use bgmatte::{Background, Frame, Pipeline, YuvEncoding};
 use gstreamer as gst;
 use gstreamer_video::{
     VideoColorMatrix, VideoColorRange, VideoConverter, VideoFormat, VideoFrameRef, VideoInfo,
@@ -12,7 +12,26 @@ use gstreamer_video::{
 pub(super) struct Pixels {
     input: VideoInfo,
     packed: VideoInfo,
+    encoding: YuvEncoding,
     conversion: Option<Conversion>,
+}
+
+/// A prepared image and the model's RGB input both depend on the NV12 encoding.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct PipelineFormat {
+    size: (u32, u32),
+    encoding: YuvEncoding,
+}
+
+impl PipelineFormat {
+    pub(super) fn matches(self, pipeline: &Pipeline) -> bool {
+        pipeline.size() == self.size && pipeline.encoding() == self.encoding
+    }
+
+    pub(super) fn pipeline(self, background: Background) -> Result<Pipeline, Status> {
+        Pipeline::with_encoding(self.size.0, self.size.1, background, self.encoding)
+            .map_err(|_| Status::Failed)
+    }
 }
 
 struct Conversion {
@@ -32,24 +51,44 @@ impl Pixels {
         {
             return None;
         }
+        let mut color = input.colorimetry();
+        let encoding = match (color.matrix(), color.range()) {
+            (VideoColorMatrix::Bt601, VideoColorRange::Range16_235) => YuvEncoding::Bt601Limited,
+            (VideoColorMatrix::Bt601, VideoColorRange::Range0_255) => YuvEncoding::Bt601Full,
+            (VideoColorMatrix::Bt709, VideoColorRange::Range16_235) => YuvEncoding::Bt709Limited,
+            (VideoColorMatrix::Bt709, VideoColorRange::Range0_255) => YuvEncoding::Bt709Full,
+            _ => {
+                color = "bt601".parse().ok()?;
+                YuvEncoding::Bt601Limited
+            }
+        };
         let packed = VideoInfo::builder(
             VideoFormat::Nv12,
             input.width().next_multiple_of(8),
             input.height().next_multiple_of(8),
         )
         .fps(input.fps())
-        .colorimetry(&"bt601".parse().ok()?)
+        .colorimetry(&color)
         .build()
         .ok()?;
         Some(Self {
             input,
             packed,
+            encoding,
             conversion: None,
         })
     }
 
-    pub(super) fn size(&self) -> (u32, u32) {
-        (self.packed.width(), self.packed.height())
+    pub(super) fn format(&self) -> PipelineFormat {
+        PipelineFormat {
+            size: (self.packed.width(), self.packed.height()),
+            encoding: self.encoding,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn uses_scratch(&self) -> bool {
+        self.conversion.is_some()
     }
 
     // Check custom offsets before handing a frame to the native converter, including
@@ -85,11 +124,9 @@ impl Pixels {
 
     fn direct(&self, buffer: &gst::BufferRef) -> bool {
         let info = &self.input;
-        let color = info.colorimetry();
         info.format() == VideoFormat::Nv12
-            && color.matrix() == VideoColorMatrix::Bt601
-            && color.range() == VideoColorRange::Range16_235
-            && self.size() == (info.width(), info.height())
+            && info.colorimetry() == self.packed.colorimetry()
+            && self.format().size == (info.width(), info.height())
             && buffer.meta::<VideoMeta>().is_none_or(|meta| {
                 meta.stride() == self.packed.stride() && meta.offset() == self.packed.offset()
             })
@@ -100,7 +137,7 @@ impl Pixels {
         buffer: &mut gst::BufferRef,
         process: impl FnOnce(Frame<'_>) -> bool,
     ) -> bool {
-        let (width, height) = self.size();
+        let (width, height) = self.format().size;
         if !self.valid_layout(buffer) {
             return false;
         }
@@ -149,9 +186,9 @@ impl Pixels {
 
 impl Conversion {
     fn new(input: &VideoInfo, packed: &VideoInfo) -> Option<Self> {
-        // The BT.709 matrix conversion dominates processing on a single core at 720p.
+        // Only the fallback needs a full-frame color conversion.
         let mut config = gstreamer_video::VideoConverterConfig::new();
-        if !cfg!(target_os = "android") && input.colorimetry().matrix() != VideoColorMatrix::Bt601 {
+        if !cfg!(target_os = "android") && input.colorimetry() != packed.colorimetry() {
             config.set_threads(4);
         }
         Some(Self {

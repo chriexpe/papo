@@ -1,10 +1,10 @@
 // Settings › Appearance (papo-compose-design §8.2, at parity with the desktop): a pinned preview,
 // then Colour (Theme, Background colour, Accent), Messages (Message spacing, whose sheet holds
-// Group
-// consecutive messages: one control, Christian 2026-12-12) and Shape and type (the sheet, Use the
-// system font). A choice or an adjustment opens a sheet that stops under the preview, so the change
-// shows as it happens. Every value is this device's (`DeviceLook`); the sheets are
-// `AppearanceSheets` and `BackgroundColourSheet`.
+// Group consecutive messages: one control, Christian 2026-12-12) and Shape and type (the sheet, Use
+// the system font, and the Glass panels slider in its row, as on the desktop: Christian,
+// 2026-12-16). A choice or the other adjustments open a sheet that stops under the preview; the
+// preview stays in view either way, so a change shows as it happens. Every value is this device's
+// (`DeviceLook`); the sheets are `AppearanceSheets` and `BackgroundColourSheet`.
 
 package io.github.chriexpe.papo.compose.ui.settings
 
@@ -37,6 +37,7 @@ import io.github.chriexpe.papo.compose.design.oklch
 import io.github.chriexpe.papo.compose.session.LocalClientPreferences
 import io.github.chriexpe.papo.compose.session.label
 import io.github.chriexpe.papo.compose.session.ui
+import io.github.chriexpe.papo.compose.ui.common.PapoSlider
 import io.github.chriexpe.papo.compose.ui.common.RowEnd
 import io.github.chriexpe.papo.compose.ui.common.RowGroup
 import io.github.chriexpe.papo.compose.ui.common.SettingRow
@@ -140,6 +141,18 @@ internal fun AppearanceSettings(onBack: () -> Unit) {
                     summary = ui(R.string.use_system_font_sub),
                     end = RowEnd.Switch(prefs.systemFont) { prefs.set("system-font", it) },
                     target = "system-font",
+                )
+            }
+            row {
+                PapoSlider(
+                    ui(R.string.glass),
+                    prefs.scale.glass,
+                    0f..1f,
+                    step = 0.05f,
+                    valueLabel = percent(prefs.scale.glass),
+                    onChange = { prefs.set("glass-level", it) },
+                    sliderRow("glass"),
+                    summary = ui(R.string.glass_sub),
                 )
             }
         }

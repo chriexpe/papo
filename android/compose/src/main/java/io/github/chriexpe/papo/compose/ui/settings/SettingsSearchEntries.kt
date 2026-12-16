@@ -222,7 +222,6 @@ internal fun settingsEntries(
             R.string.account_text_size,
             R.string.roundness,
             R.string.spacing,
-            R.string.glass,
         )
         .forEach { title ->
             add(
@@ -231,7 +230,7 @@ internal fun settingsEntries(
                     SettingsPages.APPEARANCE,
                     ui(title),
                     ui(R.string.shape_and_type),
-                    "font size density compact airy balanced translucency blur",
+                    "font size density compact airy balanced",
                 )
             )
         }
@@ -242,6 +241,15 @@ internal fun settingsEntries(
             ui(R.string.use_system_font),
             ui(R.string.use_system_font_sub),
             "inter typeface fonte",
+        )
+    )
+    add(
+        SettingEntry(
+            "glass",
+            SettingsPages.APPEARANCE,
+            ui(R.string.glass),
+            ui(R.string.glass_sub),
+            "translucency transparency blur frosted solid opaque vidro desfoque transparência",
         )
     )
     conversationSwitches.forEach { item ->

@@ -37,7 +37,10 @@ import io.github.chriexpe.papo.compose.ui.theme.scale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** Glass, 0–1 (Shape and type's slider): 0 is solid; above it, the more, the clearer the glass. */
+/**
+ * Glass, 0–1 (Appearance's Glass panels slider): 0 is solid; above it, the more, the clearer the
+ * glass.
+ */
 internal val LocalGlass = compositionLocalOf { 0.5f }
 
 /** The frost's tint at Glass 0+ and how much clearer it gets at 100 %: 50 % keeps 0.78. */

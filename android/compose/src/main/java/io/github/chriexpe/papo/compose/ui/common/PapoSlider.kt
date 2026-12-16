@@ -1,7 +1,8 @@
-// The slider (papo-compose-design §3): the setting's name with its value in mono at the end, then
-// a 28-tall track on the well colour (or the caller's brush) with a ring thumb in `text.primary`.
-// It lives in a sheet under the preview. Owns the drawing, the drag and TalkBack's adjust action;
-// what the value means and where it is stored are the caller's.
+// The slider (papo-compose-design §3): the setting's name with its value in mono at the end, an
+// optional line under the name, then a 28-tall track on the well colour (or the caller's brush)
+// with a ring thumb in `text.primary`. It lives in a sheet under the preview, or in a page's row
+// (Voice and video, Appearance's Glass panels). Owns the drawing, the drag and TalkBack's adjust
+// action; what the value means and where it is stored are the caller's.
 
 package io.github.chriexpe.papo.compose.ui.common
 
@@ -45,9 +46,10 @@ private val TRACK = 28.dp
 private val RING = 3.dp
 
 /**
- * A slider named [title] over [range], showing [value] as [valueLabel]. Values snap to [step].
- * [onChange] gets each new value while the thumb moves (only when it changed), so the caller writes
- * only the setting that moved. [track] replaces the well colour (Colour strength's fade).
+ * A slider named [title] over [range], showing [value] as [valueLabel], with [summary] under the
+ * name when given. Values snap to [step]. [onChange] gets each new value while the thumb moves
+ * (only when it changed), so the caller writes only the setting that moved. [track] replaces the
+ * well colour (Colour strength's fade).
  */
 @Composable
 internal fun PapoSlider(
@@ -59,6 +61,7 @@ internal fun PapoSlider(
     onChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     track: Brush? = null,
+    summary: String? = null,
 ) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
@@ -86,12 +89,11 @@ internal fun PapoSlider(
         verticalArrangement = Arrangement.spacedBy(look.spaceSm),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title,
-                Modifier.weight(1f),
-                style = look.type.bodyMedium,
-                color = colors.textPrimary,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(title, style = look.type.bodyMedium, color = colors.textPrimary)
+                if (summary != null)
+                    Text(summary, style = look.type.small, color = colors.textMuted)
+            }
             Text(valueLabel, style = look.type.mono, color = colors.textSecondary)
         }
         BoxWithConstraints(

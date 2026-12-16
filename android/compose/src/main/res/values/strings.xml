@@ -659,8 +659,9 @@
     <string name="text_large">"Large"</string>
     <string name="account_text_size">"Text size"</string>
     <string name="message_density">"Message spacing"</string>
+    <string name="appearance_preview_earlier">"Did the new look land?"</string>
     <string name="appearance_preview_second">"Consecutive messages stay together."</string>
-    <string name="appearance_preview_third">"Choose the spacing that suits you."</string>
+    <string name="appearance_preview_mention">"%1$s, pick what suits you."</string>
     <string name="enter_to_send">"Enter to send"</string>
     <string name="enter_to_send_description">"Enter sends. On a physical keyboard, Shift+Enter adds a new line."</string>
     <string name="local_network_permission_error">Allow local network access in Android app settings to connect to servers on your network.</string>
@@ -1042,7 +1043,8 @@
     <string name="preset_custom">"Custom"</string>
     <string name="roundness">"Roundness"</string>
     <string name="spacing">"Spacing"</string>
-    <string name="glass">"Glass"</string>
+    <string name="glass">"Glass panels"</string>
+    <string name="glass_sub">"Pills and panels blur what's behind them"</string>
     <string name="colour_strength">"Colour strength"</string>
     <string name="background_value">"%1$d° · %2$d %%"</string>
     <string name="background_vivid">"%1$d° · %2$d %% vivid"</string>

@@ -1,9 +1,7 @@
 // The Appearance page's sheets for a choice or an adjustment (papo-compose-design §8.2): Theme
-// (four
-// tiles and Follow the system), Message spacing, and Shape and type (the starting points and the
-// sliders). Each stops under the page's preview and saves as it changes; only the setting that
-// moved
-// is written. Background colour has its own file.
+// (four tiles and Follow the system), Message spacing, and Shape and type (the starting points and
+// the sliders). Each stops under the page's preview and saves as it changes; only the setting that
+// moved is written. Background colour has its own file; Glass panels is a slider on the page.
 
 package io.github.chriexpe.papo.compose.ui.settings
 
@@ -250,9 +248,9 @@ internal fun MessageSpacingSheet(stopAt: Dp?, onDismiss: () -> Unit) {
 }
 
 /**
- * Shape and type: the starting points (Compact · Balanced · Airy), then Text size, Roundness,
- * Spacing and Glass. A starting point sets the sliders; a moved slider makes it Custom, so no
- * segment is chosen. Each slider writes only its own setting.
+ * Shape and type: the starting points (Compact · Balanced · Airy), then Text size, Roundness and
+ * Spacing. A starting point sets the sliders and keeps the glass; a moved slider makes it Custom,
+ * so no segment is chosen. Each slider writes only its own setting.
  */
 @Composable
 internal fun ShapeSheet(stopAt: Dp?, onDismiss: () -> Unit) {
@@ -301,14 +299,6 @@ internal fun ShapeSheet(stopAt: Dp?, onDismiss: () -> Unit) {
                 valueLabel = percent(scale.spacing),
                 onChange = { prefs.set("spacing", it) },
             )
-            PapoSlider(
-                ui(R.string.glass),
-                scale.glass,
-                0f..1f,
-                step = 0.05f,
-                valueLabel = percent(scale.glass),
-                onChange = { prefs.set("glass-level", it) },
-            )
         }
     }
 }
@@ -318,4 +308,4 @@ private fun textSizeLabel(sp: Float): String =
     if (sp % 1f == 0f) "${sp.roundToInt()} sp" else String.format(Locale.ROOT, "%.1f sp", sp)
 
 /** A multiplier or share as a whole percentage. */
-private fun percent(value: Float): String = "${(value * 100).roundToInt()} %"
+internal fun percent(value: Float): String = "${(value * 100).roundToInt()} %"

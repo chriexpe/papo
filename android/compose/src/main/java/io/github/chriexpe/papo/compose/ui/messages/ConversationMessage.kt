@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -30,7 +29,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.papo.sdk.generated.FfiAvatarOwner
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.media.MediaImages
@@ -388,44 +386,31 @@ private fun MessageReactions(
             val name =
                 if (custom != null) scope?.customEmoji(custom)?.name ?: ui(R.string.server_emoji)
                 else reaction.unicode.orEmpty()
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color =
-                    if (reaction.mine) MaterialTheme.colorScheme.primaryContainer
-                    else if (MaterialTheme.colorScheme.surface.luminance() < .5f) Color(0xFF2E2E32)
-                    else Color(0xFFECECEF),
-                modifier =
-                    Modifier.padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .combinedClickable(
-                            onClick = { onReaction(reaction) },
-                            onLongClick = { onReactionPeople(reaction) },
-                            onLongClickLabel = ui(R.string.see_who_reacted),
-                            role = Role.Button,
-                        )
-                        .semantics {
-                            contentDescription = ui(R.string.reaction_named, name)
-                            stateDescription =
-                                if (reaction.mine)
-                                    ui(
-                                        R.string.you_reacted_count,
-                                        uiQuantity(
-                                            R.plurals.reaction_count,
-                                            reaction.count.toInt(),
-                                        ),
-                                    )
-                                else uiQuantity(R.plurals.reaction_count, reaction.count.toInt())
-                        },
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (custom != null) CustomEmojiGlyph(custom, ":$name:", 22)
-                    else Text(reaction.unicode.orEmpty(), fontSize = 22.sp, maxLines = 1)
-                    Text(" ${reaction.count}")
-                }
-            }
+            ReactionChip(
+                reaction,
+                name,
+                Modifier.padding(vertical = 4.dp)
+                    .clip(ReactionChipShape)
+                    .combinedClickable(
+                        onClick = { onReaction(reaction) },
+                        onLongClick = { onReactionPeople(reaction) },
+                        onLongClickLabel = ui(R.string.see_who_reacted),
+                        role = Role.Button,
+                    )
+                    .semantics {
+                        contentDescription = ui(R.string.reaction_named, name)
+                        stateDescription =
+                            if (reaction.mine)
+                                ui(
+                                    R.string.you_reacted_count,
+                                    uiQuantity(
+                                        R.plurals.reaction_count,
+                                        reaction.count.toInt(),
+                                    ),
+                                )
+                            else uiQuantity(R.plurals.reaction_count, reaction.count.toInt())
+                    },
+            )
         }
     }
 }

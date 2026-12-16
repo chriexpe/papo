@@ -10,8 +10,6 @@
 
 package io.github.chriexpe.papo.compose.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -19,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import com.papo.sdk.generated.FfiNoiseSuppressionLevel
 import com.papo.sdk.generated.defaultCallSettings
@@ -41,11 +38,9 @@ import io.github.chriexpe.papo.compose.ui.common.PapoSlider
 import io.github.chriexpe.papo.compose.ui.common.RowEnd
 import io.github.chriexpe.papo.compose.ui.common.RowGroup
 import io.github.chriexpe.papo.compose.ui.common.SettingRow
-import io.github.chriexpe.papo.compose.ui.common.rowShape
 import io.github.chriexpe.papo.compose.ui.conversation.label
 import io.github.chriexpe.papo.compose.ui.conversation.name
 import io.github.chriexpe.papo.compose.ui.server.labelId
-import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 import kotlin.math.roundToInt
 
 @Composable
@@ -103,7 +98,7 @@ internal fun VoiceVideoSettings(onBack: () -> Unit, feedback: (String) -> Unit) 
                         RELEASE_DELAY_STEP_MS.toFloat(),
                         ui(R.string.voice_release_delay_value, settings.releaseDelayMs),
                         onChange = { prefs.set(VoiceKeys.RELEASE_DELAY, it.roundToInt()) },
-                        rowModifier("voice-release-delay"),
+                        sliderRow("voice-release-delay"),
                     )
                 }
                 row {
@@ -141,7 +136,7 @@ internal fun VoiceVideoSettings(onBack: () -> Unit, feedback: (String) -> Unit) 
                         1f,
                         ui(R.string.voice_sensitivity_value, settings.sensitivityDbov),
                         onChange = { prefs.set(VoiceKeys.SENSITIVITY, it.roundToInt()) },
-                        rowModifier("voice-sensitivity"),
+                        sliderRow("voice-sensitivity"),
                     )
                 }
             if (support?.processing == true) {
@@ -289,20 +284,8 @@ private fun VolumeRow(title: String, percent: Int, tag: String, onChange: (Int) 
         VOLUME_STEP_PERCENT.toFloat(),
         "$percent %",
         onChange = { onChange(it.roundToInt()) },
-        rowModifier(tag),
+        sliderRow(tag),
     )
-}
-
-/** A slider as a row of its block, as the rows around it; [target] is its search target. */
-@Composable
-private fun rowModifier(target: String): Modifier {
-    val colors = PapoTheme.colors
-    val look = PapoTheme.look
-    return Modifier.clip(rowShape())
-        .background(colors.surfaceTile)
-        .then(settingTarget(target))
-        .padding(horizontal = look.spaceLg, vertical = look.spaceMd)
-        .testTag(target)
 }
 
 /** Voice and video's rows (§7.7). */

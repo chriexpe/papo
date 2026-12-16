@@ -80,7 +80,7 @@ try {
     foreach ($name in $original.Keys) { [Environment]::SetEnvironmentVariable($name, $null) }
     $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
     $env:GST_REGISTRY = "$stage\registry.bin"
-    foreach ($element in 'wasapi2src','wasapi2sink','mfvideosrc','webrtcdsp','webrtcechoprobe','opusenc','opusdec','vp8enc','vp8dec','avdec_h264','playbin3') {
+    foreach ($element in 'wasapi2src','wasapi2sink','mfvideosrc','webrtcdsp','webrtcechoprobe','opusenc','opusdec','vp8enc','vp8dec','avdec_h264','h264parse','qtdemux','playbin3') {
         & $probe $element | Out-Null
         if ($LASTEXITCODE) { throw "Missing GStreamer element $element" }
     }

@@ -19,6 +19,63 @@ use super::*;
 
 const RATE: u64 = 48_000;
 
+/// The fake speaker renders 1 ms buffers, but Windows can wake its clock thread
+/// a whole 15.6 ms tick late. Request a matching timer only during the measurement.
+#[cfg(windows)]
+struct DeviceTimer;
+
+#[cfg(windows)]
+impl DeviceTimer {
+    #[expect(unsafe_code, reason = "request the fake speaker's timer period")]
+    fn start() -> Self {
+        // SAFETY: The period is a value in milliseconds. Drop balances a successful request.
+        assert_eq!(unsafe { windows::Win32::Media::timeBeginPeriod(1) }, 0);
+        Self
+    }
+}
+
+#[cfg(windows)]
+impl Drop for DeviceTimer {
+    #[expect(unsafe_code, reason = "release the fake speaker's timer period")]
+    fn drop(&mut self) {
+        // SAFETY: Only a successful request constructs the guard, with this same period.
+        unsafe { windows::Win32::Media::timeEndPeriod(1) };
+    }
+}
+
+/// Without a real sound device, macOS can coalesce the fake speaker's timers.
+/// Request low-latency scheduling only while measuring a handover.
+#[cfg(target_os = "macos")]
+struct DeviceTimer(
+    objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2::runtime::NSObjectProtocol>>,
+);
+
+#[cfg(target_os = "macos")]
+impl DeviceTimer {
+    fn start() -> Self {
+        use objc2_foundation::{NSActivityOptions, NSProcessInfo, NSString};
+        Self(
+            NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+                NSActivityOptions::UserInitiatedAllowingIdleSystemSleep
+                    | NSActivityOptions::LatencyCritical,
+                &NSString::from_str("Measure audio handover between the player and the call"),
+            ),
+        )
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for DeviceTimer {
+    #[expect(
+        unsafe_code,
+        reason = "balance the low-latency activity for the fake speaker"
+    )]
+    fn drop(&mut self) {
+        // SAFETY: This is the token returned by beginActivityWithOptions_reason, ended once.
+        unsafe { objc2_foundation::NSProcessInfo::processInfo().endActivity(&self.0) };
+    }
+}
+
 /// A 48 kHz stereo WAV of `seconds` whose frames count up from zero, each in two 14-bit halves
 /// one higher than their value, so no frame is silence.
 fn counting_wav(seconds: u64) -> Arc<[u8]> {
@@ -50,6 +107,17 @@ fn counting_wav(seconds: u64) -> Arc<[u8]> {
 struct Heard(Mutex<Vec<(gst::ClockTime, u64)>>);
 
 impl Heard {
+    /// Wait for rendered samples, not a fixed delay after requesting a route.
+    async fn wait_for_frames(&self, minimum: usize) {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while self.0.lock().unwrap_or_else(PoisonError::into_inner).len() < minimum {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("audio sink stalled");
+    }
+
     fn frames(&self) -> Vec<(gst::ClockTime, u64)> {
         self.0
             .lock()
@@ -226,15 +294,18 @@ fn assert_moves_clean(moves: &[(u64, u64)]) {
 
 #[tokio::test]
 async fn a_player_s_sound_moves_into_a_call_and_back_never_heard_twice() {
+    #[cfg(any(windows, target_os = "macos"))]
+    let _timer = DeviceTimer::start();
     let Some(rig) = Rig::new() else {
         return;
     };
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    rig.own.wait_for_frames(24_000).await;
     let in_call = Arc::new(Heard::default());
     let call = rig.call(&in_call).await;
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    in_call.wait_for_frames(33_600).await;
+    let before_return = rig.own.frames().len();
     call.end().await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    rig.own.wait_for_frames(before_return + 12_000).await;
     assert_eq!(rig.player.status().state, PlayerState::Playing);
     drop(rig.player);
 
@@ -262,6 +333,8 @@ async fn a_player_s_sound_moves_into_a_call_and_back_never_heard_twice() {
 
 #[tokio::test]
 async fn a_paused_player_moves_into_a_call_and_resumes_where_it_was() {
+    #[cfg(any(windows, target_os = "macos"))]
+    let _timer = DeviceTimer::start();
     let Some(rig) = Rig::new() else {
         return;
     };

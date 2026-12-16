@@ -1,7 +1,6 @@
 #!/usr/bin/env sh
 # Installs a built papo-desktop and its desktop files under PREFIX, below DESTDIR when given.
-# Every Linux package uses it: the Flatpak (PREFIX /app), the AUR PKGBUILD, the .deb and the
-# .rpm (PREFIX /usr), so they install the same files.
+# The Flatpak uses /app and the Arch tarball uses /usr.
 #
 # Usage: packaging/install.sh BINARY PREFIX [DESTDIR]
 set -eu

@@ -23,7 +23,7 @@ There is no synthetic drain acknowledgement or separate destination registry.
 ## Run
 
 Install the repository's Android SDK 37, NDK 30.0.16248370, Rust 1.99.1 Android x86_64 target and
-cargo-ndk 4.1.2. Extract the already pinned GStreamer Android 1.28.7 universal distribution and set
+cargo-ndk 4.1.2. Extract the already pinned GStreamer Android 1.28.10 universal distribution and set
 `GSTREAMER_ROOT_ANDROID` to its root containing `x86_64/lib/pkgconfig`.
 
 ```bash

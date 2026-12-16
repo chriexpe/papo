@@ -33,7 +33,7 @@ done
 # são um pacote separado do plugin; no Arch vêm juntos, e foi por isso que a
 # falta passou batida aqui e só apareceu na CI.
 #
-# O papo-desktop (GPUI) liga -lxkbcommon-x11 para ler o teclado no X11. Nas
+# O papo-desktop (Rune) liga -lxkbcommon-x11 para ler o teclado no X11. Nas
 # três distribuições esse é um pacote à parte do libxkbcommon. No Arch ele
 # já estava instalado; no Ubuntu 24.04 faltava, e só o link acusou
 # (2026-11-05).

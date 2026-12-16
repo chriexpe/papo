@@ -4,7 +4,7 @@
 # before publishing.
 
 pkgname=papo-bin
-pkgver=0.9.0
+pkgver=@VERSION@
 pkgrel=1
 pkgdesc='Desktop client for Papo, a self-hosted text, voice and video chat'
 arch=('x86_64')
@@ -48,7 +48,7 @@ depends=(
 # The release binary is stripped already.
 options=('!strip' '!debug')
 source=("$url/releases/download/v$pkgver/papo-$pkgver-x86_64.tar.zst")
-sha256sums=('SKIP')
+sha256sums=('@SHA256@')
 
 package() {
   cp -a usr "$pkgdir/"

@@ -9,14 +9,18 @@
 //!
 //! Every post carries the timeline's key and ticket; the shell drops posts
 //! from an opening it no longer holds.
+//!
+//! A timeline asked for before its account's session is restored (at
+//! startup, while the keyring is still locked) waits for the session rather
+//! than failing: a failed timeline draws nothing until it is shown again.
 
 use std::sync::Arc;
 
 use futures_util::StreamExt;
 use imbl::Vector;
 use papo_sdk::{
-    ClientHandle, Generation, HistoryClosedReason, HistoryError, Message, ReadingPosition,
-    ResourceSnapshot, Session, Uuid,
+    AccountId, ClientError, ClientHandle, Generation, HistoryClosedReason, HistoryError, Message,
+    ReadingPosition, ResourceSnapshot, Session, Uuid,
 };
 use papo_sdk_ui::{
     ChannelPins, PinsEvent, PinsStream, Timeline, TimelineConfig, TimelineError, TimelineEvent,
@@ -83,7 +87,9 @@ pub(crate) struct Watch<S> {
 
 impl<S: 'static> Watch<S> {
     /// Runs until `stopped` fires (the timeline was dropped), the SDK
-    /// closes the window, or the client shuts down.
+    /// closes the window, or the client shuts down. Waits for the account's
+    /// session first; an account no longer saved, or one that must sign in
+    /// again, fails it at once.
     pub(crate) async fn run(
         self,
         client: ClientHandle,
@@ -101,7 +107,11 @@ impl<S: 'static> Watch<S> {
         let post = move |posted: Posted| {
             updates.send_tx(move |state, tx| apply(state, key, ticket, posted, tx));
         };
-        let Ok(session) = client.session(key.account) else {
+        let Some(session) = restored_session(&client, key.account, &mut stopped).await else {
+            return;
+        };
+        let Ok(session) = session else {
+            log::warn!("a timeline did not open: its account has no session");
             post(Posted::Failed);
             return;
         };
@@ -152,10 +162,8 @@ impl<S: 'static> Watch<S> {
                 _ = &mut stopped => return,
                 event = stream.next() => match event {
                     Some(TimelineEvent::Update(update)) => post(Posted::Update(update)),
-                    Some(TimelineEvent::Closed(_)) | None => {
-                        post(Posted::Closed);
-                        return;
-                    }
+                    Some(TimelineEvent::Closed(reason)) => return closed(&post, Some(reason)),
+                    None => return closed(&post, None),
                     Some(_) => {}
                 },
                 event = reading.next(), if reading_open => match event {
@@ -188,6 +196,29 @@ impl<S: 'static> Watch<S> {
             }
         }
     }
+}
+
+/// The account's session once it is restored: at startup, the keyring can
+/// answer after the window is asked for. `None` once `stopped` fires; an
+/// error at once for an account no longer saved or one that must sign in
+/// again.
+async fn restored_session(
+    client: &ClientHandle,
+    account: AccountId,
+    stopped: &mut oneshot::Receiver<()>,
+) -> Option<Result<Session, ClientError>> {
+    tokio::select! {
+        biased;
+        _ = stopped => None,
+        session = client.wait_for_session(account) => Some(session),
+    }
+}
+
+/// Posts that the SDK closed the window, saying why in the log (`None`: its
+/// stream ended without a reason).
+fn closed(post: &impl Fn(Posted), reason: Option<HistoryClosedReason>) {
+    log::info!("a timeline's window closed: {reason:?}");
+    post(Posted::Closed);
 }
 
 /// Opens the channel's pins beside its window, posts their handle and the

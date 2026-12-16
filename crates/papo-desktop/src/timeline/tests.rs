@@ -522,6 +522,7 @@ mod previews;
 mod reactions;
 mod reading;
 mod received;
+mod restored_session;
 mod role_names;
 mod spacing;
 mod spoken;

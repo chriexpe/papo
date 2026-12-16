@@ -37,7 +37,8 @@ pub(super) struct Publication {
 struct Payload {
     revision: u64,
     key: super::message_key::MessageKey,
-    bytes: Arc<[u8]>,
+    /// Encoded entry size sourced from `state.entry_bytes` for residency accounting.
+    size_bytes: usize,
     message: Arc<Message>,
 }
 
@@ -238,21 +239,28 @@ impl Publication {
         if same && previous.is_some_and(|old| old.revision == entry.revision && old.key == key) {
             return Ok(());
         }
-        let bytes = serde_json::to_vec(message).map_err(|_| CacheError::InvalidData)?;
-        self.counters
-            .publication_encodes
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let payload = if let Some(old) = previous.filter(|old| old.bytes.as_ref() == bytes) {
+        let size_bytes = if let Some(&bytes) = state.entry_bytes.get(&id) {
+            bytes
+        } else {
+            self.counters
+                .publication_encodes
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            serde_json::to_vec(message)
+                .map_err(|_| CacheError::InvalidData)?
+                .len()
+        };
+        let payload = if let Some(old) = previous.filter(|old| old.message.as_ref() == message) {
             Payload {
                 revision: entry.revision,
                 key,
-                ..old.clone()
+                size_bytes,
+                message: Arc::clone(&old.message),
             }
         } else {
             Payload {
                 revision: entry.revision,
                 key,
-                bytes: bytes.into(),
+                size_bytes,
                 message: Arc::new(message.clone()),
             }
         };
@@ -267,7 +275,7 @@ impl Publication {
             if !Arc::ptr_eq(&self.messages[index], &payload.message) {
                 self.messages.set(index, Arc::clone(&payload.message));
             }
-            self.payload_bytes = self.payload_bytes.saturating_sub(old.bytes.len());
+            self.payload_bytes = self.payload_bytes.saturating_sub(old.size_bytes);
         } else {
             let index = self
                 .keys
@@ -277,7 +285,7 @@ impl Publication {
             self.keys.insert(index, key);
             self.messages.insert(index, Arc::clone(&payload.message));
         }
-        self.payload_bytes = self.payload_bytes.saturating_add(payload.bytes.len());
+        self.payload_bytes = self.payload_bytes.saturating_add(payload.size_bytes);
         self.payloads.insert(id, payload);
         Ok(())
     }
@@ -290,7 +298,7 @@ impl Publication {
                 .map_err(|_| CacheError::InvalidData)?;
             self.keys.remove(index);
             self.messages.remove(index);
-            self.payload_bytes = self.payload_bytes.saturating_sub(old.bytes.len());
+            self.payload_bytes = self.payload_bytes.saturating_sub(old.size_bytes);
         }
         Ok(())
     }
@@ -389,6 +397,49 @@ impl Publication {
 }
 
 impl Channel {
+    /// Resolve a bounded page from the accepted publication while holding the model lock.
+    /// Never use payloads from a different incarnation or an incomplete publication.
+    pub(super) fn page_messages(
+        &self,
+        state: &State,
+        ids: impl IntoIterator<Item = [u8; 16]>,
+    ) -> Result<Vec<Arc<Message>>, HistoryError> {
+        let publication = self
+            .publication
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        publication.check()?;
+        if publication.incarnation != Some((state.cache_instance, state.set_id)) {
+            return Err(HistoryError::StaleSnapshot);
+        }
+        // A committed page can outlive the epoch that would have published it.
+        // Reuse only exact entry revisions. On a lagging publication finish the
+        // bounded page from the validated model, outside the publication lock.
+        let mut held = Some(publication);
+        ids.into_iter()
+            .map(|id| {
+                let entry = state
+                    .model
+                    .entries
+                    .get(&id)
+                    .ok_or(HistoryError::InvalidPage)?;
+                if let Some(payload) = held
+                    .as_ref()
+                    .and_then(|image| image.payloads.get(&id))
+                    .filter(|payload| payload.revision == entry.revision)
+                {
+                    return Ok(Arc::clone(&payload.message));
+                }
+                held = None;
+                entry
+                    .message
+                    .clone()
+                    .map(Arc::new)
+                    .ok_or(HistoryError::InvalidPage)
+            })
+            .collect()
+    }
+
     /// Caller holds the canonical state lock until publication finishes.
     pub fn publish(&self, state: &State, generation: Generation) -> Result<(), HistoryError> {
         self.publication

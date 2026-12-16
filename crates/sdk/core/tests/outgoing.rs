@@ -34,6 +34,8 @@ mod recording;
 mod recording_calls;
 #[path = "outgoing_cases/recording_cancel.rs"]
 mod recording_cancel;
+#[path = "outgoing_cases/reply_notify.rs"]
+mod reply_notify;
 #[path = "outgoing_cases/spoilers.rs"]
 mod spoilers;
 #[path = "outgoing_cases/staging.rs"]

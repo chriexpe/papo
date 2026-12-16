@@ -37,6 +37,7 @@ struct Registration {
     account: AccountId,
     source: MediaSource,
     landing: watch::Sender<Landing>,
+    foreground: watch::Sender<bool>,
 }
 
 #[derive(Default)]
@@ -64,6 +65,7 @@ pub(super) struct Flight {
     key: Key,
     id: u64,
     landing: watch::Sender<Landing>,
+    foreground: watch::Receiver<bool>,
 }
 
 impl Flights {
@@ -72,13 +74,15 @@ impl Flights {
     }
 
     /// Joins the flight for `source` as `account` sees it at `generation`, or registers one.
+    /// Joining with `foreground = true` promotes an existing background refresh flight immediately.
     /// # Errors
     /// Returns invalid data when `source` cannot be keyed.
-    pub(super) fn join(
+    pub(super) fn join_with_priority(
         &self,
         account: AccountId,
         generation: Generation,
         source: &MediaSource,
+        foreground: bool,
     ) -> Result<Joined, MediaError> {
         let key = (
             index::account_key(account),
@@ -87,11 +91,22 @@ impl Flights {
         );
         let mut registered = self.lock();
         if let Some(registration) = registered.flights.get(&key) {
+            if foreground {
+                registration.foreground.send_if_modified(|fg| {
+                    if *fg {
+                        false
+                    } else {
+                        *fg = true;
+                        true
+                    }
+                });
+            }
             return Ok(Joined::Waiting(registration.landing.subscribe()));
         }
         registered.last_id += 1;
         let id = registered.last_id;
         let (landing, waiting) = watch::channel(Landing::Pending);
+        let (fg_tx, fg_rx) = watch::channel(foreground);
         registered.flights.insert(
             key.clone(),
             Registration {
@@ -99,6 +114,7 @@ impl Flights {
                 account,
                 source: source.clone(),
                 landing: landing.clone(),
+                foreground: fg_tx,
             },
         );
         Ok(Joined::Started(
@@ -107,9 +123,22 @@ impl Flights {
                 key,
                 id,
                 landing,
+                foreground: fg_rx,
             },
             waiting,
         ))
+    }
+
+    /// Joins as a foreground flight (default for direct fetches and saves).
+    /// # Errors
+    /// Returns invalid data when `source` cannot be keyed.
+    pub(super) fn join(
+        &self,
+        account: AccountId,
+        generation: Generation,
+        source: &MediaSource,
+    ) -> Result<Joined, MediaError> {
+        self.join_with_priority(account, generation, source, true)
     }
 
     /// Ends `account`'s registrations whose representation `ended` names, at every generation;
@@ -127,6 +156,21 @@ impl Flights {
 }
 
 impl Flight {
+    /// Whether any foreground caller wants this flight.
+    pub(super) fn is_foreground(&self) -> bool {
+        *self.foreground.borrow()
+    }
+
+    /// Resolves once a foreground caller joins this background flight.
+    pub(super) async fn promoted_to_foreground(&self) {
+        let mut rx = self.foreground.clone();
+        while !*rx.borrow_and_update() {
+            if rx.changed().await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        }
+    }
+
     /// Whether this flight is still registered: its bytes may be stored. Ask under the media
     /// gate and land before releasing it, so no invalidation falls between.
     pub(super) fn is_current(&self) -> bool {

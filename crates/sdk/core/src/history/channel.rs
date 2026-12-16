@@ -28,7 +28,6 @@ pub(super) struct CacheConnection {
 pub(crate) struct HistoryStore {
     pub(super) changes: watch::Sender<()>,
     pub(crate) counters: Arc<super::diagnostics::Counters>,
-    pub(super) access: std::sync::atomic::AtomicU64,
     pub(super) unscoped: Arc<super::unscoped::Journal>,
     pub(super) channels: Mutex<BTreeMap<Uuid, Arc<Channel>>>,
     /// Lock order: `channels` before `admission`.
@@ -40,7 +39,6 @@ impl Default for HistoryStore {
     fn default() -> Self {
         Self {
             counters: Arc::default(),
-            access: std::sync::atomic::AtomicU64::new(0),
             unscoped: Arc::default(),
             channels: Mutex::default(),
             admission: RwLock::default(),
@@ -111,6 +109,12 @@ impl HistoryStore {
     }
 }
 
+pub(super) enum PageMode<'a> {
+    Cached,
+    Normal,
+    Revalidate(&'a super::revalidation::Waiters),
+}
+
 pub(super) struct Channel {
     pub id: Uuid,
     pub state: Mutex<State>,
@@ -119,6 +123,7 @@ pub(super) struct Channel {
     pub last_access: std::sync::atomic::AtomicU64,
     pub(super) publication: std::sync::Mutex<Publication>,
     pub(super) changes: watch::Sender<()>,
+    pub(super) revalidations: super::revalidation::Requests,
 }
 
 impl Channel {
@@ -135,6 +140,7 @@ impl Channel {
             pins_serial: Mutex::new(()),
             publication: std::sync::Mutex::default(),
             changes,
+            revalidations: std::sync::Mutex::default(),
         }
     }
 
@@ -221,6 +227,22 @@ impl HistoryHandle {
     /// # Errors
     /// Returns typed closure, malformed-page, generation, transport or storage failures.
     pub async fn page(&self, query: HistoryQuery<'_>) -> Result<HistoryPage, HistoryError> {
+        self.read_page(&query, PageMode::Normal).await
+    }
+
+    /// Reads an admitted canonical cache page without using the network. Partial coverage
+    /// and prior-generation messages are marked stale for background revalidation.
+    /// # Errors
+    /// Returns typed closure, invalid-page, generation or storage failures.
+    pub async fn cached_page(&self, query: &HistoryQuery<'_>) -> Result<HistoryPage, HistoryError> {
+        self.read_page(query, PageMode::Cached).await
+    }
+
+    async fn read_page(
+        &self,
+        query: &HistoryQuery<'_>,
+        mode: PageMode<'static>,
+    ) -> Result<HistoryPage, HistoryError> {
         let cursor = query.cursor.map(Point::from);
         let order = query.order;
         let limit = usize::from(query.limit.unwrap_or(30));
@@ -239,7 +261,7 @@ impl HistoryHandle {
                 biased;
                 () = handle.session.inner.root.cancelled() => Err(handle.account_closed()),
                 () = epoch.cancel.cancelled() => Err(HistoryError::from(ClientError::Superseded)),
-                result = handle.page_current(cursor, order, limit, epoch.generation) => result,
+                result = handle.page_current(cursor, order, limit, epoch.generation, mode) => result,
             };
             Ok(result)
         }).await.map_err(HistoryError::from)?
@@ -302,7 +324,7 @@ impl HistoryHandle {
         Ok(())
     }
 
-    fn account_closed(&self) -> HistoryError {
+    pub(super) fn account_closed(&self) -> HistoryError {
         self.channel.close(HistoryClosedReason::AccountClosed);
         self.channel
             .check()
@@ -353,17 +375,28 @@ impl HistoryHandle {
             .ok_or(HistoryError::Unverified)
     }
 
-    async fn page_current(
+    pub(super) async fn page_current(
         &self,
         cursor: Option<Point>,
         order: HistoryOrder,
         limit: usize,
         generation: Generation,
+        mode: PageMode<'_>,
     ) -> Result<HistoryPage, HistoryError> {
+        let waiters = match mode {
+            PageMode::Revalidate(waiters) => Some(waiters),
+            _ => None,
+        };
+        if waiters.is_some_and(watch::Sender::is_closed) {
+            return Err(ClientError::Superseded.into());
+        }
         self.check(generation)?;
         let connection = self.connection().await?;
         let ticket = {
             let mut state = self.channel.state.lock().await;
+            if waiters.is_some_and(watch::Sender::is_closed) {
+                return Err(ClientError::Superseded.into());
+            }
             self.restore(&mut state, &connection, generation).await?;
             self.check(generation)?;
             let cached = state
@@ -374,15 +407,15 @@ impl HistoryHandle {
                     self.session.inner.connection.borrow().state,
                     ConnectionState::Online
                 );
-            if !online || cached.fresh {
+            if matches!(mode, PageMode::Cached) || !online || cached.fresh {
+                let messages = self.channel.page_messages(&state, cached.ids)?;
                 return Ok(HistoryPage {
                     generation,
-                    next_cursor: cached
-                        .messages
+                    next_cursor: messages
                         .last()
-                        .and_then(papo_api::wire::Message::cursor)
+                        .and_then(|message| message.cursor())
                         .or_else(|| cached.gap.as_ref().map(|gap| gap.cursor.clone())),
-                    messages: cached.messages.into_iter().map(Arc::new).collect(),
+                    messages,
                     source: HistorySource::Cache,
                     stale: !cached.fresh,
                     has_more: cached.has_more,
@@ -398,6 +431,6 @@ impl HistoryHandle {
                 limit,
             }
         };
-        super::fetch::page(self, &connection, ticket).await
+        super::fetch::page_cancellable(self, &connection, ticket, waiters).await
     }
 }

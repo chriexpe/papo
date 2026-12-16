@@ -27,6 +27,9 @@ pub struct StreamedMessageUpload<'a> {
     pub content: Option<&'a str>,
     /// Optional identifier of the message being replied to.
     pub reply_to: Option<&'a str>,
+    /// Whether a reply notifies the author of the message it answers; `None` leaves it to
+    /// the sender's account setting (`notifyReply`). Sent only with `reply_to`.
+    pub notify_reply: Option<bool>,
     /// Optional JSON-encoded embed array.
     pub embeds: Option<&'a str>,
     /// Optional JSON array of the 0-based `attachments` indices sent as spoilers.
@@ -43,6 +46,9 @@ pub struct MessageUpload<'a> {
     pub content: Option<&'a str>,
     /// Optional identifier of the message being replied to.
     pub reply_to: Option<&'a str>,
+    /// Whether a reply notifies the author of the message it answers; `None` leaves it to
+    /// the sender's account setting (`notifyReply`). Sent only with `reply_to`.
+    pub notify_reply: Option<bool>,
     /// Optional JSON-encoded embed array.
     pub embeds: Option<&'a str>,
     /// Optional JSON array of the 0-based `attachments` indices sent as spoilers.
@@ -84,6 +90,7 @@ impl RestClient {
             channel_id: request.channel_id,
             content: request.content,
             reply_to: request.reply_to,
+            notify_reply: request.notify_reply,
             embeds: request.embeds,
             spoiler_attachments: request.spoiler_attachments,
             attachments,
@@ -101,9 +108,14 @@ impl RestClient {
     ) -> Result<Message, Error> {
         let mut form =
             reqwest::multipart::Form::new().text("channel_id", request.channel_id.to_owned());
+        let notify_reply = request
+            .notify_reply
+            .filter(|_| request.reply_to.is_some())
+            .map(|notify| if notify { "true" } else { "false" });
         for (key, value) in [
             ("content", request.content),
             ("reply_to", request.reply_to),
+            ("notify_reply", notify_reply),
             ("embeds", request.embeds),
             ("spoiler_attachments", request.spoiler_attachments),
         ] {

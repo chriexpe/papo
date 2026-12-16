@@ -103,7 +103,7 @@ internal fun ClientSettings(
                 SettingsPages.BLOCKED -> BlockedPeopleSettings(scope, accountScope, back)
                 SettingsPages.SESSIONS -> SessionSettings(scope, accountScope, back, feedback)
                 SettingsPages.APPEARANCE -> AppearanceSettings(back)
-                SettingsPages.CONVERSATIONS -> ConversationSettings(back)
+                SettingsPages.CONVERSATIONS -> ConversationSettings(scope, serverName, back)
                 SettingsPages.NOTIFICATIONS -> NotificationSettings(scope, back)
                 SettingsPages.VOICE -> VoiceVideoSettings(back, feedback)
                 SettingsPages.GENERAL -> GeneralSettings(back, open, feedback)

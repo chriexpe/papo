@@ -96,6 +96,10 @@ internal class ConversationComposer(
     val reply: String?
         get() = body.reply
 
+    /** The open reply's @: whether it notifies the original's author. */
+    val notifyReply: Boolean?
+        get() = body.notifyReply
+
     /** The files to send with the text, in order. */
     val tiles: List<ComposerTile>
         get() = body.tiles
@@ -183,7 +187,17 @@ internal class ConversationComposer(
     /** Replaces the embeds, as the embed editor's Apply hands them over. */
     fun replaceEmbeds(next: List<FfiEmbedInput>) = edit(body.copy(embeds = next))
 
-    fun replyTo(messageId: String?) = edit(body.copy(reply = messageId))
+    /**
+     * Opens a reply to [messageId] with its @ at [mention] (the account's Mention when replying),
+     * or closes the reply when null.
+     */
+    fun replyTo(messageId: String?, mention: Boolean? = null) =
+        edit(body.copy(reply = messageId, notifyReply = mention.takeIf { messageId != null }))
+
+    /** The reply bar's @ set to [on]; nothing without an open reply. */
+    fun mentionInReply(on: Boolean) {
+        if (body.reply != null) edit(body.copy(notifyReply = on))
+    }
 
     /** Shows [text] under the composer until the next edit. */
     fun note(text: String) {
@@ -361,6 +375,7 @@ internal class ConversationComposer(
             },
             null,
             emoji,
+            body.notifyReply.takeIf { body.reply != null },
         )
     }
 

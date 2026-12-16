@@ -215,22 +215,21 @@ impl Active {
             self.caps = caps.clone();
             self.last = None;
         }
-        let size = self.pixels.size();
+        let format = self.pixels.format();
         let same = same_selection(&self.selected, &state.background);
-        if same && self.pipeline.as_ref().is_some_and(|p| p.size() == size) {
+        if same && self.pipeline.as_ref().is_some_and(|p| format.matches(p)) {
             return Ok(());
         }
         if let CameraBackground::Blur(strength) = state.background {
             preparation.cancel();
             let blur = Background::Blur { strength };
-            if let Some(pipeline) = self.pipeline.as_mut().filter(|p| p.size() == size) {
+            if let Some(pipeline) = self.pipeline.as_mut().filter(|p| format.matches(p)) {
                 pipeline.set_background(blur);
             } else {
-                self.pipeline =
-                    Some(Pipeline::new(size.0, size.1, blur).map_err(|_| Status::Failed)?);
+                self.pipeline = Some(format.pipeline(blur)?);
             }
         } else {
-            preparation.photo(state, size, &mut self.pipeline, same)?;
+            preparation.photo(state, format, &mut self.pipeline, same)?;
         }
         self.selected = state.background.clone();
         Ok(())
@@ -248,7 +247,7 @@ impl Active {
             .last
             .is_none_or(|last| time <= last || time - last > MAX_FRAME_GAP)
         {
-            reset_history(pipeline);
+            pipeline.reset_history();
         }
         let start = Instant::now();
         if !self.pixels.apply(buffer.make_mut(), |frame| {
@@ -263,18 +262,6 @@ impl Active {
             Level::Light => Status::Light,
         })
     }
-}
-
-fn reset_history(pipeline: &mut Pipeline) {
-    // bgmatte 0.1 exposes a history and inference timer reset only on a level
-    // change. Restore the level before processing so the model, prepared image
-    // and scratch buffers stay warm even on cameras delivering 3 fps.
-    let level = pipeline.level();
-    pipeline.set_level(match level {
-        Level::Full => Level::Light,
-        Level::Light => Level::Full,
-    });
-    pipeline.set_level(level);
 }
 
 fn shape(level: Level) -> ModelShape {

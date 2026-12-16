@@ -1,20 +1,20 @@
 # Camera background effects — engineering ledger
 
-Draft for review, December 2026. The camera stays open when the effect changes.
+The camera stays open when the effect changes.
 There are no new call messages, permissions, servers or screen processing steps.
 
 ## Ownership and failure policy
 
 - The SDK restores the device-local effect and remembers the last blur strength.
-  Desktop has a 0–100 slider, with Off separate because the minimum still blurs.
-  Compose retains its three presets. Both clients offer Hills, Dusk and custom
+  Desktop and Compose have a 0–100 slider. Zero keeps the picture sharp.
+  Off skips processing entirely. Both clients offer Hills, Dusk and custom
   JPEG, PNG or WebP images. There is no cloud sync or image data in UniFFI events.
-- The desktop picker saves up to eight distinct local images (8 MiB each) by
+- The gallery saves up to eight distinct local images (8 MiB each) by
   content. Switching modes preserves saved copies. Select another effect to remove
   an inactive image. The active preference keeps a separate copy for compatibility.
   Desktop imports the previously active image on upgrade. Thumbnails share the
   capture decoder, orientation, transparency handling and image bounds. Only the
-  thumbnails stay in the gallery in memory. Android has no saved gallery UI yet.
+  thumbnails stay in the gallery in memory.
 - The camera queue already drops its oldest buffers under pressure. Its streaming
   thread runs one probe on the rate converter's input, after scaling and
   before duplication. The tee shares the result with both consumers. No frame
@@ -27,19 +27,17 @@ There are no new call messages, permissions, servers or screen processing steps.
   device starts a fresh processor. A selection or caps change, discontinuity,
   repeated or backward timestamp, or gap over 250 ms clears the prior mask and
   forces fresh inference. The model, thread pool, quality controller, prepared
-  background and conversion buffers survive these timing changes. bgmatte 0.1
-  exposes this reset through a level change, so Papo restores the original
-  level before processing the frame. Stopping the graph releases the local model.
-- [bgmatte 0.1.0](https://github.com/Mumcord/bgmatte/tree/8364fddc47c3eebedbb89b7413b352829b52e575)
-  leaves failed inputs untouched. Its high-level `Effects` can return success on
-  later calls after reporting `Unavailable` once. Papo uses `Pipeline` directly
+  background and conversion buffers survive timing changes through
+  `Pipeline::reset_history`. Stopping the graph releases the local model.
+- Papo uses `Pipeline` from [bgmatte 0.3.0](https://github.com/Mumcord/bgmatte/tree/47636815763a25020f9aac2d29b0ead34da5cad5)
   with a custom `Segmenter` and `LevelController`. A failure latches a visible
   error. A freshly allocated black picture preserves timing and keeps the encoder
   watchdog alive. Drop the frame if even that fails. Reselect or reopen to retry.
   Normal segmentation errors can still reveal surroundings.
-- Direct path for tightly packed limited-range BT.601 NV12. GStreamer maps actual
-  strides and offsets for padded NV12 and I420, converts other matrices/ranges
-  and scales to multiples of eight and back using reusable scratch. Retain the
+- Tightly packed NV12 uses the camera's BT.601 or BT.709 matrix and full or
+  limited range directly. GStreamer maps padded NV12 and I420 to packed NV12,
+  converts unsupported encodings to limited BT.601 and scales to multiples
+  of eight and back using reusable scratch. Retain the
   negotiated caps across appsink/appsrc. Camera capture tops out at 1280×720
   (or portrait) at 30 fps. The downstream send ladder can still scale or suspend.
 
@@ -76,18 +74,17 @@ The generated Kotlin API exposes `setCameraEffectQuality` and a `quality` field
 on `FfiCameraEffectState`. Use `status` for the actual running level.
 
 RTen still allocates model outputs. Changing blur strength updates the mixer.
-Switching images reuses same-size pipeline storage when available. Resizing
-keeps the selected decoded photo and rebuilds the size-dependent buffers.
+Switching images reuses pipeline storage when size and encoding match.
+A size or encoding change invalidates pending photo work. An already active
+photo keeps its decoded RGB pixels and is prepared again on the worker.
 Caps changes replace pixel conversion resources. A shape change loads only the
 new model and reuses the capture-local pool. Off, terminal failure and capture
 teardown release active processing resources.
 
 bgmatte and RTen are MIT OR Apache-2.0. Google's models and their ONNX Community
 conversions are Apache-2.0. The illustrations are original. Package notices
-are in `notices/licenses/camera-effects`. The published bgmatte still compiles
-dynamic ORT bindings, but this path never initializes them or ships a runtime.
-A separate default-on optional `onnx` feature patch passed upstream tests with
-and without ORT, Clippy and docs. See upstream status below.
+are in `notices/licenses/camera-effects`. Papo disables bgmatte's default
+`onnx` feature. RTen reads Papo's embedded weights without `ort` or `ort-sys`.
 
 ## Quality and alternatives
 
@@ -169,7 +166,7 @@ duplicates. The first seven rows ran after builds finished. Short samples on a d
 
 Off ran zero inferences. The first GstMemory pointer stayed identical across
 the probe on 180/180 off frames. Writable mapping changed it on 180/180 enabled
-frames in this graph (1,382,400 visible bytes/frame). BT.709 also takes two
+frames in this graph (1,382,400 visible bytes/frame). Before 0.3.0, BT.709 also took two
 full-frame conversions. Earlier x264 blur p95 was 9.70 ms for BT.601 and
 19.73–27.92 ms for BT.709 during builds. The 10 ms target is conditional on format and load.
 
@@ -298,7 +295,7 @@ before increasing capture limits or retaining more than one decoded photo.
 
 ### Color and audio
 
-The shipped path still uses GStreamer for other matrices and ranges. The
+Before bgmatte 0.3.0, Papo used GStreamer for other matrices and ranges. The
 720p30 BT.709 control measured 16.78 / 18.52 / 19.04 ms. After moving the probe
 it measured 16.89 / 18.69 / 19.62 ms and 93.3% CPU. The matrix conversion cost
 remained. A separate local bgmatte prototype uses the negotiated encoding at
@@ -306,14 +303,14 @@ model resolution and when preparing the replacement. Its matching 120-frame
 BT.709 blur run measured 8.79 / 10.36 / 10.81 ms and 63.1% CPU, versus
 17.72 / 20.03 / 21.62 ms with GStreamer in the comparison run. A loaded
 prototype run lost six source frames. Both are short desktop measurements.
-Using the prototype in production would require carrying a fork until upstream
-ships a compatible version. Keep the correct conversions and original caps.
+These measurements predate the upstream release.
 
 The codec test `preview_and_h264_preserve_negotiated_colour` checks actual
 samples, matrix and range through NV12 preview and x264 → avdec_h264 for
 NV12 and I420, BT.601 and BT.709, full and limited. A padded NV12 test covers
-custom strides and offsets. The upstream prototype separately tested red model
-input and green replacement output for all four encodings and no allocations.
+custom strides and offsets. The 0.3.0 integration tests check sharp zero blur
+without conversion scratch, RGB replacement colors across renegotiation during
+photo preparation and BT.2020 fallback through GStreamer.
 
 With `PAPO_CAMERA_DSP=1` the clip benchmark runs webrtcdsp noise suppression
 and echo cancellation against a synthetic playback reference. Six seconds
@@ -325,18 +322,17 @@ scheduling on Linux. It does not measure acoustic quality or Android behavior.
 
 ### Upstream status
 
-- [Reset PR #4](https://github.com/Mumcord/bgmatte/pull/4) exposes the existing
-  invalidations in one call. Until release, Papo restores the level immediately.
-- [Proposal #5](https://github.com/Mumcord/bgmatte/issues/5) keeps ONNX enabled
-  by default and permits custom segmenters to omit four normal dependencies.
-- [Proposal #6](https://github.com/Mumcord/bgmatte/issues/6) covers matrix and
-  range support. Both proposals await maintainer agreement before separate PRs.
+- [Reset #4](https://github.com/Mumcord/bgmatte/pull/4) and
+  [sharp zero blur #7](https://github.com/Mumcord/bgmatte/pull/7) shipped in 0.2.0.
+- [Optional ONNX Runtime #9](https://github.com/Mumcord/bgmatte/pull/9) and
+  [NV12 encodings #10](https://github.com/Mumcord/bgmatte/pull/10) shipped in
+  [0.3.0](https://crates.io/crates/bgmatte/0.3.0). Papo pins that release
+  directly. The camera no longer needs a fork.
 
-Each isolated patch passed formatting, all-target Clippy, tests, allocation
+The original prototypes passed formatting, all-target Clippy, tests, allocation
 checks and rustdoc on Linux. With ONNX Runtime 1.23.2 and ignored tests enabled,
 the reset, optional backend and color variants passed 40, 39 and 40 tests
 respectively. The optional backend also passed with default features disabled.
-Papo still uses the published bgmatte 0.1.0.
 
 ## Distribution and verification
 

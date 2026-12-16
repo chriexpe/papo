@@ -72,9 +72,18 @@ async fn embed_image(
         .await
         .map_err(papo_api::media::MediaError::from)?;
     let encoded = embed.image_data.ok_or(MediaError::Unavailable)?;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(encoded)
-        .map_err(|_| MediaError::InvalidData)?;
+    let limit = papo_api::media::SMALL_VISUAL_LIMIT_BYTES;
+    if encoded.len() > limit.div_ceil(3) * 4 {
+        return Err(MediaError::TooLarge);
+    }
+    let mut bytes = vec![0; (encoded.len().div_ceil(4) * 3).min(limit)];
+    let length = base64::engine::general_purpose::STANDARD
+        .decode_slice(encoded, &mut bytes)
+        .map_err(|error| match error {
+            base64::DecodeSliceError::OutputSliceTooSmall => MediaError::TooLarge,
+            base64::DecodeSliceError::DecodeError(_) => MediaError::InvalidData,
+        })?;
+    bytes.truncate(length);
     let mut headers = reqwest::header::HeaderMap::new();
     let content_type = embed
         .thumbnail
@@ -103,6 +112,21 @@ pub(super) fn denied(error: &MediaError) -> bool {
                 status: 403 | 404 | 410,
                 ..
             }
+        ))
+    )
+}
+
+/// Authoritative absence (404/410) as opposed to authorization failures (401/403) or transient
+/// transport/server errors, which must never populate the negative avatar cache.
+pub(super) fn authoritative_absence(error: &MediaError) -> bool {
+    matches!(
+        error,
+        MediaError::Transport(papo_api::media::MediaError::Api(
+            papo_api::Error::Http { status: 404 | 410 }
+                | papo_api::Error::Problem {
+                    status: 404 | 410,
+                    ..
+                }
         ))
     )
 }

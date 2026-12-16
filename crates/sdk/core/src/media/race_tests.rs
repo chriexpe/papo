@@ -12,7 +12,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-fn client(directory: &tempfile::TempDir) -> Client {
+pub(super) fn client(directory: &tempfile::TempDir) -> Client {
     Client::open(
         DataRoot::new(directory.path()),
         Arc::new(ScriptedSecretStore::default()),
@@ -26,7 +26,7 @@ fn client(directory: &tempfile::TempDir) -> Client {
     )
     .unwrap()
 }
-async fn session(client: &Client, user: u128) -> Session {
+pub(super) async fn session(client: &Client, user: u128) -> Session {
     let handle = client.handle();
     let address = crate::storage_tests::address(1);
     let account = crate::AccountId::new(address.id(), Uuid::from_u128(user));
@@ -44,9 +44,9 @@ async fn session(client: &Client, user: u128) -> Session {
         client: handle,
     }
 }
-async fn grant(session: &Session, source: MediaSource, bytes: &[u8]) -> [u8; 32] {
+pub(super) async fn grant(session: &Session, source: MediaSource, bytes: &[u8]) -> [u8; 32] {
     let store = &session.client.inner.media;
-    let _gate = store.gate.lock().await;
+    let _gate = store.gate.write().await;
     let digest = store.install(Arc::from(bytes)).await.unwrap();
     store
         .grant(
@@ -75,7 +75,7 @@ fn denial_queued_on_media_gate_cannot_revoke_a_reconnected_generations_grant() {
             grant(&session, source.clone(), b"old encoded fixture").await;
             let store = &session.client.inner.media;
             let old = session.inner.epochs.current();
-            let gate = store.gate.lock().await;
+            let gate = store.gate.write().await;
             let joined = store
                 .flights
                 .join(session.account(), old.generation, &source)
@@ -176,7 +176,7 @@ fn held_read_allows_other_account_hits_and_survives_eviction_collection_and_ref_
             let reading = tokio::spawn(async move { media.cached(source).await });
             entered.notified().await;
             assert!(
-                store.gate.try_lock().is_ok(),
+                store.gate.try_write().is_ok(),
                 "file hashing must not retain global exclusion"
             );
             assert_eq!(
@@ -305,6 +305,91 @@ fn a_denial_reaching_the_current_flight_revokes_the_held_picture() {
             assert!(matches!(
                 session.media().cached(avatar).await,
                 Err(MediaError::Unavailable)
+            ));
+        })
+        .unwrap();
+    client.shutdown().unwrap();
+}
+
+#[test]
+fn deferred_touch_never_overtakes_a_newer_grant_in_eviction_order() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut client = client(&directory);
+    client
+        .block_on(async {
+            let session = session(&client, 1).await;
+            let store = &session.client.inner.media;
+            let src_a = MediaSource::Attachment(Uuid::from_u128(10));
+            let src_b = MediaSource::Attachment(Uuid::from_u128(11));
+            let digest_a = grant(&session, src_a.clone(), b"file A payload").await;
+            // Read A -> queues a deferred touch for A (not yet flushed by the 500 ms timer).
+            assert_eq!(
+                session
+                    .media()
+                    .cached(src_a)
+                    .await
+                    .unwrap()
+                    .value
+                    .bytes
+                    .as_ref(),
+                b"file A payload"
+            );
+            // Immediately grant B afterwards -> B must strictly outrank A's earlier touch.
+            let digest_b = grant(&session, src_b, b"file B payload").await;
+            store.flush_pending_updates().await.unwrap();
+            assert!(store.evict_one(Space::Ordinary).await.unwrap().is_some());
+            assert!(
+                !store.root.media_content(&digest_a).exists(),
+                "older touched file A must be evicted before newer granted file B"
+            );
+            assert!(
+                store.root.media_content(&digest_b).exists(),
+                "newer granted file B must survive eviction"
+            );
+        })
+        .unwrap();
+    client.shutdown().unwrap();
+}
+
+#[test]
+fn cached_rejects_same_length_preserved_mtime_corrupted_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut client = client(&directory);
+    client
+        .block_on(async {
+            let session = session(&client, 1).await;
+            let store = &session.client.inner.media;
+            let source = MediaSource::Attachment(Uuid::from_u128(20));
+            let original = b"authentic media bytes 1234";
+            let forged = b"corrupted media bytes 1234";
+            assert_eq!(original.len(), forged.len());
+            let digest = grant(&session, source.clone(), original).await;
+            // First read succeeds.
+            assert_eq!(
+                session
+                    .media()
+                    .cached(source.clone())
+                    .await
+                    .unwrap()
+                    .value
+                    .bytes
+                    .as_ref(),
+                original
+            );
+            // Tamper file on disk keeping exact byte length and mtime.
+            let path = store.root.media_content(&digest);
+            let mtime = std::fs::metadata(&path).unwrap().modified().unwrap();
+            std::fs::write(&path, forged).unwrap();
+            std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_times(std::fs::FileTimes::new().set_modified(mtime))
+                .unwrap();
+            // Second read must detect tampering and reject it (never trust cached mtime/len).
+            assert!(matches!(
+                session.media().cached(source).await,
+                Err(MediaError::InvalidData)
             ));
         })
         .unwrap();

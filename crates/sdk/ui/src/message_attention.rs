@@ -1,6 +1,7 @@
 //! Why a message asks this account's attention, as facts for a client's highlight: it mentions
-//! you, it mentions everyone, it replies to one of your messages. Which facts win, and what
-//! they look like, are the client's; whether a notification is due is `papo-sdk`'s policy.
+//! you, it mentions everyone, it replies to one of your messages, and whether that reply pings
+//! you. Which facts win, and what they look like, are the client's; whether a notification is
+//! due is `papo-sdk`'s policy.
 
 use papo_sdk::{
     Message, Uuid,
@@ -12,6 +13,10 @@ use crate::{message_actions::is_own, timeline_item::ReplyOriginal};
 /// What in a message concerns this account. A message the account wrote concerns it in no way;
 /// a webhook's or bridged author's never counts as the account's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "facts a client combines into one highlight, not states of one machine"
+)]
 pub struct Attention {
     /// It mentions the account directly.
     pub mentions_you: bool,
@@ -20,6 +25,10 @@ pub struct Attention {
     /// It replies to a message of the account's that history holds. An original history does
     /// not hold proves nothing either way, so it never counts.
     pub replies_to_you: bool,
+    /// It replies to you and its author let the reply notify you (`notify_reply` not false; a
+    /// message from before the choice existed pings). A quiet reply to you is only
+    /// `replies_to_you`.
+    pub reply_pings_you: bool,
 }
 
 /// What in `message`, replying to `reply` when it replies, concerns `account_user`.
@@ -39,6 +48,7 @@ pub fn attention(
         mentions_you: contains_user_mention(content, account_user),
         mentions_everyone: contains_everyone_mention(content),
         replies_to_you,
+        reply_pings_you: replies_to_you && message.notify_reply != Some(false),
     }
 }
 
@@ -95,6 +105,19 @@ mod tests {
         for unknown in [ReplyOriginal::Unknown, ReplyOriginal::Deleted] {
             assert!(!attention(&reply, Some(&unknown), me()).replies_to_you);
         }
+    }
+
+    #[test]
+    fn a_reply_to_you_pings_unless_its_author_made_it_quiet() {
+        let mut reply = message(OTHER, "agreed");
+        for (notify_reply, pings) in [(None, true), (Some(true), true), (Some(false), false)] {
+            reply.notify_reply = notify_reply;
+            let facts = attention(&reply, Some(&held(ME)), me());
+            assert!(facts.replies_to_you);
+            assert_eq!(facts.reply_pings_you, pings);
+        }
+        reply.notify_reply = Some(true);
+        assert!(!attention(&reply, Some(&held(OTHER)), me()).reply_pings_you);
     }
 
     #[test]

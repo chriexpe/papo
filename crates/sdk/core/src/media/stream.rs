@@ -227,7 +227,7 @@ async fn held(
 ) -> Result<Option<MediaStream>, MediaError> {
     let store = &session.client.inner.media;
     let (reference, pin) = {
-        let _gate = store.gate.lock().await;
+        let _gate = store.gate.read().await;
         session.inner.epochs.validate(epoch.generation)?;
         match store.reference(session.account(), source).await? {
             Some(reference) if reference.range.is_none() => {
@@ -239,16 +239,14 @@ async fn held(
     };
     let path = store.content_path(&reference.digest);
     let Some(total) = store.check_held(reference.digest, path.clone()).await? else {
-        let _gate = store.gate.lock().await;
+        let _gate = store.gate.write().await;
         store
             .revoke_current(session, epoch.generation, source)
             .await?;
         return Ok(None);
     };
-    // Watched again: the video space evicts it last. The file plays all the same if this fails.
-    if let Err(error) = store.touch(reference.digest).await {
-        log::debug!("a held video was not marked used: {error}");
-    }
+    // Watched again: the video space evicts it last.
+    store.touch(reference.digest);
     let mut coverage = Coverage::default();
     coverage.insert(0, total);
     Ok(Some(MediaStream {

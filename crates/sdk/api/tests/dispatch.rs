@@ -16,6 +16,7 @@ fn request() -> MessageUpload<'static> {
         channel_id: "10000000-0000-4000-8000-000000000001",
         content: None,
         reply_to: None,
+        notify_reply: None,
         embeds: None,
         spoiler_attachments: None,
         attachments: &[],
@@ -96,6 +97,7 @@ async fn streamed_upload_failed_connection_is_not_dispatched_and_mid_stream_erro
             channel_id: "10000000-0000-4000-8000-000000000001",
             content: Some("stream"),
             reply_to: None,
+            notify_reply: None,
             embeds: None,
             spoiler_attachments: None,
             attachments: vec![StreamedMessageAttachment {
@@ -134,6 +136,7 @@ async fn streamed_upload_failed_connection_is_not_dispatched_and_mid_stream_erro
             channel_id: "10000000-0000-4000-8000-000000000001",
             content: Some("stream"),
             reply_to: None,
+            notify_reply: None,
             embeds: None,
             spoiler_attachments: None,
             attachments: vec![StreamedMessageAttachment {

@@ -1,6 +1,7 @@
 //! Exercise negotiated matrix, range and plane layout through blur and a codec round trip.
 
 use super::*;
+use bgmatte::YuvEncoding;
 use gstreamer_video::{VideoColorRange, VideoColorimetry, VideoInfo};
 
 fn colour_caps(format: &str, base: &str, full: bool) -> gst::Caps {
@@ -46,6 +47,84 @@ fn check_colour(buffer: &gst::BufferRef, caps: &gst::CapsRef, expected: [u8; 3])
     for (got, want) in [y, uv[0], v].into_iter().zip(expected) {
         assert!(got.abs_diff(want) <= 5, "{caps} {got} expected {want}");
     }
+}
+
+#[test]
+fn zero_blur_preserves_packed_nv12_without_a_colour_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let (client, effects) = open(dir.path());
+    select(&client, CameraBackground::Blur(0));
+    let state = effects.open().current().unwrap();
+    let mut processor = Processor::default();
+    for (base, full, encoding) in [
+        ("bt601", false, YuvEncoding::Bt601Limited),
+        ("bt601", true, YuvEncoding::Bt601Full),
+        ("bt709", true, YuvEncoding::Bt709Full),
+        ("bt709", false, YuvEncoding::Bt709Limited),
+    ] {
+        let caps = colour_caps("NV12", base, full);
+        let mut input = solid(&caps, [16, 16, 240]);
+        // Sharp edges expose a minimum blur. Saturated chroma exposes RGB clipping.
+        input.make_mut().map_writable().unwrap()[..4096]
+            .as_chunks_mut::<2>()
+            .0
+            .fill([16, 235]);
+        let before = input.map_readable().unwrap().as_slice().to_vec();
+        processor.frame(&state, &caps, &mut input).unwrap();
+        let active = processor.active.as_ref().unwrap();
+        assert_eq!(active.pipeline.as_ref().unwrap().encoding(), encoding);
+        assert!(!active.pixels.uses_scratch());
+        assert_eq!(input.map_readable().unwrap().as_slice(), before);
+    }
+}
+
+#[test]
+fn a_pending_photo_and_then_a_ready_photo_follow_colour_changes_at_the_same_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let (client, effects) = open(dir.path());
+    let green = image::RgbImage::from_pixel(64, 64, image::Rgb([0, 255, 0]));
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    green.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+    select(&client, CameraBackground::Custom(bytes.into_inner().into()));
+    let state = effects.open().current().unwrap();
+    let mut processor = Processor::default();
+    let initial = colour_caps("NV12", "bt601", false);
+    assert_eq!(
+        processor.frame(&state, &initial, &mut frame(64, 0)),
+        Err(Status::Loading)
+    );
+    // A prepared RGB photo must use the new matrix even if the first job has finished.
+    for (format, base, full, expected) in [
+        ("NV12", "bt709", false, [173, 42, 26]),
+        ("NV12", "bt709", true, [182, 30, 12]),
+        ("I420", "bt601", true, [150, 44, 21]),
+        ("I420", "bt601", false, [145, 54, 34]),
+    ] {
+        let caps = colour_caps(format, base, full);
+        let mut input = solid(&caps, [if full { 0 } else { 16 }, 128, 128]);
+        process_ready(&mut processor, &state, &caps, &mut input).unwrap();
+        check_colour(&input, &caps, expected);
+    }
+}
+
+#[test]
+fn unsupported_matrix_uses_the_bt601_converter() {
+    let dir = tempfile::tempdir().unwrap();
+    let (client, effects) = open(dir.path());
+    select(&client, CameraBackground::Blur(75));
+    let state = effects.open().current().unwrap();
+    let mut processor = Processor::default();
+    let caps = colour_caps("NV12", "bt2020", false);
+    let expected = [112, 97, 173];
+    let mut input = solid(&caps, expected);
+    processor.frame(&state, &caps, &mut input).unwrap();
+    let active = processor.active.as_ref().unwrap();
+    assert!(active.pixels.uses_scratch());
+    assert_eq!(
+        active.pipeline.as_ref().unwrap().encoding(),
+        YuvEncoding::Bt601Limited
+    );
+    check_colour(&input, &caps, expected);
 }
 
 #[test]

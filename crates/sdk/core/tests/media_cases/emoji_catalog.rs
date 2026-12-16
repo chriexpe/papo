@@ -338,3 +338,74 @@ fn another_clients_emoji_is_listed_on_its_event_and_this_sessions_own_is_not_lis
     })??;
     f.finish()
 }
+
+#[test]
+fn unchanged_emoji_resync_skips_rewriting_cached_files() -> Result {
+    let mut f = Fixture::new(Config::default())?;
+    let account = f.run(async {
+        f.server().set_emojis(roster(30)).await;
+        let session = signed_in(&f).await?;
+        let mut updates = session.emoji_catalog().subscribe().await?;
+        catalog_where(&mut updates, |catalog| catalog.emojis.len() == 30).await?;
+        Ok::<_, Box<dyn std::error::Error>>(session.account())
+    })??;
+    // Stamp every cached media content file with an old mtime so any rewrite is detectable.
+    let old_mtime = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let mut stamped = Vec::new();
+    let media_dir = f.profile.path().join("media");
+    let mut stack = vec![media_dir];
+    while let Some(dir) = stack.pop() {
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.is_file()
+                    && !path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.contains(".sqlite"))
+                {
+                    std::fs::File::options()
+                        .write(true)
+                        .open(&path)?
+                        .set_times(std::fs::FileTimes::new().set_modified(old_mtime))?;
+                    stamped.push(path);
+                }
+            }
+        }
+    }
+    assert_eq!(
+        stamped.len(),
+        30,
+        "expected 30 installed emoji content files"
+    );
+    let pages_before = f.run(async { f.server().emoji_pages_served().await })?;
+    f.reopen()?;
+    f.run(async {
+        let session = f.client().handle().session(account)?;
+        let _updates = session.emoji_catalog().subscribe().await?;
+        fixture::online(&session).await?;
+        // Wait for the server to finish serving the full unchanged roster on connect.
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while f.server().emoji_pages_served().await < pages_before + 2
+            && std::time::Instant::now() < deadline
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(
+            f.server().emoji_pages_served().await >= pages_before + 2,
+            "relaunch should re-list both pages"
+        );
+        // Verify all 30 files remain intact and were NOT rewritten.
+        for path in &stamped {
+            assert_eq!(
+                std::fs::metadata(path)?.modified()?,
+                old_mtime,
+                "unchanged emoji file {path:?} should not be rewritten on resync"
+            );
+        }
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}

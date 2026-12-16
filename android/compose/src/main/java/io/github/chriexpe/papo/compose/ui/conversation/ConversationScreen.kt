@@ -45,6 +45,7 @@ import io.github.chriexpe.papo.compose.composer.sendGif
 import io.github.chriexpe.papo.compose.media.media
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.LocalClientPreferences
+import io.github.chriexpe.papo.compose.session.rememberAccountSwitches
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.call.CallVideoCard
 import io.github.chriexpe.papo.compose.ui.call.LocalCallTuck
@@ -111,6 +112,8 @@ internal fun ConversationScreen(
     onOpenMessage: (channelId: String, messageId: String) -> Unit = { _, _ -> },
 ) {
     val channelRow = scope.channels.rows.items.firstOrNull { it.id == channelId }
+    // A new reply's @ starts at the account's Mention when replying (on until it is known).
+    val mentionWhenReplying = rememberAccountSwitches(scope)?.notifyReply ?: true
     val directRow = scope.directs.rows.items.firstOrNull { it.channelId == channelId }
     val direct = directRow != null
     val channelName =
@@ -520,7 +523,7 @@ internal fun ConversationScreen(
         rememberUpdatedState<(TimelineInteraction) -> Unit> { action ->
             when (action) {
                 is TimelineInteraction.Reply -> {
-                    composer.replyTo(action.id)
+                    composer.replyTo(action.id, mentionWhenReplying)
                     coroutines.launch {
                         withFrameNanos {}
                         composerFocus.requestFocus()

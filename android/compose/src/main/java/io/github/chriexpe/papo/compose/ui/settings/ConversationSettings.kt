@@ -1,7 +1,7 @@
 // Settings › Conversations (papo-compose-design §2.5; `docs/design.md` §8): the conversation
 // switches that sat in Appearance, grouped as the desktop groups them, Message highlights ›, Voice
 // messages (§6) and Compact videos (`docs/design.md` §14.10). Every value is this device's, under
-// the keys it always had.
+// the keys it always had, except Mention when replying: the account's, saved on its server.
 
 package io.github.chriexpe.papo.compose.ui.settings
 
@@ -9,15 +9,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.papo.sdk.generated.FfiNotificationSwitch
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.media.media
+import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.CompactVideos
 import io.github.chriexpe.papo.compose.session.LocalClientPreferences
 import io.github.chriexpe.papo.compose.session.VideoStorage
 import io.github.chriexpe.papo.compose.session.label
+import io.github.chriexpe.papo.compose.session.rememberAccountSwitches
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.session.videoStorage
 import io.github.chriexpe.papo.compose.ui.common.ChosenCheck
@@ -28,6 +32,8 @@ import io.github.chriexpe.papo.compose.ui.common.SettingRow
 import io.github.chriexpe.papo.compose.ui.conversation.label
 import io.github.chriexpe.papo.compose.ui.messages.key
 import io.github.chriexpe.papo.compose.ui.server.labelId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** Where a conversation switch sits on the page, in the desktop's order. */
 internal enum class ConversationGroup(val labelId: Int) {
@@ -107,7 +113,7 @@ internal val conversationSwitches: List<ConversationSwitch>
         )
 
 @Composable
-internal fun ConversationSettings(onBack: () -> Unit) {
+internal fun ConversationSettings(scope: AccountScope, serverName: String, onBack: () -> Unit) {
     val prefs = LocalClientPreferences.current
     var highlights by remember { mutableStateOf(false) }
     var compacting by remember { mutableStateOf(false) }
@@ -132,6 +138,9 @@ internal fun ConversationSettings(onBack: () -> Unit) {
                         )
                     }
                 }
+                // Mention when replying ends When writing, as on the desktop: the account's.
+                if (group == ConversationGroup.Writing)
+                    row { MentionWhenReplyingRow(scope, serverName) }
                 // Compact videos ends Media (docs/design.md §14.10): a choice, in its sheet.
                 if (group == ConversationGroup.Media)
                     row {
@@ -192,6 +201,42 @@ internal fun ConversationSettings(onBack: () -> Unit) {
                 }
             }
         }
+}
+
+/**
+ * Mention when replying: where a new reply's @ starts, the account's setting (`notifyReply`) as its
+ * server confirmed it. The switch waits while it is unknown and while a change saves.
+ */
+@Composable
+private fun MentionWhenReplyingRow(scope: AccountScope, serverName: String) {
+    val switches = rememberAccountSwitches(scope)
+    val coroutines = rememberCoroutineScope()
+    var saving by remember(scope) { mutableStateOf(false) }
+    SettingRow(
+        ui(R.string.mention_when_replying),
+        summary = ui(R.string.mention_when_replying_summary, serverName),
+        end =
+            RowEnd.Switch(
+                switches?.notifyReply ?: true,
+                enabled = switches != null && !saving,
+            ) { on ->
+                saving = true
+                coroutines.launch {
+                    try {
+                        scope.session
+                            .operations()
+                            .changeNotificationSwitch(FfiNotificationSwitch.NotifyReply(on))
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (_: Exception) {
+                        // The row keeps showing what the server confirmed.
+                    } finally {
+                        saving = false
+                    }
+                }
+            },
+        target = "mention-when-replying",
+    )
 }
 
 /** Video storage's sheet: the four spaces, the chosen one ticked; a choice applies at once. */

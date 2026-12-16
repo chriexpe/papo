@@ -105,6 +105,10 @@ pub(crate) struct ClientInner {
     pub outgoing_export: Arc<tokio::sync::Semaphore>,
     /// The profile-wide ledger of published outgoing files, active copies and export scratch.
     pub outgoing_source_reserved: Arc<std::sync::Mutex<crate::outgoing::Reservations>>,
+    /// Profile-wide order of open attempts, shared by memory and disk retention.
+    pub history_access: std::sync::atomic::AtomicU64,
+    /// Highest retained open order before this client first updated the media index.
+    pub history_access_base: std::sync::OnceLock<i64>,
     pub media: crate::media::MediaStore,
     pub push: crate::notifications::push::PushState,
     pub background: crate::background::BackgroundState,
@@ -177,6 +181,8 @@ impl Client {
                 runtime: runtime.handle().clone(),
                 registry: storage.registry(),
                 caches,
+                history_access: std::sync::atomic::AtomicU64::new(1),
+                history_access_base: std::sync::OnceLock::new(),
                 media,
                 push: crate::notifications::push::PushState::default(),
                 background: crate::background::BackgroundState::default(),

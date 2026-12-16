@@ -2,8 +2,8 @@
 
 use imbl::Vector;
 use papo_sdk::{
-    AccountId, EmojiCatalogUpdate, HistoryClosedReason, HistoryCursor, HistorySnapshot,
-    HistorySubscription, HistoryUpdate, Message, ReadingSnapshot, Uuid,
+    AccountId, EmojiCatalogUpdate, HistoryClosedReason, HistoryCursor, HistoryPage,
+    HistorySnapshot, HistorySubscription, HistoryUpdate, ReadingSnapshot, Uuid,
 };
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::watch;
@@ -44,6 +44,7 @@ pub(super) struct WindowState {
     account: Option<AccountId>,
     channel: Uuid,
     reading_version: u64,
+    first_unread: Option<Uuid>,
     closed: Option<HistoryClosedReason>,
 }
 
@@ -51,11 +52,12 @@ impl WindowState {
     pub fn new(
         subscription: HistorySubscription,
         reading: watch::Receiver<Arc<ReadingSnapshot>>,
-        messages: Vec<Arc<Message>>,
+        cursors: Vec<HistoryCursor>,
         live: bool,
         account: Option<AccountId>,
         channel: Uuid,
         mut emoji_updates: Option<watch::Receiver<EmojiCatalogUpdate>>,
+        outgoing: Option<watch::Receiver<Arc<papo_sdk::OutgoingSnapshot>>>,
         config: &TimelineConfig,
     ) -> Result<Self, TimelineError> {
         // The first projection already resolves against the catalog, so windows opened at
@@ -66,29 +68,15 @@ impl WindowState {
                 CustomEmojis::of_update(&updates.borrow_and_update())
             });
         let reading_version = reading.borrow().version;
-        // A message can arrive after an empty page but before the atomic raw subscription.
-        // Its captured baseline is already marked seen, so initialization must include it.
-        let messages = if live && messages.is_empty() {
-            subscription
-                .snapshot
-                .messages
-                .iter()
-                .rev()
-                .take(usize::from(config.page_size))
-                .cloned()
-                .collect()
-        } else {
-            messages
-        };
         let mut state = Self {
             bounds: Bounds {
                 lower: None,
                 upper: None,
                 live,
             },
-            publisher: Publisher::new(1, subscription.snapshot.generation, Vector::new()),
+            publisher: Publisher::new(0, subscription.snapshot.generation, Vector::new()),
             raw: subscription.snapshot,
-            outgoing: None,
+            outgoing,
             outgoing_version: 0,
             outgoing_ops: Vec::new(),
             emoji_updates,
@@ -96,6 +84,7 @@ impl WindowState {
             projected_emojis: 0,
             history: subscription.updates,
             reading_version,
+            first_unread: None,
             reading,
             account,
             channel,
@@ -104,11 +93,10 @@ impl WindowState {
             loading: [false; 2],
             closed: None,
         };
-        for message in messages {
-            state.include(&message.cursor().ok_or(TimelineError::InvalidCursor)?)?;
+        for cursor in cursors {
+            state.include(&cursor)?;
         }
-        state.publisher.items = state.project(config)?;
-        state.projected_emojis = state.emojis.revision();
+        state.refresh(config)?;
         Ok(state)
     }
 
@@ -126,10 +114,6 @@ impl WindowState {
     }
 
     fn project(&self, config: &TimelineConfig) -> Result<Vector<Arc<TimelineItem>>, TimelineError> {
-        let reading = self.reading.borrow();
-        let read = (reading.generation == self.raw.generation)
-            .then(|| reading.channels.get(&self.channel))
-            .flatten();
         let outgoing = self
             .outgoing
             .as_ref()
@@ -141,7 +125,7 @@ impl WindowState {
         let mut items = timeline_window::project_with_cache(
             &self.raw,
             &self.bounds,
-            read,
+            self.first_unread,
             self.loading,
             config.offset_provider.as_ref(),
             Previous {
@@ -209,13 +193,25 @@ impl WindowState {
     }
 
     pub fn reproject(&mut self, config: &TimelineConfig, reset: bool) -> Result<(), TimelineError> {
+        let items = self.project(config)?;
+        self.projected_emojis = self.emojis.revision();
+        self.publish(items, reset)
+    }
+
+    fn publish(
+        &mut self,
+        items: Vector<Arc<TimelineItem>>,
+        reset: bool,
+    ) -> Result<(), TimelineError> {
+        if self.publisher.version == 0 {
+            self.publisher = Publisher::new(1, self.raw.generation, items);
+            return Ok(());
+        }
         let version = self
             .publisher
             .version
             .checked_add(1)
             .ok_or(TimelineError::VersionExhausted)?;
-        let items = self.project(config)?;
-        self.projected_emojis = self.emojis.revision();
         self.publisher
             .publish(version, self.raw.generation, items, reset, |item| {
                 item.identity()
@@ -224,6 +220,17 @@ impl WindowState {
     }
 
     pub fn refresh(&mut self, config: &TimelineConfig) -> Result<(), TimelineError> {
+        self.refresh_with_page(config, None, None)
+    }
+
+    /// Apply a page to the latest canonical snapshot in one projection. A background page
+    /// changes no loading indicator. Explicit pagination clears only its own indicator.
+    pub fn refresh_with_page(
+        &mut self,
+        config: &TimelineConfig,
+        page: Option<&HistoryPage>,
+        finished: Option<usize>,
+    ) -> Result<(), TimelineError> {
         if let Some(reason) = self.closed {
             return Err(TimelineError::Closed(reason));
         }
@@ -236,62 +243,90 @@ impl WindowState {
             }
             _ => return Err(TimelineError::InvalidCursor),
         };
+        if self.publisher.version == 0 && self.raw.generation != next.generation {
+            return Err(TimelineError::StaleSnapshot);
+        }
+        let before = (self.bounds.lower, self.bounds.upper);
+        if let Some(page) = page {
+            if page.generation != next.generation {
+                return Err(TimelineError::StaleSnapshot);
+            }
+            for cursor in super::opening::page_cursors(page)? {
+                self.include(&cursor)?;
+            }
+        }
+        let bounds_changed = before != (self.bounds.lower, self.bounds.upper);
+        if let Some(index) = finished {
+            self.loading[index] = false;
+        }
         self.take_emojis();
-        // Also when a projection after a catalog change failed: the next one must resolve it.
         let emojis_changed = self.projected_emojis != self.emojis.revision();
-        let reading_version = self.reading.borrow_and_update().version;
-        let (outgoing_version, outgoing_ops) = self.outgoing.as_mut().map_or_else(
-            || (0, Vec::new()),
-            |rx| {
-                let image = rx.borrow_and_update();
-                let ops = image
-                    .operations
-                    .iter()
-                    .filter(|op| op.channel_id == self.channel)
-                    .cloned()
-                    .collect();
-                (image.version, ops)
-            },
-        );
-        let outgoing_only = self.raw.version == next.version
-            && self.raw.generation == next.generation
-            && self.reading_version == reading_version;
-        let same_ops = outgoing_ops.len() == self.outgoing_ops.len()
-            && outgoing_ops
-                .iter()
-                .zip(&self.outgoing_ops)
-                .all(|(a, b)| Arc::ptr_eq(a, b));
-        if outgoing_only
-            && !emojis_changed
-            && (self.outgoing_version == outgoing_version || same_ops)
-        {
-            self.outgoing_version = outgoing_version;
+        let (reading_version, first_unread) = {
+            let reading = self.reading.borrow_and_update();
+            let marker = (reading.generation == next.generation)
+                .then(|| reading.channels.get(&self.channel)?.first_unread)
+                .flatten();
+            (reading.version, marker)
+        };
+        let outgoing_changed = self.take_outgoing();
+        let reset = self.raw.generation != next.generation;
+        let source_changed =
+            reset || self.raw.version != next.version || self.reading_version != reading_version;
+        let window_changed = bounds_changed || finished.is_some() || self.publisher.version == 0;
+        if !source_changed && !window_changed && !emojis_changed && !outgoing_changed {
             return Ok(());
         }
-        let reset = self.raw.generation != next.generation
-            || (self.raw.version != next.version
-                && self.raw.version.checked_add(1) != Some(next.version));
+        // A pin/coverage publication can advance the exact report-visible stamp without
+        // changing a single projected input. Preserve that fence even for an empty diff.
+        let same_inputs = !reset
+            && self.first_unread == first_unread
+            && self.raw.messages.ptr_eq(&next.messages)
+            && self.raw.tombstones.ptr_eq(&next.tombstones)
+            && self.raw.gaps == next.gaps;
         self.raw = next;
         self.reading_version = reading_version;
-        self.outgoing_version = outgoing_version;
-        self.outgoing_ops = outgoing_ops;
-        if outgoing_only {
-            let items = self.project(config)?;
-            self.projected_emojis = self.emojis.revision();
-            if items == self.publisher.items {
-                return Ok(());
-            }
-            let version = self
-                .publisher
-                .version
-                .checked_add(1)
-                .ok_or(TimelineError::VersionExhausted)?;
-            self.publisher
-                .publish(version, self.raw.generation, items, false, |item| {
-                    item.identity()
-                });
+        self.first_unread = first_unread;
+        if same_inputs && !window_changed && !emojis_changed && !outgoing_changed {
+            return self.publish(self.publisher.items.clone(), false);
+        }
+        if source_changed || self.publisher.version == 0 {
+            self.follow_live(config)?;
+        }
+        let items = self.project(config)?;
+        self.projected_emojis = self.emojis.revision();
+        if !source_changed && !window_changed && items == self.publisher.items {
             return Ok(());
         }
+        self.publish(items, reset)
+    }
+
+    fn take_outgoing(&mut self) -> bool {
+        let Some(updates) = self.outgoing.as_mut() else {
+            return false;
+        };
+        let image = updates.borrow_and_update();
+        if self.publisher.version != 0 && self.outgoing_version == image.version {
+            return false;
+        }
+        self.outgoing_version = image.version;
+        let ops = image
+            .operations
+            .iter()
+            .filter(|op| op.channel_id == self.channel);
+        let ops: Vec<_> = ops.cloned().collect();
+        if ops.len() == self.outgoing_ops.len()
+            && ops
+                .iter()
+                .zip(&self.outgoing_ops)
+                .all(|(a, b)| Arc::ptr_eq(a, b))
+        {
+            return false;
+        }
+        self.outgoing_ops = ops;
+        true
+    }
+
+    fn follow_live(&mut self, config: &TimelineConfig) -> Result<(), TimelineError> {
         if self.bounds.lower.is_none() {
             let cursors: Vec<_> = self
                 .raw
@@ -312,10 +347,10 @@ impl WindowState {
                 .last()
                 .and_then(|message| message.cursor())
         {
-            self.newer_cursor = Some(cursor.clone());
             self.bounds.upper = Some(papo_sdk::MessageKey::from_cursor(&cursor)?);
+            self.newer_cursor = Some(cursor);
         }
-        self.reproject(config, reset)
+        Ok(())
     }
 
     pub fn close(&mut self, reason: HistoryClosedReason) {

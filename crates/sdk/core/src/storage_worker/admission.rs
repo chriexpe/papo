@@ -160,6 +160,17 @@ impl DatabaseWriter {
             .ok_or(WorkerError::WorkerStopped)?
     }
 
+    /// Recheck a rebuildable database after a direct read encountered missing or
+    /// corrupt storage. The writer serializes the reopen with already-admitted work.
+    pub(crate) async fn reopen(&self) -> Result<(), WorkerError> {
+        if self.state {
+            return Err(WorkerError::InvalidConfiguration);
+        }
+        let (sender, receiver) = oneshot::channel();
+        self.admit(QueuedJob::Reopen(sender)).await?;
+        receiver.await.map_err(|_| WorkerError::WorkerStopped)?
+    }
+
     /// Queue a fixed passive WAL checkpoint after previously accepted commands.
     /// Shares bounded queue capacity and round-robin turns with batches; does not wait
     /// for active readers or promise FULL durability. Cancellation before admission

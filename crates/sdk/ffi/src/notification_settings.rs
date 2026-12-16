@@ -187,6 +187,10 @@ pub struct FfiAccountNotifications {
     pub message_preview: bool,
     /// Backend sound switch.
     pub sound: bool,
+    /// Backend reply default (`notifyReply`): the account's replies notify the author they
+    /// answer unless a reply says otherwise. The reply bar's @ starts from it.
+    #[uniffi(default = true)]
+    pub notify_reply: bool,
 }
 
 impl From<sdk::AccountNotifications> for FfiAccountNotifications {
@@ -196,6 +200,7 @@ impl From<sdk::AccountNotifications> for FfiAccountNotifications {
             mentions: value.mentions,
             message_preview: value.message_preview,
             sound: value.sound,
+            notify_reply: value.notify_reply,
         }
     }
 }

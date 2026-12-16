@@ -3,6 +3,10 @@
 $ErrorActionPreference = 'Stop'
 $version = '1.28.9'
 $sha256 = 'ce4008705e8c6fe92803535b82fb3d6551e183f438e6ef26682ac4d0aca61076'
+# Do not publish an installer carrying the pre-fix MP4 and H.264 parsers.
+if ($env:GITHUB_REF_TYPE -eq 'tag' -and [version]$version -lt [version]'1.28.10') {
+    throw 'A verified GStreamer MSVC 1.28.10 or newer kit is required for publication'
+}
 $name = "gstreamer-1.0-msvc-x86_64-$version.exe"
 $setup = Join-Path $env:RUNNER_TEMP $name
 $root = Join-Path $env:RUNNER_TEMP 'gstreamer'

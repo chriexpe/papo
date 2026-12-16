@@ -73,12 +73,10 @@ impl MediaStore {
     /// Returns index failures, or invalid data for a malformed digest.
     pub(crate) async fn indexed_files(&self) -> Result<HashMap<[u8; 32], Space>, MediaError> {
         let rows: Vec<(Vec<u8>, bool)> = self
-            .writer
-            .cache_write(|tx| -> Result<_, MediaError> {
-                Ok(tx
-                    .prepare("SELECT digest,video_bytes IS NOT NULL FROM files")?
+            .read_index(|tx| {
+                tx.prepare("SELECT digest,video_bytes IS NOT NULL FROM files")?
                     .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-                    .collect::<Result<_, _>>()?)
+                    .collect()
             })
             .await?;
         rows.into_iter()
@@ -93,29 +91,27 @@ impl MediaStore {
     /// # Errors
     /// Returns index failures.
     pub(crate) async fn is_kept_video(&self, digest: [u8; 32]) -> Result<bool, MediaError> {
-        self.writer
-            .cache_write(move |tx| -> Result<_, MediaError> {
-                Ok(tx
-                    .query_row(
-                        "SELECT 1 FROM files WHERE digest=?1 AND video_bytes IS NOT NULL",
-                        [digest.as_slice()],
-                        |_| Ok(()),
-                    )
-                    .optional()?
-                    .is_some())
-            })
-            .await
+        self.read_index(move |tx| {
+            Ok(tx
+                .query_row(
+                    "SELECT 1 FROM files WHERE digest=?1 AND video_bytes IS NOT NULL",
+                    [digest.as_slice()],
+                    |_| Ok(()),
+                )
+                .optional()?
+                .is_some())
+        })
+        .await
     }
 
     async fn kept_video_bytes(&self) -> Result<u64, MediaError> {
         let total: i64 = self
-            .writer
-            .cache_write(|tx| -> Result<_, MediaError> {
-                Ok(tx.query_row(
+            .read_index(|tx| {
+                tx.query_row(
                     "SELECT coalesce(sum(video_bytes),0) FROM files WHERE video_bytes IS NOT NULL",
                     [],
                     |row| row.get(0),
-                )?)
+                )
             })
             .await?;
         u64::try_from(total).map_err(|_| MediaError::InvalidData)

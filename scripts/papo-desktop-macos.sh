@@ -26,9 +26,9 @@
 set -euo pipefail
 
 app_id=io.github.chriexpe.Papo
-gstreamer_version=1.28.9
-gstreamer_runtime_sha256=05d27c8e9b4374bbcf1788cf1604bb4b1a4bdcbdc13bc37b67d3a225c8aa86a6
-gstreamer_devel_sha256=54e27ccc9af096f7f12cff32b6111b7f1b867d968cb8888e80719ad46a97c777
+gstreamer_version=1.28.10
+gstreamer_runtime_sha256=aefcfc170d13fdefc88823bfd0705da5e6cf7d9e99fd4c6f97145777aa3a67b9
+gstreamer_devel_sha256=1ba986f922cf2c939b4cf43492f683cb787c4aa8ef52b43b6239c6f6dc5c6a40
 framework=/Library/Frameworks/GStreamer.framework/Versions/1.0
 targets=(aarch64-apple-darwin x86_64-apple-darwin)
 
@@ -54,9 +54,11 @@ elements=(
     jpegdec pngdec
 )
 
+provision_only=false
 install_gstreamer=false
 while [ $# -gt 0 ]; do
     case "$1" in
+        --provision-only) install_gstreamer=true; provision_only=true ;;
         --install-gstreamer) install_gstreamer=true ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -89,6 +91,11 @@ if $install_gstreamer; then
     done
 fi
 [ -d "$framework/lib/gstreamer-1.0" ] || { echo "GStreamer's framework is not installed" >&2; exit 1; }
+
+if $install_gstreamer; then
+    [ "$(PKG_CONFIG_PATH="$framework/lib/pkgconfig" pkg-config --modversion gstreamer-1.0)" = "$gstreamer_version" ]
+fi
+if $provision_only; then exit 0; fi
 
 # Build each architecture against the framework, then join them.
 export PKG_CONFIG_PATH="$framework/lib/pkgconfig"

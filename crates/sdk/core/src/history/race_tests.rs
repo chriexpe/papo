@@ -108,7 +108,7 @@ fn equal_timestamp_live_uuid_in_a_gap_does_not_extend_the_newest_run_backwards()
     let before_newest = model
         .page(Some(&point(&message(7))), HistoryOrder::Desc, 100, 1)
         .unwrap();
-    assert!(before_newest.messages.is_empty());
+    assert_eq!(before_newest.ids.len(), 0);
     assert!(before_newest.gap.is_some());
     assert_eq!(
         model.chunks.last().unwrap().first.id,
@@ -189,13 +189,43 @@ fn large_equal_timestamp_chunk_pages_both_ways_with_exclusive_deleted_boundaries
     for limit in [1, 100] {
         for (order, expected) in [(HistoryOrder::Asc, 5_002), (HistoryOrder::Desc, 5_000)] {
             let page = model.page(Some(&point(&deleted)), order, limit, 1).unwrap();
-            assert_eq!(page.messages.len(), limit);
-            assert_eq!(
-                page.messages[0].id,
-                Some(Uuid::from_u128(expected).to_string())
-            );
+            assert_eq!(page.ids.len(), limit);
+            assert_eq!(page.ids[0], *Uuid::from_u128(expected).as_bytes());
             assert!(page.has_more);
             assert!(page.gap.is_none());
         }
+    }
+}
+
+#[test]
+fn omissions_end_at_the_last_row_until_the_server_proves_the_terminal_edge() {
+    for (order, cursor, rows, omitted, beyond) in [
+        (HistoryOrder::Desc, 5, [4, 2], 3, 1),
+        (HistoryOrder::Asc, 1, [2, 4], 3, 5),
+    ] {
+        let mut model = Model::default();
+        let initial = ticket(&model, None, HistoryOrder::Asc, 1, 100);
+        let initial_rows = (0..=6).map(message).collect::<Vec<_>>();
+        model.merge_page(&initial, &initial_rows, false).unwrap();
+        let start = point(&message(cursor));
+        let request = ticket(&model, Some(start.clone()), order, 1, 2);
+        model
+            .merge_page(&request, &rows.map(message), true)
+            .unwrap();
+        let present = |model: &Model, index| {
+            model
+                .order
+                .contains_key(&point(&message(index)).key().unwrap())
+        };
+        assert!(!present(&model, omitted));
+        assert!(present(&model, cursor));
+        assert!(present(&model, beyond));
+        let terminal = ticket(&model, Some(start), order, 1, 2);
+        model
+            .merge_page(&terminal, &rows.map(message), false)
+            .unwrap();
+        assert!(!present(&model, beyond));
+        assert!(present(&model, cursor));
+        assert!(present(&model, rows[1]));
     }
 }

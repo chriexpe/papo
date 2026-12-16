@@ -1,7 +1,8 @@
-//! Bounded blocking read connections; no read transaction survives its query callback.
+//! Bounded blocking read connections with safe idle reuse; no read transaction survives its
+//! query callback and no idle connection ever pins a WAL snapshot.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex},
     time::{Duration, Instant},
 };
@@ -12,8 +13,11 @@ use rusqlite::{
 };
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+mod idle;
+
 use super::WorkerError;
 use crate::data_root::ProfileLease;
+use idle::{IdleConnection, IdlePool, file_identity};
 
 /// Shared bound on active read connections; cancellation retains the permit until
 /// the blocking query actually finishes. Connections never retain a WAL snapshot.
@@ -26,7 +30,16 @@ struct ReadFence {
     capacity: Arc<Semaphore>,
     active: Mutex<usize>,
     finished: Condvar,
+    idle: Mutex<IdlePool>,
     _profile_lease: Option<Arc<ProfileLease>>,
+}
+
+impl ReadFence {
+    fn idle(&self) -> std::sync::MutexGuard<'_, IdlePool> {
+        self.idle
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 }
 
 struct ActiveRead {
@@ -52,6 +65,33 @@ impl Default for ReadPool {
     }
 }
 
+fn open_readonly(path: &Path) -> rusqlite::Result<Connection> {
+    let mut connection = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    connection.busy_timeout(Duration::ZERO)?;
+    connection.pragma_update(None, "query_only", "ON")?;
+    connection.authorizer(Some(|context: AuthContext<'_>| {
+        let allowed = match context.action {
+            AuthAction::Read { .. }
+            | AuthAction::Select
+            | AuthAction::Recursive
+            | AuthAction::Transaction { .. } => true,
+            AuthAction::Function { function_name } => {
+                !function_name.eq_ignore_ascii_case("load_extension")
+            }
+            _ => false,
+        };
+        if allowed {
+            Authorization::Allow
+        } else {
+            Authorization::Deny
+        }
+    }))?;
+    Ok(connection)
+}
+
 impl ReadPool {
     fn with_capacity(max_connections: usize, profile_lease: Option<Arc<ProfileLease>>) -> Self {
         Self {
@@ -59,6 +99,7 @@ impl ReadPool {
                 capacity: Arc::new(Semaphore::new(max_connections)),
                 active: Mutex::new(0),
                 finished: Condvar::new(),
+                idle: Mutex::new(IdlePool::default()),
                 _profile_lease: profile_lease,
             }),
         }
@@ -94,6 +135,47 @@ impl ReadPool {
         Ok(Self::with_capacity(max_connections, lease))
     }
 
+    /// Run on the storage or blocking thread. No checked-out or idle connection may
+    /// overlap file deletion, sidecar cleanup or recreation, even after cancellation.
+    pub(crate) fn with_closed_path<T>(&self, path: &Path, replace: impl FnOnce() -> T) -> T {
+        let gate = self.inner.idle().gate(path);
+        let _exclusive = gate.blocking_write();
+        self.discard_idle(path);
+        replace()
+    }
+
+    /// A live read can keep a truncating checkpoint busy. Skip this idle close
+    /// instead of failing a healthy database or stalling the shared writer.
+    pub(super) fn try_idle_close(
+        &self,
+        path: &Path,
+    ) -> Option<tokio::sync::OwnedRwLockWriteGuard<()>> {
+        let gate = self.inner.idle().gate(path);
+        let exclusive = gate.try_write_owned().ok()?;
+        self.discard_idle(path);
+        Some(exclusive)
+    }
+
+    fn discard_idle(&self, path: &Path) {
+        let discarded: Vec<_> = self
+            .inner
+            .idle()
+            .connections
+            .extract_if(.., |entry| entry.path == path)
+            .collect();
+        drop(discarded);
+    }
+
+    /// Discard a rebuildable database and its exact sidecars on a blocking thread.
+    pub(crate) fn remove_database(&self, path: &Path) -> Result<(), WorkerError> {
+        self.with_closed_path(path, || super::connection::remove_database(path))
+    }
+
+    #[cfg(test)]
+    fn idle_count(&self) -> usize {
+        self.inner.idle().connections.len()
+    }
+
     /// Run one owned query batch in one query-only read transaction off the runtime.
     /// Callbacks must be finite and return owned data; they cannot retain a connection.
     ///
@@ -123,41 +205,47 @@ impl ReadPool {
                 _permit: permit,
             }
         };
+        let fence = Arc::clone(&self.inner);
         tokio::task::spawn_blocking(move || {
             let _active_read = active_read;
-            let mut connection = Connection::open_with_flags(
-                path,
-                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-            )?;
-            connection.busy_timeout(Duration::ZERO)?;
-            connection.pragma_update(None, "query_only", "ON")?;
-            connection.authorizer(Some(|context: AuthContext<'_>| {
-                let allowed = match context.action {
-                    AuthAction::Read { .. }
-                    | AuthAction::Select
-                    | AuthAction::Recursive
-                    | AuthAction::Transaction { .. } => true,
-                    AuthAction::Function { function_name } => {
-                        !function_name.eq_ignore_ascii_case("load_extension")
-                    }
-                    _ => false,
-                };
-                if allowed {
-                    Authorization::Allow
-                } else {
-                    Authorization::Deny
+            let gate = fence.idle().gate(&path);
+            let _reading = gate.blocking_read();
+            let identity = file_identity(&path);
+            let cached = fence.idle().take(&path);
+            let mut connection = match cached {
+                Some(entry)
+                    if identity == Some(entry.identity)
+                        && entry.last_used.elapsed() <= idle::IDLE_TTL =>
+                {
+                    entry.connection
                 }
-            }))?;
+                _ => open_readonly(&path)?,
+            };
             let transaction = connection.transaction()?;
             let result = query(&transaction)?;
             transaction.commit()?;
+            if let Some(identity) = identity {
+                let mut idle = fence.idle();
+                if !fence.capacity.is_closed() {
+                    let retired = idle.put(IdleConnection {
+                        connection,
+                        path,
+                        gate: Arc::clone(&gate),
+                        identity,
+                        last_used: Instant::now(),
+                    });
+                    drop(idle);
+                    drop(retired);
+                }
+            }
             Ok::<T, WorkerError>(result)
         })
         .await
         .map_err(|_| WorkerError::CallbackPanicked)?
     }
 
-    /// Reject new reads; admitted blocking reads retain permits until actually finished.
+    /// Reject new reads immediately. SQLite handles close off the runtime in
+    /// [`Self::drain`], and blocking queries retain their permits until finished.
     pub fn stop_admission(&self) {
         let _active = self
             .inner
@@ -178,6 +266,8 @@ impl ReadPool {
             return Err(WorkerError::RuntimeContext);
         }
         self.stop_admission();
+        let retired = self.inner.idle().retire(true);
+        drop(retired);
         let mut active = self
             .inner
             .active

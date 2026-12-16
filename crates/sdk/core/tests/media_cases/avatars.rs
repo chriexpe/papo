@@ -360,3 +360,89 @@ fn a_download_announces_only_its_own_avatar() -> Result {
     })??;
     f.finish()
 }
+
+#[test]
+fn authoritative_404_avatar_is_negatively_cached_until_invalidated_while_errors_are_not() -> Result
+{
+    let f = Fixture::new(Config::default())?;
+    f.run(async {
+        let (session, other) = accounts(&f).await?;
+        let user = other.account().user();
+        let avatar = MediaSource::UserAvatar { user };
+
+        // Transient 500 and auth 403 must never populate negative cache.
+        for status in [500, 403] {
+            f.server()
+                .set_encoded_media(avatar_answer(user, b"", status))
+                .await?;
+            f.server().take_media_observations().await;
+            assert!(session.media().fetch(avatar.clone()).await.is_err());
+            assert!(session.media().fetch(avatar.clone()).await.is_err());
+            assert_eq!(
+                f.server().take_media_observations().await.len(),
+                2,
+                "status {status} must not be negatively cached"
+            );
+        }
+
+        // Authoritative 404 populates negative cache for this connection.
+        f.server()
+            .set_encoded_media(avatar_answer(user, b"", 404))
+            .await?;
+        f.server().take_media_observations().await;
+        assert!(session.media().fetch(avatar.clone()).await.is_err());
+        assert!(matches!(
+            session.media().fetch(avatar.clone()).await,
+            Err(MediaError::Unavailable)
+        ));
+        assert_eq!(
+            f.server().take_media_observations().await.len(),
+            1,
+            "second fetch after 404 must be answered from negative cache"
+        );
+
+        // An avatar_update invalidates the negative cache immediately.
+        f.server()
+            .set_encoded_media(avatar_answer(user, b"appeared", 200))
+            .await?;
+        change_profile(
+            &f,
+            &session,
+            profile(user, "media-second", Some(b"appeared")),
+        )
+        .await?;
+        assert_eq!(
+            &*session.media().fetch(avatar).await?.value.bytes,
+            b"appeared"
+        );
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}
+
+#[test]
+fn oversized_avatar_is_rejected_at_small_visual_limit() -> Result {
+    let f = Fixture::new(Config::default())?;
+    f.run(async {
+        let (session, other) = accounts(&f).await?;
+        let user = other.account().user();
+        let avatar = MediaSource::UserAvatar { user };
+        let oversized = vec![0xAB; papo_api::media::SMALL_VISUAL_LIMIT_BYTES + 1];
+        f.server()
+            .set_encoded_media(avatar_answer(user, &oversized, 200))
+            .await?;
+        let Err(error) = session.media().fetch(avatar).await else {
+            panic!("oversized avatar must be rejected");
+        };
+        assert!(
+            matches!(
+                error,
+                MediaError::TooLarge | MediaError::Transport(papo_api::media::MediaError::TooLarge)
+            ),
+            "expected TooLarge, got {error:?}"
+        );
+        assert!(error.is_permanent());
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}

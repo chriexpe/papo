@@ -38,12 +38,16 @@ jobs:
     runs-on: macos-15
     env:
       MACOSX_DEPLOYMENT_TARGET: "14.0"
+      # Keep other test pipelines off the clock while measuring 1 ms audio buffers.
+      RUST_TEST_THREADS: "1"
     steps:
       - uses: actions/checkout@v7
       - name: System packages
         timeout-minutes: 15
         run: |
-          brew install pkgconf
+          # Private session-bus tests need the daemon independently of GStreamer.
+          brew install dbus pkgconf
+          dbus-daemon --version
           scripts/papo-desktop-macos.sh --provision-only
           framework=/Library/Frameworks/GStreamer.framework/Versions/1.0
           # Unlike the DMG, cargo test runs the executables directly from target/.

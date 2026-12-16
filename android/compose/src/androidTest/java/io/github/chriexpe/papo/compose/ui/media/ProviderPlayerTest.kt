@@ -3,6 +3,7 @@ package io.github.chriexpe.papo.compose.ui.media
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.util.Base64
+import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
@@ -161,12 +162,15 @@ class ProviderPlayerTest {
     }
 
     private fun enterFullscreen() {
-        // Enter from a trusted touch on the playing video. Ask Chromium to present the
-        // entire player (including its controls), as an embedded provider does.
+        // A rapid second tap can be consumed by Chromium's gesture recognizer.
+        // Use the player's fullscreen shortcut for a distinct user activation.
+        activity.onActivity { assertTrue(web.requestFocusFromTouch()) }
         js(
             """
-            window.requestState = "waiting for click";
-            video.onclick = async () => {
+            window.requestState = "waiting for key";
+            document.onkeydown = async event => {
+                if (event.key !== 'f' || event.repeat) return;
+                event.preventDefault();
                 window.requestState = "requested";
                 try {
                     const player = document.documentElement;
@@ -177,7 +181,7 @@ class ProviderPlayerTest {
             """
                 .trimIndent()
         )
-        tap(.5f, .35f)
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_F)
         try {
             compose.waitUntil(10_000) { js(FULLSCREEN) == "true" }
         } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {

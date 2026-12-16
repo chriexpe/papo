@@ -31,11 +31,28 @@ use crate::strings;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Highlight {
     None,
-    /// It mentions you or everyone, or replies to you (every reply pings
-    /// its author until the backend stores `notify_reply`).
+    /// It mentions you or everyone, or replies to you and pings you (§4: a
+    /// reply that pings you is a mention).
     Mention,
+    /// It replies to you without pinging you: its author turned the reply
+    /// bar's @ off.
+    Reply,
     /// The composer points at it, or a jump just landed on it.
     Selected,
+}
+
+/// A row's one background (§4): selected, then a mention (a reply that pings
+/// you is one), then a quiet reply to you.
+fn highlight(selected: bool, attention: papo_sdk_ui::Attention) -> Highlight {
+    if selected {
+        Highlight::Selected
+    } else if attention.mentions_you || attention.mentions_everyone || attention.reply_pings_you {
+        Highlight::Mention
+    } else if attention.replies_to_you {
+        Highlight::Reply
+    } else {
+        Highlight::None
+    }
 }
 
 /// Who wrote a message, as its row names them.
@@ -178,7 +195,9 @@ pub(super) fn parts<'a>(
                 OriginalText::Message { emoji, .. } => looks.of(open.key.account, emoji),
                 _ => Vec::new(),
             },
-            pinged: author.is_none_or(|author| !text.by(author)),
+            // Replying to yourself pings no one, and a quiet reply pings no one either.
+            pinged: message.notify_reply != Some(false)
+                && author.is_none_or(|author| !text.by(author)),
             jump: match original {
                 ReplyOriginal::Held { id, .. } => Some(*id),
                 _ => None,
@@ -186,15 +205,11 @@ pub(super) fn parts<'a>(
             original: text,
         }
     });
-    let attention = attention(message, reply, me);
     let flashing = open.flash.is_some_and(|(flash, _)| flash == id);
-    let highlight = if style.selected == Some(id) || flashing {
-        Highlight::Selected
-    } else if attention.mentions_you || attention.mentions_everyone || attention.replies_to_you {
-        Highlight::Mention
-    } else {
-        Highlight::None
-    };
+    let highlight = highlight(
+        style.selected == Some(id) || flashing,
+        attention(message, reply, me),
+    );
     // An edit in flight shows its own text.
     let edit = change.and_then(|change| change.edit.as_ref());
     let content = edit.map_or(content, |(_, parsed)| parsed.as_ref());
@@ -335,4 +350,34 @@ pub(crate) fn who(
 pub(super) fn row_emoji(style: &Style, id: Uuid) -> EmojiLooks {
     let pointed = style.pointed.contains(&Some(id));
     style.emoji.moving(style.emoji.is_moving() || pointed)
+}
+
+#[cfg(test)]
+mod tests {
+    //! The row's background from synthetic attention facts.
+
+    use super::{Highlight, highlight};
+    use papo_sdk_ui::Attention;
+
+    #[test]
+    fn a_reply_that_pings_you_is_a_mention_and_a_quiet_one_takes_the_reply_colour() {
+        let pinging = Attention {
+            replies_to_you: true,
+            reply_pings_you: true,
+            ..Attention::default()
+        };
+        let quiet = Attention {
+            replies_to_you: true,
+            ..Attention::default()
+        };
+        assert_eq!(highlight(false, pinging), Highlight::Mention);
+        assert_eq!(highlight(false, quiet), Highlight::Reply);
+        let mentioned = Attention {
+            mentions_you: true,
+            ..quiet
+        };
+        assert_eq!(highlight(false, mentioned), Highlight::Mention);
+        assert_eq!(highlight(true, pinging), Highlight::Selected);
+        assert_eq!(highlight(false, Attention::default()), Highlight::None);
+    }
 }

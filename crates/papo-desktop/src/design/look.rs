@@ -69,8 +69,8 @@ pub(crate) struct LookSpec {
     /// The system's interface font family instead of Inter, when the
     /// setting is on and the system names one.
     pub(crate) font_family: Option<&'static str>,
-    /// `highlight.mention`'s hue, in OKLCH degrees.
-    pub(crate) mention_hue_degrees: f32,
+    /// The highlights' hues.
+    pub(crate) highlight_hues: super::colour::HighlightHues,
     /// The interface's locale (`strings::locale_index`). The look draws no
     /// words, but every memoised view versions on the look, so its key
     /// holding the locale redraws them all in a new language.
@@ -128,7 +128,8 @@ impl LookSpec {
             glassy,
             blur_pt,
             shadow_depth,
-            self.mention_hue_degrees,
+            self.highlight_hues.mention_degrees,
+            self.highlight_hues.reply_degrees,
         ] {
             value.to_bits().hash(&mut hasher);
         }
@@ -149,7 +150,7 @@ impl Look {
             scale: Scale::default(),
             glass: Glass::default(),
             font_family: None,
-            mention_hue_degrees: super::colour::MENTION_HIGHLIGHT_HUE_DEGREES,
+            highlight_hues: super::colour::HighlightHues::default(),
             locale: 0,
         })
     }
@@ -167,7 +168,7 @@ impl Look {
                 ..Glass::default()
             },
             font_family: None,
-            mention_hue_degrees: super::colour::MENTION_HIGHLIGHT_HUE_DEGREES,
+            highlight_hues: super::colour::HighlightHues::default(),
             locale: 0,
         })
     }
@@ -183,7 +184,7 @@ impl Look {
             scale,
             glass: Glass::default(),
             font_family: None,
-            mention_hue_degrees: super::colour::MENTION_HIGHLIGHT_HUE_DEGREES,
+            highlight_hues: super::colour::HighlightHues::default(),
             locale: 0,
         })
     }
@@ -194,7 +195,7 @@ impl Look {
                 spec.theme,
                 spec.accent,
                 &spec.background,
-                spec.mention_hue_degrees,
+                spec.highlight_hues,
             ),
             theme: spec.theme,
             scale: spec.scale,

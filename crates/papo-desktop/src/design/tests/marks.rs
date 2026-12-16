@@ -32,6 +32,11 @@ fn code_tokens_and_mentions_are_readable_where_they_sit() {
             link >= 4.5,
             "{theme:?} link on the mention highlight: {link:.2}:1"
         );
+        let link = contrast(palette.link, palette.highlight_reply);
+        assert!(
+            link >= 4.5,
+            "{theme:?} link on the reply highlight: {link:.2}:1"
+        );
         let link = contrast(palette.link, palette.surface_selected);
         assert!(
             link >= 4.5,
@@ -132,7 +137,10 @@ fn a_role_coloured_name_reads_on_every_surface_a_name_sits_on() {
                 theme,
                 Accent::default(),
                 &Background::default(),
-                mention_hue,
+                HighlightHues {
+                    mention_degrees: mention_hue,
+                    ..HighlightHues::default()
+                },
             );
             ((theme, mention_hue), palette)
         })

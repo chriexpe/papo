@@ -209,6 +209,7 @@ fn send_takes_the_text_and_never_a_blank_one() {
         sent,
         Sent::Queued(Effect::Send {
             reply_to: None,
+            notify_reply: None,
             key: key(1),
             text: "olá".to_owned(),
             tiles: Vec::new(),

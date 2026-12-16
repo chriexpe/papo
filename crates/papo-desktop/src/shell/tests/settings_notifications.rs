@@ -1,7 +1,7 @@
 //! Settings › Notifications (`docs/design.md` §8): the account's four
 //! switches as the server confirmed them (and none guessed before), the line
 //! that says they follow the account, and Channel notifications opening the
-//! server card.
+//! server card; and Conversations' Mention when replying, the account's too.
 
 use rune::Runtime;
 
@@ -17,6 +17,11 @@ use crate::settings::{PageId, RowId};
 /// The app with Lumen's account signed in and Settings › Notifications
 /// open.
 fn notifications_page() -> Runtime<Shell> {
+    account_page(PageId::Notifications)
+}
+
+/// The app with Lumen's account signed in and Settings › `page` open.
+fn account_page(page: PageId) -> Runtime<Shell> {
     let mut rt = app();
     let lumen = entry("Lumen", &["general"]);
     rt.update(move |shell, tx| {
@@ -32,10 +37,7 @@ fn notifications_page() -> Runtime<Shell> {
     });
     rt.frame(FRAME_S);
     open(&mut rt);
-    click(
-        &mut rt,
-        &format!("settings-nav-{:?}", PageId::Notifications),
-    );
+    click(&mut rt, &format!("settings-nav-{page:?}"));
     rt
 }
 
@@ -90,6 +92,36 @@ fn the_switches_show_what_the_server_confirmed() {
         Some(true)
     );
     assert_eq!(checked(&tree, &RowId::ShowMessage.key()), Some(false));
+}
+
+#[test]
+fn mention_when_replying_shows_the_accounts_choice_and_starts_its_replies() {
+    let mut rt = account_page(PageId::Conversations);
+    let tree = tree(&rt);
+    assert!(tree.contains("Mention when replying"), "{tree}");
+    assert!(
+        tree.contains("New replies start with @ on. Follows your account on Lumen."),
+        "{tree}"
+    );
+    let key = RowId::MentionWhenReplying.key();
+    assert_eq!(checked(&rt.accessibility_json(), &key), None);
+    confirm(
+        &mut rt,
+        Some(papo_sdk::AccountNotifications {
+            enabled: true,
+            mentions: true,
+            message_preview: true,
+            sound: true,
+            notify_reply: false,
+        }),
+    );
+    assert_eq!(checked(&rt.accessibility_json(), &key), Some(false));
+    assert!(!rt.state.mention_when_replying(ana("Lumen").id));
+    // A flip saves the account's setting, through the same call as the Notifications switches.
+    assert_eq!(
+        Shell::notification_switch(RowId::MentionWhenReplying, true),
+        Some(papo_sdk::operations::settings::NotificationSwitch::NotifyReply(true))
+    );
 }
 
 /// Whether the switch keyed `key` reads as checked in the accessibility

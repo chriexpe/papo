@@ -39,10 +39,29 @@ const WARNING_CHROMA: f32 = 0.09;
 /// (`docs/design.md` §4); Settings › Conversations › Message highlights
 /// changes it.
 pub(crate) const MENTION_HIGHLIGHT_HUE_DEGREES: f32 = 75.0;
-/// The reply highlight's default OKLCH hue in degrees: teal (§4). The
-/// highlight is drawn once the backend says which replies ping (B-006);
-/// its hue is the user's already.
+/// The reply highlight's default OKLCH hue in degrees: teal (§4), for a
+/// reply to you that does not ping you; one that does is a mention.
 pub(crate) const REPLY_HIGHLIGHT_HUE_DEGREES: f32 = 196.0;
+
+/// The highlights' hues in OKLCH degrees, the user's (Settings ›
+/// Conversations › Message highlights).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct HighlightHues {
+    /// `highlight.mention`'s.
+    pub(crate) mention_degrees: f32,
+    /// `highlight.reply`'s.
+    pub(crate) reply_degrees: f32,
+}
+
+impl Default for HighlightHues {
+    /// Amber and teal (§4).
+    fn default() -> HighlightHues {
+        HighlightHues {
+            mention_degrees: MENTION_HIGHLIGHT_HUE_DEGREES,
+            reply_degrees: REPLY_HIGHLIGHT_HUE_DEGREES,
+        }
+    }
+}
 /// Available's OKLCH hue, chroma, and lightness on dark and light themes
 /// (§4, Other colours added for D5).
 pub(super) const PRESENCE_ONLINE: Oklch = Oklch {
@@ -188,6 +207,9 @@ pub(crate) struct Palette {
     /// `highlight.mention`: the background of a message that mentions you,
     /// with no bar beside it (§4, Highlights: the rule at the mention hue).
     pub(crate) highlight_mention: Color,
+    /// `highlight.reply`: the background of a reply to you that does not
+    /// ping you (§4, the same rule at the reply hue).
+    pub(crate) highlight_reply: Color,
     /// Keyboard focus: a 1.5 pt solid ring, the accent eased toward the
     /// surfaces as far as 3:1 allows (`floors::focus_ring`).
     pub(crate) focus_ring: Color,
@@ -220,18 +242,18 @@ impl Palette {
             theme,
             Accent::default(),
             &Background::default(),
-            MENTION_HIGHLIGHT_HUE_DEGREES,
+            HighlightHues::default(),
         )
     }
 
-    /// `theme` with the user's `accent`, `background` and mention
-    /// highlight hue: the design's values as targets, each fitted to its
-    /// floors (`floors`).
+    /// `theme` with the user's `accent`, `background` and highlight
+    /// `hues`: the design's values as targets, each fitted to its floors
+    /// (`floors`).
     pub(crate) fn with(
         theme: Theme,
         accent: Accent,
         background: &Background,
-        mention_hue_degrees: f32,
+        hues: HighlightHues,
     ) -> Palette {
         let lightness = theme.lightness();
         let dark = theme.is_dark();
@@ -316,7 +338,8 @@ impl Palette {
             mention,
             mention_on: Color::WHITE,
             accent_soft,
-            highlight_mention: highlight(theme, mention_hue_degrees, &text),
+            highlight_mention: highlight(theme, hues.mention_degrees, &text),
+            highlight_reply: highlight(theme, hues.reply_degrees, &text),
             focus_ring: accent, // fitted below, on the surfaces it is drawn on
             presence_online: PRESENCE_ONLINE.on(dark),
             presence_away: PRESENCE_AWAY.on(dark),

@@ -12,14 +12,15 @@ use super::Shell;
 use crate::settings::{RowId, Target};
 
 impl Shell {
-    /// A Notifications switch flipped to `on`: what it sets, or none for
-    /// another row.
+    /// An account switch flipped to `on` (Notifications', and Conversations'
+    /// Mention when replying): what it sets, or none for another row.
     pub(super) fn notification_switch(row: RowId, on: bool) -> Option<NotificationSwitch> {
         match row {
             RowId::MessageNotifications => Some(NotificationSwitch::Enabled(on)),
             RowId::NotifyMentions => Some(NotificationSwitch::Mentions(on)),
             RowId::ShowMessage => Some(NotificationSwitch::MessagePreview(on)),
             RowId::NotificationSound => Some(NotificationSwitch::Sound(on)),
+            RowId::MentionWhenReplying => Some(NotificationSwitch::NotifyReply(on)),
             _ => None,
         }
     }

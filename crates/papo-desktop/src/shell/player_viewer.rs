@@ -159,7 +159,7 @@ pub(super) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> Option<El> {
     }
     let look = super::appearance::look_of(
         &appearance,
-        shell.conversations.settings().mention_hue_degrees,
+        shell.conversations.settings().highlight_hues(),
         system_dark,
         shell.system_font,
     );

@@ -162,7 +162,9 @@ impl Shell {
                 }
                 effect => {
                     if let Some(sdk) = &self.sdk {
-                        let mention = self.conversations.settings().mention_when_replying;
+                        let mention = effect
+                            .key()
+                            .is_none_or(|key| self.mention_when_replying(key.account));
                         run_effect(sdk, &self.draft_writes, effect, mention);
                     }
                 }
@@ -171,8 +173,9 @@ impl Shell {
     }
 }
 
-/// Sends one SDK effect to the bridge. `mention`: where a reply's @ switch
-/// starts, for a reply that comes back.
+/// Sends one SDK effect to the bridge. `mention`: the account's "Mention
+/// when replying", where a restored reply's @ switch starts when its draft
+/// stored none.
 fn run_effect(sdk: &Sdk<Shell>, writes: &DraftWrites, effect: Effect, mention: bool) {
     match effect {
         Effect::Load(key) => load_draft(sdk, writes.clone(), key, mention),
@@ -181,6 +184,7 @@ fn run_effect(sdk: &Sdk<Shell>, writes: &DraftWrites, effect: Effect, mention: b
             text,
             mentions,
             reply_to,
+            notify_reply,
             tiles,
             seq,
         } => {
@@ -188,6 +192,7 @@ fn run_effect(sdk: &Sdk<Shell>, writes: &DraftWrites, effect: Effect, mention: b
                 message: OutgoingMessage {
                     content: text,
                     reply_to: reply_to.map(MessageTarget::Remote),
+                    notify_reply,
                     attachments: tiles.iter().filter_map(Tile::stored).collect(),
                     ..OutgoingMessage::default()
                 },
@@ -199,11 +204,14 @@ fn run_effect(sdk: &Sdk<Shell>, writes: &DraftWrites, effect: Effect, mention: b
             key,
             text,
             reply_to,
+            notify_reply,
             tiles,
             local,
             seq,
             emoji,
         } => {
+            // A reply that comes back keeps the switch it was sent with.
+            let mention = notify_reply.unwrap_or(mention);
             let writes = writes.clone();
             let updates = sdk.updates();
             sdk.finish(move |client| async move {
@@ -223,6 +231,7 @@ fn run_effect(sdk: &Sdk<Shell>, writes: &DraftWrites, effect: Effect, mention: b
                 let message = OutgoingMessage {
                     content: text.clone(),
                     reply_to: reply_to.map(MessageTarget::Remote),
+                    notify_reply,
                     attachments,
                     emoji,
                     ..OutgoingMessage::default()
@@ -264,17 +273,22 @@ fn run_effect(sdk: &Sdk<Shell>, writes: &DraftWrites, effect: Effect, mention: b
 }
 
 /// Reads `key`'s stored draft and its reply, and puts them in the field.
-/// `mention`: where a restored reply's @ switch starts.
+/// A restored reply's @ switch is what the draft saved, else `mention`.
 fn load_draft(sdk: &Sdk<Shell>, writes: DraftWrites, key: TimelineKey, mention: bool) {
     let updates = sdk.updates();
     sdk.run(move |client| async move {
         let read = match client.session(key.account) {
             Ok(session) => match writes.writer(key, &session).load().await {
                 Ok(draft) => {
-                    let (wire, reply_to, attachments) =
-                        draft.map_or((String::new(), None, Vec::new()), |draft| {
+                    let (wire, reply_to, notify_reply, attachments) =
+                        draft.map_or((String::new(), None, None, Vec::new()), |draft| {
                             let message = draft.body.message;
-                            (message.content, message.reply_to, message.attachments)
+                            (
+                                message.content,
+                                message.reply_to,
+                                message.notify_reply,
+                                message.attachments,
+                            )
                         });
                     // A reply is to a message the server knows; a local
                     // one never reaches a draft.
@@ -283,14 +297,15 @@ fn load_draft(sdk: &Sdk<Shell>, writes: DraftWrites, key: TimelineKey, mention: 
                         MessageTarget::Local(_) => None,
                     });
                     let files = restored_files(&session, attachments).await;
-                    Ok((decode(Some(&session), &wire), reply_to, files))
+                    let mention = notify_reply.unwrap_or(mention);
+                    Ok((decode(Some(&session), &wire), reply_to, mention, files))
                 }
                 Err(error) => Err(error),
             },
             Err(error) => Err(error.into()),
         };
         match read {
-            Ok((decoded, reply_to, files)) => {
+            Ok((decoded, reply_to, mention, files)) => {
                 updates.send(move |shell| {
                     let tiles: Vec<Tile> = files
                         .into_iter()

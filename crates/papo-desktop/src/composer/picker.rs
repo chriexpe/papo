@@ -229,6 +229,9 @@ pub(crate) fn view(
         .pill_surface(look)
         .role("listbox")
         .label(label)
+        // A press on a row leaves the keyboard in the field: the picker shows only while the
+        // field is focused, so a blur at the press would take the row away before it is picked.
+        .preserve_focus_on_press(true)
         .anchored(pill_key, Side::Top, Align::Start, look.space(SPACE_SM))
         .child(list);
     if let Some(width) = width {

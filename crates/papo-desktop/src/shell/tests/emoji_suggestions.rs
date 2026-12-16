@@ -117,3 +117,32 @@ fn a_time_or_code_never_asks() {
     keys(&mut rt, "às 10:30 `:ga");
     assert!(rt.find(PICKER_KEY).is_none());
 }
+
+/// A pointer press and release at the middle of the element keyed `key`, a frame drawn after
+/// each, as a mouse click arrives; the pointer rests there first, so the row shows its hover.
+pub(super) fn click_with_pointer(rt: &mut Runtime<Shell>, key: &str) {
+    let [x, y, width, height] = rt
+        .elements()
+        .into_iter()
+        .find(|element| element.key.as_deref() == Some(key))
+        .map(|element| element.rect)
+        .expect("the element is drawn");
+    let (x, y) = (x + width / 2.0, y + height / 2.0);
+    rt.pointer_move(x, y);
+    rt.frame(FRAME_S);
+    rt.pointer_down(x, y);
+    rt.frame(FRAME_S);
+    rt.pointer_up(x, y);
+    rt.frame(FRAME_S);
+}
+
+#[test]
+fn a_click_on_a_suggestion_picks_it_and_leaves_the_keyboard_in_the_field() {
+    let mut rt = with_gato();
+    keys(&mut rt, "oi :ga");
+    click_with_pointer(&mut rt, &format!("suggest-emoji-{}", Uuid::from_u128(77)));
+    assert_eq!(field(&rt), "oi :gato: ");
+    assert!(rt.find(PICKER_KEY).is_none());
+    keys(&mut rt, "ok");
+    assert_eq!(field(&rt), "oi :gato: ok", "typing goes on in the field");
+}

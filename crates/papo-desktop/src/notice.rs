@@ -64,6 +64,11 @@ pub(crate) enum Refusal {
     Gif,
     /// A GIF favorite added or removed that the device did not keep.
     Favorite,
+    /// A GIF kept as the account's own copy when its own copies' favorites are full
+    /// (`papo_sdk::MAX_OWNED_GIF_FAVORITES`).
+    FavoritesFull,
+    /// A GIF whose file can't be kept as the account's own copy: not a whole GIF, or too large.
+    GifNotKept,
     /// A call's device or processing changed under it, or the system refused it something
     /// (`docs/design.md` §17.6), as said, with what puts it right if the system has a place for
     /// it.
@@ -95,6 +100,8 @@ impl Refusal {
             Refusal::FinishEdit => strings::drop_editing(),
             Refusal::Gif => strings::composer_send_failed(),
             Refusal::Favorite => strings::fav_failed(),
+            Refusal::FavoritesFull => strings::fav_full(),
+            Refusal::GifNotKept => strings::fav_not_kept(),
             Refusal::Attach(refused) => return strings::attach_refused(refused).into(),
             Refusal::AwaitsEdit {
                 name,

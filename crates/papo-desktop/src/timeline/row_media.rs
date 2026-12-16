@@ -188,12 +188,7 @@ pub(super) fn media_of<S: TimelineHost>(
         return unsent_attachments::attachments::<S>(unsent, look);
     }
     let (at, _) = received?;
-    let attachments = row_message
-        .message
-        .attachments
-        .as_deref()
-        .unwrap_or_default();
-    received::attachments::<S>(*at, attachments, &style.media, look)
+    received::attachments::<S>(*at, row_message.message, &style.media, look)
 }
 
 /// A message from history's link previews; none for an echo or a message without any.

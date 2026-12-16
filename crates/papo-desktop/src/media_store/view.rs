@@ -32,6 +32,8 @@ pub(crate) enum MediaOf {
     /// A picture fetched from its own address, not through the server: a GIF in the picker's
     /// GIF tab (§16.3), by its URL (hashed; its SDK source carries it whole).
     External { url: u64 },
+    /// The account's own copy of a GIF (§16.4), by its SDK identity: a picker tile.
+    OwnedGif,
 }
 
 impl MediaKey {
@@ -81,11 +83,20 @@ impl MediaKey {
         }
     }
 
+    /// The account's own GIF copy `id` as `account` sees it.
+    pub(crate) fn owned_gif(account: AccountId, id: Uuid) -> MediaKey {
+        MediaKey {
+            account,
+            id,
+            of: MediaOf::OwnedGif,
+        }
+    }
+
     /// A total order among keys of equal standing: by ID, then by what the key names (a GIF
     /// tab's tiles share the nil ID and differ by their address).
     pub(crate) fn order(self) -> (Uuid, u64) {
         let of = match self.of {
-            MediaOf::Attachment => 0,
+            MediaOf::Attachment | MediaOf::OwnedGif => 0,
             MediaOf::EmbedClip => 1,
             MediaOf::EmbedPicture { revision } => revision,
             MediaOf::External { url } => url,
@@ -99,7 +110,7 @@ impl MediaKey {
         match self.of {
             MediaOf::Attachment => Some(papo_sdk::MediaSource::Attachment(self.id)),
             MediaOf::EmbedClip => Some(papo_sdk::MediaSource::EmbedVideo(self.id)),
-            MediaOf::EmbedPicture { .. } | MediaOf::External { .. } => None,
+            MediaOf::EmbedPicture { .. } | MediaOf::External { .. } | MediaOf::OwnedGif => None,
         }
     }
 }

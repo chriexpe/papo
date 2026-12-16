@@ -180,6 +180,16 @@ pub(crate) fn fav_failed() -> &'static str {
     text!("fav.failed")
 }
 
+/// A GIF starred when the account's own copies' favorites are full.
+pub(crate) fn fav_full() -> &'static str {
+    text!("fav.full")
+}
+
+/// A GIF starred whose file can't be kept as the account's own copy.
+pub(crate) fn fav_not_kept() -> &'static str {
+    text!("fav.not_kept")
+}
+
 /// S, on a focused GIF message and beside the menus' items.
 pub(crate) fn shortcut_favorite() -> &'static str {
     text!("shortcut.favorite")

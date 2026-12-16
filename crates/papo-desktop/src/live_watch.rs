@@ -11,7 +11,6 @@
 //! counts, the ranking and the activity stay in the SDK; what the shell
 //! draws and says from them is the shell's.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use futures_util::StreamExt;
@@ -24,6 +23,7 @@ use papo_sdk_ui::{
 use rune::Tx;
 
 use crate::diagnostics::Link;
+use crate::favorite_gifs::LibraryFavorites;
 use crate::sdk_bridge::Updates;
 
 /// What the shell hears about one account.
@@ -34,8 +34,8 @@ pub(crate) enum Posted {
     Outgoing(Arc<OutgoingSnapshot>),
     /// Its emoji count now, most used first.
     Usage(Vec<(String, u64)>),
-    /// Its favorite GIFs now, by GIPHY's ID: their stars are filled.
-    FavoriteGifs(HashSet<String>),
+    /// Its favorite GIFs now (GIPHY's and its own copies): their stars are filled.
+    FavoriteGifs(LibraryFavorites),
     /// Its people's activity now.
     People(Arc<AccountActivity>),
     /// Its custom emoji catalog now.
@@ -207,21 +207,25 @@ async fn next_library(
     }
 }
 
-/// The favorite GIFs an update holds, by GIPHY's ID; none for a fault, which keeps the last.
-fn favorite_gifs(update: &ExpressionLibraryUpdate) -> Option<HashSet<String>> {
-    match update {
-        ExpressionLibraryUpdate::Reset(view) => Some(
-            view.favorites
-                .iter()
-                .filter_map(|item| match &item.id {
-                    papo_sdk_ui::ExpressionId::Gif(id) => Some(id.clone()),
-                    papo_sdk_ui::ExpressionId::Sticker(_)
-                    | papo_sdk_ui::ExpressionId::OwnedGif(_) => None,
-                })
-                .collect(),
-        ),
-        _ => None,
+/// The favorite GIFs an update holds, GIPHY's by their ID and the account's own copies by
+/// theirs; none for a fault, which keeps the last.
+fn favorite_gifs(update: &ExpressionLibraryUpdate) -> Option<LibraryFavorites> {
+    let ExpressionLibraryUpdate::Reset(view) = update else {
+        return None;
+    };
+    let mut favorites = LibraryFavorites::default();
+    for item in &view.favorites {
+        match &item.id {
+            papo_sdk_ui::ExpressionId::Gif(id) => {
+                favorites.provider.insert(id.clone());
+            }
+            papo_sdk_ui::ExpressionId::OwnedGif(id) => {
+                favorites.owned.insert(*id);
+            }
+            papo_sdk_ui::ExpressionId::Sticker(_) => {}
+        }
     }
+    Some(favorites)
 }
 
 /// The emoji count an update holds; none for a fault, which keeps the last one.

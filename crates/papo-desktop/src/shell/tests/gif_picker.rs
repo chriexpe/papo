@@ -10,8 +10,8 @@ use super::navigation::focused;
 use super::replying::conversation;
 use super::{FRAME_S, Shell, press};
 use crate::composer::view::{EMOJI_BUTTON_KEY, GIF_BUTTON_KEY};
-use crate::gif_picker::GifPicker;
 use crate::gif_picker::view::GIF_SEARCH_KEY;
+use crate::gif_picker::{GifPicker, PickedGif};
 use crate::picker::{OpenPicker, PICKER_KEY};
 
 fn key(rt: &mut Runtime<Shell>, key: Key, mods: Mods) {
@@ -124,7 +124,7 @@ fn a_gif_that_cannot_be_sent_says_so_and_leaves_the_tab_and_the_field() {
         };
         shell.picker = Some(OpenPicker::Gif(GifPicker::new(
             false,
-            vec![gif],
+            vec![PickedGif::Provider(gif)],
             Vec::new(),
         )));
     });
@@ -153,7 +153,7 @@ fn escape_in_the_search_closes_the_tab() {
     rt.update(|shell, _tx| {
         shell.picker = Some(OpenPicker::Gif(GifPicker::new(
             true,
-            vec![Gif::default()],
+            vec![PickedGif::Provider(Gif::default())],
             Vec::new(),
         )));
     });

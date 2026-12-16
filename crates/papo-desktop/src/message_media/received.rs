@@ -7,16 +7,16 @@
 //! this device sent, from the size it read from the file, so the row is the height its unsent
 //! row was. A picture shows `surface.hover` while it loads, then the server's thumbnail, then
 //! the original when the thumbnail is smaller than the box; a GIF animates while
-//! `media_store` says so. A press opens the viewer, a secondary press or the menu key the media
-//! menu; a file card saves. A picture its sender sent as a spoiler, or the server marked
-//! sensitive, is hidden: blurred under the `eye-off` mark until a press reveals it, and still
-//! while hidden. Each picture shares an id with the viewer's, so the viewer grows out of it and
-//! shrinks back into it.
+//! `media_store` says so, and takes its favorite star (`gif_star`). A press opens the viewer, a
+//! secondary press or the menu key the media menu; a file card saves. A picture its sender sent
+//! as a spoiler, or the server marked sensitive, is hidden: blurred under the `eye-off` mark
+//! until a press reveals it, and still while hidden. Each picture shares an id with the
+//! viewer's, so the viewer grows out of it and shrinks back into it.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use papo_sdk::{AccountId, Attachment, Uuid};
+use papo_sdk::{AccountId, Attachment, Message, Uuid};
 use papo_sdk_ui::{AlbumLayout, AttachmentKind, MediaBounds, MediaFit, MediaSize, media_box};
 use rune::{El, NativeSurface, Tx, col, el};
 
@@ -158,8 +158,8 @@ pub(crate) struct MediaStyle {
     pub(crate) audio_hover: Option<(AudioKey, f32)>,
     /// Provider players: whether they can load, and each one's state.
     pub(crate) players: crate::link_cards::player::PlayersView,
-    /// The account's favorite GIFs, by GIPHY's ID: their stars are filled (§16.4).
-    pub(crate) favorite_gifs: Arc<HashSet<String>>,
+    /// The account's GIF favorites: their stars are filled (§16.4).
+    pub(crate) favorite_gifs: Arc<crate::favorite_gifs::FavoriteGifs>,
 }
 
 /// The id a picture shares with the viewer's while it shows it, so the viewer grows out of the
@@ -248,14 +248,15 @@ pub(crate) fn split(attachments: &[Attachment]) -> (Vec<usize>, Vec<usize>) {
     (0..attachments.len()).partition(|index| is_boxed(&attachments[*index]))
 }
 
-/// The block of message `message`'s attachments at `at` (its account and channel); none when
-/// it has none.
+/// The block of `message`'s attachments at `at` (its account and channel); none when it has
+/// none.
 pub(crate) fn attachments<S: MediaHost>(
     at: MediaAt,
-    attachments: &[Attachment],
+    message: &Message,
     style: &MediaStyle,
     look: &Look,
 ) -> Option<El> {
+    let attachments = message.attachments.as_deref().unwrap_or_default();
     if attachments.is_empty() {
         return None;
     }
@@ -273,10 +274,11 @@ pub(crate) fn attachments<S: MediaHost>(
                     ..video
                 };
                 video::single::<S>(single_box(boxed, look), boxed.width_pt, &video, style, look)
+                    .child(inner_edge(look))
             } else {
                 let boxed = media_box(style.size_of(at.account, attachment), style.bounds);
                 let base = single_box(boxed, look);
-                picture::<S>(
+                let cell = picture::<S>(
                     base,
                     picture_at(*one),
                     attachment,
@@ -285,8 +287,11 @@ pub(crate) fn attachments<S: MediaHost>(
                     style,
                     look,
                 )
+                .child(inner_edge(look));
+                // Over the edge, so it takes the pointer.
+                with_star::<S>(cell, picture_at(*one), (message, attachment), style, look)
             };
-            block = block.child(cell.child(inner_edge(look)));
+            block = block.child(cell);
         }
         many => {
             if let Some(layout) = AlbumLayout::for_count(many.len()) {
@@ -305,7 +310,7 @@ pub(crate) fn attachments<S: MediaHost>(
                         if let Some(video) = video {
                             return video::album_cell::<S>(el(), &video, style, look);
                         }
-                        picture::<S>(
+                        let cell = picture::<S>(
                             el(),
                             picture_at(*index),
                             attachment,
@@ -313,7 +318,12 @@ pub(crate) fn attachments<S: MediaHost>(
                             more,
                             style,
                             look,
-                        )
+                        );
+                        // "+N" takes no star: it opens the rest.
+                        if more > 0 {
+                            return cell;
+                        }
+                        with_star::<S>(cell, picture_at(*index), (message, attachment), style, look)
                     })
                     .collect();
                 block = block.child(album(layout, boxed, cells, many.len(), look));
@@ -378,6 +388,20 @@ fn picture<S: MediaHost>(
         label,
     };
     picture_cell::<S>(base, at, &shown, fit, more, style, look)
+}
+
+/// `cell`, attachment `at` of `message`, with its star (§16.4) when it is a GIF that takes one.
+fn with_star<S: MediaHost>(
+    cell: El,
+    at: MediaAt,
+    (message, attachment): (&Message, &Attachment),
+    style: &MediaStyle,
+    look: &Look,
+) -> El {
+    let starred = attachment_id(attachment)
+        .filter(|_| AttachmentKind::of(attachment) == AttachmentKind::Gif)
+        .and_then(|id| crate::gif_star::gif_at(message, crate::gif_star::GifAt::Attachment(id)));
+    crate::gif_star::with_star::<S>(cell, at, starred.as_ref(), style, look)
 }
 
 pub(crate) use super::picture_cell::{Shown, media_key, picture_cell};

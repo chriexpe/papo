@@ -1,12 +1,11 @@
 //! The GIF tab from the shell's side (`docs/design.md` §16.3, §16.5): opening it (the pill's GIF
 //! button, Ctrl+G) on the account's favorites and recent GIFs, asking GIPHY for what a chip or
-//! a search shows (only once the tab is open: nothing reaches GIPHY before), its keys, and
-//! sending: a GIF leaves at once as its own message, its GIPHY link, which the server makes a
-//! `gif` embed; an open reply applies to it and closes; the field's text stays.
+//! a search shows (only once the tab is open: nothing reaches GIPHY before), and its keys.
 //!
-//! The tab's state is `gif_picker`'s; its tiles' places and pictures are `gif_tiles`'.
+//! The tab's state is `gif_picker`'s; its tiles' places and pictures are `gif_tiles`'; sending a
+//! picked GIF is `gif_sending`'s.
 
-use papo_sdk::{AccountId, Gif, LibraryGif, MessageTarget};
+use papo_sdk::AccountId;
 use rune::{Cx, El, Key, KeyEvent, TextEdit, Tx};
 
 use super::Shell;
@@ -25,9 +24,17 @@ pub(crate) struct GifSide {
     openings: u64,
     /// Whether this build can search GIPHY (its key is a build's); tests set it.
     pub(super) keyed: bool,
+    /// Presses on a conversation GIF's star made before the SDK said whether its copy is kept:
+    /// they go once it says (`owned_gifs`).
+    pub(super) waiting_presses: std::collections::HashMap<
+        (AccountId, crate::favorite_gifs::SourceKey),
+        papo_sdk_ui::OwnedGifCandidate,
+    >,
     /// Favorites on their way to the device (`gif_favorites`).
-    pub(super) favorite_writes:
-        std::collections::HashMap<(AccountId, String), super::gif_favorites::FavoriteWrite>,
+    pub(super) favorite_writes: std::collections::HashMap<
+        (AccountId, crate::favorite_gifs::FavoriteKey),
+        super::gif_favorites::FavoriteWrite,
+    >,
 }
 
 impl GifSide {
@@ -37,6 +44,7 @@ impl GifSide {
             openings: 0,
             keyed,
             favorite_writes: std::collections::HashMap::new(),
+            waiting_presses: std::collections::HashMap::new(),
         }
     }
 
@@ -108,19 +116,7 @@ impl Shell {
         }
         let account = key.account;
         let (favorites, recent) = library
-            .map(|library| {
-                // The picker shelves GIPHY's favorites only; the account's own copies are not
-                // offered here yet.
-                let favorites = library
-                    .favorites
-                    .into_iter()
-                    .filter_map(|gif| match gif {
-                        LibraryGif::Provider(gif) => Some(gif),
-                        LibraryGif::Owned(_) => None,
-                    })
-                    .collect();
-                (favorites, library.recent_gifs)
-            })
+            .map(crate::gif_picker::picked::shelves)
             .unwrap_or_default();
         // It stands where the menu, a panel or the Emoji tab would: they close.
         self.drop_emoji_picker();
@@ -311,76 +307,7 @@ impl Shell {
         ) else {
             return;
         };
-        self.toggle_gif_favorite(key.account, gif, tx);
-    }
-
-    /// Tile `at` was pressed (or Enter on it): the GIF is sent at once, as its own message, to
-    /// the shown conversation; an open reply applies to it and closes. Shift (`keep`) keeps the
-    /// tab open.
-    pub(crate) fn gif_pressed(&mut self, at: usize, keep: bool, tx: &mut Tx) {
-        let Some(gif) = self
-            .gif_picker()
-            .and_then(|picker| picker.gifs().get(at).cloned())
-        else {
-            return;
-        };
-        let Some((key, draft)) = self.composer.shown() else {
-            return;
-        };
-        let reply_to = draft.mode.reply().map(|reply| reply.id);
-        let notify_reply = draft.mode.reply().map(|reply| reply.mention);
-        // A GIF that can't be sent leaves the reply and the tab as they were, and says so.
-        if !self.send_gif(key, &gif, reply_to, notify_reply) {
-            self.refuse(crate::notice::Refusal::Gif, tx);
-            return;
-        }
-        if reply_to.is_some()
-            && let Some(effects) = self.composer.cancel_reply()
-        {
-            self.run_composer(effects, Some(tx));
-        }
-        if keep {
-            tx.focus(GIF_SEARCH_KEY, false);
-        } else {
-            self.close_emoji_picker(tx);
-        }
-    }
-
-    /// Queues `gif` in conversation `key` as its own message, a reply to `reply_to` when one
-    /// was being written, notifying its author as the reply's @ switch says. Returns whether
-    /// it went to the queue; one the queue refuses later is said, as a refused send is.
-    fn send_gif(
-        &mut self,
-        key: crate::timeline::TimelineKey,
-        gif: &Gif,
-        reply_to: Option<papo_sdk::Uuid>,
-        notify_reply: Option<bool>,
-    ) -> bool {
-        let (Some(sdk), Ok(mut message)) = (&self.sdk, gif.message()) else {
-            return false;
-        };
-        message.reply_to = reply_to.map(MessageTarget::Remote);
-        message.notify_reply = notify_reply;
-        let local = (self.local_ids)();
-        let updates = sdk.updates();
-        sdk.run(move |client| async move {
-            let queued = match client.session(key.account) {
-                Ok(session) => {
-                    super::draft_writes::queue_message(&session, key.channel, local, message)
-                        .await
-                        .map_err(|error| error.to_string())
-                }
-                Err(error) => Err(error.to_string()),
-            };
-            if let Err(error) = queued {
-                log::warn!("a GIF was not queued: {error}");
-                updates.send_tx(|shell, tx| {
-                    shell.refuse(crate::notice::Refusal::Gif, tx);
-                    true
-                });
-            }
-        });
-        true
+        self.toggle_gif_favorite(key.account, gif.favorite(), tx);
     }
 
     /// Asks GIPHY for `ask`, as the shown conversation's account.

@@ -56,6 +56,7 @@ mod new_message;
 mod notified;
 mod outgoing;
 mod overlay_exposure;
+mod owned_gifs;
 mod picture_sessions;
 mod pins;
 pub(super) mod players;

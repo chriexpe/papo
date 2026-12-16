@@ -888,6 +888,8 @@
   "fav.added": "Added to favorites",
   "fav.is": "favorite",
   "fav.failed": "Couldn't change the favorite.",
+  "fav.full": "Your favorites are full. Remove one to add another.",
+  "fav.not_kept": "This GIF can't be kept as a favorite.",
   "shortcut.favorite": "S",
   "picker.search_emoji": "Search emoji",
   "picker.frequent": "Frequently used",

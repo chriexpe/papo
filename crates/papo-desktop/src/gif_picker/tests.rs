@@ -3,18 +3,22 @@
 
 use papo_sdk::Gif;
 
-use super::{Ask, GifPicker, Giphy, Page, Paging, SEARCH_AFTER_S, Shelf};
+use super::{Ask, GifPicker, Giphy, Page, Paging, PickedGif, SEARCH_AFTER_S, Shelf};
 
-fn gif(id: &str) -> Gif {
+fn giphy(id: &str) -> Gif {
     Gif {
         id: id.to_owned(),
         ..Gif::default()
     }
 }
 
+fn gif(id: &str) -> PickedGif {
+    PickedGif::Provider(giphy(id))
+}
+
 fn page(ids: &[&str], next_offset: Option<u32>) -> Page {
     Page {
-        gifs: ids.iter().map(|id| gif(id)).collect(),
+        gifs: ids.iter().map(|id| giphy(id)).collect(),
         next_offset,
     }
 }
@@ -115,7 +119,7 @@ fn the_keyboard_walks_the_tiles_and_goes_back_up_to_the_search() {
     assert_eq!(picker.step(1), Some(0));
     assert_eq!(picker.step(1), Some(1));
     assert_eq!(picker.step(1), Some(1), "the last stays");
-    assert_eq!(picker.chosen().map(|gif| gif.id.as_str()), Some("b"));
+    assert_eq!(picker.chosen(), Some(&gif("b")));
     assert_eq!(picker.step(-2), None, "back to the search");
 }
 
@@ -123,11 +127,13 @@ fn the_keyboard_walks_the_tiles_and_goes_back_up_to_the_search() {
 fn up_and_down_follow_the_tiles_column() {
     // Squares: tile 3 goes under tile 0 in the first column, tile 4 under tile 1.
     let gifs = (0..5)
-        .map(|n| Gif {
-            id: n.to_string(),
-            preview_width: 100,
-            preview_height: 100,
-            ..Gif::default()
+        .map(|n| {
+            PickedGif::Provider(Gif {
+                id: n.to_string(),
+                preview_width: 100,
+                preview_height: 100,
+                ..Gif::default()
+            })
         })
         .collect();
     let mut picker = GifPicker::new(true, gifs, Vec::new());

@@ -83,7 +83,7 @@ impl Shell {
         let favorite = (at.surface == crate::message_media::received::MediaSurface::Timeline)
             .then(|| self.media_gif_of(at))
             .flatten()
-            .map(|(embed, gif)| self.favorite_item_for(key, at.message, Some(embed), &gif));
+            .and_then(|(place, gif)| self.favorite_item_for(key, at.message, place, &gif));
         entries.extend(favorite.map(Entry::Item));
         entries.extend([
             Entry::Item(

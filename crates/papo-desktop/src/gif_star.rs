@@ -1,17 +1,20 @@
 //! A GIF's star (`docs/design.md` §16.4): a 24 pt disc of the picker's glass with a 14 pt
 //! `star`, empty in `text.secondary`, filled in the accent on a favorite (§13: the thing is
 //! on). Its hover is a glass tint and its icon turns `text.primary`; it is never `danger`:
-//! nothing asks and nothing is lost. Also which of a message's GIFs take one, and the star on a
-//! conversation GIF. What a press does is the shell's.
+//! nothing asks and nothing is lost. Also which of a message's GIFs take one (any GIF: a GIPHY
+//! link's, an uploaded `.gif`, a relayed GIF picture), and the star on a conversation GIF. What a
+//! press does is the shell's; what is a favorite is `favorite_gifs`'.
 
-use papo_sdk::{Gif, Message, Uuid};
+use papo_sdk::{Message, OwnedGifSource, Uuid};
 use rune::{Anim, El, Transition, Tx, el, icon, row};
 
 use crate::design::{Look, Surfaces};
+use crate::favorite_gifs::{FavoriteGif, FavoriteGifs};
 use crate::icons::{STAR, STAR_FILLED};
-use crate::message_media::received::{MediaAt, MediaStyle, MediaSurface, media_element_key};
+use crate::message_media::received::{
+    MediaAt, MediaHost, MediaStyle, MediaSurface, media_element_key,
+};
 use crate::strings;
-use crate::timeline::TimelineHost;
 use crate::tooltip::Tooltipped;
 
 /// The disc's side, in points.
@@ -80,49 +83,118 @@ pub(crate) fn star<S: crate::tooltip::TooltipHost>(
     holder
 }
 
-/// The GIF of `message`'s preview drawn from embed `embed`, when it takes a star: each picture
-/// its own GIF, so a message's second GIF (or a GIF beside another provider's) is told apart.
-pub(crate) fn preview_gif(message: &Message, embed: Uuid) -> Option<Gif> {
-    message
-        .embeds
-        .as_deref()?
-        .iter()
-        .find(|wire| wire.id.as_deref().and_then(|id| Uuid::parse_str(id).ok()) == Some(embed))
-        .and_then(papo_sdk_ui::favorite_gif_of)
+/// Where in a message a GIF that takes a star is: its first, an attachment, or the picture of
+/// an embed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GifAt {
+    /// The message's first GIF, in the order it draws them (S, the message menu).
+    First,
+    /// Attachment `0`.
+    Attachment(Uuid),
+    /// The picture of embed `0`.
+    Embed(Uuid),
 }
 
-/// Which of `message`'s GIFs are among `favorites`, in order: what its stars' fill draws from.
-pub(crate) fn starred(
-    message: &Message,
-    favorites: &std::collections::HashSet<String>,
-) -> Vec<bool> {
-    message
+/// `message`'s GIF at `at`, when it takes a star: a GIPHY link's by GIPHY's ID, any other GIF as
+/// a copy the account may keep (`papo_sdk_ui::owned_gif_candidates`).
+pub(crate) fn gif_at(message: &Message, at: GifAt) -> Option<FavoriteGif> {
+    match at {
+        GifAt::First => message_gifs(message).into_iter().next(),
+        GifAt::Attachment(id) => papo_sdk_ui::owned_gif_candidates(message)
+            .into_iter()
+            .find(|candidate| candidate.source == OwnedGifSource::Attachment(id))
+            .map(FavoriteGif::Candidate),
+        GifAt::Embed(embed) => {
+            let wire = message
+                .embeds
+                .as_deref()?
+                .iter()
+                .find(|wire| embed_id(wire) == Some(embed))?;
+            if let Some(gif) = papo_sdk_ui::favorite_gif_of(wire) {
+                return Some(FavoriteGif::Provider(gif));
+            }
+            papo_sdk_ui::owned_gif_candidates(message)
+                .into_iter()
+                .find(|candidate| embed_of(&candidate.source) == Some(embed))
+                .map(FavoriteGif::Candidate)
+        }
+    }
+}
+
+/// Each of `message`'s GIFs that takes a star, in the order it draws them: its attachments,
+/// then its embeds' pictures.
+pub(crate) fn message_gifs(message: &Message) -> Vec<FavoriteGif> {
+    // Most messages hold neither: their rows ask this every view.
+    let attached = message
+        .attachments
+        .as_deref()
+        .is_some_and(|all| !all.is_empty());
+    let embedded = message.embeds.as_deref().is_some_and(|all| !all.is_empty());
+    if !attached && !embedded {
+        return Vec::new();
+    }
+    let candidates = papo_sdk_ui::owned_gif_candidates(message);
+    let attachments = candidates
+        .iter()
+        .filter(|candidate| matches!(candidate.source, OwnedGifSource::Attachment(_)))
+        .cloned()
+        .map(FavoriteGif::Candidate);
+    let embeds = message
         .embeds
         .as_deref()
         .unwrap_or_default()
         .iter()
-        .filter_map(papo_sdk_ui::favorite_gif_of)
-        .map(|gif| favorites.contains(&gif.id))
+        .filter_map(|wire| {
+            if let Some(gif) = papo_sdk_ui::favorite_gif_of(wire) {
+                return Some(FavoriteGif::Provider(gif));
+            }
+            let embed = embed_id(wire)?;
+            candidates
+                .iter()
+                .find(|candidate| embed_of(&candidate.source) == Some(embed))
+                .cloned()
+                .map(FavoriteGif::Candidate)
+        });
+    attachments.chain(embeds).collect()
+}
+
+/// An embed's ID, when it parses.
+fn embed_id(wire: &papo_sdk::Embed) -> Option<Uuid> {
+    wire.id.as_deref().and_then(|id| Uuid::parse_str(id).ok())
+}
+
+/// The embed a candidate's picture comes from, if it is a relayed one.
+fn embed_of(source: &OwnedGifSource) -> Option<Uuid> {
+    match source {
+        OwnedGifSource::EmbedImage { embed, .. } => Some(*embed),
+        OwnedGifSource::Attachment(_) => None,
+    }
+}
+
+/// Which of `message`'s GIFs are among `favorites`, in order: what its stars' fill draws from.
+pub(crate) fn starred(message: &Message, favorites: &FavoriteGifs) -> Vec<bool> {
+    message_gifs(message)
+        .iter()
+        .map(|gif| favorites.is_favorite(gif))
         .collect()
 }
 
-/// `cell`, the conversation's picture of embed `embed` of `message` at `at`, with its GIF's star
-/// when it takes one: shown while the GIF is pointed at or focus is in it, 6 pt in from its
-/// top-right corner. Pins, search and a confirmation draw none.
-pub(crate) fn with_star<S: TimelineHost>(
+/// `cell`, the conversation's picture of `gif` at `at`, with its star when it takes one: shown
+/// while the GIF is pointed at or focus is in it, 6 pt in from its top-right corner. Pins,
+/// search and a confirmation draw none.
+pub(crate) fn with_star<S: MediaHost>(
     cell: El,
     at: MediaAt,
-    message: &Message,
-    embed: Uuid,
+    gif: Option<&FavoriteGif>,
     style: &MediaStyle,
     look: &Look,
 ) -> El {
     let starred = style.interactive && style.surface == MediaSurface::Timeline;
-    let Some(gif) = preview_gif(message, embed).filter(|_| starred) else {
+    let Some(gif) = gif.filter(|_| starred) else {
         return cell;
     };
     let place = StarPlace {
-        favorite: style.favorite_gifs.contains(&gif.id),
+        favorite: style.favorite_gifs.is_favorite(gif),
         inset_pt: 6.0,
         always: false,
     };

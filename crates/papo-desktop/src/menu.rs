@@ -84,12 +84,12 @@ pub(crate) enum MenuAction {
         at: crate::message_media::received::MediaAt,
         action: crate::shell::MediaAction,
     },
-    /// Add to favorites / Remove from favorites: message `id`'s GIF, embed `embed`'s when a
-    /// media menu offers it.
+    /// Add to favorites / Remove from favorites: message `id`'s GIF at `at` (its first, from
+    /// the message menu; the picture a media menu is for).
     FavoriteGif {
         key: TimelineKey,
         id: Uuid,
-        embed: Option<Uuid>,
+        at: crate::gif_star::GifAt,
     },
     /// More emoji: the picker opens to react to message `id`.
     MoreEmoji { key: TimelineKey, id: Uuid },

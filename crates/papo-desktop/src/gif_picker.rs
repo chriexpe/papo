@@ -4,14 +4,18 @@
 //!
 //! Pure: the shell asks the SDK for what [`Ask`] names and hands the answers back; an answer to
 //! an older ask is dropped. Favorites and Recent are the account's library as it stood when the
-//! tab opened (§16.4: starring inside the picker never moves a tile under the pointer). The
-//! columns are `masonry`'s, the drawing `view`'s.
+//! tab opened (§16.4: starring inside the picker never moves a tile under the pointer), GIPHY's
+//! GIFs and the account's own copies (`picked`). The columns are `masonry`'s, the drawing
+//! `view`'s.
 
 use papo_sdk::Gif;
 use rune::TextEdit;
 
 pub(crate) mod masonry;
+pub(crate) mod picked;
 pub(crate) mod view;
+
+pub(crate) use picked::PickedGif;
 
 /// Recent shows the account's last sent GIFs, at most this many (§16.4).
 const RECENT: usize = 8;
@@ -71,12 +75,12 @@ pub(crate) struct GifPicker {
     pub(crate) search: TextEdit,
     pub(crate) shelf: Shelf,
     pub(crate) giphy: Giphy,
-    favorites: Vec<Gif>,
-    recent: Vec<Gif>,
+    favorites: Vec<PickedGif>,
+    recent: Vec<PickedGif>,
     /// GIPHY's trending searches, as chips after Trending.
     pub(crate) trending_searches: Vec<String>,
-    /// Trending's or the search's GIFs so far, in GIPHY's order.
-    pages: Vec<Gif>,
+    /// Trending's or the search's GIFs so far, in GIPHY's order: GIPHY's only.
+    pages: Vec<PickedGif>,
     next_offset: Option<u32>,
     pub(crate) paging: Paging,
     /// The newest ask's tag.
@@ -94,7 +98,11 @@ impl GifPicker {
     /// The tab for the account's `favorites` and `recent` GIFs, with GIPHY when this build has a
     /// key (`keyed`). It opens on Favorites when there are any, else on Trending (else, without
     /// GIPHY, on Favorites still, which says how to add one).
-    pub(crate) fn new(keyed: bool, favorites: Vec<Gif>, mut recent: Vec<Gif>) -> GifPicker {
+    pub(crate) fn new(
+        keyed: bool,
+        favorites: Vec<PickedGif>,
+        mut recent: Vec<PickedGif>,
+    ) -> GifPicker {
         recent.truncate(RECENT);
         let shelf = if favorites.is_empty() && keyed {
             Shelf::Trending
@@ -127,7 +135,7 @@ impl GifPicker {
     }
 
     /// The GIFs the tab shows, in order.
-    pub(crate) fn gifs(&self) -> &[Gif] {
+    pub(crate) fn gifs(&self) -> &[PickedGif] {
         match self.shelf {
             Shelf::Favorites => &self.favorites,
             Shelf::Recent => &self.recent,
@@ -266,7 +274,8 @@ impl GifPicker {
         self.paging = Paging::Idle;
         match page {
             Some(page) => {
-                self.pages.extend(page.gifs);
+                self.pages
+                    .extend(page.gifs.into_iter().map(PickedGif::Provider));
                 self.next_offset = page.next_offset;
             }
             None => self.giphy = Giphy::Unreachable,
@@ -349,7 +358,7 @@ impl GifPicker {
     }
 
     /// The GIF the keyboard is on.
-    pub(crate) fn chosen(&self) -> Option<&Gif> {
+    pub(crate) fn chosen(&self) -> Option<&PickedGif> {
         self.gifs().get(self.cursor?)
     }
 }

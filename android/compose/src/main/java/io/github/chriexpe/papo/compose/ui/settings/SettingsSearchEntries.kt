@@ -256,6 +256,15 @@ internal fun settingsEntries(
     }
     add(
         SettingEntry(
+            "mention-when-replying",
+            SettingsPages.CONVERSATIONS,
+            ui(R.string.mention_when_replying),
+            ui(R.string.mention_when_replying_summary, serverName),
+            "reply ping notify @ responder notificar",
+        )
+    )
+    add(
+        SettingEntry(
             "compact-videos",
             SettingsPages.CONVERSATIONS,
             ui(R.string.compact_videos),

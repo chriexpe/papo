@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
  */
 internal fun ConversationComposer.sendGif(choice: PickedGif, onQueued: () -> Unit) {
     val replying = reply
+    val mention = notifyReply
     replyTo(null)
     work.launch {
         try {
@@ -41,7 +42,10 @@ internal fun ConversationComposer.sendGif(choice: PickedGif, onQueued: () -> Uni
                     channelId,
                     UUID.randomUUID().toString(),
                     FfiOperationKind.Message(
-                        message.copy(replyTo = replying?.let { FfiMessageTarget.Remote(it) })
+                        message.copy(
+                            replyTo = replying?.let { FfiMessageTarget.Remote(it) },
+                            notifyReply = mention.takeIf { replying != null },
+                        )
                     ),
                     nowMicros(),
                 )
@@ -51,7 +55,7 @@ internal fun ConversationComposer.sendGif(choice: PickedGif, onQueued: () -> Uni
         } catch (_: Exception) {
             note(ui(R.string.couldn_t_attach_this_gif))
             // The reply stays open for another try, unless another was chosen meanwhile.
-            if (reply == null) replyTo(replying)
+            if (reply == null) replyTo(replying, mention)
         }
     }
 }

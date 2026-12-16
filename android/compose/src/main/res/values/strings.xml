@@ -545,6 +545,8 @@
     <string name="unread_below">"Unread ↓"</string>
     <string name="unread_above">"Unread ↑"</string>
     <string name="edited">"edited"</string>
+    <string name="mention_when_replying">"Mention when replying"</string>
+    <string name="mention_when_replying_summary">"New replies start with @ on. Follows your account on %1$s."</string>
     <string name="mention_named">"Mention %1$s"</string>
     <string name="session_short">"Session …%1$s"</string>
     <string name="open_named">"Open %1$s"</string>

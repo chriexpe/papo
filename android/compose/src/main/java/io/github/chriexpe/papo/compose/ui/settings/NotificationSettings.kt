@@ -16,11 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import com.papo.sdk.generated.FfiAccountNotificationEvent
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.notifications.DeliveryNotifications
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.label
+import io.github.chriexpe.papo.compose.session.rememberAccountSwitches
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.common.RowEnd
 import io.github.chriexpe.papo.compose.ui.common.RowGroup
@@ -29,30 +29,6 @@ import io.github.chriexpe.papo.compose.ui.conversation.label
 import io.github.chriexpe.papo.compose.ui.icons.NotificationsActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-
-/** Whether the account's own Notifications switch (on the server) is on; null while unknown. */
-@Composable
-private fun rememberAccountEnabled(scope: AccountScope): Boolean? {
-    var enabled by remember(scope) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(scope) {
-        val notifications = scope.session.notifications()
-        val changes = notifications.observeAccountSettings()
-        try {
-            while (true) {
-                val event = changes.next() ?: break
-                enabled = (event as? FfiAccountNotificationEvent.Known)?.settings?.enabled
-            }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (_: Exception) {
-            enabled = null
-        } finally {
-            changes.cancel()
-            notifications.release()
-        }
-    }
-    return enabled
-}
 
 /**
  * Settings › Notifications as row groups (papo-compose-design §8.1): Message notifications is this
@@ -66,7 +42,7 @@ internal fun NotificationSettings(scope: AccountScope, onBack: () -> Unit) {
     val coroutines = rememberCoroutineScope()
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val settings = scope.phoneSettings
-    val accountEnabled = rememberAccountEnabled(scope)
+    val accountEnabled = rememberAccountSwitches(scope)?.enabled
     var saving by remember { mutableStateOf(false) }
     var available by remember { mutableStateOf(DeliveryNotifications.available(context)) }
     val permission =

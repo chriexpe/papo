@@ -52,6 +52,7 @@ internal class RefusedSends {
         var files = emptyList<ComposerTile>()
         var cards = emptyList<FfiEmbedInput>()
         var reply = current.reply
+        var notifyReply = current.notifyReply
         val payloads = mutableListOf<FfiOutgoingMessage>()
         for (ticket in tickets) {
             val payload = ticket.snapshot()
@@ -62,7 +63,10 @@ internal class RefusedSends {
             mentions = mentions + before.mentions.map { it.copy(start = it.start + offset) }
             files = files + ticket.original.withPayloadOf(payload).tiles
             cards = cards + payload.embeds
-            if (reply == null) reply = payload.replyId()
+            if (reply == null) {
+                reply = payload.replyId()
+                notifyReply = payload.notifyReply
+            }
         }
         val typed = current.draft
         val joined =
@@ -78,7 +82,7 @@ internal class RefusedSends {
                 mentions + typed.mentions.map { it.copy(start = it.start + shifted) },
             )
         return RefusedRestored(
-            ComposerBody(merged, reply, files + current.tiles, cards + current.embeds),
+            ComposerBody(merged, reply, notifyReply, files + current.tiles, cards + current.embeds),
             tickets.toList(),
             payloads,
         )

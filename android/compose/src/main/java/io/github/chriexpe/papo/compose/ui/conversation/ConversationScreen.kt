@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.papo.sdk.generated.FfiHistoryClosedReason
 import com.papo.sdk.generated.FfiReactionEmoji
@@ -53,6 +54,7 @@ import io.github.chriexpe.papo.compose.ui.composer.EmojiDetails
 import io.github.chriexpe.papo.compose.ui.composer.ExpressionPicker
 import io.github.chriexpe.papo.compose.ui.composer.PickerTab
 import io.github.chriexpe.papo.compose.ui.composer.ReactionEmojiSheet
+import io.github.chriexpe.papo.compose.ui.composer.UnicodeEmojiCatalog
 import io.github.chriexpe.papo.compose.ui.composer.closePickerOutside
 import io.github.chriexpe.papo.compose.ui.composer.composerToken
 import io.github.chriexpe.papo.compose.ui.composer.rememberConversationComposer
@@ -61,6 +63,7 @@ import io.github.chriexpe.papo.compose.ui.media.LocalMediaOverlayBlocking
 import io.github.chriexpe.papo.compose.ui.media.LocalMediaViewer
 import io.github.chriexpe.papo.compose.ui.media.LocalMediaVisibilityRegistry
 import io.github.chriexpe.papo.compose.ui.media.LocalPlaybackBookmarks
+import io.github.chriexpe.papo.compose.ui.media.LocalTimelineAnimationsVisible
 import io.github.chriexpe.papo.compose.ui.media.LocalViewedMedia
 import io.github.chriexpe.papo.compose.ui.media.MediaViewer
 import io.github.chriexpe.papo.compose.ui.media.MediaVisibilityRegistry
@@ -81,11 +84,13 @@ import io.github.chriexpe.papo.compose.ui.messages.isMessageKey
 import io.github.chriexpe.papo.compose.ui.messages.key
 import io.github.chriexpe.papo.compose.ui.messages.messageId
 import io.github.chriexpe.papo.compose.ui.messages.newestFirst
+import io.github.chriexpe.papo.compose.ui.messages.rowKey
 import io.github.chriexpe.papo.compose.ui.messages.setReaction
 import io.github.chriexpe.papo.compose.ui.messages.token
 import io.github.chriexpe.papo.compose.ui.theme.LocalMessageAppearance
 import io.github.chriexpe.papo.compose.ui.theme.LocalUiDimensions
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -114,8 +119,13 @@ internal fun ConversationScreen(
     val draftKey = "${scope.account.serverId}/${scope.account.userId}/$channelId"
     val appearance = LocalClientPreferences.current
     val composer = rememberConversationComposer(scope, channelId)
-    // Names in rows come from the member list; start it with the conversation.
+    // Names in rows come from the member list; start it with the conversation, and warm the
+    // expression library + Unicode emoji catalog off-main so the picker opens without a stall.
     scope.members
+    LaunchedEffect(scope) {
+        scope.warmExpressions()
+        UnicodeEmojiCatalog.warmAsync()
+    }
     val composerDraft = composer.draft
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val openProfile = LocalOpenProfile.current
@@ -197,7 +207,30 @@ internal fun ConversationScreen(
     val coroutines = rememberCoroutineScope()
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
     val overlayBlocking by rememberUpdatedState(LocalMediaOverlayBlocking.current)
+    val mediaEnabled =
+        viewedMedia == null && !overlayBlocking && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val currentRows by rememberUpdatedState(rows)
+    LaunchedEffect(mediaVisibility, listState, mediaEnabled) {
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val visible =
+                layout.visibleItemsInfo
+                    .filter {
+                        it.offset < layout.viewportEndOffset &&
+                            it.offset + it.size > layout.viewportStartOffset
+                    }
+                    .mapNotNull { it.key as? String }
+                    .toSet()
+            Triple(visible, currentRows, layout.viewportSize)
+        }
+            .distinctUntilChanged()
+            .collect { (visible, snapshotRows, _) ->
+                val order = List(snapshotRows.size) { rowKey(snapshotRows.newestFirst(it)) }
+                mediaVisibility.sync(listState.layoutInfo, order, visible, mediaEnabled)
+            }
+    }
     val density = LocalDensity.current
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -502,25 +535,27 @@ internal fun ConversationScreen(
                     picker = null
                 }
         ) {
-            ConversationRows(
-                scope,
-                window,
-                rows,
-                listState,
-                refused = refused,
-                channelName = channelName,
-                contentPadding =
-                    PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
-                highlighted = highlighted,
-                // The pressed message stays lit above its sheet (§5); the message replied to or
-                // edited while its bar is open (`docs/design.md` §4, highlight.selected).
-                lit = selected ?: editing?.id ?: composer.reply,
-                interactive = !overlayBlocking && viewedMedia == null,
-                activePlayer = activeMedia,
-                interactions = routed,
-                onBounds = { listBounds = it },
-                viewport = listBounds,
-            )
+            CompositionLocalProvider(LocalTimelineAnimationsVisible provides (picker == null)) {
+                ConversationRows(
+                    scope,
+                    window,
+                    rows,
+                    listState,
+                    refused = refused,
+                    channelName = channelName,
+                    contentPadding =
+                        PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
+                    highlighted = highlighted,
+                    // The pressed message stays lit above its sheet (§5); the message replied to or
+                    // edited while its bar is open (`docs/design.md` §4, highlight.selected).
+                    lit = selected ?: editing?.id ?: composer.reply,
+                    interactive = !overlayBlocking && viewedMedia == null,
+                    activePlayer = activeMedia,
+                    interactions = routed,
+                    onBounds = { listBounds = it },
+                    viewport = listBounds,
+                )
+            }
 
             ConversationReadMarkers(
                 listState,

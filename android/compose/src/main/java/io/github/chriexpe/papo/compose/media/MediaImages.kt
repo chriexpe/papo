@@ -109,24 +109,37 @@ private const val READ_CHUNK_BYTES = 256 * 1024
 internal object MediaImages {
     @Volatile private var shared: ImageLoader? = null
 
-    @Synchronized
     fun loader(context: Context): ImageLoader =
         shared
-            ?: ImageLoader.Builder(context.applicationContext)
-                .components {
-                    add(CachedImageKeyer())
-                    add(CachedImageFetcher())
-                    add(SdkImageKeyer())
-                    add(SdkImageFetcher())
-                    add(AnimatedImageDecoder.Factory())
-                }
-                .memoryCache {
-                    MemoryCache.Builder()
-                        .maxSizeBytes(24L * 1024 * 1024)
-                        .weakReferencesEnabled(false)
+            ?: synchronized(this) {
+                shared
+                    ?: ImageLoader.Builder(context.applicationContext)
+                        .components {
+                            add(CachedImageKeyer())
+                            add(CachedImageFetcher())
+                            add(SdkImageKeyer())
+                            add(SdkImageFetcher())
+                            add(AnimatedImageDecoder.Factory())
+                        }
+                        .memoryCache {
+                            // Scale the decoded bitmap cache with the device heap while staying
+                            // strictly bounded; the SDK owns the canonical encoded-media disk
+                            // cache.
+                            val budget =
+                                (Runtime.getRuntime().maxMemory() / 6L).coerceIn(
+                                    MIN_MEMORY_CACHE_BYTES,
+                                    MAX_MEMORY_CACHE_BYTES,
+                                )
+                            MemoryCache.Builder()
+                                .maxSizeBytes(budget)
+                                .weakReferencesEnabled(false)
+                                .build()
+                        }
+                        .diskCache(null)
                         .build()
-                }
-                .diskCache(null)
-                .build()
-                .also { shared = it }
+                        .also { shared = it }
+            }
 }
+
+private const val MIN_MEMORY_CACHE_BYTES = 24L * 1024 * 1024
+private const val MAX_MEMORY_CACHE_BYTES = 64L * 1024 * 1024

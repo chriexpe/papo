@@ -44,6 +44,11 @@ internal fun UserAvatar(
     // The shown account's picture of this person; null keeps the letter tile.
     val image = LocalAccountScope.current?.avatar(id)
     val context = LocalContext.current
+    val loader = remember(context) { MediaImages.loader(context) }
+    val request =
+        remember(context, image) {
+            image?.let { ImageRequest.Builder(context).data(it).build() }
+        }
     key(image?.identity) {
         var loaded by remember { mutableStateOf(false) }
         Box(
@@ -54,11 +59,11 @@ internal fun UserAvatar(
             contentAlignment = Alignment.Center,
         ) {
             if (!loaded) Avatar(name, Modifier.fillMaxSize(), shape)
-            if (image != null)
+            if (image != null && request != null)
                 ManagedAsyncImage(
-                    ImageRequest.Builder(context).data(image).size(256).build(),
+                    request,
                     null,
-                    MediaImages.loader(context),
+                    loader,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     onSuccess = { loaded = true },

@@ -16,10 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
@@ -33,6 +36,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import coil3.request.ImageRequest
+import com.papo.sdk.generated.FfiMediaFit
+import com.papo.sdk.generated.FfiMediaSize
+import com.papo.sdk.generated.pictureSharpness
 import io.github.chriexpe.papo.compose.PapoApplication
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.call.CallPlaybackYield
@@ -149,10 +155,13 @@ internal fun BoxScope.MediaImage(
     mime: String = "",
     mediaWidth: Int = 0,
     mediaHeight: Int = 0,
+    thumbnail: SdkMedia? = null,
+    mediaSize: FfiMediaSize? = null,
     onActions: (() -> Unit)? = null,
     onFailed: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     var retry by remember { mutableStateOf(0) }
     val openViewer = if (viewer) LocalMediaViewer.current else null
     val shown =
@@ -165,46 +174,135 @@ internal fun BoxScope.MediaImage(
             mediaHeight,
             media = media,
         )
-    var decodeError by remember(media, retry) { mutableStateOf(media == null) }
-    var decoded by remember(media, retry) { mutableStateOf(false) }
-    var imageRatio by remember(media) { mutableStateOf<Float?>(null) }
+    var thumbnailFailed by remember(media, thumbnail, retry) { mutableStateOf(thumbnail == null) }
+    var thumbnailDecoded by remember(media, thumbnail, retry) { mutableStateOf<IntSize?>(null) }
+    var upgradeToOriginal by remember(media, thumbnail, retry) { mutableStateOf(false) }
+    var originalDecoded by remember(media, retry) { mutableStateOf(false) }
+    var originalFailed by remember(media, retry) { mutableStateOf(media == null) }
+    var imageRatio by remember(media, thumbnail) { mutableStateOf<Float?>(null) }
+    var boxSizePx by remember { mutableStateOf(IntSize.Zero) }
     val loader = remember(context) { MediaImages.loader(context) }
+
+    // Reuse the shared SDK sharpness rule (matching desktop): stay on the server thumbnail when it
+    // covers the drawn box (or already matches the original's pixel dimensions), and upgrade to the
+    // original in the background only when the box needs more pixels.
+    LaunchedEffect(
+        thumbnailDecoded,
+        boxSizePx,
+        density.density,
+        mediaSize,
+        mediaWidth,
+        mediaHeight,
+    ) {
+        val decoded = thumbnailDecoded ?: return@LaunchedEffect
+        if (thumbnail == null || thumbnailFailed || upgradeToOriginal || media == null)
+            return@LaunchedEffect
+        if (boxSizePx.width <= 0 || boxSizePx.height <= 0) return@LaunchedEffect
+        if (
+            mediaWidth > 0 &&
+                mediaHeight > 0 &&
+                decoded.width >= mediaWidth &&
+                decoded.height >= mediaHeight
+        ) {
+            return@LaunchedEffect
+        }
+        val effectiveSize =
+            mediaSize
+                ?: if (mediaWidth > 0 && mediaHeight > 0)
+                    FfiMediaSize.Exact(mediaWidth.toUInt(), mediaHeight.toUInt())
+                else FfiMediaSize.Unknown
+        val sharp = runCatching {
+            pictureSharpness(
+                    size = effectiveSize,
+                    boxWidthPt = boxSizePx.width / density.density,
+                    boxHeightPt = boxSizePx.height / density.density,
+                    fit = FfiMediaFit.LETTERBOX,
+                    scale = density.density,
+                    decodedWidthPx = decoded.width.toUInt(),
+                    decodedHeightPx = decoded.height.toUInt(),
+                )
+                .sharpEnough
+        }
+            .getOrDefault(true)
+        if (!sharp) upgradeToOriginal = true
+    }
+
+    val loadOriginal = media != null && (thumbnail == null || thumbnailFailed || upgradeToOriginal)
+    val decoded = originalDecoded || thumbnailDecoded != null
+    val decodeError = if (thumbnail != null && !thumbnailFailed) false else originalFailed
     // A new request object asks Coil again after a failure; failures are never cached.
-    val request = remember(media, retry) { ImageRequest.Builder(context).data(media).build() }
+    val thumbnailRequest =
+        remember(thumbnail, retry) {
+            thumbnail?.let { ImageRequest.Builder(context).data(it).build() }
+        }
+    val originalRequest =
+        remember(media, retry) {
+            media?.let { ImageRequest.Builder(context).data(it).build() }
+        }
+
     if (!decodeError) {
         FittedMediaContent(imageRatio) {
-            ManagedAsyncImage(
-                request,
-                description,
-                imageLoader = loader,
-                modifier =
-                    Modifier.fillMaxSize()
-                        .semantics {
-                            stateDescription =
-                                if (decoded) ui(R.string.loaded) else ui(R.string.loading)
-                        }
-                        .then(
-                            if (viewer)
-                                Modifier.combinedClickable(
-                                    onClick = { openViewer?.invoke(shown) },
-                                    onLongClick = onActions,
-                                    onLongClickLabel = ui(R.string.message_actions),
-                                )
-                            else Modifier
-                        ),
-                contentScale = ContentScale.Fit,
-                onSuccess = {
-                    decoded = true
-                    val image = it.result.image
-                    if (image.width > 0 && image.height > 0)
-                        imageRatio = image.width.toFloat() / image.height
-                },
-                onError = {
-                    decodeError = true
-                    onFailed?.invoke()
-                },
-                retentionKey = "image/${media?.identity}",
-            )
+            Box(
+                Modifier.fillMaxSize()
+                    .onSizeChanged { boxSizePx = it }
+                    .semantics {
+                        stateDescription =
+                            if (decoded) ui(R.string.loaded) else ui(R.string.loading)
+                    }
+                    .then(
+                        if (viewer)
+                            Modifier.combinedClickable(
+                                onClick = { openViewer?.invoke(shown) },
+                                onLongClick = onActions,
+                                onLongClickLabel = ui(R.string.message_actions),
+                            )
+                        else Modifier
+                    )
+            ) {
+                if (thumbnailRequest != null && !thumbnailFailed && !originalDecoded) {
+                    ManagedAsyncImage(
+                        thumbnailRequest,
+                        description,
+                        imageLoader = loader,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                        onSuccess = {
+                            val image = it.result.image
+                            if (image.width > 0 && image.height > 0) {
+                                thumbnailDecoded = IntSize(image.width, image.height)
+                                imageRatio = image.width.toFloat() / image.height
+                            }
+                        },
+                        onError = {
+                            thumbnailFailed = true
+                            if (media == null) onFailed?.invoke()
+                        },
+                        retentionKey = "thumb/${thumbnail?.identity}",
+                    )
+                }
+                if (loadOriginal && originalRequest != null && !originalFailed) {
+                    ManagedAsyncImage(
+                        originalRequest,
+                        if (thumbnailDecoded != null) null else description,
+                        imageLoader = loader,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                        onSuccess = {
+                            originalDecoded = true
+                            val image = it.result.image
+                            if (image.width > 0 && image.height > 0)
+                                imageRatio = image.width.toFloat() / image.height
+                        },
+                        onError = {
+                            originalFailed = true
+                            // If a thumbnail is already shown, keep displaying it rather than
+                            // failing.
+                            if (thumbnailDecoded == null) onFailed?.invoke()
+                        },
+                        retentionKey = "image/${media?.identity}",
+                    )
+                }
+            }
         }
         if (!decoded)
             CircularProgressIndicator(

@@ -374,17 +374,21 @@ internal class AccountScope(val session: FfiSession, private val owner: Lifecycl
             return expressionLibrary?.recents.orEmpty().mapNotNull(::pickedGif)
         }
 
+    /** Starts observing this server's custom emoji catalog and expression library eagerly. */
+    fun warmExpressions() {
+        emojiObservation
+        expressionObservation
+    }
+
     /** One of this server's custom emoji, from the SDK catalog; null while unknown. */
     fun customEmoji(id: String): FfiCustomEmoji? {
         emojiObservation
         return emojiCatalog[id]
     }
 
-    /** A custom emoji's picture through its SDK media source. */
-    fun emojiImage(emoji: FfiCustomEmoji): CachedImage =
-        CachedImage("${account.serverId}/${account.userId}/emoji/${emoji.id}/${emoji.createdAt}") {
-            session.imageBytes(emoji.source)
-        }
+    /** A custom emoji's picture through its SDK media source (no extra ByteArray copy). */
+    fun emojiImage(emoji: FfiCustomEmoji): io.github.chriexpe.papo.compose.media.SdkMedia =
+        io.github.chriexpe.papo.compose.media.SdkMedia(this, emoji.source)
 
     private var activityImage by mutableStateOf<com.papo.sdk.generated.FfiActivitySnapshot?>(null)
     private val activityObservation by lazy {

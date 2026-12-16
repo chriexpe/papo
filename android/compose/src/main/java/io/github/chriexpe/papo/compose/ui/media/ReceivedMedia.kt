@@ -198,7 +198,14 @@ private fun ReceivedAttachment(
     val media = scope.media(FfiMediaSource.Attachment(id))
     when (attachment.kind) {
         FfiAttachmentKind.IMAGE,
-        FfiAttachmentKind.GIF ->
+        FfiAttachmentKind.GIF -> {
+            // Static images load their server thumbnail first (matching desktop's policy) and only
+            // upgrade to the original when the thumbnail is not sharp enough for the display box;
+            // animated GIFs always load the original so animation is preserved.
+            val thumbnail =
+                if (attachment.kind == FfiAttachmentKind.IMAGE && attachment.thumbnailId != null)
+                    scope.media(FfiMediaSource.Thumbnail(id))
+                else null
             ReservedMedia(width, height, fallback = 4f / 3f, tag = "attachment-$id") {
                 MediaImage(
                     media,
@@ -207,10 +214,13 @@ private fun ReceivedAttachment(
                     mime = mime,
                     mediaWidth = width,
                     mediaHeight = height,
+                    thumbnail = thumbnail,
+                    mediaSize = attachment.mediaSize,
                     onActions = onActions,
                 )
                 if (attachment.kind == FfiAttachmentKind.GIF) GifStar(scope, null, keepable)
             }
+        }
         FfiAttachmentKind.VIDEO -> {
             val shown =
                 ViewerMedia(

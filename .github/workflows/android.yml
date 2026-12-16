@@ -89,7 +89,11 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash scripts/compose-instrumentation.sh
+          # A fresh emulator can put Android's first-use overlay over the next
+          # test window after Chromium exits fullscreen. Keep this CI-only.
+          script: |
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            bash scripts/compose-instrumentation.sh
 
   android-script:
     if: github.event_name == 'workflow_dispatch' || inputs.script

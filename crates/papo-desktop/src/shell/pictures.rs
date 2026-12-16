@@ -1,9 +1,11 @@
 //! The shell's bounded decoded picture cache. Each owner has one avatar at the largest size
 //! requested of it. Profile cards can also retain a banner. Row snapshots share the pixels.
+//! Each avatar's read is an [`AvatarRead`]: a failed one is read again when the account
+//! reconnects, when its picture changes, and (a few times) when it is asked for again.
 
 use std::collections::HashMap;
 
-use papo_sdk::{AccountId, MediaSource, Session, Uuid};
+use papo_sdk::{AccountId, MediaError, MediaSource, Session, Uuid};
 use rune::Image;
 
 use crate::avatar_photos::{AvatarOwner, AvatarPhoto, AvatarPhotos};
@@ -12,6 +14,10 @@ use crate::avatar_photos::{AvatarOwner, AvatarPhoto, AvatarPhotos};
 // beyond a few screens of near-visible rows.
 const MAX_ENTRIES: usize = 512;
 const MAX_RGBA_BYTES: u64 = 16 * 1024 * 1024;
+/// Failed reads in a row that asking for the avatar again retries. Past them, only a
+/// reconnect or a change to the picture reads it again, so a picture that can never decode
+/// is not fetched each time a view asks.
+const ASKED_RETRIES: u8 = 3;
 
 pub(super) type Whose = (AccountId, AvatarOwner);
 
@@ -32,13 +38,40 @@ impl Pictures {
     }
 }
 
+/// Where an owner's avatar read stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AvatarRead {
+    /// The read under the entry's `avatar` ticket is out (or waits for the account's session).
+    /// Should it fail, `asks_left` more asks read it again.
+    Reading { asks_left: u8 },
+    /// The last read showed its picture.
+    Shown,
+    /// The last read failed: the fetch, or the decode of what it fetched. `asks_left` more
+    /// asks read it again; a failure that asking again cannot help (the server has no
+    /// picture, or refuses it) leaves none.
+    Failed { asks_left: u8 },
+}
+
+impl AvatarRead {
+    /// A read that starts the asks over: the first one, a card's, a reconnect's or a change's.
+    const FRESH: Self = Self::Reading {
+        asks_left: ASKED_RETRIES,
+    };
+}
+
+impl Default for AvatarRead {
+    fn default() -> Self {
+        Self::FRESH
+    }
+}
+
 #[derive(Default)]
 struct Entry {
     pictures: Pictures,
     used: u64,
     avatar: u64,
+    read: AvatarRead,
     card: Option<u64>,
-    retry_avatar: bool,
     retry_card: bool,
 }
 
@@ -102,13 +135,25 @@ impl PictureCache {
         self.next
     }
 
-    /// Advances recency on demand. Only the first ask starts a row read.
-    pub(super) fn ask_avatar(&mut self, whose: &Whose) -> Option<u64> {
+    /// Advances recency on demand. The first ask starts a row read; a later one reads again
+    /// only after a failed read with asks left. Returns the read's ticket and whether it is
+    /// for a card's size.
+    pub(super) fn ask_avatar(&mut self, whose: &Whose) -> Option<(u64, bool)> {
         self.retire_closed(whose.0);
         let ticket = self.ticket();
         if let Some(entry) = self.entries.get_mut(whose) {
             entry.used = ticket;
-            return None;
+            let AvatarRead::Failed { asks_left } = entry.read else {
+                return None;
+            };
+            if asks_left == 0 {
+                return None;
+            }
+            entry.avatar = ticket;
+            entry.read = AvatarRead::Reading {
+                asks_left: asks_left - 1,
+            };
+            return Some((ticket, entry.card.is_some()));
         }
         self.entries.insert(
             whose.clone(),
@@ -119,7 +164,7 @@ impl PictureCache {
             },
         );
         self.trim();
-        Some(ticket)
+        Some((ticket, false))
     }
 
     /// Promotes a row avatar to a card. A mutation or failed profile lookup can refresh a card.
@@ -133,6 +178,7 @@ impl PictureCache {
         }
         entry.card = Some(ticket);
         entry.avatar = ticket;
+        entry.read = AvatarRead::FRESH;
         entry.retry_card = false;
         self.trim();
         Some(ticket)
@@ -147,11 +193,13 @@ impl PictureCache {
     }
 
     /// Reserves a reread at the resolution this owner needs. Old callbacks lose authority as
-    /// soon as the new request starts, including after eviction and re-add.
+    /// soon as the new request starts, including after eviction and re-add. A failure of the
+    /// reread starts its asks over.
     pub(super) fn refresh(&mut self, whose: &Whose) -> Option<(u64, bool)> {
         let ticket = self.ticket();
         let entry = self.entries.get_mut(whose)?;
         entry.avatar = ticket;
+        entry.read = AvatarRead::FRESH;
         Some((ticket, entry.card.is_some()))
     }
 
@@ -176,17 +224,21 @@ impl PictureCache {
     pub(super) fn retry(&self, account: AccountId) -> Vec<AvatarOwner> {
         self.entries
             .iter()
-            .filter(|((by, _), entry)| *by == account && entry.retry_avatar)
+            .filter(|((by, _), entry)| {
+                *by == account && matches!(entry.read, AvatarRead::Failed { .. })
+            })
             .map(|((_, owner), _)| owner.clone())
             .collect()
     }
 
+    /// Takes the result of the read under `ticket`; an older read's is dropped. A picture
+    /// that did not decode is a failed read: it is not kept, so reading it again decodes it
+    /// afresh (Rune hands back the same image for the same bytes while one is held).
     pub(super) fn landed_avatar(
         &mut self,
         whose: &Whose,
         ticket: u64,
-        image: Option<Image>,
-        failed: bool,
+        read: Result<Image, MediaError>,
     ) -> bool {
         let Some(entry) = self.entries.get_mut(whose) else {
             return false;
@@ -194,11 +246,35 @@ impl PictureCache {
         if entry.avatar != ticket {
             return false;
         }
-        entry.retry_avatar = failed;
+        let asks_left = match entry.read {
+            AvatarRead::Reading { asks_left } => asks_left,
+            // Only the read under the current ticket lands, and it is still reading.
+            AvatarRead::Shown | AvatarRead::Failed { .. } => return false,
+        };
+        let image = match read {
+            Ok(image) if image.error().is_none() => {
+                entry.read = AvatarRead::Shown;
+                Some(image)
+            }
+            Ok(_) => {
+                log::info!("an avatar did not decode");
+                entry.read = AvatarRead::Failed { asks_left };
+                None
+            }
+            Err(error) if error.is_permanent() => {
+                entry.read = AvatarRead::Failed { asks_left: 0 };
+                None
+            }
+            Err(error) => {
+                // The SDK's media errors carry no address, path or response text.
+                log::info!("an avatar did not load: {error}");
+                entry.read = AvatarRead::Failed { asks_left };
+                None
+            }
+        };
         let old = entry.pictures.rgba_bytes();
         let photo = image
             .as_ref()
-            .filter(|image| image.error().is_none())
             .map(|image| AvatarPhoto::new(image.pixels().clone()));
         entry.pictures.avatar = image;
         self.rgba_bytes = self.rgba_bytes - old + entry.pictures.rgba_bytes();
@@ -270,7 +346,11 @@ impl PictureCache {
     pub(crate) fn read_for_test(&mut self, account: AccountId, user: Uuid, pictures: Pictures) {
         let whose = (account, AvatarOwner::User(user));
         let ticket = self.ask_card(&whose, true).unwrap();
-        self.landed_avatar(&whose, ticket, pictures.avatar, false);
+        self.landed_avatar(
+            &whose,
+            ticket,
+            pictures.avatar.ok_or(MediaError::Unavailable),
+        );
         self.landed_banner(&whose, ticket, pictures.banner);
     }
 }
@@ -280,94 +360,5 @@ impl PictureCache {
 mod workload;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use rune::ImageCache;
-    use std::sync::Arc;
-
-    fn account(n: u128) -> AccountId {
-        let server = papo_sdk::ServerAddress::parse("https://lumen.example.invalid")
-            .unwrap()
-            .id();
-        AccountId::new(server, Uuid::from_u128(n))
-    }
-
-    #[test]
-    fn promotion_shares_card_pixels_and_avatar_replacement_preserves_the_banner() {
-        let mut cache = PictureCache::default();
-        let whose = (account(1), AvatarOwner::User(Uuid::nil()));
-        let images = ImageCache::new(Arc::new(|| {}));
-        let image = images.rgba(2, 2, vec![255; 16]);
-        image.wait().unwrap();
-        let row = cache.ask_avatar(&whose).unwrap();
-        assert_eq!(cache.ask_avatar(&whose), None);
-        let card = cache.ask_card(&whose, false).unwrap();
-        assert!(!cache.landed_avatar(&whose, row, Some(image.clone()), false));
-        assert!(cache.landed_avatar(&whose, card, Some(image.clone()), false));
-        assert_eq!(
-            cache
-                .photos()
-                .get(whose.0, &whose.1)
-                .unwrap()
-                .pixels()
-                .signature(),
-            image.pixels().signature()
-        );
-        let (revoked, is_card) = cache.refresh(&whose).unwrap();
-        assert!(is_card);
-        assert!(cache.landed_avatar(&whose, revoked, None, false));
-        assert!(!cache.landed_avatar(&whose, card, Some(image.clone()), false));
-        assert!(cache.landed_banner(&whose, card, Some(image)));
-        assert!(cache.photos().get(whose.0, &whose.1).is_none());
-        assert!(cache.get(whose.0, Uuid::nil()).unwrap().banner.is_some());
-    }
-
-    #[test]
-    fn scope_lag_retirement_and_readd_only_affect_this_account() {
-        let mut cache = PictureCache::default();
-        let owner = AvatarOwner::Webhook(Uuid::nil());
-        let whose = (account(1), owner.clone());
-        let other = (account(2), owner.clone());
-        let old = cache.ask_avatar(&whose).unwrap();
-        cache.ask_avatar(&other);
-        cache.ask_card(&(whose.0, AvatarOwner::User(Uuid::nil())), false);
-        assert_eq!(
-            cache.changed(whose.0, Some(&owner.source())),
-            std::slice::from_ref(&owner)
-        );
-        assert_eq!(
-            cache.changed(whose.0, Some(&MediaSource::ServerIcon)).len(),
-            0
-        );
-        assert_eq!(cache.changed(whose.0, None).len(), 2);
-        assert!(cache.remove_account(whose.0));
-        assert_eq!(cache.changed(whose.0, None).len(), 0);
-        assert_eq!(cache.changed(other.0, None), std::slice::from_ref(&owner));
-        let current = cache.ask_avatar(&whose).unwrap();
-        cache.landed_avatar(&whose, old, None, true);
-        assert_eq!(cache.retry(whose.0).len(), 0);
-        cache.landed_avatar(&whose, current, None, true);
-        assert_eq!(cache.retry(whose.0), [owner]);
-    }
-
-    #[test]
-    fn eviction_fences_in_flight_results_and_keeps_recent_negative_entries() {
-        let mut cache = PictureCache::default();
-        let account = account(1);
-        let whose = |n| (account, AvatarOwner::User(Uuid::from_u128(n)));
-        let first = cache.ask_avatar(&whose(0)).unwrap();
-        for n in 1..=MAX_ENTRIES {
-            cache.ask_avatar(&whose(n as u128));
-        }
-        assert_eq!(cache.entries.len(), MAX_ENTRIES);
-        assert!(!cache.entries.contains_key(&whose(0)));
-        cache.ask_avatar(&whose(0));
-        cache.landed_avatar(&whose(0), first, None, true);
-        assert_eq!(cache.retry(account).len(), 0);
-        let card = cache.ask_card(&whose(0), false).unwrap();
-        cache.card_failed(&whose(0), first);
-        assert!(cache.ask_card(&whose(0), false).is_none());
-        cache.card_failed(&whose(0), card);
-        assert!(cache.ask_card(&whose(0), false).is_some());
-    }
-}
+#[path = "pictures_tests.rs"]
+mod tests;

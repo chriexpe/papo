@@ -95,7 +95,7 @@ fn replacement_session_receives_its_own_changes_after_late_callbacks() {
     deliver(&mut ui, &rx);
     let whose = (account, AvatarOwner::User(account.user()));
     let other = (account, AvatarOwner::Webhook(Uuid::nil()));
-    let old_ticket = ui.state.pictures.ask_avatar(&whose).unwrap();
+    let old_ticket = ui.state.pictures.ask_avatar(&whose).unwrap().0;
     ui.state.pictures.ask_avatar(&other);
     let avatar = MediaSource::UserAvatar {
         user: account.user(),
@@ -121,11 +121,11 @@ fn replacement_session_receives_its_own_changes_after_late_callbacks() {
         deliver(&mut ui, &rx);
     }
     assert_eq!(ui.state.pictures.changed(account, None), []);
-    let ticket = ui.state.pictures.ask_avatar(&whose).unwrap();
-    let other_ticket = ui.state.pictures.ask_avatar(&other).unwrap();
+    let ticket = ui.state.pictures.ask_avatar(&whose).unwrap().0;
+    let other_ticket = ui.state.pictures.ask_avatar(&other).unwrap().0;
     ui.state
         .pictures
-        .landed_avatar(&whose, old_ticket, None, true);
+        .landed_avatar(&whose, old_ticket, Err(papo_sdk::MediaError::Unavailable));
     assert_eq!(ui.state.pictures.retry(account), []);
     let mut changed = next.media().changed_sources();
     runtime
@@ -139,10 +139,12 @@ fn replacement_session_receives_its_own_changes_after_late_callbacks() {
         .expect("the replacement session published the new avatar grant");
     });
     deliver(&mut ui, &rx);
-    ui.state.pictures.landed_avatar(&whose, ticket, None, true);
     ui.state
         .pictures
-        .landed_avatar(&other, other_ticket, None, true);
+        .landed_avatar(&whose, ticket, Err(papo_sdk::MediaError::Unavailable));
+    ui.state
+        .pictures
+        .landed_avatar(&other, other_ticket, Err(papo_sdk::MediaError::Unavailable));
     assert_eq!(ui.state.pictures.retry(account), [other.1]);
     watch.abort();
     client.shutdown().unwrap();

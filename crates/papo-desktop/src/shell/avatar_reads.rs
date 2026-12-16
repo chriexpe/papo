@@ -101,8 +101,8 @@ impl Shell {
         }
         for owner in owners {
             let whose = (account, owner.into());
-            if let Some(ticket) = self.pictures.ask_avatar(&whose) {
-                self.start_avatar(whose, ticket, false, Read::First);
+            if let Some((ticket, card)) = self.pictures.ask_avatar(&whose) {
+                self.start_avatar(whose, ticket, card, Read::First);
             }
         }
     }
@@ -146,13 +146,9 @@ impl Shell {
             AVATAR_PHOTO_DECODE_PT
         };
         sdk.run(move |_| async move {
-            let result = read_avatar(&session, whose.1.source(), how, &images, size, scale).await;
-            let failed = result.is_err();
+            let read = read_avatar(&session, whose.1.source(), how, &images, size, scale).await;
             updates.send(move |shell| {
-                !session.is_closed()
-                    && shell
-                        .pictures
-                        .landed_avatar(&whose, ticket, result.ok(), failed)
+                !session.is_closed() && shell.pictures.landed_avatar(&whose, ticket, read)
             });
         });
     }

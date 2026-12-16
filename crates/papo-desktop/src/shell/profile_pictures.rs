@@ -54,12 +54,8 @@ impl PictureRead {
         )
         .await;
         let (whose, ticket, owner) = (self.whose.clone(), self.ticket, session.clone());
-        let failed = photo.is_err();
         self.updates.send(move |shell| {
-            !owner.is_closed()
-                && shell
-                    .pictures
-                    .landed_avatar(&whose, ticket, photo.ok(), failed)
+            !owner.is_closed() && shell.pictures.landed_avatar(&whose, ticket, photo)
         });
 
         let banner = self.banner(session).await;

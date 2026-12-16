@@ -154,3 +154,35 @@ fn backend_signal_requires_accepted_effective_change_not_stale_or_default_equiva
     assert!(changes.has_changed().unwrap());
     client.shutdown().unwrap();
 }
+
+#[test]
+fn the_reply_default_is_confirmed_and_announced_without_a_policy_change() {
+    let directory = tempfile::tempdir().unwrap();
+    let (mut client, session) = fixture(directory.path());
+    let generation = session.generation();
+    let mut changes = session.inner.notifications.policy_changes.subscribe();
+    let account = || session.inner.notifications.account.borrow().unwrap();
+    // A server before the setting states none: replies ping, as there.
+    backend::remember(
+        &session.inner,
+        generation,
+        Some(backend_settings(1, Notifications::default())),
+    )
+    .unwrap();
+    assert!(account().notify_reply);
+    changes.borrow_and_update();
+    let quiet = papo_api::wire::UserSettings {
+        version: Some(2),
+        config: Some(UserConfig {
+            notify_reply: Some(false),
+            notifications: Some(Notifications::default()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    backend::announced(&session.inner, generation, &quiet).unwrap();
+    assert!(!account().notify_reply);
+    // What the account sends changed; what reaches it did not.
+    assert!(!changes.has_changed().unwrap());
+    client.shutdown().unwrap();
+}

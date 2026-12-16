@@ -146,12 +146,13 @@ pub struct NotificationSender {
     pub external: Option<papo_api::wire::ExternalAuthor>,
 }
 
-/// The account's own notification switches (`notifications.*`) as the server confirmed them.
-/// A switch the server leaves unstated counts as on, as the delivery policy reads it.
+/// The account's own notification switches (`notifications.*`, and `notifyReply` for the
+/// replies it sends) as the server confirmed them. A switch the server leaves unstated counts
+/// as on, as the delivery policy and the backend read it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "the backend's four independent switches"
+    reason = "the backend's five independent switches"
 )]
 pub struct AccountNotifications {
     /// Notify at all (`notifications.enabled`).
@@ -162,6 +163,10 @@ pub struct AccountNotifications {
     pub message_preview: bool,
     /// Play the notification sound (`notifications.sound`).
     pub sound: bool,
+    /// A reply the account sends notifies the author of the message it answers unless the
+    /// reply says otherwise (`notifyReply`, "Mention when replying"): the reply bar's @ starts
+    /// from it.
+    pub notify_reply: bool,
 }
 
 /// A notified message's content, carried only where the preview policy allows it.
@@ -255,8 +260,9 @@ impl NotificationService {
     }
     /// The account's notification switches as the server last confirmed them; None until
     /// this account's connection has read them. Change one with
-    /// `Operations::change_notification_switch`. A change made on another device shows at the
-    /// next connection: the backend announces none.
+    /// `Operations::change_notification_switch`. A change made on another device shows when
+    /// the backend announces it (`user_settings_update`), or at the next connection on a
+    /// backend that announces none.
     #[must_use]
     pub fn account_notifications(&self) -> Option<AccountNotifications> {
         *self.session.inner.notifications.account.borrow()

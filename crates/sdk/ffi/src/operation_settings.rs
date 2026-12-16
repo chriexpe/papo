@@ -91,6 +91,12 @@ pub enum FfiNotificationSwitch {
         /// Desired backend switch value.
         value: bool,
     },
+    /// Whether the account's replies notify the author they answer, unless a reply says
+    /// otherwise ("Mention when replying").
+    NotifyReply {
+        /// Desired backend switch value.
+        value: bool,
+    },
 }
 impl From<FfiNotificationSwitch> for papo_sdk_ui::sdk::operations::settings::NotificationSwitch {
     fn from(value: FfiNotificationSwitch) -> Self {
@@ -99,6 +105,7 @@ impl From<FfiNotificationSwitch> for papo_sdk_ui::sdk::operations::settings::Not
             FfiNotificationSwitch::Mentions { value } => Self::Mentions(value),
             FfiNotificationSwitch::MessagePreview { value } => Self::MessagePreview(value),
             FfiNotificationSwitch::Sound { value } => Self::Sound(value),
+            FfiNotificationSwitch::NotifyReply { value } => Self::NotifyReply(value),
         }
     }
 }

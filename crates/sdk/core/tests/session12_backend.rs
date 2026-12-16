@@ -111,6 +111,7 @@ async fn prove_delivery_and_search(
             channel_id: &channel.to_string(),
             content: Some(&content),
             reply_to: None,
+            notify_reply: None,
             embeds: None,
             spoiler_attachments: None,
             attachments: &[],

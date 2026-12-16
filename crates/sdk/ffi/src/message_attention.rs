@@ -16,6 +16,10 @@ use crate::{
 
 /// Independent shared reasons a message concerns the captured account.
 #[derive(Clone, Copy, Debug, uniffi::Record)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "facts a client combines into one highlight, not states of one machine"
+)]
 pub struct FfiMessageAttention {
     /// The message directly mentions this account's user.
     pub mentions_you: bool,
@@ -23,6 +27,9 @@ pub struct FfiMessageAttention {
     pub mentions_everyone: bool,
     /// The supplied held original was authored by this account itself.
     pub replies_to_you: bool,
+    /// It replies to you and pings you: its author did not make the reply quiet.
+    #[uniffi(default = false)]
+    pub reply_pings_you: bool,
 }
 
 impl From<ui::Attention> for FfiMessageAttention {
@@ -31,6 +38,7 @@ impl From<ui::Attention> for FfiMessageAttention {
             mentions_you: value.mentions_you,
             mentions_everyone: value.mentions_everyone,
             replies_to_you: value.replies_to_you,
+            reply_pings_you: value.reply_pings_you,
         }
     }
 }

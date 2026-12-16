@@ -361,7 +361,7 @@ fn channel_update(channel: &Channel, id: &str) -> KnownEvent {
     }))
 }
 
-fn emit(state: &State, recipient: Option<&str>, event: KnownEvent) -> Result<(), Error> {
+pub(crate) fn emit(state: &State, recipient: Option<&str>, event: KnownEvent) -> Result<(), Error> {
     let payload = serde_json::to_value(event).map_err(|_| Error::Configuration)?;
     state.presence.emit(recipient, payload);
     Ok(())

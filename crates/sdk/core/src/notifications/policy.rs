@@ -103,7 +103,10 @@ pub(crate) fn classify(
         .reply_to
         .as_deref()
         .and_then(|id| id.parse::<Uuid>().ok());
-    if parent.is_some() && parent_is_own == Some(true) {
+    // A reply its author marked quiet never pings; unstated (a server before the choice, or
+    // history cached before it) pings, as the backend's default does.
+    let reply_pings = message.notify_reply != Some(false);
+    if reply_pings && parent.is_some() && parent_is_own == Some(true) {
         return Classification::KnownTrigger(Provenance::ReplyToAccount);
     }
     let webhook = message
@@ -126,7 +129,9 @@ pub(crate) fn classify(
         && content.is_some_and(crate::mentions::contains_everyone_mention);
     if content.is_none()
         || (dm && author.is_none() && !webhook)
-        || (message.reply_to.is_some() && (parent.is_none() || parent_is_own.is_none()))
+        || (reply_pings
+            && message.reply_to.is_some()
+            && (parent.is_none() || parent_is_own.is_none()))
         || everyone_unknown
     {
         Classification::Unknown

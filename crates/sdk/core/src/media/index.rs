@@ -1,31 +1,33 @@
 //! Rebuildable reference grants and physical-file LRU; network authorization belongs to `MediaService`.
 
-use super::{MediaError, MediaSource, MediaStore, stream::Instance};
-use crate::{AccountId, Session};
+use super::{MediaError, MediaSource, MediaStore};
+use crate::{AccountId, Session, storage_worker::WorkerError};
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
-    sync::{PoisonError, atomic::Ordering},
+    sync::{Arc, PoisonError},
     time::Duration,
 };
 
 mod schema;
 pub(super) use schema::initialize;
 
-/// Threshold at which coalesced LRU touches / check updates trigger an async batch flush.
+/// Unique digest count that wakes a scheduled LRU flush immediately.
 const PENDING_FLUSH_THRESHOLD: usize = 32;
+/// Hard cap on coalesced pending touches so one flush never exceeds the storage worker's 500-row
+/// transaction budget.
+const MAX_PENDING_TOUCHES: usize = 256;
 /// Debounce window for coalescing cache-hit LRU metadata writes into one SQLite transaction.
 const PENDING_FLUSH_DELAY: Duration = Duration::from_millis(500);
 
-/// Coalesced `last_used` touches and verified-file instance checks waiting for one batch write.
+/// Bounded, already-coalesced `last_used` touches waiting for one batch write.
 #[derive(Default)]
 pub(super) struct PendingUpdates {
-    /// Ordered digest touches (oldest -> newest) so LRU ordering stays exact when flushed.
-    touches: Vec<[u8; 32]>,
-    /// Verified file instances to persist into `files(checked_bytes, checked_modified_ns)`.
-    checks: HashMap<[u8; 32], (i64, i64)>,
-    /// Whether a debounced flush task is currently scheduled.
+    /// Latest monotonic access sequence per digest (unique digests, capped at `MAX_PENDING_TOUCHES`).
+    touches: HashMap<[u8; 32], u64>,
+    next_seq: u64,
+    /// Whether a background flush task is currently scheduled or running.
     scheduled: bool,
 }
 
@@ -35,12 +37,6 @@ pub(super) struct Reference {
     pub content_type: Option<String>,
     #[serde(default)]
     pub range: Option<super::MediaRange>,
-}
-
-/// Reference plus the last verified file instance read in one single `ReadPool` query.
-pub(super) struct StoredReference {
-    pub reference: Reference,
-    pub checked: Option<Instance>,
 }
 
 pub(super) fn account_key(account: AccountId) -> Vec<u8> {
@@ -55,31 +51,81 @@ pub(super) fn source_key(source: &MediaSource) -> Result<Vec<u8>, MediaError> {
     serde_json::to_vec(source).map_err(|_| MediaError::InvalidData)
 }
 
+/// Shared SQL upsert for a single file + account reference grant used by both single and batched
+/// grants. Returns `true` when the account's reference changed.
+fn upsert_file_and_ref(
+    tx: &Transaction<'_>,
+    account: &[u8],
+    source_bytes: &[u8],
+    digest: &[u8; 32],
+    metadata: &[u8],
+    video_bytes: Option<i64>,
+    order: i64,
+) -> Result<bool, MediaError> {
+    tx.execute(
+        "INSERT INTO files(digest,last_used,video_bytes)
+         VALUES(?1,?2,?3)
+         ON CONFLICT(digest)
+         DO UPDATE SET last_used=MAX(files.last_used,excluded.last_used)",
+        params![digest.as_slice(), order, video_bytes],
+    )?;
+    let previous: Option<Vec<u8>> = tx
+        .query_row(
+            "SELECT digest FROM refs WHERE account=?1 AND source=?2",
+            params![account, source_bytes],
+            |row| row.get(0),
+        )
+        .optional()?;
+    // The same bytes again leave the reference (and a read checking it) as they were, and change
+    // nothing anyone shows.
+    if previous.as_deref() == Some(digest.as_slice()) {
+        return Ok(false);
+    }
+    tx.execute(
+        "INSERT INTO refs(account,source,digest,metadata)
+         VALUES(?1,?2,?3,?4)
+         ON CONFLICT(account,source)
+         DO UPDATE SET digest=excluded.digest,metadata=excluded.metadata",
+        params![account, source_bytes, digest.as_slice(), metadata],
+    )?;
+    Ok(true)
+}
+
 impl MediaStore {
     /// Runs a read-only SQLite query against `media_index` via the shared `ReadPool`, ensuring
-    /// the database file and schema have been initialized at least once this launch.
+    /// the database file and schema have been initialized at least once this launch. If the
+    /// direct read hits a corrupt/missing SQLite file, triggers the writer's canonical recovery
+    /// path and retries once.
     pub(super) async fn read_index<T, F>(&self, query: F) -> Result<T, MediaError>
     where
         T: Send + 'static,
-        F: FnOnce(&Transaction<'_>) -> rusqlite::Result<T> + Send + 'static,
+        F: Fn(&Transaction<'_>) -> rusqlite::Result<T> + Send + Sync + 'static,
     {
         self.index_ready
             .get_or_try_init(|| async {
                 self.writer.cache_write(|_| Ok::<_, MediaError>(())).await
             })
             .await?;
-        self.readers
-            .query(self.index_path.clone(), query)
+        let query = Arc::new(query);
+        let first = Arc::clone(&query);
+        match self
+            .readers
+            .query(self.index_path.clone(), move |tx| first(tx))
             .await
-            .map_err(MediaError::from)
-    }
-
-    pub(super) fn bump_ref_version(&self) {
-        self.ref_version.fetch_add(1, Ordering::AcqRel);
-    }
-
-    pub(super) fn ref_version(&self) -> u64 {
-        self.ref_version.load(Ordering::Acquire)
+        {
+            Ok(value) => Ok(value),
+            Err(WorkerError::Sqlite { .. }) => {
+                // Drop any cached read handles for this file, rebuild via the canonical
+                // rebuildable writer, then retry the read once.
+                self.readers.evict_path(&self.index_path);
+                self.writer.cache_write(|_| Ok::<_, MediaError>(())).await?;
+                self.readers
+                    .query(self.index_path.clone(), move |tx| query(tx))
+                    .await
+                    .map_err(MediaError::from)
+            }
+            Err(error) => Err(MediaError::from(error)),
+        }
     }
 
     /// An avatar changed (a person's, as the gateway said, or a webhook's this session set):
@@ -101,6 +147,7 @@ impl MediaStore {
         }
         removed.map(|_| ())
     }
+
     pub(crate) async fn opened(
         &self,
         account: AccountId,
@@ -121,6 +168,7 @@ impl MediaStore {
             })
             .await
     }
+
     pub(crate) async fn last_opened(
         &self,
         account: AccountId,
@@ -139,6 +187,7 @@ impl MediaStore {
         })
         .await
     }
+
     /// Removes `source`'s reference for this account, at `generation`. Call it under the media
     /// gate.
     pub(super) async fn revoke_current(
@@ -166,8 +215,7 @@ impl MediaStore {
         let key = source_key(source)?;
         let owner = session.clone();
         let listeners = announcer(session, source);
-        let removed = self
-            .writer
+        self.writer
             .cache_write(move |tx| {
                 let remove = || -> Result<bool, MediaError> {
                     let removed = tx.execute(
@@ -184,11 +232,7 @@ impl MediaStore {
                     None => remove(),
                 }
             })
-            .await?;
-        if removed {
-            self.bump_ref_version();
-        }
-        Ok(removed)
+            .await
     }
 
     pub(super) async fn revoke_family(
@@ -245,9 +289,6 @@ impl MediaStore {
                             })?
                     })
                     .await?;
-                if changed > 0 {
-                    self.bump_ref_version();
-                }
                 if changed == 0 {
                     break;
                 }
@@ -261,27 +302,14 @@ impl MediaStore {
         account: AccountId,
         source: &MediaSource,
     ) -> Result<Option<Reference>, MediaError> {
-        self.reference_with_check(account, source)
-            .await
-            .map(|stored| stored.map(|entry| entry.reference))
-    }
-
-    pub(super) async fn reference_with_check(
-        &self,
-        account: AccountId,
-        source: &MediaSource,
-    ) -> Result<Option<StoredReference>, MediaError> {
         if let MediaSource::OwnedGif(id) = source {
             return crate::expressions::owned::load_origin(&self.registry, account, *id)
                 .await
                 .map(|origin| {
-                    origin.map(|origin| StoredReference {
-                        reference: Reference {
-                            digest: origin.digest,
-                            content_type: Some("image/gif".into()),
-                            range: None,
-                        },
-                        checked: None,
+                    origin.map(|origin| Reference {
+                        digest: origin.digest,
+                        content_type: Some("image/gif".into()),
+                        range: None,
                     })
                 })
                 .map_err(|error| match error {
@@ -292,36 +320,66 @@ impl MediaStore {
         }
         let account = account_key(account);
         let source = source_key(source)?;
-        let row: Option<RefCheckRow> = self
+        let row: Option<(Vec<u8>, Vec<u8>)> = self
             .read_index(move |tx| {
                 tx.query_row(
-                    "SELECT refs.digest,metadata,files.checked_bytes,files.checked_modified_ns
+                    "SELECT digest,metadata
                      FROM refs
-                     JOIN files ON files.digest=refs.digest
                      WHERE account=?1
                      AND source=?2",
                     params![account, source],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                    |row| Ok((row.get(0)?, row.get(1)?)),
                 )
                 .optional()
             })
             .await?;
-        row.map(|(digest, bytes, checked_bytes, checked_modified_ns)| {
+        row.map(|(digest, bytes)| {
             let reference: Reference =
                 serde_json::from_slice(&bytes).map_err(|_| MediaError::InvalidData)?;
             if digest != reference.digest {
                 return Err(MediaError::InvalidData);
             }
-            let checked = match (checked_bytes, checked_modified_ns) {
-                (Some(length), Some(modified_ns)) => Instance::from_stored(length, modified_ns),
-                _ => None,
-            };
-            Ok(StoredReference { reference, checked })
+            Ok(reference)
         })
         .transpose()
     }
 
-    #[cfg(test)]
+    /// Read-only batch lookup of held references for a set of serialized source keys, used so
+    /// unchanged emoji pages skip disk writes and exclusive write-gate admission.
+    pub(super) async fn references_for_sources(
+        &self,
+        account: AccountId,
+        sources: Vec<Vec<u8>>,
+    ) -> Result<HashMap<Vec<u8>, [u8; 32]>, MediaError> {
+        if sources.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let account = account_key(account);
+        let rows: Vec<(Vec<u8>, Vec<u8>)> = self
+            .read_index(move |tx| {
+                let mut stmt =
+                    tx.prepare("SELECT digest FROM refs WHERE account=?1 AND source=?2")?;
+                let mut found = Vec::with_capacity(sources.len());
+                for source in &sources {
+                    if let Some(digest) = stmt
+                        .query_row(params![account, source], |row| row.get::<_, Vec<u8>>(0))
+                        .optional()?
+                    {
+                        found.push((source.clone(), digest));
+                    }
+                }
+                Ok(found)
+            })
+            .await?;
+        let mut out = HashMap::with_capacity(rows.len());
+        for (source, digest) in rows {
+            if let Ok(digest) = <[u8; 32]>::try_from(digest) {
+                out.insert(source, digest);
+            }
+        }
+        Ok(out)
+    }
+
     pub(super) async fn grant(
         &self,
         session: Session,
@@ -329,23 +387,11 @@ impl MediaStore {
         source: MediaSource,
         reference: Reference,
     ) -> Result<(), MediaError> {
-        self.grant_in(session, generation, source, reference, None, None)
+        self.grant_in(session, generation, source, reference, None)
             .await
     }
 
-    pub(super) async fn grant_checked(
-        &self,
-        session: Session,
-        generation: crate::Generation,
-        source: MediaSource,
-        reference: Reference,
-        checked: Option<Instance>,
-    ) -> Result<(), MediaError> {
-        self.grant_in(session, generation, source, reference, None, checked)
-            .await
-    }
-
-    /// Grants `reference` like [`Self::grant_checked`], its file kept in the video space as
+    /// Grants `reference` like [`Self::grant`], its file kept in the video space as
     /// `length_bytes` long. A file already held stays where it is held.
     pub(super) async fn grant_video(
         &self,
@@ -356,15 +402,8 @@ impl MediaStore {
         length_bytes: u64,
     ) -> Result<(), MediaError> {
         let length_bytes = i64::try_from(length_bytes).map_err(|_| MediaError::TooLarge)?;
-        self.grant_in(
-            session,
-            generation,
-            source,
-            reference,
-            Some(length_bytes),
-            None,
-        )
-        .await
+        self.grant_in(session, generation, source, reference, Some(length_bytes))
+            .await
     }
 
     async fn grant_in(
@@ -374,258 +413,283 @@ impl MediaStore {
         source: MediaSource,
         reference: Reference,
         video_bytes: Option<i64>,
-        checked: Option<Instance>,
     ) -> Result<(), MediaError> {
         let account_id = session.account();
         let account = account_key(account_id);
         let listeners = announcer(&session, &source);
         let source_bytes = source_key(&source)?;
         let metadata = serde_json::to_vec(&reference).map_err(|_| MediaError::InvalidData)?;
-        let (checked_bytes, checked_modified_ns) = checked
-            .and_then(Instance::stored)
-            .map_or((None, None), |(b, m)| (Some(b), Some(m)));
-        let changed = self
+        let _flush = self.flush_lock.lock().await;
+        let pending_touches = self.drain_pending_touches();
+        let touch_digests: Vec<[u8; 32]> = pending_touches.iter().map(|(d, _)| *d).collect();
+        let result = self
             .writer
             .cache_write(move |tx| {
                 session
                     .inner
                     .epochs
-                    .apply(generation, || -> Result<bool, MediaError> {
-                        let order: i64 = tx.query_row(
-                            "SELECT coalesce(max(last_used),0)+1 FROM files",
+                    .apply(generation, || -> Result<(), MediaError> {
+                        let mut order: i64 = tx.query_row(
+                            "SELECT coalesce(max(last_used),0) FROM files",
                             [],
                             |row| row.get(0),
                         )?;
-                        tx.execute(
-                            "INSERT INTO files(digest,last_used,video_bytes,checked_bytes,checked_modified_ns)
-                             VALUES(?1,?2,?3,?4,?5)
-                             ON CONFLICT(digest)
-                             DO UPDATE SET last_used=excluded.last_used,
-                                           checked_bytes=coalesce(excluded.checked_bytes,files.checked_bytes),
-                                           checked_modified_ns=coalesce(excluded.checked_modified_ns,files.checked_modified_ns)",
-                            params![
-                                reference.digest.as_slice(),
-                                order,
-                                video_bytes,
-                                checked_bytes,
-                                checked_modified_ns
-                            ],
-                        )?;
-                        let previous: Option<Vec<u8>> = tx
-                            .query_row(
-                                "SELECT digest FROM refs WHERE account=?1 AND source=?2",
-                                params![account, source_bytes],
-                                |row| row.get(0),
-                            )
-                            .optional()?;
-                        // The same bytes again leave the reference (and a read checking it) as
-                        // they were, and change nothing anyone shows.
-                        if previous.as_deref() == Some(reference.digest.as_slice()) {
-                            return Ok(false);
+                        if !touch_digests.is_empty() {
+                            let mut stmt = tx.prepare(
+                                "UPDATE files SET last_used=MAX(last_used,?1) WHERE digest=?2",
+                            )?;
+                            for digest in touch_digests {
+                                order += 1;
+                                stmt.execute(params![order, digest.as_slice()])?;
+                            }
                         }
-                        tx.execute(
-                            "INSERT INTO refs(account,source,digest,metadata)
-                             VALUES(?1,?2,?3,?4)
-                             ON CONFLICT(account,source)
-                             DO UPDATE SET digest=excluded.digest,metadata=excluded.metadata",
-                            params![account, source_bytes, reference.digest.as_slice(), metadata],
+                        order += 1;
+                        let changed = upsert_file_and_ref(
+                            tx,
+                            &account,
+                            &source_bytes,
+                            &reference.digest,
+                            &metadata,
+                            video_bytes,
+                            order,
                         )?;
-                        ring(listeners.as_ref());
-                        Ok(true)
+                        if changed {
+                            ring(listeners.as_ref());
+                        }
+                        Ok(())
                     })?
             })
-            .await?;
-        self.refreshes.clear_absent(account_id, &source);
-        if changed {
-            self.bump_ref_version();
+            .await;
+        if result.is_err() && !pending_touches.is_empty() {
+            self.remerge_pending_touches(pending_touches);
         }
+        result?;
+        self.refreshes.clear_absent(account_id, &source);
         Ok(())
     }
 
-    /// Grants a batch of `(source, reference, checked)` entries (such as an emoji page) in one
-    /// SQLite transaction under the caller's media write gate.
+    /// Grants a batch of `(source, reference)` entries (such as an emoji page) in bounded SQLite
+    /// transactions under the caller's media write gate.
     pub(super) async fn grant_batch(
         &self,
         session: Session,
         generation: crate::Generation,
-        entries: Vec<(MediaSource, Reference, Option<Instance>)>,
+        entries: Vec<(MediaSource, Reference)>,
     ) -> Result<(), MediaError> {
         if entries.is_empty() {
             return Ok(());
         }
         let account = account_key(session.account());
         let mut prepared = Vec::with_capacity(entries.len());
-        for (source, reference, checked) in entries {
+        for (source, reference) in entries {
             let source_bytes = source_key(&source)?;
             let metadata = serde_json::to_vec(&reference).map_err(|_| MediaError::InvalidData)?;
-            let (checked_bytes, checked_modified_ns) = checked
-                .and_then(Instance::stored)
-                .map_or((None, None), |(b, m)| (Some(b), Some(m)));
-            prepared.push((
-                source_bytes,
-                reference.digest,
-                metadata,
-                checked_bytes,
-                checked_modified_ns,
-            ));
+            prepared.push((source_bytes, reference.digest, metadata));
         }
-        let any_changed = self
-            .writer
-            .cache_write(move |tx| {
-                session
-                    .inner
-                    .epochs
-                    .apply(generation, || -> Result<bool, MediaError> {
-                        let mut order: i64 = tx.query_row(
-                            "SELECT coalesce(max(last_used),0) FROM files",
-                            [],
-                            |row| row.get(0),
-                        )?;
-                        let mut any_changed = false;
-                        let mut upsert_file = tx.prepare(
-                            "INSERT INTO files(digest,last_used,video_bytes,checked_bytes,checked_modified_ns)
-                             VALUES(?1,?2,NULL,?3,?4)
-                             ON CONFLICT(digest)
-                             DO UPDATE SET last_used=excluded.last_used,
-                                           checked_bytes=coalesce(excluded.checked_bytes,files.checked_bytes),
-                                           checked_modified_ns=coalesce(excluded.checked_modified_ns,files.checked_modified_ns)",
-                        )?;
-                        let mut select_ref = tx.prepare(
-                            "SELECT digest FROM refs WHERE account=?1 AND source=?2",
-                        )?;
-                        let mut upsert_ref = tx.prepare(
-                            "INSERT INTO refs(account,source,digest,metadata)
-                             VALUES(?1,?2,?3,?4)
-                             ON CONFLICT(account,source)
-                             DO UPDATE SET digest=excluded.digest,metadata=excluded.metadata",
-                        )?;
-                        for (source_bytes, digest, metadata, checked_bytes, checked_modified_ns) in
-                            prepared
-                        {
-                            order += 1;
-                            upsert_file.execute(params![
-                                digest.as_slice(),
-                                order,
-                                checked_bytes,
-                                checked_modified_ns
-                            ])?;
-                            let previous: Option<Vec<u8>> = select_ref
-                                .query_row(params![account, source_bytes], |row| row.get(0))
-                                .optional()?;
-                            if previous.as_deref() == Some(digest.as_slice()) {
-                                continue;
+        let flush = self.flush_lock.lock().await;
+        if let Err(error) = self.flush_pending_locked(&flush).await {
+            log::warn!("deferred media LRU flush before batch grant failed: {error}");
+        }
+        // Each entry updates up to 2 rows (files + refs); chunk at 200 to stay well under the
+        // storage worker's 500-row transaction budget.
+        for chunk in prepared.chunks(200) {
+            let chunk: Vec<(Vec<u8>, [u8; 32], Vec<u8>)> = chunk.to_vec();
+            let session = session.clone();
+            let account = account.clone();
+            self.writer
+                .cache_write(move |tx| {
+                    session
+                        .inner
+                        .epochs
+                        .apply(generation, || -> Result<(), MediaError> {
+                            let mut order: i64 = tx.query_row(
+                                "SELECT coalesce(max(last_used),0) FROM files",
+                                [],
+                                |row| row.get(0),
+                            )?;
+                            for (source_bytes, digest, metadata) in chunk {
+                                order += 1;
+                                upsert_file_and_ref(
+                                    tx,
+                                    &account,
+                                    &source_bytes,
+                                    &digest,
+                                    &metadata,
+                                    None,
+                                    order,
+                                )?;
                             }
-                            upsert_ref.execute(params![
-                                account,
-                                source_bytes,
-                                digest.as_slice(),
-                                metadata
-                            ])?;
-                            any_changed = true;
-                        }
-                        Ok(any_changed)
-                    })?
-            })
-            .await?;
-        if any_changed {
-            self.bump_ref_version();
+                            Ok(())
+                        })?
+                })
+                .await?;
         }
         Ok(())
     }
 
-    /// Records a cache-hit LRU touch (and optional verified file instance) for coalesced batch
-    /// persistence, scheduling a single debounced background flush instead of blocking every read
-    /// on a synchronous SQLite write transaction.
-    pub(super) fn note_access(&self, digest: [u8; 32], checked: Option<Instance>) {
-        let should_spawn = {
+    fn drain_pending_touches(&self) -> Vec<([u8; 32], u64)> {
+        let mut ordered: Vec<([u8; 32], u64)> = {
             let mut pending = self
                 .pending_updates
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            pending.touches.push(digest);
-            if let Some((length, modified_ns)) = checked.and_then(Instance::stored) {
-                pending.checks.insert(digest, (length, modified_ns));
+            if pending.touches.is_empty() {
+                return Vec::new();
             }
-            let urgent = pending.touches.len() >= PENDING_FLUSH_THRESHOLD;
-            if pending.scheduled {
-                None
-            } else {
-                pending.scheduled = true;
-                Some(urgent)
-            }
+            pending.touches.drain().collect()
         };
-        if let Some(urgent) = should_spawn {
-            let store = self.clone();
-            if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                handle.spawn(async move {
-                    if !urgent {
-                        tokio::time::sleep(PENDING_FLUSH_DELAY).await;
-                    }
-                    let _ = store.flush_pending_updates().await;
-                });
+        ordered.sort_unstable_by_key(|(_, seq)| *seq);
+        ordered
+    }
+
+    fn remerge_pending_touches(&self, failed: Vec<([u8; 32], u64)>) {
+        let mut pending = self
+            .pending_updates
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for (digest, seq) in failed {
+            if pending.touches.len() >= MAX_PENDING_TOUCHES
+                && !pending.touches.contains_key(&digest)
+            {
+                break;
             }
+            pending
+                .touches
+                .entry(digest)
+                .and_modify(|existing| {
+                    if seq > *existing {
+                        *existing = seq;
+                    }
+                })
+                .or_insert(seq);
         }
     }
 
-    /// Flushes all coalesced `last_used` touches and verified-file instance checks in one SQLite
-    /// transaction. Called automatically before eviction so LRU ordering is exact.
-    pub(super) async fn flush_pending_updates(&self) -> Result<(), MediaError> {
-        let (touches, checks) = {
+    /// Records a cache-hit LRU touch into the bounded, already-coalesced pending map, waking any
+    /// scheduled debounce timer immediately once `PENDING_FLUSH_THRESHOLD` unique digests queue up.
+    pub(super) fn note_access(&self, digest: [u8; 32]) {
+        let (spawn_task, wake_now) = {
             let mut pending = self
                 .pending_updates
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            pending.scheduled = false;
-            if pending.touches.is_empty() && pending.checks.is_empty() {
-                return Ok(());
+            pending.next_seq = pending.next_seq.wrapping_add(1);
+            let seq = pending.next_seq;
+            if !pending.touches.contains_key(&digest)
+                && pending.touches.len() >= MAX_PENDING_TOUCHES
+            {
+                // Bounded capacity: drop the oldest pending touch to stay well below the storage
+                // worker's 500-row transaction budget.
+                if let Some(oldest) = pending
+                    .touches
+                    .iter()
+                    .min_by_key(|(_, s)| **s)
+                    .map(|(k, _)| *k)
+                {
+                    pending.touches.remove(&oldest);
+                }
             }
-            let touches = std::mem::take(&mut pending.touches);
-            let checks = std::mem::take(&mut pending.checks);
-            (touches, checks)
+            pending.touches.insert(digest, seq);
+            let urgent = pending.touches.len() >= PENDING_FLUSH_THRESHOLD;
+            if pending.scheduled {
+                (false, urgent)
+            } else {
+                pending.scheduled = true;
+                (true, urgent)
+            }
         };
-        // Keep only the last occurrence of each digest so recency order is preserved with minimal
-        // SQLite statements.
-        let mut seen = std::collections::HashSet::with_capacity(touches.len());
-        let mut ordered = Vec::with_capacity(touches.len());
-        for digest in touches.into_iter().rev() {
-            if seen.insert(digest) {
-                ordered.push(digest);
-            }
+        if wake_now {
+            self.pending_notify.notify_one();
         }
-        ordered.reverse();
-        self.writer
-            .cache_write(move |tx| -> Result<(), MediaError> {
-                if !ordered.is_empty() {
-                    let mut order: i64 =
-                        tx.query_row("SELECT coalesce(max(last_used),0) FROM files", [], |row| {
-                            row.get(0)
-                        })?;
-                    let mut stmt = tx.prepare("UPDATE files SET last_used=?1 WHERE digest=?2")?;
-                    for digest in ordered {
-                        order += 1;
-                        stmt.execute(params![order, digest.as_slice()])?;
+        if spawn_task && let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let store = self.clone();
+            handle.spawn(async move {
+                let mut immediate = wake_now;
+                loop {
+                    if !immediate {
+                        tokio::select! {
+                            biased;
+                            () = store.pending_notify.notified() => {}
+                            () = tokio::time::sleep(PENDING_FLUSH_DELAY) => {}
+                        }
+                    }
+                    if let Err(error) = store.flush_pending_updates().await {
+                        log::warn!("deferred media LRU flush failed: {error}");
+                    }
+                    let next = {
+                        let mut pending = store
+                            .pending_updates
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner);
+                        if pending.touches.is_empty() {
+                            pending.scheduled = false;
+                            None
+                        } else {
+                            Some(pending.touches.len() >= PENDING_FLUSH_THRESHOLD)
+                        }
+                    };
+                    match next {
+                        Some(urgent) => immediate = urgent,
+                        None => break,
                     }
                 }
-                if !checks.is_empty() {
-                    let mut stmt = tx.prepare(
-                        "UPDATE files SET checked_bytes=?2,checked_modified_ns=?3 WHERE digest=?1",
-                    )?;
-                    for (digest, (length_bytes, modified_ns)) in checks {
-                        stmt.execute(params![digest.as_slice(), length_bytes, modified_ns])?;
-                    }
+            });
+        }
+    }
+
+    async fn flush_pending_locked(
+        &self,
+        _flush: &tokio::sync::MutexGuard<'_, ()>,
+    ) -> Result<(), MediaError> {
+        let ordered = self.drain_pending_touches();
+        if ordered.is_empty() {
+            return Ok(());
+        }
+        let digests: Vec<[u8; 32]> = ordered.iter().map(|(d, _)| *d).collect();
+        let result = self
+            .writer
+            .cache_write(move |tx| -> Result<(), MediaError> {
+                let mut order: i64 =
+                    tx.query_row("SELECT coalesce(max(last_used),0) FROM files", [], |row| {
+                        row.get(0)
+                    })?;
+                let mut stmt =
+                    tx.prepare("UPDATE files SET last_used=MAX(last_used,?1) WHERE digest=?2")?;
+                for digest in digests {
+                    order += 1;
+                    stmt.execute(params![order, digest.as_slice()])?;
                 }
                 Ok(())
             })
-            .await
+            .await;
+        if let Err(error) = result {
+            self.remerge_pending_touches(ordered);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Flushes all coalesced `last_used` touches in one bounded SQLite transaction, serialized by
+    /// `flush_lock` so `evict_one` never selects a victim while a background flush is uncommitted.
+    pub(super) async fn flush_pending_updates(&self) -> Result<(), MediaError> {
+        let flush = self.flush_lock.lock().await;
+        self.flush_pending_locked(&flush).await
     }
 
     /// Marks `digest`'s file the most recently used, so eviction takes it last.
     pub(super) fn touch(&self, digest: [u8; 32]) {
-        self.note_access(digest, None);
+        self.note_access(digest);
+    }
+
+    #[cfg(test)]
+    pub(super) fn pending_touch_count(&self) -> usize {
+        self.pending_updates
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .touches
+            .len()
     }
 }
-
-type RefCheckRow = (Vec<u8>, Vec<u8>, Option<i64>, Option<i64>);
 
 /// Who hears that a picture reads differently, and which picture.
 #[derive(Clone)]

@@ -419,3 +419,30 @@ fn authoritative_404_avatar_is_negatively_cached_until_invalidated_while_errors_
     })??;
     f.finish()
 }
+
+#[test]
+fn oversized_avatar_is_rejected_at_small_visual_limit() -> Result {
+    let f = Fixture::new(Config::default())?;
+    f.run(async {
+        let (session, other) = accounts(&f).await?;
+        let user = other.account().user();
+        let avatar = MediaSource::UserAvatar { user };
+        let oversized = vec![0xAB; papo_api::media::SMALL_VISUAL_LIMIT_BYTES + 1];
+        f.server()
+            .set_encoded_media(avatar_answer(user, &oversized, 200))
+            .await?;
+        let Err(error) = session.media().fetch(avatar).await else {
+            panic!("oversized avatar must be rejected");
+        };
+        assert!(
+            matches!(
+                error,
+                MediaError::TooLarge | MediaError::Transport(papo_api::media::MediaError::TooLarge)
+            ),
+            "expected TooLarge, got {error:?}"
+        );
+        assert!(error.is_permanent());
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}

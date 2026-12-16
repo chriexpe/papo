@@ -72,9 +72,15 @@ async fn embed_image(
         .await
         .map_err(papo_api::media::MediaError::from)?;
     let encoded = embed.image_data.ok_or(MediaError::Unavailable)?;
+    if encoded.len() > (papo_api::media::SMALL_VISUAL_LIMIT_BYTES / 3 + 1) * 4 {
+        return Err(MediaError::TooLarge);
+    }
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(encoded)
         .map_err(|_| MediaError::InvalidData)?;
+    if bytes.len() > papo_api::media::SMALL_VISUAL_LIMIT_BYTES {
+        return Err(MediaError::TooLarge);
+    }
     let mut headers = reqwest::header::HeaderMap::new();
     let content_type = embed
         .thumbnail

@@ -3,6 +3,13 @@
 use crate::{Error, RestClient, Uuid, routes};
 use reqwest::header;
 
+/// Maximum encoded size accepted for small visual representations (avatars, thumbnails, embed
+/// images) so concurrent interactive downloads stay within a tight memory ceiling.
+pub const SMALL_VISUAL_LIMIT_BYTES: usize = 10 * 1024 * 1024;
+
+/// Maximum encoded size accepted for full-object attachments and blobs.
+const FULL_MEDIA_LIMIT_BYTES: usize = 100 * 1024 * 1024;
+
 /// A single inclusive HTTP byte range.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ByteRange {
@@ -242,11 +249,12 @@ impl RestClient {
     /// # Errors
     /// Returns transport failure or backend rejection.
     pub async fn attachment_thumbnail_bytes(&self, id: Uuid) -> Result<MediaResponse, MediaError> {
-        self.download_bytes(
+        self.download_bytes_bounded(
             &routes::GET_ATTACHMENTS_FILE_ID_THUMBNAIL,
             &[id.to_string()],
             None,
             false,
+            SMALL_VISUAL_LIMIT_BYTES,
         )
         .await
     }
@@ -274,11 +282,12 @@ impl RestClient {
     /// # Errors
     /// Returns transport failure or backend rejection.
     pub async fn public_user_avatar_bytes(&self, id: Uuid) -> Result<MediaResponse, MediaError> {
-        self.download_bytes(
+        self.download_bytes_bounded(
             &routes::GET_USERS_USER_ID_AVATAR,
             &[id.to_string()],
             None,
             true,
+            SMALL_VISUAL_LIMIT_BYTES,
         )
         .await
     }
@@ -288,11 +297,12 @@ impl RestClient {
     /// # Errors
     /// Returns transport failure or backend rejection.
     pub async fn public_webhook_avatar_bytes(&self, id: Uuid) -> Result<MediaResponse, MediaError> {
-        self.download_bytes(
+        self.download_bytes_bounded(
             &routes::GET_WEBHOOKS_WEBHOOK_ID_AVATAR,
             &[id.to_string()],
             None,
             true,
+            SMALL_VISUAL_LIMIT_BYTES,
         )
         .await
     }
@@ -303,6 +313,18 @@ impl RestClient {
         values: &[String],
         range: Option<ByteRange>,
         anonymous: bool,
+    ) -> Result<MediaResponse, MediaError> {
+        self.download_bytes_bounded(route, values, range, anonymous, FULL_MEDIA_LIMIT_BYTES)
+            .await
+    }
+
+    async fn download_bytes_bounded(
+        &self,
+        route: &routes::Route,
+        values: &[String],
+        range: Option<ByteRange>,
+        anonymous: bool,
+        limit_bytes: usize,
     ) -> Result<MediaResponse, MediaError> {
         let range = range.map(ByteRange::header_value).transpose()?;
         let mut request = if anonymous {
@@ -320,7 +342,7 @@ impl RestClient {
         };
         let status = response.status().as_u16();
         let headers = representation_headers(response.headers());
-        let bytes = bounded_body(response, 100 * 1024 * 1024).await?;
+        let bytes = bounded_body(response, limit_bytes).await?;
         Ok(MediaResponse {
             status,
             bytes,
@@ -372,7 +394,7 @@ impl RestClient {
             .into());
         }
         let headers = representation_headers(response.headers());
-        let bytes = bounded_body(response, 100 * 1024 * 1024).await?;
+        let bytes = bounded_body(response, SMALL_VISUAL_LIMIT_BYTES).await?;
         Ok(MediaResponse {
             status: status.as_u16(),
             bytes,

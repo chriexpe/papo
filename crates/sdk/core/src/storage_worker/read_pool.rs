@@ -1,7 +1,9 @@
-//! Bounded blocking read connections; no read transaction survives its query callback.
+//! Bounded blocking read connections with safe idle reuse; no read transaction survives its
+//! query callback and no idle connection ever pins a WAL snapshot.
 
 use std::{
-    path::PathBuf,
+    collections::HashMap,
+    path::{Path, PathBuf},
     sync::{Arc, Condvar, Mutex},
     time::{Duration, Instant},
 };
@@ -15,6 +17,70 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use super::WorkerError;
 use crate::data_root::ProfileLease;
 
+const IDLE_TTL: Duration = Duration::from_secs(30);
+const MAX_TOTAL_IDLE: usize = 16;
+
+struct IdleConnection {
+    connection: Connection,
+    last_used: Instant,
+    #[cfg(unix)]
+    identity: (u64, u64),
+}
+
+#[cfg(unix)]
+fn file_identity(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.dev(), meta.ino()))
+}
+
+struct IdlePool {
+    epoch: u64,
+    connections: HashMap<PathBuf, Vec<IdleConnection>>,
+    total: usize,
+}
+
+impl IdlePool {
+    fn new() -> Self {
+        Self {
+            epoch: 0,
+            connections: HashMap::new(),
+            total: 0,
+        }
+    }
+
+    fn prune_expired(&mut self, now: Instant) {
+        self.connections.retain(|_, list| {
+            let before = list.len();
+            list.retain(|entry| now.saturating_duration_since(entry.last_used) <= IDLE_TTL);
+            self.total = self.total.saturating_sub(before - list.len());
+            !list.is_empty()
+        });
+    }
+
+    fn evict_oldest(&mut self) {
+        let oldest = self
+            .connections
+            .iter()
+            .filter_map(|(path, list)| {
+                list.iter()
+                    .enumerate()
+                    .min_by_key(|(_, entry)| entry.last_used)
+                    .map(|(index, entry)| (path.clone(), index, entry.last_used))
+            })
+            .min_by_key(|(_, _, last_used)| *last_used);
+        if let Some((path, index, _)) = oldest
+            && let Some(list) = self.connections.get_mut(&path)
+        {
+            list.swap_remove(index);
+            self.total = self.total.saturating_sub(1);
+            if list.is_empty() {
+                self.connections.remove(&path);
+            }
+        }
+    }
+}
+
 /// Shared bound on active read connections; cancellation retains the permit until
 /// the blocking query actually finishes. Connections never retain a WAL snapshot.
 #[derive(Clone)]
@@ -23,9 +89,11 @@ pub struct ReadPool {
 }
 
 struct ReadFence {
+    max_connections: usize,
     capacity: Arc<Semaphore>,
     active: Mutex<usize>,
     finished: Condvar,
+    idle: Mutex<IdlePool>,
     _profile_lease: Option<Arc<ProfileLease>>,
 }
 
@@ -52,13 +120,42 @@ impl Default for ReadPool {
     }
 }
 
+fn open_readonly(path: &Path) -> rusqlite::Result<Connection> {
+    let mut connection = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    connection.busy_timeout(Duration::ZERO)?;
+    connection.pragma_update(None, "query_only", "ON")?;
+    connection.authorizer(Some(|context: AuthContext<'_>| {
+        let allowed = match context.action {
+            AuthAction::Read { .. }
+            | AuthAction::Select
+            | AuthAction::Recursive
+            | AuthAction::Transaction { .. } => true,
+            AuthAction::Function { function_name } => {
+                !function_name.eq_ignore_ascii_case("load_extension")
+            }
+            _ => false,
+        };
+        if allowed {
+            Authorization::Allow
+        } else {
+            Authorization::Deny
+        }
+    }))?;
+    Ok(connection)
+}
+
 impl ReadPool {
     fn with_capacity(max_connections: usize, profile_lease: Option<Arc<ProfileLease>>) -> Self {
         Self {
             inner: Arc::new(ReadFence {
+                max_connections,
                 capacity: Arc::new(Semaphore::new(max_connections)),
                 active: Mutex::new(0),
                 finished: Condvar::new(),
+                idle: Mutex::new(IdlePool::new()),
                 _profile_lease: profile_lease,
             }),
         }
@@ -94,6 +191,30 @@ impl ReadPool {
         Ok(Self::with_capacity(max_connections, lease))
     }
 
+    /// Closes all idle cached read connections for `path` and invalidates any currently active
+    /// queries so they drop their connections on completion instead of returning them to the pool.
+    /// Call before deleting or rebuilding a SQLite database file.
+    pub fn evict_path(&self, path: &Path) {
+        let mut idle = self
+            .inner
+            .idle
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        idle.epoch = idle.epoch.wrapping_add(1);
+        if let Some(removed) = idle.connections.remove(path) {
+            idle.total = idle.total.saturating_sub(removed.len());
+        }
+    }
+
+    #[cfg(test)]
+    fn idle_count(&self) -> usize {
+        self.inner
+            .idle
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .total
+    }
+
     /// Run one owned query batch in one query-only read transaction off the runtime.
     /// Callbacks must be finite and return owned data; they cannot retain a connection.
     ///
@@ -123,41 +244,80 @@ impl ReadPool {
                 _permit: permit,
             }
         };
+        let fence = Arc::clone(&self.inner);
         tokio::task::spawn_blocking(move || {
             let _active_read = active_read;
-            let mut connection = Connection::open_with_flags(
-                path,
-                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-            )?;
-            connection.busy_timeout(Duration::ZERO)?;
-            connection.pragma_update(None, "query_only", "ON")?;
-            connection.authorizer(Some(|context: AuthContext<'_>| {
-                let allowed = match context.action {
-                    AuthAction::Read { .. }
-                    | AuthAction::Select
-                    | AuthAction::Recursive
-                    | AuthAction::Transaction { .. } => true,
-                    AuthAction::Function { function_name } => {
-                        !function_name.eq_ignore_ascii_case("load_extension")
+            #[cfg(unix)]
+            let current_identity = file_identity(&path);
+            let (reused, taken_epoch) = {
+                let mut idle = fence
+                    .idle
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                idle.prune_expired(Instant::now());
+                let mut popped = 0usize;
+                let conn = idle.connections.get_mut(&path).and_then(|list| {
+                    while let Some(entry) = list.pop() {
+                        popped += 1;
+                        #[cfg(unix)]
+                        if current_identity != Some(entry.identity) {
+                            continue;
+                        }
+                        return Some(entry.connection);
                     }
-                    _ => false,
-                };
-                if allowed {
-                    Authorization::Allow
-                } else {
-                    Authorization::Deny
+                    None
+                });
+                idle.total = idle.total.saturating_sub(popped);
+                if idle.connections.get(&path).is_some_and(Vec::is_empty) {
+                    idle.connections.remove(&path);
                 }
-            }))?;
+                (conn, idle.epoch)
+            };
+            let mut connection = match reused {
+                Some(connection) => connection,
+                None => open_readonly(&path)?,
+            };
             let transaction = connection.transaction()?;
             let result = query(&transaction)?;
             transaction.commit()?;
+            #[cfg(unix)]
+            let put_identity = current_identity.or_else(|| file_identity(&path));
+            if !fence.capacity.is_closed() {
+                let mut idle = fence
+                    .idle
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                if idle.epoch == taken_epoch && !fence.capacity.is_closed() {
+                    let per_path_count = idle.connections.get(&path).map_or(0, Vec::len);
+                    #[cfg(unix)]
+                    let can_pool = per_path_count < fence.max_connections && put_identity.is_some();
+                    #[cfg(not(unix))]
+                    let can_pool = per_path_count < fence.max_connections;
+                    if can_pool {
+                        if idle.total >= MAX_TOTAL_IDLE {
+                            idle.evict_oldest();
+                        }
+                        idle.connections
+                            .entry(path)
+                            .or_default()
+                            .push(IdleConnection {
+                                connection,
+                                last_used: Instant::now(),
+                                #[cfg(unix)]
+                                identity: put_identity.unwrap_or((0, 0)),
+                            });
+                        idle.total += 1;
+                    }
+                }
+            }
             Ok::<T, WorkerError>(result)
         })
         .await
         .map_err(|_| WorkerError::CallbackPanicked)?
     }
 
-    /// Reject new reads; admitted blocking reads retain permits until actually finished.
+    /// Reject new reads and drop all idle pooled connections; admitted blocking reads retain
+    /// permits until actually finished.
     pub fn stop_admission(&self) {
         let _active = self
             .inner
@@ -165,6 +325,14 @@ impl ReadPool {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.inner.capacity.close();
+        let mut idle = self
+            .inner
+            .idle
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        idle.epoch = idle.epoch.wrapping_add(1);
+        idle.connections.clear();
+        idle.total = 0;
     }
 
     /// Stop admission and wait outside the runtime for all blocking reads to close.

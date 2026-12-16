@@ -193,3 +193,28 @@ fn canceled_read_retains_profile_lease_until_blocking_connection_closes() {
     drop(runtime);
     assert!(weak.upgrade().is_none());
 }
+
+#[test]
+fn idle_connections_are_reused_and_evict_path_releases_them() {
+    let directory = tempfile::tempdir().expect("directory");
+    let path = directory.path().join("reuse.sqlite");
+    let _connection = fixture(&path);
+    let runtime = runtime();
+    let pool = ReadPool::default();
+    let first: i64 = runtime
+        .block_on(pool.query(path.clone(), |tx| {
+            tx.query_row("SELECT value FROM fixture", [], |row| row.get(0))
+        }))
+        .expect("first");
+    assert_eq!(first, 1);
+    assert_eq!(pool.idle_count(), 1);
+    let second: i64 = runtime
+        .block_on(pool.query(path.clone(), |tx| {
+            tx.query_row("SELECT value FROM fixture", [], |row| row.get(0))
+        }))
+        .expect("second");
+    assert_eq!(second, 1);
+    assert_eq!(pool.idle_count(), 1);
+    pool.evict_path(&path);
+    assert_eq!(pool.idle_count(), 0);
+}

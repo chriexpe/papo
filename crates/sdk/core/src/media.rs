@@ -32,10 +32,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{
     path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, AtomicUsize},
-    },
+    sync::{Arc, atomic::AtomicUsize},
 };
 use tokio::sync::{Notify, OnceCell, RwLock};
 
@@ -186,6 +183,22 @@ impl MediaSource {
                 | MediaSource::WebhookAvatar { .. }
         )
     }
+
+    /// Whether this source is a small interactive UI visual (thumbnails, avatars, emojis,
+    /// server icon, embed images) that uses the dedicated small-visual download/read pools
+    /// (bounded to `SMALL_VISUAL_LIMIT_BYTES` on download) so it never stalls behind large
+    /// full-size attachments.
+    pub(crate) fn is_small_visual(&self) -> bool {
+        matches!(
+            self,
+            MediaSource::Thumbnail(_)
+                | MediaSource::UserAvatar { .. }
+                | MediaSource::WebhookAvatar { .. }
+                | MediaSource::EmbedImage { .. }
+                | MediaSource::Emoji { .. }
+                | MediaSource::ServerIcon
+        )
+    }
 }
 
 impl MediaError {
@@ -247,7 +260,6 @@ pub(crate) struct MediaStore {
     index_ready: Arc<OnceCell<()>>,
     registry: crate::Registry,
     gate: Arc<RwLock<()>>,
-    ref_version: Arc<AtomicU64>,
     lease: Arc<crate::data_root::ProfileLease>,
     /// Bounded 2-slot pool for potentially large full-object downloads so they never monopolize
     /// bandwidth or in-memory staging while awaiting the media gate.
@@ -262,12 +274,17 @@ pub(crate) struct MediaStore {
     flights: flights::Flights,
     refreshes: refreshes::Refreshes,
     reads: Arc<tokio::sync::Semaphore>,
+    /// Dedicated 4-slot read pool for small interactive visual media so avatars, emojis, and
+    /// thumbnails read concurrently without increasing the 2-slot memory bound on large objects.
+    small_reads: Arc<tokio::sync::Semaphore>,
     #[cfg(test)]
     read_probe: Arc<std::sync::Mutex<Option<files::ReadProbe>>>,
     pins: pins::ReadPins,
     /// Content files checked against their digest this launch, as they were then.
     verified: stream::Verified,
     pending_updates: Arc<std::sync::Mutex<index::PendingUpdates>>,
+    pending_notify: Arc<Notify>,
+    flush_lock: Arc<tokio::sync::Mutex<()>>,
     collection: Arc<std::sync::Mutex<collection::Scan>>,
     /// The credential-free HTTP client for provider media and catalogs, built once so its
     /// connections are reused.
@@ -288,7 +305,6 @@ impl MediaStore {
             index_ready: Arc::new(OnceCell::new()),
             registry: storage.registry(),
             gate: Arc::new(RwLock::new(())),
-            ref_version: Arc::new(AtomicU64::new(0)),
             lease: Arc::clone(&storage.registry().lease),
             fetches: Arc::new(tokio::sync::Semaphore::new(2)),
             small_fetches: Arc::new(tokio::sync::Semaphore::new(4)),
@@ -298,12 +314,15 @@ impl MediaStore {
             owned_acquisitions: Arc::new(tokio::sync::Semaphore::new(2)),
             flights: flights::Flights::default(),
             refreshes: refreshes::Refreshes::default(),
-            reads: Arc::new(tokio::sync::Semaphore::new(4)),
+            reads: Arc::new(tokio::sync::Semaphore::new(2)),
+            small_reads: Arc::new(tokio::sync::Semaphore::new(4)),
             #[cfg(test)]
             read_probe: Arc::default(),
             pins: pins::ReadPins::default(),
             verified: stream::Verified::default(),
             pending_updates: Arc::default(),
+            pending_notify: Arc::new(Notify::new()),
+            flush_lock: Arc::new(tokio::sync::Mutex::new(())),
             collection: Arc::default(),
             anonymous: Arc::default(),
             video_space: videos::VideoSpace::default(),

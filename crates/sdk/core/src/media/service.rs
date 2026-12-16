@@ -251,18 +251,14 @@ impl Drop for ForegroundWaiter<'_> {
     }
 }
 
-fn is_small_visual(source: &MediaSource) -> bool {
-    matches!(
-        source,
-        MediaSource::Thumbnail(_)
-            | MediaSource::UserAvatar { .. }
-            | MediaSource::WebhookAvatar { .. }
-            | MediaSource::EmbedImage { .. }
-    )
-}
+/// Maximum time a background refresh yields to continuous foreground traffic before taking its
+/// dedicated single background slot, preventing starvation while keeping bursts responsive.
+const BACKGROUND_YIELD_CAP: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// Acquires a bounded download slot, separating small interactive visual media (thumbnails,
-/// avatars) from large attachments and prioritizing foreground requests over background refreshes.
+/// avatars, embed images — each strictly capped at `SMALL_VISUAL_LIMIT_BYTES`) from full-size
+/// attachments and prioritizing foreground requests over background refreshes without starving
+/// background work indefinitely.
 async fn acquire_fetch_admission(
     store: &MediaStore,
     source: &MediaSource,
@@ -271,14 +267,16 @@ async fn acquire_fetch_admission(
     Result<tokio::sync::OwnedSemaphorePermit, tokio::sync::AcquireError>,
     Option<tokio::sync::OwnedSemaphorePermit>,
 )> {
-    let pool = if is_small_visual(source) {
+    let pool = if source.is_small_visual() {
         &store.small_fetches
     } else {
         &store.fetches
     };
     loop {
         if flight.is_foreground() {
-            let _waiter = is_small_visual(source).then(|| ForegroundWaiter::enter(store));
+            let _waiter = source
+                .is_small_visual()
+                .then(|| ForegroundWaiter::enter(store));
             let permit = tokio::select! {
                 biased;
                 () = flight.unwanted() => return None,
@@ -286,7 +284,7 @@ async fn acquire_fetch_admission(
             };
             return Some((permit, None));
         }
-        // Background refresh: cap concurrency to 1 and yield while foreground small-media
+        // Background refresh: cap concurrency to 1 and yield briefly while foreground small-media
         // requests wait, promoting immediately if a foreground caller joins this flight.
         let bg_permit = tokio::select! {
             biased;
@@ -298,6 +296,7 @@ async fn acquire_fetch_admission(
             },
         };
         let mut promoted = false;
+        let yield_deadline = tokio::time::Instant::now() + BACKGROUND_YIELD_CAP;
         while store.foreground_waiters.load(Ordering::Acquire) > 0 {
             let notified = store.foreground_idle.notified();
             if store.foreground_waiters.load(Ordering::Acquire) == 0 {
@@ -310,6 +309,7 @@ async fn acquire_fetch_admission(
                     promoted = true;
                     break;
                 }
+                () = tokio::time::sleep_until(yield_deadline) => break,
                 () = notified => {}
             }
         }
@@ -451,7 +451,7 @@ async fn store_download(
     session.inner.epochs.validate(epoch.generation)?;
     let range = super::ranges::normalize(&source, &mut response)?;
     let bytes: Arc<[u8]> = response.bytes.into();
-    let (digest, checked) = store.install_with_instance(Arc::clone(&bytes)).await?;
+    let digest = store.install(Arc::clone(&bytes)).await?;
     let text = |name| {
         response
             .headers
@@ -461,7 +461,7 @@ async fn store_download(
     };
     let content_type = text(reqwest::header::CONTENT_TYPE);
     store
-        .grant_checked(
+        .grant(
             session.clone(),
             epoch.generation,
             source,
@@ -470,7 +470,6 @@ async fn store_download(
                 content_type: content_type.clone(),
                 range,
             },
-            checked,
         )
         .await?;
     session.inner.epochs.validate(epoch.generation)?;

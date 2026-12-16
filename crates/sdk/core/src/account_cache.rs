@@ -161,6 +161,7 @@ impl AccountCaches {
             };
             let mut closed = Arc::clone(&cache.serial).lock_owned().await;
             *closed = true;
+            inner.readers.evict_path(&cache.path);
             let result = cache.writer.close().await.map_err(CacheError::from);
             registered.take();
             result
@@ -211,6 +212,7 @@ impl AccountCaches {
                 registered.take();
             }
             let path = inner.root.account_cache(account);
+            inner.readers.evict_path(&path);
             tokio::task::spawn_blocking(move || {
                 for suffix in ["-wal", "-shm", ""] {
                     let mut target = path.as_os_str().to_os_string();

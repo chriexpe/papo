@@ -9,7 +9,6 @@ impl MediaStore {
         let gate = std::sync::Arc::new(std::sync::Arc::clone(&self.gate).write_owned().await);
         self.flights.end(account, |_| true);
         self.refreshes.clear_account(account);
-        self.bump_ref_version();
         let account = account_key(account);
         loop {
             let account = account.clone();
@@ -88,7 +87,6 @@ impl MediaStore {
         let Some(digest) = self.evictable(space).await? else {
             return Ok(None);
         };
-        self.bump_ref_version();
         loop {
             let changed: usize = self.writer.cache_write(move |tx| -> Result<_, MediaError> {
                 Ok(tx.execute("DELETE FROM refs WHERE rowid IN (SELECT rowid FROM refs WHERE digest=?1 LIMIT 100)", [digest.as_slice()])?)

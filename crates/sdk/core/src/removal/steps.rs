@@ -75,6 +75,7 @@ impl RemovalJobs {
 
     async fn delete_cache(&self, account: AccountId) -> Result<(), Failure> {
         let path = self.root.account_cache(account);
+        self.registry.readers.evict_path(&path);
         let outgoing = self.root.outgoing_files(account);
         let scratch = self.root.outgoing_scratch(account);
         let lease = std::sync::Arc::clone(&self.registry.lease);

@@ -111,13 +111,13 @@ impl MediaStore {
                 if held.is_some_and(|held| held.digest == digest) {
                     return Ok(());
                 }
-                let (digest, checked) = self.install_with_instance(bytes.into()).await?;
+                let digest = self.install(bytes.into()).await?;
                 let reference = Reference {
                     digest,
                     content_type: None,
                     range: None,
                 };
-                self.grant_checked(session.clone(), generation, source, reference, checked)
+                self.grant(session.clone(), generation, source, reference)
                     .await
             }
             Stated::None => self.revoke_current(session, generation, &source).await,

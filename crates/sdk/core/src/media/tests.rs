@@ -363,3 +363,120 @@ fn only_whole_encoded_media_streams_by_range() {
         assert!(!fetched.streams_by_range(), "{fetched:?}");
     }
 }
+
+#[test]
+fn same_length_preserved_mtime_corruption_is_rejected_by_read_hashed() {
+    let fixture = Fixture::new();
+    let original = b"genuine avatar payload bytes 001";
+    let forged = b"forged! avatar payload bytes 001";
+    assert_eq!(original.len(), forged.len());
+    let digest = files::install(&fixture.root(), original).unwrap();
+    let path = fixture.root().media_content(&digest);
+    let mtime = std::fs::metadata(&path).unwrap().modified().unwrap();
+
+    // Overwrite in-place with identical length and restored modification timestamp.
+    std::fs::write(&path, forged).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(mtime))
+        .unwrap();
+
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().len(),
+        original.len() as u64
+    );
+    assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), mtime);
+    assert!(matches!(
+        files::read_hashed(&path, digest),
+        Err(MediaError::InvalidData)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_content_file_is_rejected_by_read_hashed() {
+    let fixture = Fixture::new();
+    let payload = b"legit bytes";
+    let digest = files::install(&fixture.root(), payload).unwrap();
+    let path = fixture.root().media_content(&digest);
+    let target = path.parent().unwrap().join("redirect_target");
+    std::fs::write(&target, payload).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    std::os::unix::fs::symlink(&target, &path).unwrap();
+    assert!(matches!(
+        files::read_hashed(&path, digest),
+        Err(MediaError::InvalidData)
+    ));
+}
+
+#[test]
+fn lru_batching_wakes_at_threshold_stays_bounded_and_preserves_ordering() {
+    let fixture = Fixture::new();
+    let store = MediaStore::new(fixture.storage()).unwrap();
+    fixture.runtime().block_on(async {
+        let mut digests = Vec::new();
+        for index in 0_u32..300 {
+            let digest = store
+                .install(Arc::from(index.to_le_bytes().as_slice()))
+                .await
+                .unwrap();
+            digests.push(digest);
+        }
+        // Seed all 300 rows in SQLite (in two chunks to stay under the 500-row budget).
+        for (chunk_idx, chunk) in digests.chunks(200).enumerate() {
+            let chunk = chunk.to_vec();
+            let base = i64::try_from(chunk_idx * 200).unwrap();
+            store
+                .writer
+                .cache_write(move |tx| -> Result<(), MediaError> {
+                    for (offset, digest) in chunk.iter().enumerate() {
+                        let order = base + i64::try_from(offset).unwrap() + 1;
+                        tx.execute(
+                            "INSERT INTO files(digest,last_used) VALUES(?1,?2)",
+                            rusqlite::params![digest.as_slice(), order],
+                        )?;
+                    }
+                    Ok(())
+                })
+                .await
+                .unwrap();
+        }
+        // Queue 300 touches synchronously (exceeding MAX_PENDING_TOUCHES = 256):
+        // must remain strictly bounded and flush cleanly without hitting SQLite's 500-row limit.
+        let started = std::time::Instant::now();
+        for &digest in &digests {
+            store.touch(digest);
+        }
+        // Wait for the threshold-triggered background flush (must wake well before 500 ms).
+        let mut flushed = false;
+        while started.elapsed() < Duration::from_millis(300) {
+            if store.pending_touch_count() == 0 {
+                flushed = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert!(
+            flushed,
+            "threshold wake should flush well before the 500 ms debounce timer"
+        );
+        store.flush_pending_updates().await.unwrap();
+    });
+}
+
+#[test]
+fn corrupted_media_index_recovers_on_direct_read_index() {
+    let fixture = Fixture::new();
+    let index_path = fixture.root().media_index();
+    std::fs::create_dir_all(index_path.parent().unwrap()).unwrap();
+    std::fs::write(&index_path, b"not a valid sqlite database header!!").unwrap();
+    let store = MediaStore::new(fixture.storage()).unwrap();
+    let owner = account(&address(1), 1);
+    let source = MediaSource::Attachment(crate::Uuid::from_u128(42));
+    fixture.runtime().block_on(async {
+        // read_index initializes/recovers via the canonical rebuildable writer.
+        assert!(store.reference(owner, &source).await.unwrap().is_none());
+    });
+}

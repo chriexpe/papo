@@ -3,4 +3,5 @@
     <files-path name="uploads" path="uploads/" />
     <cache-path name="media" path="media-exports/" />
     <cache-path name="updates" path="updates/" />
+    <cache-path name="notification-pictures" path="notification-pictures/" />
 </paths>

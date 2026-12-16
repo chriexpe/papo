@@ -2,25 +2,33 @@ package io.github.chriexpe.papo.compose.notifications
 
 import android.app.Application
 import android.util.Log
+import androidx.core.app.Person
 import com.papo.sdk.ServerListState
 import com.papo.sdk.generated.FfiAccountId
+import com.papo.sdk.generated.FfiAvatarOwner
 import com.papo.sdk.generated.FfiClient
+import com.papo.sdk.generated.FfiMediaSource
 import com.papo.sdk.generated.FfiNotificationDelivery
+import com.papo.sdk.generated.FfiReadingSnapshot
 import com.papo.sdk.generated.FfiSession
 import com.papo.sdk.notificationDeliveries
+import com.papo.sdk.sdkObservation
 import com.papo.sdk.serverListDeliveries
 import io.github.chriexpe.papo.compose.session.AppSdk
 import io.github.chriexpe.papo.compose.session.SdkOpening
 import io.github.chriexpe.papo.compose.ui.conversation.name
-import io.github.chriexpe.papo.compose.ui.messages.messageId
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** How long a failed account loop first waits before it asks for the session again. */
 private const val FIRST_RETRY_MS = 5_000L
@@ -40,6 +48,9 @@ internal class AppNotifications(private val application: Application, private va
     private val loops = mutableMapOf<FfiAccountId, Job>()
     private var started = false
 
+    /** One card change at a time, so a card read and rewritten never loses a line. */
+    private val posting = Mutex()
+
     /** Starts following the accounts once the SDK profile is open; later calls do nothing. */
     fun start() {
         if (started) return
@@ -58,7 +69,13 @@ internal class AppNotifications(private val application: Application, private va
                 list.apply(delivery)
                 val accounts = list.accounts.items.map { it.id }.toSet()
                 val several = list.servers.items.size >= 2
-                loops.keys.filterNot { it in accounts }.forEach { loops.remove(it)?.cancel() }
+                loops.keys
+                    .filterNot { it in accounts }
+                    .forEach { gone ->
+                        loops.remove(gone)?.cancel()
+                        // A removed account leaves no card, shortcut or picture behind.
+                        DeliveryNotifications.forget(application, gone)
+                    }
                 accounts
                     .filterNot { it in loops }
                     .forEach { account ->
@@ -80,7 +97,10 @@ internal class AppNotifications(private val application: Application, private va
                 val session = client.waitForSession(account)
                 wait = FIRST_RETRY_MS
                 showMessageText(session)
-                session.notificationDeliveries().collect { show(session, it, several()) }
+                coroutineScope {
+                    launch { clearWhenRead(session) }
+                    session.notificationDeliveries().collect { show(session, it, several()) }
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
@@ -108,10 +128,35 @@ internal class AppNotifications(private val application: Application, private va
     }
 
     /**
+     * Takes a card down once its conversation is read past its newest message here or on another
+     * device (the SDK adopts another device's read live).
+     */
+    private suspend fun clearWhenRead(session: FfiSession) {
+        val account = session.account()
+        sdkObservation<_, FfiReadingSnapshot>(
+                open = { session.observeReading() },
+                next = { it.next() },
+                cancel = { it.cancel() },
+            )
+            .collect { snapshot ->
+                val reads =
+                    snapshot.channels
+                        .mapNotNull { channel ->
+                            val state = channel.state
+                            listOfNotNull(state.localPoint, state.uploadedPoint)
+                                .reduceOrNull { a, b -> if (a.isBefore(b)) b else a }
+                                ?.let { channel.channelId to it }
+                        }
+                        .toMap()
+                posting.withLock { DeliveryNotifications.clearRead(application, account, reads) }
+            }
+    }
+
+    /**
      * Shows the deliveries a background run claimed (`backgroundSync` returns them rather than
      * queueing them): the same check, words and look as a live one.
      */
-    fun showClaimed(client: FfiClient, deliveries: List<FfiNotificationDelivery>) {
+    suspend fun showClaimed(client: FfiClient, deliveries: List<FfiNotificationDelivery>) {
         val several =
             runCatching { client.observeServers() }
                 .getOrNull()
@@ -130,26 +175,87 @@ internal class AppNotifications(private val application: Application, private va
         }
     }
 
-    private fun show(session: FfiSession, delivery: FfiNotificationDelivery, several: Boolean) {
+    private suspend fun show(
+        session: FfiSession,
+        delivery: FfiNotificationDelivery,
+        several: Boolean,
+    ) {
         val notifications = session.notifications()
-        try {
-            val view = delivery.snapshot()
-            // A banner for a channel the account no longer reads is dropped.
-            if (runCatching { notifications.validateTarget(view.target) }.isFailure) return
-            val location = view.target.location()
-            val text = notifications.deliveryText(delivery)
-            val names = lazy { memberNames(session) }
-            val words = NotificationWords.of(text, several) { names.value[it] }
-            DeliveryNotifications.post(
-                application,
-                NotifiedMessage(location.account, location.channelId, location.messageId),
-                words,
-                view.sound,
-            )
-        } finally {
-            notifications.release()
-        }
+        val added =
+            try {
+                val view = delivery.snapshot()
+                // A banner for a channel the account no longer reads is dropped.
+                if (runCatching { notifications.validateTarget(view.target) }.isFailure) return
+                val location = view.target.location()
+                val text = notifications.deliveryText(delivery)
+                val names = lazy { memberNames(session) }
+                val words = NotificationWords.of(text, several) { names.value[it] }
+                // The three pictures load side by side, each within its own time budget.
+                val (avatar, serverIcon, picture) =
+                    coroutineScope {
+                        val avatar = async {
+                            text.senderAvatar?.source()?.let {
+                                NotificationPictures.icon(session, it)
+                            }
+                        }
+                        val serverIcon = async {
+                            if (view.direct) null
+                            else NotificationPictures.icon(session, FfiMediaSource.ServerIcon)
+                        }
+                        val picture = async {
+                            text.picture?.let {
+                                NotificationPictures.picture(
+                                    application,
+                                    session,
+                                    it,
+                                    location.account,
+                                    location.channelId,
+                                    location.messageId,
+                                )
+                            }
+                        }
+                        Triple(avatar.await(), serverIcon.await(), picture.await())
+                    }
+                val sender =
+                    Person.Builder()
+                        .setName(words.sender)
+                        .setKey(text.senderAvatar?.key() ?: words.sender)
+                        .setIcon(avatar)
+                        .build()
+                CardMessage(
+                    message =
+                        NotifiedMessage(location.account, location.channelId, location.messageId),
+                    at = view.at,
+                    words = words,
+                    direct = view.direct,
+                    sender = sender,
+                    conversationIcon = if (view.direct) avatar else serverIcon,
+                    picture = picture,
+                    sound = view.sound,
+                )
+            } finally {
+                notifications.release()
+            }
+        posting.withLock { DeliveryNotifications.post(application, added) }
     }
+
+    /** Where the SDK reads the sender's picture; null when it names none. */
+    private fun FfiAvatarOwner.source(): FfiMediaSource? =
+        when (this) {
+            is FfiAvatarOwner.User -> FfiMediaSource.UserAvatar(userId)
+            is FfiAvatarOwner.Webhook -> FfiMediaSource.WebhookAvatar(webhookId)
+            else -> null
+        }
+
+    /**
+     * A person's key on the card, so one sender keeps one avatar across lines; null when unknown.
+     */
+    private fun FfiAvatarOwner.key(): String? =
+        when (this) {
+            is FfiAvatarOwner.User -> "user:$userId"
+            is FfiAvatarOwner.Webhook -> "webhook:$webhookId"
+            else -> null
+        }
 
     /** The account's listed members' names, read once for a mention in a notification. */
     private fun memberNames(session: FfiSession): Map<String, String> {

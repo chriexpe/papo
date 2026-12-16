@@ -19,9 +19,18 @@ flatpak-builder --user --force-clean --install-deps-from=flathub \
     "$out/build" "$manifest"
 
 files="$out/build/files"
-test -s "$files/lib/libWPEWebKit-2.0.so.1"
+if [[ ! -s "$files/lib/libWPEWebKit-2.0.so.1" ]]; then
+    echo "BaseApp is missing /app/lib/libWPEWebKit-2.0.so.1" >&2
+    exit 1
+fi
 for process in WPEWebProcess WPENetworkProcess WPEGPUProcess; do
-    test -x "$files/libexec/wpe-webkit-2.0/$process"
+    if [[ ! -x "$files/libexec/wpe-webkit-2.0/$process" ]]; then
+        echo "BaseApp is missing executable $process" >&2
+        exit 1
+    fi
 done
-test ! -e "$files/ruby/bin/ruby"
+if [[ -e "$files/ruby/bin/ruby" ]]; then
+    echo "BaseApp still contains the Ruby build tool" >&2
+    exit 1
+fi
 flatpak build-bundle "$out/repo" "$out/$id.flatpak" "$id" "$branch"

@@ -45,10 +45,15 @@ modules:
   - name: woff2
     buildsystem: cmake-ninja
     config-opts:
+      # GNUInstallDirs can choose lib64. Use the same path as the Flatpak loader.
+      - -DCMAKE_INSTALL_LIBDIR=lib
       - -DCMAKE_BUILD_TYPE=Release
       - -DBUILD_SHARED_LIBS=ON
       # woff2 1.0.2 asks for a CMake older than 3.5, which CMake 4 refuses.
       - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    # Catch a layout mismatch before spending hours on WebKit.
+    post-install:
+      - test -s /app/lib/libwoff2dec.so
     cleanup:
       - /bin
       - /include
@@ -78,6 +83,7 @@ modules:
       no-debuginfo: true
     config-opts:
       - -DPORT=WPE
+      - -DCMAKE_INSTALL_LIBDIR=lib
       - -DCMAKE_BUILD_TYPE=Release
       - -DENABLE_WPE_PLATFORM=ON
       - -DENABLE_WPE_PLATFORM_HEADLESS=ON

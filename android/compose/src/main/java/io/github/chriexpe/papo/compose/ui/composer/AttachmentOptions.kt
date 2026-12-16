@@ -73,7 +73,10 @@ internal fun AttachmentOptions(
     val extension = attachmentExtension(tile.filename)
     var stem by rememberSaveable(tile.key) { mutableStateOf(attachmentStem(tile.filename)) }
     var spoiler by rememberSaveable(tile.key) { mutableStateOf(tile.spoiler) }
-    var removeMetadata by rememberSaveable(tile.key) { mutableStateOf(tile.anonymized) }
+    // The choice, not whether this file is cleaned yet: a file still being inspected, or one the
+    // switch only shows for once inspected, keeps "Anonymize new attachments".
+    var removeMetadata by
+        rememberSaveable(tile.key) { mutableStateOf(tile.edit.anonymize != FfiAnonymize.OFF) }
     // A name drawn here is the SDK's random shape, so cleaning keeps it rather than draw another.
     var drawn by rememberSaveable(tile.key) { mutableStateOf(tile.edit.randomNameChosen) }
     var error by remember { mutableStateOf("") }
@@ -95,7 +98,7 @@ internal fun AttachmentOptions(
                     tile.edit.copy(crop = framing.crop, quarterTurns = framing.turns.toUByte())
                 )
         )
-    val anonymize = if (removeMetadata) FfiAnonymize.WHERE_SUPPORTED else FfiAnonymize.OFF
+    val anonymize = appliedAnonymize(canStrip, removeMetadata, tile.edit.anonymize)
     val grid = tile.trimming
     when (mediaEditor) {
         MediaEditor.Audio ->
@@ -283,6 +286,24 @@ internal fun AttachmentOptions(
         }
     }
 }
+
+/**
+ * What Apply writes as a file's anonymization: the switch's choice while it shows, else the file's
+ * own, unchanged. A hidden switch is no choice, so a rename or a spoiler never turns cleaning off
+ * for a file the SDK can't clean (with cleaning on it refuses one rather than send it as it is) or
+ * hasn't inspected yet. Turned on, a stricter choice already made stays.
+ */
+internal fun appliedAnonymize(
+    switchShown: Boolean,
+    removeMetadata: Boolean,
+    current: FfiAnonymize,
+): FfiAnonymize =
+    when {
+        !switchShown -> current
+        !removeMetadata -> FfiAnonymize.OFF
+        current == FfiAnonymize.OFF -> FfiAnonymize.WHERE_SUPPORTED
+        else -> current
+    }
 
 internal fun attachmentSize(bytes: Long): String =
     if (bytes >= 1024 * 1024) "${bytes / (1024 * 1024)} MB"

@@ -246,7 +246,7 @@ impl PartialEq for TimelineItem {
     }
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
+#[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum ItemIdentity {
     Local(Uuid),
     Message(Uuid),

@@ -17,45 +17,52 @@ impl Session {
         let session = self.clone();
         self.client
             .dispatch(async move {
-                let result = async {
-                    let epoch = session.inner.epochs.current();
-                    session.inner.epochs.validate(epoch.generation)?;
-                    let store = &session.inner.history;
-                    let connection = store
-                        .connection
-                        .read()
-                        .await
-                        .clone()
-                        .ok_or(HistoryError::Unverified)?;
-                    let channel = store.verified_channel(channel).await?;
-                    channel.last_access.store(
-                        store.access.fetch_add(1, Ordering::Relaxed),
-                        Ordering::Relaxed,
-                    );
-                    session
-                        .restore_history(&channel, &connection.cache, epoch.generation)
-                        .await?;
-                    if session
-                        .client
-                        .inner
-                        .media
-                        .opened(session.account(), channel.id)
-                        .await
-                        .is_err()
-                    {
+                let result =
+                    async {
+                        let epoch = session.inner.epochs.current();
+                        session.inner.epochs.validate(epoch.generation)?;
+                        let store = &session.inner.history;
+                        let connection = store
+                            .connection
+                            .read()
+                            .await
+                            .clone()
+                            .ok_or(HistoryError::Unverified)?;
+                        let channel = store.verified_channel(channel).await?;
+                        channel.last_access.store(
+                            store.access.fetch_add(1, Ordering::Relaxed),
+                            Ordering::Relaxed,
+                        );
                         session
-                            .client
-                            .inner
-                            .disk_status
-                            .send_replace(crate::DiskStatus::Fault(crate::DiskFault::Media));
+                            .restore_history(&channel, &connection.cache, epoch.generation)
+                            .await?;
+                        // Record channel LRU order for disk retention off the critical open path so
+                        // first-message presentation never blocks behind media_index writes.
+                        let media_session = session.clone();
+                        let opened_channel = channel.id;
+                        let media_token = session.inner.tasks.token();
+                        session.client.inner.runtime.spawn(async move {
+                            let _token = media_token;
+                            if media_session
+                                .client
+                                .inner
+                                .media
+                                .opened(media_session.account(), opened_channel)
+                                .await
+                                .is_err()
+                            {
+                                media_session.client.inner.disk_status.send_replace(
+                                    crate::DiskStatus::Fault(crate::DiskFault::Media),
+                                );
+                            }
+                        });
+                        channel.opens.fetch_add(1, Ordering::Relaxed);
+                        Ok(HistoryHandle {
+                            session: session.clone(),
+                            channel,
+                        })
                     }
-                    channel.opens.fetch_add(1, Ordering::Relaxed);
-                    Ok(HistoryHandle {
-                        session: session.clone(),
-                        channel,
-                    })
-                }
-                .await;
+                    .await;
                 Ok(result)
             })
             .await

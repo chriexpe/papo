@@ -11,13 +11,14 @@ use super::{
     channel::CacheConnection, merge::Ticket, model::Model, ordering::Point,
 };
 
-pub(super) async fn page(
+pub(super) async fn page_cancellable(
     handle: &HistoryHandle,
     connection: &CacheConnection,
     ticket: Ticket,
+    cancel: Option<&tokio_util::sync::CancellationToken>,
 ) -> Result<HistoryPage, HistoryError> {
     let newest = ticket.cursor.is_none() && ticket.order == HistoryOrder::Desc;
-    let (result, _) = server_page(handle, connection, ticket).await?;
+    let (result, _) = server_page_cancellable(handle, connection, ticket, cancel).await?;
     let epoch = handle.session.inner.epochs.current();
     if newest && epoch.generation == result.generation {
         let handle = handle.clone();
@@ -69,6 +70,50 @@ pub(super) async fn server_page(
     connection: &CacheConnection,
     ticket: Ticket,
 ) -> Result<(HistoryPage, Option<Point>), HistoryError> {
+    server_page_cancellable(handle, connection, ticket, None).await
+}
+
+async fn fetch_messages(
+    handle: &HistoryHandle,
+    connection: &CacheConnection,
+    epoch: &crate::generation::Epoch,
+    query: &HistoryQuery<'_>,
+    cancel: Option<&tokio_util::sync::CancellationToken>,
+) -> Result<papo_api::wire::MessageListResponse, HistoryError> {
+    let request = handle
+        .session
+        .client
+        .inner
+        .request(connection.rest.messages(handle.channel.id, query));
+    let response = if let Some(cancel) = cancel {
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => return Err(ClientError::Superseded.into()),
+            () = handle.session.inner.root.cancelled() => return Err(handle.account_closed()),
+            () = epoch.cancel.cancelled() => return Err(ClientError::Superseded.into()),
+            response = request => response,
+        }
+    } else {
+        request.await
+    };
+    match response {
+        Ok(response) => Ok(response),
+        Err(error) => Err(rejection(handle, &connection.cache, epoch.generation, error).await),
+    }
+}
+
+/// Executes one server page request. When `cancel` is supplied, cancellation stops waiting on the
+/// network request cleanly, but once a response has been admitted into the canonical state lock
+/// the merge, persistence, and publication finish coherently without mid-commit interruption.
+pub(super) async fn server_page_cancellable(
+    handle: &HistoryHandle,
+    connection: &CacheConnection,
+    ticket: Ticket,
+    cancel: Option<&tokio_util::sync::CancellationToken>,
+) -> Result<(HistoryPage, Option<Point>), HistoryError> {
+    if cancel.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+        return Err(ClientError::Superseded.into());
+    }
     let epoch = handle.session.inner.epochs.current();
     let generation = epoch.generation;
     if generation.get() != ticket.generation {
@@ -83,16 +128,10 @@ pub(super) async fn server_page(
         limit: Some(limit),
     };
     let pending = handle.session.inner.history.unscoped.request(generation);
-    let response = handle
-        .session
-        .client
-        .inner
-        .request(connection.rest.messages(handle.channel.id, &query))
-        .await;
-    let response = match response {
-        Ok(response) => response,
-        Err(error) => return Err(rejection(handle, &connection.cache, generation, error).await),
-    };
+    let response = fetch_messages(handle, connection, &epoch, &query, cancel).await?;
+    if cancel.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+        return Err(ClientError::Superseded.into());
+    }
     handle.check(generation)?;
     if response.channel_id.as_deref().map(Model::id).transpose()? != Some(ticket.channel) {
         return Err(HistoryError::InvalidPage);
@@ -101,7 +140,13 @@ pub(super) async fn server_page(
     let has_more = response.has_more.ok_or(HistoryError::InvalidPage)?;
     let points = ticket.validate(&messages, has_more)?;
     let oldest_requested = points.last().cloned();
+    // From here through publication, never abort on caller cancellation: once admitted, the
+    // canonical model mutation, persistence commit, and snapshot publication finish atomically
+    // (still fenced by generation and session epochs).
     let mut state = handle.channel.state.lock().await;
+    if cancel.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+        return Err(ClientError::Superseded.into());
+    }
     handle.check(generation)?;
     state
         .ensure(&connection.cache, ticket.channel, generation)

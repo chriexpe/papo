@@ -37,39 +37,9 @@ pub(super) struct Publication {
 struct Payload {
     revision: u64,
     key: super::message_key::MessageKey,
-    /// Lazily encoded canonical JSON bytes, populated only when an existing message is updated
-    /// and needs byte-level equality checking to preserve `Arc<Message>` identity.
-    bytes: Option<Arc<[u8]>>,
-    /// Byte estimate tracked for residency budget accounting without eagerly encoding every row.
+    /// Encoded entry size sourced from `state.entry_bytes` for residency accounting.
     size_bytes: usize,
     message: Arc<Message>,
-}
-
-/// Fast, allocation-free byte-size estimate of a wire message for residency accounting.
-fn message_size_estimate(message: &Message) -> usize {
-    let opt_str = |s: &Option<String>| s.as_ref().map_or(0, String::len);
-    let mut total = 64
-        + opt_str(&message.id)
-        + opt_str(&message.channel_id)
-        + opt_str(&message.author_id)
-        + opt_str(&message.content)
-        + opt_str(&message.created_at)
-        + opt_str(&message.edited_at)
-        + opt_str(&message.reply_to)
-        + opt_str(&message.webhook_id);
-    if let Some(attachments) = &message.attachments {
-        total = total.saturating_add(attachments.len().saturating_mul(160));
-    }
-    if let Some(embeds) = &message.embeds {
-        total = total.saturating_add(embeds.len().saturating_mul(256));
-    }
-    if let Some(reactions) = &message.reactions {
-        total = total.saturating_add(reactions.len().saturating_mul(64));
-    }
-    if let Some(own) = &message.user_reactions {
-        total = total.saturating_add(own.len().saturating_mul(48));
-    }
-    total
 }
 
 pub(super) fn published_chunk(chunk: &super::model::Chunk) -> HistoryChunk {
@@ -269,46 +239,28 @@ impl Publication {
         if same && previous.is_some_and(|old| old.revision == entry.revision && old.key == key) {
             return Ok(());
         }
-        let payload = if let Some(old) = previous {
-            let old_bytes = if let Some(bytes) = &old.bytes {
-                Arc::clone(bytes)
-            } else {
-                self.counters
-                    .publication_encodes
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                Arc::from(
-                    serde_json::to_vec(old.message.as_ref())
-                        .map_err(|_| CacheError::InvalidData)?,
-                )
-            };
-            let new_bytes = serde_json::to_vec(message).map_err(|_| CacheError::InvalidData)?;
+        let size_bytes = if let Some(&bytes) = state.entry_bytes.get(&id) {
+            bytes
+        } else {
             self.counters
                 .publication_encodes
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if old_bytes.as_ref() == new_bytes.as_slice() {
-                Payload {
-                    revision: entry.revision,
-                    key,
-                    size_bytes: old_bytes.len(),
-                    bytes: Some(old_bytes),
-                    message: Arc::clone(&old.message),
-                }
-            } else {
-                let size_bytes = new_bytes.len();
-                Payload {
-                    revision: entry.revision,
-                    key,
-                    bytes: Some(new_bytes.into()),
-                    size_bytes,
-                    message: Arc::new(message.clone()),
-                }
+            serde_json::to_vec(message)
+                .map_err(|_| CacheError::InvalidData)?
+                .len()
+        };
+        let payload = if let Some(old) = previous.filter(|old| old.message.as_ref() == message) {
+            Payload {
+                revision: entry.revision,
+                key,
+                size_bytes,
+                message: Arc::clone(&old.message),
             }
         } else {
             Payload {
                 revision: entry.revision,
                 key,
-                bytes: None,
-                size_bytes: message_size_estimate(message),
+                size_bytes,
                 message: Arc::new(message.clone()),
             }
         };

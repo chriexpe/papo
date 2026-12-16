@@ -61,7 +61,7 @@ async fn exercise(client: &Client, server: &TestServer, count: usize) -> Result 
     fixture::event(&mut events, "react_update").await?;
     let after = session.history_diagnostics().await?.work;
     assert_eq!(after.publication_entries - before.publication_entries, 1);
-    assert_eq!(after.publication_encodes - before.publication_encodes, 1);
+    assert_eq!(after.publication_encodes - before.publication_encodes, 0);
     assert!(after.persisted_rows - before.persisted_rows <= 3);
     let live_after = live.subscribe()?.items;
     let focus_after = focused.subscribe()?.items;

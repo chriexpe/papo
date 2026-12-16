@@ -88,7 +88,7 @@ pub(crate) fn project_with_cache(
     let mut originals = Originals::new(raw, scope);
     // Content resolved against another custom emoji catalog is parsed again.
     let same_emojis = previous.emojis == scope.emojis.revision();
-    let reusable: BTreeMap<_, _> = previous
+    let reusable: HashMap<_, _> = previous
         .items
         .iter()
         .map(|item| (item.identity(), item))
@@ -211,7 +211,7 @@ fn insert_deleted_gap_boundaries(
 }
 
 fn resolve_content(
-    reusable: &BTreeMap<ItemIdentity, &Arc<TimelineItem>>,
+    reusable: &HashMap<ItemIdentity, &Arc<TimelineItem>>,
     same_emojis: bool,
     scope: ContentScope<'_>,
     id: Uuid,

@@ -1,6 +1,8 @@
 //! Notification display facts reuse SDK UI authorship/snippet policy; native clients own wording.
 
-use crate::message_presentation::FfiSnippet;
+use crate::{
+    media_source::FfiMediaSource, message::FfiAvatarOwner, message_presentation::FfiSnippet,
+};
 use papo_sdk_ui as ui;
 
 /// Shared notification destination classification.
@@ -22,18 +24,24 @@ pub enum FfiNotificationPlace {
 pub struct FfiNotificationText {
     /// Shared sender name, including original external author identity.
     pub sender: Option<String>,
+    /// Whose picture stands for the sender; None for a bridged identity the server relays none for.
+    pub sender_avatar: Option<FfiAvatarOwner>,
     /// Shared place classification.
     pub place: FfiNotificationPlace,
     /// Admitted source-server name.
     pub server: Option<String>,
     /// Shared one-line preview; absent when notification policy withheld content.
     pub body: Option<FfiSnippet>,
+    /// A small picture of the first attachment; absent without a preview and for anything the
+    /// timeline would cover (spoiler, sensitive, blocked).
+    pub picture: Option<FfiMediaSource>,
 }
 
 impl From<ui::NotificationText> for FfiNotificationText {
     fn from(value: ui::NotificationText) -> Self {
         Self {
             sender: value.sender,
+            sender_avatar: value.sender_avatar.map(Into::into),
             place: match value.place {
                 ui::NotificationPlace::Direct => FfiNotificationPlace::Direct,
                 ui::NotificationPlace::Channel(name) => FfiNotificationPlace::Channel { name },
@@ -41,6 +49,7 @@ impl From<ui::NotificationText> for FfiNotificationText {
             },
             server: value.server,
             body: value.body.map(Into::into),
+            picture: value.picture.map(Into::into),
         }
     }
 }

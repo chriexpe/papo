@@ -194,7 +194,7 @@ flowchart TD
 
 | Plataforma | Arquitetura | Empacotamento |
 | :--- | :--- | :--- |
-| **Linux** | `x86_64` | Flatpak (`.flatpak`, com GStreamer e WPE WebKit embutidos e aviso de atualização) · Arch AUR (`papo-bin`) |
+| **Linux** | `x86_64` | Flatpak (`.flatpak`, com WPE WebKit embutido e GStreamer do Freedesktop e aviso de atualização) · Arch AUR (`papo-bin`) |
 | **Windows** | `x86_64` (Win 10 22H2 / Win 11) | Instalador `.exe` por usuário (sem admin, GStreamer incluso, usa WebView2) |
 | **macOS** | Universal (`arm64` + `x86_64`, macOS 14+) | `.dmg` universal (Apple silicon e Intel, Chaves, ScreenCaptureKit, aviso de atualização) |
 | **Android** | `arm64-v8a` | `.apk` assinado em [GitHub Releases](https://github.com/chriexpe/papo-frontend/releases) |
@@ -231,7 +231,7 @@ cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D war
 bash scripts/papo-desktop-check.sh
 ```
 
-Empacotamento: `scripts/papo-desktop-flatpak.sh` · `scripts/papo-desktop-arch.sh`
+Empacotamento: [Instruções para compilar o Flatpak](packaging/flatpak/README.md) · `scripts/papo-desktop-arch.sh`
 
 </details>
 

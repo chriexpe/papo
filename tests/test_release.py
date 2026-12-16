@@ -2,10 +2,21 @@
 
 from hashlib import sha256
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from scripts.release_assets import render, verify
+
+
+class FlatpakTests(TestCase):
+    def test_published_baseapp_matches_the_current_recipe(self):
+        source = subprocess.check_output(
+            ["scripts/papo-desktop-flatpak-base.sh", "--source-hash"], text=True
+        ).strip()
+        pin = Path("packaging/flatpak/baseapp.lock").read_text()
+        self.assertRegex(pin, rf"^{source} sha256:[0-9a-f]{{64}}$",
+                         "Refresh baseapp.lock from the Flatpak BaseApp workflow summary")
 
 
 class ReleaseTests(TestCase):

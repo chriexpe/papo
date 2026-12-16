@@ -194,7 +194,7 @@ flowchart TD
 
 | Platform | Target | Packaging |
 | :--- | :--- | :--- |
-| **Linux** | `x86_64` | Flatpak (`.flatpak`, self-contained GStreamer & WPE WebKit, update check) · Arch AUR (`papo-bin`) |
+| **Linux** | `x86_64` | Flatpak (`.flatpak`, bundled WPE WebKit, Freedesktop GStreamer, update check) · Arch AUR (`papo-bin`) |
 | **Windows** | `x86_64` (Win 10 22H2 / Win 11) | Per-user `.exe` installer (no admin required, GStreamer bundled, uses WebView2) |
 | **macOS** | Universal (`arm64` + `x86_64`, macOS 14+) | Universal `.dmg` (Apple silicon & Intel, Keychain, ScreenCaptureKit, update check) |
 | **Android** | `arm64-v8a` | Signed `.apk` on [GitHub Releases](https://github.com/chriexpe/papo-frontend/releases) |
@@ -231,7 +231,7 @@ cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D war
 bash scripts/papo-desktop-check.sh
 ```
 
-Packaging: `scripts/papo-desktop-flatpak.sh` · `scripts/papo-desktop-arch.sh`
+Packaging: [Flatpak build instructions](packaging/flatpak/README.md) · `scripts/papo-desktop-arch.sh`
 
 </details>
 

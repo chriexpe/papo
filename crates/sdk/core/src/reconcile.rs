@@ -148,6 +148,12 @@ async fn replay(
         if let Event::Known(KnownEvent::UserSettingsUpdate(update)) = &event {
             crate::notifications::backend::announced(session, epoch.generation, &update.settings)?;
         }
+        if let Event::Known(KnownEvent::ReadState(read)) = &event {
+            collect(session, epoch, socket, journal, async {
+                crate::reading::live_marks::apply(session, connection, epoch.generation, read).await
+            })
+            .await?;
+        }
         if crate::history::live::relevant(&event) {
             collect(session, epoch, socket, journal, async {
                 crate::history::live::apply(session, connection, epoch.generation, &event).await

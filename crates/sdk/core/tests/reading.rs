@@ -3,6 +3,8 @@
 #![cfg(feature = "test-support")]
 
 mod fixture;
+#[path = "reading_cases/live_marks.rs"]
+mod live_marks;
 #[path = "reading_cases/mark_read.rs"]
 mod mark_read;
 #[path = "reading_cases/reconcile.rs"]

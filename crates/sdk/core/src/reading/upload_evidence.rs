@@ -77,7 +77,10 @@ impl Evidence {
             && self.dm.as_ref().map(Arc::as_ptr) == current.dm.as_ref().map(Arc::as_ptr)
             && self.head == current.head
             && self.unresolved == current.unresolved
-            && self.uploaded == current.uploaded
+            // A live `read_state` may advance the accepted mark meanwhile (the reader's own
+            // echo included): the readback stays valid, because `known` carries that mark and
+            // the readback is only ever taken above it.
+            && current.uploaded >= self.uploaded
     }
 }
 

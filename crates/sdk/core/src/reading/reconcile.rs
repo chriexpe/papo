@@ -211,7 +211,7 @@ async fn save_resolved(
     Ok(())
 }
 
-async fn save_admitted_mark(
+pub(super) async fn save_admitted_mark(
     session: &Session,
     channel: Uuid,
     generation: crate::Generation,

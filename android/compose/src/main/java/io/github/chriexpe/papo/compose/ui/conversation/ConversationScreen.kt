@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +45,7 @@ import io.github.chriexpe.papo.compose.composer.sendGif
 import io.github.chriexpe.papo.compose.media.media
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.LocalClientPreferences
+import io.github.chriexpe.papo.compose.session.rememberAccountSwitches
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.call.CallVideoCard
 import io.github.chriexpe.papo.compose.ui.call.LocalCallTuck
@@ -87,7 +90,6 @@ import io.github.chriexpe.papo.compose.ui.messages.newestFirst
 import io.github.chriexpe.papo.compose.ui.messages.rowKey
 import io.github.chriexpe.papo.compose.ui.messages.setReaction
 import io.github.chriexpe.papo.compose.ui.messages.token
-import io.github.chriexpe.papo.compose.ui.theme.LocalMessageAppearance
 import io.github.chriexpe.papo.compose.ui.theme.LocalUiDimensions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -110,6 +112,8 @@ internal fun ConversationScreen(
     onOpenMessage: (channelId: String, messageId: String) -> Unit = { _, _ -> },
 ) {
     val channelRow = scope.channels.rows.items.firstOrNull { it.id == channelId }
+    // A new reply's @ starts at the account's Mention when replying (on until it is known).
+    val mentionWhenReplying = rememberAccountSwitches(scope)?.notifyReply ?: true
     val directRow = scope.directs.rows.items.firstOrNull { it.channelId == channelId }
     val direct = directRow != null
     val channelName =
@@ -258,6 +262,11 @@ internal fun ConversationScreen(
     var pickerTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     var composerHeight by remember { mutableStateOf(90.dp) }
     var highlighted by remember(draftKey) { mutableStateOf<String?>(null) }
+    var heldNewMessagesBefore by remember(draftKey) { mutableStateOf<String?>(null) }
+    var newMessagesCaptured by remember(draftKey) { mutableStateOf(false) }
+    var navigationSerial by remember(draftKey) { mutableLongStateOf(0L) }
+    var jumpWindowRequest by remember(draftKey) { mutableStateOf<Pair<ULong, Int>?>(null) }
+    var pendingSeekRequest by remember(draftKey) { mutableStateOf<Int?>(null) }
     var viewportPhase by
         remember(draftKey) { mutableStateOf<ViewportPhase>(ViewportPhase.Restoring) }
     fun dispatchViewport(event: ViewportEvent) {
@@ -265,7 +274,11 @@ internal fun ConversationScreen(
     }
     // Opened at a message (a search hit): bring it into view and highlight it, as a jump does.
     LaunchedEffect(draftKey) {
-        focusMessage?.let { dispatchViewport(ViewportEvent.JumpRequested(0uL, it)) }
+        focusMessage?.let {
+            val serial = (++navigationSerial).toULong()
+            jumpWindowRequest = serial to request
+            dispatchViewport(ViewportEvent.JumpRequested(serial, it))
+        }
     }
     val positionReady = viewportPhase !is ViewportPhase.Restoring
     val nearBottom by remember {
@@ -301,11 +314,38 @@ internal fun ConversationScreen(
             showingMembers ||
             reactingTo != null
     val currentBlocked by rememberUpdatedState(readingBlocked)
+    val liveUnreadStart =
+        remember(rows) {
+            rows.firstNotNullOfOrNull { (it as? FfiTimelineItem.Unread)?.beforeMessageId }
+        }
+    LaunchedEffect(draftKey, liveUnreadStart, nearBottom, readingBlocked, positionReady) {
+        if (!newMessagesCaptured && rows.any { it.messageId() != null }) {
+            heldNewMessagesBefore = liveUnreadStart
+            newMessagesCaptured = true
+        } else if (
+            heldNewMessagesBefore == null &&
+                liveUnreadStart != null &&
+                (!nearBottom || readingBlocked || !positionReady)
+        ) {
+            heldNewMessagesBefore = liveUnreadStart
+        }
+    }
+    val unreadHaloState =
+        rememberUnreadHaloState(
+            list = listState,
+            rows = rows,
+            catchUp = catchUp,
+            catchUpEnabled = appearance.catchUpHourglass,
+            olderExhausted = window?.olderExhausted == true,
+        )
 
     fun rowAt(index: Int): FfiTimelineItem = rows.newestFirst(index)
     val target: String? =
         (viewportPhase as? ViewportPhase.Navigating)?.target
             ?: (opening as? FfiTimelineOpen.LiveAt)?.messageId?.takeIf { !positionReady }
+
+    val clearsCatchUp =
+        appearance.catchUpHourglass && nearBottom && live && arrivals == 0 && catchUp != null
 
     fun open(
         next: FfiTimelineOpen,
@@ -319,35 +359,37 @@ internal fun ConversationScreen(
         if (id.isBlank()) return
         focus.clearFocus()
         keyboard?.hide()
+        val serial = (++navigationSerial).toULong()
         // A message already in this window is scrolled to; any other opens a window around it.
-        if (rows.none { it.messageId() == id }) open(FfiTimelineOpen.FocusedAt(id))
-        dispatchViewport(ViewportEvent.JumpRequested(request.toULong(), id))
+        if (rows.none { it.messageId() == id }) {
+            open(FfiTimelineOpen.FocusedAt(id))
+            jumpWindowRequest = serial to request
+        } else {
+            jumpWindowRequest = null
+        }
+        dispatchViewport(ViewportEvent.JumpRequested(serial, id))
     }
     fun openOriginal(id: String) {
         latestPhase = LatestPhase.FirstNew
         jumpToMessage(id)
     }
-    fun jumpToLatest(armClear: Boolean = false) {
+    fun jumpToLatest() {
         highlighted = null
-        latestPhase = if (armClear) LatestPhase.ClearCatchUp else LatestPhase.FirstNew
+        jumpWindowRequest = null
+        pendingSeekRequest = null
+        latestPhase = LatestPhase.FirstNew
         dispatchViewport(ViewportEvent.LatestRequested)
         if (!live) open(FfiTimelineOpen.Live)
     }
     fun latestMessages() {
-        if (
-            appearance.catchUpHourglass &&
-                nearBottom &&
-                live &&
-                latestPhase == LatestPhase.ClearCatchUp &&
-                catchUp != null
-        ) {
-            window?.let { coroutines.launch { it.clearCatchUp() } }
+        if (clearsCatchUp) {
+            coroutines.launch { window.clearCatchUp() }
             latestPhase = LatestPhase.FirstNew
         } else if (arrivals > 0 && latestPhase == LatestPhase.FirstNew) {
             val first = reading?.arrivals?.oldestUnseen?.id
             latestPhase = LatestPhase.Latest
             if (first != null) jumpToMessage(first) else jumpToLatest()
-        } else jumpToLatest(armClear = true)
+        } else jumpToLatest()
     }
 
     PositionRows(
@@ -363,15 +405,32 @@ internal fun ConversationScreen(
         dispatch = ::dispatchViewport,
         onLanded = { highlighted = it },
     )
+    LaunchedEffect(shown, reading?.catchUp?.startTargetId) {
+        val seekReq = pendingSeekRequest ?: return@LaunchedEffect
+        val opened = shown ?: return@LaunchedEffect
+        if (opened.failedRequest == seekReq) {
+            pendingSeekRequest = null
+        } else if (opened.request == seekReq) {
+            val startTarget = reading?.catchUp?.startTargetId
+            if (startTarget != null) {
+                pendingSeekRequest = null
+                val serial = (++navigationSerial).toULong()
+                jumpWindowRequest = null
+                dispatchViewport(ViewportEvent.JumpRequested(serial, startTarget))
+            }
+        }
+    }
     LaunchedEffect(windowOpening) {
         val navigating = viewportPhase as? ViewportPhase.Navigating
+        val waitingForRequest = jumpWindowRequest?.takeIf { it.first == navigating?.serial }?.second
         // A jump the SDK refused, or that opened somewhere else (the message is gone), ends; the
         // shown window stays.
         if (
             navigating != null &&
                 shown != null &&
-                (shown.failedRequest == request ||
-                    (shown.request == request &&
+                waitingForRequest != null &&
+                (shown.failedRequest == waitingForRequest ||
+                    (shown.request == waitingForRequest &&
                         shown.anchor != navigating.target &&
                         rows.none { it.messageId() == navigating.target }))
         )
@@ -392,7 +451,7 @@ internal fun ConversationScreen(
         if (highlighted == shown) highlighted = null
     }
     // New messages at the live head follow the reader who is already there.
-    LaunchedEffect(draftKey, rows.lastOrNull()) {
+    LaunchedEffect(draftKey, rows.lastOrNull()?.let(::rowKey)) {
         val free = viewportPhase as? ViewportPhase.Free ?: return@LaunchedEffect
         if (free.following && live) {
             dispatchViewport(ViewportEvent.AutoScrollStarted)
@@ -409,12 +468,6 @@ internal fun ConversationScreen(
             dispatchViewport(
                 ViewportEvent.NearBottomChanged(nearBottom && !listState.isScrollInProgress)
             )
-            if (
-                !free.autoScrolling &&
-                    listState.isScrollInProgress &&
-                    latestPhase == LatestPhase.ClearCatchUp
-            )
-                latestPhase = LatestPhase.FirstNew
         }
     }
     // A focused window that paged down to the newest reopens live at what is shown, as desktop
@@ -470,7 +523,7 @@ internal fun ConversationScreen(
         rememberUpdatedState<(TimelineInteraction) -> Unit> { action ->
             when (action) {
                 is TimelineInteraction.Reply -> {
-                    composer.replyTo(action.id)
+                    composer.replyTo(action.id, mentionWhenReplying)
                     coroutines.launch {
                         withFrameNanos {}
                         composerFocus.requestFocus()
@@ -525,7 +578,6 @@ internal fun ConversationScreen(
                 )
                 .background(MaterialTheme.colorScheme.background)
                 .imePadding()
-                .navigationBarsPadding()
                 .onGloballyPositioned { conversationTop = it.positionInRoot().y }
                 .closePickerOutside(
                     open = picker != null,
@@ -535,6 +587,11 @@ internal fun ConversationScreen(
                     picker = null
                 }
         ) {
+            val navBarBottom =
+                WindowInsets.navigationBars
+                    .exclude(WindowInsets.ime)
+                    .asPaddingValues()
+                    .calculateBottomPadding()
             CompositionLocalProvider(LocalTimelineAnimationsVisible provides (picker == null)) {
                 ConversationRows(
                     scope,
@@ -544,11 +601,15 @@ internal fun ConversationScreen(
                     refused = refused,
                     channelName = channelName,
                     contentPadding =
-                        PaddingValues(top = headerHeight + 8.dp, bottom = composerHeight + 8.dp),
+                        PaddingValues(
+                            top = headerHeight + 8.dp,
+                            bottom = composerHeight + navBarBottom + 8.dp,
+                        ),
                     highlighted = highlighted,
                     // The pressed message stays lit above its sheet (§5); the message replied to or
                     // edited while its bar is open (`docs/design.md` §4, highlight.selected).
                     lit = selected ?: editing?.id ?: composer.reply,
+                    newMessagesBefore = heldNewMessagesBefore,
                     interactive = !overlayBlocking && viewedMedia == null,
                     activePlayer = activeMedia,
                     interactions = routed,
@@ -557,154 +618,180 @@ internal fun ConversationScreen(
                 )
             }
 
-            ConversationReadMarkers(
-                listState,
-                unreadStart =
-                    rows.firstNotNullOfOrNull { (it as? FfiTimelineItem.Unread)?.beforeMessageId },
-                gapStart = catchUp?.startTargetId,
-                gapEnd = catchUp?.endBeforeId,
-                appearance.catchUpHourglass,
-                headerHeight + 8.dp,
-                composerHeight + 8.dp,
-                appearance.avatars && !LocalMessageAppearance.current.extraCompact,
-            )
-
-            // The call row tucks into its capsule while reading older messages or typing (§7.2).
-            val typing = WindowInsets.ime.getBottom(density) > 0
-            val tuck = rememberCallTuck(away = !nearBottom || typing)
-            CompositionLocalProvider(LocalCallTuck provides tuck) {
-                if (header != null) header { headerHeight = it }
-                else
-                    ConversationHeader(
-                        scope,
-                        channelName,
-                        channelTopic,
-                        direct,
-                        descriptionExpanded,
-                        onToggleDescription = {
-                            descriptionTouched = true
-                            descriptionExpanded = !descriptionExpanded
-                        },
-                        onBack = onBack,
-                        onSearch = {
-                            keyboard?.hide()
-                            focus.clearFocus()
-                            searching = true
-                        },
-                        onPins = {
-                            keyboard?.hide()
-                            focus.clearFocus()
-                            showingPins = true
-                        },
-                        onMembers = {
-                            keyboard?.hide()
-                            showingMembers = true
-                        },
-                        onHeight = { headerHeight = it },
-                    )
-            }
-            // The call's video, when it shows here, hangs under the header (§7.3).
-            CallVideoCard(
-                // One gap under the header pill: its height less its own margins, plus the gap.
-                top = headerHeight - LocalUiDimensions.current.floatingPadding * 2 + 8.dp
-            )
-            val clearsCatchUp =
-                appearance.catchUpHourglass &&
-                    nearBottom &&
-                    latestPhase == LatestPhase.ClearCatchUp &&
-                    catchUp != null
-            ConversationShortcuts(
-                composerHeight = composerHeight,
-                hourglass = appearance.catchUpHourglass && catchUp != null,
-                latest =
-                    (!nearBottom || !live || appearance.catchUpHourglass && catchUp != null) &&
-                        rows.isNotEmpty(),
-                arrivals = arrivals,
-                latestLabel =
-                    if (clearsCatchUp) ui(R.string.clear_catch_up_block)
-                    else if (arrivals > 0 && latestPhase == LatestPhase.FirstNew)
-                        ui(R.string.go_to_first_new_message)
-                    else ui(R.string.latest_messages),
-                onHourglass = {
-                    latestPhase = LatestPhase.FirstNew
-                    focus.clearFocus()
-                    keyboard?.hide()
-                    window?.let { from -> open(FfiTimelineOpen.Live) { from.seekCatchUp() } }
-                },
-                onLatest = ::latestMessages,
-            )
-            ConversationComposerBar(
-                scope,
-                channelId,
-                channelName,
-                direct,
-                composer,
-                rows,
-                opening = openingNewer,
-                seeking = seeking,
-                focusRequester = composerFocus,
-                edit = edit,
-                onEditDone = { editing = null },
-                onCancelOpening = { jumpToLatest() },
-                onOpenOriginal = ::openOriginal,
-                onSent = { jumpToLatest() },
-                pickerTab = picker,
-                // A tab's button opens the picker on it, and closes it when it is the open one.
-                // Opening lowers the keyboard (§5); the field taking focus closes the picker.
-                onPicker = { tab ->
-                    if (picker == tab) picker = null
-                    else {
-                        keyboard?.hide()
-                        focus.clearFocus()
-                        picker = tab
-                    }
-                },
-                onFieldFocus = { picker = null },
-                onHeight = { composerHeight = it },
-            )
-            picker?.let { tab ->
-                ExpressionPicker(
-                    scope,
-                    tab,
-                    onPickEmoji = { emoji ->
-                        val token = emoji.composerToken(scope)
-                        val edited = edit
-                        if (token.isEmpty()) Unit
-                        else if (edited != null) edited.draft = edited.draft.insert(token)
-                        else composer.update(composer.draft.insert(token))
-                    },
-                    onPickGif = { choice ->
-                        picker = null
-                        composer.sendGif(choice) { jumpToLatest() }
-                    },
-                    onDetail = { pickerDetail = it },
-                    onPanelTop = { pickerTop = it },
-                    modifier =
-                        Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .fillMaxHeight()
-                            // As wide as the composer, and the same gap above it as at its sides:
-                            // the composer's height already holds its own top padding.
-                            .padding(
-                                top = headerHeight + 8.dp,
-                                bottom = composerHeight - LocalUiDimensions.current.composerPadding,
+            // Keep status symbols legible over scrolling messages while allowing the top unread
+            // halo above this scrim to glow cleanly from the actual top screen edge behind the
+            // floating header pill.
+            if (header == null) {
+                Box(
+                    Modifier.align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(
+                            WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 20.dp
+                        )
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.background,
+                                    MaterialTheme.colorScheme.background,
+                                    Color.Transparent,
+                                )
                             )
-                            .padding(LocalUiDimensions.current.composerPadding)
-                            .zIndex(5f),
+                        )
                 )
             }
-            // Over the header, the timeline and the composer while it is grown.
-            Box(Modifier.fillMaxSize().zIndex(6f)) {
-                ConversationSearch(
-                    searching,
+
+            ConversationUnreadHalos(state = unreadHaloState)
+
+            Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+                // The call row tucks into its capsule while reading older messages or typing
+                // (§7.2).
+                val typing = WindowInsets.ime.getBottom(density) > 0
+                val tuck = rememberCallTuck(away = !nearBottom || typing)
+                CompositionLocalProvider(LocalCallTuck provides tuck) {
+                    if (header != null) header { headerHeight = it }
+                    else
+                        ConversationHeader(
+                            scope,
+                            channelName,
+                            channelTopic,
+                            direct,
+                            descriptionExpanded,
+                            onToggleDescription = {
+                                descriptionTouched = true
+                                descriptionExpanded = !descriptionExpanded
+                            },
+                            onBack = onBack,
+                            onSearch = {
+                                keyboard?.hide()
+                                focus.clearFocus()
+                                searching = true
+                            },
+                            onPins = {
+                                keyboard?.hide()
+                                focus.clearFocus()
+                                showingPins = true
+                            },
+                            onMembers = {
+                                keyboard?.hide()
+                                showingMembers = true
+                            },
+                            onHeight = { headerHeight = it },
+                        )
+                }
+                // The call's video, when it shows here, hangs under the header (§7.3).
+                CallVideoCard(
+                    // One gap under the header pill: its height less its own margins, plus the gap.
+                    top = headerHeight - LocalUiDimensions.current.floatingPadding * 2 + 8.dp
+                )
+                ConversationShortcuts(
+                    composerHeight = composerHeight,
+                    hourglass = appearance.catchUpHourglass && catchUp != null,
+                    haloState = unreadHaloState,
+                    latest =
+                        (!nearBottom || !live || appearance.catchUpHourglass && catchUp != null) &&
+                            rows.isNotEmpty(),
+                    clearsCatchUp = clearsCatchUp,
+                    arrivals = arrivals,
+                    latestLabel =
+                        if (clearsCatchUp) ui(R.string.clear_catch_up_block)
+                        else if (arrivals > 0 && latestPhase == LatestPhase.FirstNew)
+                            ui(R.string.go_to_first_new_message)
+                        else ui(R.string.latest_messages),
+                    onHourglass = {
+                        latestPhase = LatestPhase.FirstNew
+                        focus.clearFocus()
+                        keyboard?.hide()
+                        val startTarget = catchUp?.startTargetId
+                        if (
+                            startTarget != null &&
+                                catchUp.needsHistory == false &&
+                                rows.any { it.messageId() == startTarget }
+                        ) {
+                            jumpToMessage(startTarget)
+                        } else {
+                            window?.let { from ->
+                                open(FfiTimelineOpen.Live) { from.seekCatchUp() }
+                                pendingSeekRequest = request
+                            }
+                        }
+                    },
+                    onLatest = ::latestMessages,
+                )
+                ConversationComposerBar(
                     scope,
                     channelId,
                     channelName,
                     direct,
-                    onClose = { searching = false },
-                    onOpenHere = ::openOriginal,
-                    onOpenElsewhere = onOpenMessage,
+                    composer,
+                    rows,
+                    opening = openingNewer,
+                    seeking = seeking,
+                    focusRequester = composerFocus,
+                    edit = edit,
+                    onEditDone = { editing = null },
+                    onCancelOpening = { jumpToLatest() },
+                    onOpenOriginal = ::openOriginal,
+                    onSent = { jumpToLatest() },
+                    pickerTab = picker,
+                    // A tab's button opens the picker on it, and closes it when it is the open one.
+                    // Opening lowers the keyboard (§5); the field taking focus closes the picker.
+                    onPicker = { tab ->
+                        if (picker == tab) picker = null
+                        else {
+                            keyboard?.hide()
+                            focus.clearFocus()
+                            picker = tab
+                        }
+                    },
+                    onFieldFocus = { picker = null },
+                    onHeight = { composerHeight = it },
                 )
+                picker?.let { tab ->
+                    ExpressionPicker(
+                        scope,
+                        tab,
+                        onPickEmoji = { emoji ->
+                            val token = emoji.composerToken(scope)
+                            val edited = edit
+                            if (token.isEmpty()) Unit
+                            else if (edited != null) edited.draft = edited.draft.insert(token)
+                            else composer.update(composer.draft.insert(token))
+                        },
+                        onPickGif = { choice ->
+                            picker = null
+                            composer.sendGif(choice) { jumpToLatest() }
+                        },
+                        onDetail = { pickerDetail = it },
+                        onPanelTop = { pickerTop = it },
+                        modifier =
+                            Modifier.align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .fillMaxHeight()
+                                // As wide as the composer, and the same gap above it as at its
+                                // sides:
+                                // the composer's height already holds its own top padding.
+                                .padding(
+                                    top = headerHeight + 8.dp,
+                                    bottom =
+                                        composerHeight - LocalUiDimensions.current.composerPadding,
+                                )
+                                .padding(LocalUiDimensions.current.composerPadding)
+                                .zIndex(5f),
+                    )
+                }
+                // Over the header, the timeline and the composer while it is grown.
+                Box(Modifier.fillMaxSize().zIndex(6f)) {
+                    ConversationSearch(
+                        searching,
+                        scope,
+                        channelId,
+                        channelName,
+                        direct,
+                        onClose = { searching = false },
+                        onOpenHere = ::openOriginal,
+                        onOpenElsewhere = onOpenMessage,
+                    )
+                }
             }
         }
     }

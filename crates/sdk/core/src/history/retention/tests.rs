@@ -172,7 +172,7 @@ fn physical_prefix_eviction_reloads_with_detached_pin_real_tombstone_and_exact_g
             .model
             .page(Some(&cursor), papo_api::HistoryOrder::Desc, 30, 77)
             .unwrap();
-        assert_eq!(page.messages.len(), 0);
+        assert_eq!(page.ids.len(), 0);
         assert!(page.has_more);
         assert_eq!(page.gap.unwrap().cursor.id, cursor.id);
     });

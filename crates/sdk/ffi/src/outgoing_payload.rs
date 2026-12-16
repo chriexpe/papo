@@ -169,6 +169,10 @@ pub struct FfiOutgoingMessage {
     pub gif: Option<FfiGif>,
     /// Original custom IDs or Unicode glyph uses for confirmed-send bookkeeping.
     pub emoji: Vec<String>,
+    /// Whether a reply notifies the author of the message it answers (the reply bar's @);
+    /// absent, the account's setting decides. Ignored without `reply_to`.
+    #[uniffi(default = None)]
+    pub notify_reply: Option<bool>,
 }
 
 impl TryFrom<FfiOutgoingMessage> for sdk::OutgoingMessage {
@@ -185,6 +189,7 @@ impl TryFrom<FfiOutgoingMessage> for sdk::OutgoingMessage {
                 .collect::<Result<_, _>>()?,
             gif: v.gif.map(Into::into),
             emoji: v.emoji,
+            notify_reply: v.notify_reply,
         })
     }
 }
@@ -197,6 +202,7 @@ impl From<&sdk::OutgoingMessage> for FfiOutgoingMessage {
             attachments: v.attachments.iter().map(Into::into).collect(),
             gif: v.gif.as_ref().map(Into::into),
             emoji: v.emoji.clone(),
+            notify_reply: v.notify_reply,
         }
     }
 }
@@ -215,6 +221,7 @@ impl FfiOutgoingMessage {
                 .collect(),
             gif: value.gif.as_ref().map(Into::into),
             emoji: value.emoji.clone(),
+            notify_reply: value.notify_reply,
         }
     }
 }

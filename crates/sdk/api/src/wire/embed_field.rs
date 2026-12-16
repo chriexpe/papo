@@ -1,7 +1,7 @@
 //! Generated wire record; transport and policy belong to other modules.
 
 /// Wire record for `EmbedField`. Optional fields follow the pinned `OpenAPI` contract.
-#[derive(Clone, Default, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct EmbedField {
     /// Backend `position` field.
     #[serde(default, skip_serializing_if = "Option::is_none")]

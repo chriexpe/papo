@@ -1,7 +1,7 @@
 //! Generated wire record; transport and policy belong to other modules.
 
 /// Wire record for `Message`. Optional fields follow the pinned `OpenAPI` contract.
-#[derive(Clone, Default, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct Message {
     /// Backend `id` field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -24,6 +24,9 @@ pub struct Message {
     /// Backend `reply_to` field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#reply_to: Option<String>,
+    /// Backend `notify_reply` field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#notify_reply: Option<super::NotifyReply>,
     /// Backend `webhook_id` field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#webhook_id: Option<String>,

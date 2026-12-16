@@ -145,11 +145,13 @@ impl StorageWorker {
         if tokio::runtime::Handle::try_current().is_ok() {
             return Err(WorkerError::RuntimeContext);
         }
-        startup::start(config, Some((path, Arc::new(initializer)))).and_then(|(worker, writer)| {
-            writer
-                .map(|writer| (worker, writer))
-                .ok_or(WorkerError::WorkerStopped)
-        })
+        startup::start(config, Some((path, Arc::new(initializer))), None).and_then(
+            |(worker, writer)| {
+                writer
+                    .map(|writer| (worker, writer))
+                    .ok_or(WorkerError::WorkerStopped)
+            },
+        )
     }
 
     /// Start the NORMAL shared writer without opening any database.
@@ -157,7 +159,15 @@ impl StorageWorker {
     /// # Errors
     /// Returns invalid configuration or thread creation failures.
     pub fn shared(config: WorkerConfig) -> Result<Self, WorkerError> {
-        startup::start(config, None).map(|(worker, _)| worker)
+        startup::start(config, None, None).map(|(worker, _)| worker)
+    }
+
+    /// Coordinate rebuilds, including lazy reopens, with this profile's existing readers.
+    pub(crate) fn shared_with_readers(
+        config: WorkerConfig,
+        readers: Arc<ReadPool>,
+    ) -> Result<Self, WorkerError> {
+        startup::start(config, None, Some(readers)).map(|(worker, _)| worker)
     }
 
     /// Register a rebuildable database without opening it or inventing a schema.

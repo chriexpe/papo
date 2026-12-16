@@ -8,6 +8,7 @@ import com.papo.sdk.generated.FfiContent
 import com.papo.sdk.generated.FfiExternalAuthor
 import com.papo.sdk.generated.FfiMentionTarget
 import com.papo.sdk.generated.FfiMessage
+import com.papo.sdk.generated.FfiMessageAttention
 import com.papo.sdk.generated.FfiMessageTarget
 import com.papo.sdk.generated.FfiOperation
 import com.papo.sdk.generated.FfiOperationKind
@@ -101,6 +102,18 @@ internal fun AccountScope.standaloneItem(
     return messageItem(id, message, parsed, null, null)
 }
 
+/**
+ * The row's highlight (docs/design.md §4): the strongest reason wins, a mention before a reply, and
+ * a reply that pings you is a mention; a quiet reply to you keeps the reply colour.
+ */
+internal fun highlightKind(attention: FfiMessageAttention): String =
+    when {
+        attention.mentionsYou || attention.replyPingsYou -> "direct"
+        attention.mentionsEveryone -> "role"
+        attention.repliesToYou -> "reply"
+        else -> ""
+    }
+
 private fun AccountScope.messageItem(
     id: String,
     message: FfiMessage,
@@ -113,6 +126,7 @@ private fun AccountScope.messageItem(
     val pendingEdit = (pending?.kind as? FfiOperationKind.Edit)
     val blocks = pendingEdit?.let { parseMessageContent(it.content).blocks() } ?: content.blocks()
     val own = view.ownReactions.orEmpty()
+    val replyAuthorIdentity = (reply as? FfiReplyOriginal.Held)?.message?.snapshot()?.author
     return MessageItem(
         id = id,
         authorId = (view.author as? FfiAuthorIdentity.Person)?.userId ?: view.authorId.orEmpty(),
@@ -126,18 +140,12 @@ private fun AccountScope.messageItem(
         source = pendingEdit?.content ?: view.content.orEmpty(),
         hidesText = view.hidesText,
         replyTo = view.replyTo,
-        replyAuthor = replyAuthor(reply),
-        replyAuthorId = replyAuthorId(reply),
+        replyAuthor = replyAuthorIdentity?.let { authorName(it) },
+        replyAuthorId = (replyAuthorIdentity as? FfiAuthorIdentity.Person)?.userId,
         replyText = replyText(reply),
         pinned = false,
         mine = view.authorId == account.userId,
-        highlightKind =
-            when {
-                attention.mentionsYou -> "direct"
-                attention.repliesToYou -> "reply"
-                attention.mentionsEveryone -> "role"
-                else -> ""
-            },
+        highlightKind = highlightKind(attention),
         reactions =
             view.reactions.orEmpty().map { total ->
                 MessageReaction(
@@ -159,6 +167,7 @@ private fun AccountScope.messageItem(
 /** A message of this account that history has not projected yet. */
 internal fun AccountScope.echoItem(row: FfiTimelineItem.LocalEcho): MessageItem? {
     val outgoing = (row.operation.kind as? FfiOperationKind.Message)?.message ?: return null
+    val replyAuthorIdentity = (row.reply as? FfiReplyOriginal.Held)?.message?.snapshot()?.author
     return MessageItem(
         id = row.id,
         authorId = account.userId,
@@ -172,8 +181,8 @@ internal fun AccountScope.echoItem(row: FfiTimelineItem.LocalEcho): MessageItem?
         source = outgoing.content,
         hidesText = false,
         replyTo = (outgoing.replyTo as? FfiMessageTarget.Remote)?.id,
-        replyAuthor = replyAuthor(row.reply),
-        replyAuthorId = replyAuthorId(row.reply),
+        replyAuthor = replyAuthorIdentity?.let { authorName(it) },
+        replyAuthorId = (replyAuthorIdentity as? FfiAuthorIdentity.Person)?.userId,
         replyText = replyText(row.reply),
         pinned = false,
         mine = true,
@@ -193,13 +202,6 @@ private fun AccountScope.authorName(author: FfiAuthorIdentity): String =
         is FfiAuthorIdentity.External -> author.author.name ?: ui(R.string.someone)
         else -> ui(R.string.someone)
     }
-
-private fun AccountScope.replyAuthor(reply: FfiReplyOriginal?): String? =
-    (reply as? FfiReplyOriginal.Held)?.let { authorName(it.message.snapshot().author) }
-
-private fun replyAuthorId(reply: FfiReplyOriginal?): String? =
-    ((reply as? FfiReplyOriginal.Held)?.message?.snapshot()?.author as? FfiAuthorIdentity.Person)
-        ?.userId
 
 private fun AccountScope.replyText(reply: FfiReplyOriginal?): String =
     (reply as? FfiReplyOriginal.Held)?.let { snippetText(it.message.snippet(it.content)) }.orEmpty()

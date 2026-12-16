@@ -102,7 +102,11 @@ macro_rules! or_skip {
         match $fixture {
             Some(path) => path,
             None => {
-                eprintln!("skipped: this fixture's encoders are not installed here");
+                assert!(
+                    std::env::var_os("PAPO_REQUIRE_MEDIA_FIXTURES").is_none(),
+                    "required export fixture failed to build"
+                );
+                eprintln!("skipped: could not build the media fixture");
                 return;
             }
         }

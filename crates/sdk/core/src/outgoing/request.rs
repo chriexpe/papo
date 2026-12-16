@@ -43,6 +43,7 @@ pub(super) async fn send(
                     channel_id: &operation.channel_id.to_string(),
                     content: Some(&message.content),
                     reply_to: reply.as_deref(),
+                    notify_reply: message.notify_reply,
                     embeds: (!message.embeds.is_empty()).then_some(embeds.as_str()),
                     spoiler_attachments: spoilers.as_deref(),
                     attachments,

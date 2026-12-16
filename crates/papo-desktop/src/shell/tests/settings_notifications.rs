@@ -81,6 +81,7 @@ fn the_switches_show_what_the_server_confirmed() {
             mentions: true,
             message_preview: false,
             sound: true,
+            notify_reply: true,
         }),
     );
     let tree = rt.accessibility_json();

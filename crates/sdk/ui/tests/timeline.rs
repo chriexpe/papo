@@ -20,6 +20,8 @@ mod media_cache;
 mod outgoing;
 #[path = "timeline/outgoing_faults.rs"]
 mod outgoing_faults;
+#[path = "timeline/partial.rs"]
+mod partial;
 #[path = "timeline/pins.rs"]
 mod pins;
 #[path = "timeline/replies.rs"]

@@ -4,18 +4,26 @@
 
 package io.github.chriexpe.papo.compose.ui.composer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiTimelineItem
@@ -25,6 +33,7 @@ import io.github.chriexpe.papo.compose.composer.embedFiles
 import io.github.chriexpe.papo.compose.composer.embedIssues
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.label
+import io.github.chriexpe.papo.compose.session.rememberAccountSwitches
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.session.uiQuantity
 import io.github.chriexpe.papo.compose.ui.common.ChipRow
@@ -49,6 +58,7 @@ internal fun ComposerBar(
     tag: String,
     modifier: Modifier = Modifier,
     closeEnabled: Boolean = true,
+    beforeClose: (@Composable () -> Unit)? = null,
 ) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
@@ -65,13 +75,17 @@ internal fun ComposerBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        beforeClose?.invoke()
         IconButton(onClick = onClose, enabled = closeEnabled) {
             Icon(Icons.Outlined.Close, closeLabel, Modifier.size(18.dp), tint = colors.textMuted)
         }
     }
 }
 
-/** The reply bar: "Reply to name: text"; a tap opens the original. */
+/**
+ * The reply bar: "Reply to name: text", a tap opening the original, and the @ switch (whether the
+ * reply notifies its author), left out when replying to yourself (`docs/design.md` §11).
+ */
 @Composable
 internal fun ReplyBar(
     scope: AccountScope,
@@ -85,15 +99,21 @@ internal fun ReplyBar(
             rows.firstNotNullOfOrNull { row ->
                 (row as? FfiTimelineItem.Message)
                     ?.takeIf { it.id == reply }
-                    ?.let { scope.replyLine(it) }
+                    ?.let { scope.replyOriginal(it) }
             }
         }
+    // A draft saved before the choice existed starts at the account's setting, as a new reply does.
+    val mention = composer.notifyReply ?: rememberAccountSwitches(scope)?.notifyReply ?: true
     ComposerBar(
         Icons.AutoMirrored.Outlined.Reply,
-        original ?: ui(R.string.reply_to_message),
+        original?.line ?: ui(R.string.reply_to_message),
         ui(R.string.cancel_reply),
         onClose = { composer.replyTo(null) },
         tag = "composer-reply",
+        beforeClose =
+            if (original != null && !original.mine) {
+                { MentionSwitch(original.author, mention) { composer.mentionInReply(!mention) } }
+            } else null,
         modifier =
             Modifier.clickable(
                 role = Role.Button,
@@ -160,10 +180,44 @@ internal fun OpeningPill(seeking: Boolean, onCancel: () -> Unit) {
     }
 }
 
-/** The reply strip's "Reply to name: text" line for a message in this window. */
-private fun AccountScope.replyLine(row: FfiTimelineItem.Message): String {
+/** The message a reply answers, as the reply bar shows it: its "Reply to name: text" line. */
+private class ReplyOriginalLine(val line: String, val author: String, val mine: Boolean)
+
+private fun AccountScope.replyOriginal(row: FfiTimelineItem.Message): ReplyOriginalLine {
     val item = messageItem(row)
     val author =
         if (item.personAuthor) memberName(item.authorId) ?: ui(R.string.someone) else item.author
-    return ui(R.string.reply_to_1_s_2_s, author, snippetText(row.message.snippet(row.content)))
+    return ReplyOriginalLine(
+        ui(R.string.reply_to_1_s_2_s, author, snippetText(row.message.snippet(row.content))),
+        author,
+        item.mine,
+    )
+}
+
+/**
+ * The reply bar's @: on, the link colour on `accent.soft`; off, `text.muted` with a `line.subtle`
+ * border (`docs/design.md` §11). TalkBack hears "Mention name" and its state.
+ */
+@Composable
+private fun MentionSwitch(author: String, on: Boolean, onToggle: () -> Unit) {
+    val colors = PapoTheme.colors
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier.padding(start = 8.dp)
+            .heightIn(min = 32.dp)
+            .clip(shape)
+            .background(if (on) colors.accentSoft else Color.Transparent, shape)
+            .border(1.dp, if (on) Color.Transparent else colors.lineSubtle, shape)
+            .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
+            .semantics { contentDescription = ui(R.string.mention_named, author) }
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .testTag("composer-reply-mention"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "@",
+            style = PapoTheme.look.type.smallMedium,
+            color = if (on) colors.link else colors.textMuted,
+        )
+    }
 }

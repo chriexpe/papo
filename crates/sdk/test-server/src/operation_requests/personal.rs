@@ -27,22 +27,34 @@ pub(super) fn handle(
 ) -> Option<Reply> {
     match (method, parts) {
         ("PUT", ["users", "settings"]) => {
-            let version = state
-                .operations
-                .settings
-                .get(user)
+            let previous = state.operations.settings.get(user);
+            let version = previous
                 .and_then(|s| s["version"].as_u64())
                 .unwrap_or(1)
                 .saturating_add(1);
-            let settings = json!({"version":version,"config":body["config"]});
+            let mut config = body["config"].clone();
+            // As the pinned backend: an omitted `notifyReply` keeps the saved one.
+            if config.get("notifyReply").is_none()
+                && let Some(kept) = previous.and_then(|s| s["config"].get("notifyReply"))
+                && let Some(fields) = config.as_object_mut()
+            {
+                fields.insert("notifyReply".into(), kept.clone());
+            }
+            let settings = json!({"version":version,"config":config});
             state
                 .operations
                 .settings
                 .insert(user.into(), settings.clone());
-            Some(Reply::json(
-                200,
-                json!({"user_id":user,"version":version,"config":settings["config"],"updated_at":CREATED_AT}),
-            ))
+            let saved = json!({"user_id":user,"version":version,"config":settings["config"],"updated_at":CREATED_AT});
+            // Every connection of the account hears the save, as from the pinned backend.
+            if let Ok(update) = serde_json::from_value(json!({"settings": saved})) {
+                let _ = crate::controls::emit(
+                    state,
+                    Some(user),
+                    papo_api::gateway::KnownEvent::UserSettingsUpdate(Box::new(update)),
+                );
+            }
+            Some(Reply::json(200, saved))
         }
         ("POST", ["channels", channel, "user", target, "settings"]) => {
             if *target != user {

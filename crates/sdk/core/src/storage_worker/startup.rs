@@ -15,6 +15,7 @@ use tokio::sync::Semaphore;
 pub(super) fn start(
     config: WorkerConfig,
     initial: Option<(PathBuf, Initializer)>,
+    readers: Option<Arc<super::ReadPool>>,
 ) -> Result<(StorageWorker, Option<DatabaseWriter>), WorkerError> {
     if config.queue_capacity == 0
         || config.queue_capacity > Semaphore::MAX_PERMITS
@@ -40,6 +41,7 @@ pub(super) fn start(
         wake: Condvar::new(),
         config,
         durable,
+        readers,
     });
     let writer = initial
         .map(|(path, initializer)| shared.register(path, initializer, true))

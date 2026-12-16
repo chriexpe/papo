@@ -126,6 +126,7 @@ fn projected_operations_carry_metadata_and_preview_ownership_is_explicit() -> Te
             embeds: Vec::new(),
             gif: None,
             emoji: Vec::new(),
+            notify_reply: None,
             attachments: vec![FfiOutgoingAttachment {
                 filename: "preview.bin".into(),
                 payload: FfiAttachmentPayload::Staged {

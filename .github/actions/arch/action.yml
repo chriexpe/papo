@@ -1,0 +1,17 @@
+name: Arch media dependencies
+description: Install the same Arch packages as the desktop build and the media test codecs
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        # The container runs as root. Discard the "sudo pacman -S --needed" prefix.
+        packages=$(sh scripts/deps.sh --command)
+        [[ $packages == 'sudo pacman -S --needed '* ]]
+        read -ra args <<< "${packages#sudo pacman -S --needed }"
+        pacman -S --needed --noconfirm "${args[@]}" gst-plugins-ugly gst-plugin-rsrtp
+        pkg-config --atleast-version=1.28.10 gstreamer-1.0
+        for element in qtdemux h264parse x264enc avdec_h264 avenc_aac vp8enc opusenc webrtcdsp; do
+          gst-inspect-1.0 "$element" >/dev/null
+        done

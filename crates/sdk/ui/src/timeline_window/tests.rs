@@ -1,7 +1,7 @@
 //! Exact window selection, historical UTC offsets and Arc identity without runtime or network.
 
 use super::*;
-use papo_sdk::{Generation, Message, MessageKey, UnreadCount, Uuid};
+use papo_sdk::{Generation, Message, MessageKey, ReadState, UnreadCount, Uuid};
 
 fn message(id: u128, at: &str) -> Arc<Message> {
     Arc::new(Message {

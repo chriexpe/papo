@@ -145,7 +145,7 @@ pub(super) struct Model {
 }
 
 pub(super) struct CachedPage {
-    pub messages: Vec<Message>,
+    pub ids: Vec<[u8; 16]>,
     pub has_more: bool,
     pub gap: Option<HistoryGap>,
     pub fresh: bool,
@@ -214,7 +214,7 @@ impl Model {
         };
         let Some(chunk) = chunk else {
             return Ok(CachedPage {
-                messages: Vec::new(),
+                ids: Vec::new(),
                 has_more: self.empty_generation != generation,
                 gap: cursor.map(|cursor| HistoryGap {
                     cursor: cursor.cursor(),
@@ -234,13 +234,13 @@ impl Model {
             (HistoryOrder::Desc, Some(key)) => Excluded(key),
             _ => Included(last),
         };
-        let range = self.order.range((lower, upper));
-        let payload = |(_, id): (&MessageKey, &[u8; 16])| self.entries.get(id)?.message.as_ref();
-        let candidates: Vec<_> = match order {
-            HistoryOrder::Desc => range.rev().filter_map(payload).take(limit + 1).collect(),
-            HistoryOrder::Asc => range.filter_map(payload).take(limit + 1).collect(),
+        let range = self.order.range((lower, upper)).map(|(_, id)| *id);
+        let mut ids: Vec<_> = match order {
+            HistoryOrder::Desc => range.rev().take(limit + 1).collect(),
+            HistoryOrder::Asc => range.take(limit + 1).collect(),
         };
-        let more_cached = candidates.len() > limit;
+        let more_cached = ids.len() > limit;
+        ids.truncate(limit);
         let complete = match order {
             HistoryOrder::Desc => chunk.oldest_complete,
             HistoryOrder::Asc => chunk.newest_complete,
@@ -252,12 +252,9 @@ impl Model {
             },
             order,
         });
-        let payloads_fresh = candidates.iter().take(limit).all(|message| {
-            message
-                .id
-                .as_deref()
-                .and_then(|id| Self::id(id).ok())
-                .and_then(|id| self.entries.get(&id))
+        let payloads_fresh = ids.iter().all(|id| {
+            self.entries
+                .get(id)
                 .is_some_and(|entry| entry.validated_generation == generation)
         });
         let start_proven = boundary.is_some()
@@ -271,7 +268,7 @@ impl Model {
                 HistoryOrder::Asc => chunk.newest_complete && chunk.live_generation == generation,
             };
         Ok(CachedPage {
-            messages: candidates.into_iter().take(limit).cloned().collect(),
+            ids,
             has_more: more_cached || !complete,
             gap,
             fresh: payloads_fresh && start_proven && terminal_proven,

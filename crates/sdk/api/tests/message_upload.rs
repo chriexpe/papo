@@ -65,6 +65,7 @@ async fn multipart_upload_preserves_each_filename_and_payload() {
             channel_id: &channel,
             content: Some("caption"),
             reply_to: Some(reply),
+            notify_reply: None,
             embeds: Some(&embeds),
             spoiler_attachments: None,
             attachments: &files,

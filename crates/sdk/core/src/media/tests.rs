@@ -196,7 +196,7 @@ fn global_media_eviction_uses_last_access_and_retires_all_shared_refs() {
             })
             .await
             .unwrap();
-        store.touch(first).await.unwrap();
+        store.touch(first);
         assert!(store.evict_one(Space::Ordinary).await.unwrap().is_some());
         assert!(store.root.media_content(&first).exists());
         assert!(!store.root.media_content(&second).exists());
@@ -362,4 +362,66 @@ fn only_whole_encoded_media_streams_by_range() {
     for fetched in [MediaSource::Thumbnail(id), MediaSource::ServerIcon] {
         assert!(!fetched.streams_by_range(), "{fetched:?}");
     }
+}
+
+#[test]
+fn same_length_preserved_mtime_corruption_is_rejected_by_read_hashed() {
+    let fixture = Fixture::new();
+    let original = b"genuine avatar payload bytes 001";
+    let forged = b"forged! avatar payload bytes 001";
+    assert_eq!(original.len(), forged.len());
+    let digest = files::install(&fixture.root(), original).unwrap();
+    let path = fixture.root().media_content(&digest);
+    let mtime = std::fs::metadata(&path).unwrap().modified().unwrap();
+
+    // Overwrite in-place with identical length and restored modification timestamp.
+    std::fs::write(&path, forged).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(mtime))
+        .unwrap();
+
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().len(),
+        original.len() as u64
+    );
+    assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), mtime);
+    assert!(matches!(
+        files::read_hashed(&path, digest),
+        Err(MediaError::InvalidData)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_content_file_is_rejected_by_read_hashed() {
+    let fixture = Fixture::new();
+    let payload = b"legit bytes";
+    let digest = files::install(&fixture.root(), payload).unwrap();
+    let path = fixture.root().media_content(&digest);
+    let target = path.parent().unwrap().join("redirect_target");
+    std::fs::write(&target, payload).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    std::os::unix::fs::symlink(&target, &path).unwrap();
+    assert!(matches!(
+        files::read_hashed(&path, digest),
+        Err(MediaError::InvalidData)
+    ));
+}
+
+#[test]
+fn corrupted_media_index_recovers_on_direct_read_index() {
+    let fixture = Fixture::new();
+    let index_path = fixture.root().media_index();
+    std::fs::create_dir_all(index_path.parent().unwrap()).unwrap();
+    std::fs::write(&index_path, b"not a valid sqlite database header!!").unwrap();
+    let store = MediaStore::new(fixture.storage()).unwrap();
+    let owner = account(&address(1), 1);
+    let source = MediaSource::Attachment(crate::Uuid::from_u128(42));
+    fixture.runtime().block_on(async {
+        // read_index initializes/recovers via the canonical rebuildable writer.
+        assert!(store.reference(owner, &source).await.unwrap().is_none());
+    });
 }

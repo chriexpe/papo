@@ -77,4 +77,27 @@ class ViewportStateTest {
         val next = reduceViewport(ViewportPhase.ReturningToLatest, ViewportEvent.Disposed)
         assertEquals(ViewportPhase.Restoring, next)
     }
+
+    @Test
+    fun latestInterruptedReleasesLockWithoutFalselyFollowing() {
+        var phase: ViewportPhase = ViewportPhase.Free(following = false)
+        phase = reduceViewport(phase, ViewportEvent.LatestRequested)
+        assertEquals(ViewportPhase.ReturningToLatest, phase)
+        phase = reduceViewport(phase, ViewportEvent.LatestInterrupted(nearBottom = false))
+        assertEquals(ViewportPhase.Free(following = false), phase)
+        assertTrue(viewportCanReport(phase))
+    }
+
+    @Test
+    fun jumpInterruptedReleasesLockAndStaleInterruptIsIgnored() {
+        var phase: ViewportPhase = ViewportPhase.Free(following = true)
+        phase = reduceViewport(phase, ViewportEvent.JumpRequested(1uL, "msg-a"))
+        phase = reduceViewport(phase, ViewportEvent.JumpRequested(2uL, "msg-b"))
+        // Stale interrupt for superseded jump 1 must not cancel jump 2.
+        phase = reduceViewport(phase, ViewportEvent.Interrupted(1uL, nearBottom = false))
+        assertEquals(ViewportPhase.Navigating(2uL, "msg-b", true), phase)
+        // Interrupt for active jump 2 unlocks cleanly with current nearBottom.
+        phase = reduceViewport(phase, ViewportEvent.Interrupted(2uL, nearBottom = false))
+        assertEquals(ViewportPhase.Free(following = false), phase)
+    }
 }

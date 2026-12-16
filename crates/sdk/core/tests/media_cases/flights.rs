@@ -184,3 +184,56 @@ fn a_download_no_request_waits_on_is_never_sent() -> Result {
     })??;
     f.finish()
 }
+
+#[test]
+fn visible_thumbnails_and_avatars_do_not_stall_behind_large_downloads() -> Result {
+    let f = Fixture::new(Config::default())?;
+    f.run(async {
+        let (session, other) = accounts(&f).await?;
+        let sources = attachments(&f, &session, 2840, 2).await?;
+        let thumb_id = Uuid::from_u128(2849);
+        f.server()
+            .set_encoded_media(encoded(
+                format!("/attachments/{thumb_id}/thumbnail"),
+                BTreeSet::from([session.account().user().to_string()]),
+            ))
+            .await?;
+        let user = other.account().user();
+        let mut avatar = encoded(format!("/users/{user}/avatar"), BTreeSet::new());
+        avatar.bytes = b"avatar-fast".to_vec();
+        f.server().set_encoded_media(avatar).await?;
+
+        // Fill both large-attachment slots with slow/held downloads.
+        let mut holds = Vec::new();
+        let mut busy = Vec::new();
+        for source in &sources {
+            let mut hold = f.server().hold_next_rest("GET", &path_of(source)).await?;
+            let media = session.media();
+            let source = source.clone();
+            busy.push(tokio::spawn(async move { media.fetch(source).await }));
+            hold.wait_started().await?;
+            holds.push(hold);
+        }
+
+        // Foreground thumbnail and avatar must complete without waiting on large downloads.
+        let thumb = tokio::time::timeout(
+            Duration::from_secs(5),
+            session.media().fetch(MediaSource::Thumbnail(thumb_id)),
+        )
+        .await??;
+        assert_eq!(thumb.value.bytes.len(), 8193);
+        let fetched_avatar = tokio::time::timeout(
+            Duration::from_secs(5),
+            session.media().fetch(MediaSource::UserAvatar { user }),
+        )
+        .await??;
+        assert_eq!(&*fetched_avatar.value.bytes, b"avatar-fast");
+
+        drop(holds);
+        for pending in busy {
+            pending.await??;
+        }
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}

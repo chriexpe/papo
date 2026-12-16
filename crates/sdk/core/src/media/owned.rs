@@ -29,7 +29,7 @@ impl MediaStore {
         &self,
         account: crate::AccountId,
     ) -> Result<(), MediaError> {
-        let gate = Arc::new(Arc::clone(&self.gate).lock_owned().await);
+        let gate = Arc::new(Arc::clone(&self.gate).write_owned().await);
         crate::expressions::owned::remove_account_refs(&self.registry, account).await?;
         loop {
             let digests =
@@ -94,7 +94,7 @@ impl MediaStore {
         session: &Session,
         id: Uuid,
     ) -> Result<Origin, OutgoingError> {
-        let _gate = self.gate.lock().await;
+        let _gate = self.gate.write().await;
         if session.is_closed() {
             return Err(crate::ClientError::Closed.into());
         }
@@ -192,7 +192,7 @@ impl MediaStore {
         source: &MediaSource,
         digest: [u8; 32],
     ) -> Result<Arc<super::OwnedMediaPin>, MediaError> {
-        let _gate = self.gate.lock().await;
+        let _gate = self.gate.write().await;
         self.check_acquired(session, generation, source, digest)
             .await?;
         Ok(Arc::new(self.pins.pin(digest)))
@@ -246,8 +246,8 @@ impl MediaStore {
         .map_err(|_| crate::StorageError::InvalidState)?
     }
 
-    pub(crate) async fn owned_gate(&self) -> tokio::sync::OwnedMutexGuard<()> {
-        Arc::clone(&self.gate).lock_owned().await
+    pub(crate) async fn owned_gate(&self) -> tokio::sync::OwnedRwLockWriteGuard<()> {
+        Arc::clone(&self.gate).write_owned().await
     }
 
     pub(crate) fn owned_filename(title: &str) -> String {

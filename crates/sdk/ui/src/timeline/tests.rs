@@ -1,6 +1,7 @@
 //! Production window/publisher regressions; generated interleavings live beside this fixture.
 
 mod properties;
+mod reconciliation;
 mod source;
 
 use source::{Source, message};
@@ -160,7 +161,7 @@ impl Fixture {
             let initial = source
                 .messages
                 .range(first..=last)
-                .map(|(_, message)| Arc::clone(message))
+                .map(|(_, message)| message.cursor().unwrap())
                 .collect();
             View::new(
                 WindowState::new(
@@ -173,6 +174,7 @@ impl Fixture {
                     live,
                     None,
                     CHANNEL,
+                    None,
                     None,
                     &config,
                 )

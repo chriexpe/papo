@@ -13,7 +13,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -21,11 +23,24 @@ import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.session.label
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.common.GlassPill
+import io.github.chriexpe.papo.compose.ui.common.rowShape
 import io.github.chriexpe.papo.compose.ui.conversation.label
 import io.github.chriexpe.papo.compose.ui.theme.LocalUiDimensions
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 
 internal val LocalSettingTarget = compositionLocalOf { "" }
+
+/** A slider as a row of its block, as the rows around it; [target] is its search target. */
+@Composable
+internal fun sliderRow(target: String): Modifier {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    return Modifier.clip(rowShape())
+        .background(colors.surfaceTile)
+        .then(settingTarget(target))
+        .padding(horizontal = look.spaceLg, vertical = look.spaceMd)
+        .testTag(target)
+}
 
 @Composable
 internal fun settingTarget(id: String): Modifier {

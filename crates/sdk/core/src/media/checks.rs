@@ -77,15 +77,13 @@ impl MediaStore {
 
     async fn stored_check(&self, digest: [u8; 32]) -> Result<Option<Instance>, MediaError> {
         let stored: Option<(Option<i64>, Option<i64>)> = self
-            .writer
-            .cache_write(move |tx| -> Result<_, MediaError> {
-                Ok(tx
-                    .query_row(
-                        "SELECT checked_bytes,checked_modified_ns FROM files WHERE digest=?1",
-                        [digest.as_slice()],
-                        |row| Ok((row.get(0)?, row.get(1)?)),
-                    )
-                    .optional()?)
+            .read_index(move |tx| {
+                tx.query_row(
+                    "SELECT checked_bytes,checked_modified_ns FROM files WHERE digest=?1",
+                    [digest.as_slice()],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()
             })
             .await?;
         Ok(match stored {

@@ -119,7 +119,7 @@ def generate(spec):
             generated[name] = f'/// Scalar wire value for `{name}`.\npub type {name} = {rust_type(node, name)};\n'
             return
         lines = [f'/// Wire record for `{name}`. Optional fields follow the pinned `OpenAPI` contract.',
-                 '#[derive(Clone, Default, serde::Deserialize, serde::Serialize)]',
+                 '#[derive(Clone, Default, PartialEq, serde::Deserialize, serde::Serialize)]',
                  f'pub struct {name} {{']
         for field, schema in node.get('properties', {}).items():
             typ = rust_type(schema, name + ''.join(x.title() for x in field.split('_')))

@@ -1,41 +1,27 @@
 name: papo-sdk
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  # Only what the SDK checks read. Desktop- and Android-app-only pull requests skip it.
-  # papo-call changes also exercise the final Android native image; headless SDK gates stay separate.
-  # main and release tags always run.
-  pull_request:
-    paths:
-      - "crates/sdk/**"
-      - "crates/papo-call/**"
-      - "android/sdk/**"
-      - "android/sdk-proof/**"
-      - "android/sdk-native-proof/**"
-      - "android/settings.gradle.kts"
-      - "android/build.gradle.kts"
-      - "android/gradle.properties"
-      - "android/gradle/**"
-      - "android/gradlew"
-      - "scripts/papo-sdk-*.sh"
-      - "scripts/check-sdk-boundaries.py"
-      - "scripts/papo-api-*.py"
-      - "scripts/papo-backend-proof.py"
-      - "scripts/papo-*-proof.go"
-      - "tests/test_sdk_boundaries.py"
-      - "tests/test_papo_api_contract.py"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "clippy.toml"
-      - ".github/workflows/papo-sdk.yml"
-      - ".github/actions/install-cargo-ndk/**"
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  workflow_call:
+    inputs:
+      core:
+        type: boolean
+        required: true
+      budgets:
+        type: boolean
+        required: true
+      proof:
+        type: boolean
+        required: true
+      native:
+        type: boolean
+        required: true
+      arm64:
+        type: boolean
+        required: true
+      protocol:
+        type: boolean
+        required: true
 
 env:
   CARGO_PROFILE_DEV_DEBUG: "0"
@@ -43,19 +29,11 @@ env:
 
 jobs:
   sdk:
-    name: SDK (${{ matrix.os }})
-    # Reading a pull request's changed files (the budgets step) needs pull-requests: read.
-    permissions:
-      contents: read
-      pull-requests: read
-    strategy:
-      fail-fast: false
-      matrix:
-        # Linux only while macOS and Windows aren't supported.
-        os: [ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+    if: github.event_name == 'workflow_dispatch' || inputs.core
+    name: SDK (host)
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
@@ -72,32 +50,9 @@ jobs:
       - name: Check SDK boundaries, format, Clippy, docs, tests and build
         shell: bash
         run: bash scripts/papo-sdk-check.sh
-      # The budget fixtures cost minutes and exercise history, storage, reconcile, reading,
-      # media, observables, permissions and the timeline projections, and the manifests that
-      # build them; a pull request runs them only when it touches those. main and release
-      # tags always run them.
-      - name: Decide whether the history and residency budgets apply
-        id: budgets
-        if: matrix.os == 'ubuntu-24.04'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          relevant='^(Cargo\.(lock|toml)|crates/sdk/[a-z-]+/Cargo\.toml|\.github/workflows/papo-sdk\.yml|crates/sdk/api/src/|crates/sdk/test-server/|crates/sdk/core/examples/|crates/sdk/ui/examples/|crates/sdk/core/src/(history|account_cache|storage|storage_worker|disk_budget|reconcile|reading|read_points|catch_up|resources|resource_admission|resource_commit|session|connection|media|images|observable|permissions)|crates/sdk/ui/src/(timeline|content_cache|message_content|channel_reading|list_diff|list_subscription))'
-          files=$(gh pr view "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --json files --jq '.files[].path')
-          if grep -qE "$relevant" <<< "$files"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "History and residency budgets skipped: no change in what they exercise."
-          fi
       # Each fixture asserts its own budgets; the reports matter only when one fails.
       - name: Prove headless history work and residency budgets
-        if: matrix.os == 'ubuntu-24.04' && steps.budgets.outputs.run == 'true'
+        if: github.event_name == 'workflow_dispatch' || inputs.budgets
         shell: bash
         run: |
           mkdir -p target/papo-sdk-7c
@@ -110,19 +65,20 @@ jobs:
           cargo run --locked -p papo-sdk-ui --example history_cost -- content 10000 > target/papo-sdk-7c/content-10000.jsonl
           cargo run --locked -p papo-sdk-ui --example history_cost -- content 100000 > target/papo-sdk-7c/content-100000.jsonl
           cargo run --locked -p papo-sdk --features test-support --example media_cost > target/papo-sdk-7c/media-hits.jsonl
-      - uses: actions/upload-artifact@v4
-        if: failure() && matrix.os == 'ubuntu-24.04'
+      - uses: actions/upload-artifact@v7
+        if: failure()
         with:
           name: sdk-history-cost
           path: target/papo-sdk-7c/*.jsonl
           if-no-files-found: ignore
 
   android-proof:
+    if: github.event_name == 'workflow_dispatch' || inputs.proof
     name: SDK (Android emulator proof)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -145,8 +101,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;30.0.16248370" "platforms;android-37.0" "platforms;android-37.2"
       - name: Check production adapters, JVM tests and build generated-binding instrumentation
         run: |
-          ./android/gradlew -p android :sdk:checkSdkFormatting :sdk-proof:checkSdkProofFormatting \
-            :sdk-native-proof:checkSdkNativeProofFormatting \
+          ./android/gradlew -p android :sdk-proof:checkSdkProofFormatting \
             :sdk-proof:testDebugUnitTest :sdk-proof:assembleDebug :sdk-proof:assembleDebugAndroidTest --console=plain
       - name: Enable KVM for the emulator
         run: |
@@ -162,7 +117,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: bash scripts/papo-sdk-emulator-test.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: papo-sdk-instrumentation-results
@@ -176,6 +131,7 @@ jobs:
           if-no-files-found: warn
 
   android-native:
+    if: github.event_name == 'workflow_dispatch' || inputs.native
     name: SDK (Android native image and Surface ownership)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -184,10 +140,10 @@ jobs:
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
-      GSTREAMER_ROOT_ANDROID: ${{ github.workspace }}/.papo/gstreamer-android-1.28.7
+      GSTREAMER_ROOT_ANDROID: ${{ github.workspace }}/.papo/gstreamer-android
       CARGO_BUILD_JOBS: '2'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Record exact SDK native candidate
@@ -216,45 +172,20 @@ jobs:
       - uses: ./.github/actions/install-cargo-ndk
         with:
           version: 4.1.2
-      - name: Install host utilities and pinned Android SDK
+      - name: Install pinned Android SDK
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y pkg-config libclang-dev curl xz-utils
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           set -o pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "ndk;30.0.16248370" "platforms;android-37.0" "platforms;android-37.2"
-      - name: Verify and provision the pinned GStreamer Android distribution
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p validation/native "$GSTREAMER_ROOT_ANDROID"
-          sdk_archive="$RUNNER_TEMP/gstreamer-1.0-android-universal-1.28.7.tar.xz"
-          curl --fail --location --retry 3 --connect-timeout 20 --max-time 1200 \
-            --proto '=https' --proto-redir '=https' \
-            --output "$sdk_archive" \
-            'https://gstreamer.freedesktop.org/data/pkg/android/1.28.7/gstreamer-1.0-android-universal-1.28.7.tar.xz'
-          printf '%s  %s\n' \
-            'fa914bcf8695af1c6fa1f81db2e8da019a0306a89c2c3e48659438e1654023da' \
-            "$sdk_archive" | sha256sum --check | tee validation/native/gstreamer-checksum.txt
-          # The official universal archive has one top-level folder for each ABI. Only the two
-          # supported SDK ABIs are extracted; the download itself is verified in full.
-          tar --extract --xz --file "$sdk_archive" --directory "$GSTREAMER_ROOT_ANDROID" \
-            --wildcards 'arm64/*' 'x86_64/*'
-          rm "$sdk_archive"
-          for sdk_gst_abi in arm64 x86_64; do
-            test -f "$GSTREAMER_ROOT_ANDROID/$sdk_gst_abi/lib/pkgconfig/gstreamer-webrtc-1.0.pc"
-            sdk_gst_version=$(PKG_CONFIG_PATH= \
-              PKG_CONFIG_LIBDIR="$GSTREAMER_ROOT_ANDROID/$sdk_gst_abi/lib/pkgconfig" \
-              pkg-config --modversion gstreamer-1.0)
-            test "$sdk_gst_version" = '1.28.7'
-            printf '%s %s\n' "$sdk_gst_abi" "$sdk_gst_version" >> validation/native/gstreamer-version.txt
-          done
+      - uses: ./.github/actions/provision-gstreamer-android
         id: gstreamer
-        if: ${{ !cancelled() }}
+        with:
+          root: ${{ env.GSTREAMER_ROOT_ANDROID }}
+          report: validation/native
       - name: Strict Android native Rust Clippy for both supported ABIs
         id: native-clippy
         if: ${{ !cancelled() && steps.gstreamer.outcome == 'success' }}
@@ -292,7 +223,7 @@ jobs:
             if [[ "$sdk_lint_status" != 0 ]]; then sdk_lint_failed=1; fi
           done
           exit "$sdk_lint_failed"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: papo-sdk-native-clippy
@@ -410,7 +341,7 @@ jobs:
           disable-animations: true
           script: bash scripts/papo-sdk-native-emulator-test.sh
         if: ${{ !cancelled() && steps.native-proof-build.outcome == 'success' }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: papo-sdk-native-results
@@ -425,10 +356,11 @@ jobs:
           if-no-files-found: warn
 
   android:
+    if: github.event_name == 'workflow_dispatch' || inputs.arm64
     name: SDK (Android arm64 headless bindings)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
@@ -453,6 +385,7 @@ jobs:
             -p papo-api -p papo-sdk -p papo-sdk-ui -p papo-ffi -p papo-test-server --lib -- -D warnings
 
   postgres-protocol:
+    if: github.event_name == 'workflow_dispatch' || inputs.protocol
     name: SDK (PostgreSQL protocol)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -470,12 +403,12 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Read reviewed backend revision
         id: backend-pin
         shell: bash
         run: echo "commit=$(cat crates/sdk/api/protocol/backend-commit)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: Papo-Chat/papo-backend
           ref: ${{ steps.backend-pin.outputs.commit }}

@@ -55,6 +55,7 @@ pub(super) struct Shared {
     pub state: Mutex<State>,
     pub wake: Condvar,
     pub config: WorkerConfig,
+    pub readers: Option<Arc<super::ReadPool>>,
     pub durable: bool,
 }
 
@@ -154,8 +155,21 @@ pub(super) fn run(shared: &Shared, open: &mut HashMap<u64, OpenConnection>) {
         };
         drop(command.permit);
         let result = guarded(|| {
-            if let std::collections::hash_map::Entry::Vacant(entry) = open.entry(database_id) {
-                entry.insert(connection::open(&specification)?);
+            if !open.contains_key(&database_id)
+                || matches!(command.job, super::execution::QueuedJob::Reopen(_))
+            {
+                // Recheck through the normal initializer. A canceled read future may
+                // still own a connection on the blocking pool, including its sidecars.
+                let mut reopen = || {
+                    drop(open.remove(&database_id));
+                    open.insert(database_id, connection::open(&specification)?);
+                    Ok::<_, WorkerError>(())
+                };
+                if let Some(readers) = &shared.readers {
+                    readers.with_closed_path(&specification.path, reopen)?;
+                } else {
+                    reopen()?;
+                }
             }
             let connection = open
                 .get_mut(&database_id)
@@ -306,9 +320,17 @@ pub(super) fn close_idle(shared: &Shared, open: &mut HashMap<u64, OpenConnection
             !shared.durable
                 && now.saturating_duration_since(connection.last_used) >= shared.config.idle_timeout
         })
-        .map(|(id, _)| *id)
+        .map(|(id, connection)| (*id, connection.path.clone()))
         .collect();
-    for database_id in idle {
+    for (database_id, path) in idle {
+        let _exclusive = if let Some(readers) = &shared.readers {
+            let Some(guard) = readers.try_idle_close(&path) else {
+                continue;
+            };
+            Some(guard)
+        } else {
+            None
+        };
         if let Some(connection) = open.remove(&database_id)
             && let Err(error) = connection::close(connection)
         {

@@ -29,6 +29,7 @@ impl Model {
                     content: Some(event.content.clone()),
                     created_at: Some(event.created_at.clone()),
                     reply_to: event.reply_to.clone(),
+                    notify_reply: event.notify_reply,
                     webhook_id: event.webhook_id.clone(),
                     external_author: event.external_author.clone(),
                     attachments: Some(event.attachments.clone()),

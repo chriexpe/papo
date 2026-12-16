@@ -3,7 +3,9 @@ package io.github.chriexpe.papo.compose.ui.media
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.util.Base64
+import android.view.KeyEvent
 import android.view.View
+import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.combinedClickable
@@ -89,11 +91,9 @@ class ProviderPlayerTest {
                 <!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
                 <style>html,body{margin:0;width:100%;height:100%;background:#000}
                 video{position:absolute;top:0;left:0;width:100%;height:75vh;object-fit:fill}
-                input{position:absolute;left:0;bottom:0;width:70%;height:24%}
-                button{position:absolute;right:0;bottom:0;width:25%;height:24%}</style>
+                input{position:absolute;left:0;bottom:0;width:100%;height:24%;margin:0}</style>
                 <video id="video" loop playsinline src="data:video/mp4;base64,$clip"></video>
-                <input id="seek" type="range" min="0" max="100" value="0" oninput="video.currentTime=this.value/100*video.duration">
-                <button onclick="video.play();video.requestFullscreen()">Fullscreen</button>
+                <input id="seek" type="range" min="0" max="100" value="60" oninput="video.currentTime=this.value/100*video.duration">
                 <script>video.onclick=()=>video.paused?video.play():video.pause();</script>
             """
                     .trimIndent(),
@@ -102,9 +102,27 @@ class ProviderPlayerTest {
                 null,
             )
         }
-        compose.waitUntil(10_000) {
+        compose.waitUntil(15_000) {
             js("document.querySelector('video')?.readyState >= 2") == "true"
         }
+        awaitDraw()
+    }
+
+    private fun awaitDraw() {
+        // The DOM can answer queries while Chromium still displays the previous page.
+        // Wait for the controls to be committed before Espresso sends a real touch.
+        val drawn = CountDownLatch(1)
+        activity.onActivity {
+            web.postVisualStateCallback(
+                1L,
+                object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) {
+                        web.postOnAnimation { drawn.countDown() }
+                    }
+                },
+            )
+        }
+        assertTrue("Provider controls were not drawn", drawn.await(10, TimeUnit.SECONDS))
     }
 
     @After
@@ -136,13 +154,51 @@ class ProviderPlayerTest {
             .perform(GeneralClickAction(Tap.SINGLE, point(x, y), Press.FINGER))
     }
 
-    @Test
-    fun videoRendersInTimelineAndSeekGestureDoesNotReplyOrOpenActions() {
-        assertEquals("true", js("video.getBoundingClientRect().height > innerHeight * .7"))
+    private fun playInline() {
         tap(.5f, .35f)
-        compose.waitUntil(10_000) {
+        compose.waitUntil(15_000) {
             js("video.webkitDecodedFrameCount > 2 && !video.paused") == "true"
         }
+    }
+
+    private fun enterFullscreen(): ProviderFullscreen {
+        // A rapid second tap can be consumed by Chromium's gesture recognizer.
+        // Use the player's fullscreen shortcut for a distinct user activation.
+        activity.onActivity { assertTrue(web.requestFocusFromTouch()) }
+        js(
+            """
+            window.requestState = "waiting for key";
+            document.onkeydown = async event => {
+                if (event.key !== 'f' || event.repeat) return;
+                event.preventDefault();
+                window.requestState = "requested";
+                try {
+                    const player = document.documentElement;
+                    await (player.requestFullscreen || player.webkitRequestFullscreen).call(player);
+                    window.requestState = "entered";
+                } catch (error) { window.requestState = String(error); }
+            };
+            """
+                .trimIndent()
+        )
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_F)
+        try {
+            compose.waitUntil(10_000) { js(FULLSCREEN) == "true" }
+        } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {
+            val details = js("[requestState, document.fullscreenEnabled, navigator.userAgent]")
+            throw AssertionError("WebView did not enter fullscreen: $details", error)
+        }
+        compose.waitForIdle()
+        lateinit var chrome: ProviderFullscreen
+        activity.onActivity {
+            chrome = web.webChromeClient as ProviderFullscreen
+            assertTrue(chrome.showing)
+            assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, it.requestedOrientation)
+        }
+        return chrome
+    }
+
+    private fun coloredVideoSamples(): Int {
         val location = IntArray(2)
         activity.onActivity { web.getLocationOnScreen(location) }
         val screenshot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -160,44 +216,63 @@ class ProviderPlayerTest {
                 colored++
         }
         screenshot.recycle()
-        assertTrue("Decoded video must be visible, not a blank black/white frame", colored > 10)
+        return colored
+    }
+
+    @Test
+    fun videoRendersInTimelineAndSeekGestureDoesNotReplyOrOpenActions() {
+        assertEquals("true", js("video.getBoundingClientRect().height > innerHeight * .7"))
+        playInline()
+        // Chromium's decoder can lead the display compositor by several frames.
+        compose.waitUntil(15_000) { coloredVideoSamples() > 10 }
         tap(.5f, .35f)
         onView(isAssignableFrom(ProviderWebView::class.java))
             .perform(
                 GeneralSwipeAction(Swipe.SLOW, point(.60f, .88f), point(.10f, .88f), Press.FINGER)
             )
-        assertTrue(js("Number(document.querySelector('input').value)").toDouble() < 40)
+        // The slider starts at 60, so a swipe that misses it cannot pass.
+        compose.waitUntil(5_000) {
+            js("Number(document.querySelector('input').value)").toDouble() < 40
+        }
         assertEquals(0, replies)
         assertEquals(0, actions)
     }
 
     @Test
-    fun fullscreenBackAndDisposalRestoreTheInlineSessionAndOrientation() {
+    fun fullscreenBackRestoresTheInlineSessionAndOrientation() {
         var previous = 0
         activity.onActivity { previous = it.requestedOrientation }
-        tap(.87f, .88f)
-        compose.waitUntil(10_000) { js("!!document.fullscreenElement") == "true" }
-        lateinit var chrome: ProviderFullscreen
-        activity.onActivity {
-            chrome = web.webChromeClient as ProviderFullscreen
-            assertTrue(chrome.showing)
-            assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, it.requestedOrientation)
-            it.onBackPressedDispatcher.onBackPressed()
-        }
-        compose.waitUntil(5_000) { js("!document.fullscreenElement") == "true" }
+        playInline()
+        val chrome = enterFullscreen()
+        activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { js(FULLSCREEN) == "false" }
+        compose.waitForIdle()
         activity.onActivity {
             assertFalse(chrome.showing)
             assertEquals(previous, it.requestedOrientation)
             assertTrue(web.isAttachedToWindow)
         }
+        awaitDraw()
         assertEquals("true", js("!video.paused && video.webkitDecodedFrameCount > 0"))
-        tap(.87f, .88f)
-        compose.waitUntil(5_000) { js("!!document.fullscreenElement") == "true" }
+    }
+
+    // Disposal is an independent way to leave fullscreen. Start with a fresh host so
+    // the system focus change after Back cannot consume the next activation.
+    @Test
+    fun disposingFullscreenPlayerDismissesTheCustomViewAndRestoresOrientation() {
+        var previous = 0
+        activity.onActivity { previous = it.requestedOrientation }
+        playInline()
+        val chrome = enterFullscreen()
         compose.runOnIdle { visible.value = false }
         compose.waitForIdle()
         activity.onActivity {
             assertFalse(chrome.showing)
             assertEquals(previous, it.requestedOrientation)
         }
+    }
+
+    private companion object {
+        const val FULLSCREEN = "!!(document.fullscreenElement || document.webkitFullscreenElement)"
     }
 }

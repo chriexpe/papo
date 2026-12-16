@@ -64,6 +64,7 @@ pub struct CommitInfo {
 pub(super) enum QueuedJob {
     Write(Box<dyn Job>),
     Checkpoint(oneshot::Sender<Result<(), WorkerError>>),
+    Reopen(oneshot::Sender<Result<(), WorkerError>>),
     Reclaim {
         sender: oneshot::Sender<Result<bool, WorkerError>>,
         busy: bool,
@@ -78,7 +79,7 @@ impl QueuedJob {
     pub fn respond(self, result: Result<CommitInfo, WorkerError>) {
         match self {
             Self::Write(job) => job.respond(result),
-            Self::Checkpoint(sender) => {
+            Self::Checkpoint(sender) | Self::Reopen(sender) => {
                 let _ = sender.send(result.map(|_| ()));
             }
             Self::Reclaim { sender, busy } | Self::Truncate { sender, busy } => {
@@ -185,6 +186,12 @@ pub(super) fn run(
     durable: bool,
 ) -> Result<CommitInfo, WorkerError> {
     let job = match job {
+        QueuedJob::Reopen(_) => {
+            return Ok(CommitInfo {
+                affected_rows: 0,
+                durable: false,
+            });
+        }
         QueuedJob::Reclaim { busy, .. } => {
             *busy = super::connection::reclaim(connection)?;
             return Ok(CommitInfo {

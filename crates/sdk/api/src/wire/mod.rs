@@ -131,6 +131,8 @@ mod notification_settings;
 pub use notification_settings::*;
 mod notifications;
 pub use notifications::*;
+mod notify_reply;
+pub use notify_reply::*;
 mod open_direct_message_request;
 pub use open_direct_message_request::*;
 mod password_reset_consume_request;

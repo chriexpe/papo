@@ -29,6 +29,9 @@ pub enum NotificationSwitch {
     MessagePreview(bool),
     /// `notifications.sound`: play the notification sound.
     Sound(bool),
+    /// `notifyReply`: a reply the account sends notifies the author of the message it
+    /// answers, unless the reply says otherwise ("Mention when replying").
+    NotifyReply(bool),
 }
 
 impl Operations {
@@ -169,13 +172,17 @@ fn with_switch(
     if !complete(&notifications, display) {
         return Err(OperationError::InvalidData);
     }
+    let mut notify_reply = config.notify_reply;
     match switch {
         NotificationSwitch::Enabled(on) => notifications.enabled = Some(on),
         NotificationSwitch::Mentions(on) => notifications.mentions = Some(on),
         NotificationSwitch::MessagePreview(on) => notifications.message_preview = Some(on),
         NotificationSwitch::Sound(on) => notifications.sound = Some(on),
+        // An omitted `notifyReply` is kept by the backend, so it needs no read-back value.
+        NotificationSwitch::NotifyReply(on) => notify_reply = Some(on),
     }
     Ok(UserConfig {
+        notify_reply,
         notifications: Some(notifications),
         ..config
     })
@@ -217,6 +224,22 @@ mod tests {
         let display = config.display.unwrap();
         assert_eq!(display.font_size.as_deref(), Some("huge"));
         assert_eq!(display.show_timestamps, Some(false));
+    }
+
+    #[test]
+    fn the_reply_default_changes_alone_and_needs_no_stated_value_to_start_from() {
+        let config = with_switch(saved(), NotificationSwitch::NotifyReply(false)).unwrap();
+        assert_eq!(config.notify_reply, Some(false));
+        assert_eq!(config.notifications.unwrap().sound, Some(false));
+        let kept = with_switch(
+            UserConfig {
+                notify_reply: Some(false),
+                ..saved()
+            },
+            NotificationSwitch::Sound(true),
+        )
+        .unwrap();
+        assert_eq!(kept.notify_reply, Some(false));
     }
 
     #[test]

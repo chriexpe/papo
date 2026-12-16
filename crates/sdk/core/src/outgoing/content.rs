@@ -288,6 +288,10 @@ pub struct OutgoingMessage {
     pub content: String,
     /// Existing or locally queued message being replied to.
     pub reply_to: Option<MessageTarget>,
+    /// Whether the reply notifies the author of the message it answers (the reply bar's @);
+    /// `None` leaves it to the account's setting. Ignored without `reply_to`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notify_reply: Option<bool>,
     /// Custom embed inputs; authoritative validation remains on the backend.
     pub embeds: Vec<EmbedInput>,
     /// Immutable multipart files in order.

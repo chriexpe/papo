@@ -31,6 +31,7 @@ fn composer_captures_own_their_files_before_tile_disposal_and_admit_only_once() 
             embeds: Vec::new(),
             gif: None,
             emoji: Vec::new(),
+            notify_reply: None,
             attachments: vec![FfiOutgoingAttachment {
                 filename: "capture.bin".into(),
                 payload: FfiAttachmentPayload::Staged { file: tile.clone() },
@@ -128,6 +129,7 @@ fn loaded_draft_source_survives_a_newer_autosave_and_orphan_collection() -> Test
                         embeds: Vec::new(),
                         gif: None,
                         emoji: Vec::new(),
+                        notify_reply: None,
                         attachments: vec![FfiOutgoingAttachment {
                             filename: "loaded.bin".into(),
                             payload: FfiAttachmentPayload::Staged { file: tile.clone() },
@@ -195,6 +197,7 @@ fn a_ticket_settles_an_uncertain_or_abandoned_admission_by_its_local_id() -> Tes
         embeds: Vec::new(),
         gif: None,
         emoji: Vec::new(),
+        notify_reply: None,
         attachments: Vec::new(),
     };
     let h = Harness::open(sdk::ClientConfig::default())?;
@@ -257,6 +260,7 @@ fn direct_enqueue_failures_settle_through_the_outbox_by_local_id() -> TestResult
             embeds: Vec::new(),
             gif: None,
             emoji: Vec::new(),
+            notify_reply: None,
             attachments: Vec::new(),
         },
     };

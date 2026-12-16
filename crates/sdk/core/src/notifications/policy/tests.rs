@@ -65,6 +65,35 @@ fn reply_requires_valid_held_parent_authorship_not_its_identifier_alone() {
 }
 
 #[test]
+fn a_quiet_reply_never_pings_whoever_wrote_its_parent() {
+    let mut item = message();
+    item.reply_to = Some(OTHER.to_string());
+    item.notify_reply = Some(false);
+    for parent_is_own in [Some(true), Some(false), None] {
+        assert_eq!(
+            classify(&item, ACCOUNT, false, parent_is_own),
+            Classification::KnownNonTrigger
+        );
+    }
+    // A direct message notifies, and a direct mention pings, whatever the reply says.
+    assert_eq!(
+        classify(&item, ACCOUNT, true, Some(true)),
+        Classification::KnownTrigger(Provenance::DirectMessage)
+    );
+    item.content = Some(format!("@mention(<@{ACCOUNT}>)"));
+    assert_eq!(
+        classify(&item, ACCOUNT, false, Some(true)),
+        Classification::KnownTrigger(Provenance::DirectMention)
+    );
+    item.content = Some("agreed".into());
+    item.notify_reply = Some(true);
+    assert_eq!(
+        classify(&item, ACCOUNT, false, Some(true)),
+        Classification::KnownTrigger(Provenance::ReplyToAccount)
+    );
+}
+
+#[test]
 fn everyone_is_historically_unknown_but_null_author_and_webhook_cannot_broadcast() {
     let mut item = message();
     item.content = Some("`@EVERYONE`".into());

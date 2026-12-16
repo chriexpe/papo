@@ -284,6 +284,68 @@ fn one_notification_switch_keeps_the_rest_of_the_saved_config_and_confirms_it() 
 }
 
 #[test]
+fn the_reply_default_is_saved_alone_and_a_settings_save_reaches_the_account_live() -> Result {
+    let f = Fixture::new(papo_test_server::Config::default())?;
+    f.run(async {
+        let (first, _, _) = setup(&f).await?;
+        let notifications = first.notifications();
+        assert_eq!(
+            notifications
+                .account_notifications()
+                .map(|switches| switches.notify_reply),
+            Some(true)
+        );
+        let receipt = first
+            .operations()
+            .change_notification_switch(NotificationSwitch::NotifyReply(false))
+            .await?;
+        let saved = receipt.value.config.ok_or("no config saved")?;
+        assert_eq!(saved.notify_reply, Some(false));
+        assert_eq!(
+            saved
+                .notifications
+                .as_ref()
+                .and_then(|switches| switches.sound),
+            Some(true)
+        );
+        assert!(
+            !notifications
+                .account_notifications()
+                .ok_or("not confirmed")?
+                .notify_reply
+        );
+
+        // Another device turns it back on: its save's announcement reaches this session
+        // without a read of its own.
+        let mut confirmed = notifications.subscribe_account_notifications();
+        let mut announced = saved;
+        announced.notify_reply = Some(true);
+        f.server()
+            .emit_user_event(
+                &first.account().user().to_string(),
+                papo_api::gateway::KnownEvent::UserSettingsUpdate(Box::new(
+                    papo_api::gateway::UserSettingsUpdateEvent {
+                        settings: papo_api::wire::UserSettings {
+                            version: Some(99),
+                            config: Some(announced),
+                            ..Default::default()
+                        },
+                    },
+                )),
+            )
+            .await?;
+        while !confirmed
+            .borrow_and_update()
+            .is_some_and(|switches| switches.notify_reply)
+        {
+            confirmed.changed().await?;
+        }
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}
+
+#[test]
 fn direct_conversation_and_block_actions_refresh_only_the_requesting_account() -> Result {
     let f = Fixture::new(papo_test_server::Config::default())?;
     f.run(async {

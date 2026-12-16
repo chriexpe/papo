@@ -9,7 +9,10 @@ use crate::{
     resource_commit::{self, FetchStamp},
     session::SessionInner,
 };
-use papo_api::{RestClient, gateway::Event};
+use papo_api::{
+    RestClient,
+    gateway::{Event, KnownEvent},
+};
 use std::{collections::VecDeque, future::Future, sync::Arc};
 
 #[cfg(test)]
@@ -142,6 +145,9 @@ async fn replay(
             return Err(ClientError::Gateway(papo_api::gateway::Error::Transport));
         }
         crate::notifications::live::submit(session, epoch.generation, &event);
+        if let Event::Known(KnownEvent::UserSettingsUpdate(update)) = &event {
+            crate::notifications::backend::announced(session, epoch.generation, &update.settings)?;
+        }
         if crate::history::live::relevant(&event) {
             collect(session, epoch, socket, journal, async {
                 crate::history::live::apply(session, connection, epoch.generation, &event).await

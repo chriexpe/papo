@@ -150,6 +150,13 @@ fn create(state: &mut State, user: &str, parts: &ReceivedUpload, path: &str) -> 
     if let Err(status) = validate_create(state, user, parts) {
         return problem(status, "invalid-param", path);
     }
+    // As the pinned backend: "true" or "false"; absent, the account's default, which is on
+    // here (the fixture keeps no account settings).
+    let notify_reply = match parts.fields.get("notify_reply").map(String::as_str) {
+        None | Some("true") => true,
+        Some("false") => false,
+        Some(_) => return problem(400, "invalid-param", path),
+    };
     let Some(counter) = state.outgoing.accepted.checked_add(1) else {
         return problem(500, "internal", path);
     };
@@ -194,6 +201,7 @@ fn create(state: &mut State, user: &str, parts: &ReceivedUpload, path: &str) -> 
         author_id: Some(user.to_owned()),
         content: parts.fields.get("content").cloned(),
         reply_to: parts.fields.get("reply_to").cloned(),
+        notify_reply: Some(notify_reply),
         created_at: Some(created_at.to_rfc3339_opts(chrono::SecondsFormat::Micros, true)),
         embeds: Some(response_embeds(parts, &attachments)),
         attachments: Some(attachments.clone()),
@@ -210,6 +218,7 @@ fn create(state: &mut State, user: &str, parts: &ReceivedUpload, path: &str) -> 
         content: message.content.clone().unwrap_or_default(),
         created_at: message.created_at.clone().unwrap_or_default(),
         reply_to: message.reply_to.clone(),
+        notify_reply: message.notify_reply,
         attachments,
         ..Default::default()
     }));

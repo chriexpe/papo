@@ -1,10 +1,12 @@
 //! Rebuildable reference grants and physical-file LRU; network authorization belongs to `MediaService`.
 
 use super::{MediaError, MediaSource, MediaStore};
-use crate::{AccountId, Session};
-use rusqlite::{OptionalExtension, params};
+use crate::{AccountId, Session, storage_worker::WorkerError};
+use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
+mod grants;
 mod schema;
 pub(super) use schema::initialize;
 
@@ -29,6 +31,51 @@ pub(super) fn source_key(source: &MediaSource) -> Result<Vec<u8>, MediaError> {
 }
 
 impl MediaStore {
+    /// Runs a read-only SQLite query against `media_index` via the shared `ReadPool`, ensuring
+    /// the database file and schema have been initialized at least once this launch. If the
+    /// direct read hits a corrupt/missing SQLite file, triggers the writer's canonical recovery
+    /// path and retries once.
+    pub(super) async fn read_index<T, F>(&self, query: F) -> Result<T, MediaError>
+    where
+        T: Send + 'static,
+        F: Fn(&Transaction<'_>) -> rusqlite::Result<T> + Send + Sync + 'static,
+    {
+        self.index_ready
+            .get_or_try_init(|| async {
+                self.writer.cache_write(|_| Ok::<_, MediaError>(())).await
+            })
+            .await?;
+        let query = Arc::new(query);
+        let first = Arc::clone(&query);
+        match self
+            .readers
+            .query(self.index_path.clone(), move |tx| first(tx))
+            .await
+        {
+            Ok(value) => Ok(value),
+            Err(WorkerError::Sqlite { code }) => {
+                // Reopen only for missing schema, unreadable or corrupt storage.
+                // Transient contention only warrants a second read.
+                if matches!(
+                    code.map(|code| code & 0xff),
+                    Some(
+                        rusqlite::ffi::SQLITE_ERROR
+                            | rusqlite::ffi::SQLITE_CANTOPEN
+                            | rusqlite::ffi::SQLITE_CORRUPT
+                            | rusqlite::ffi::SQLITE_NOTADB
+                    )
+                ) {
+                    self.writer.reopen().await?;
+                }
+                self.readers
+                    .query(self.index_path.clone(), move |tx| query(tx))
+                    .await
+                    .map_err(MediaError::from)
+            }
+            Err(error) => Err(MediaError::from(error)),
+        }
+    }
+
     /// An avatar changed (a person's, as the gateway said, or a webhook's this session set):
     /// the held one is let go, and whoever shows it reads it again. `avatar` is a
     /// [`MediaSource::UserAvatar`] or a [`MediaSource::WebhookAvatar`].
@@ -37,13 +84,14 @@ impl MediaStore {
         session: &Session,
         avatar: MediaSource,
     ) -> Result<(), MediaError> {
-        let _gate = self.gate.lock().await;
+        let _gate = self.gate.write().await;
+        self.refreshes.clear_absent(session.account(), &avatar);
         // A removal grants nothing, so a newer connection does not undo it.
         let removed = self.remove_reference(session, None, &avatar).await;
         // The event invalidates an in-flight profile even for a first avatar or if
         // removing the rebuildable reference fails. A successful deletion already rang.
         if !matches!(removed, Ok(true)) {
-            ring(announcer(session, &avatar).as_ref());
+            grants::ring(grants::announcer(session, &avatar).as_ref());
         }
         removed.map(|_| ())
     }
@@ -67,25 +115,26 @@ impl MediaStore {
             })
             .await
     }
+
     pub(crate) async fn last_opened(
         &self,
         account: AccountId,
         channel: crate::Uuid,
     ) -> Result<i64, MediaError> {
         let account = account_key(account);
-        self.writer
-            .cache_write(move |tx| -> Result<i64, MediaError> {
-                Ok(tx
-                    .query_row(
-                        "SELECT opened_order FROM history_access WHERE account=?1 AND channel=?2",
-                        params![account, channel.as_bytes()],
-                        |row| row.get(0),
-                    )
-                    .optional()?
-                    .unwrap_or(0))
-            })
-            .await
+        self.read_index(move |tx| {
+            Ok(tx
+                .query_row(
+                    "SELECT opened_order FROM history_access WHERE account=?1 AND channel=?2",
+                    params![account, channel.as_bytes()],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .unwrap_or(0))
+        })
+        .await
     }
+
     /// Removes `source`'s reference for this account, at `generation`. Call it under the media
     /// gate.
     pub(super) async fn revoke_current(
@@ -112,7 +161,7 @@ impl MediaStore {
         let account = account_key(session.account());
         let key = source_key(source)?;
         let owner = session.clone();
-        let listeners = announcer(session, source);
+        let listeners = grants::announcer(session, source);
         self.writer
             .cache_write(move |tx| {
                 let remove = || -> Result<bool, MediaError> {
@@ -121,7 +170,7 @@ impl MediaStore {
                         params![account, key],
                     )?;
                     if removed > 0 {
-                        ring(listeners.as_ref());
+                        grants::ring(listeners.as_ref());
                     }
                     Ok(removed > 0)
                 };
@@ -158,7 +207,7 @@ impl MediaStore {
         });
         let account = account_key(session.account());
         for source in &sources {
-            let listeners = announcer(session, source);
+            let listeners = grants::announcer(session, source);
             let source = source_key(source)?;
             loop {
                 let account = account.clone();
@@ -181,7 +230,7 @@ impl MediaStore {
                                     params![account, source],
                                 )?;
                                 if changed > 0 {
-                                    ring(listeners.as_ref());
+                                    grants::ring(listeners.as_ref());
                                 }
                                 Ok(changed)
                             })?
@@ -218,157 +267,27 @@ impl MediaStore {
         }
         let account = account_key(account);
         let source = source_key(source)?;
-        self.writer
-            .cache_write(move |tx| {
-                let bytes: Option<(Vec<u8>, Vec<u8>)> = tx
-                    .query_row(
-                        "SELECT refs.digest,metadata
+        let row: Option<(Vec<u8>, Vec<u8>)> = self
+            .read_index(move |tx| {
+                tx.query_row(
+                    "SELECT digest,metadata
                      FROM refs
-                     JOIN files ON files.digest=refs.digest
                      WHERE account=?1
                      AND source=?2",
-                        params![account, source],
-                        |row| Ok((row.get(0)?, row.get(1)?)),
-                    )
-                    .optional()?;
-                bytes
-                    .map(|(digest, bytes)| {
-                        let reference: Reference =
-                            serde_json::from_slice(&bytes).map_err(|_| MediaError::InvalidData)?;
-                        if digest != reference.digest {
-                            return Err(MediaError::InvalidData);
-                        }
-                        Ok(reference)
-                    })
-                    .transpose()
+                    params![account, source],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()
             })
-            .await
-    }
-
-    pub(super) async fn grant(
-        &self,
-        session: Session,
-        generation: crate::Generation,
-        source: MediaSource,
-        reference: Reference,
-    ) -> Result<(), MediaError> {
-        self.grant_in(session, generation, source, reference, None)
-            .await
-    }
-
-    /// Grants `reference` like [`Self::grant`], its file kept in the video space as
-    /// `length_bytes` long. A file already held stays where it is held.
-    pub(super) async fn grant_video(
-        &self,
-        session: Session,
-        generation: crate::Generation,
-        source: MediaSource,
-        reference: Reference,
-        length_bytes: u64,
-    ) -> Result<(), MediaError> {
-        let length_bytes = i64::try_from(length_bytes).map_err(|_| MediaError::TooLarge)?;
-        self.grant_in(session, generation, source, reference, Some(length_bytes))
-            .await
-    }
-
-    async fn grant_in(
-        &self,
-        session: Session,
-        generation: crate::Generation,
-        source: MediaSource,
-        reference: Reference,
-        video_bytes: Option<i64>,
-    ) -> Result<(), MediaError> {
-        let account = account_key(session.account());
-        let listeners = announcer(&session, &source);
-        let source = source_key(&source)?;
-        let metadata = serde_json::to_vec(&reference).map_err(|_| MediaError::InvalidData)?;
-        self.writer
-            .cache_write(move |tx| {
-                session
-                    .inner
-                    .epochs
-                    .apply(generation, || -> Result<(), MediaError> {
-                        let order: i64 = tx.query_row(
-                            "SELECT coalesce(max(last_used),0)+1 FROM files",
-                            [],
-                            |row| row.get(0),
-                        )?;
-                        tx.execute(
-                            "INSERT INTO files(digest,last_used,video_bytes)
-                     VALUES(?1,?2,?3)
-                     ON CONFLICT(digest)
-                     DO UPDATE SET last_used=excluded.last_used",
-                            params![reference.digest.as_slice(), order, video_bytes],
-                        )?;
-                        let previous: Option<Vec<u8>> = tx
-                            .query_row(
-                                "SELECT digest FROM refs WHERE account=?1 AND source=?2",
-                                params![account, source],
-                                |row| row.get(0),
-                            )
-                            .optional()?;
-                        // The same bytes again leave the reference (and a read checking it) as
-                        // they were, and change nothing anyone shows.
-                        if previous.as_deref() == Some(reference.digest.as_slice()) {
-                            return Ok(());
-                        }
-                        tx.execute(
-                            "INSERT INTO refs(account,source,digest,metadata)
-                     VALUES(?1,?2,?3,?4)
-                     ON CONFLICT(account,source)
-                     DO UPDATE SET digest=excluded.digest,metadata=excluded.metadata",
-                            params![account, source, reference.digest.as_slice(), metadata],
-                        )?;
-                        ring(listeners.as_ref());
-                        Ok(())
-                    })?
-            })
-            .await
-    }
-
-    /// Marks `digest`'s file the most recently used, so eviction takes it last.
-    pub(super) async fn touch(&self, digest: [u8; 32]) -> Result<(), MediaError> {
-        self.writer
-            .cache_write(move |tx| {
-                tx.execute(
-                    "UPDATE files SET last_used=(SELECT coalesce(max(last_used),0)+1
-                     FROM files)
-                     WHERE digest=?1",
-                    [digest.as_slice()],
-                )?;
-                Ok(())
-            })
-            .await
-    }
-}
-
-/// Who hears that a picture reads differently, and which picture.
-#[derive(Clone)]
-struct Announcer {
-    count: tokio::sync::watch::Sender<u64>,
-    changed: tokio::sync::broadcast::Sender<MediaSource>,
-    source: MediaSource,
-}
-
-/// Who hears that `source` reads differently: `session`'s changes, for a picture that changes
-/// under one key ([`MediaSource::changes_in_place`]).
-fn announcer(session: &Session, source: &MediaSource) -> Option<Announcer> {
-    source.changes_in_place().then(|| Announcer {
-        count: session.inner.media_changes.clone(),
-        changed: session.inner.media_changed.clone(),
-        source: source.clone(),
-    })
-}
-
-/// Tells whoever listens; called inside the write that made the change, so no cancellation falls
-/// between the two.
-fn ring(listeners: Option<&Announcer>) {
-    if let Some(listeners) = listeners {
-        listeners
-            .count
-            .send_modify(|count| *count = count.wrapping_add(1));
-        // No receiver is no one to tell.
-        let _ = listeners.changed.send(listeners.source.clone());
+            .await?;
+        row.map(|(digest, bytes)| {
+            let reference: Reference =
+                serde_json::from_slice(&bytes).map_err(|_| MediaError::InvalidData)?;
+            if digest != reference.digest {
+                return Err(MediaError::InvalidData);
+            }
+            Ok(reference)
+        })
+        .transpose()
     }
 }

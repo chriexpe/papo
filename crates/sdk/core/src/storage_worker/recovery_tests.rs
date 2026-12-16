@@ -301,3 +301,42 @@ fn a_row_bounded_cache_write_slower_than_a_fair_turn_commits_and_keeps_its_datab
         2
     );
 }
+
+#[test]
+fn idle_checkpoint_defers_while_a_pooled_read_pins_the_wal() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("active.sqlite");
+    let pool = Arc::new(ReadPool::default());
+    let mut worker =
+        StorageWorker::shared_with_readers(WorkerConfig::default(), Arc::clone(&pool)).unwrap();
+    let writer = worker.register(path.clone(), schema).unwrap();
+    let specification = worker.shared.lock().databases[0].specification.clone();
+    let connection = connection::open(&specification).unwrap();
+    let idle = connection.last_used + Duration::from_secs(600);
+    let mut open = HashMap::from([(writer.database_id(), connection)]);
+    let runtime = runtime();
+    let (entered, waiting) = tokio::sync::oneshot::channel();
+    let (release, blocked) = mpsc::sync_channel(1);
+    let read = runtime.spawn(async move {
+        pool.query(path, move |tx| {
+            tx.query_row("SELECT COUNT(*) FROM fixture", [], |_| Ok(()))?;
+            entered.send(()).unwrap();
+            blocked.recv().unwrap();
+            Ok(())
+        })
+        .await
+    });
+    runtime.block_on(waiting).unwrap();
+    open[&writer.database_id()]
+        .connection
+        .execute("INSERT INTO fixture VALUES (1)", [])
+        .unwrap();
+    scheduler::close_idle(&worker.shared, &mut open, idle);
+    assert_eq!(open.len(), 1);
+    release.send(()).unwrap();
+    runtime.block_on(read).unwrap().unwrap();
+    scheduler::close_idle(&worker.shared, &mut open, idle);
+    assert!(open.is_empty());
+    assert!(!writer.failed());
+    finish(&mut worker);
+}

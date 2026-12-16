@@ -158,4 +158,22 @@ mod tests {
             Err(WorkerError::IntegrityCheckFailed)
         ));
     }
+
+    #[test]
+    fn a_missing_table_after_initialization_reopens_the_live_writer_and_retries_the_read() {
+        use crate::media::{MediaSource, MediaStore};
+        use crate::storage_tests::{Fixture, account, address};
+
+        let fixture = Fixture::new();
+        let store = MediaStore::new(fixture.storage()).unwrap();
+        let owner = account(&address(1), 1);
+        let source = MediaSource::Attachment(crate::Uuid::from_u128(1));
+        fixture.runtime().block_on(async {
+            assert!(store.reference(owner, &source).await.unwrap().is_none());
+            let connection = Connection::open(fixture.root().media_index()).unwrap();
+            connection.execute_batch("DROP TABLE refs").unwrap();
+            drop(connection);
+            assert!(store.reference(owner, &source).await.unwrap().is_none());
+        });
+    }
 }

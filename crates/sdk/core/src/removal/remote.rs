@@ -31,6 +31,16 @@ impl ClientHandle {
         else {
             return Ok(None);
         };
+        // A server finalizer can have captured this account while its DELETE was in flight.
+        // Once the original owner has settled it, only local work remains. Do not race its
+        // journal retirement by recording the same remote result a second time.
+        if !retry_unknown
+            && job.mode == RemovalMode::Permanent
+            && job.push.permits_local_finalization()
+            && job.logout_done
+        {
+            return Ok(Some(job.push));
+        }
         if job.step != RemovalStep::RemotePush {
             return Err(ClientError::RemovalPending { job_id: id });
         }
@@ -105,23 +115,27 @@ impl ClientHandle {
         // The client-wide push owner guards registration state only; the remote logout and
         // local journal work below must not stall other accounts' registrations behind them.
         drop(push);
-        let logout = if status.permits_local_finalization()
-            && job.mode == RemovalMode::SignOut
-            && !job.logout_done
-        {
-            let result = self.logout_cleanup(&job).await;
-            // With no remaining push recovery, sign-out retains its existing best-effort
-            // remote-cookie semantics. Local erasure still runs and uncertainty is returned.
-            self.inner.removals.complete_logout(id).await?;
-            result
-        } else {
-            Ok(())
-        };
+        let logout = self.finish_logout(&job, status).await;
         let _mutation = self.inner.mutation.lock().await;
         self.inner.removals.resume().await?;
         self.inner.publish_registry().await?;
         logout?;
         Ok(Some(status))
+    }
+
+    async fn finish_logout(&self, job: &RemovalJob, status: Status) -> Result<(), ClientError> {
+        if status.permits_local_finalization()
+            && job.mode == RemovalMode::SignOut
+            && !job.logout_done
+        {
+            let result = self.logout_cleanup(job).await;
+            // With no remaining push recovery, sign-out retains its existing best-effort
+            // remote-cookie semantics. Local erasure still runs and uncertainty is returned.
+            self.inner.removals.complete_logout(job.id).await?;
+            result
+        } else {
+            Ok(())
+        }
     }
 
     async fn clean_registration(

@@ -75,20 +75,15 @@ impl RemovalJobs {
 
     async fn delete_cache(&self, account: AccountId) -> Result<(), Failure> {
         let path = self.root.account_cache(account);
+        let readers = std::sync::Arc::clone(&self.registry.readers);
         let outgoing = self.root.outgoing_files(account);
         let scratch = self.root.outgoing_scratch(account);
         let lease = std::sync::Arc::clone(&self.registry.lease);
         tokio::task::spawn_blocking(move || {
             let _lease = lease;
-            for suffix in ["", "-wal", "-shm", "-journal"] {
-                let mut name = path.as_os_str().to_os_string();
-                name.push(suffix);
-                match std::fs::remove_file(std::path::PathBuf::from(name)) {
-                    Ok(()) => {}
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(_) => return Err(Failure::CacheIo),
-                }
-            }
+            readers
+                .remove_database(&path)
+                .map_err(|_| Failure::CacheIo)?;
             for directory in [outgoing, scratch] {
                 match std::fs::remove_dir_all(directory) {
                     Ok(()) => {}

@@ -12,7 +12,7 @@ use crate::{ClientError, Session, StorageError};
 use serde::{Deserialize, Serialize};
 
 pub use catalog::{CatalogPage, GiphyConfig};
-pub use owned::{MAX_OWNED_GIF_FAVORITES, OwnedGif, OwnedGifError, OwnedGifSource, RecentGif};
+pub use owned::{LibraryGif, MAX_OWNED_GIF_FAVORITES, OwnedGif, OwnedGifError, OwnedGifSource};
 
 /// Stable saved GIF metadata. Encoded bytes use the shared media store.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,14 +87,13 @@ pub struct Sticker {
 /// Durable expression metadata, isolated by account and bounded independently of media bytes.
 #[derive(Clone, Default)]
 pub struct ExpressionSnapshot {
-    /// At most 128 saved GIFs, newest favorite first.
-    pub favorite_gifs: Vec<Gif>,
-    /// At most 128 explicitly retained owned GIFs, newest favorite first.
-    pub favorite_owned_gifs: Vec<OwnedGif>,
+    /// GIF favorites of both kinds in one list, newest favorite first: at most 128 provider
+    /// GIFs and at most [`MAX_OWNED_GIF_FAVORITES`] owned GIFs.
+    pub favorites: Vec<LibraryGif>,
     /// Provider entries from the combined 64-entry confirmed recent history.
     pub recent_gifs: Vec<Gif>,
     /// Combined provider and owned GIF history, at most 64, most recently confirmed first.
-    pub recents: Vec<RecentGif>,
+    pub recents: Vec<LibraryGif>,
     /// At most 128 saved server sticker identities.
     pub favorite_stickers: Vec<Sticker>,
     /// The account's emoji use, at most 256 entries, most used first: confirmed reactions and

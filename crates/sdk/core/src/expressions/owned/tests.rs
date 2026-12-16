@@ -245,3 +245,80 @@ fn persisted_marker_is_not_a_live_pin_or_permission_to_create_an_object() {
             .unwrap();
     });
 }
+
+#[test]
+fn a_session_holds_its_32_latest_released_gifs_and_none_once_it_stopped() {
+    let account = account(&address(1), 1);
+    let live = tokio_util::sync::CancellationToken::new();
+    let released = Released::default();
+    let origin = |id: u8, session: &tokio_util::sync::CancellationToken| Origin {
+        account,
+        gif: OwnedGif {
+            id: Uuid::from_u128(u128::from(id)),
+            title: "fixture.gif".into(),
+            size_bytes: 35,
+            width: 1,
+            height: 1,
+            animated: false,
+        },
+        digest: [id; 32],
+        pin: None,
+        captured_session: Some(session.clone()),
+        sources: Vec::new(),
+    };
+    let held = |id: u8| released.by_id(Uuid::from_u128(u128::from(id))).is_some();
+    for id in 1..=33 {
+        released.hold(origin(id, &live));
+    }
+    assert!(!held(1), "the 33rd release pushes out the oldest");
+    assert!(held(2) && held(33));
+    // Releasing one again makes it the newest, so the next release pushes out another.
+    released.hold(origin(2, &live));
+    released.hold(origin(40, &live));
+    assert!(held(2) && !held(3));
+    released.forget(Uuid::from_u128(2));
+    assert!(!held(2));
+
+    let stopped = tokio_util::sync::CancellationToken::new();
+    stopped.cancel();
+    released.hold(origin(50, &stopped));
+    assert!(!held(50), "a stopped session's capture is not held");
+    released.clear();
+    assert!(!held(40));
+}
+
+#[test]
+fn held_releases_pin_at_most_256_mib_together_and_an_oversized_one_is_not_held() {
+    const MIB: u64 = 1024 * 1024;
+    let account = account(&address(1), 1);
+    let live = tokio_util::sync::CancellationToken::new();
+    let released = Released::default();
+    let origin = |id: u8, size_bytes: u64| Origin {
+        account,
+        gif: OwnedGif {
+            id: Uuid::from_u128(u128::from(id)),
+            title: "fixture.gif".into(),
+            size_bytes,
+            width: 1,
+            height: 1,
+            animated: false,
+        },
+        digest: [id; 32],
+        pin: None,
+        captured_session: Some(live.clone()),
+        sources: Vec::new(),
+    };
+    let held = |id: u8| released.by_id(Uuid::from_u128(u128::from(id))).is_some();
+    released.hold(origin(1, 100 * MIB));
+    released.hold(origin(2, 100 * MIB));
+    released.hold(origin(3, 56 * MIB));
+    assert!(held(1) && held(2) && held(3), "exactly 256 MiB fits");
+    released.hold(origin(4, 1));
+    assert!(!held(1), "one byte more pushes out the oldest");
+    assert!(held(2) && held(3) && held(4));
+    released.hold(origin(5, 256 * MIB + 1));
+    assert!(!held(5), "a capture over the cap alone is not held");
+    assert!(held(2) && held(3) && held(4), "and pushes out nothing");
+    released.hold(origin(6, 256 * MIB));
+    assert!(held(6) && !held(2) && !held(3) && !held(4));
+}

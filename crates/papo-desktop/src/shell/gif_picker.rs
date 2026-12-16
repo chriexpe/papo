@@ -6,7 +6,7 @@
 //!
 //! The tab's state is `gif_picker`'s; its tiles' places and pictures are `gif_tiles`'.
 
-use papo_sdk::{AccountId, Gif, MessageTarget};
+use papo_sdk::{AccountId, Gif, LibraryGif, MessageTarget};
 use rune::{Cx, El, Key, KeyEvent, TextEdit, Tx};
 
 use super::Shell;
@@ -108,7 +108,19 @@ impl Shell {
         }
         let account = key.account;
         let (favorites, recent) = library
-            .map(|library| (library.favorite_gifs, library.recent_gifs))
+            .map(|library| {
+                // The picker shelves GIPHY's favorites only; the account's own copies are not
+                // offered here yet.
+                let favorites = library
+                    .favorites
+                    .into_iter()
+                    .filter_map(|gif| match gif {
+                        LibraryGif::Provider(gif) => Some(gif),
+                        LibraryGif::Owned(_) => None,
+                    })
+                    .collect();
+                (favorites, library.recent_gifs)
+            })
             .unwrap_or_default();
         // It stands where the menu, a panel or the Emoji tab would: they close.
         self.drop_emoji_picker();

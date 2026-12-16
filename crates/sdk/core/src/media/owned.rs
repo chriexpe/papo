@@ -95,6 +95,15 @@ impl MediaStore {
         id: Uuid,
     ) -> Result<Origin, OutgoingError> {
         let _gate = self.gate.write().await;
+        self.capture_owned_gated(session, id).await
+    }
+
+    /// [`Self::capture_owned`] for a caller that already holds [`Self::owned_gate`].
+    pub(crate) async fn capture_owned_gated(
+        &self,
+        session: &Session,
+        id: Uuid,
+    ) -> Result<Origin, OutgoingError> {
         if session.is_closed() {
             return Err(crate::ClientError::Closed.into());
         }

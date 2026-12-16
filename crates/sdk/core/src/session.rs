@@ -57,6 +57,8 @@ pub(crate) struct SessionInner {
     pub detached: crate::search::DetachedStore,
     pub notifications: crate::notifications::Notifications,
     pub expression_changes: watch::Sender<u64>,
+    /// Owned GIFs taken out of the favorites, kept captured so starring one again restores it.
+    pub released_owned_gifs: crate::expressions::owned::Released,
     /// Counts changes to this account's changing pictures (server icon, avatars).
     pub media_changes: watch::Sender<u64>,
     /// Each of those changes, by the picture that changed.
@@ -154,6 +156,7 @@ impl SessionInner {
             detached: crate::search::DetachedStore::default(),
             notifications: crate::notifications::Notifications::default(),
             expression_changes: watch::channel(0).0,
+            released_owned_gifs: crate::expressions::owned::Released::default(),
             media_changes: watch::channel(0).0,
             media_changed: tokio::sync::broadcast::channel(crate::media::CHANGED_KEPT).0,
             emoji_catalog: crate::emoji_catalog::Shared::default(),
@@ -165,6 +168,8 @@ impl SessionInner {
             .stop_and_drain(crate::CallEndReason::Shutdown)
             .await;
         self.root.cancel();
+        // Their pins would otherwise keep the bytes past the account's removal.
+        self.released_owned_gifs.clear();
         drop(self.outgoing.files_active.write().await);
         drop(self.outgoing.files_serial.lock().await);
         self.history.close_all().await;

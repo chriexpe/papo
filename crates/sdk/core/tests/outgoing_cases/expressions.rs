@@ -58,7 +58,7 @@ fn favorites_survive_restart_without_catalog_configuration_and_recents_require_s
         let session = f.client().handle().session(account)?;
         fixture::online(&session).await?;
         let snapshot = session.expressions().snapshot().await?;
-        assert_eq!(snapshot.favorite_gifs, [gif()]);
+        assert_eq!(snapshot.favorites, [papo_sdk::LibraryGif::Provider(gif())]);
         assert_eq!(snapshot.recent_gifs, [gif()]);
         assert_eq!(snapshot.favorite_stickers.len(), 1);
         f.client().handle().remove_account(account).await?;

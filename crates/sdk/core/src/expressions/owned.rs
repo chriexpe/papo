@@ -4,6 +4,7 @@ mod account_record;
 mod acquisition;
 mod persistence;
 mod references;
+mod released;
 mod saved_sources;
 mod selection;
 #[cfg(test)]
@@ -15,6 +16,7 @@ use std::{future::Future, sync::Arc};
 
 pub(crate) use persistence::{load_origin, protected, remove_account_batch, remove_account_refs};
 pub(crate) use references::{confirm, release_owner, retain_owner, trim_recents};
+pub(crate) use released::Released;
 
 /// Maximum explicitly retained owned GIF favorites per account. Full libraries refuse additions.
 pub const MAX_OWNED_GIF_FAVORITES: usize = 128;
@@ -71,9 +73,10 @@ pub struct OwnedGif {
     pub animated: bool,
 }
 
-/// A confirmed recent selection, preserving provider and locally owned identities separately.
+/// A GIF of the account's library, a favorite or a confirmed recent, preserving provider and
+/// locally owned identities separately.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RecentGif {
+pub enum LibraryGif {
     /// Original provider metadata; selecting it creates an ordinary link message.
     Provider(super::Gif),
     /// Account-owned encoded GIF; selecting it creates an ordinary attachment.

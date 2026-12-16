@@ -58,15 +58,7 @@ fn uploaded_and_relayed_gifs_survive_source_loss_cache_clear_index_rebuild_and_o
         for (owned, tint) in &saved {
             assert_eq!(read(&session, owned).await?, gif(*tint));
         }
-        assert_eq!(
-            session
-                .expressions()
-                .snapshot()
-                .await?
-                .favorite_owned_gifs
-                .len(),
-            2
-        );
+        assert_eq!(session.expressions().snapshot().await?.favorites.len(), 2);
         assert!(
             f.server().take_media_observations().await.is_empty(),
             "owned reads never re-fetch the lost original"
@@ -148,8 +140,8 @@ fn damaged_owned_bytes_fail_closed_without_fetching_the_original_again() -> Resu
         );
         assert!(f.server().take_media_observations().await.is_empty());
         assert_eq!(
-            session.expressions().snapshot().await?.favorite_owned_gifs,
-            [owned]
+            session.expressions().snapshot().await?.favorites,
+            [papo_sdk::LibraryGif::Owned(owned)]
         );
         Ok::<_, Box<dyn std::error::Error>>(())
     })??;

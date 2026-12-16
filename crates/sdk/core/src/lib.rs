@@ -71,7 +71,7 @@ pub use emoji_catalog::{
 mod expressions;
 pub use expressions::{
     CatalogPage, ExpressionError, ExpressionService, ExpressionSnapshot, Gif, GiphyConfig,
-    MAX_OWNED_GIF_FAVORITES, OwnedGif, OwnedGifError, OwnedGifSource, RecentGif, Sticker,
+    LibraryGif, MAX_OWNED_GIF_FAVORITES, OwnedGif, OwnedGifError, OwnedGifSource, Sticker,
 };
 pub use expressions::{ExpressionFault, ExpressionUpdate};
 mod media;

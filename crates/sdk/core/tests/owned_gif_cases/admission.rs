@@ -21,8 +21,8 @@ fn ordinary_physical_pressure_refuses_acquisition_without_evicting_an_owned_favo
             session.expressions().acquire_owned_gif(candidate, "too-much.gif".into()).await,
             Err(OwnedGifError::Capacity { budget_bytes: 1, allocated_bytes }) if allocated_bytes > 1
         ));
-        let favorites = session.expressions().snapshot().await?.favorite_owned_gifs;
-        assert_eq!(favorites.as_slice(), std::slice::from_ref(&original));
+        let favorites = session.expressions().snapshot().await?.favorites;
+        assert_eq!(favorites, [papo_sdk::LibraryGif::Owned(original.clone())]);
         session.media().clear_cache().await?;
         assert!(f.client().handle().trim_disk().await?.pressure);
         assert_eq!(read(&session, &original).await?, gif(41));
@@ -62,8 +62,8 @@ fn canceled_or_removed_accounts_cannot_publish_a_late_owned_favorite() -> Result
             let survivor = if removed { &other } else { &session };
             let saved = acquire(&f, survivor, 44, false).await?;
             assert_eq!(
-                survivor.expressions().snapshot().await?.favorite_owned_gifs,
-                [saved]
+                survivor.expressions().snapshot().await?.favorites,
+                [papo_sdk::LibraryGif::Owned(saved)]
             );
             Ok::<_, Box<dyn std::error::Error>>(())
         })??;
@@ -109,8 +109,8 @@ fn validation_rejects_truncated_or_non_gif_bytes_before_publishing_metadata() ->
             Err(OwnedGifError::InvalidInput)
         ));
         assert_eq!(
-            session.expressions().snapshot().await?.favorite_owned_gifs,
-            [] as [papo_sdk::OwnedGif; 0]
+            session.expressions().snapshot().await?.favorites,
+            [] as [papo_sdk::LibraryGif; 0]
         );
         Ok::<_, Box<dyn std::error::Error>>(())
     })??;

@@ -1,6 +1,6 @@
 //! FULL expression mutations and atomic confirmed-send bookkeeping; provider transport lives separately.
 
-use super::{ExpressionError, ExpressionSnapshot, RecentGif};
+use super::{ExpressionError, ExpressionSnapshot, LibraryGif};
 use crate::{
     AccountId, OperationKind, Session, outgoing::OutgoingError, registry::visible_account,
 };
@@ -37,16 +37,18 @@ fn load(tx: &Transaction<'_>, account: AccountId) -> Result<ExpressionSnapshot, 
     )?;
     for entry in entries {
         let (kind, bytes) = entry?;
+        // Every kind takes its order from the table's one counter, so this read's order is
+        // already the newest-first order across provider and owned GIFs.
         match kind.as_str() {
-            "gif" => snapshot
-                .favorite_gifs
-                .push(serde_json::from_slice(&bytes).map_err(|_| ExpressionError::InvalidData)?),
+            "gif" => snapshot.favorites.push(LibraryGif::Provider(
+                serde_json::from_slice(&bytes).map_err(|_| ExpressionError::InvalidData)?,
+            )),
             "sticker" => snapshot
                 .favorite_stickers
                 .push(serde_json::from_slice(&bytes).map_err(|_| ExpressionError::InvalidData)?),
-            "owned_gif" => snapshot
-                .favorite_owned_gifs
-                .push(serde_json::from_slice(&bytes).map_err(|_| ExpressionError::InvalidData)?),
+            "owned_gif" => snapshot.favorites.push(LibraryGif::Owned(
+                serde_json::from_slice(&bytes).map_err(|_| ExpressionError::InvalidData)?,
+            )),
             _ => return Err(ExpressionError::InvalidData),
         }
     }
@@ -68,9 +70,9 @@ fn load(tx: &Transaction<'_>, account: AccountId) -> Result<ExpressionSnapshot, 
                 let gif: super::Gif =
                     serde_json::from_slice(&payload).map_err(|_| ExpressionError::InvalidData)?;
                 snapshot.recent_gifs.push(gif.clone());
-                snapshot.recents.push(RecentGif::Provider(gif));
+                snapshot.recents.push(LibraryGif::Provider(gif));
             }
-            "owned_gif" => snapshot.recents.push(RecentGif::Owned(
+            "owned_gif" => snapshot.recents.push(LibraryGif::Owned(
                 serde_json::from_slice(&payload).map_err(|_| ExpressionError::InvalidData)?,
             )),
             _ => return Err(ExpressionError::InvalidData),

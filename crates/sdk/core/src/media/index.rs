@@ -345,7 +345,7 @@ impl MediaStore {
             .await
     }
 
-    /// Grants `reference` like [`Self::grant`], its file kept in the video space as
+    /// Grants `reference` like [`Self::grant_checked`], its file kept in the video space as
     /// `length_bytes` long. A file already held stays where it is held.
     pub(super) async fn grant_video(
         &self,

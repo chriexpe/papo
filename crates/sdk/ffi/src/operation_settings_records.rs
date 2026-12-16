@@ -26,6 +26,8 @@ impl From<wire::UserConfig> for FfiUserConfig {
 impl From<FfiUserConfig> for wire::UserConfig {
     fn from(value: FfiUserConfig) -> Self {
         Self {
+            // Clients don't offer the reply preference yet; omitted, the backend keeps the account's.
+            r#notify_reply: None,
             r#theme: value.r#theme,
             r#notifications: value.r#notifications.map(Into::into),
             r#display: value.r#display.map(Into::into),

@@ -43,6 +43,39 @@ impl Drop for DeviceTimer {
     }
 }
 
+/// Without a real sound device, macOS can coalesce the fake speaker's timers.
+/// Request low-latency scheduling only while measuring a handover.
+#[cfg(target_os = "macos")]
+struct DeviceTimer(
+    objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2::runtime::NSObjectProtocol>>,
+);
+
+#[cfg(target_os = "macos")]
+impl DeviceTimer {
+    fn start() -> Self {
+        use objc2_foundation::{NSActivityOptions, NSProcessInfo, NSString};
+        Self(
+            NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+                NSActivityOptions::UserInitiatedAllowingIdleSystemSleep
+                    | NSActivityOptions::LatencyCritical,
+                &NSString::from_str("Measure audio handover between the player and the call"),
+            ),
+        )
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for DeviceTimer {
+    #[expect(
+        unsafe_code,
+        reason = "balance the low-latency activity for the fake speaker"
+    )]
+    fn drop(&mut self) {
+        // SAFETY: This is the token returned by beginActivityWithOptions_reason, ended once.
+        unsafe { objc2_foundation::NSProcessInfo::processInfo().endActivity(&self.0) };
+    }
+}
+
 /// A 48 kHz stereo WAV of `seconds` whose frames count up from zero, each in two 14-bit halves
 /// one higher than their value, so no frame is silence.
 fn counting_wav(seconds: u64) -> Arc<[u8]> {
@@ -261,7 +294,7 @@ fn assert_moves_clean(moves: &[(u64, u64)]) {
 
 #[tokio::test]
 async fn a_player_s_sound_moves_into_a_call_and_back_never_heard_twice() {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let _timer = DeviceTimer::start();
     let Some(rig) = Rig::new() else {
         return;
@@ -300,7 +333,7 @@ async fn a_player_s_sound_moves_into_a_call_and_back_never_heard_twice() {
 
 #[tokio::test]
 async fn a_paused_player_moves_into_a_call_and_resumes_where_it_was() {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let _timer = DeviceTimer::start();
     let Some(rig) = Rig::new() else {
         return;

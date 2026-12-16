@@ -161,7 +161,7 @@ class ProviderPlayerTest {
         }
     }
 
-    private fun enterFullscreen() {
+    private fun enterFullscreen(): ProviderFullscreen {
         // A rapid second tap can be consumed by Chromium's gesture recognizer.
         // Use the player's fullscreen shortcut for a distinct user activation.
         activity.onActivity { assertTrue(web.requestFocusFromTouch()) }
@@ -189,6 +189,13 @@ class ProviderPlayerTest {
             throw AssertionError("WebView did not enter fullscreen: $details", error)
         }
         compose.waitForIdle()
+        lateinit var chrome: ProviderFullscreen
+        activity.onActivity {
+            chrome = web.webChromeClient as ProviderFullscreen
+            assertTrue(chrome.showing)
+            assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, it.requestedOrientation)
+        }
+        return chrome
     }
 
     private fun coloredVideoSamples(): Int {
@@ -232,18 +239,12 @@ class ProviderPlayerTest {
     }
 
     @Test
-    fun fullscreenBackAndDisposalRestoreTheInlineSessionAndOrientation() {
+    fun fullscreenBackRestoresTheInlineSessionAndOrientation() {
         var previous = 0
         activity.onActivity { previous = it.requestedOrientation }
         playInline()
-        enterFullscreen()
-        lateinit var chrome: ProviderFullscreen
-        activity.onActivity {
-            chrome = web.webChromeClient as ProviderFullscreen
-            assertTrue(chrome.showing)
-            assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR, it.requestedOrientation)
-            it.onBackPressedDispatcher.onBackPressed()
-        }
+        val chrome = enterFullscreen()
+        activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(10_000) { js(FULLSCREEN) == "false" }
         compose.waitForIdle()
         activity.onActivity {
@@ -253,7 +254,16 @@ class ProviderPlayerTest {
         }
         awaitDraw()
         assertEquals("true", js("!video.paused && video.webkitDecodedFrameCount > 0"))
-        enterFullscreen()
+    }
+
+    // Disposal is an independent way to leave fullscreen. Start with a fresh host so
+    // the system focus change after Back cannot consume the next activation.
+    @Test
+    fun disposingFullscreenPlayerDismissesTheCustomViewAndRestoresOrientation() {
+        var previous = 0
+        activity.onActivity { previous = it.requestedOrientation }
+        playInline()
+        val chrome = enterFullscreen()
         compose.runOnIdle { visible.value = false }
         compose.waitForIdle()
         activity.onActivity {

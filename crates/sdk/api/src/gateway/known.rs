@@ -17,6 +17,9 @@ pub use direct_messages::*;
 #[path = "notifications.rs"]
 mod notifications;
 pub use notifications::*;
+#[path = "account.rs"]
+mod account;
+pub use account::*;
 #[path = "control.rs"]
 mod control;
 pub use control::*;
@@ -79,6 +82,9 @@ pub enum KnownEvent {
     /// Backend `emoji_created` event.
     #[serde(rename = "emoji_created")]
     EmojiCreated(Box<EmojiCreatedEvent>),
+    /// Backend `user_settings_update` event.
+    #[serde(rename = "user_settings_update")]
+    UserSettingsUpdate(Box<UserSettingsUpdateEvent>),
     /// Backend `dm_update` event.
     #[serde(rename = "dm_update")]
     DMUpdate(Box<DMUpdateEvent>),
@@ -94,6 +100,9 @@ pub enum KnownEvent {
     /// Backend `new_notification` event.
     #[serde(rename = "new_notification")]
     NewNotification(Box<NewNotificationEvent>),
+    /// Backend `read_state` event.
+    #[serde(rename = "read_state")]
+    ReadState(Box<ReadStateEvent>),
     /// Backend `voice_joined` event.
     #[serde(rename = "voice_joined")]
     VoiceJoined(Box<VoiceJoinedEvent>),
@@ -144,11 +153,13 @@ impl KnownEvent {
             Self::RoleAdd(_) => "role_add",
             Self::RoleRemove(_) => "role_remove",
             Self::EmojiCreated(_) => "emoji_created",
+            Self::UserSettingsUpdate(_) => "user_settings_update",
             Self::DMUpdate(_) => "dm_update",
             Self::PresenceSync(_) => "presence_sync",
             Self::HeartbeatAck(_) => "heartbeat_ack",
             Self::Error(_) => "error",
             Self::NewNotification(_) => "new_notification",
+            Self::ReadState(_) => "read_state",
             Self::VoiceJoined(_) => "voice_joined",
             Self::VoiceAnswer(_) => "voice_answer",
             Self::VoiceOffer(_) => "voice_offer",
@@ -182,11 +193,13 @@ impl KnownEvent {
                 | "role_add"
                 | "role_remove"
                 | "emoji_created"
+                | "user_settings_update"
                 | "dm_update"
                 | "presence_sync"
                 | "heartbeat_ack"
                 | "error"
                 | "new_notification"
+                | "read_state"
                 | "voice_joined"
                 | "voice_answer"
                 | "voice_offer"
@@ -223,11 +236,13 @@ mod tests {
             KnownEvent::RoleAdd(Box::default()),
             KnownEvent::RoleRemove(Box::default()),
             KnownEvent::EmojiCreated(Box::default()),
+            KnownEvent::UserSettingsUpdate(Box::default()),
             KnownEvent::DMUpdate(Box::default()),
             KnownEvent::PresenceSync(Box::default()),
             KnownEvent::HeartbeatAck(Box::default()),
             KnownEvent::Error(Box::default()),
             KnownEvent::NewNotification(Box::default()),
+            KnownEvent::ReadState(Box::default()),
             KnownEvent::VoiceJoined(Box::default()),
             KnownEvent::VoiceAnswer(Box::default()),
             KnownEvent::VoiceOffer(Box::default()),

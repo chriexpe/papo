@@ -8,6 +8,9 @@ pub struct PushDeviceRequest {
     /// Backend `platform` field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#platform: Option<String>,
+    /// Backend `data_only` field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#data_only: Option<bool>,
     /// Backend `device_name` field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#device_name: Option<String>,

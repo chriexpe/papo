@@ -110,6 +110,7 @@ fn arrival(id: u128, offset: i64) -> papo_api::gateway::KnownEvent {
         content: "live".into(),
         created_at: message.created_at.unwrap(),
         reply_to: None,
+        notify_reply: None,
         webhook_id: None,
         external_author: None,
         attachments: Vec::new(),

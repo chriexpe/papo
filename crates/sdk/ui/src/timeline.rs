@@ -162,53 +162,7 @@ pub(crate) struct Owner {
     state: Mutex<WindowState>,
     reading: Mutex<crate::timeline_reading::ReadingOverlay>,
     /// Dropped with `Owner` to stop awaiting background revalidations and cancel pending fetches.
-    _revalidation_stop: Option<tokio::sync::oneshot::Sender<()>>,
-}
-
-/// Reconciles initial window bounds against authoritative background revalidation pages (e.g.
-/// when newest cached messages were deleted offline or a partial live chunk expands to a full
-/// page). Holds only a `Weak<Owner>` so dropping the `Timeline` cancels pending network fetches
-/// immediately via `stop_rx` without leaking the window.
-fn spawn_revalidation_reconciler(
-    owner: &Arc<Owner>,
-    mut guards: Vec<papo_sdk::HistoryRevalidation>,
-    mut stop_rx: tokio::sync::oneshot::Receiver<()>,
-) {
-    let weak = Arc::downgrade(owner);
-    tokio::spawn(async move {
-        for guard in &mut guards {
-            let outcome = tokio::select! {
-                biased;
-                _ = &mut stop_rx => return,
-                outcome = guard.outcome() => outcome,
-            };
-            let Some(Ok(page)) = outcome else {
-                continue;
-            };
-            let Some(owner) = weak.upgrade() else {
-                return;
-            };
-            let mut state = owner.lock();
-            if state.refresh(&owner.config).is_ok() {
-                let mut changed = false;
-                for message in &page.messages {
-                    if let Some(cursor) = message.cursor()
-                        && state.include(&cursor).is_ok()
-                    {
-                        changed = true;
-                    }
-                }
-                if let Some(cursor) = &page.next_cursor
-                    && state.include(cursor).is_ok()
-                {
-                    changed = true;
-                }
-                if changed {
-                    let _ = state.reproject(&owner.config, false);
-                }
-            }
-        }
-    });
+    _revalidation_stop: Option<tokio::sync::watch::Sender<()>>,
 }
 
 impl Owner {
@@ -324,7 +278,7 @@ impl Timeline {
             outgoing.subscribe(),
         );
         let opening::Loaded {
-            messages,
+            cursors,
             subscription,
             revalidations,
         } = loaded?;
@@ -334,28 +288,21 @@ impl Timeline {
         let observer = session.reading_observer();
         // A catalog that can't be followed leaves `:name:` as text; the window still opens.
         let emoji_updates = emoji_updates.ok();
-        let mut state = WindowState::new(
+        let state = WindowState::new(
             subscription,
-            reading.clone(),
-            messages,
+            reading,
+            cursors,
             live,
             Some(session.account()),
             channel,
             emoji_updates,
+            Some(outgoing_updates.map_err(TimelineError::Outgoing)?),
             &config,
         )?;
-        // Every window draws pending edits and deletions; only a live one draws echoes.
-        state.outgoing = Some(outgoing_updates.map_err(TimelineError::Outgoing)?);
-        state.refresh(&config)?;
-        // The anchor must still be held once its pages are in: a deletion or an eviction may
-        // have landed while they were fetched.
-        if let Some(anchor) = opening.anchor() {
-            match state.raw.locate(anchor)? {
-                papo_sdk::LocatedMessage::Held { .. } => {}
-                papo_sdk::LocatedMessage::Deleted => return Err(TimelineError::AnchorDeleted),
-                papo_sdk::LocatedMessage::Unknown => return Err(TimelineError::FocusMissing),
-            }
+        if state.raw.generation != session.generation() {
+            return Err(TimelineError::StaleSnapshot);
         }
+        opening.check_anchor(&state.raw)?;
         let reading_overlay = crate::timeline_reading::ReadingOverlay::new(
             &session,
             channel,
@@ -366,7 +313,7 @@ impl Timeline {
         let (stop_tx, stop_rx) = if revalidations.is_empty() {
             (None, None)
         } else {
-            let (tx, rx) = tokio::sync::oneshot::channel();
+            let (tx, rx) = tokio::sync::watch::channel(());
             (Some(tx), Some(rx))
         };
         let owner = Arc::new(Owner {
@@ -379,7 +326,7 @@ impl Timeline {
             _revalidation_stop: stop_tx,
         });
         if let Some(stop_rx) = stop_rx {
-            spawn_revalidation_reconciler(&owner, revalidations, stop_rx);
+            opening::reconcile(&owner, revalidations, &stop_rx);
         }
         Ok(Self { inner: owner })
     }

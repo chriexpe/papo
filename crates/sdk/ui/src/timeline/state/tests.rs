@@ -1,7 +1,7 @@
 //! Arrival between an empty page and registration must be present in the initial live window.
 
 use super::*;
-use papo_sdk::{Generation, HistoryUpdate};
+use papo_sdk::{Generation, HistoryUpdate, Message};
 use std::collections::BTreeMap;
 
 #[test]
@@ -49,6 +49,7 @@ fn initial_live_snapshot_includes_arrival_after_empty_page_without_waiting_for_a
         true,
         None,
         Uuid::from_u128(4),
+        None,
         None,
         &config,
     )

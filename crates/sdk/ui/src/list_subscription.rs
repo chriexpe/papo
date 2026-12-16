@@ -88,6 +88,8 @@ impl<T: Clone + PartialEq, G: Copy, C: Clone> Publisher<T, G, C> {
             vec![VectorDiff::Reset {
                 values: items.clone(),
             }]
+        } else if self.items.ptr_eq(&items) {
+            Vec::new()
         } else {
             list_diff::between(&self.items, &items, identity)
         };

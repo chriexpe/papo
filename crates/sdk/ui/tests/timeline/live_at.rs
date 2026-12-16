@@ -2,6 +2,7 @@
 //! loopback TCP. Echo replacement and focused-window paging are covered in `outgoing.rs` and
 //! `timeline.rs`; here only what opening by ID adds.
 
+use super::catch_up::report_visible_current;
 use super::support::{CHANNEL, Fixture, Result, channel, config, ids, online, until};
 use papo_sdk::{
     Message, OperationKind, OutgoingMessage, ReadingPosition, Session, UnixMicros, Uuid,
@@ -162,9 +163,9 @@ fn deleted_while_opening(username: &str, focused: bool) -> Result {
     let fixture = Fixture::new(40, vec![])?;
     fixture.run(async {
         let session = fixture.signed_in(username).await?;
-        // The newest page (36 to 39) is cached. Opening at 36 refetches it, then fetches the
-        // uncached page older than 36: both are held.
-        let reader = Timeline::live(session.clone(), channel(), config()).await?;
+        // Keep a raw observer without priming the cache. A warm anchor opens immediately,
+        // so only a cold open can still be blocked on these requests.
+        let reader = session.history(channel()).await?;
         let mut newest_page = fixture
             .server()
             .hold_next_rest("GET", &message_path())
@@ -188,8 +189,10 @@ fn deleted_while_opening(username: &str, focused: bool) -> Result {
         newest_page.release();
         older_page.wait_started().await?;
         assert!(fixture.server().delete_message(&anchor.to_string()).await?);
-        let mut seen = reader.subscribe()?;
-        until(&mut seen, |state| !ids(state).contains(&anchor)).await?;
+        let mut seen = reader.subscribe().await?.updates;
+        seen.wait_for(|update| {
+            matches!(update, papo_sdk::HistoryUpdate::Reset(raw) if raw.tombstones.contains(&anchor))
+        }).await?;
         older_page.release();
         assert!(matches!(opening.await?, Err(TimelineError::AnchorDeleted)));
         Ok::<_, Box<dyn std::error::Error>>(())
@@ -252,8 +255,21 @@ fn a_gap_between_the_anchor_and_the_newest_stays_a_gap() -> Result {
             .ok_or("fixture cursor missing")?;
         let _reply = Timeline::focused(session.clone(), channel(), around, config()).await?;
         let anchor = id(&fixture.messages[10])?;
+        let newest = id(&fixture.messages[39])?;
+        let mut held = fixture.server().hold_next_rest("GET", &message_path()).await?;
+        let other = fixture.server().hold_next_rest("GET", &message_path()).await?;
         let timeline = Timeline::live_at(session, channel(), anchor, config()).await?;
-        let items = timeline.subscribe()?.items;
+        let mut view = timeline.subscribe()?;
+        held.wait_started().await?;
+        assert!(ids(&view).contains(&anchor));
+        assert!(!ids(&view).contains(&newest));
+        assert!(view.items.iter().any(|item| {
+            matches!(item.as_ref(), TimelineItem::Gap(gap) if gap.order == papo_sdk::HistoryOrder::Asc)
+        }));
+        other.release();
+        held.release();
+        until(&mut view, |view| ids(view).contains(&newest)).await?;
+        let items = view.items;
         let position = |wanted: Uuid| {
             items.iter().position(
                 |item| matches!(item.as_ref(), TimelineItem::Message { id, .. } if *id == wanted),
@@ -314,25 +330,31 @@ fn a_saved_reading_position_reopens_after_a_restart_and_is_left_unchanged() -> R
     fixture.finish()
 }
 
+/// Mark the initial page read so startup unread refresh cannot prefetch this channel.
+fn cache_read_page(fixture: &Fixture, username: &str) -> Result<papo_sdk::AccountId> {
+    fixture.run(async {
+        let session = fixture.signed_in(username).await?;
+        let initial = Timeline::live(session.clone(), channel(), config()).await?;
+        assert_eq!(
+            ids(&initial.subscribe()?),
+            id_range(&fixture.messages[36..])?
+        );
+        // Background pin publication can advance the canonical stamp before the report.
+        report_visible_current(
+            &initial,
+            <[Uuid]>::to_vec,
+            papo_sdk::VisibilityContinuity::Continuous,
+        )
+        .await?;
+        Ok(session.account())
+    })?
+}
+
 #[test]
 fn live_open_after_restart_serves_authorized_cache_immediately_then_revalidates() -> Result {
     let mut fixture = Fixture::new(40, vec![])?;
     let arrival = Uuid::parse_str("90000000-0000-4000-8000-000000000099")?;
-    let account = fixture.run(async {
-        let session = fixture.signed_in("cache-reopen").await?;
-        let initial = Timeline::live(session.clone(), channel(), config()).await?;
-        let sub = initial.subscribe()?;
-        // Mark the initial page read so startup unread-channel refresh does not prefetch it.
-        initial
-            .report_visible(
-                sub.version,
-                sub.generation,
-                &ids(&sub),
-                papo_sdk::VisibilityContinuity::Continuous,
-            )
-            .await?;
-        Ok::<_, Box<dyn std::error::Error>>(session.account())
-    })??;
+    let account = cache_read_page(&fixture, "cache-reopen")?;
     fixture.reopen()?;
     fixture.run(async {
         let session = fixture.client().handle().session(account)?;
@@ -410,21 +432,7 @@ fn partial_live_chunk_revalidates_and_expands_to_full_page() -> Result {
 #[test]
 fn revalidation_reconciles_bounds_when_newest_cached_messages_were_deleted_offline() -> Result {
     let mut fixture = Fixture::new(40, vec![])?;
-    let account = fixture.run(async {
-        let session = fixture.signed_in("del-reopen").await?;
-        let initial = Timeline::live(session.clone(), channel(), config()).await?;
-        let sub = initial.subscribe()?;
-        assert_eq!(ids(&sub), id_range(&fixture.messages[36..])?);
-        initial
-            .report_visible(
-                sub.version,
-                sub.generation,
-                &ids(&sub),
-                papo_sdk::VisibilityContinuity::Continuous,
-            )
-            .await?;
-        Ok::<_, Box<dyn std::error::Error>>(session.account())
-    })??;
+    let account = cache_read_page(&fixture, "del-reopen")?;
     // Close the client completely, then delete all four cached newest messages (36..40) on the
     // server while offline so no live WebSocket deletion events can reach the client.
     fixture.close_client()?;
@@ -465,20 +473,7 @@ fn revalidation_reconciles_bounds_when_newest_cached_messages_were_deleted_offli
 fn concurrent_windows_deduplicate_revalidation_and_transient_error_retries() -> Result {
     let mut fixture = Fixture::new(40, vec![])?;
     let arrival = Uuid::parse_str("90000000-0000-4000-8000-000000000102")?;
-    let account = fixture.run(async {
-        let session = fixture.signed_in("dedup-retry").await?;
-        let initial = Timeline::live(session.clone(), channel(), config()).await?;
-        let sub = initial.subscribe()?;
-        initial
-            .report_visible(
-                sub.version,
-                sub.generation,
-                &ids(&sub),
-                papo_sdk::VisibilityContinuity::Continuous,
-            )
-            .await?;
-        Ok::<_, Box<dyn std::error::Error>>(session.account())
-    })??;
+    let account = cache_read_page(&fixture, "dedup-retry")?;
     fixture.reopen()?;
     fixture.run(async {
         let session = fixture.client().handle().session(account)?;

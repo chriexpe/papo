@@ -49,6 +49,7 @@ pub(crate) mod reconnect;
 mod reconnect_tests;
 mod residency;
 pub(crate) mod retention;
+mod revalidation;
 mod snapshot_query;
 mod subscription;
 #[cfg(test)]
@@ -65,11 +66,12 @@ use std::sync::Arc;
 
 pub use authorship::authored_by_other;
 pub(crate) use authorship::person_author;
+pub use channel::HistoryHandle;
 pub(crate) use channel::HistoryStore;
-pub use channel::{HistoryHandle, HistoryRevalidation};
 pub use diagnostics::{HistoryBudget, HistoryDiagnostics, HistoryWork};
 pub(crate) use message_key::validate_descending_page;
 pub use message_key::{InvalidMessageKey, MessageKey, parse_message_timestamp_us};
+pub use revalidation::HistoryRevalidation;
 pub use snapshot_query::{
     HistoryCoverage, HistoryRange, LocatedMessage, MessageLocator, ResolvedKey,
 };
@@ -176,7 +178,7 @@ pub enum HistorySource {
 }
 
 /// An unknown range. The exact cursor can be passed back to the history handle to fill it.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct HistoryGap {
     /// Exact server boundary, excluded from the requested page.
     pub cursor: HistoryCursor,

@@ -397,6 +397,49 @@ impl Publication {
 }
 
 impl Channel {
+    /// Resolve a bounded page from the accepted publication while holding the model lock.
+    /// Never use payloads from a different incarnation or an incomplete publication.
+    pub(super) fn page_messages(
+        &self,
+        state: &State,
+        ids: impl IntoIterator<Item = [u8; 16]>,
+    ) -> Result<Vec<Arc<Message>>, HistoryError> {
+        let publication = self
+            .publication
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        publication.check()?;
+        if publication.incarnation != Some((state.cache_instance, state.set_id)) {
+            return Err(HistoryError::StaleSnapshot);
+        }
+        // A committed page can outlive the epoch that would have published it.
+        // Reuse only exact entry revisions. On a lagging publication finish the
+        // bounded page from the validated model, outside the publication lock.
+        let mut held = Some(publication);
+        ids.into_iter()
+            .map(|id| {
+                let entry = state
+                    .model
+                    .entries
+                    .get(&id)
+                    .ok_or(HistoryError::InvalidPage)?;
+                if let Some(payload) = held
+                    .as_ref()
+                    .and_then(|image| image.payloads.get(&id))
+                    .filter(|payload| payload.revision == entry.revision)
+                {
+                    return Ok(Arc::clone(&payload.message));
+                }
+                held = None;
+                entry
+                    .message
+                    .clone()
+                    .map(Arc::new)
+                    .ok_or(HistoryError::InvalidPage)
+            })
+            .collect()
+    }
+
     /// Caller holds the canonical state lock until publication finishes.
     pub fn publish(&self, state: &State, generation: Generation) -> Result<(), HistoryError> {
         self.publication

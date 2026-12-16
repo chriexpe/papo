@@ -15,10 +15,10 @@ pub(super) async fn page_cancellable(
     handle: &HistoryHandle,
     connection: &CacheConnection,
     ticket: Ticket,
-    cancel: Option<&tokio_util::sync::CancellationToken>,
+    waiters: Option<&super::revalidation::Waiters>,
 ) -> Result<HistoryPage, HistoryError> {
     let newest = ticket.cursor.is_none() && ticket.order == HistoryOrder::Desc;
-    let (result, _) = server_page_cancellable(handle, connection, ticket, cancel).await?;
+    let (result, _) = server_page_cancellable(handle, connection, ticket, waiters).await?;
     let epoch = handle.session.inner.epochs.current();
     if newest && epoch.generation == result.generation {
         let handle = handle.clone();
@@ -78,17 +78,17 @@ async fn fetch_messages(
     connection: &CacheConnection,
     epoch: &crate::generation::Epoch,
     query: &HistoryQuery<'_>,
-    cancel: Option<&tokio_util::sync::CancellationToken>,
+    waiters: Option<&super::revalidation::Waiters>,
 ) -> Result<papo_api::wire::MessageListResponse, HistoryError> {
     let request = handle
         .session
         .client
         .inner
         .request(connection.rest.messages(handle.channel.id, query));
-    let response = if let Some(cancel) = cancel {
+    let response = if let Some(waiters) = waiters {
         tokio::select! {
             biased;
-            () = cancel.cancelled() => return Err(ClientError::Superseded.into()),
+            () = waiters.closed() => return Err(ClientError::Superseded.into()),
             () = handle.session.inner.root.cancelled() => return Err(handle.account_closed()),
             () = epoch.cancel.cancelled() => return Err(ClientError::Superseded.into()),
             response = request => response,
@@ -102,16 +102,16 @@ async fn fetch_messages(
     }
 }
 
-/// Executes one server page request. When `cancel` is supplied, cancellation stops waiting on the
+/// Executes one server page request. Dropping all revalidation waiters stops a pending
 /// network request cleanly, but once a response has been admitted into the canonical state lock
 /// the merge, persistence, and publication finish coherently without mid-commit interruption.
 pub(super) async fn server_page_cancellable(
     handle: &HistoryHandle,
     connection: &CacheConnection,
     ticket: Ticket,
-    cancel: Option<&tokio_util::sync::CancellationToken>,
+    waiters: Option<&super::revalidation::Waiters>,
 ) -> Result<(HistoryPage, Option<Point>), HistoryError> {
-    if cancel.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+    if waiters.is_some_and(tokio::sync::watch::Sender::is_closed) {
         return Err(ClientError::Superseded.into());
     }
     let epoch = handle.session.inner.epochs.current();
@@ -128,8 +128,26 @@ pub(super) async fn server_page_cancellable(
         limit: Some(limit),
     };
     let pending = handle.session.inner.history.unscoped.request(generation);
-    let response = fetch_messages(handle, connection, &epoch, &query, cancel).await?;
-    if cancel.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+    let response = fetch_messages(handle, connection, &epoch, &query, waiters).await?;
+    admit_page(
+        handle, connection, ticket, waiters, &epoch, pending, response,
+    )
+    .await
+}
+
+/// The state lock is the last cancellation point for callers. From there through
+/// publication only the session's own fences can reject an admitted page.
+pub(super) async fn admit_page(
+    handle: &HistoryHandle,
+    connection: &CacheConnection,
+    ticket: Ticket,
+    waiters: Option<&super::revalidation::Waiters>,
+    epoch: &crate::generation::Epoch,
+    pending: super::unscoped::Request,
+    response: papo_api::wire::MessageListResponse,
+) -> Result<(HistoryPage, Option<Point>), HistoryError> {
+    let generation = epoch.generation;
+    if waiters.is_some_and(tokio::sync::watch::Sender::is_closed) {
         return Err(ClientError::Superseded.into());
     }
     handle.check(generation)?;
@@ -140,11 +158,8 @@ pub(super) async fn server_page_cancellable(
     let has_more = response.has_more.ok_or(HistoryError::InvalidPage)?;
     let points = ticket.validate(&messages, has_more)?;
     let oldest_requested = points.last().cloned();
-    // From here through publication, never abort on caller cancellation: once admitted, the
-    // canonical model mutation, persistence commit, and snapshot publication finish atomically
-    // (still fenced by generation and session epochs).
     let mut state = handle.channel.state.lock().await;
-    if cancel.is_some_and(tokio_util::sync::CancellationToken::is_cancelled) {
+    if waiters.is_some_and(tokio::sync::watch::Sender::is_closed) {
         return Err(ClientError::Superseded.into());
     }
     handle.check(generation)?;
@@ -166,7 +181,7 @@ pub(super) async fn server_page_cancellable(
         return Err(error);
     }
     if let Err(error) = state
-        .persist(&connection.cache, ticket.channel, &epoch)
+        .persist(&connection.cache, ticket.channel, epoch)
         .await
     {
         state.reset();
@@ -178,19 +193,11 @@ pub(super) async fn server_page_cancellable(
         .epochs
         .apply(generation, || handle.channel.publish(&state, generation))??;
     handle.check(generation)?;
-    let messages = points
-        .iter()
-        .filter_map(|point| {
-            let key = point.key().ok()?;
-            state
-                .model
-                .entries
-                .get(&key.id_bytes())?
-                .message
-                .clone()
-                .map(Arc::new)
-        })
-        .collect();
+    let ids = points.iter().filter_map(|point| {
+        let key = point.key().ok()?;
+        state.model.order.get(&key).copied()
+    });
+    let messages = handle.channel.page_messages(&state, ids)?;
     // The gap follows the page's own terminal boundary. A cursor that previously fell
     // inside a gap is filled by this response, not reported as still unknown.
     let gap = oldest_requested

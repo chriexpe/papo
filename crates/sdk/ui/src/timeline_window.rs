@@ -2,7 +2,7 @@
 //! message order and read points.
 
 use imbl::Vector;
-use papo_sdk::{HistoryGap, HistoryOrder, HistorySnapshot, Message, MessageKey, ReadState, Uuid};
+use papo_sdk::{HistoryGap, HistoryOrder, HistorySnapshot, Message, MessageKey, Uuid};
 use std::{
     collections::{BTreeMap, HashMap},
     sync::Arc,
@@ -40,7 +40,7 @@ impl Bounds {
 pub(crate) fn project(
     raw: &HistorySnapshot,
     bounds: &Bounds,
-    read: Option<&ReadState>,
+    read: Option<&papo_sdk::ReadState>,
     loading: [bool; 2],
     offset: &dyn UtcOffsetProvider,
     previous: &Vector<Arc<TimelineItem>>,
@@ -49,7 +49,7 @@ pub(crate) fn project(
     project_with_cache(
         raw,
         bounds,
-        read,
+        read.and_then(|read| read.first_unread),
         loading,
         offset,
         Previous {
@@ -78,7 +78,7 @@ pub(crate) struct Previous<'a> {
 pub(crate) fn project_with_cache(
     raw: &HistorySnapshot,
     bounds: &Bounds,
-    read: Option<&ReadState>,
+    first_unread: Option<Uuid>,
     loading: [bool; 2],
     offset: &dyn UtcOffsetProvider,
     previous: Previous<'_>,
@@ -151,7 +151,7 @@ pub(crate) fn project_with_cache(
             });
             previous_day = Some(day);
         }
-        if read.and_then(|read| read.first_unread) == Some(point.message_id) {
+        if first_unread == Some(point.message_id) {
             values.push(TimelineItem::UnreadMarker {
                 before: point.message_id,
             });

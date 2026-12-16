@@ -117,6 +117,11 @@ fn mention_when_replying_shows_the_accounts_choice_and_starts_its_replies() {
     );
     assert_eq!(checked(&rt.accessibility_json(), &key), Some(false));
     assert!(!rt.state.mention_when_replying(ana("Lumen").id));
+    // A flip saves the account's setting, through the same call as the Notifications switches.
+    assert_eq!(
+        Shell::notification_switch(RowId::MentionWhenReplying, true),
+        Some(papo_sdk::operations::settings::NotificationSwitch::NotifyReply(true))
+    );
 }
 
 /// Whether the switch keyed `key` reads as checked in the accessibility

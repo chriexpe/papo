@@ -119,6 +119,8 @@ fn build(operation: &Arc<Operation>, me: Uuid, emojis: &CustomEmojis) -> Option<
                     id.to_string()
                 }
             }),
+            // The reply line's "@Name" follows the choice, before and after the server answers.
+            notify_reply: outgoing.notify_reply,
             created_at: key.to_cursor().ok().map(|cursor| cursor.created_at),
             ..Message::default()
         })
@@ -130,4 +132,42 @@ fn build(operation: &Arc<Operation>, me: Uuid, emojis: &CustomEmojis) -> Option<
         content,
         state: SendState::of(operation.state),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    //! An echo from a synthetic queued operation.
+
+    use std::sync::Arc;
+
+    use papo_sdk::{
+        MessageTarget, Operation, OperationKind, OperationState, OutgoingMessage, Uuid,
+    };
+    use papo_sdk_ui::message_content::CustomEmojis;
+
+    use super::build;
+
+    #[test]
+    fn a_quiet_reply_s_echo_is_quiet_before_the_server_answers() {
+        let operation = Arc::new(Operation {
+            id: Uuid::from_u128(1),
+            channel_id: Uuid::from_u128(7),
+            kind: Arc::new(OperationKind::Message(OutgoingMessage {
+                content: "agreed".to_owned(),
+                reply_to: Some(MessageTarget::Remote(Uuid::from_u128(9))),
+                notify_reply: Some(false),
+                ..OutgoingMessage::default()
+            })),
+            state: OperationState::Queued,
+            attempts: 0,
+            depends_on: None,
+            failure: None,
+            message_id: None,
+            history_projected: false,
+            message: None,
+            created_at_us: 0,
+        });
+        let echo = build(&operation, Uuid::from_u128(2), &CustomEmojis::default()).unwrap();
+        assert_eq!(echo.message.notify_reply, Some(false));
+    }
 }

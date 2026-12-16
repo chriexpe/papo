@@ -189,6 +189,7 @@ mod tests {
 
     fn saved() -> UserConfig {
         UserConfig {
+            notify_reply: None,
             theme: Some("dark".into()),
             notifications: Some(Notifications {
                 enabled: Some(true),

@@ -73,6 +73,7 @@ impl TestServer {
             content: message.content.clone().unwrap_or_default(),
             created_at: message.created_at.clone().ok_or(Error::Configuration)?,
             reply_to: message.reply_to.clone(),
+            notify_reply: message.notify_reply,
             attachments: message.attachments.clone().unwrap_or_default(),
         };
         state.history.insert(message)?;

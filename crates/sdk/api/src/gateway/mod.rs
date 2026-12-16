@@ -399,6 +399,20 @@ mod tests {
     }
 
     #[test]
+    fn a_message_from_a_server_before_notify_reply_still_decodes() {
+        let before = br#"{"type":"message","id":"","channel_id":"","author_id":"","content":"","created_at":"","reply_to":null}"#;
+        let Event::Known(KnownEvent::Message(message)) = Event::decode(before).unwrap() else {
+            panic!("wrong event");
+        };
+        assert_eq!(message.notify_reply, None);
+        let after = br#"{"type":"message","id":"","channel_id":"","author_id":"","content":"","created_at":"","reply_to":"","notify_reply":false}"#;
+        let Event::Known(KnownEvent::Message(message)) = Event::decode(after).unwrap() else {
+            panic!("wrong event");
+        };
+        assert_eq!(message.notify_reply, Some(false));
+    }
+
+    #[test]
     fn missing_discriminators_and_invalid_json_are_rejected() {
         for bytes in [b"{".as_slice(), b"null", b"{}", br#"{"type":4}"#] {
             assert!(Event::decode(bytes).is_err());

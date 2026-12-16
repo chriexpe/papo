@@ -20,6 +20,9 @@ pub struct MessageEvent {
     pub created_at: String,
     /// Backend `reply_to` field.
     pub reply_to: Option<String>,
+    /// Backend `notify_reply` field.
+    #[serde(default)]
+    pub notify_reply: Option<bool>,
     /// Backend `attachments` field.
     #[serde(default, deserialize_with = "crate::gateway::nullable_list")]
     pub attachments: Vec<crate::wire::Attachment>,

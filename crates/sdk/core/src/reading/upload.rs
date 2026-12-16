@@ -272,7 +272,8 @@ async fn confirm(
         let mut heads = session.inner.reading.heads.lock().await;
         ticket.apply(session, || heads.insert(channel, head))?;
     }
-    // A live `read_state` may have adopted a later mark while this upload was in flight.
+    // Never lower the mark: `known` already holds the current one, and a live `read_state`
+    // adopts marks under the same serial lock, so this only keeps that invariant explicit.
     state.uploaded_point = state.uploaded_point.max(Some(point));
     if let Some((_, snapshot)) = session
         .inner

@@ -1,6 +1,11 @@
-//! Owns pinned channel read acknowledgements and silent other-device advances; leaves upload/debounce policy outside.
+//! Owns pinned channel read acknowledgements, their `read_state` to the reader's own
+//! connections, and other-device advances with or without it; leaves upload/debounce policy outside.
 
-use papo_api::{Uuid, wire::ReadChannelRequest};
+use papo_api::{
+    Uuid,
+    gateway::{KnownEvent, ReadState, ReadStateEvent},
+    wire::ReadChannelRequest,
+};
 
 use crate::{
     Error, TestServer,
@@ -50,19 +55,51 @@ pub(crate) fn handle(
         .map_err(|_| ReadFailure::InvalidInput)
         .and_then(|request| {
             let at = state.read_acknowledged_at.clone();
-            advance(
+            let advanced = advance(
                 &mut state.resources,
                 &state.history,
                 user,
                 channel,
                 &request.message_id,
                 &at,
-            )
+            )?;
+            // As the pinned backend: only an advance is announced, to every connection of the reader.
+            if advanced {
+                announce(state, user, channel, &request.message_id, &at)
+                    .map_err(|_| ReadFailure::Internal)?;
+            }
+            Ok(())
         });
     Some(match result {
-        Ok(_) => Reply::empty(),
+        Ok(()) => Reply::empty(),
         Err(error) => error.reply(path),
     })
+}
+
+/// Sends the backend's `read_state` for a mark just recorded to `user`'s connections.
+fn announce(
+    state: &State,
+    user: &str,
+    channel: &str,
+    message: &str,
+    acknowledged_at: &str,
+) -> Result<(), Error> {
+    let created_at = Uuid::parse_str(message)
+        .ok()
+        .and_then(|id| state.history.message(id))
+        .and_then(|message| message.created_at.clone())
+        .ok_or(Error::Configuration)?;
+    let read = ReadState {
+        channel_id: channel.to_owned(),
+        message_id: message.to_owned(),
+        message_created_at: created_at,
+        last_read_at: acknowledged_at.to_owned(),
+    };
+    crate::controls::emit(
+        state,
+        Some(user),
+        KnownEvent::ReadState(Box::new(ReadStateEvent { reads: vec![read] })),
+    )
 }
 
 fn advance(
@@ -121,9 +158,10 @@ impl TestServer {
         Ok(())
     }
 
-    /// Simulates another device's explicit read using the pinned strict `(created_at,id)` comparison.
-    /// Returns true only when the mark changes; equal/older requests preserve its acknowledgement time.
-    /// GET /channels reveals the change only on refresh/reconnect; no gateway event is invented.
+    /// Simulates another device's explicit read on a backend before `read_state`, using the
+    /// pinned strict `(created_at,id)` comparison. Returns true only when the mark changes;
+    /// equal/older requests preserve its acknowledgement time. GET /channels reveals the change
+    /// only on refresh/reconnect; [`Self::announce_read_mark`] is the pinned backend's read.
     /// A deleted previous message compares as `(Unix epoch, nil UUID)`, matching the pinned SQL.
     /// # Errors
     /// Returns [`Error::Configuration`] for invalid timestamps, inaccessible/missing channels or messages.
@@ -146,6 +184,35 @@ impl TestServer {
             acknowledged_at,
         )
         .map_err(|_| Error::Configuration)
+    }
+
+    /// Another device's read on the pinned backend: [`Self::advance_read_mark`], then, when
+    /// the mark changed, `read_state` to every connection of `user_id`.
+    /// # Errors
+    /// As [`Self::advance_read_mark`].
+    pub async fn announce_read_mark(
+        &self,
+        user_id: &str,
+        channel_id: &str,
+        message_id: &str,
+        acknowledged_at: &str,
+    ) -> Result<bool, Error> {
+        microsecond_instant(acknowledged_at)?;
+        let mut state = self.state.lock().await;
+        let state = &mut *state;
+        let advanced = advance(
+            &mut state.resources,
+            &state.history,
+            user_id,
+            channel_id,
+            message_id,
+            acknowledged_at,
+        )
+        .map_err(|_| Error::Configuration)?;
+        if advanced {
+            announce(state, user_id, channel_id, message_id, acknowledged_at)?;
+        }
+        Ok(advanced)
     }
 }
 

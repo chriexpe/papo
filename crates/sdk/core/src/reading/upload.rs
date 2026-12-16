@@ -272,7 +272,8 @@ async fn confirm(
         let mut heads = session.inner.reading.heads.lock().await;
         ticket.apply(session, || heads.insert(channel, head))?;
     }
-    state.uploaded_point = Some(point);
+    // A live `read_state` may have adopted a later mark while this upload was in flight.
+    state.uploaded_point = state.uploaded_point.max(Some(point));
     if let Some((_, snapshot)) = session
         .inner
         .history

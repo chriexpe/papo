@@ -1,8 +1,8 @@
 //! Metadata-only expression lists and availability projection; core owns persistence/catalog and clients own pickers.
 
 use papo_sdk::{
-    ExpressionError, ExpressionFault, ExpressionSnapshot, ExpressionUpdate, Gif, MediaSource,
-    OwnedGif, RecentGif, Session, Sticker,
+    ExpressionError, ExpressionFault, ExpressionSnapshot, ExpressionUpdate, Gif, LibraryGif,
+    MediaSource, OwnedGif, Session, Sticker,
 };
 use std::sync::Arc;
 
@@ -34,7 +34,8 @@ pub struct ExpressionItem {
 /// Durable expression presentation without native picker, decoder or animation ownership.
 #[derive(Clone, Default)]
 pub struct ExpressionLibraryView {
-    /// Saved GIFs and stickers in their respective durable newest-first order.
+    /// Saved GIFs, provider and owned mixed, newest favorite first; then saved stickers,
+    /// newest first.
     pub favorites: Vec<ExpressionItem>,
     /// Confirmed sent GIFs, newest first; selection/Failed/Unknown do not appear.
     pub recents: Vec<ExpressionItem>,
@@ -113,23 +114,21 @@ fn owned_gif(value: &OwnedGif) -> ExpressionItem {
         owned_gif: Some(value.clone()),
     }
 }
+fn library_gif(value: &LibraryGif) -> ExpressionItem {
+    match value {
+        LibraryGif::Provider(value) => gif(value),
+        LibraryGif::Owned(value) => owned_gif(value),
+    }
+}
 fn view(snapshot: &ExpressionSnapshot) -> ExpressionLibraryView {
     ExpressionLibraryView {
         favorites: snapshot
-            .favorite_gifs
+            .favorites
             .iter()
-            .map(gif)
-            .chain(snapshot.favorite_owned_gifs.iter().map(owned_gif))
+            .map(library_gif)
             .chain(snapshot.favorite_stickers.iter().map(sticker))
             .collect(),
-        recents: snapshot
-            .recents
-            .iter()
-            .map(|recent| match recent {
-                RecentGif::Provider(value) => gif(value),
-                RecentGif::Owned(value) => owned_gif(value),
-            })
-            .collect(),
+        recents: snapshot.recents.iter().map(library_gif).collect(),
         emoji_usage: snapshot.emoji_usage.clone(),
     }
 }
@@ -148,7 +147,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn owned_and_provider_recents_keep_distinct_identity_and_shared_order() {
+    fn owned_and_provider_gifs_keep_distinct_identity_and_shared_order_with_stickers_last() {
         let provider = Gif {
             id: "provider".into(),
             url: "https://example.invalid/provider.gif".into(),
@@ -163,12 +162,20 @@ mod tests {
             height: 1,
             animated: false,
         };
+        let sticker = Sticker {
+            id: papo_sdk::Uuid::from_u128(2),
+            name: "wave".into(),
+        };
         let snapshot = ExpressionSnapshot {
-            favorite_owned_gifs: vec![owned.clone()],
+            favorites: vec![
+                LibraryGif::Owned(owned.clone()),
+                LibraryGif::Provider(provider.clone()),
+            ],
+            favorite_stickers: vec![sticker.clone()],
             recent_gifs: vec![provider.clone()],
             recents: vec![
-                RecentGif::Owned(owned.clone()),
-                RecentGif::Provider(provider.clone()),
+                LibraryGif::Owned(owned.clone()),
+                LibraryGif::Provider(provider.clone()),
             ],
             ..Default::default()
         };
@@ -179,6 +186,15 @@ mod tests {
         );
         assert!(projected.favorites[0].gif.is_none());
         assert_eq!(projected.favorites[0].owned_gif, Some(owned.clone()));
+        let favorites: Vec<_> = projected.favorites.iter().map(|item| &item.id).collect();
+        assert_eq!(
+            favorites,
+            [
+                &ExpressionId::OwnedGif(owned.id),
+                &ExpressionId::Gif(provider.id.clone()),
+                &ExpressionId::Sticker(sticker.id),
+            ]
+        );
         assert_eq!(projected.recents[0].id, ExpressionId::OwnedGif(owned.id));
         assert_eq!(
             projected.recents[1].id,

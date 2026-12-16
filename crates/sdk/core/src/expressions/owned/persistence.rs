@@ -153,6 +153,24 @@ pub(super) fn existing_digest(
     .transpose()
 }
 
+/// Whether owned GIF `id` is one of `account`'s favorites.
+pub(super) fn is_favorite(
+    tx: &Transaction<'_>,
+    account: AccountId,
+    id: Uuid,
+) -> Result<bool, rusqlite::Error> {
+    tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM expression_favorites
+         WHERE server_id=?1 AND user_id=?2 AND kind='owned_gif' AND id=?3)",
+        params![
+            account.server().as_bytes(),
+            account.user().as_bytes(),
+            id.to_string()
+        ],
+        |row| row.get(0),
+    )
+}
+
 pub(super) fn favorite(
     tx: &Transaction<'_>,
     origin: &Origin,
@@ -161,12 +179,7 @@ pub(super) fn favorite(
     let account = origin.account;
     let id = origin.gif.id.to_string();
     if favorite {
-        let exists: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM expression_favorites
-             WHERE server_id=?1 AND user_id=?2 AND kind='owned_gif' AND id=?3)",
-            params![account.server().as_bytes(), account.user().as_bytes(), id],
-            |row| row.get(0),
-        )?;
+        let exists = is_favorite(tx, account, origin.gif.id)?;
         let count: i64 = tx.query_row(
             "SELECT count(*) FROM expression_favorites
              WHERE server_id=?1 AND user_id=?2 AND kind='owned_gif'",

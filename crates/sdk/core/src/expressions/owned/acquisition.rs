@@ -37,11 +37,18 @@ impl ExpressionService {
         .await
     }
 
-    /// Changes an already retained owned GIF's favorite reference after a FULL commit.
-    /// Removing it leaves confirmed recents, queued/draft uses, other accounts and admitted reads intact.
-    /// Repeated removal of an absent identity is harmless; adding needs an existing owned identity.
+    /// Changes an owned GIF's favorite reference after a FULL commit.
+    /// Removing it leaves confirmed recents, queued/draft uses, other accounts and admitted reads
+    /// intact, and this session keeps the removed GIF captured (its 32 most recent removals,
+    /// together at most 256 MiB), so adding it again by `id` restores it with its bytes and
+    /// saved sources even once nothing else refers to it. Repeated removal of an absent identity
+    /// is harmless.
     /// # Errors
-    /// Returns unavailable, favorite-count, account-lifecycle or durable storage failures.
+    /// Returns unavailable when adding a GIF this account no longer keeps: nothing refers to it
+    /// and this session holds no capture of it (it was removed in an earlier session, pushed
+    /// out by newer removals, larger than 256 MiB alone, or its bytes were saved again under a
+    /// new identity); saving it again from its message is then the way back. Also
+    /// returns favorite-count, account-lifecycle or durable storage failures.
     pub async fn favorite_owned_gif(
         &self,
         id: crate::Uuid,
@@ -56,27 +63,52 @@ impl ExpressionService {
             let _gate = store.owned_gate().await;
             let epoch = session.inner.epochs.current();
             session.inner.epochs.validate(epoch.generation)?;
+            let released = &session.inner.released_owned_gifs;
+            // Adding falls back to this session's capture once nothing durable refers to it.
+            let restorable = if favorite { released.by_id(id) } else { None };
+            // Removing pins it first, under the same gate as retirement, so its last reference
+            // can go while the bytes stay for a later restore.
+            let releasing = if favorite {
+                None
+            } else {
+                match store.capture_owned_gated(&session, id).await {
+                    Ok(origin) => Some(origin),
+                    Err(crate::OutgoingError::NotFound) => None,
+                    Err(error) => return Err(error.into()),
+                }
+            };
             let writer = session.client.inner.registry.writer.clone();
             let changed = session.inner.expression_changes.clone();
+            let writing = session.clone();
+            // Whether a favorite was removed: only that is held for a restore.
             let result = writer
-                .write(move |tx| -> Result<(), OwnedGifError> {
+                .write(move |tx| -> Result<bool, OwnedGifError> {
+                    let session = writing;
+                    let account = session.account();
                     session.inner.epochs.apply(epoch.generation, || {
-                        visible_account(tx, session.account())?;
-                        match persistence::origin_in_tx(tx, session.account(), id)? {
+                        visible_account(tx, account)?;
+                        let retained = persistence::origin_in_tx(tx, account, id)?;
+                        match retained.or(restorable) {
                             Some(origin) => {
+                                let removed =
+                                    !favorite && persistence::is_favorite(tx, account, id)?;
                                 persistence::favorite(tx, &origin, favorite)?;
-                                Ok(())
+                                Ok(removed)
                             }
-                            None if !favorite => Ok(()),
+                            None if !favorite => Ok(false),
                             None => Err(OwnedGifError::Unavailable),
                         }
                     })?
                 })
                 .await;
-            if result.is_ok() {
-                changed.send_modify(|revision| *revision = revision.saturating_add(1));
+            let removed = result?;
+            if favorite {
+                released.forget(id);
+            } else if let Some(origin) = releasing.filter(|_| removed) {
+                released.hold(origin);
             }
-            result
+            changed.send_modify(|revision| *revision = revision.saturating_add(1));
+            Ok(())
         })
         .await
     }
@@ -162,6 +194,7 @@ async fn acquire(
     }
     let writer = session.client.inner.registry.writer.clone();
     let changed = session.inner.expression_changes.clone();
+    let account_session = Arc::clone(&session.inner);
     let result = writer
         .write(move |tx| {
             session.inner.epochs.apply(fetched.generation, || {
@@ -179,6 +212,7 @@ async fn acquire(
         })
         .await;
     if result.is_ok() {
+        account_session.released_owned_gifs.forget_digest(&digest);
         changed.send_modify(|revision| *revision = revision.saturating_add(1));
     }
     result

@@ -4,6 +4,8 @@
 
 #[path = "owned_gif_cases/admission.rs"]
 mod admission;
+#[path = "owned_gif_cases/favorites.rs"]
+mod favorites;
 mod fixture;
 #[path = "owned_gif_cases/handoff.rs"]
 mod handoff;

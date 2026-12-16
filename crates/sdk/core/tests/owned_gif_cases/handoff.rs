@@ -1,7 +1,7 @@
 //! A selection becomes durable only with the actual draft/outbox; confirmed use owns its recent.
 
 use super::*;
-use papo_sdk::{OutgoingError, RecentGif, RetryDecision};
+use papo_sdk::{LibraryGif, OutgoingError, RetryDecision};
 use papo_test_server::{Failure, RestStep};
 
 #[test]
@@ -25,7 +25,7 @@ fn unfavorited_draft_and_unknown_operation_survive_restart_and_only_sent_records
         let selected = session.expressions().select_owned_gif(owned.id).await?;
         assert_eq!(
             session.expressions().snapshot().await?.recents,
-            [] as [papo_sdk::RecentGif; 0]
+            [] as [papo_sdk::LibraryGif; 0]
         );
         let revision = session
             .outgoing()
@@ -43,7 +43,7 @@ fn unfavorited_draft_and_unknown_operation_survive_restart_and_only_sent_records
         state(&session, id(200), OperationState::Unknown).await?;
         assert_eq!(
             session.expressions().snapshot().await?.recents,
-            [] as [papo_sdk::RecentGif; 0]
+            [] as [papo_sdk::LibraryGif; 0]
         );
         assert_eq!(read(&session, &owned).await?, gif(31));
         Ok::<_, Box<dyn std::error::Error>>((session.account(), channel, owned))
@@ -56,11 +56,11 @@ fn unfavorited_draft_and_unknown_operation_survive_restart_and_only_sent_records
         state(&session, id(200), OperationState::Unknown).await?;
         assert_eq!(
             session.expressions().snapshot().await?.recents,
-            [] as [papo_sdk::RecentGif; 0]
+            [] as [papo_sdk::LibraryGif; 0]
         );
         assert_eq!(
-            session.expressions().snapshot().await?.favorite_owned_gifs,
-            [] as [papo_sdk::OwnedGif; 0]
+            session.expressions().snapshot().await?.favorites,
+            [] as [papo_sdk::LibraryGif; 0]
         );
         let restored = queue.draft(channel).await?.unwrap();
         assert_eq!(restored.body.message.attachments.len(), 1);
@@ -81,7 +81,7 @@ fn unfavorited_draft_and_unknown_operation_survive_restart_and_only_sent_records
         session.media().clear_cache().await?;
         assert_eq!(
             session.expressions().snapshot().await?.recents,
-            [RecentGif::Owned(owned.clone())]
+            [LibraryGif::Owned(owned.clone())]
         );
         assert_eq!(
             read(&session, &owned).await?,
@@ -189,11 +189,11 @@ fn captured_old_draft_keeps_its_source_but_serialized_unknown_or_foreign_markers
         state(&session, id(201), OperationState::Sent).await?;
         assert_eq!(
             session.expressions().snapshot().await?.recents,
-            [RecentGif::Owned(owned.clone())]
+            [LibraryGif::Owned(owned.clone())]
         );
         assert_eq!(
-            session.expressions().snapshot().await?.favorite_owned_gifs,
-            [replacement]
+            session.expressions().snapshot().await?.favorites,
+            [LibraryGif::Owned(replacement)]
         );
         assert_eq!(read(&session, &owned).await?, gif(32));
         assert_eq!(f.server().outgoing_request_counts().await.requests, 1);
@@ -219,12 +219,8 @@ fn removed_session_capture_cannot_restore_owned_identity_into_same_user_replacem
         fixture::online(&replacement).await?;
         assert_eq!(replacement.account(), account);
         assert_eq!(
-            replacement
-                .expressions()
-                .snapshot()
-                .await?
-                .favorite_owned_gifs,
-            [] as [papo_sdk::OwnedGif; 0]
+            replacement.expressions().snapshot().await?.favorites,
+            [] as [papo_sdk::LibraryGif; 0]
         );
 
         // Recreate the exact staged blob in the replacement account. Refusal must come
@@ -265,7 +261,7 @@ fn removed_session_capture_cannot_restore_owned_identity_into_same_user_replacem
         );
         assert_eq!(
             replacement.expressions().snapshot().await?.recents,
-            [] as [papo_sdk::RecentGif; 0]
+            [] as [papo_sdk::LibraryGif; 0]
         );
         assert_eq!(f.server().outgoing_request_counts().await.requests, 0);
 

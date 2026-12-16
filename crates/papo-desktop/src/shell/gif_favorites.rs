@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use papo_sdk::{AccountId, Gif, Message, Uuid};
+use papo_sdk::{AccountId, Gif, LibraryGif, Message, Uuid};
 
 use crate::message_media::received::MediaAt;
 use rune::{LiveRegion, Tx};
@@ -231,9 +231,12 @@ impl Shell {
                 return;
             };
             let favorites: HashSet<String> = library
-                .favorite_gifs
+                .favorites
                 .into_iter()
-                .map(|gif| gif.id)
+                .filter_map(|gif| match gif {
+                    LibraryGif::Provider(gif) => Some(gif.id),
+                    LibraryGif::Owned(_) => None,
+                })
                 .collect();
             updates.send(move |shell| {
                 shell.favorites_posted(account, favorites);

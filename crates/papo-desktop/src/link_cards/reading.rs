@@ -64,6 +64,19 @@ pub(crate) fn body<S: TimelineHost>(drawing: &Drawing<'_>, row_at: MediaAt) -> E
                 .color(look.palette.text_muted),
         );
     }
+    if card.details.truncated
+        || card
+            .details
+            .quote
+            .as_ref()
+            .is_some_and(|quote| quote.truncated)
+    {
+        blocks.push(
+            text(strings::preview_shortened())
+                .font(look.font(TYPE_CAPTION))
+                .color(look.palette.text_muted),
+        );
+    }
     blocks.extend(time(drawing));
     col()
         .key(READER_TEXT_KEY)

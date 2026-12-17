@@ -13,8 +13,9 @@ use rune::{El, Tx, icon, row, text};
 use super::CardPress;
 use super::view::card_key;
 use crate::design::{
-    CARD_QUOTE_PAD_PT, Font, Look, PILL_OUTLINE_PT, READ_MORE_GAP_PT, READ_MORE_ICON_PT,
-    READ_MORE_PT, TYPE_BODY, TYPE_SMALL, TYPE_SMALL_MEDIUM,
+    CARD_FIELD_COLUMN_GAP_PT, CARD_FIELD_VALUE_LINES, CARD_FIELDS_PER_ROW, CARD_QUOTE_PAD_PT, Font,
+    Look, PILL_OUTLINE_PT, READ_MORE_GAP_PT, READ_MORE_ICON_PT, READ_MORE_PT, TYPE_BODY,
+    TYPE_CAPTION_MEDIUM, TYPE_SMALL, TYPE_SMALL_MEDIUM,
 };
 use crate::icons::CHEVRON_RIGHT;
 use crate::message_media::received::{MediaAt, MediaStyle, MediaSurface};
@@ -86,7 +87,25 @@ pub(crate) fn has_more(card: &LinkCard, parts_pt: f32, look: &Look) -> bool {
         quote_width(parts_pt),
         look,
     );
-    card.can_preview(body, quote)
+    let columns = f32::from(CARD_FIELDS_PER_ROW);
+    let width = (parts_pt - (columns - 1.0) * CARD_FIELD_COLUMN_GAP_PT) / columns;
+    let hidden = matches!(card.kind, CardKind::CommunityPost | CardKind::Video);
+    let fields = card.track.is_none()
+        && card.details.quote.is_none()
+        && card.fields.iter().any(|field| {
+            if hidden {
+                return true;
+            }
+            cut(Some(&field.label), TYPE_CAPTION_MEDIUM, 1, width, look)
+                || cut(
+                    Some(&field.value),
+                    TYPE_SMALL,
+                    u32::from(CARD_FIELD_VALUE_LINES),
+                    width,
+                    look,
+                )
+        });
+    card.can_preview(body, quote, fields)
 }
 
 /// Whether cards drawn with `style` offer Quick Preview at all: only the timeline's, where

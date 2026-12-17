@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -38,50 +39,65 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiLinkCard
+import com.papo.sdk.generated.FfiLinkPreview
+import com.papo.sdk.generated.FfiMessage
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.icons.ChevronRight
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 
-/** A card whose row showed Read more, in the message's link order. */
-internal class OfferedPreview(val order: Int, val card: FfiLinkCard)
+@Immutable internal data class PreviewKey(val messageId: String, val embedId: String)
 
-/**
- * One screen's Quick Previews: the cards each message's rows offer, and the card open in the sheet.
- * A screen that can show the sheet provides it ([LocalCardPreviews]); without it a card offers no
- * Read more.
- */
+/** Resolve from the current timeline projection even when the offering row is recycled. */
+@Composable
+internal fun rememberPreviews(source: FfiMessage?): List<FfiLinkPreview> =
+    remember(source) { runCatching { source?.linkPreviews().orEmpty() }.getOrDefault(emptyList()) }
+
 @Stable
 internal class CardPreviews {
-    private val offered = mutableStateMapOf<Pair<String, String>, OfferedPreview>()
+    private val offered = mutableStateMapOf<PreviewKey, Unit>()
 
-    /** The card the sheet shows, or null while it is closed. */
-    var open by mutableStateOf<FfiLinkCard?>(null)
+    var open by mutableStateOf<PreviewKey?>(null)
         private set
 
-    fun show(card: FfiLinkCard) {
-        open = card
+    fun show(messageId: String, embedId: String) {
+        open = PreviewKey(messageId, embedId)
     }
 
     fun close() {
         open = null
     }
 
-    fun offer(messageId: String, embedId: String, preview: OfferedPreview) {
-        offered[messageId to embedId] = preview
+    fun offer(messageId: String, embedId: String, showing: Boolean) {
+        val key = PreviewKey(messageId, embedId)
+        if (showing) offered[key] = Unit else offered.remove(key)
     }
 
-    fun withdraw(messageId: String, embedId: String) {
-        offered.remove(messageId to embedId)
+    /** The sheet follows edits to this embed and closes if the message or embed disappears. */
+    @Composable
+    fun currentCard(message: (String) -> FfiMessage?): FfiLinkCard? {
+        val key = open ?: return null
+        val card = rememberCards(message(key.messageId))[key.embedId]
+        if (card == null) LaunchedEffect(key) { if (open == key) close() }
+        return card
     }
 
-    /** The cards [messageId]'s row offers, in link order: one Preview item each (§3.1). */
-    fun offeredBy(messageId: String): List<FfiLinkCard> =
-        offered.entries
-            .filter { it.key.first == messageId }
-            .map { it.value }
-            .sortedBy { it.order }
-            .map { it.card }
+    /** Keep the message's link order and discard offers for embeds no longer present. */
+    @Composable
+    fun offeredBy(messageId: String, source: FfiMessage?): List<FfiLinkCard> =
+        rememberCards(source).mapNotNull { (id, card) ->
+            card.takeIf { PreviewKey(messageId, id) in offered }
+        }
+
+    @Composable
+    private fun rememberCards(source: FfiMessage?): Map<String, FfiLinkCard> {
+        val previews = rememberPreviews(source)
+        return remember(previews) {
+            previews.filterIsInstance<FfiLinkPreview.Card>().associate {
+                it.card.snapshot().embedId to it.card
+            }
+        }
+    }
 }
 
 internal val LocalCardPreviews = staticCompositionLocalOf<CardPreviews?> { null }
@@ -92,11 +108,13 @@ internal val LocalCardPreviews = staticCompositionLocalOf<CardPreviews?> { null 
  */
 @Stable
 internal class CardPreview(
-    private val rule: (bodyClipped: Boolean, quoteClipped: Boolean) -> Boolean,
+    private val rule:
+        (bodyClipped: Boolean, quoteClipped: Boolean, fieldsClipped: Boolean) -> Boolean,
     val open: () -> Unit,
     private val offered: (Boolean) -> Unit = {},
 ) {
-    fun wants(bodyClipped: Boolean, quoteClipped: Boolean) = rule(bodyClipped, quoteClipped)
+    fun wants(bodyClipped: Boolean, quoteClipped: Boolean, fieldsClipped: Boolean) =
+        rule(bodyClipped, quoteClipped, fieldsClipped)
 
     fun shown(showing: Boolean) = offered(showing)
 }
@@ -107,10 +125,16 @@ internal class CardPreview(
  * or null when there is nothing more to show.
  */
 @Composable
-internal fun CardPreview?.offer(bodyClipped: Boolean, quoteClipped: Boolean): (() -> Unit)? {
+internal fun CardPreview?.offer(
+    bodyClipped: Boolean,
+    quoteClipped: Boolean,
+    fieldsClipped: Boolean,
+): (() -> Unit)? {
     val preview = this ?: return null
     val offered =
-        remember(preview, bodyClipped, quoteClipped) { preview.wants(bodyClipped, quoteClipped) }
+        remember(preview, bodyClipped, quoteClipped, fieldsClipped) {
+            preview.wants(bodyClipped, quoteClipped, fieldsClipped)
+        }
     DisposableEffect(preview, offered) {
         preview.shown(offered)
         onDispose { preview.shown(false) }

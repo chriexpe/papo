@@ -33,7 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiAttachmentKind
-import com.papo.sdk.generated.FfiGalleryPicture
+import com.papo.sdk.generated.FfiCardPicture
 import com.papo.sdk.generated.FfiMediaBounds
 import com.papo.sdk.generated.FfiMediaSize
 import com.papo.sdk.generated.FfiMediaSource
@@ -66,7 +66,7 @@ private fun bounds(width: Dp) =
  */
 @Composable
 internal fun CardAlbum(
-    pictures: List<FfiGalleryPicture>,
+    pictures: List<FfiCardPicture>,
     media: CardMediaSource,
     width: Dp,
     onActions: () -> Unit,
@@ -80,7 +80,7 @@ internal fun CardAlbum(
  */
 @Composable
 internal fun CardAllPictures(
-    pictures: List<FfiGalleryPicture>,
+    pictures: List<FfiCardPicture>,
     media: CardMediaSource,
     width: Dp,
     onActions: () -> Unit,
@@ -99,7 +99,7 @@ private val ALBUM_GAP = 2.dp
 /** [pictures] from the [first] of [total] as one album, or one picture in its own box. */
 @Composable
 private fun AlbumGroup(
-    pictures: List<FfiGalleryPicture>,
+    pictures: List<FfiCardPicture>,
     first: Int,
     total: Int,
     media: CardMediaSource,
@@ -137,7 +137,7 @@ private fun AlbumGroup(
  */
 @Composable
 internal fun CardLeadPicture(
-    picture: FfiGalleryPicture,
+    picture: FfiCardPicture,
     media: CardMediaSource,
     width: Dp,
     onActions: () -> Unit,
@@ -146,7 +146,7 @@ internal fun CardLeadPicture(
     badge: String? = null,
 ) {
     val bounds = bounds(width)
-    val size = picture.picture.size
+    val size = picture.size
     val box =
         remember(size, bounds) {
             // A picture without dimensions takes the card picture's 1.91 : 1 (§15.1).
@@ -168,7 +168,7 @@ internal fun CardLeadPicture(
  */
 @Composable
 private fun BoxScope.PictureCell(
-    picture: FfiGalleryPicture,
+    picture: FfiCardPicture,
     index: Int,
     count: Int,
     media: CardMediaSource,
@@ -179,8 +179,8 @@ private fun BoxScope.PictureCell(
     val label =
         if (alt != null) ui(R.string.preview_picture_alt, index + 1, count, alt)
         else ui(R.string.preview_picture, index + 1, count)
-    val source = media(picture.picture.source)
-    val (width, height) = picture.picture.size.pixels()
+    val source = media(picture.source)
+    val (width, height) = picture.size.pixels()
     Box(
         Modifier.matchParentSize().background(PapoTheme.colors.surfaceHover).semantics(
             mergeDescendants = true
@@ -192,11 +192,11 @@ private fun BoxScope.PictureCell(
             MediaImage(
                 source,
                 picture.altText.orEmpty(),
-                gif = picture.picture.kind == FfiAttachmentKind.GIF,
-                mime = picture.picture.mime.orEmpty(),
+                gif = picture.kind == FfiAttachmentKind.GIF,
+                mime = picture.mime.orEmpty(),
                 mediaWidth = width,
                 mediaHeight = height,
-                mediaSize = picture.picture.size,
+                mediaSize = picture.size,
                 onActions = onActions,
                 crop = crop,
             )
@@ -206,7 +206,7 @@ private fun BoxScope.PictureCell(
 /** "+N" over the last cell; it opens the viewer at the first picture it stands for. */
 @Composable
 private fun BoxScope.MoreCell(
-    next: FfiGalleryPicture,
+    next: FfiCardPicture,
     index: Int,
     total: Int,
     more: Int,
@@ -215,8 +215,8 @@ private fun BoxScope.MoreCell(
     val viewer = LocalMediaViewer.current
     // Named for the picture it opens: "Picture 5 of 7. Open in the viewer".
     val label = ui(R.string.preview_picture, index + 1, total)
-    val source = media(next.picture.source)
-    val (width, height) = next.picture.size.pixels()
+    val source = media(next.source)
+    val (width, height) = next.size.pixels()
     Box(
         Modifier.matchParentSize().background(Color.Black.copy(alpha = MORE_SCRIM)).clickable(
             enabled = source != null,
@@ -227,8 +227,8 @@ private fun BoxScope.MoreCell(
                     ViewerMedia(
                         it.identity,
                         next.altText.orEmpty(),
-                        if (next.picture.kind == FfiAttachmentKind.GIF) "gif" else "image",
-                        next.picture.mime.orEmpty(),
+                        if (next.kind == FfiAttachmentKind.GIF) "gif" else "image",
+                        next.mime.orEmpty(),
                         width,
                         height,
                         media = it,

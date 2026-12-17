@@ -344,6 +344,8 @@ private fun PreviewBody(
         )
     if (card.video == null && card.pictures.isNotEmpty())
         Text(ui(R.string.preview_resolution), style = look.type.caption, color = colors.textMuted)
+    if (details.truncated || quote?.truncated == true)
+        Text(ui(R.string.preview_shortened), style = look.type.caption, color = colors.textMuted)
     postTime(details.publishedAt)?.let {
         Text(it, style = look.type.caption, color = colors.textMuted)
     }

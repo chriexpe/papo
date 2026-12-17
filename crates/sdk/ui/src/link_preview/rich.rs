@@ -297,11 +297,17 @@ impl LinkCard {
     /// Whether the card holds more than its row shows, so it offers Read more, Preview and
     /// (on Android) a tap on its text. Clients pass whether their layout cut the body at
     /// [`CardKind::body_lines`] and the quote at [`Self::QUOTE_LINES`], measured at the row's
-    /// width. Hidden gallery pictures and GitHub's generated image also open the reader.
+    /// width, and whether any visible field label or value overflowed. Hidden gallery pictures and GitHub's generated image also open the reader.
     #[must_use]
-    pub fn can_preview(&self, body_clipped: bool, quote_clipped: bool) -> bool {
+    pub fn can_preview(
+        &self,
+        body_clipped: bool,
+        quote_clipped: bool,
+        fields_clipped: bool,
+    ) -> bool {
         (self.video.is_none() && self.preview_image)
             || (body_clipped && self.description.is_some())
+            || (fields_clipped && self.details.quote.is_none() && !self.fields.is_empty())
             || (quote_clipped
                 && self
                     .details

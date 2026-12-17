@@ -119,7 +119,7 @@ async fn register_initial_owner(
         .provision(
             login(password),
             CreateServerRequest {
-                public: Some(false),
+                public: None,
                 password: Some(String::new()),
                 ..request()
             },
@@ -128,7 +128,7 @@ async fn register_initial_owner(
     assert!(
         matches!(&refused.result, ServerSetupResult::Rejected(ClientError::Api(ApiError::Problem { status: 400, problem }))
         if problem.kind() == ApiProblemKind::InvalidParam),
-        "a private server refuses an explicitly empty password: {:?}",
+        "omitted visibility keeps the private default for an explicitly empty password: {:?}",
         refused.result
     );
     assert_eq!(refused.credentials, SetupCredentialCleanup::Revoked);

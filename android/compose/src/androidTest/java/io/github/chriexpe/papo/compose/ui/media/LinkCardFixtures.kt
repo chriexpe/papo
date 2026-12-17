@@ -8,7 +8,6 @@ import com.papo.sdk.generated.FfiCardKind
 import com.papo.sdk.generated.FfiCardPicture
 import com.papo.sdk.generated.FfiCardQuote
 import com.papo.sdk.generated.FfiCardVideo
-import com.papo.sdk.generated.FfiGalleryPicture
 import com.papo.sdk.generated.FfiLinkCardView
 import com.papo.sdk.generated.FfiMediaSize
 import com.papo.sdk.generated.FfiMediaSource
@@ -32,17 +31,16 @@ private fun picture(width: Int, height: Int) =
         FfiMediaSize.Exact(width.toUInt(), height.toUInt()),
         FfiAttachmentKind.IMAGE,
         "image/jpeg",
+        altText = null,
     )
 
 private fun gallery(count: Int) =
     (1..count).map {
-        FfiGalleryPicture(
-            FfiCardPicture(
-                FfiMediaSource.EmbedPicture(EMBED, "p$it"),
-                FfiMediaSize.Exact(1200u, 800u),
-                FfiAttachmentKind.IMAGE,
-                "image/jpeg",
-            ),
+        FfiCardPicture(
+            FfiMediaSource.EmbedPicture(EMBED, "p$it"),
+            FfiMediaSize.Exact(1200u, 800u),
+            FfiAttachmentKind.IMAGE,
+            "image/jpeg",
             altText = null,
         )
     }
@@ -79,7 +77,7 @@ private fun card(
     description: String? = null,
     author: String? = null,
     details: FfiCardDetails = details(),
-    pictures: List<FfiGalleryPicture> = emptyList(),
+    pictures: List<FfiCardPicture> = emptyList(),
     rowPictures: Int = minOf(pictures.size, 4),
     picture: FfiCardPicture? = null,
     video: FfiCardVideo? = null,

@@ -207,6 +207,25 @@ internal fun ProviderMark(name: String, tile: Color, suffix: String? = null) {
 /** At most six fields, three to a row (design §15.1). */
 private const val MAX_FIELDS = 6
 private const val FIELDS_PER_ROW = 3
+private const val FIELD_LINES = 2
+private val FIELD_GAP = 14.dp
+
+/** Measure the same equal-width cells as CardFields, including the empty cells in the last row. */
+@Composable
+internal fun fieldsClipped(card: FfiLinkCardView, width: Dp): Boolean {
+    if (card.details.quote != null || card.fields.isEmpty()) return false
+    val column = (width - FIELD_GAP * (FIELDS_PER_ROW - 1)) / FIELDS_PER_ROW
+    val label = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
+    val value = MaterialTheme.typography.bodySmall
+    for (field in card.fields.take(MAX_FIELDS)) {
+        if (
+            measureCut(field.label, label, 1, column)?.clipped == true ||
+                measureCut(field.value, value, FIELD_LINES, column)?.clipped == true
+        )
+            return true
+    }
+    return false
+}
 
 /**
  * A card's fields (design §15.1): up to six, three to a row, 6 between rows and 14 between columns,
@@ -218,7 +237,7 @@ internal fun CardFields(fields: List<FfiCardField>, whole: Boolean) {
     val grid: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             fields.take(MAX_FIELDS).chunked(FIELDS_PER_ROW).forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FIELD_GAP)) {
                     line.forEach { field ->
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -226,14 +245,14 @@ internal fun CardFields(fields: List<FfiCardField>, whole: Boolean) {
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = if (whole) Int.MAX_VALUE else 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 field.value,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = if (whole) Int.MAX_VALUE else 2,
+                                maxLines = if (whole) Int.MAX_VALUE else FIELD_LINES,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }

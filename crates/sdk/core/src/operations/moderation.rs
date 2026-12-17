@@ -36,7 +36,6 @@ impl Operations {
         let request = BanUserRequest {
             user_id: None,
             ban_state: banned,
-            ban_ip: None,
         };
         self.mutate(
             move |rest| async move { rest.ban_user(user, &request).await },

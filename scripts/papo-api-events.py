@@ -71,7 +71,6 @@ scalar = {'string': 'String', 'int': 'i64', 'uint8': 'u8', 'uint16': 'u16', 'uin
           'bool': 'bool', 'time.Time': 'String',
           'models.MessageAttachment': 'crate::wire::Attachment',
           'models.ExternalAuthor': 'crate::wire::ExternalAuthor',
-          'models.Role': 'crate::wire::Role',
           'models.Embed': 'crate::wire::Embed',
           'models.DirectConversation': 'crate::wire::DirectConversation',
           'models.VoiceState': 'VoiceState', 'PresenceMember': 'PresenceMember',
@@ -96,7 +95,7 @@ for kind, record in manifest.items():
         group = 'messages'
     elif kind.startswith('channel_'):
         group = 'channels'
-    elif kind in ['user_join', 'role_add', 'role_remove', 'role_update', 'role_delete', 'emoji_created', '_EmojiSummary']:
+    elif kind in ['user_join', 'role_add', 'role_remove', 'emoji_created', '_EmojiSummary']:
         group = 'membership'
     elif kind == 'dm_update':
         group = 'direct_messages'

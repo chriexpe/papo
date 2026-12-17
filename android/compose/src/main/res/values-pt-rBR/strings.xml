@@ -1265,6 +1265,7 @@
     <string name="preview_picture_alt">"Imagem %1$d de %2$d: %3$s. Abrir no visualizador"</string>
     <string name="card_one_of">"1 de %1$d"</string>
     <string name="card_by">"por %1$s"</string>
+    <string name="preview_shortened">"Prévia abreviada. Abra o original para ler o texto completo."</string>
     <string name="preview_resolution">"Por padrão, as prévias do servidor são limitadas a 1024 px."</string>
     <string name="card_min_read">"%1$d min de leitura"</string>
     <string name="card_joined">"%1$s · %2$s"</string>

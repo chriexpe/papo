@@ -22,6 +22,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
+import com.papo.sdk.generated.FfiCardField
+import com.papo.sdk.generated.FfiLinkCard
+import com.papo.sdk.generated.FfiLinkPreview
+import com.papo.sdk.generated.FfiMessage
+import com.papo.sdk.generated.NoHandle
 import io.github.chriexpe.papo.compose.design.Theme
 import io.github.chriexpe.papo.compose.session.AppLanguage
 import io.github.chriexpe.papo.compose.session.ClientPreferences
@@ -79,6 +84,68 @@ class LinkCardRenders {
         }
         val shown = compose.onAllNodes(hasText("Read more")).fetchSemanticsNodes().size
         assertEquals(1, shown)
+    }
+
+    @Test
+    fun previewFollowsTheSameEmbedAcrossEditsAndClosesOnRemoval() {
+        fun message(vararg ids: String) =
+            object : FfiMessage(NoHandle) {
+                override fun linkPreviews() = ids.map { id ->
+                    FfiLinkPreview.Card(
+                        object : FfiLinkCard(NoHandle) {
+                            override fun snapshot() = pageImage.copy(embedId = id)
+                        }
+                    )
+                }
+            }
+        val previews = CardPreviews()
+        var source by mutableStateOf<FfiMessage?>(message("a", "b"))
+        var current: FfiLinkCard? = null
+        previews.show("message", "b")
+        compose.setContent {
+            current = previews.currentCard { id -> source.takeIf { id == "message" } }
+        }
+        val first = compose.runOnIdle { requireNotNull(current) }
+        compose.runOnIdle { source = message("b", "a") }
+        compose.runOnIdle {
+            assertEquals("b", current?.snapshot()?.embedId)
+            check(first !== current)
+            source = message("a")
+        }
+        compose.runOnIdle {
+            assertEquals(null, previews.open)
+            assertEquals(null, current)
+            previews.show("message", "a")
+        }
+        compose.runOnIdle {
+            assertEquals("a", current?.snapshot()?.embedId)
+            source = null
+        }
+        compose.runOnIdle { assertEquals(null, previews.open) }
+    }
+
+    @Test
+    fun clippedFieldsOfferTheReaderAndShowTheTruncationNotice() {
+        AppLanguage.update(context)
+        val post = post(text = "Short", pictures = 0)
+        val card =
+            post.copy(
+                fields = listOf(FfiCardField("Author", "First\nSecond\nLast line")),
+                details = post.details.copy(truncated = true),
+            )
+        var showing by mutableStateOf(false)
+        compose.setContent {
+            PapoTheme(ClientPreferences()) {
+                if (!showing) FixtureCard(card)
+                else
+                    QuickPreview(card, copyText = null, media = { null }, lead = {}, onDismiss = {})
+            }
+        }
+        assertEquals(1, compose.onAllNodes(hasText("Read more")).fetchSemanticsNodes().size)
+        compose.runOnIdle { showing = true }
+        awaitSheetSettled()
+        compose.onNode(hasText("Last line", substring = true)).assertExists()
+        compose.onNode(hasText("Preview shortened.", substring = true)).assertExists()
     }
 
     @Test

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generate protocol records from the pinned contract; check drift without network."""
 import argparse
-import hashlib
 import pathlib
 import re
 import subprocess
@@ -23,7 +22,6 @@ ROUTES = {
     '/users/{user_id}/avatar': ['get', 'put'], '/users/{user_id}/banner': ['put'],
     '/users/{user_id}/status': ['put'], '/users/{user_id}/password': ['put'],
     '/users/{user_id}/ban': ['put'], '/users/{user_id}/reset': ['post'],
-    '/users/{user_id}/ban/preview': ['get'], '/channels/read': ['put'],
     '/users/me/push-device': ['put', 'delete'],
     '/users/{user_id}/roles': ['post'], '/users/{user_id}/roles/{role_id}': ['delete'],
     '/users/{user_id}/notifications': ['get'], '/users/{user_id}/read_notification': ['put'],
@@ -290,12 +288,18 @@ def backend_spec(backend):
         spec = yaml.safe_load(source)
         # The fork is ahead of its public base. Only supplement the exact pristine
         # base document. A changed checkout must pass drift checks on its own.
-        if hashlib.sha256(source.encode()).hexdigest() == 'bbeb75ad6e4fab835aacd5f7173a1328ab61e825efdfe7700f2a209a2257a5cf':
-            extension = yaml.safe_load((API / 'protocol/link-cards.yml').read_text(encoding='utf-8'))
+        if '/embeds/{embed_id}/pictures/{picture_id}' in spec['paths']:
+            return spec
+        pristine = subprocess.run(['git', '-C', str(backend), 'show', 'HEAD:openapi.yml'],
+                                  text=True, capture_output=True, check=True).stdout
+        if source != pristine:
+            return spec
+        extension = yaml.safe_load((API / 'protocol/link-cards.yml').read_text(encoding='utf-8'))
+        schemas = spec['components']['schemas']
+        properties = schemas['Embed']['properties']
+        if schemas.keys().isdisjoint(extension['schemas']) and properties.keys().isdisjoint(extension['properties']):
             spec['paths'].update(extension['paths'])
-            schemas = spec['components']['schemas']
             schemas.update(extension['schemas'])
-            properties = schemas['Embed']['properties']
             schemas['Embed']['properties'] = {'id': properties['id'], **extension['properties'], **properties}
         return spec
     except (OSError, subprocess.CalledProcessError, yaml.YAMLError) as error:

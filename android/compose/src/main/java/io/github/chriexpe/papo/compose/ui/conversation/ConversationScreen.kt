@@ -814,7 +814,7 @@ internal fun ConversationScreen(
                 message,
                 pins.pinned(message.id),
                 embed = selectedEmbed,
-                previews = cardPreviews.offeredBy(message.id),
+                previews = cardPreviews.offeredBy(message.id, message.message),
                 onDismiss = { selected = null },
             ) { result ->
                 when (result) {
@@ -824,21 +824,28 @@ internal fun ConversationScreen(
                     is MessageSheetResult.EditEmbeds ->
                         editingEmbeds = result.message to result.index
                     is MessageSheetResult.MoreReactions -> reactingTo = result.id
-                    is MessageSheetResult.Preview -> cardPreviews.show(result.card)
+                    is MessageSheetResult.Preview ->
+                        cardPreviews.show(message.id, result.card.snapshot().embedId)
                 }
             }
     }
-    cardPreviews.open?.let { card ->
-        // The sheet's pictures open the same viewer as the timeline's.
-        CompositionLocalProvider(LocalMediaViewer provides openViewer) {
-            QuickPreviewSheet(
-                scope,
-                card,
-                onPlayer = { activeMedia = it },
-                onDismiss = cardPreviews::close,
-            )
+    cardPreviews
+        .currentCard { id ->
+            rows.firstNotNullOfOrNull { row ->
+                row.takeIf { it.messageId() == id }?.let { window?.item(it)?.message }
+            }
         }
-    }
+        ?.let { card ->
+            // The sheet's pictures open the same viewer as the timeline's.
+            CompositionLocalProvider(LocalMediaViewer provides openViewer) {
+                QuickPreviewSheet(
+                    scope,
+                    card,
+                    onPlayer = { activeMedia = it },
+                    onDismiss = cardPreviews::close,
+                )
+            }
+        }
     editingEmbeds?.let { (message, index) ->
         EditMessageEmbeds(scope, channelId, message, index) { editingEmbeds = null }
     }

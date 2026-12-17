@@ -875,6 +875,7 @@
   "preview.picture_alt": "Imagem {{i}} de {{n}}: {{alt}}. Abrir no visualizador",
   "card.pictures.one": "{{count}} imagem",
   "card.pictures.other": "{{count}} imagens",
+  "preview.shortened": "Prévia abreviada. Abra o original para ler o texto completo.",
   "preview.resolution": "Por padrão, as prévias do servidor são limitadas a 1024 px.",
   "card.joined": "{{first}} · {{second}}",
   "card.one_of": "1 de {{n}}",

@@ -299,24 +299,6 @@ pub(crate) const POST_USERS_USER_ID_RESET: Route = Route {
     success: &[200],
 };
 
-/// `GET /users/{user_id}/ban/preview`.
-pub(crate) const GET_USERS_USER_ID_BAN_PREVIEW: Route = Route {
-    method: reqwest::Method::GET,
-    path: "/users/{user_id}/ban/preview",
-    query: &[],
-    request_body: None,
-    success: &[200],
-};
-
-/// `PUT /channels/read`.
-pub(crate) const PUT_CHANNELS_READ: Route = Route {
-    method: reqwest::Method::PUT,
-    path: "/channels/read",
-    query: &[],
-    request_body: Some("application/json"),
-    success: &[200],
-};
-
 /// `PUT /users/me/push-device`.
 pub(crate) const PUT_USERS_ME_PUSH_DEVICE: Route = Route {
     method: reqwest::Method::PUT,

@@ -7,7 +7,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,15 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,12 +61,10 @@ import io.github.chriexpe.papo.compose.media.export
 import io.github.chriexpe.papo.compose.media.media
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.LocalAccountScope
-import io.github.chriexpe.papo.compose.session.label
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.session.uiLabel
 import io.github.chriexpe.papo.compose.ui.common.ReservedMedia
 import io.github.chriexpe.papo.compose.ui.composer.GifStar
-import io.github.chriexpe.papo.compose.ui.conversation.label
 import io.github.chriexpe.papo.compose.ui.conversation.name
 import io.github.chriexpe.papo.compose.ui.icons.Shield
 import io.github.chriexpe.papo.compose.ui.icons.VisibilityOff
@@ -80,7 +72,6 @@ import io.github.chriexpe.papo.compose.ui.icons.automirrored.InsertDriveFile
 import io.github.chriexpe.papo.compose.ui.icons.automirrored.OpenInNew
 import io.github.chriexpe.papo.compose.ui.messages.MessageItem
 import io.github.chriexpe.papo.compose.ui.messages.markdownHref
-import io.github.chriexpe.papo.compose.ui.settings.label
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -102,8 +93,7 @@ internal fun MessageMedia(
     val scope = LocalAccountScope.current ?: return
     val source = message.message ?: return
     val view = remember(source) { source.snapshot() }
-    val previews =
-        remember(source) { runCatching { source.linkPreviews() }.getOrDefault(emptyList()) }
+    val previews = rememberPreviews(source)
     // The GIFs this message holds that this account may keep a copy of.
     val keepable =
         remember(source) { runCatching { source.ownedGifCandidates() }.getOrDefault(emptyList()) }
@@ -114,7 +104,7 @@ internal fun MessageMedia(
         ReceivedAttachment(scope, attachment, candidate, activePlayer, onPlayer, onActions)
     }
     // At most three previews, in link order (design §15.1); a fourth link stays text.
-    previews.take(MAX_PREVIEWS).forEachIndexed { order, preview ->
+    previews.take(MAX_PREVIEWS).forEach { preview ->
         when (preview) {
             is FfiLinkPreview.Media ->
                 PreviewPicture(
@@ -138,7 +128,7 @@ internal fun MessageMedia(
                 LinkCard(
                     scope,
                     card,
-                    rememberCardPreview(message.id, order, preview.card),
+                    rememberCardPreview(message.id, card.embedId, preview.card),
                     activePlayer,
                     onPlayer,
                 ) {
@@ -155,19 +145,19 @@ internal fun MessageMedia(
  * Preview item. Null where the screen cannot show the sheet.
  */
 @Composable
-private fun rememberCardPreview(messageId: String, order: Int, card: FfiLinkCard): CardPreview? {
+private fun rememberCardPreview(
+    messageId: String,
+    embedId: String,
+    card: FfiLinkCard,
+): CardPreview? {
     val previews = LocalCardPreviews.current ?: return null
-    return remember(previews, messageId, order, card) {
-        val embedId = card.snapshot().embedId
+    return remember(previews, messageId, embedId, card) {
         CardPreview(
-            rule = { body, quote ->
-                runCatching { card.canPreview(body, quote) }.getOrDefault(false)
+            rule = { body, quote, fields ->
+                runCatching { card.canPreview(body, quote, fields) }.getOrDefault(false)
             },
-            open = { previews.show(card) },
-            offered = { showing ->
-                if (showing) previews.offer(messageId, embedId, OfferedPreview(order, card))
-                else previews.withdraw(messageId, embedId)
-            },
+            open = { previews.show(messageId, embedId) },
+            offered = { showing -> previews.offer(messageId, embedId, showing) },
         )
     }
 }
@@ -576,84 +566,75 @@ internal fun LinkCardLayout(
     val posterNamesProvider =
         (card.video as? FfiCardVideo.Provider)?.player != null && !cardProvider.isNullOrBlank()
     val title = card.title
-    val label = card.spokenName()
     val descriptionStyle = MaterialTheme.typography.bodySmall
-    // Two lines on today's card, three on an article's: the SDK's count.
     val descriptionLines = card.bodyLines.toInt()
-    Row(
-        Modifier.fillMaxWidth()
-            // The 2 dp rule, drawn behind: the card's height is its parts', media included.
-            .drawBehind { drawRect(rule, size = Size(2.dp.toPx(), size.height)) }
-            .testTag("link-card-${card.embedId}")
-            .semantics(mergeDescendants = false) { contentDescription = label }
-            .combinedClickable(onClick = {}, onLongClick = onActions)
-    ) {
-        BoxWithConstraints(Modifier.padding(start = CARD_INSET).weight(1f)) {
-            val bodyCut = measureCut(card.description, descriptionStyle, descriptionLines, maxWidth)
-            val open = preview.offer(bodyCut?.clipped == true, quoteClipped = false)
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (posterNamesProvider)
-                    cardAuthor?.let {
-                        Text(
-                            it,
-                            style = PapoTheme.look.type.small,
-                            color = PapoTheme.colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                else if (words != null)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        LetterTile(words, rule)
-                        Text(
-                            words,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                if (title != null)
-                    Text(
-                        title,
-                        // An article's headline is one step above body (§4.7).
-                        style =
-                            if (article) PapoTheme.look.type.title
-                            else MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier =
-                            if (page != null)
-                                Modifier.clickable(onClickLabel = ui(R.string.open_original)) {
-                                    runCatching { uriHandler.openUri(page) }
-                                }
-                            else Modifier,
-                    )
-                bodyCut?.let {
-                    CardText(
-                        it.text,
-                        descriptionStyle,
-                        MaterialTheme.colorScheme.onSurfaceVariant,
-                        lines = descriptionLines,
-                        ellipsis = it.ellipsis,
-                        onOpen = open,
-                        onActions = onActions,
-                    )
-                }
-                if (open != null) ReadMore(null, open)
-                if (card.fields.isNotEmpty()) CardFields(card.fields, whole = false)
-                media(rule)
-                card.footer?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    CardFrame(card, rule, onActions) { width ->
+        val bodyCut = measureCut(card.description, descriptionStyle, descriptionLines, width)
+        val open =
+            preview.offer(
+                bodyCut?.clipped == true,
+                quoteClipped = false,
+                fieldsClipped = fieldsClipped(card, width),
+            )
+        if (posterNamesProvider)
+            cardAuthor?.let {
+                Text(
+                    it,
+                    style = PapoTheme.look.type.small,
+                    color = PapoTheme.colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+        else if (words != null)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                LetterTile(words, rule)
+                Text(
+                    words,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        if (title != null)
+            Text(
+                title,
+                // An article's headline is one step above body (§4.7).
+                style =
+                    if (article) PapoTheme.look.type.title else MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier =
+                    if (page != null)
+                        Modifier.clickable(onClickLabel = ui(R.string.open_original)) {
+                            runCatching { uriHandler.openUri(page) }
+                        }
+                    else Modifier,
+            )
+        bodyCut?.let {
+            CardText(
+                it.text,
+                descriptionStyle,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                lines = descriptionLines,
+                ellipsis = it.ellipsis,
+                onOpen = open,
+                onActions = onActions,
+            )
+        }
+        if (open != null) ReadMore(null, open)
+        if (card.fields.isNotEmpty()) CardFields(card.fields, whole = false)
+        media(rule)
+        card.footer?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

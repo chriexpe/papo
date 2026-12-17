@@ -27,10 +27,10 @@ fn rich_snapshot_keeps_the_original_quote_and_scoped_media() {
         (8, 3, 1)
     );
     assert_eq!(view.details.quote.unwrap().text.as_deref(), Some("quote"));
-    assert!(!card.can_preview(false, false) && card.can_preview(false, true));
+    assert!(!card.can_preview(false, false, false) && card.can_preview(false, true, false));
     assert_eq!(view.pictures[0].alt_text.as_deref(), Some("alt"));
     assert_eq!(
-        MediaSource::try_from(view.pictures[0].picture.source.clone()).unwrap(),
+        MediaSource::try_from(view.pictures[0].source.clone()).unwrap(),
         MediaSource::EmbedPicture {
             embed: id,
             picture: photo

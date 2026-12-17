@@ -108,6 +108,19 @@ fn read_more_shows_only_where_the_row_cuts_the_text() {
 }
 
 #[test]
+fn a_clipped_field_opens_in_full_with_the_source_truncation_notice() {
+    let mut rt = with_embed(json!({
+        "description":"Short",
+        "fields":[{"name":"Author","value":"First\nSecond\nLast line"}],
+        "details":{"truncated":true},
+    }));
+    open_preview(&mut rt);
+    let tree = rt.accessibility_json().to_string();
+    assert!(tree.contains("Last line"), "{tree}");
+    assert!(tree.contains(crate::strings::preview_shortened()), "{tree}");
+}
+
+#[test]
 fn the_preview_opens_beside_its_card_whole_and_escape_gives_the_message_back() {
     let mut rt = post(&long_text());
     open_preview(&mut rt);

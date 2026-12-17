@@ -47,7 +47,12 @@ internal fun VideoCard(card: FfiLinkCardView, host: CardHost) {
     CardFrame(card, rule, host.onActions) { width ->
         val small = look.type.small
         val bodyCut = measureCut(card.description, small, card.bodyLines.toInt(), width)
-        val open = host.preview.offer(bodyCut?.clipped == true, quoteClipped = false)
+        val open =
+            host.preview.offer(
+                bodyCut?.clipped == true,
+                quoteClipped = false,
+                fieldsClipped = card.fields.isNotEmpty(),
+            )
         host.lead(rule)
         card.title?.let { CardHeadline(card, AnnotatedString(it), look.type.bodyStrong) }
         card.author?.let {

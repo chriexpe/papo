@@ -139,6 +139,8 @@ pub struct FfiCardPicture {
     pub kind: FfiAttachmentKind,
     /// Server-stored media type when supplied.
     pub mime: Option<String>,
+    /// Provider-supplied text alternative.
+    pub alt_text: Option<String>,
 }
 impl From<ui::CardPicture> for FfiCardPicture {
     fn from(value: ui::CardPicture) -> Self {
@@ -147,24 +149,7 @@ impl From<ui::CardPicture> for FfiCardPicture {
             size: value.size.into(),
             kind: value.kind.into(),
             mime: value.mime,
-        }
-    }
-}
-
-/// One photo with its text alternative, separate from the standalone GIF record.
-#[derive(Clone, uniffi::Record)]
-pub struct FfiGalleryPicture {
-    /// Image data and the authenticated source.
-    pub picture: FfiCardPicture,
-    /// Provider-supplied text alternative.
-    pub alt_text: Option<String>,
-}
-
-impl From<ui::CardPicture> for FfiGalleryPicture {
-    fn from(mut value: ui::CardPicture) -> Self {
-        Self {
-            alt_text: value.alt_text.take(),
-            picture: value.into(),
+            alt_text: value.alt_text,
         }
     }
 }
@@ -210,7 +195,7 @@ pub struct FfiLinkCardView {
     /// Full optional metadata for this card.
     pub details: FfiCardDetails,
     /// Available gallery photos in viewer order.
-    pub pictures: Vec<FfiGalleryPicture>,
+    pub pictures: Vec<FfiCardPicture>,
     /// Gallery cells visible in a timeline row.
     pub row_picture_count: u64,
     /// Maximum wrapped body lines in the row.
@@ -295,11 +280,17 @@ impl FfiLinkCard {
     }
 
     /// Whether the card offers Read more, Preview and a tap on its text: pass whether the row's
-    /// layout cut the body at `body_lines` and the quote at `quote_lines`. A card with nothing
+    /// layout cut the body, quote or field grid. A card with nothing
     /// more to show offers none of them.
     #[must_use]
-    pub fn can_preview(&self, body_clipped: bool, quote_clipped: bool) -> bool {
-        self.inner.can_preview(body_clipped, quote_clipped)
+    pub fn can_preview(
+        &self,
+        body_clipped: bool,
+        quote_clipped: bool,
+        fields_clipped: bool,
+    ) -> bool {
+        self.inner
+            .can_preview(body_clipped, quote_clipped, fields_clipped)
     }
 
     /// Applies the SDK's picture, clip and provider-poster geometry inside native measured bounds.
@@ -329,7 +320,7 @@ pub enum FfiLinkPreview {
         /// Shared optional media title.
         title: Option<String>,
         /// Account-mediated picture metadata and dimensions.
-        picture: FfiCardPicture,
+        picture: Box<FfiCardPicture>,
     },
 }
 impl From<ui::LinkPreview> for FfiLinkPreview {
@@ -342,7 +333,7 @@ impl From<ui::LinkPreview> for FfiLinkPreview {
                 embed_id: value.embed.to_string(),
                 page: value.page.map(Into::into),
                 title: value.title,
-                picture: value.picture.into(),
+                picture: Box::new(value.picture.into()),
             },
         }
     }

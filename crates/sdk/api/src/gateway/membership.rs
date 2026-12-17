@@ -21,18 +21,6 @@ pub struct RoleRemoveEvent {
     /// Backend `role_id` field.
     pub role_id: String,
 }
-/// Backend `role_update` payload; contains no client state.
-#[derive(Clone, Default, serde::Deserialize, serde::Serialize)]
-pub struct RoleUpdateEvent {
-    /// Backend `role` field.
-    pub role: crate::wire::Role,
-}
-/// Backend `role_delete` payload; contains no client state.
-#[derive(Clone, Default, serde::Deserialize, serde::Serialize)]
-pub struct RoleDeleteEvent {
-    /// Backend `role_id` field.
-    pub role_id: String,
-}
 /// Backend `emoji_created` payload; contains no client state.
 #[derive(Clone, Default, serde::Deserialize, serde::Serialize)]
 pub struct EmojiCreatedEvent {

@@ -79,6 +79,11 @@ pub(crate) fn preview_resolution() -> &'static str {
     text!("preview.resolution")
 }
 
+/// A server limit cut the post or quote before it reached the reader.
+pub(crate) fn preview_shortened() -> &'static str {
+    text!("preview.shortened")
+}
+
 /// Two parts of one card line, in the order they are read: "14:01 · Today", "The Ledger · 6 min
 /// read", "by yuki · 12 comments".
 pub(crate) fn card_joined(first: &str, second: &str) -> String {

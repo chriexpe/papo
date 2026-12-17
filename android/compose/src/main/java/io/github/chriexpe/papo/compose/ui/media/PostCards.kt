@@ -45,7 +45,12 @@ internal fun PostCard(card: FfiLinkCardView, host: CardHost) {
         val bodyCut = measureCut(card.description, body, card.bodyLines.toInt(), width)
         val quoteCut =
             measureCut(quote?.text, look.type.small, card.quoteLines.toInt(), quoteTextWidth(width))
-        val open = host.preview.offer(bodyCut?.clipped == true, quoteCut?.clipped == true)
+        val open =
+            host.preview.offer(
+                bodyCut?.clipped == true,
+                quoteCut?.clipped == true,
+                fieldsClipped(card, width),
+            )
         val name = card.authorName
         val handle = details.authorHandle
         val provider = card.providerName
@@ -173,7 +178,12 @@ internal fun CommunityPostCard(card: FfiLinkCardView, host: CardHost) {
     CardFrame(card, rule, host.onActions) { width ->
         val body = look.type.body
         val bodyCut = measureCut(card.description, body, card.bodyLines.toInt(), width)
-        val open = host.preview.offer(bodyCut?.clipped == true, quoteClipped = false)
+        val open =
+            host.preview.offer(
+                bodyCut?.clipped == true,
+                quoteClipped = false,
+                fieldsClipped = card.fields.isNotEmpty(),
+            )
         CommunityHead(card, rule, card.providerName)
         card.title?.let { CardHeadline(card, AnnotatedString(it), look.type.title) }
         bodyCut?.let {

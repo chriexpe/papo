@@ -147,9 +147,10 @@ pub(crate) fn fields(card: &LinkCard, whole: bool, look: &Look) -> El {
     let value_lines = if whole {
         usize::MAX
     } else {
-        CARD_FIELD_VALUE_LINES
+        usize::from(CARD_FIELD_VALUE_LINES)
     };
-    for chunk in card.fields.chunks(CARD_FIELDS_PER_ROW) {
+    let columns = usize::from(CARD_FIELDS_PER_ROW);
+    for chunk in card.fields.chunks(columns) {
         let mut line = row().w_full().gap(CARD_FIELD_COLUMN_GAP_PT).items_start();
         for field in chunk {
             let label = text(field.label.clone())
@@ -172,7 +173,7 @@ pub(crate) fn fields(card: &LinkCard, whole: bool, look: &Look) -> El {
             );
         }
         // A short last row keeps its columns where the full rows have them.
-        for _ in chunk.len()..CARD_FIELDS_PER_ROW {
+        for _ in chunk.len()..columns {
             line = line.child(el().grow(1.0).min_w(0.0));
         }
         rows = rows.child(line);

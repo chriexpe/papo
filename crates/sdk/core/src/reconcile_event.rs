@@ -27,6 +27,8 @@ pub(crate) fn relevant(session: &SessionInner, event: &Event) -> bool {
                 | KnownEvent::UserJoin(_)
                 | KnownEvent::RoleAdd(_)
                 | KnownEvent::RoleRemove(_)
+                | KnownEvent::RoleUpdate(_)
+                | KnownEvent::RoleDelete(_)
                 | KnownEvent::AvatarUpdate(_)
                 | KnownEvent::DMUpdate(_)
         )
@@ -52,6 +54,9 @@ pub(crate) async fn fetch(
         KnownEvent::UserJoin(event) => {
             let user = admission.event_user(&event.user_id)?;
             reconcile_fetch::summaries(connection, admission, &[user], &mut mutation).await?;
+        }
+        KnownEvent::RoleUpdate(_) | KnownEvent::RoleDelete(_) => {
+            reconcile_fetch::role_change(connection, admission, observation, &mut mutation).await?;
         }
         KnownEvent::RoleAdd(event) => {
             let user = admission.event_user(&event.user_id)?;

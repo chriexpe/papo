@@ -2,8 +2,8 @@
 
 use papo_api::{
     Uuid,
-    gateway::{AvatarUpdateEvent, KnownEvent},
-    wire::{RoleSummary, UserProfile},
+    gateway::{AvatarUpdateEvent, KnownEvent, RoleDeleteEvent, RoleUpdateEvent},
+    wire::{Role, RolePermissions, RoleSummary, UserProfile},
 };
 use papo_test_server::Config;
 use std::sync::Arc;
@@ -45,6 +45,52 @@ fn member_updates() -> [(&'static str, UserProfile); 4] {
         ("role_remove", role_removed),
         ("avatar_update", avatar_changed),
     ]
+}
+
+#[test]
+fn role_events_reconcile_rest_state_without_refetching_members() -> Result {
+    let fixture = Fixture::new(Config::default())?;
+    fixture.run(async {
+        let session = signed_in(&fixture, "role-events").await?;
+        let mut snapshots = session.subscribe_resources();
+        let id = Uuid::from_u128(700);
+        let before = fixture.server().member_request_counts().await;
+        let role = Role {
+            id: Some(id.to_string()),
+            name: Some("current".into()),
+            permissions: Some(RolePermissions::default()),
+            ..Role::default()
+        };
+        fixture.server().set_roles(vec![role.clone()]).await;
+        fixture
+            .server()
+            .emit_event(KnownEvent::RoleUpdate(Box::new(RoleUpdateEvent {
+                role: Role {
+                    name: Some("stale".into()),
+                    ..role
+                },
+            })))
+            .await?;
+        resources(&mut snapshots, |s| {
+            s.roles
+                .get(id)
+                .is_some_and(|r| r.name.as_deref() == Some("current"))
+        })
+        .await?;
+        fixture.server().set_roles(Vec::new()).await;
+        fixture
+            .server()
+            .emit_event(KnownEvent::RoleDelete(Box::new(RoleDeleteEvent {
+                role_id: id.to_string(),
+            })))
+            .await?;
+        resources(&mut snapshots, |s| s.roles.get(id).is_none()).await?;
+        let after = fixture.server().member_request_counts().await;
+        assert_eq!(after.list_requests, before.list_requests);
+        assert_eq!(after.summary_requests, before.summary_requests);
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    fixture.finish()
 }
 
 #[test]

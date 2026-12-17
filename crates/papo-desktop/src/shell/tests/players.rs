@@ -683,3 +683,13 @@ fn the_browser_occupies_the_poster_and_leaves_both_controls_inside_the_conversat
             <= conversation_rect[0] + conversation_rect[2]
     );
 }
+
+#[test]
+fn the_poster_fits_the_measured_conversation_before_play_is_pressed() {
+    let mut rt = with_youtube();
+    let key = player_key(&rt);
+    let poster = rt.state.players.rects[&key];
+    play_once(&mut rt);
+    let playing = rt.state.players.rects[&key];
+    assert_eq!(&poster[2..], &playing[2..]);
+}

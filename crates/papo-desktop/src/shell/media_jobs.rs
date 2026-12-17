@@ -57,8 +57,9 @@ impl Shell {
                     });
                 }
                 Phase::Download => {
+                    let pace = self.picture_pace.clone();
                     sdk.run(move |client| async move {
-                        let outcome = download(&client, job, source, cancelled).await;
+                        let outcome = download(&client, job, source, cancelled, pace).await;
                         updates.send(move |shell| shell.media_downloaded(job, outcome));
                     });
                 }
@@ -89,8 +90,15 @@ impl Shell {
 
     /// Read `job` ended with `outcome`. Returns whether what shows changed.
     fn media_read(&mut self, job: Job, outcome: Read) -> bool {
-        self.gif_places.cancels.remove(&(job.key, job.fetch));
+        // A row may have left between the cache lookup and this UI update.
+        // Its cancelled read must not turn into a new download.
+        let active = self
+            .gif_places
+            .cancels
+            .remove(&(job.key, job.fetch))
+            .is_some();
         self.mark_warm_dirty();
+        let outcome = if active { outcome } else { Read::Cancelled };
         let (jobs, changed) = match outcome {
             Read::Decoded(image, animated_bytes) => {
                 (self.media.landed(job, image, animated_bytes), true)
@@ -218,18 +226,32 @@ async fn download(
     job: Job,
     source: MediaSource,
     mut cancelled: watch::Receiver<bool>,
+    pace: super::picture_pace::Pace,
 ) -> Downloaded {
-    let Ok(session) = client.session(job.key.account) else {
-        return Downloaded::Failed;
+    let paced = !matches!(source, MediaSource::External(_) | MediaSource::OwnedGif(_));
+    let fetch = async {
+        for attempt in 0..2 {
+            if paced {
+                pace.admit().await;
+            }
+            let Ok(session) = client.session(job.key.account) else {
+                return Downloaded::Failed;
+            };
+            match session.media().fetch(source.clone()).await {
+                Ok(_) => return Downloaded::Held,
+                Err(error) => {
+                    if !paced || !pace.recoverable(&error).await || attempt == 1 {
+                        break;
+                    }
+                }
+            }
+        }
+        Downloaded::Failed
     };
-    let media = session.media();
     tokio::select! {
         biased;
         _ = cancelled.wait_for(|cancelled| *cancelled) => Downloaded::Cancelled,
-        fetched = media.fetch(source) => match fetched {
-            Ok(_) => Downloaded::Held,
-            Err(_) => Downloaded::Failed,
-        },
+        result = fetch => result,
     }
 }
 

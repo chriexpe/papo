@@ -1,5 +1,5 @@
 //! The shell's side of custom emoji (`docs/design.md` §9, Emoji): each account's catalog as
-//! content resolves against it, the emoji the shown views name (the conversation's rows near
+//! content resolves against it, the emoji the shown views name (the conversation's rows in
 //! the view and their replies, the open pins, the search results on screen, the field), which
 //! of them move (all with Animate GIFs and emoji on, §14.4; with it off, those of the message
 //! pointed at, the picker's cell and the suggestion chosen), and their images fetched through
@@ -23,16 +23,10 @@ use crate::emoji_images::{EmojiFailure, EmojiFetch, EmojiJob, EmojiLooks};
 use crate::timeline::content::custom_emoji_ids;
 use crate::timeline::{OpenTimeline, TimelineKey};
 
-/// Rows past the visible ones whose emoji are fetched too, so a short scroll finds them drawn.
-const NEAR_ROWS: usize = 12;
-
-/// The custom emoji the views of an account name, those only in rows just off screen (fetched
-/// so a short scroll finds them drawn, but not moving), and those drawn moving whatever Animate
-/// GIFs and emoji says (pointed at).
+/// Custom emoji on screen and the subset pointed at.
 #[derive(Default)]
 struct Shown {
     ids: BTreeSet<Uuid>,
-    off_screen: BTreeSet<Uuid>,
     pointed: BTreeSet<Uuid>,
 }
 
@@ -113,7 +107,7 @@ impl Shell {
         };
         let outgoing = self.outgoing(key.account);
         let mut ids = BTreeSet::new();
-        for (item, _) in near_items(open) {
+        for item in visible_items(open) {
             if item_id(item) == Some(message) {
                 item_emoji(open, item, &outgoing, &mut ids);
             }
@@ -195,7 +189,7 @@ impl Shell {
         let wanted: Vec<&CustomEmoji> = known.iter().filter_map(|id| catalog.get(*id)).collect();
         let all_moving = self.emoji_moving();
         let jobs = self.emoji_images.want(account, wanted, |id| {
-            shown.pointed.contains(&id) || (all_moving && !shown.off_screen.contains(&id))
+            all_moving || shown.pointed.contains(&id)
         });
         self.run_emoji_jobs(jobs);
         changed
@@ -207,16 +201,11 @@ impl Shell {
         if let Some(open) = self.tabs.shown() {
             let outgoing = self.outgoing(account);
             let pointed: Vec<Uuid> = self.content.pointed(open.key).collect();
-            for (item, on_screen) in near_items(open) {
+            for item in visible_items(open) {
                 if item_id(item).is_some_and(|id| pointed.contains(&id)) {
                     item_emoji(open, item, &outgoing, &mut shown.pointed);
                 }
-                let into = if on_screen {
-                    &mut shown.ids
-                } else {
-                    &mut shown.off_screen
-                };
-                item_emoji(open, item, &outgoing, into);
+                item_emoji(open, item, &outgoing, &mut shown.ids);
             }
             // The hover bar of a message pointed at plays its quick reactions.
             if !pointed.is_empty() {
@@ -264,11 +253,7 @@ impl Shell {
         shown.ids.extend(self.composer_reply_emoji());
         // Server settings' Emoji page.
         shown.ids.extend(self.server_emoji_shown(account));
-        // What is pointed at is shown: its images are asked for with the rest. An emoji also
-        // on screen elsewhere is not off screen.
         shown.ids.extend(shown.pointed.iter().copied());
-        shown.off_screen.retain(|id| !shown.ids.contains(id));
-        shown.ids.extend(shown.off_screen.iter().copied());
         shown
     }
 
@@ -346,18 +331,13 @@ impl Shell {
     }
 }
 
-/// Timeline `open`'s items on screen and [`NEAR_ROWS`] each side, each with whether it is on
-/// screen.
-fn near_items(open: &OpenTimeline) -> impl Iterator<Item = (&TimelineItem, bool)> {
+fn visible_items(open: &OpenTimeline) -> impl Iterator<Item = &TimelineItem> {
     let visible = super::received_media::visible_span(open);
-    let from = visible.start.saturating_sub(NEAR_ROWS);
-    let to = (visible.end + NEAR_ROWS).min(open.items.len());
     open.items
         .iter()
-        .enumerate()
-        .skip(from)
-        .take(to.saturating_sub(from))
-        .map(move |(at, item)| (item.as_ref(), visible.contains(&at)))
+        .skip(visible.start)
+        .take(visible.len())
+        .map(AsRef::as_ref)
 }
 
 /// The message `item` draws: a received one's id, or an unsent one's.

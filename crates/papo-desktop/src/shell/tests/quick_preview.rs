@@ -228,3 +228,65 @@ fn a_cut_at_a_paragraphs_end_draws_those_lines_without_an_ellipsis() {
         "the row ends at its eighth line: {tree}"
     );
 }
+
+#[test]
+fn a_viewer_download_recovers_the_inline_embed_after_a_failed_read() {
+    use crate::media_store::MediaOf;
+    let mut rt = with_embed(json!({
+        "fetch_method": "opengraph",
+        "thumbnail": {"mime_type": "image/webp", "width": 240, "height": 320},
+        "author": {"name": "Author", "media": {"mime_type": "image/webp"}},
+        "details": {"author_handle": "@author"}
+    }));
+    rt.update(|shell, tx| {
+        let timeline = shell.tabs.shown().unwrap();
+        let account = timeline.key.account;
+        let message = Arc::clone(timeline.message(message_id(3)).unwrap().0);
+        let (pictures, _) = shell.previews_wanted(account, &[(message, false)], &shell.look(false));
+        assert!(matches!(pictures[0].key.of, MediaOf::EmbedPicture { .. }));
+        assert!(matches!(pictures[1].key.of, MediaOf::EmbedAvatar { .. }));
+        let jobs = shell.media.want(pictures);
+        shell.media.landed(jobs[0], None, 0);
+        tx.focus(crate::timeline::rows::message_key(message_id(3)), true);
+    });
+    settle(&mut rt);
+    press(&mut rt, Key::Text("o".to_owned()));
+    settle(&mut rt);
+    let key = rt.state.viewer.as_ref().unwrap().item().unwrap().key;
+    assert!(rt.state.media.view().get(key).unwrap().failed);
+    let image = rune::ImageCache::new(Arc::new(|| {})).rgba(4, 4, vec![200; 64]);
+    image.wait().unwrap();
+    rt.update(move |shell, _| assert!(shell.viewer_picture_loaded(key, Some(image))));
+    assert!(!rt.state.media.view().get(key).unwrap().failed);
+}
+
+#[test]
+fn only_visible_copies_of_an_embed_request_a_single_video_probe() {
+    let mut rt = with_embed(json!({
+        "fetch_method":"opengraph",
+        "video":{"mime_type":"video/mp4", "width":640, "height":360}
+    }));
+    rt.update(|shell, _| {
+        let open = shell.tabs.shown_mut().unwrap();
+        let account = open.key.account;
+        let message = Arc::clone(open.message(message_id(3)).unwrap().0);
+        let key = crate::media_store::MediaKey::embed_clip(account, embed_id());
+        shell.videos.store = crate::video_store::VideoStore::default();
+        open.rows_visible(0..2);
+        shell.want_media();
+        assert!(shell.videos.store.view().get(key).is_none());
+        let copies = vec![(message, false); 4];
+        let (_, videos) = shell.previews_wanted(account, &copies, &shell.look(false));
+        assert_eq!(videos.len(), 4);
+        let jobs = shell.videos.store.want(videos);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].key, key);
+        assert_eq!(
+            shell
+                .videos
+                .store
+                .probed(key, Err(crate::playback::PlaybackFailure::Broken)),
+            Vec::new()
+        );
+    });
+}

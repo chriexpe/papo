@@ -1,5 +1,5 @@
 //! The shell's side of received media (`docs/design.md` §14.4, `docs/papo-desktop.md` §5):
-//! which attachments the shown timeline draws (its visible rows and a few beside them), their
+//! which attachments the shown timeline draws (its visible rows), their
 //! fetches through the SDK's cache and their decodes off the UI thread, which GIFs show enough
 //! to animate, and the sizes of attachments this device sent. Running the reads and downloads
 //! is `media_jobs`'; what is kept is `media_store`'s; presses are `media_presses`'.
@@ -22,9 +22,6 @@ use crate::design::{Lead, Look, MESSAGE_ROW_INSET, TIMELINE_INSET};
 use crate::media_store::{Fetch, MediaKey, Want};
 use crate::message_media::received::{MediaAt, MediaStyle, attachment_id, is_hidden, split};
 use crate::video_store::VideoWant;
-
-/// Rows beyond the visible ones, on each side, whose media load ahead of being seen.
-const NEAR_ROWS: usize = 6;
 
 /// The share of a GIF that must show for it to animate (§14.4: at least half).
 const GIF_SHOWN_SHARE: f32 = 0.5;
@@ -123,7 +120,7 @@ impl Shell {
         }
     }
 
-    /// The shown timeline's rows moved: its visible and near pictures are wanted, everything
+    /// The shown timeline's rows moved: its visible pictures are wanted, everything
     /// else may go.
     pub(super) fn want_media(&mut self) {
         // Sizes are the same in every theme.
@@ -131,16 +128,15 @@ impl Shell {
         let mut audio = Vec::new();
         // Your messages the timeline shows sent before their queue said so.
         let mut sent_audio = Vec::new();
-        // The messages whose media show: the conversation's visible and near rows, then the
+        // The messages whose media show: the conversation's visible rows, then the
         // open pins' and the search results' whole messages (§10: media included), whose
         // videos show their first frame only (they play in the conversation).
         let mut shown: Vec<(Arc<papo_sdk::Message>, bool)> = Vec::new();
         let account = self.tabs.shown().map(|open| open.key.account);
+        self.picture_prefetch.observe(self.tabs.shown());
         if let Some(open) = self.tabs.shown() {
-            let visible = visible_span(open);
-            let from = visible.start.saturating_sub(NEAR_ROWS);
-            let to = (visible.end + NEAR_ROWS).min(open.items.len());
-            for item in open.items.iter().skip(from).take(to.saturating_sub(from)) {
+            let visible = self.picture_prefetch.visible();
+            for item in open.items.iter().skip(visible.start).take(visible.len()) {
                 // Your unsent message's audio plays as a sent one's does.
                 if let TimelineItem::LocalEcho { operation, .. } = item.as_ref() {
                     sent_audio.extend(self.sent_audio(open.key.account, operation));
@@ -270,6 +266,7 @@ impl Shell {
         if !clock_s.is_finite() {
             return false;
         }
+        self.poll_picture_prefetch(clock_s, tx);
         if !self.gif_places.warm_dirty
             && self
                 .gif_places
@@ -496,15 +493,13 @@ impl Shell {
             .collect()
     }
 
-    /// The avatars `shown` messages draw, and the near rows' reply lines, as `account` sees
+    /// The avatars `shown` messages draw, and the visible rows' reply lines, as `account` sees
     /// them; yours too, for what you send.
     fn want_shown_avatars(&mut self, account: AccountId, shown: &[(Arc<papo_sdk::Message>, bool)]) {
         let mut originals = Vec::new();
         if let Some(open) = self.tabs.shown() {
-            let visible = visible_span(open);
-            let from = visible.start.saturating_sub(NEAR_ROWS);
-            let to = (visible.end + NEAR_ROWS).min(open.items.len());
-            for item in open.items.iter().skip(from).take(to.saturating_sub(from)) {
+            let visible = self.picture_prefetch.visible();
+            for item in open.items.iter().skip(visible.start).take(visible.len()) {
                 if let TimelineItem::Message {
                     reply: Some(papo_sdk_ui::ReplyOriginal::Held { message, .. }),
                     ..
@@ -526,6 +521,22 @@ impl Shell {
 
 pub(super) fn visible_span(open: &crate::timeline::OpenTimeline) -> std::ops::Range<usize> {
     let ids = open.tracker.visible_ids();
+    let reported = open.visible_rows();
+    // The tracker contains server messages only. Keep visible local echoes at
+    // either edge as long as the reported indices still match the message IDs.
+    let current = open
+        .items
+        .iter()
+        .skip(reported.start)
+        .take(reported.len())
+        .filter_map(|item| match item.as_ref() {
+            TimelineItem::Message { id, .. } => Some(id),
+            _ => None,
+        });
+    if ids.is_empty() || current.eq(ids) {
+        return reported;
+    }
+    // History prepended rows before the next layout report.
     let places: Vec<usize> = open
         .items
         .iter()
@@ -537,7 +548,7 @@ pub(super) fn visible_span(open: &crate::timeline::OpenTimeline) -> std::ops::Ra
         .collect();
     match (places.iter().min(), places.iter().max()) {
         (Some(first), Some(last)) => *first..*last + 1,
-        _ => open.visible_rows(),
+        _ => reported,
     }
 }
 

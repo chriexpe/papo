@@ -277,6 +277,8 @@ pub(crate) struct Shell {
     media: crate::media_store::MediaStore,
     /// Where the shown timeline's GIFs are, for which animate.
     gif_places: received_media::GifPlaces,
+    picture_prefetch: picture_prefetch::Prefetch,
+    picture_pace: picture_pace::Pace,
     /// Sizes of attachments this device sent, read from the files: their received rows keep
     /// their unsent height.
     own_sizes: Arc<HashMap<crate::media_store::MediaKey, papo_sdk_ui::MediaSize>>,
@@ -469,6 +471,8 @@ impl Default for Shell {
             pins_return_focus: None,
             media: crate::media_store::MediaStore::default(),
             gif_places: received_media::GifPlaces::default(),
+            picture_prefetch: picture_prefetch::Prefetch::default(),
+            picture_pace: picture_pace::Pace::default(),
             own_sizes: Arc::default(),
             relayed: HashMap::new(),
             saves: crate::saving::Saves::default(),
@@ -732,6 +736,8 @@ mod outgoing;
 mod own_pictures;
 mod owned_gifs;
 mod picker;
+mod picture_pace;
+mod picture_prefetch;
 mod pictures;
 pub(crate) mod pins;
 mod pins_panel;

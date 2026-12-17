@@ -194,6 +194,7 @@ fn rich_pictures(
     boxes: &PreviewBoxes,
     reader: Option<papo_sdk::Uuid>,
 ) {
+    let mut badges = Vec::new();
     for (list, _) in previews {
         for preview in list {
             if let LinkPreview::Card(card) = preview {
@@ -207,7 +208,7 @@ fn rich_pictures(
                         height_pt: box_pt,
                         fit: papo_sdk_ui::MediaFit::Fill,
                     };
-                    pictures.push((
+                    badges.push((
                         Want {
                             key,
                             thumbnail: false,
@@ -251,6 +252,7 @@ fn rich_pictures(
             }
         }
     }
+    pictures.extend(badges);
 }
 
 /// What the relayed clips of `previews` want, each alone in its card.

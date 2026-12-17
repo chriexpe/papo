@@ -93,7 +93,8 @@ fn card_view<S: TimelineHost>(
     lead_gap_pt: f32,
     look: &Look,
 ) -> El {
-    let bounds = super::picture_bounds(card, style.embed_bounds, lead_gap_pt);
+    let embed_bounds = style.embed_bounds.for_card(card);
+    let bounds = super::picture_bounds(card, embed_bounds, lead_gap_pt);
     let drawing = Drawing {
         at,
         preview,
@@ -138,7 +139,7 @@ fn card_view<S: TimelineHost>(
     let mut built = row()
         .key(card_key(at))
         .w_full()
-        .max_w(style.embed_bounds.max_width_pt)
+        .max_w(embed_bounds.max_width_pt)
         .gap(lead_gap_pt)
         .items_stretch()
         .role("group")

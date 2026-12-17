@@ -62,17 +62,23 @@ impl Shell {
 
     /// The largest box a link card's picture or a provider's poster takes in the shown timeline
     /// (§15.7): Embed size, the content column, and 0.55 × the conversation's height.
-    pub(super) fn embed_bounds(&self, look: &Look) -> MediaBounds {
-        self.bounds_of(self.conversations.settings().embed_size.max_size_pt(), look)
+    pub(super) fn embed_bounds(&self, look: &Look) -> crate::link_cards::EmbedBounds {
+        let (width_pt, height_pt) = self.media_limits(look);
+        crate::link_cards::EmbedBounds::new(
+            self.conversations.settings().embed_size,
+            width_pt,
+            height_pt,
+        )
     }
 
     /// The bounds of a size `setting` in the shown timeline.
     fn bounds_at(&self, setting: papo_sdk_ui::MediaSizeSetting, look: &Look) -> MediaBounds {
-        self.bounds_of(setting.max_size_pt(), look)
+        let (width_pt, height_pt) = self.media_limits(look);
+        MediaBounds::new(setting, width_pt, height_pt)
     }
 
-    /// The bounds of a setting's max width and height (`max_size_pt`) in the shown timeline.
-    fn bounds_of(&self, max_size_pt: (u16, u16), look: &Look) -> MediaBounds {
+    /// Available column width and maximum media height in timeline points.
+    fn media_limits(&self, look: &Look) -> (f32, f32) {
         let [_, _, width_pt, height_pt] = self.conversation_rect;
         let spacing = look.row_spacing(self.message_layout());
         let lead_pt = match spacing.lead {
@@ -83,8 +89,7 @@ impl Shell {
         let insets_pt = 2.0 * (look.space(TIMELINE_INSET) + look.space(MESSAGE_ROW_INSET));
         // Before the conversation is laid out its size is unknown: the setting alone bounds it.
         let known = |value: f32| if value > 0.0 { value } else { f32::INFINITY };
-        MediaBounds::of_max_size(
-            max_size_pt,
+        (
             known(width_pt - insets_pt - lead_pt),
             known(height_pt) * HOST_HEIGHT_SHARE,
         )

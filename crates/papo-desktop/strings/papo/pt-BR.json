@@ -828,7 +828,7 @@
   "embed.provider_author": "{{provider}} · {{author}}",
   "embed.open_browser": "Abrir no navegador",
   "settings.embed_size": "Tamanho dos embeds",
-  "settings.embed_size.sub": "Imagens dos cartões e players de sites",
+  "settings.embed_size.sub": "No tamanho Médio, cartões verticais usam o tamanho Grande.",
   "settings.previews": "Mostrar pré-visualizações de links",
   "settings.card_link": "Links que têm cartão",
   "settings.card_link.whole": "Inteiro",

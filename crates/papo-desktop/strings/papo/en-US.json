@@ -828,7 +828,7 @@
   "embed.provider_author": "{{provider}} · {{author}}",
   "embed.open_browser": "Open in browser",
   "settings.embed_size": "Embed size",
-  "settings.embed_size.sub": "Link-card pictures and provider players",
+  "settings.embed_size.sub": "Medium uses Large for portrait cards.",
   "settings.previews": "Show link previews",
   "settings.card_link": "Links that have a card",
   "settings.card_link.whole": "Whole",

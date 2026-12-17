@@ -9,7 +9,8 @@
 
 use papo_sdk::{AccountId, MediaSource, Message, Uuid};
 use papo_sdk_ui::{
-    CardPicture, CardVideo, LinkPreview, MediaBounds, MediaBox, ProviderPlayer, media_box,
+    CardPicture, CardVideo, EmbedSizeSetting, LinkCard, LinkPreview, MediaBounds, MediaBox,
+    ProviderPlayer, media_box,
 };
 
 use crate::media_store::MediaKey;
@@ -217,10 +218,41 @@ pub(crate) fn rule_gap_pt(look: &crate::design::Look, density: crate::design::De
     look.spacing(density).lead_gap_pt
 }
 
+/// Limits for a card and its media, after applying the available screen space.
+#[derive(Clone, Copy)]
+pub(crate) struct EmbedBounds {
+    pub(crate) regular: MediaBounds,
+    pub(crate) portrait: MediaBounds,
+}
+
+impl EmbedBounds {
+    /// Medium gives portraits the Large preset so that they can use the height
+    /// beside their caption. Custom always honors the user's two sliders.
+    pub(crate) fn new(setting: EmbedSizeSetting, width_pt: f32, height_pt: f32) -> Self {
+        let fit = |size: EmbedSizeSetting| {
+            MediaBounds::of_max_size(size.max_size_pt(), width_pt, height_pt)
+        };
+        let regular = fit(setting);
+        let portrait = match setting {
+            EmbedSizeSetting::Medium => fit(EmbedSizeSetting::Large),
+            _ => regular,
+        };
+        Self { regular, portrait }
+    }
+
+    pub(crate) fn for_card(self, card: &LinkCard) -> MediaBounds {
+        if card.portrait_size().is_some() {
+            self.portrait
+        } else {
+            self.regular
+        }
+    }
+}
+
 /// The bounds of a card's picture: Embed size's, less the rule and the lead gap beside it, so
 /// the card is as wide as Embed size.
 pub(crate) fn picture_bounds(
-    card: &papo_sdk_ui::LinkCard,
+    card: &LinkCard,
     embed_bounds: MediaBounds,
     lead_gap_pt: f32,
 ) -> MediaBounds {
@@ -248,14 +280,17 @@ pub(crate) fn picture_bounds(
 /// clip, which plays as a video.
 pub(crate) fn picture_box(
     preview: &LinkPreview,
-    embed_bounds: MediaBounds,
+    embed_bounds: EmbedBounds,
     image_bounds: MediaBounds,
     lead_gap_pt: f32,
 ) -> Option<MediaBox> {
     match preview {
         LinkPreview::Card(card) => match card.video {
             Some(CardVideo::Clip { .. }) => None,
-            _ => portrait::row_box(card, picture_bounds(card, embed_bounds, lead_gap_pt)),
+            _ => portrait::row_box(
+                card,
+                picture_bounds(card, embed_bounds.for_card(card), lead_gap_pt),
+            ),
         },
         LinkPreview::Media(media) => Some(media_box(media.picture.size, image_bounds)),
     }
@@ -265,16 +300,17 @@ pub(crate) fn picture_box(
 /// `lead_gap_pt`); none for a preview without one.
 pub(crate) fn clip_box(
     preview: &LinkPreview,
-    embed_bounds: MediaBounds,
+    embed_bounds: EmbedBounds,
     lead_gap_pt: f32,
 ) -> Option<MediaBox> {
     let LinkPreview::Card(card) = preview else {
         return None;
     };
     match card.video {
-        Some(CardVideo::Clip { .. }) => {
-            portrait::row_box(card, picture_bounds(card, embed_bounds, lead_gap_pt))
-        }
+        Some(CardVideo::Clip { .. }) => portrait::row_box(
+            card,
+            picture_bounds(card, embed_bounds.for_card(card), lead_gap_pt),
+        ),
         _ => None,
     }
 }

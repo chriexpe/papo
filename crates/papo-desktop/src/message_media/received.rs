@@ -142,7 +142,7 @@ pub(crate) struct MediaStyle {
     /// The largest box a video takes (Video size, §14.9).
     pub(crate) video_bounds: MediaBounds,
     /// The largest box a link card's picture or a provider's poster takes (Embed size, §15.7).
-    pub(crate) embed_bounds: MediaBounds,
+    pub(crate) embed_bounds: crate::link_cards::EmbedBounds,
     /// Show link previews: messages draw their cards (§15.7).
     pub(crate) previews: bool,
     /// Address format when previews are enabled.
@@ -228,7 +228,10 @@ impl MediaStyle {
             revealed: Arc::default(),
             viewing: None,
             video_bounds: bounds,
-            embed_bounds: bounds,
+            embed_bounds: crate::link_cards::EmbedBounds {
+                regular: bounds,
+                portrait: bounds,
+            },
             previews: true,
             link_display: papo_sdk_ui::LinkDisplay::default(),
             videos: VideoView::default(),

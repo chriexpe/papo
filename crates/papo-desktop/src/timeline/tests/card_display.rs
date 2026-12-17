@@ -1,7 +1,8 @@
 //! Production timeline geometry before an image loads, plus display preference changes.
 
+use crate::link_cards::EmbedBounds;
 use papo_sdk::Uuid;
-use papo_sdk_ui::{EmbedSizeSetting, LinkDisplay, MediaBounds};
+use papo_sdk_ui::{EmbedSizeSetting, LinkDisplay};
 use rune::Runtime;
 use serde_json::json;
 
@@ -30,8 +31,7 @@ fn card_runtime(mut card: serde_json::Value) -> Runtime<Host> {
 
 fn set_embed_size(rt: &mut Runtime<Host>, size: EmbedSizeSetting) {
     rt.update(move |host, _| {
-        host.media.embed_bounds =
-            MediaBounds::of_max_size(size.max_size_pt(), f32::INFINITY, f32::INFINITY);
+        host.media.embed_bounds = EmbedBounds::new(size, f32::INFINITY, f32::INFINITY);
     });
     until_idle(rt);
 }
@@ -40,18 +40,21 @@ fn set_embed_size(rt: &mut Runtime<Host>, size: EmbedSizeSetting) {
 fn portrait_clips_follow_the_embed_height_and_keep_their_aspect_ratio() {
     let key = format!("media-{}-0", Uuid::from_u128(1));
     for (width_px, height_px, medium_pt, custom_pt) in [
-        (720, 1280, 189.0, 216.0),
-        (720, 1080, 224.0, 256.0),
-        (720, 960, 252.0, 288.0),
+        (720, 1280, 253.0, 216.0),
+        (720, 1080, 300.0, 256.0),
+        (720, 960, 338.0, 288.0),
     ] {
         let mut card = article(1);
         card["video"] = json!({"width":width_px, "height":height_px, "mime_type":"video/mp4"});
         let mut rt = card_runtime(card);
         let [_, _, w, h] = rect(&rt, &key);
         assert!(
-            (w - medium_pt).abs() < 1.0 && (h - 336.0).abs() < 1.0,
+            (w - medium_pt).abs() < 1.0 && (h - 450.0).abs() < 1.0,
             "{w} by {h}"
         );
+        set_embed_size(&mut rt, EmbedSizeSetting::Large);
+        let [_, _, large_w, large_h] = rect(&rt, &key);
+        assert!((w - large_w).abs() < 1.0 && (h - large_h).abs() < 1.0);
         set_embed_size(&mut rt, EmbedSizeSetting::custom(512, 384));
         let [x, _, w, h] = rect(&rt, &key);
         assert!(
@@ -63,13 +66,31 @@ fn portrait_clips_follow_the_embed_height_and_keep_their_aspect_ratio() {
 }
 
 #[test]
+fn only_medium_portraits_borrow_the_larger_preset() {
+    let key = format!("media-{}-0", Uuid::from_u128(1));
+    let mut rt = portrait();
+    // The same slider values as Medium must still be honored as Custom.
+    set_embed_size(&mut rt, EmbedSizeSetting::custom(448, 336));
+    assert!((rect(&rt, &key)[3] - 336.0).abs() < 1.0);
+    set_embed_size(&mut rt, EmbedSizeSetting::Small);
+    assert!((rect(&rt, &key)[3] - 240.0).abs() < 1.0);
+
+    let mut card = article(1);
+    card["video"] = json!({"width":1280, "height":720, "mime_type":"video/mp4"});
+    let mut rt = card_runtime(card);
+    let medium_pt = rect(&rt, &key)[2];
+    set_embed_size(&mut rt, EmbedSizeSetting::Large);
+    assert!(rect(&rt, &key)[2] > medium_pt);
+}
+
+#[test]
 fn the_description_sits_beside_the_reserved_tile_then_stacks_in_a_narrow_column() {
     let mut rt = portrait();
     let key = format!("media-{}-0", Uuid::from_u128(1));
     let [x, y, w, h] = rect(&rt, &key);
     let caption = rect(&rt, "-card-description");
     assert!(
-        (w - 189.0).abs() < 1.0 && (h - 336.0).abs() < 1.0,
+        (w - 253.0).abs() < 1.0 && (h - 450.0).abs() < 1.0,
         "{w} by {h}"
     );
     assert!(
@@ -77,9 +98,12 @@ fn the_description_sits_beside_the_reserved_tile_then_stacks_in_a_narrow_column(
         "{caption:?}"
     );
     assert!(rect(&rt, "-card-address")[1] >= y + h);
-    rt.update(|host, _| host.media.embed_bounds.max_width_pt = 265.0);
+    rt.update(|host, _| {
+        host.media.embed_bounds = EmbedBounds::new(EmbedSizeSetting::Medium, 265.0, 320.0);
+    });
     until_idle(&mut rt);
     let tile = rect(&rt, &key);
+    assert!((tile[3] - 320.0).abs() < 1.0);
     assert!(rect(&rt, "-card-description")[1] >= tile[1] + tile[3]);
 }
 

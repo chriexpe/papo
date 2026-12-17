@@ -185,11 +185,8 @@ pub(super) fn results_style(shell: &Shell, style: &Style, max_height_pt: f32) ->
     let cap_pt = max_height_pt * papo_sdk_ui::HOST_HEIGHT_SHARE;
     let settings = shell.conversations.settings();
     style.media.bounds = papo_sdk_ui::MediaBounds::new(settings.image_size, f32::INFINITY, cap_pt);
-    style.media.embed_bounds = papo_sdk_ui::MediaBounds::of_max_size(
-        settings.embed_size.max_size_pt(),
-        f32::INFINITY,
-        cap_pt,
-    );
+    style.media.embed_bounds =
+        crate::link_cards::EmbedBounds::new(settings.embed_size, f32::INFINITY, cap_pt);
     style.media.surface = crate::message_media::received::MediaSurface::Search;
     style
 }

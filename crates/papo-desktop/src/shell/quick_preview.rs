@@ -73,7 +73,11 @@ impl Shell {
         let look = self.look(false);
         // The row's own gap beside the rule, as `timeline::row_media` draws it.
         let lead_gap_pt = crate::link_cards::rule_gap_pt(&look, self.message_layout().density);
-        let bounds = crate::link_cards::picture_bounds(card, self.embed_bounds(&look), lead_gap_pt);
+        let bounds = crate::link_cards::picture_bounds(
+            card,
+            self.embed_bounds(&look).for_card(card),
+            lead_gap_pt,
+        );
         crate::link_cards::more::has_more(card, bounds, &look)
     }
 

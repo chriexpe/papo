@@ -15,6 +15,7 @@ pub(super) fn in_web_process() -> bool {
     let thread = std::thread::current();
     let test = thread.name().expect("named native test");
     if std::env::var(CASE).as_deref() == Ok(test) {
+        name_program(crate::window::APP_ID);
         return true;
     }
     let result = std::process::Command::new(std::env::current_exe().unwrap())
@@ -78,6 +79,77 @@ fn a_page_draws_its_first_frame_into_its_surface_at_the_boxs_pixels() {
     assert_eq!(frame.size, [640, 360]);
     views.close(1);
     drop(views);
+}
+
+#[test]
+#[ignore = "needs WPE WebKit and a GPU"]
+fn an_animated_page_keeps_drawing_while_rune_holds_the_current_frame() {
+    use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+
+    if !in_web_process() {
+        return;
+    }
+    let gpu = Gpu::headless();
+    let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
+    let target = Offscreen::new(&gpu.device, 320, 180);
+    let surface = NativeSurface::new();
+    let (wake, frames) = mpsc::channel();
+    surface.set_waker(Arc::new(move || {
+        let _ = wake.send(());
+    }));
+    let mut rt = rune::Runtime::with_text(
+        surface.clone(),
+        |surface, _| show(rune::el().size(320.0, 180.0), surface),
+        (320.0, 180.0),
+        rune::Env::new(true, 1.0),
+        crate::fonts::text_system(),
+    );
+    rt.frame(0.0);
+    let root = tempfile::tempdir().unwrap();
+    let (views, events) = start(root.path());
+    wait_for(&events, &WebEvent::Ready);
+    views.open(
+        1,
+        PageSpec {
+            address: "data:text/html,<body><script>
+                let red = false;
+                function paint() {
+                    red = !red;
+                    document.body.style.background = red ? 'red' : 'blue';
+                    requestAnimationFrame(paint);
+                }
+                paint();
+            </script></body>"
+                .into(),
+            keeps: Arc::new(|_| true),
+            site: "test".into(),
+            size_pt: [320.0, 180.0],
+            scale: 1.0,
+            target: surface.clone(),
+            muted: true,
+        },
+    );
+    wait_for(&events, &WebEvent::Page(1, PageEvent::Painted));
+    // Exercise buffer reuse as well as the first swap. Never clear the surface between draws.
+    let mut red = false;
+    let mut blue = false;
+    for index in 0..8 {
+        frames
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap_or_else(|_| {
+                panic!(
+                    "page stalled at frame index {index}, draws {:?}",
+                    surface.counts()
+                )
+            });
+        renderer.render_runtime_to_offscreen(&gpu.device, &gpu.queue, &target, &mut rt);
+        let pixels = target.read(&gpu.device);
+        assert_eq!(surface.last_error(), None);
+        red |= pixels[0] > 200 && pixels[2] < 50;
+        blue |= pixels[2] > 200 && pixels[0] < 50;
+    }
+    views.close(1);
+    assert!(red && blue, "expected both colours from the page");
 }
 
 #[test]

@@ -15,7 +15,7 @@ use papo_sdk_ui::{Timeline, TimelineDirection, TimelineError, TimelinePage};
 use rune::Tx;
 
 use super::Shell;
-use crate::tabs::{Opening, Showing};
+use crate::tabs::{Opening, Showing, Switch};
 use crate::timeline::anchor::Anchor;
 use crate::timeline::watch::{Posted, Watch};
 use crate::timeline::{OpenTimeline, Request, TimelineKey, scroll_to};
@@ -50,6 +50,19 @@ impl Shell {
         self.viewer_follows(tx);
     }
 
+    /// Switch the underlying conversation. Panels over the same timeline leave it in place.
+    pub(super) fn switch_timeline(&mut self, wanted: Option<TimelineKey>) -> Option<Switch> {
+        let previous = self.tabs.shown().map(|open| open.key);
+        let switch = self
+            .tabs
+            .show(wanted, self.conversations.settings().open_at_newest)?;
+        if let Some(previous) = previous {
+            self.stop_players_on(previous);
+        }
+        self.conversation_left();
+        Some(switch)
+    }
+
     /// [`Self::sync_timeline`], the timeline that shows taking `focus`
     /// (a window opened around a message, and that message's place)
     /// instead of opening at its own place: a search hit in another
@@ -66,13 +79,9 @@ impl Shell {
         }
         self.sync_last_place();
         let wanted = self.wanted_timeline();
-        let Some(switch) = self
-            .tabs
-            .show(wanted, self.conversations.settings().open_at_newest)
-        else {
+        let Some(switch) = self.switch_timeline(wanted) else {
             return;
         };
-        self.conversation_left();
         self.timelines_follow_emojis();
         match tx.as_deref_mut() {
             Some(tx) => self.description_opened(tx),

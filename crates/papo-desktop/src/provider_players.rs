@@ -4,7 +4,7 @@
 //! players: starting a third releases the one touched longest ago. One sound at a time: a
 //! player that starts sounding quiets the others, other media quiets them all, and a quieted
 //! player sounds again when you use it (`sound`). The viewer takes a live player over, which keeps it
-//! live wherever its row is. A track is released when its conversation is left (`stop`).
+//! live wherever its row is. Leaving the conversation releases videos and tracks (`stop`).
 //!
 //! Pure: it decides, and says what the WebViews must do ([`Command`]); the shell carries the
 //! commands out, draws, and asks the person (`web_view`, `link_cards`). A player's key is its
@@ -128,7 +128,7 @@ impl PlayerStore {
         self.entries.get(&key).map(|entry| entry.player.kind())
     }
 
-    /// Releases `key`'s live player at once (a track whose conversation was left): the poster
+    /// Releases `key`'s live player at once: the poster
     /// returns, and play starts it again from the beginning.
     pub(crate) fn stop(&mut self, key: PlayerKey) -> Vec<Command> {
         if self.viewer == Some(key) {

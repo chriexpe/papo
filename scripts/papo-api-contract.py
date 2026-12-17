@@ -22,6 +22,7 @@ ROUTES = {
     '/users/{user_id}/avatar': ['get', 'put'], '/users/{user_id}/banner': ['put'],
     '/users/{user_id}/status': ['put'], '/users/{user_id}/password': ['put'],
     '/users/{user_id}/ban': ['put'], '/users/{user_id}/reset': ['post'],
+    '/users/{user_id}/ban/preview': ['get'], '/channels/read': ['put'],
     '/users/me/push-device': ['put', 'delete'],
     '/users/{user_id}/roles': ['post'], '/users/{user_id}/roles/{role_id}': ['delete'],
     '/users/{user_id}/notifications': ['get'], '/users/{user_id}/read_notification': ['put'],

@@ -161,6 +161,28 @@ pub(super) const fn streaming_animation_limits() -> rune::ImageLimits {
     rune::ImageLimits::new().with_stream_animations_over(4 * 1024 * 1024)
 }
 
+/// Fit the requested long edge while preserving the upright source dimensions for the viewer.
+fn load_picture(
+    job: Job,
+    bytes: impl Into<Arc<[u8]>>,
+    images: &rune::ImageCache,
+    scale: f32,
+) -> rune::Image {
+    let bounds = [job.box_pt; 2];
+    match job.fetch {
+        Fetch::Animation => images.load_resized_with_limits(
+            bytes,
+            bounds,
+            scale,
+            rune::SurfaceFit::Fit,
+            streaming_animation_limits(),
+        ),
+        Fetch::Thumbnail | Fetch::Original => {
+            images.load_resized(bytes, bounds, scale, rune::SurfaceFit::Fit)
+        }
+    }
+}
+
 /// Decodes `bytes`, `job`'s picture, at the job's box; an animation only when it is one.
 async fn decode(
     job: Job,
@@ -169,12 +191,7 @@ async fn decode(
     scale: f32,
     cancelled: &watch::Receiver<bool>,
 ) -> Read {
-    let image = match job.fetch {
-        Fetch::Animation => {
-            images.load_scaled_with_limits(bytes, job.box_pt, scale, streaming_animation_limits())
-        }
-        Fetch::Thumbnail | Fetch::Original => images.load_scaled(bytes, job.box_pt, scale),
-    };
+    let image = load_picture(job, bytes, images, scale);
     let Some(image) = decoded_cancellable(image, cancelled).await else {
         return Read::Cancelled;
     };
@@ -224,4 +241,36 @@ async fn decoded_cancellable(
         tokio::time::sleep(Duration::from_millis(8)).await;
     }
     (!*cancelled.borrow()).then_some(image)
+}
+
+#[test]
+fn a_downsampled_original_keeps_its_source_dimensions_for_the_viewer() {
+    use crate::media_store::{MediaKey, MediaStore, Want};
+    use papo_sdk_ui::{MediaBox, MediaFit};
+
+    let mut store = MediaStore::default();
+    let key = MediaKey::attachment(crate::showroom::account(), papo_sdk::Uuid::from_u128(1));
+    let job = store.want([Want {
+        key,
+        thumbnail: false,
+        drawn: MediaBox {
+            width_pt: 64.0,
+            height_pt: 48.0,
+            fit: MediaFit::Fill,
+        },
+        scale: 1.0,
+        hidden: false,
+        box_pt: 64.0,
+        box_px: 64.0,
+        gif: false,
+    }])[0];
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgb8(480, 360)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    let images = rune::ImageCache::new(Arc::new(|| {}));
+    let image = load_picture(job, bytes.into_inner(), &images, 1.0);
+    assert_eq!(image.wait().unwrap(), [64, 48]);
+    store.landed(job, Some(image), 0);
+    assert_eq!(store.original_px(key), Some([480.0, 360.0]));
 }

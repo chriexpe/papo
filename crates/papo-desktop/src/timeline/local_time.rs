@@ -115,14 +115,6 @@ impl LocalTime {
         strings::date_time(&strings::day_month(date.day, date.month, year), &time)
     }
 
-    /// "20 November": the local date of a Unix time in microseconds, with the year only
-    /// outside `today`'s year.
-    pub(crate) fn short_date(&self, at_us: i64, today: i64) -> String {
-        let date = Civil::of(self.day_of(at_us));
-        let year = (date.year != Civil::of(today).year).then_some(date.year);
-        strings::day_month(date.day, date.month, year)
-    }
-
     /// "Edited on 21 November 2026, 13:02": when a message was edited, at
     /// a Unix time in microseconds.
     pub(crate) fn edited_label(&self, at_us: i64) -> String {

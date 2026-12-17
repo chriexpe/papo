@@ -57,7 +57,7 @@ impl Drawing<'_> {
         let value = self.card.description.as_ref()?;
         let font = super::more::body_font(self.card.kind);
         let lines = self.card.kind.body_lines();
-        let width = super::more::body_width(self.card, self.bounds.max_width_pt, self.look);
+        let width = self.bounds.max_width_pt;
         let shown = super::more::row_text(value, font, lines, width, self.look);
         Some(
             text(shown)
@@ -92,21 +92,16 @@ impl Drawing<'_> {
     }
 }
 
-/// A card's rule: an issue's state colour, else the embed's own colour, each held to 3:1 on
-/// the message list, else `line.strong` (§15.1, §4.4).
+/// The embed colour held to 3:1 against the message list, or the default rule.
 pub(crate) fn rule_of(card: &LinkCard, look: &Look) -> Color {
-    if let Some(state) = card.details.state {
-        return crate::design::state_colours(state, &look.palette).rule;
-    }
     card.colour.map_or(look.palette.line_strong, |channels| {
         card_rule(srgb8(channels), &look.palette)
     })
 }
 
 /// The title, which is the link: underlined at 40 % under the pointer or the keyboard, opened
-/// by §9's link rules. Without a safe page it is plain text. `spans` colour its parts (a
-/// repository's slash is muted).
-pub(crate) fn title_text<S: TimelineHost>(
+/// by §9’s link rules. Without a safe page it is plain text.
+fn title_text<S: TimelineHost>(
     at: MediaAt,
     card: &LinkCard,
     title: &str,

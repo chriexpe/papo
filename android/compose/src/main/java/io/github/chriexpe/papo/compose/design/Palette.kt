@@ -115,8 +115,6 @@ internal class Palette(
     val callSpeaking: LinearColour,
     val searchMatch: LinearColour,
     val scrim: LinearColour,
-    /** An issue's or pull request's state on a link card (papo-link-cards-design §4.4). */
-    val cardStates: CardStates,
 ) {
     val dark: Boolean
         get() = theme.dark
@@ -201,7 +199,6 @@ internal class Palette(
                     listOf(content, pill, hover, sidebar, code, selected, accentSoft),
                 )
             val (warningLightness, warningHue) = if (dark) 0.82f to 80f else 0.50f to 65f
-            val success = oklch(pick(0.76f, 0.50f), SUCCESS_CHROMA, SUCCESS_HUE)
             // The phone's surfaces a ring is drawn on: the desktop's, with the settings tile in
             // place of the rail it has no use for.
             val surfacesWithRings =
@@ -234,7 +231,7 @@ internal class Palette(
                 dangerOn = textOn(danger),
                 dangerWash = highlight(theme, MENTION_HUE, text),
                 warning = oklch(warningLightness, WARNING_CHROMA, warningHue),
-                success = success,
+                success = oklch(pick(0.76f, 0.50f), SUCCESS_CHROMA, SUCCESS_HUE),
                 mention = mention,
                 mentionOn = LinearColour.WHITE,
                 highlightMention = highlight(theme, spec.mentionHue, text),
@@ -248,10 +245,6 @@ internal class Palette(
                 callSpeaking = PRESENCE_ONLINE.on(dark),
                 searchMatch = PRESENCE_AWAY.on(dark),
                 scrim = LinearColour.BLACK.alpha(SCRIM_ALPHA),
-                // The message list: the design's `surface.content`, and the sidebar the phone's
-                // conversation is drawn on.
-                cardStates =
-                    CardStates.of(dark, success, danger, text.muted, listOf(content, sidebar)),
             )
         }
     }

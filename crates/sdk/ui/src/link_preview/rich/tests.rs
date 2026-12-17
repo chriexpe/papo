@@ -1,4 +1,4 @@
-//! Presentation rules for optional enrichment and the legacy fallback.
+//! Presentation rules for page classification and optional enrichment.
 
 use super::*;
 use crate::{LinkPreview, preview};
@@ -8,8 +8,14 @@ fn card(kind: &str, details: Value, extra: Value) -> LinkCard {
     let mut data = extra;
     data["id"] = Uuid::from_u128(1).to_string().into();
     data["title"] = "example".into();
-    data["kind"] = kind.into();
-    data["source_type"] = "link".into();
+    match kind {
+        "post" => data["url"] = "https://x.com/demo/status/123".into(),
+        "community_post" => data["url"] = "https://reddit.com/r/test/comments/abc/".into(),
+        _ => {}
+    }
+    if data["source_type"].is_null() {
+        data["source_type"] = "link".into();
+    }
     data["details"] = details;
     let LinkPreview::Card(result) = preview(&serde_json::from_value(data).unwrap()).unwrap() else {
         panic!("expected card")
@@ -35,18 +41,19 @@ fn a_preview_requires_more_available_text_or_photos() {
     let post = card(
         "post",
         json!({
-            "author_name":"Author", "author_handle":"handle","published_at":"time",
+            "author_handle":"handle","published_at":"time",
             "quote":{"text":"first\n\nsecond", "truncated":true},"truncated":true
         }),
         json!({
             "description":"body", "pictures":pictures(4),
-            "author":{"media":{"mime_type":"image/webp","url":"https://site.invalid"}},"created_at":"revision"
+            "author":{"name":"Author","media":{"mime_type":"image/webp","url":"https://site.invalid"}},"created_at":"revision"
         }),
     );
     assert_eq!(post.kind, CardKind::Post);
+    assert_eq!(post.details.author_name.as_deref(), Some("Author"));
     assert_eq!(post.kind.body_lines(), 8);
     assert_eq!(LinkCard::QUOTE_LINES, 3);
-    assert_eq!(post.details.author_handle.as_deref(), Some("handle"));
+    assert_eq!(post.details.author_handle.as_deref(), Some("@handle"));
     assert_eq!(
         post.details.avatar,
         Some(MediaSource::EmbedAvatar {
@@ -63,7 +70,11 @@ fn a_preview_requires_more_available_text_or_photos() {
     assert!(!post.can_preview(false, false));
     assert!(post.can_preview(true, false));
     assert!(post.can_preview(false, true));
-    let short = card("article", json!({"reading_minutes":7}), json!({}));
+    let short = card(
+        "article",
+        json!({"content_type":"article","word_count":1201}),
+        json!({}),
+    );
     assert_eq!(short.kind.body_lines(), 3);
     assert_eq!(short.details.reading_minutes, Some(7));
     assert!(!short.can_preview(true, true));
@@ -87,12 +98,12 @@ fn galleries_reuse_album_layout_and_keep_order_and_all_viewer_sources() {
     assert_eq!(post.pictures[0].alt_text.as_deref(), Some("alternative"));
     let community = card(
         "community_post",
-        json!({"community":"test"}),
-        json!({"pictures":pictures(2)}),
+        json!({}),
+        json!({"site_name":"r/test","pictures":pictures(2)}),
     );
     assert_eq!(community.kind.body_lines(), 3);
     assert_eq!(community.row_picture_count(), 1);
-    assert_eq!(community.details.community.as_deref(), Some("test"));
+    assert_eq!(community.details.community.as_deref(), Some("r/test"));
     assert!(community.row_album().is_none() && community.can_preview(false, false));
     let mixed = card(
         "post",
@@ -107,8 +118,8 @@ fn fallback_does_not_guess_by_host_or_trust_arbitrary_sources() {
     for name in ["", "future"] {
         let unknown = card(
             name,
-            json!({"author_name":"ignore"}),
-            json!({"url":"https://x.com/demo/status/123","pictures":pictures(5)}),
+            json!({"content_type":name}),
+            json!({"url":"https://x.com.invalid/demo/status/123","pictures":pictures(5)}),
         );
         assert_eq!(unknown.kind, CardKind::Generic);
         assert_eq!(unknown.kind.body_lines(), 2);
@@ -129,36 +140,64 @@ fn fallback_does_not_guess_by_host_or_trust_arbitrary_sources() {
 }
 
 #[test]
-fn counts_preserve_zero_and_player_permission_is_independent_of_kind() {
-    let repo = card(
-        "repository",
-        json!({"language":"Go","stars":0,"license":"MIT","repository":"example/repo"}),
-        json!({}),
+fn pages_use_their_existing_metadata_without_enrichment() {
+    for (url, kind) in [
+        ("https://x.com/demo/status/123", CardKind::Post),
+        ("https://mobile.twitter.com/demo/status/123", CardKind::Post),
+        (
+            "https://www.reddit.com/r/demo/comments/a1/name",
+            CardKind::CommunityPost,
+        ),
+        ("https://youtu.be/dQw4w9WgXcQ", CardKind::Video),
+        (
+            "https://open.spotify.com/track/1234567890123456789012",
+            CardKind::Track,
+        ),
+        ("https://x.com/demo", CardKind::Generic),
+    ] {
+        let item = card("", Value::Null, json!({"url":url,"description":"body"}));
+        assert_eq!(item.kind, kind, "{url}");
+        assert!(item.can_preview(true, false));
+    }
+}
+
+#[test]
+fn generated_image_opens_the_reader_even_with_a_short_description() {
+    let item = card(
+        "",
+        Value::Null,
+        json!({"url":"https://github.com/example/project","description":"summary",
+        "thumbnail":{"width":1024,"height":512,"mime_type":"image/webp"}}),
     );
-    assert_eq!(repo.details.stars, Some(0));
-    assert_eq!(repo.details.license.as_deref(), Some("MIT"));
-    let pr = card(
-        "pull_request",
-        json!({"number":4,"comments":0,"state":"merged","labels":["  ","tag"]}),
-        json!({}),
-    );
-    assert_eq!(pr.details.state, Some(CardState::Merged));
-    assert_eq!(pr.details.comments, Some(0));
-    assert_eq!(pr.details.labels, ["tag"]);
-    let issue = card(
-        "issue",
-        json!({"number":-1,"state":"unknown","comments":-1}),
-        json!({}),
-    );
-    assert!(
-        issue.details.state.is_none()
-            && issue.details.number.is_none()
-            && issue.details.comments.is_none()
-    );
-    for kind in ["track", "video"] {
+    assert_eq!(item.kind, CardKind::Generic);
+    assert!(item.can_preview(false, false));
+    assert_eq!(item.copy_text().as_deref(), Some("summary"));
+    assert_eq!(item.picture.unwrap().size, MediaSize::exact(1024, 512));
+}
+
+#[test]
+fn custom_embeds_keep_their_title_and_do_not_inherit_page_actions() {
+    for url in [
+        "https://github.com/example/project",
+        "https://x.com/example/status/123",
+    ] {
+        let item = card(
+            "",
+            json!({"content_type":"article"}),
+            json!({"source_type":"custom","url":url,
+            "thumbnail":{"mime_type":"image/webp"}}),
+        );
+        assert_eq!(item.kind, CardKind::Generic);
+        assert!(!item.can_preview(false, false));
+    }
+}
+
+#[test]
+fn content_types_do_not_grant_player_permission() {
+    for kind in ["music.song", "video"] {
         let item = card(
             kind,
-            json!({"duration_seconds":80}),
+            json!({"content_type":kind,"duration_seconds":80}),
             json!({"url":"https://site.invalid/movie"}),
         );
         assert_eq!(item.details.duration_seconds, Some(80));

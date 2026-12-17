@@ -2,8 +2,6 @@
 //! its confirmation are Christian's addition of 2026-12-16). The catalog entries are `card.*`
 //! and `preview.*`.
 
-use papo_sdk_ui::CardState;
-
 use super::{I18N, Key, PluralKey, catalog};
 
 /// "Read more", under a card's cut text.
@@ -76,14 +74,9 @@ pub(crate) fn card_pictures(count: usize) -> String {
     plural!("card.pictures", u64::try_from(count).unwrap_or(u64::MAX))
 }
 
-/// An issue or pull request by its repository and number: "lumen/relay #482".
-pub(crate) fn card_issue(repository: &str, number: u32) -> String {
-    template!("card.issue", "repository" => repository, "number" => number.to_string())
-}
-
-/// An issue or pull request by its number alone: "#482".
-pub(crate) fn card_number(number: u32) -> String {
-    template!("card.number", "number" => number.to_string())
+/// Explains the resolution of server-generated gallery previews.
+pub(crate) fn preview_resolution() -> &'static str {
+    text!("preview.resolution")
 }
 
 /// Two parts of one card line, in the order they are read: "14:01 · Today", "The Ledger · 6 min
@@ -102,27 +95,7 @@ pub(crate) fn card_by(author: &str) -> String {
     template!("card.by", "author" => author)
 }
 
-/// An issue's comments: "{n} comments".
-pub(crate) fn card_comments(count: u64) -> String {
-    plural!("card.comments", count)
-}
-
-/// A repository's last change: "Updated {when}".
-pub(crate) fn card_updated(when: &str) -> String {
-    template!("card.updated", "when" => when)
-}
-
 /// An article's reading time: "{n} min read".
 pub(crate) fn card_min_read(minutes: u32) -> String {
     template!("card.min_read", "n" => minutes.to_string())
-}
-
-/// An issue's or pull request's state, on its pill.
-pub(crate) fn card_state(state: CardState) -> &'static str {
-    match state {
-        CardState::Open => text!("card.state.open"),
-        CardState::Merged => text!("card.state.merged"),
-        CardState::Closed => text!("card.state.closed"),
-        _ => text!("card.state.draft"),
-    }
 }

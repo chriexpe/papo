@@ -16,7 +16,6 @@ use crate::media_store::MediaKey;
 use crate::message_media::received::MediaAt;
 use crate::provider_players::PlayerKey;
 
-pub(crate) mod code;
 mod dates;
 pub(crate) mod drawing;
 pub(crate) mod gallery;

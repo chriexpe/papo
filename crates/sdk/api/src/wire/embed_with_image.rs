@@ -6,13 +6,6 @@ pub struct EmbedWithImage {
     /// Backend `id` field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#id: Option<String>,
-    /// Backend `kind` field.
-    #[serde(
-        default,
-        deserialize_with = "crate::embeds::optional_card_field",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub r#kind: Option<String>,
     /// Backend `details` field.
     #[serde(
         default,

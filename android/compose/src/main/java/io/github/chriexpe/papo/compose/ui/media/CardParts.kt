@@ -1,11 +1,10 @@
 // The parts the kinds of link card share (papo-link-cards-design §4): the frame with its rule, the
 // letter tile standing in for a favicon, the head row whose middle gives way first, a small relayed
-// picture, the provider line, the one-level quote block, and how dates, lengths and counts are
-// written. Each kind's layout is `PostCards`', `CodeCards`' or `PlayerCards`'.
+// picture, the provider line, the one-level quote block, and how dates and lengths are
+// written. Each kind's layout is `PostCards`' or `PlayerCards`'.
 
 package io.github.chriexpe.papo.compose.ui.media
 
-import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -51,7 +50,6 @@ import com.papo.sdk.generated.FfiLinkCardView
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.media.MediaImages
 import io.github.chriexpe.papo.compose.media.SdkMedia
-import io.github.chriexpe.papo.compose.session.AppLanguage
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.conversation.dayLabel
 import io.github.chriexpe.papo.compose.ui.conversation.timeLabel
@@ -60,7 +58,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** The inset from the rule to the card's parts, as today's card draws it. */
 internal val CARD_INSET = 12.dp
@@ -343,20 +340,5 @@ internal fun postTime(raw: String?): String? {
     return ui(R.string.card_joined, timeLabel(at.toEpochMilli()), dayLabel(day))
 }
 
-/** A short date, the year only when it is not this year: "13 Dec", "13 Dec 2025" (§4.3). */
-internal fun shortDate(raw: String?): String? {
-    val at = cardInstant(raw) ?: return null
-    val day = at.atZone(ZoneId.systemDefault()).toLocalDate()
-    val skeleton = if (day.year == LocalDate.now().year) "dMMM" else "dMMMy"
-    val pattern =
-        android.text.format.DateFormat.getBestDateTimePattern(AppLanguage.locale, skeleton)
-    return day.format(DateTimeFormatter.ofPattern(pattern, AppLanguage.locale))
-}
-
 /** A video's or track's length in seconds as players write it: "3:42", "1:02:03". */
 internal fun lengthLabel(seconds: UInt?): String? = seconds?.let { audioTime(it.toLong() * 1000) }
-
-/** A count as a short number in the app's language: "1.2k", "1,2 mil". */
-internal fun compactCount(count: ULong): String =
-    CompactDecimalFormat.getInstance(AppLanguage.locale, CompactDecimalFormat.CompactStyle.SHORT)
-        .format(count.toLong())

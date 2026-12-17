@@ -134,7 +134,7 @@ def generate(spec):
                 lines += ['    #[serde(default, skip_serializing_if = "crate::NullableText::is_missing")]']
             elif optional:
                 typ = f'Option<{typ}>'
-                if name in ('Embed', 'EmbedWithImage') and field in ('kind', 'details', 'pictures'):
+                if name in ('Embed', 'EmbedWithImage') and field in ('details', 'pictures'):
                     decoder = 'pictures' if field == 'pictures' else 'optional_card_field'
                     lines += [f'    #[serde(default, deserialize_with = "crate::embeds::{decoder}", skip_serializing_if = "Option::is_none")]']
                 else:

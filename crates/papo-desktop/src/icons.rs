@@ -511,28 +511,6 @@ line_icon!(
     "video"
 );
 
-line_icon!(
-    /// An open issue or pull request's state pill (`papo-link-cards-design.md` §4.4; drawn
-    /// for it, not from the design handoff).
-    STATE_OPEN,
-    "state-open"
-);
-line_icon!(
-    /// A merged pull request's state pill (§4.4; from the link cards mock).
-    STATE_MERGED,
-    "state-merged"
-);
-line_icon!(
-    /// A closed issue or pull request's state pill (§4.4; drawn for it).
-    STATE_CLOSED,
-    "state-closed"
-);
-line_icon!(
-    /// A draft pull request's state pill (§4.4; drawn for it).
-    STATE_DRAFT,
-    "state-draft"
-);
-
 mod picker;
 pub(crate) use picker::*;
 

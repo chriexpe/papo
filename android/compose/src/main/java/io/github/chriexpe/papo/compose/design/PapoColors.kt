@@ -69,12 +69,6 @@ internal class PapoColors(val palette: Palette) {
     val searchMatch = palette.searchMatch.toCompose()
     val scrim = palette.scrim.toCompose()
 
-    /** An issue's or pull request's state: Open, Merged, Closed, Draft (§4.4). */
-    val stateOpen = palette.cardStates.open.toCompose()
-    val stateMerged = palette.cardStates.merged.toCompose()
-    val stateClosed = palette.cardStates.closed.toCompose()
-    val stateDraft = palette.cardStates.draft.toCompose()
-
     private val chromeStops = palette.chromeFill.stops.map { it.toCompose() }
 
     /** The four tab screens' fill: one colour, or §4's 165° gradient across the screen. */
@@ -110,8 +104,5 @@ internal class PapoColors(val palette: Palette) {
 
     private fun Color.linear() = LinearColour(srgbDecode(red), srgbDecode(green), srgbDecode(blue))
 }
-
-private fun StateColours<LinearColour>.toCompose() =
-    StateColours(ink.toCompose(), fill.toCompose(), rule.toCompose())
 
 internal val LocalPapoColors = staticCompositionLocalOf { PapoColors(Palette.of(PaletteSpec())) }

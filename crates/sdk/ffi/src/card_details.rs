@@ -6,18 +6,12 @@ use papo_sdk_ui as ui;
 /// Card classification supplied by the shared projection.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiCardKind {
-    /// Older servers, custom embeds and unrecognized kinds.
+    /// Custom embeds and unrecognized pages.
     Generic,
     /// Social post.
     Post,
     /// Community headline and excerpt.
     CommunityPost,
-    /// Code repository.
-    Repository,
-    /// Issue.
-    Issue,
-    /// Pull request.
-    PullRequest,
     /// Video page.
     Video,
     /// Music track.
@@ -30,37 +24,10 @@ impl From<ui::CardKind> for FfiCardKind {
         match value {
             ui::CardKind::Post => Self::Post,
             ui::CardKind::CommunityPost => Self::CommunityPost,
-            ui::CardKind::Repository => Self::Repository,
-            ui::CardKind::Issue => Self::Issue,
-            ui::CardKind::PullRequest => Self::PullRequest,
             ui::CardKind::Video => Self::Video,
             ui::CardKind::Track => Self::Track,
             ui::CardKind::Article => Self::Article,
             _ => Self::Generic,
-        }
-    }
-}
-
-/// Known issue or pull request badge.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
-pub enum FfiCardState {
-    /// Open for work.
-    Open,
-    /// Closed without merging.
-    Closed,
-    /// Merged pull request.
-    Merged,
-    /// Draft pull request.
-    Draft,
-}
-impl FfiCardState {
-    fn from_state(value: ui::CardState) -> Option<Self> {
-        match value {
-            ui::CardState::Open => Some(FfiCardState::Open),
-            ui::CardState::Closed => Some(FfiCardState::Closed),
-            ui::CardState::Merged => Some(FfiCardState::Merged),
-            ui::CardState::Draft => Some(FfiCardState::Draft),
-            _ => None,
         }
     }
 }
@@ -114,24 +81,6 @@ pub struct FfiCardDetails {
     pub duration_seconds: Option<u32>,
     /// Estimated reading time in minutes.
     pub reading_minutes: Option<u32>,
-    /// Repository in owner/name form.
-    pub repository: Option<String>,
-    /// Primary language.
-    pub language: Option<String>,
-    /// Star count, including an explicit zero.
-    pub stars: Option<u64>,
-    /// License identifier.
-    pub license: Option<String>,
-    /// Last repository or issue update.
-    pub updated_at: Option<String>,
-    /// Issue or pull request number.
-    pub number: Option<u32>,
-    /// Recognized badge state.
-    pub state: Option<FfiCardState>,
-    /// Comment count, including an explicit zero.
-    pub comments: Option<u64>,
-    /// Nonempty label names in server order.
-    pub labels: Vec<String>,
 }
 impl From<ui::CardDetails> for FfiCardDetails {
     fn from(value: ui::CardDetails) -> Self {
@@ -146,15 +95,6 @@ impl From<ui::CardDetails> for FfiCardDetails {
             community: value.community,
             duration_seconds: value.duration_seconds,
             reading_minutes: value.reading_minutes,
-            repository: value.repository,
-            language: value.language,
-            stars: value.stars,
-            license: value.license,
-            updated_at: value.updated_at,
-            number: value.number,
-            state: value.state.and_then(FfiCardState::from_state),
-            comments: value.comments,
-            labels: value.labels,
         }
     }
 }

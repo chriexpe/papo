@@ -29,10 +29,6 @@ const MENTION_CHROMA: f32 = 0.20;
 const DANGER_HUE_DEGREES: f32 = 25.0;
 /// The success colour's OKLCH hue in degrees: the online green's.
 const SUCCESS_HUE_DEGREES: f32 = 150.0;
-/// A merged pull request's violet (`papo-link-cards-design.md` §4.4: hue 300°), its chroma
-/// as the danger's.
-const MERGED_HUE_DEGREES: f32 = 300.0;
-const MERGED_CHROMA: f32 = DANGER_CHROMA;
 /// The danger colour's OKLCH chroma: washed out, not vivid.
 const DANGER_CHROMA: f32 = 0.11;
 /// The success colour's OKLCH chroma.
@@ -196,9 +192,6 @@ pub(crate) struct Palette {
     /// Text drawn on the danger colour: black or white, whichever contrasts
     /// more.
     pub(crate) danger_on: Color,
-    /// A merged pull request's violet (`papo-link-cards-design.md` §4.4), held to 4.5:1 on
-    /// the message list like `success` and `danger`.
-    pub(crate) merged: Color,
     /// Warnings: a feedback line that lets the person go on.
     pub(crate) warning: Color,
     /// Success: a met requirement.
@@ -340,7 +333,6 @@ impl Palette {
             link: text.link,
             danger,
             danger_on: text_on(danger),
-            merged: oklch(pick((0.74, 0.52)), MERGED_CHROMA, MERGED_HUE_DEGREES),
             warning: oklch(warning_lightness, WARNING_CHROMA, warning_hue),
             success: oklch(pick((0.76, 0.50)), SUCCESS_CHROMA, SUCCESS_HUE_DEGREES),
             mention,
@@ -415,7 +407,7 @@ fn at_lightness_of(tint: Color, step: Color) -> Color {
 /// `share` of the way from `base` to `tint`, in `OKLab`, so the mix keeps
 /// close to the base's perceived lightness and the text on it stays
 /// readable.
-pub(super) fn mix_oklab(base: Color, tint: Color, share: f32) -> Color {
+fn mix_oklab(base: Color, tint: Color, share: f32) -> Color {
     let (from, to) = (base.to_oklab(), tint.to_oklab());
     let mut mixed = [0.0; 4];
     for (channel, (a, b)) in mixed.iter_mut().zip(from.iter().zip(to.iter())) {

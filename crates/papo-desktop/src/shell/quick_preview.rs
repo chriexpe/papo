@@ -80,12 +80,13 @@ impl Shell {
     /// Escape or Close: the preview shuts and the keyboard goes back to its message.
     fn dismiss_reader(&mut self, tx: &mut Tx) {
         if let Some(reader) = self.content.reader.take() {
+            self.want_media();
             tx.focus(message_part_key(reader.at.message), true);
         }
     }
 
     /// The open preview's card, while its message still holds it at its place.
-    fn reader_card(&self, reader: &Reader) -> Option<LinkPreview> {
+    pub(super) fn reader_card(&self, reader: &Reader) -> Option<LinkPreview> {
         let preview = self.preview_at(reader.at)?;
         match &preview {
             LinkPreview::Card(card) if card.embed == reader.embed => Some(preview),
@@ -102,6 +103,7 @@ impl Shell {
         };
         if self.reader_card(reader).is_none() {
             self.content.reader = None;
+            self.want_media();
             return true;
         }
         header::end_copied(self, clock_s)
@@ -174,6 +176,7 @@ impl Shell {
                             (0.0..press.w).contains(&press.x) && (0.0..press.h).contains(&press.y);
                         if !inside {
                             shell.content.reader = None;
+                            shell.want_media();
                         }
                     },
                 )

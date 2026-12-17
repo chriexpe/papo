@@ -1,17 +1,9 @@
-//! A message's link previews, drawn (`docs/design.md` §15.1, §15.3; by kind,
-//! `papo-link-cards-design.md` §4): a card is the 2 pt rule and its kind's parts. A kind this
-//! client does not draw (and every card from an older server) is today's card: the provider
-//! line with its letter tile, the title as the link, the description, the fields, the picture
-//! or a provider video's poster, the footer. A video and an article are that card rearranged
-//! here; a post, a community post, a repository, an issue and a track have modules of their
-//! own. A link to a bare GIF is media at Image size with its badge. Card text is not
-//! selectable: the link is already in the message's text, and Quick Preview holds the
-//! selectable copy. Pure.
+//! Draws the shared card layouts and relayed media. The shell owns Quick Preview,
+//! including text selection and navigation to the media viewer.
 
 use papo_sdk::Message;
 use papo_sdk_ui::{
-    AttachmentKind, CardKind, CardVideo, LinkCard, LinkPreview, MediaBounds, MediaFit, card_box,
-    media_box,
+    AttachmentKind, CardKind, CardVideo, LinkCard, LinkPreview, MediaBounds, card_box, media_box,
 };
 use rune::{Color, El, col, el, icon, row, text};
 
@@ -117,8 +109,6 @@ fn card_view<S: TimelineHost>(
         match card.kind {
             CardKind::Post => super::posts::post::<S>(&drawing),
             CardKind::CommunityPost => super::posts::community::<S>(&drawing),
-            CardKind::Repository => super::code::repository::<S>(&drawing),
-            CardKind::Issue | CardKind::PullRequest => super::code::issue::<S>(&drawing),
             CardKind::Video => video::<S>(&drawing),
             CardKind::Article => article::<S>(&drawing),
             _ => generic::<S>(&drawing),
@@ -286,7 +276,7 @@ pub(super) fn picture<S: TimelineHost>(
     }
     let shown = shown_picture(at, preview);
     let mut cell = if shown.key.is_some() {
-        picture_cell::<S>(base, at, &shown, MediaFit::Fill, 0, style, look)
+        picture_cell::<S>(base, at, &shown, boxed.fit, 0, style, look)
     } else {
         // A provider video without a relayed poster: its box, the chip and the disc only.
         base.fill(look.palette.surface_hover).role("img")

@@ -76,7 +76,7 @@ fn a_preview_is_named_by_its_title_else_its_host() {
 #[test]
 fn gallery_positions_resolve_each_photo_without_stealing_another_cards_slot() {
     let mut post = embed(1, None);
-    post.kind = Some("post".to_owned());
+    post.url = Some("https://x.com/demo/status/1".to_owned());
     post.pictures = Some(
         (5..11)
             .map(|n| papo_sdk::EmbedPicture {

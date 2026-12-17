@@ -1,8 +1,6 @@
 //! A card's dates, written as the timeline writes its own (`papo-link-cards-design.md` §3.2,
 //! §4): when a post was published as its local time and the day a date separator would name
-//! ("14:01 · Today"), a community post's day alone, and when a repository last changed as a
-//! short date ("Updated 3 March"). A date the server sends that does not parse is left out.
-//! Pure.
+//! or the publication day alone. Invalid timestamps are omitted.
 
 use crate::message_media::received::MediaStyle;
 use crate::strings;
@@ -28,11 +26,4 @@ pub(crate) fn published(instant: &str, style: &MediaStyle) -> Option<String> {
 pub(crate) fn day(instant: &str, style: &MediaStyle) -> Option<String> {
     let at_us = instant_us(instant)?;
     Some(day_label(style.local_time.day_of(at_us), style.today))
-}
-
-/// When something last changed: "Updated 3 March".
-pub(crate) fn updated(instant: &str, style: &MediaStyle) -> Option<String> {
-    let at_us = instant_us(instant)?;
-    let day = style.local_time.short_date(at_us, style.today);
-    Some(strings::card_updated(&day))
 }

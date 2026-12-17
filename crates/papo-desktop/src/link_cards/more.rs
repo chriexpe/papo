@@ -14,36 +14,23 @@ use super::CardPress;
 use super::view::card_key;
 use crate::design::{
     CARD_QUOTE_PAD_PT, Font, Look, PILL_OUTLINE_PT, READ_MORE_GAP_PT, READ_MORE_ICON_PT,
-    READ_MORE_PT, REPO_THUMB_PT, TYPE_BODY, TYPE_CODE, TYPE_SMALL, TYPE_SMALL_MEDIUM,
+    READ_MORE_PT, TYPE_BODY, TYPE_SMALL, TYPE_SMALL_MEDIUM,
 };
 use crate::icons::CHEVRON_RIGHT;
 use crate::message_media::received::{MediaAt, MediaStyle, MediaSurface};
 use crate::strings;
 use crate::timeline::TimelineHost;
 
-/// The font a card's text is drawn with in its row (§4): a post's is body text, a
-/// repository's mono, every other kind's `type.small`.
+/// The body font used for measuring and drawing the row.
 pub(crate) fn body_font(kind: CardKind) -> Font {
     match kind {
         CardKind::Post => TYPE_BODY,
-        CardKind::Repository => TYPE_CODE,
         _ => TYPE_SMALL,
     }
 }
 
 /// The font a quoted post's text is drawn with in a row (§4.1).
 pub(crate) const QUOTE_FONT: Font = TYPE_SMALL;
-
-/// The width a card's text wraps at in a row whose parts are `parts_pt` wide: a repository's
-/// description shares its first rows with the owner's thumbnail (§4.3).
-pub(crate) fn body_width(card: &LinkCard, parts_pt: f32, look: &Look) -> f32 {
-    let beside_thumb = card.kind == CardKind::Repository && super::code::has_thumbnail(card);
-    if beside_thumb {
-        (parts_pt - REPO_THUMB_PT - look.space(crate::design::SPACE_LG)).max(1.0)
-    } else {
-        parts_pt
-    }
-}
 
 /// The width a quoted post's text wraps at: inside its edge and its padding.
 pub(crate) fn quote_width(parts_pt: f32) -> f32 {
@@ -88,7 +75,7 @@ pub(crate) fn has_more(card: &LinkCard, parts_pt: f32, look: &Look) -> bool {
             card.description.as_deref(),
             body_font(card.kind),
             card.kind.body_lines(),
-            body_width(card, parts_pt, look),
+            parts_pt,
             look,
         );
     let quote_text = card.details.quote.as_ref().and_then(|q| q.text.as_deref());

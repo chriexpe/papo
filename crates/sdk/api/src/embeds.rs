@@ -68,13 +68,13 @@ mod tests {
     fn optional_card_data_survives_rest_and_gateway_without_poisoning_the_message() {
         use crate::gateway::{Event, KnownEvent};
         let card = json!({
-            "kind":"post","details":{"quote":{"text":"one"},"truncated":true},
+            "details":{"quote":{"text":"one"},"truncated":true},
             "pictures":[null,{"id":"missing-type"},{"id":"second","mime_type":"image/webp","alt_text":"alt"}]
         });
         let response: EmbedWithImage = serde_json::from_value(card.clone()).unwrap();
         assert_eq!(response.pictures.as_ref().unwrap().len(), 1);
         let event = json!({"type":"message_embeds_update","channel_id":"c","message_id":"m",
-            "embeds":[card,{"title":"intact","kind":false,"details":{"stars":"unknown"},"pictures":{}}]});
+            "embeds":[card,{"title":"intact","details":{"word_count":"unknown"},"pictures":{}}]});
         let Event::Known(KnownEvent::MessageEmbedsUpdate(update)) =
             Event::decode(&serde_json::to_vec(&event).unwrap()).unwrap()
         else {
@@ -84,9 +84,8 @@ mod tests {
             panic!("wrong count")
         };
         assert!(first.details == response.details && first.pictures == response.pictures);
-        assert_eq!(first.kind.as_deref(), Some("post"));
         assert_eq!(second.title.as_deref(), Some("intact"));
-        assert!(second.kind.is_none() && second.details.is_none() && second.pictures.is_none());
+        assert!(second.details.is_none() && second.pictures.is_none());
     }
 
     #[test]

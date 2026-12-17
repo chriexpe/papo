@@ -15,11 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.chriexpe.papo.compose.design.Theme
 import io.github.chriexpe.papo.compose.session.AppLanguage
@@ -81,21 +82,40 @@ class LinkCardRenders {
     }
 
     @Test
-    fun aRepositoryShowsItsOwnerFromTheAuthorPictureOrTheThumbnail() {
+    fun previewCopiesTextAndLinkAndDismissesOnBack() {
         AppLanguage.update(context)
+        var showing by mutableStateOf(true)
         compose.setContent {
             PapoTheme(ClientPreferences()) {
-                Column {
-                    FixtureCard(repository)
-                    FixtureCard(repositoryByThumbnail)
+                if (showing) {
+                    QuickPreview(
+                        pageImage,
+                        copyText = pageImage.description,
+                        media = { null },
+                        lead = {},
+                        onDismiss = { showing = false },
+                    )
                 }
             }
         }
-        val owners =
-            compose
-                .onAllNodes(hasTestTag("repository-owner"), useUnmergedTree = true)
-                .fetchSemanticsNodes()
-        assertEquals(2, owners.size)
+        awaitSheetSettled()
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        compose.onNodeWithContentDescription("Copy text").performClick()
+        compose.runOnIdle {
+            assertEquals(
+                pageImage.description,
+                clipboard.primaryClip?.getItemAt(0)?.text.toString(),
+            )
+        }
+        compose.onNodeWithContentDescription("Copy link").performClick()
+        compose.runOnIdle {
+            assertEquals(
+                pageImage.page?.address,
+                clipboard.primaryClip?.getItemAt(0)?.text.toString(),
+            )
+        }
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(timeoutMillis = 5_000) { !showing }
     }
 
     @Test

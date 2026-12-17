@@ -1,7 +1,7 @@
 //! What a message's link previews show (`docs/design.md` §15.1): which embeds become previews,
 //! in what order and how many, a card's parts, a link to a bare GIF drawn as media, and whether
 //! a video is the provider's player or a clip the server relays.
-//! The server supplies the kind. Whether a provider's
+//! Page URLs and source metadata determine the layout. Whether a provider's
 //! player may load, and from where, is [`crate::provider_player`]'s: the server's player page,
 //! else the one the card's page names (a `TikTok` video, a Spotify or `SoundCloud`
 //! track).
@@ -15,7 +15,7 @@
 //! icon addresses are never handed out, so showing a preview cannot contact the site.
 
 mod rich;
-pub use rich::{CardDetails, CardKind, CardQuote, CardState};
+pub use rich::{CardDetails, CardKind, CardQuote};
 
 use papo_sdk::{Embed, EmbedMedia, MediaSource, Message, Uuid};
 
@@ -69,8 +69,10 @@ impl LinkPreview {
 /// A card's parts; a part the embed lacks is `None` or empty.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LinkCard {
-    /// Server classification, falling back to the ordinary card.
+    /// Shared layout selected for this page.
     pub kind: CardKind,
+    /// The page supplies a generated image worth opening even if all text fits.
+    pub(crate) preview_image: bool,
     /// Additional preview facts and the full quote, when present.
     pub details: CardDetails,
     /// Ordered relayed photos. The first replaces the legacy thumbnail in a gallery.
@@ -210,16 +212,21 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
     let named = page
         .as_ref()
         .and_then(|page| ProviderPlayer::from_page_address(&page.address));
+    let kind = CardKind::of(embed, page.as_ref(), named.as_ref());
     let (named_video, track) = match named {
         Some(player) if player.kind() == PlayerKind::Audio => (None, Some(player)),
         named => (named, None),
     };
-    let kind = CardKind::of(embed);
     let details = CardDetails::of(id, embed, kind);
     let pictures = rich::gallery(id, embed, kind);
     let picture = picture.or_else(|| pictures.first().cloned());
     let card = LinkCard {
         kind,
+        preview_image: embed.source_type.as_deref() != Some("custom")
+            && picture.is_some()
+            && page
+                .as_ref()
+                .is_some_and(|p| matches!(p.host.as_str(), "github.com" | "www.github.com")),
         details,
         pictures,
         embed: id,
@@ -258,8 +265,8 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
 /// The box a card's picture or video takes within `bounds` (Embed size's, in the card's
 /// column), so the row is reserved before anything loads: a provider's poster, and its player
 /// in the same box, is the player's shape (16 : 9 without one) at the largest; a clip its own size, never enlarged; a picture its own size, never
-/// enlarged, else 1.91 : 1 at the largest. Pictures fill their box; a clip of unknown size is
-/// letterboxed as a video file is.
+/// enlarged, else 1.91 : 1 at the largest. Unknown dimensions use a fitted image or video
+/// inside the reserved box so text near the edges remains visible.
 #[must_use]
 pub fn card_box(card: &LinkCard, bounds: MediaBounds) -> Option<MediaBox> {
     if let Some(album) = card.row_album() {
@@ -274,7 +281,10 @@ pub fn card_box(card: &LinkCard, bounds: MediaBounds) -> Option<MediaBox> {
         }
         (Some(CardVideo::Clip { size, .. }), _) => Some(media_box(*size, bounds)),
         (None, Some(picture)) => Some(match picture.size {
-            MediaSize::Unknown => filled(UNSIZED_PICTURE_ASPECT, bounds),
+            MediaSize::Unknown => MediaBox {
+                fit: MediaFit::Letterbox,
+                ..filled(UNSIZED_PICTURE_ASPECT, bounds)
+            },
             size => media_box(size, bounds),
         }),
         (None, None) => None,

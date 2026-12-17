@@ -1,29 +1,25 @@
 //! Typed link metadata and row policy. Clients measure wrapping at the actual font and width.
 
-use super::{AttachmentKind, CardPicture, LinkCard, MediaSize, text};
+use super::{
+    AttachmentKind, CardPicture, LinkCard, MediaSize, PageLink, PlayerKind, ProviderPlayer, text,
+};
 use crate::{ALBUM_CELLS, AlbumLayout};
 use papo_sdk::{Embed, EmbedQuote, MediaSource, Uuid};
 
 /// Maximum number of relayed photos in the backend contract.
 const MAX_PICTURES: usize = 8;
 
-/// Server-selected layout. Playback uses a separate provider allowlist.
+/// Layout inferred from the linked page and source metadata. Playback uses a separate provider allowlist.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum CardKind {
-    /// Older servers, custom embeds and unrecognized kinds.
+    /// Custom embeds and unrecognized pages.
     #[default]
     Generic,
     /// Social post.
     Post,
     /// Community headline and excerpt.
     CommunityPost,
-    /// Code repository.
-    Repository,
-    /// Issue.
-    Issue,
-    /// Pull request.
-    PullRequest,
     /// Video page.
     Video,
     /// Music track.
@@ -32,20 +28,59 @@ pub enum CardKind {
     Article,
 }
 
+fn social_kind(page: &PageLink) -> Option<CardKind> {
+    let host = page.host.strip_prefix("www.").unwrap_or(&page.host);
+    match host {
+        "x.com" | "twitter.com" | "mobile.twitter.com" | "fxtwitter.com" | "fixupx.com"
+        | "vxtwitter.com" | "fixvx.com" | "girlcockx.com" => {
+            let url = url::Url::parse(&page.address).ok()?;
+            let mut parts = url.path_segments()?;
+            parts.find(|key| key.eq_ignore_ascii_case("status"))?;
+            let id = parts.next()?;
+            (!id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())).then_some(CardKind::Post)
+        }
+        "reddit.com" | "old.reddit.com" | "new.reddit.com" | "m.reddit.com" | "np.reddit.com"
+        | "sh.reddit.com" | "redd.it" => {
+            let url = url::Url::parse(&page.address).ok()?;
+            let mut parts = url.path_segments()?;
+            if host != "redd.it" {
+                parts.find(|key| matches!(*key, "comments" | "gallery" | "s"))?;
+            }
+            (!parts.next()?.is_empty()).then_some(CardKind::CommunityPost)
+        }
+        _ => None,
+    }
+}
+
 impl CardKind {
-    pub(super) fn of(embed: &Embed) -> Self {
+    pub(super) fn of(
+        embed: &Embed,
+        page: Option<&PageLink>,
+        player: Option<&ProviderPlayer>,
+    ) -> Self {
         if embed.source_type.as_deref() == Some("custom") {
             return Self::Generic;
         }
-        match embed.kind.as_deref() {
-            Some("post") => Self::Post,
-            Some("community_post") => Self::CommunityPost,
-            Some("repository") => Self::Repository,
-            Some("issue") => Self::Issue,
-            Some("pull_request") => Self::PullRequest,
-            Some("video") => Self::Video,
-            Some("track") => Self::Track,
+        if let Some(player) = player {
+            return if player.kind() == PlayerKind::Audio {
+                Self::Track
+            } else {
+                Self::Video
+            };
+        }
+        if let Some(kind) = page.and_then(social_kind) {
+            return kind;
+        }
+        match embed
+            .details
+            .as_ref()
+            .and_then(|d| d.content_type.as_deref())
+        {
             Some("article") => Self::Article,
+            Some("video" | "video.movie" | "video.episode" | "video.other" | "video.tv_show") => {
+                Self::Video
+            }
+            Some("music.song" | "music.album" | "music.playlist") => Self::Track,
             _ => Self::Generic,
         }
     }
@@ -59,20 +94,6 @@ impl CardKind {
             _ => 2,
         }
     }
-}
-
-/// Recognized issue and pull request states. Unknown states have no badge.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum CardState {
-    /// Open for work.
-    Open,
-    /// Closed without merging.
-    Closed,
-    /// Merged pull request.
-    Merged,
-    /// Draft pull request.
-    Draft,
 }
 
 /// A single quoted post without recursive previews.
@@ -90,11 +111,16 @@ pub struct CardQuote {
     pub truncated: bool,
 }
 
+fn handle(raw: Option<&str>) -> Option<String> {
+    let name = raw?.trim().trim_start_matches('@');
+    (!name.is_empty()).then(|| format!("@{name}"))
+}
+
 impl CardQuote {
     fn of(quote: &EmbedQuote) -> Option<Self> {
         let result = Self {
             author_name: text(quote.author_name.as_deref()),
-            author_handle: text(quote.author_handle.as_deref()),
+            author_handle: handle(quote.author_handle.as_deref()),
             text: text(quote.text.as_deref()),
             published_at: text(quote.published_at.as_deref()),
             truncated: quote.truncated.unwrap_or_default(),
@@ -127,24 +153,6 @@ pub struct CardDetails {
     pub duration_seconds: Option<u32>,
     /// Estimated reading time in minutes.
     pub reading_minutes: Option<u32>,
-    /// Repository in owner/name form.
-    pub repository: Option<String>,
-    /// Primary language.
-    pub language: Option<String>,
-    /// Star count, including an explicit zero.
-    pub stars: Option<u64>,
-    /// License identifier.
-    pub license: Option<String>,
-    /// Last repository or issue update.
-    pub updated_at: Option<String>,
-    /// Issue or pull request number.
-    pub number: Option<u32>,
-    /// Recognized badge state.
-    pub state: Option<CardState>,
-    /// Comment count, including an explicit zero.
-    pub comments: Option<u64>,
-    /// Nonempty label names in server order.
-    pub labels: Vec<String>,
 }
 
 impl CardDetails {
@@ -161,6 +169,17 @@ impl CardDetails {
                 revision: revision(wire),
             });
         }
+        if kind == CardKind::Post {
+            result.author_name = text(
+                wire.author
+                    .as_ref()
+                    .and_then(|author| author.name.as_deref()),
+            );
+        }
+        if kind == CardKind::CommunityPost {
+            result.community =
+                text(wire.site_name.as_deref()).filter(|name| name.starts_with("r/"));
+        }
         let Some(data) = &wire.details else {
             return result;
         };
@@ -172,38 +191,14 @@ impl CardDetails {
         result.duration_seconds = positive(data.duration_seconds).filter(|s| *s <= 86_400);
         match kind {
             CardKind::Post => {
-                result.author_name = text(data.author_name.as_deref());
-                result.author_handle = text(data.author_handle.as_deref());
+                result.author_handle = handle(data.author_handle.as_deref());
                 result.quote = data.quote.as_ref().and_then(CardQuote::of);
                 result.media_from_quote = data.media_from_quote.unwrap_or_default();
             }
-            CardKind::CommunityPost => result.community = text(data.community.as_deref()),
-            CardKind::Article => result.reading_minutes = positive(data.reading_minutes),
-            CardKind::Repository | CardKind::Issue | CardKind::PullRequest => {
-                result.repository = text(data.repository.as_deref());
-                result.updated_at = text(data.updated_at.as_deref());
-                if kind == CardKind::Repository {
-                    result.language = text(data.language.as_deref());
-                    result.stars = data.stars.and_then(|count| count.try_into().ok());
-                    result.license = text(data.license.as_deref());
-                } else {
-                    result.number = positive(data.number);
-                    result.state = match data.state.as_deref() {
-                        Some("open") => Some(CardState::Open),
-                        Some("closed") => Some(CardState::Closed),
-                        Some("merged") if kind == CardKind::PullRequest => Some(CardState::Merged),
-                        Some("draft") if kind == CardKind::PullRequest => Some(CardState::Draft),
-                        _ => None,
-                    };
-                    result.comments = data.comments.and_then(|count| count.try_into().ok());
-                    result.labels = data
-                        .labels
-                        .iter()
-                        .flatten()
-                        .filter_map(|s| text(Some(s)))
-                        .take(16)
-                        .collect();
-                }
+            CardKind::Article => {
+                result.reading_minutes = positive(data.word_count)
+                    .filter(|n| *n <= 1_000_000)
+                    .map(|n| n.div_ceil(200));
             }
             _ => {}
         }
@@ -302,11 +297,11 @@ impl LinkCard {
     /// Whether the card holds more than its row shows, so it offers Read more, Preview and
     /// (on Android) a tap on its text. Clients pass whether their layout cut the body at
     /// [`CardKind::body_lines`] and the quote at [`Self::QUOTE_LINES`], measured at the row's
-    /// width; pictures past the row's grid count without measuring. A card with nothing more
-    /// offers none of these (`papo-link-cards-design.md` §3.1).
+    /// width. Hidden gallery pictures and GitHub's generated image also open the reader.
     #[must_use]
     pub fn can_preview(&self, body_clipped: bool, quote_clipped: bool) -> bool {
-        (body_clipped && self.description.is_some())
+        (self.video.is_none() && self.preview_image)
+            || (body_clipped && self.description.is_some())
             || (quote_clipped
                 && self
                     .details

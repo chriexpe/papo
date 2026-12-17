@@ -2,7 +2,7 @@
 // borrows a shape the timeline already draws. Owns the dispatch, what a kind's card needs from the
 // timeline around it ([CardHost]), the rule in the embed's colour and the headline that opens the
 // page. "Anything else" stays today's card (`LinkCardLayout`); the kinds are drawn in `PostCards`,
-// `CodeCards` and `PlayerCards`.
+// and `PlayerCards`.
 
 package io.github.chriexpe.papo.compose.ui.media
 
@@ -65,9 +65,6 @@ internal fun KindCard(card: FfiLinkCardView, shape: FfiCardKind, host: CardHost)
     when (shape) {
         FfiCardKind.POST -> PostCard(card, host)
         FfiCardKind.COMMUNITY_POST -> CommunityPostCard(card, host)
-        FfiCardKind.REPOSITORY -> RepositoryCard(card, host)
-        FfiCardKind.ISSUE,
-        FfiCardKind.PULL_REQUEST -> IssueCard(card, host)
         FfiCardKind.VIDEO -> VideoCard(card, host)
         FfiCardKind.TRACK -> TrackCard(card, host)
         FfiCardKind.ARTICLE,

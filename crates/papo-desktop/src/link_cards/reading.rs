@@ -1,19 +1,13 @@
-//! What Quick Preview shows of a card (`papo-link-cards-design.md` §3.2): only what the server
-//! already sent, in order, the author (a post's picture, name and handle; an issue's state
-//! and number), the title, the whole text (a step above body, line height 1.5, selectable, its
-//! links working), the fields, the pictures (every one; a cell opens the viewer there), a
-//! provider video's poster (play asks in the card's row, as §15.3 and §15.4
-//! say), the whole quoted post, a repository's or an issue's meta row, and the time. The
-//! header with its actions is the shell's. Pure.
+//! Quick Preview renders selectable text and reuses the gallery, viewer and player of the
+//! source card. The shell owns the header, placement and dismissal.
 
 use papo_sdk_ui::{CardKind, LinkCard};
 use rune::{Color, El, Tx, col, el, icon, text};
 
-use super::code;
 use super::dates;
 use super::drawing::{Drawing, fields};
 use super::gallery::all_pictures;
-use super::head::{Head, author_picture, head_row, state_pill};
+use super::head::{Head, author_picture, head_row};
 use super::player::PlayerEvent;
 use super::prose::prose;
 use super::provider_marks::provider_chip;
@@ -63,10 +57,12 @@ pub(crate) fn body<S: TimelineHost>(drawing: &Drawing<'_>, row_at: MediaAt) -> E
         blocks.extend(pictures);
         blocks.extend(quote);
     }
-    match card.kind {
-        CardKind::Issue | CardKind::PullRequest => blocks.extend(code::issue_meta(card, look)),
-        CardKind::Repository => blocks.extend(code::repository_meta(drawing)),
-        _ => {}
+    if card.video.is_none() && !card.pictures.is_empty() {
+        blocks.push(
+            text(strings::preview_resolution())
+                .font(look.font(TYPE_CAPTION))
+                .color(look.palette.text_muted),
+        );
     }
     blocks.extend(time(drawing));
     col()
@@ -81,7 +77,7 @@ pub(crate) fn body<S: TimelineHost>(drawing: &Drawing<'_>, row_at: MediaAt) -> E
 }
 
 /// The author's line: a post's picture, name and handle; a community's mark, name and
-/// author; an issue's state and number; else the card's author by name.
+/// author; else the card's author by name.
 fn author<S: TimelineHost>(drawing: &Drawing<'_>) -> Option<El> {
     let card = drawing.card;
     let look = drawing.look;
@@ -102,12 +98,6 @@ fn author<S: TimelineHost>(drawing: &Drawing<'_>) -> Option<El> {
             detail: card.author.as_deref().map(strings::card_by),
             provider: None,
         },
-        CardKind::Issue | CardKind::PullRequest => Head {
-            lead: details.state.map(|state| state_pill(state, look)),
-            name: None,
-            detail: code::reference(card),
-            provider: None,
-        },
         _ => Head {
             lead: None,
             name: Some(card.author.clone()?),
@@ -119,12 +109,11 @@ fn author<S: TimelineHost>(drawing: &Drawing<'_>) -> Option<El> {
 }
 
 /// The title the preview shows: every kind's but a post's with an author, whose text is
-/// its content (§4.1); a repository's "owner/name".
+/// its content (§4.1).
 fn title_of(card: &LinkCard) -> Option<&str> {
     let details = &card.details;
     match card.kind {
         CardKind::Post if details.author_name.is_some() || details.author_handle.is_some() => None,
-        CardKind::Repository => details.repository.as_deref().or(card.title.as_deref()),
         _ => card.title.as_deref(),
     }
 }
@@ -219,19 +208,13 @@ fn play_disc<S: TimelineHost>(
         .child(disc)
 }
 
-/// When the card's page was published, else when it last changed, in `type.caption`.
+/// When the card's page was published, in `type.caption`.
 fn time(drawing: &Drawing<'_>) -> Option<El> {
     let details = &drawing.card.details;
     let words = details
         .published_at
         .as_deref()
-        .and_then(|instant| dates::published(instant, drawing.style))
-        .or_else(|| {
-            details
-                .updated_at
-                .as_deref()
-                .and_then(|instant| dates::updated(instant, drawing.style))
-        })?;
+        .and_then(|instant| dates::published(instant, drawing.style))?;
     Some(
         text(words)
             .font(drawing.look.font(TYPE_CAPTION))

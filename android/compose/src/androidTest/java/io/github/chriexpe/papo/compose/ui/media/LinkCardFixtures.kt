@@ -7,7 +7,6 @@ import com.papo.sdk.generated.FfiCardDetails
 import com.papo.sdk.generated.FfiCardKind
 import com.papo.sdk.generated.FfiCardPicture
 import com.papo.sdk.generated.FfiCardQuote
-import com.papo.sdk.generated.FfiCardState
 import com.papo.sdk.generated.FfiCardVideo
 import com.papo.sdk.generated.FfiGalleryPicture
 import com.papo.sdk.generated.FfiLinkCardView
@@ -58,15 +57,6 @@ private fun details(
     community: String? = null,
     duration: UInt? = null,
     reading: UInt? = null,
-    repository: String? = null,
-    language: String? = null,
-    stars: ULong? = null,
-    license: String? = null,
-    updated: String? = null,
-    number: UInt? = null,
-    state: FfiCardState? = null,
-    comments: ULong? = null,
-    labels: List<String> = emptyList(),
 ) =
     FfiCardDetails(
         authorName = authorName,
@@ -79,15 +69,6 @@ private fun details(
         community = community,
         durationSeconds = duration,
         readingMinutes = reading,
-        repository = repository,
-        language = language,
-        stars = stars,
-        license = license,
-        updatedAt = updated,
-        number = number,
-        state = state,
-        comments = comments,
-        labels = labels,
     )
 
 private fun card(
@@ -181,34 +162,14 @@ internal val community =
         rowPictures = 1,
     )
 
-internal val repository =
+internal val pageImage =
     card(
-        FfiCardKind.REPOSITORY,
-        "depot.example",
-        "Depot",
-        title = "lumen/relay",
-        description = "A small gateway that keeps chat sessions alive across reconnects.",
-        details =
-            details(
-                repository = "lumen/relay",
-                language = "Rust",
-                stars = 1234u,
-                license = "MIT",
-                updated = "2026-12-13T10:00:00Z",
-                avatar = true,
-            ),
-    )
-
-/** A repository whose owner arrives as the card's thumbnail, without an author picture. */
-internal val repositoryByThumbnail =
-    card(
-        FfiCardKind.REPOSITORY,
-        "depot.example",
-        "Depot",
-        title = "lumen/relay",
-        description = "A small gateway that keeps chat sessions alive across reconnects.",
-        details = details(repository = "lumen/relay", language = "Rust"),
-        picture = picture(400, 400),
+        FfiCardKind.GENERIC,
+        "github.com",
+        "GitHub",
+        title = "Example project",
+        description = "Short summary",
+        picture = picture(1024, 512),
     )
 
 internal val quotedPictures =
@@ -217,25 +178,6 @@ internal val quotedPictures =
         pictures = 6,
         quote = true,
         picturesFromQuote = true,
-    )
-
-internal fun issue(state: FfiCardState, number: UInt, title: String, text: String? = null) =
-    card(
-        if (state == FfiCardState.MERGED || state == FfiCardState.DRAFT) FfiCardKind.PULL_REQUEST
-        else FfiCardKind.ISSUE,
-        "depot.example",
-        "Depot",
-        title = title,
-        description = text,
-        author = "yuki",
-        details =
-            details(
-                repository = "lumen/relay",
-                number = number,
-                state = state,
-                comments = if (text != null) 12u else 1u,
-                labels = if (text != null) listOf("bug", "gateway") else emptyList(),
-            ),
     )
 
 internal val video =

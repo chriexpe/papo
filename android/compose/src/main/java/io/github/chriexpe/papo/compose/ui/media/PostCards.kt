@@ -82,6 +82,8 @@ internal fun PostCard(card: FfiLinkCardView, host: CardHost) {
                 },
                 end = { if (provider != null) ProviderMark(provider, rule) },
             )
+        if (name == null && handle == null)
+            card.title?.let { CardHeadline(card, AnnotatedString(it), look.type.bodyStrong) }
         bodyCut?.let {
             CardText(
                 it.text,
@@ -93,6 +95,7 @@ internal fun PostCard(card: FfiLinkCardView, host: CardHost) {
                 onActions = host.onActions,
             )
         }
+        if (quote == null && card.fields.isNotEmpty()) CardFields(card.fields, whole = false)
         if (open != null) ReadMore(name, open)
         // The pictures are the quoted post's when the server says so: they go inside its block.
         val album: @Composable (Dp) -> Unit = { at ->

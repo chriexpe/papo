@@ -82,7 +82,7 @@ pub enum MediaSource {
         /// Exact fetch timestamp, falling back to creation time.
         revision: String,
     },
-    /// A gallery image. The server replaces its UUID when the card is refreshed.
+    /// A gallery image whose UUID remains stable for unchanged content in the same embed.
     EmbedPicture {
         /// Owning embed, required for authorization.
         embed: crate::Uuid,

@@ -42,6 +42,9 @@ pub(super) fn post<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
         }
     }
     parts.extend(drawing.body(look.palette.text_primary));
+    if details.quote.is_none() && !card.fields.is_empty() {
+        parts.push(super::drawing::fields(card, false, look));
+    }
     parts.extend(drawing.read_more::<S>());
     parts.extend(media_and_quote::<S>(drawing));
     parts.extend(

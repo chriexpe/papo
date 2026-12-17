@@ -7,7 +7,7 @@ fn rich_snapshot_keeps_the_original_quote_and_scoped_media() {
     let id = Uuid::from_u128(2);
     let photo = Uuid::from_u128(3);
     let message: Message = serde_json::from_value(serde_json::json!({
-        "embeds":[{"id":id.to_string(),"kind":"post","description":"body",
+        "embeds":[{"id":id.to_string(),"url":"https://x.com/demo/status/1","description":"body",
             "author":{"media":{"mime_type":"image/webp"}},
             "created_at":"revision",
             "details":{"quote":{"text":"quote"},"author_handle":"handle"},

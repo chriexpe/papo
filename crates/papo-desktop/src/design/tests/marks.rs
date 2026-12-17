@@ -174,25 +174,3 @@ fn a_role_colour_that_already_reads_keeps_its_lightness() {
     let name = floors::role_name(role, &palette);
     assert!((name.to_oklab()[0] - role.to_oklab()[0]).abs() < 1e-3);
 }
-
-#[test]
-fn an_issues_state_marks_its_rule_and_reads_on_its_pill_in_every_theme() {
-    use papo_sdk_ui::CardState;
-    for (theme, palette) in sweep() {
-        for state in [
-            CardState::Open,
-            CardState::Merged,
-            CardState::Closed,
-            CardState::Draft,
-        ] {
-            let colours = state_colours(state, &palette);
-            let rule = contrast(colours.rule, palette.surface_content);
-            assert!(
-                rule >= CARD_RULE_FLOOR,
-                "{theme:?} {state:?} rule: {rule:.2}:1"
-            );
-            let word = contrast(colours.ink, colours.fill);
-            assert!(word >= 4.5, "{theme:?} {state:?} pill: {word:.2}:1");
-        }
-    }
-}

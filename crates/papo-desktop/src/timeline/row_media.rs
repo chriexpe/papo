@@ -322,7 +322,7 @@ fn card_pictures(at: MediaAt, preview: &LinkPreview, media: &MediaStyle) -> Vec<
 /// Whether a card writes a date, which names today and yesterday by the day it is drawn.
 fn dated(preview: &LinkPreview) -> bool {
     matches!(preview, LinkPreview::Card(card)
-        if card.details.published_at.is_some() || card.details.updated_at.is_some())
+        if card.details.published_at.is_some())
 }
 
 fn state_of(

@@ -311,7 +311,7 @@ private fun PreviewBody(
                 handle?.let { Text(it, style = look.type.small, color = colors.textMuted) }
             }
         }
-    if (card.kind != FfiCardKind.POST)
+    if (card.kind != FfiCardKind.POST || (author == null && handle == null))
         card.title?.let {
             CardText(
                 it,
@@ -342,6 +342,8 @@ private fun PreviewBody(
             onLink = openLink,
             media = if (inQuote) ({ pictures(quoteTextWidth(width)) }) else null,
         )
+    if (card.video == null && card.pictures.isNotEmpty())
+        Text(ui(R.string.preview_resolution), style = look.type.caption, color = colors.textMuted)
     postTime(details.publishedAt)?.let {
         Text(it, style = look.type.caption, color = colors.textMuted)
     }

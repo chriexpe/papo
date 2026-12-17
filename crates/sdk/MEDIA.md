@@ -41,22 +41,22 @@ Showing a card contacts only the account's Papo server.
 ## Link cards
 
 Use `link_previews` in Rust or `FfiMessage.linkPreviews()` in Kotlin for the
-ordered, capped list. Unknown or absent kinds use the generic layout. The SDK
-keeps the legacy title, fields and thumbnail for older layouts. For a rich post,
-use the structured author in place of the combined title, the quote in place of
-the compatibility field, and the ordered pictures in place of the thumbnail.
-Use the thumbnail as a fallback or video poster.
+ordered, capped list. Shared UI selects the layout from the page URL, allowlisted
+player and source content type. Use the structured post author in place of the
+combined title, a quote in place of its matching field and ordered pictures
+in place of the thumbnail. Keep the thumbnail as a fallback or video poster.
+GitHub pages use their generated Open Graph image. Quick Preview can open
+that image in the media viewer. Gallery images are server previews, with
+a default maximum dimension of 1024 px. Zoom cannot restore original detail.
 
-Use `opens_preview()` (the snapshot's `opensPreview` in Kotlin) for the body press
-and menu action. Short posts can open for reading and selection. When there is
-no reader, allow text selection in the row. Inside the reader, `copy_text()`
+When there is no reader, allow text selection in the row. Inside the reader, `copy_text()`
 (`copyText()` in Kotlin) returns the body and quoted text with their paragraph
 breaks, falling back to the title. Keep Copy link separate.
 
-For cards that open, measure the body and quote at the row's final width using
+For each card, measure the body and quote at the row's final width using
 their shared line limits. Pass the two overflow flags to `can_preview`
 (`canPreview` in Kotlin) to decide whether to show Read more. The SDK accounts
-for hidden gallery items. A server-side truncation flag alone cannot reveal
+for hidden gallery items and generated GitHub images. A server-side truncation flag alone cannot reveal
 more text. The reader uses the original description, quote and entire picture
 list. Video takes the row's media slot on a mixed post. Player allowlisting and
 consent remain independent of card kind.

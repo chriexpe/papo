@@ -17,19 +17,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiCardKind
-import com.papo.sdk.generated.FfiCardState
 import com.papo.sdk.generated.FfiLinkCardView
 import io.github.chriexpe.papo.compose.ui.common.ReservedMedia
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 
 internal enum class RenderScreen {
     Posts,
-    Code,
     Players,
     Preview,
     QuotedPictures,
     PreviewQuotedPictures,
-    PreviewIssue,
+    PreviewImage,
 }
 
 /**
@@ -92,31 +90,10 @@ private fun RenderCards(screen: RenderScreen) {
             RenderScreen.Posts,
             RenderScreen.Preview ->
                 listOf(post(LONG_TEXT, pictures = 3, quote = true), community, generic)
-            RenderScreen.Code ->
-                listOf(
-                    repository,
-                    issue(
-                        FfiCardState.MERGED,
-                        482u,
-                        "Fix the reconnect loop after resume",
-                        "The loop came back whenever the socket resumed before the session.",
-                    ),
-                    issue(FfiCardState.OPEN, 490u, "Rows jump when a card arrives late"),
-                    issue(FfiCardState.CLOSED, 471u, "Crash on an empty embed"),
-                    issue(FfiCardState.DRAFT, 495u, "Measure rows once"),
-                )
             RenderScreen.Players -> listOf(video, track, article, genericLong)
             RenderScreen.QuotedPictures,
-            RenderScreen.PreviewQuotedPictures -> listOf(quotedPictures, repository)
-            RenderScreen.PreviewIssue ->
-                listOf(
-                    issue(
-                        FfiCardState.MERGED,
-                        482u,
-                        "Fix the reconnect loop after resume",
-                        "The loop came back whenever the socket resumed before the session.",
-                    )
-                )
+            RenderScreen.PreviewQuotedPictures -> listOf(quotedPictures, pageImage)
+            RenderScreen.PreviewImage -> listOf(pageImage)
         }
     Box(Modifier.fillMaxSize().background(PapoTheme.colors.surfaceSidebar)) {
         Column(
@@ -130,7 +107,7 @@ private fun RenderCards(screen: RenderScreen) {
     if (
         screen == RenderScreen.Preview ||
             screen == RenderScreen.PreviewQuotedPictures ||
-            screen == RenderScreen.PreviewIssue
+            screen == RenderScreen.PreviewImage
     ) {
         val shown = cards.first()
         QuickPreview(

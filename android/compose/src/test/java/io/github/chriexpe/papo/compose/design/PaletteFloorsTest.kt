@@ -90,47 +90,6 @@ class PaletteFloorsTest {
     }
 
     @Test
-    fun card_states_hold_the_rule_on_the_list_and_the_word_on_its_pill() {
-        for ((case, palette) in sweep) {
-            val names = listOf("open", "merged", "closed", "draft")
-            for ((state, name) in palette.cardStates.all.zip(names)) {
-                // papo-link-cards-design §4.4: the rule 3:1 on the message list, the pill's word
-                // and icon 4.5:1 on its own fill.
-                for (list in listOf(palette.surfaceContent, palette.surfaceSidebar)) {
-                    val rule = contrast(state.rule, list)
-                    assertTrue("$case $name rule on the list: $rule", rule >= 3f)
-                }
-                val word = contrast(state.ink, state.fill)
-                assertTrue("$case $name word on its pill: $word", word >= 4.5f)
-            }
-        }
-    }
-
-    @Test
-    fun card_states_start_from_their_base_colours() {
-        for (theme in Theme.entries) {
-            val palette = Palette.of(PaletteSpec(theme, background = Background(emptyList(), 1f)))
-            val states = palette.cardStates
-            val merged = states.merged.rule.toOklch()
-            assertTrue(
-                "$theme merged hue ${merged.hueDegrees}",
-                kotlin.math.abs(merged.hueDegrees - 300f) < 1f,
-            )
-            // The bases already hold 3:1 on the list, so the rules are the design's colours.
-            assertTrue("$theme open rule", states.open.rule == palette.success)
-            assertTrue("$theme closed rule", states.closed.rule == palette.danger)
-            assertTrue("$theme draft rule", states.draft.rule == palette.textMuted)
-            // An ink keeps the base's hue: only its lightness moves toward the text.
-            val ink = states.open.ink.toOklch()
-            val base = palette.success.toOklch()
-            assertTrue(
-                "$theme open ink hue",
-                kotlin.math.abs(ink.hueDegrees - base.hueDegrees) < 1f,
-            )
-        }
-    }
-
-    @Test
     fun links_read_on_every_surface_a_link_sits_on() {
         for ((case, palette) in sweep) {
             for (surface in

@@ -28,7 +28,10 @@ fn long_text() -> String {
 /// The conversation with message 3 linking a page whose embed is `embed` (its id and url
 /// added).
 fn with_embed(mut embed: Value) -> Runtime<Shell> {
-    let url = "https://chirp.example/nadia/2";
+    let url = embed["url"]
+        .as_str()
+        .unwrap_or("https://x.com/demo/status/2")
+        .to_owned();
     embed["id"] = json!(embed_id().to_string());
     embed["url"] = json!(url);
     let mut rt = conversation("");
@@ -48,7 +51,7 @@ fn with_embed(mut embed: Value) -> Runtime<Shell> {
             Arc::new(TimelineItem::Message {
                 id,
                 message: Arc::new(message),
-                content: Arc::new(MessageContent::parse(url)),
+                content: Arc::new(MessageContent::parse(&url)),
                 reply: None,
                 pending: None,
             }),
@@ -61,11 +64,10 @@ fn with_embed(mut embed: Value) -> Runtime<Shell> {
 /// A post by Nadia Okafor with `text`.
 fn post(text: &str) -> Runtime<Shell> {
     with_embed(json!({
-        "kind": "post",
+        "author": {"name":"Nadia Okafor"},
         "provider": "Chirp",
         "description": text,
         "details": {
-            "author_name": "Nadia Okafor",
             "author_handle": "@nadia_builds",
             "published_at": "2026-11-20T12:01:00Z",
         },
@@ -185,60 +187,17 @@ fn preview_leads_the_cards_menu_only_when_there_is_more() {
 }
 
 #[test]
-fn an_issue_leads_with_its_state_and_its_meta_row() {
-    let rt = with_embed(json!({
-        "kind": "pull_request",
-        "provider": "Depot",
-        "title": "Fix the reconnect loop after resume",
-        "author": { "name": "yuki" },
-        "details": {
-            "repository": "lumen/relay",
-            "number": 482,
-            "state": "merged",
-            "comments": 12,
-            "labels": ["bug", "gateway"],
-        },
+fn a_generated_page_image_opens_in_the_reader_without_clipping_the_text() {
+    let mut rt = with_embed(json!({
+        "url":"https://github.com/example/project",
+        "title":"Example project",
+        "description":"Short summary",
+        "thumbnail":{"mime_type":"image/webp","width":1024,"height":512},
     }));
+    assert!(drawn(&rt, &more_key()));
+    open_preview(&mut rt);
     let tree = rt.accessibility_json().to_string();
-    for words in [
-        "Merged",
-        "lumen/relay #482",
-        "Fix the reconnect loop after resume",
-        "by yuki · 12 comments",
-        "gateway",
-    ] {
-        assert!(tree.contains(words), "{words}: {tree}");
-    }
-}
-
-#[test]
-fn a_repository_reads_as_owner_slash_name_with_its_meta_row_and_owner_picture() {
-    let rt = with_embed(json!({
-        "kind": "repository",
-        "provider": "Depot",
-        // The server relays the owner's avatar as the card's thumbnail.
-        "thumbnail": { "mime_type": "image/png", "width": 460, "height": 460 },
-        "description": "A small gateway that keeps chat sessions alive across reconnects.",
-        "details": {
-            "repository": "lumen/relay",
-            "language": "Rust",
-            "stars": 1200,
-            "license": "MIT",
-            "updated_at": "2026-11-17T09:00:00Z",
-        },
-    }));
-    let tree = rt.accessibility_json().to_string();
-    for words in [
-        "lumen / relay",
-        "Rust",
-        "1200",
-        "MIT",
-        "Updated 17 November",
-    ] {
-        assert!(tree.contains(words), "{words}: {tree}");
-    }
-    let thumbnail = format!("media-{}-0", message_id(3));
-    assert!(drawn(&rt, &thumbnail), "the owner's picture");
+    assert!(tree.contains("Short summary"));
 }
 
 #[test]
@@ -255,18 +214,4 @@ fn a_cut_at_a_paragraphs_end_draws_those_lines_without_an_ellipsis() {
         !tree.contains("Line 9."),
         "the row ends at its eighth line: {tree}"
     );
-}
-
-#[test]
-fn an_issue_with_no_comments_leaves_the_count_out() {
-    let rt = with_embed(json!({
-        "kind": "pull_request",
-        "provider": "GitHub",
-        "title": "Android: rebuild the app around the shared SDK",
-        "author": { "name": "chriexpe" },
-        "details": { "repository": "chriexpe/papo-frontend", "number": 456, "state": "merged", "comments": 0 },
-    }));
-    let tree = rt.accessibility_json().to_string();
-    assert!(tree.contains("by chriexpe"), "{tree}");
-    assert!(!tree.contains("0 comments"), "{tree}");
 }

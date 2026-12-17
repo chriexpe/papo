@@ -15,6 +15,7 @@ paths:
               schema: {type: string, format: binary}
 properties:
   details: {$ref: '#/components/schemas/EmbedDetails'}
+  source_url: {type: string, format: uri}
   pictures:
     type: array
     maxItems: 8

@@ -74,6 +74,16 @@ pub enum FfiInline {
         /// Optional destination admitted by the shared link policy.
         link: Option<String>,
     },
+    /// A link that has a card, alone on its line: drawn on that line only, cut at its end with
+    /// an ellipsis. Only `FfiContent::card_link_blocks` returns it.
+    LinkLine {
+        /// The address as written.
+        text: String,
+        /// Cumulative structural emphasis at this leaf.
+        style: FfiTextStyle,
+        /// Destination admitted by the shared link policy.
+        link: String,
+    },
     /// Code remains literal and never expands mentions or emoji.
     Code {
         /// Literal code contents, without Markdown interpretation.
@@ -110,6 +120,11 @@ impl From<&content::Inline> for FfiInline {
             content::Inline::Text {
                 text, style, link, ..
             } => Self::Text {
+                text: text.clone(),
+                style: (*style).into(),
+                link: link.clone(),
+            },
+            content::Inline::LinkLine { text, style, link } => Self::LinkLine {
                 text: text.clone(),
                 style: (*style).into(),
                 link: link.clone(),

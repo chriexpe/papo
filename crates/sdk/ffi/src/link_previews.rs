@@ -206,6 +206,8 @@ pub struct FfiLinkCardView {
     pub embed_id: String,
     /// Page opened by the title or explicit native link action.
     pub page: Option<FfiPageLink>,
+    /// The message link the server made this card for; its host is the address line's.
+    pub source: Option<FfiPageLink>,
     /// Original sRGB rule colour; the native theme applies its contrast floor.
     pub colour: Option<FfiRgb>,
     /// Provider or site display name.
@@ -237,6 +239,10 @@ impl FfiLinkCard {
     pub(crate) fn new(inner: ui::LinkCard) -> Self {
         Self { inner }
     }
+
+    pub(crate) fn inner(&self) -> &ui::LinkCard {
+        &self.inner
+    }
 }
 
 #[uniffi::export]
@@ -253,6 +259,7 @@ impl FfiLinkCard {
             quote_lines: ui::LinkCard::QUOTE_LINES,
             embed_id: value.embed.to_string(),
             page: value.page.clone().map(Into::into),
+            source: value.source.clone().map(Into::into),
             colour: value.colour.map(Into::into),
             provider: value.provider.clone(),
             author: value.author.clone(),

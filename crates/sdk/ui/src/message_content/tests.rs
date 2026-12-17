@@ -31,7 +31,9 @@ pub(super) fn plain_text(list: &[Block]) -> String {
     fn walk_inlines(inlines: &[Inline], out: &mut String) {
         for inline in inlines {
             match inline {
-                Inline::Text { text, .. } | Inline::Code(text) => out.push_str(text),
+                Inline::Text { text, .. } | Inline::LinkLine { text, .. } | Inline::Code(text) => {
+                    out.push_str(text);
+                }
                 Inline::LineBreak => out.push('\n'),
                 Inline::Spoiler(inner) => walk_inlines(inner, out),
                 Inline::Mention { raw, .. } | Inline::CustomEmoji { raw, .. } => out.push_str(raw),

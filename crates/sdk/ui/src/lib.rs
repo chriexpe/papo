@@ -40,9 +40,11 @@ pub use embed_authoring::{
 mod link_preview;
 pub use link_preview::{
     CardDetails, CardField, CardKind, CardPicture, CardQuote, CardVideo, LinkCard, LinkPreview,
-    MAX_FIELDS, MAX_PREVIEWS, PageLink, PreviewMedia, UNSIZED_PICTURE_ASPECT, card_box, hides_text,
-    link_previews, preview,
+    MAX_FIELDS, MAX_PREVIEWS, PageLink, PreviewMedia, TILE_MAX_BODY_LINES, UNSIZED_PICTURE_ASPECT,
+    card_box, hides_text, link_previews, preview, tile_beside, tile_body_lines,
 };
+mod card_links;
+pub use card_links::{CardAddress, CardLinkSetting, card_address, card_link_content};
 mod provider_player;
 pub use provider_player::{PLAYER_ASPECT, PlayerKind, PlayerProvider, ProviderPlayer};
 mod media_box;

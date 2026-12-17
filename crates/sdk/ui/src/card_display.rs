@@ -174,6 +174,14 @@ fn matching_address(part: &Inline, pages: &[String]) -> Option<CardAddress> {
 /// Supply the platform tile width and available height as the bounds.
 #[must_use]
 pub fn portrait_tile(card: &LinkCard, bounds: MediaBounds) -> Option<MediaBox> {
+    // A quote needs the normal post order. Extracting a tile would move the
+    // post's own media above its author when the card stacks. Older servers
+    // carry the quote in the post's fields instead.
+    if card.details.quote.is_some()
+        || (card.kind == crate::CardKind::Post && !card.fields.is_empty())
+    {
+        return None;
+    }
     card.portrait_size().map(|size| media_box(size, bounds))
 }
 

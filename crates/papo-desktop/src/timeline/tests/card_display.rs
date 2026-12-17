@@ -108,6 +108,34 @@ fn the_description_sits_beside_the_reserved_tile_then_stacks_in_a_narrow_column(
 }
 
 #[test]
+fn a_posts_own_portrait_follows_its_text_and_precedes_the_quote() {
+    let mut card = article(1);
+    card["url"] = json!("https://x.com/demo/status/456");
+    card["author"] = json!({"name":"Post author"});
+    card["details"] = json!({"quote":{"text":"Quoted post"}});
+    card["pictures"] = json!([{
+        "id": Uuid::from_u128(33).to_string(),
+        "width": 720, "height": 960, "mime_type": "image/webp"
+    }]);
+    let rt = card_runtime(card);
+    let text_rect = |words: &str| {
+        rt.elements()
+            .into_iter()
+            .find(|item| item.text.as_deref() == Some(words))
+            .unwrap()
+            .rect
+    };
+    let author = text_rect("Post author");
+    let body = rect(&rt, "-card-description");
+    let index = crate::link_cards::gallery_position(0, 0);
+    let photo = rect(&rt, &format!("media-{}-{index}", Uuid::from_u128(1)));
+    let quote = text_rect("Quoted post");
+    assert!(body[1] >= author[1] + author[3]);
+    assert!(photo[1] >= body[1] + body[3]);
+    assert!(quote[1] >= photo[1] + photo[3]);
+}
+
+#[test]
 fn a_standalone_address_moves_with_the_preference_and_opens_the_page() {
     let mut rt = portrait();
     let [x, y, w, h] = rect(&rt, "-card-address");

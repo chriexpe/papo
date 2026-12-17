@@ -194,6 +194,37 @@ fn single_gallery_photos_use_their_own_shape_and_albums_keep_the_grid() {
 }
 
 #[test]
+fn a_quote_keeps_the_posts_own_portrait_in_the_normal_media_slot() {
+    let mut wire = embed(1, "https://x.com/demo/status/456");
+    wire.source_type = Some("link".into());
+    wire.image = Some(EmbedMedia {
+        mime_type: Some("image/webp".into()),
+        width: Some(720),
+        height: Some(960),
+        ..Default::default()
+    });
+    let LinkPreview::Card(mut post) = preview(&wire).unwrap() else {
+        panic!()
+    };
+    let bounds = MediaBounds {
+        max_width_pt: 448.0,
+        max_height_pt: 336.0,
+    };
+    assert!(portrait_tile(&post, bounds).is_some());
+    post.details.quote = Some(crate::CardQuote {
+        text: Some("Quoted post".into()),
+        ..Default::default()
+    });
+    assert!(portrait_tile(&post, bounds).is_none());
+    post.details.quote = None;
+    post.fields.push(crate::CardField {
+        label: "Author".into(),
+        value: "Quoted post".into(),
+    });
+    assert!(portrait_tile(&post, bounds).is_none());
+}
+
+#[test]
 fn source_links_match_across_redirects_without_losing_fragments() {
     let mut post = embed(1, "https://site.example/article");
     post.source_type = Some("link".into());

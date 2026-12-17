@@ -24,8 +24,7 @@ pub(super) fn column(card: &LinkCard, bounds: MediaBounds, look: &Look) -> (f32,
     };
     let width = bounds.max_width_pt - poster.width_pt - PORTRAIT_GAP_PT;
     let scale = (look.font(TYPE_BODY).size / TYPE_BODY.0.size).max(1.0);
-    if width < PORTRAIT_COLUMN_PT * scale || !card.fields.is_empty() || card.details.quote.is_some()
-    {
+    if width < PORTRAIT_COLUMN_PT * scale || !card.fields.is_empty() {
         return normal;
     }
     let gap = look.space(MESSAGE_BLOCK_GAP);

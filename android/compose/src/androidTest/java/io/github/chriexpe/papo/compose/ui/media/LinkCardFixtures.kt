@@ -98,6 +98,7 @@ private fun card(
         quoteLines = 3u,
         embedId = "$kind-$title-${description?.length}-${pictures.size}",
         page = FfiPageLink("https://$host/item", host),
+        source = FfiPageLink("https://$host/item", host),
         colour = colour,
         provider = provider,
         author = author,
@@ -232,4 +233,21 @@ internal val genericLong =
         "Notes",
         title = "A long description on today's card",
         description = LONG_TEXT,
+    )
+
+/** A post whose one picture is a 9 : 16 reel, which draws as a portrait tile (§4.8). */
+internal fun portraitPost(text: String) =
+    card(
+        FfiCardKind.POST,
+        "chirp.example",
+        "Chirp",
+        description = text,
+        details =
+            details(
+                authorName = "Nadia Okafor",
+                authorHandle = "@nadia_builds",
+                published = "2026-12-16T14:01:00-03:00",
+            ),
+        picture = picture(720, 1280),
+        colour = FfiRgb(53u, 86u, 143u),
     )

@@ -64,6 +64,7 @@ internal fun plainText(blocks: List<FfiBlock>, nameOf: (String) -> String?): Str
     fun inlines(parts: List<FfiInline>) {
         for (part in parts) when (part) {
             is FfiInline.Text -> append(part.text)
+            is FfiInline.LinkLine -> append(part.text)
             is FfiInline.Code -> append(part.text)
             FfiInline.LineBreak -> append('\n')
             is FfiInline.CustomEmoji -> append(part.raw)

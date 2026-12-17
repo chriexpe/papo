@@ -34,7 +34,7 @@ internal enum class RenderScreen {
  * The SDK's rule, as `LinkCard::can_preview` states it. The FFI has no way to make an `FfiLinkCard`
  * from a fixture, so the renders restate it here; the app calls the SDK's.
  */
-private fun FfiLinkCardView.canPreview(body: Boolean, quote: Boolean, fieldsCut: Boolean) =
+internal fun FfiLinkCardView.canPreview(body: Boolean, quote: Boolean, fieldsCut: Boolean) =
     (fieldsCut && details.quote == null && fields.isNotEmpty()) ||
         (body && description != null) ||
         (quote && details.quote?.text != null) ||

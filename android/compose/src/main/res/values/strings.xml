@@ -1269,4 +1269,14 @@
     <string name="preview_resolution">"Server previews are limited to 1024 px by default."</string>
     <string name="card_min_read">"%1$d min read"</string>
     <string name="card_joined">"%1$s · %2$s"</string>
+    <string name="card_link_setting">"Links that have a card"</string>
+    <string name="card_link_setting_summary">"How a link with a card shows in a message"</string>
+    <string name="card_link_whole">"Whole"</string>
+    <string name="card_link_one_line">"One line"</string>
+    <string name="card_link_in_card">"In the card"</string>
+    <string name="card_address_label">"Open %1$s"</string>
+    <string name="card_video_label">"Video by %1$s, %2$s. Open in the viewer"</string>
+    <string name="card_video_label_untitled">"Video, %1$s. Open in the viewer"</string>
+    <string name="card_link_example_comment">"This is the one I meant"</string>
+    <string name="card_link_example_title">"How a link card says where it leads"</string>
 </resources>

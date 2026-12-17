@@ -458,10 +458,12 @@ internal fun MessageContent(
     prefix: MessageTextPrefix? = null,
     media: @Composable () -> Unit,
 ) {
+    // A link that has a card is drawn as Links that have a card says (papo-link-cards-design
+    // §2.1); copies and edits keep reading the message's own blocks.
+    val blocks = message.drawnBlocks(LocalClientPreferences.current.cardLinks)
     Column(verticalArrangement = Arrangement.spacedBy(LocalMessageAppearance.current.contentGap)) {
         // The SDK hides text that only repeats the message's own media link (for example a GIF).
-        if (!message.hidesText && message.blocks.isNotEmpty())
-            MessageText(message.blocks, onActions, prefix)
+        if (!message.hidesText && blocks.isNotEmpty()) MessageText(blocks, onActions, prefix)
         else if (prefix != null) MarkdownPrefix(prefix)
         media()
     }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.papo.sdk.generated.FfiAuthorIdentity
 import com.papo.sdk.generated.FfiAvatarOwner
 import com.papo.sdk.generated.FfiBlock
+import com.papo.sdk.generated.FfiCardLinkSetting
 import com.papo.sdk.generated.FfiContent
 import com.papo.sdk.generated.FfiExternalAuthor
 import com.papo.sdk.generated.FfiMentionTarget
@@ -76,7 +77,15 @@ internal data class MessageItem(
     val operationDelivery: Delivery?,
     val hasMedia: Boolean,
     val message: FfiMessage?,
+    /**
+     * The blocks drawn under each position of Links that have a card that changes them
+     * (papo-link-cards-design §2.1); [blocks] stays the message's own, for copies and edits.
+     */
+    val cardLinkBlocks: Map<FfiCardLinkSetting, List<FfiBlock>> = emptyMap(),
 ) {
+    /** The blocks the row draws under [setting]. */
+    fun drawnBlocks(setting: FfiCardLinkSetting): List<FfiBlock> = cardLinkBlocks[setting] ?: blocks
+
     val pending: Boolean
         get() = delivery != null
 }
@@ -124,7 +133,8 @@ private fun AccountScope.messageItem(
     val view = message.snapshot()
     val attention = session.messageAttention(message, reply)
     val pendingEdit = (pending?.kind as? FfiOperationKind.Edit)
-    val blocks = pendingEdit?.let { parseMessageContent(it.content).blocks() } ?: content.blocks()
+    val drawn = pendingEdit?.let { parseMessageContent(it.content) } ?: content
+    val blocks = drawn.blocks()
     val own = view.ownReactions.orEmpty()
     val replyAuthorIdentity = (reply as? FfiReplyOriginal.Held)?.message?.snapshot()?.author
     return MessageItem(
@@ -161,6 +171,14 @@ private fun AccountScope.messageItem(
         operationDelivery = pending?.let { delivery(it.state) },
         hasMedia = !view.attachments.isNullOrEmpty() || !view.embeds.isNullOrEmpty(),
         message = message,
+        cardLinkBlocks =
+            if (view.embeds.isNullOrEmpty()) emptyMap()
+            else
+                listOf(FfiCardLinkSetting.ONE_LINE, FfiCardLinkSetting.IN_CARD)
+                    .mapNotNull { setting ->
+                        drawn.cardLinkBlocks(message, setting)?.let { setting to it }
+                    }
+                    .toMap(),
     )
 }
 

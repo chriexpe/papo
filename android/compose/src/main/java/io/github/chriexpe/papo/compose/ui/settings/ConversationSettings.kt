@@ -118,6 +118,7 @@ internal fun ConversationSettings(scope: AccountScope, serverName: String, onBac
     var highlights by remember { mutableStateOf(false) }
     var compacting by remember { mutableStateOf(false) }
     var storing by remember { mutableStateOf(false) }
+    var cardLinks by remember { mutableStateOf(false) }
     val switches = conversationSwitches.groupBy { it.group }
     SettingsPage(
         ui(R.string.conversations),
@@ -163,6 +164,18 @@ internal fun ConversationSettings(scope: AccountScope, serverName: String, onBac
                             onClick = { storing = true },
                         )
                     }
+                // Links that have a card ends Media (papo-link-cards-design §2.1): its sheet shows
+                // a message with a card under each choice.
+                if (group == ConversationGroup.Media)
+                    row {
+                        SettingRow(
+                            ui(R.string.card_link_setting),
+                            summary = ui(R.string.card_link_setting_summary),
+                            end = RowEnd.Choice(ui(prefs.cardLinks.labelId)),
+                            target = "card-links",
+                            onClick = { cardLinks = true },
+                        )
+                    }
                 // The highlights follow the conversation's own switches (desktop §8's order).
                 if (group == ConversationGroup.Conversation)
                     row {
@@ -179,6 +192,7 @@ internal fun ConversationSettings(scope: AccountScope, serverName: String, onBac
     }
     if (highlights) HighlightSettingsSheet(onDismiss = { highlights = false })
     if (storing) VideoStorageSheet(onDismiss = { storing = false })
+    if (cardLinks) CardLinksSheet(onDismiss = { cardLinks = false })
     if (compacting)
         PapoSheet(
             onDismiss = { compacting = false },

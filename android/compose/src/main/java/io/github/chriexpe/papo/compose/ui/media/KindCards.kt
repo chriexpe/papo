@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import com.papo.sdk.generated.FfiCardKind
 import com.papo.sdk.generated.FfiLinkCardView
 import io.github.chriexpe.papo.compose.R
@@ -100,7 +101,12 @@ internal val FfiLinkCardView.authorName: String?
  * link rules.
  */
 @Composable
-internal fun CardHeadline(card: FfiLinkCardView, text: AnnotatedString, style: TextStyle) {
+internal fun CardHeadline(
+    card: FfiLinkCardView,
+    text: AnnotatedString,
+    style: TextStyle,
+    maxLines: Int = Int.MAX_VALUE,
+) {
     val uriHandler = LocalUriHandler.current
     val page = remember(card.page) { card.page?.address?.let { markdownHref("", it) } }
     Text(
@@ -113,5 +119,7 @@ internal fun CardHeadline(card: FfiLinkCardView, text: AnnotatedString, style: T
             else Modifier,
         style = style,
         color = PapoTheme.colors.textPrimary,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
     )
 }

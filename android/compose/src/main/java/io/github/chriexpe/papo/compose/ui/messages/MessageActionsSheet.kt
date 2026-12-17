@@ -330,6 +330,7 @@ internal fun List<FfiBlock>.links(): List<String> = buildList {
         parts.forEach { part ->
             when (part) {
                 is FfiInline.Text -> part.link?.let(::add)
+                is FfiInline.LinkLine -> add(part.link)
                 is FfiInline.Spoiler -> inlines(part.children)
                 else -> {}
             }

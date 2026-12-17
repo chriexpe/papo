@@ -9,6 +9,7 @@ import io.github.chriexpe.papo.compose.ui.conversation.HistoryPrefetchTest
 import io.github.chriexpe.papo.compose.ui.conversation.StateMachineRegressionTest
 import io.github.chriexpe.papo.compose.ui.media.LinkCardRenders
 import io.github.chriexpe.papo.compose.ui.media.MediaLifecycleTest
+import io.github.chriexpe.papo.compose.ui.media.PortraitCardRenders
 import io.github.chriexpe.papo.compose.ui.media.ProviderPlayerTest
 import org.junit.runner.RunWith
 import org.junit.runners.Suite
@@ -25,5 +26,6 @@ import org.junit.runners.Suite
     MediaLifecycleTest::class,
     ProviderPlayerTest::class,
     LinkCardRenders::class,
+    PortraitCardRenders::class,
 )
 class AllTests

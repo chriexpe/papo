@@ -90,7 +90,12 @@ private fun MarkdownBlocks(
         blocks.forEachIndexed { index, block ->
             val first = prefix.takeIf { index == 0 }
             when (block) {
-                is FfiBlock.Paragraph -> MarkdownInline(block.inlines, bodyStyle, prefix = first)
+                is FfiBlock.Paragraph ->
+                    if (block.inlines.any { it is FfiInline.LinkLine })
+                        LinkLines(block.inlines, bodyStyle, first) { inlines, linePrefix ->
+                            MarkdownInline(inlines, bodyStyle, prefix = linePrefix)
+                        }
+                    else MarkdownInline(block.inlines, bodyStyle, prefix = first)
                 is FfiBlock.Heading ->
                     MarkdownInline(
                         block.inlines,
@@ -275,26 +280,26 @@ private fun MarkdownInline(
                     textDecoration = if (style.strikethrough) TextDecoration.LineThrough else null,
                 )
             )
+        fun linked(text: String, textStyle: FfiTextStyle, link: String?, hidden: Boolean) {
+            val hiding =
+                if (hidden) SpanStyle(color = Color.Transparent, background = concealed)
+                else SpanStyle()
+            withStyle(hiding.of(textStyle)) {
+                val href = link?.let { markdownHref("", it) }
+                if (href != null && !hidden)
+                    withLink(LinkAnnotation.Url(href, TextLinkStyles(SpanStyle(color = color)))) {
+                        append(text)
+                    }
+                else append(text)
+            }
+        }
         fun appendAll(parts: List<FfiInline>, hidden: Boolean) {
             val hiding =
                 if (hidden) SpanStyle(color = Color.Transparent, background = concealed)
                 else SpanStyle()
             parts.forEach { part ->
                 when (part) {
-                    is FfiInline.Text ->
-                        withStyle(hiding.of(part.style)) {
-                            val href = part.link?.let { markdownHref("", it) }
-                            if (href != null && !hidden)
-                                withLink(
-                                    LinkAnnotation.Url(
-                                        href,
-                                        TextLinkStyles(SpanStyle(color = color)),
-                                    )
-                                ) {
-                                    append(part.text)
-                                }
-                            else append(part.text)
-                        }
+                    is FfiInline.Text -> linked(part.text, part.style, part.link, hidden)
                     is FfiInline.Code ->
                         withStyle(
                             hiding.merge(
@@ -304,6 +309,8 @@ private fun MarkdownInline(
                             append(part.text)
                         }
                     FfiInline.LineBreak -> append("\n")
+                    // Only `LinkLines` draws these, each on its own line; drawn whole here.
+                    is FfiInline.LinkLine -> linked(part.text, part.style, part.link, hidden)
                     is FfiInline.Mention ->
                         when (val target = part.target) {
                             is FfiMentionTarget.User -> {

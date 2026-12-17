@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import com.papo.sdk.generated.FfiCallSettings
+import com.papo.sdk.generated.FfiCardLinkSetting
 import com.papo.sdk.generated.FfiCompactVideos
 import io.github.chriexpe.papo.compose.ui.messages.key
 import io.github.chriexpe.papo.compose.ui.settings.trustedDomain
@@ -158,6 +159,29 @@ internal class ClientPreferences(
     val joinMicrophoneOff
         get() = boolean(VoiceKeys.JOIN_MICROPHONE_OFF, false)
 
+    /**
+     * Links that have a card (papo-link-cards-design §2.1): whole, on one line, or given way to
+     * their card. This device's, like the desktop's; In the card by default (Christian,
+     * 2026-12-17).
+     */
+    val cardLinks: FfiCardLinkSetting
+        get() =
+            when (string(CARD_LINKS, "")) {
+                "whole" -> FfiCardLinkSetting.WHOLE
+                "one-line" -> FfiCardLinkSetting.ONE_LINE
+                else -> FfiCardLinkSetting.IN_CARD
+            }
+
+    fun setCardLinks(choice: FfiCardLinkSetting) =
+        set(
+            CARD_LINKS,
+            when (choice) {
+                FfiCardLinkSetting.WHOLE -> "whole"
+                FfiCardLinkSetting.ONE_LINE -> "one-line"
+                FfiCardLinkSetting.IN_CARD -> "in-card"
+            },
+        )
+
     /** Video storage (Conversations › Media); this device's, 512 MB by default. */
     val videoStorage: VideoStorage
         get() = VideoStorage.from(string(VIDEO_STORAGE, VideoStorage.Default.value))
@@ -190,6 +214,8 @@ internal const val PREFERENCES_FILE = "compose-appearance"
 private const val ANONYMIZE_NEW_ATTACHMENTS = "anonymize-new-attachments"
 
 private const val COMPACT_VIDEOS = "compact-videos"
+
+private const val CARD_LINKS = "card-links"
 
 /**
  * The device preferences as they stand, read once for work outside a composition (a file being

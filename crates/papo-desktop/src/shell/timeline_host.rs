@@ -116,7 +116,7 @@ impl TimelineHost for Shell {
     }
 
     fn timeline_wheeled(&mut self, key: TimelineKey) -> bool {
-        self.tabs.is_shown(key) && self.worked_outside()
+        self.tabs.is_shown(key) && (self.content.preview.take().is_some() | self.worked_outside())
     }
 
     fn message_hovered(&mut self, key: TimelineKey, message: Uuid, hovered: bool) -> bool {
@@ -201,10 +201,17 @@ impl TimelineHost for Shell {
         }
     }
 
-    fn link_menu_requested(&mut self, key: TimelineKey, url: String, at: [f32; 2], _tx: &mut Tx) {
+    fn link_menu_requested(
+        &mut self,
+        key: TimelineKey,
+        message: Uuid,
+        url: String,
+        at: [f32; 2],
+        _tx: &mut Tx,
+    ) {
         self.worked_outside();
         if self.tabs.is_shown(key) {
-            self.open_link_menu(key, url, at);
+            self.open_link_menu(key, message, url, at);
         }
     }
 

@@ -114,7 +114,7 @@ pub(super) fn text<S: TimelineHost>(
             .on_link_secondary(move |host: &mut S, id: &str, at, tx| {
                 let at = [at.x, at.y];
                 match Press::parse(id) {
-                    Some(Press::Url(url)) => host.link_menu_requested(key, url, at, tx),
+                    Some(Press::Url(url)) => host.link_menu_requested(key, message, url, at, tx),
                     _ => host.message_menu_requested(key, message, Some(at), tx),
                 }
             });

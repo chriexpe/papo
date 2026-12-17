@@ -451,7 +451,6 @@ async fn store_download(
     session.inner.epochs.validate(epoch.generation)?;
     let range = super::ranges::normalize(&source, &mut response)?;
     let bytes: Arc<[u8]> = response.bytes.into();
-    let digest = store.install(Arc::clone(&bytes)).await?;
     let text = |name| {
         response
             .headers
@@ -460,6 +459,16 @@ async fn store_download(
             .map(str::to_owned)
     };
     let content_type = text(reqwest::header::CONTENT_TYPE);
+    // The gallery relay is private, no-store. Share the result only with
+    // current waiters, without installing a file or an account grant.
+    if matches!(source, MediaSource::EmbedPicture { .. }) {
+        return Ok(MediaData {
+            bytes,
+            content_type,
+            range,
+        });
+    }
+    let digest = store.install(Arc::clone(&bytes)).await?;
     store
         .grant(
             session.clone(),

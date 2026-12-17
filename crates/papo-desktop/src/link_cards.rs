@@ -16,16 +16,21 @@ use crate::media_store::MediaKey;
 use crate::message_media::received::MediaAt;
 use crate::provider_players::PlayerKey;
 
+mod fields;
+pub(crate) mod gallery;
 pub(crate) mod player;
 pub(crate) mod provider_marks;
 mod refused;
 mod track;
 pub(crate) mod view;
+pub(crate) mod words;
 
 /// What a press on a card asks for, besides its picture's (which are media presses) and its
 /// title's (a link press).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum CardPress {
+    /// Read the supplied text for this embed without contacting the provider.
+    QuickPreview(Uuid),
     /// The card's menu, beside the pointer at `at` (window points).
     Menu([f32; 2]),
     /// A provider video's play disc where it never plays (pins, search, a confirmation): the
@@ -62,9 +67,19 @@ pub(crate) fn media_item(message: &Message, index: usize, shown: bool) -> Option
     if index < attachments.len() {
         return Some(MediaItem::Attachment);
     }
-    let preview = previews(message, shown)
+    let relative = index - attachments.len();
+    let mut preview = previews(message, shown)
         .into_iter()
-        .nth(index - attachments.len())?;
+        .nth(relative % papo_sdk_ui::MAX_PREVIEWS)?;
+    // Reserve the first three slots for original cards, then one group per gallery position.
+    if let Some(photo) = (relative / papo_sdk_ui::MAX_PREVIEWS).checked_sub(1) {
+        let LinkPreview::Card(card) = &mut preview else {
+            return None;
+        };
+        card.picture = Some(card.pictures.get(photo)?.clone());
+        card.video = None;
+        card.track = None;
+    }
     Some(MediaItem::Preview(Box::new(preview)))
 }
 
@@ -128,6 +143,12 @@ pub(crate) fn picture_key(
     account: AccountId,
     preview: &LinkPreview,
 ) -> Option<(MediaKey, MediaSource)> {
+    if let MediaSource::EmbedPicture { embed, picture } = picture_of(preview)?.source {
+        return Some((
+            MediaKey::gallery(account, embed, picture),
+            MediaSource::EmbedPicture { embed, picture },
+        ));
+    }
     let (embed, revision) = relayed_picture(preview)?;
     Some((
         MediaKey::embed_picture(account, embed, revision),

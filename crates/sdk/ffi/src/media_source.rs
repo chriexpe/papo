@@ -79,6 +79,20 @@ pub enum FfiMediaSource {
         /// Exact backend revision text identifying this representation.
         revision: String,
     },
+    /// The relayed author image in the embed response.
+    EmbedAvatar {
+        /// Parent embed UUID.
+        embed: String,
+        /// Exact revision text.
+        revision: String,
+    },
+    /// A relayed gallery photo.
+    EmbedPicture {
+        /// Parent embed UUID.
+        embed: String,
+        /// Scoped picture UUID.
+        picture: String,
+    },
     /// An inclusive encoded byte range; this never grants access to a larger representation.
     Range {
         /// Whole representation eligible for a bounded range request.
@@ -127,6 +141,14 @@ impl TryFrom<FfiMediaSource> for sdk::MediaSource {
                 embed: parse_uuid(&embed)?,
                 revision,
             },
+            FfiMediaSource::EmbedAvatar { embed, revision } => Self::EmbedAvatar {
+                embed: parse_uuid(&embed)?,
+                revision,
+            },
+            FfiMediaSource::EmbedPicture { embed, picture } => Self::EmbedPicture {
+                embed: parse_uuid(&embed)?,
+                picture: parse_uuid(&picture)?,
+            },
             FfiMediaSource::Range {
                 source,
                 start_bytes,
@@ -168,6 +190,14 @@ impl From<sdk::MediaSource> for FfiMediaSource {
             sdk::MediaSource::EmbedImage { embed, revision } => Self::EmbedImage {
                 embed: embed.to_string(),
                 revision,
+            },
+            sdk::MediaSource::EmbedAvatar { embed, revision } => Self::EmbedAvatar {
+                embed: embed.to_string(),
+                revision,
+            },
+            sdk::MediaSource::EmbedPicture { embed, picture } => Self::EmbedPicture {
+                embed: embed.to_string(),
+                picture: picture.to_string(),
             },
             sdk::MediaSource::Range {
                 source,

@@ -28,8 +28,40 @@ replacement rather than repeatedly accepting an unusable 304 response.
 An embed's picture (`EmbedImage`) is the one the backend downloaded and relays as
 base64 inside `GET /embeds/{id}`; its key carries the embed's `fetched_at` (else
 `created_at`), because a refetch keeps the embed's ID and may change the picture.
-No embed address (page, media, player, author or icon) is ever fetched, so
-showing a card never contacts the site; the answer is read up to 16 MiB.
+The author picture (`EmbedAvatar`) uses the same relay and revision with a separate
+key and the `author_image_data` field. The SDK rejects a response carrying a newer
+revision than the one requested. The JSON response is limited to 16 MiB.
+
+Gallery photos (`EmbedPicture`) use `GET /embeds/{id}/pictures/{picture_id}`.
+The server assigns a new picture ID on each refresh. The SDK shares a response
+among current waiters and respects the relay's `no-store` policy. A subsequent
+fetch or explicit `save_embed_picture` asks the backend for authorization again.
+Showing a card contacts only the account's Papo server.
+
+## Link cards
+
+Use `link_previews` in Rust or `FfiMessage.linkPreviews()` in Kotlin for the
+ordered, capped list. Unknown or absent kinds use the generic layout. The SDK
+keeps the legacy title, fields and thumbnail for older layouts. For a rich post,
+use the structured author in place of the combined title, the quote in place of
+the compatibility field, and the ordered pictures in place of the thumbnail.
+Use the thumbnail as a fallback or video poster.
+
+Use `opens_preview()` (the snapshot's `opensPreview` in Kotlin) for the body press
+and menu action. Short posts can open for reading and selection. When there is
+no reader, allow text selection in the row. Inside the reader, `copy_text()`
+(`copyText()` in Kotlin) returns the body and quoted text with their paragraph
+breaks, falling back to the title. Keep Copy link separate.
+
+For cards that open, measure the body and quote at the row's final width using
+their shared line limits. Pass the two overflow flags to `can_preview`
+(`canPreview` in Kotlin) to decide whether to show Read more. The SDK accounts
+for hidden gallery items. A server-side truncation flag alone cannot reveal
+more text. The reader uses the original description, quote and entire picture
+list. Video takes the row's media slot on a mixed post. Player allowlisting and
+consent remain independent of card kind.
+
+## Encoded media
 Ranges validate Content-Range and response length; an ignored Range response is
 sliced to the requested bounded interval. A partial grant never grants the full
 object. Responses are capped at 100 MiB with two concurrent media fetches.

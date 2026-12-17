@@ -3,6 +3,8 @@
 use crate::{Error, RestClient, Uuid, routes};
 use reqwest::header;
 
+mod embed_picture;
+
 /// Maximum encoded size accepted for small visual representations (avatars, thumbnails, embed
 /// images) so concurrent interactive downloads stay within a tight memory ceiling.
 pub const SMALL_VISUAL_LIMIT_BYTES: usize = 10 * 1024 * 1024;

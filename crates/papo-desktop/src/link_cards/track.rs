@@ -1,5 +1,5 @@
-//! A provider's track in its card (`docs/design.md` §15.4): at rest the 96 pt cover with its
-//! 36 pt play disc, the title (the card's link) and the description beside it; from the ask on,
+//! A provider's track in its card (`docs/design.md` §15.4): at rest the 56 pt cover with its
+//! 36 pt play disc, the title (the card's link) and the artist beside it; from the ask on,
 //! the strip, 152 pt tall and as wide as Embed size allows, in the same place, with the
 //! player's states (`player`). A press anywhere on the cover plays, as the disc does. Pure.
 
@@ -10,9 +10,8 @@ use super::player::{self, PlayerBox, play_disc_of, poster_press};
 use super::provider_marks::provider_chip;
 use super::view::{shown_picture, title_text};
 use crate::design::{
-    CARD_DESCRIPTION_LINES, Look, MESSAGE_BLOCK_GAP, PLAYER_COVER_DISC_PT, PLAYER_COVER_GAP_PT,
-    PLAYER_COVER_ICON_PT, PLAYER_COVER_PT, PLAYER_STRIP_PT, RADIUS_CARD, RADIUS_CONTROL,
-    TYPE_SMALL,
+    Look, MESSAGE_BLOCK_GAP, PLAYER_COVER_DISC_PT, PLAYER_COVER_GAP_PT, PLAYER_COVER_ICON_PT,
+    PLAYER_COVER_PT, PLAYER_STRIP_PT, RADIUS_CARD, RADIUS_CONTROL, TYPE_SMALL,
 };
 use crate::message_media::received::{MediaAt, MediaStyle, picture_cell};
 use crate::provider_players::{Phase, PlayerKey};
@@ -80,13 +79,31 @@ fn cover_row<S: TimelineHost>(track: &TrackCard<'_>, style: &MediaStyle, look: &
             look,
         ));
     }
-    if let Some(description) = &card.description {
+    if let Some(description) = &card.author {
         words = words.child(
             text(description.clone())
                 .font(look.font(TYPE_SMALL))
                 .color(look.palette.text_secondary)
-                .max_lines(CARD_DESCRIPTION_LINES)
+                .truncate()
                 .w_full(),
+        );
+    }
+    if let Some(seconds) = card.details.duration_seconds {
+        words = words.child(
+            row()
+                .w_full()
+                .items_center()
+                .gap(look.space(MESSAGE_BLOCK_GAP))
+                .child(
+                    el().grow(1.0)
+                        .h(crate::design::CARD_RULE_PT)
+                        .fill(look.palette.line_strong),
+                )
+                .child(
+                    text(strings::clock(u64::from(seconds) * 1000))
+                        .font(look.font(crate::design::TYPE_CODE))
+                        .color(look.palette.text_muted),
+                ),
         );
     }
     // The strip takes the cover row's place: its box is known before play, so the page opens
@@ -94,7 +111,11 @@ fn cover_row<S: TimelineHost>(track: &TrackCard<'_>, style: &MediaStyle, look: &
     let strip_width = strip_width(track);
     row()
         .w_full()
-        .items_start()
+        .items_center()
+        .fill(look.palette.surface_sidebar)
+        .border(crate::design::PILL_OUTLINE_PT, look.palette.line_subtle)
+        .radius(look.radius(RADIUS_CARD))
+        .padding(look.space(crate::design::SPACE_SM))
         .gap(PLAYER_COVER_GAP_PT)
         .on_layout_tx(move |host: &mut S, rect: [f32; 4], tx: &mut Tx| {
             host.player_moved(key, [rect[0], rect[1], strip_width, PLAYER_STRIP_PT]);

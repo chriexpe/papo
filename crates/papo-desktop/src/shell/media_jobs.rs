@@ -75,9 +75,13 @@ impl Shell {
             (MediaOf::Attachment, Fetch::Original | Fetch::Animation) => {
                 Some(MediaSource::Attachment(job.key.id))
             }
-            (MediaOf::EmbedPicture { .. } | MediaOf::External { .. }, _) => {
-                self.relayed.get(&job.key).cloned()
-            }
+            (
+                MediaOf::Gallery { .. }
+                | MediaOf::EmbedAvatar { .. }
+                | MediaOf::EmbedPicture { .. }
+                | MediaOf::External { .. },
+                _,
+            ) => self.relayed.get(&job.key).cloned(),
             (MediaOf::OwnedGif, _) => Some(MediaSource::OwnedGif(job.key.id)),
             (MediaOf::EmbedClip, _) => None,
         }

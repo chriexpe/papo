@@ -38,6 +38,11 @@ pub(crate) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> El {
     });
     // The grain lies over everything (`docs/design.md` §4), taking no
     // input.
+    let reader = shell
+        .content
+        .preview
+        .as_ref()
+        .and_then(|_| cx.window_layout("quick-preview"));
     let root = col()
         .key(ROOT_KEY)
         .w_full()
@@ -53,7 +58,12 @@ pub(crate) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> El {
             }
         })
         // Any press ends a control's tooltip, as Rune's own.
-        .on_any_press(|shell: &mut Shell, _button, _press, tx| {
+        .on_any_press(move |shell: &mut Shell, _button, press, tx| {
+            if let Some([x, y, w, h]) = reader
+                && (press.x < x || press.x >= x + w || press.y < y || press.y >= y + h)
+            {
+                shell.content.preview = None;
+            }
             crate::tooltip::TooltipHost::tooltip_dismissed(shell, tx);
         });
     #[cfg(windows)]
@@ -128,6 +138,7 @@ fn body(shell: &Shell, look: &Look, cx: &mut Cx<Shell>) -> El {
                         cx,
                     ));
                 }
+                app = app.children(shell.quick_preview(&look, cx));
                 if let Some(picker) = &shell.picker {
                     app = app.child(super::picker::view(shell, picker, &look, cx));
                 }
@@ -358,7 +369,12 @@ fn timeline_style(
         time: shell.local_time.clone(),
         today: shell.today,
         hourglass: shell.conversations.settings().unread_hourglass,
-        selected,
+        selected: shell
+            .content
+            .preview
+            .as_ref()
+            .map(|reading| reading.at.message)
+            .or(selected),
         reacting: shell.reacting(),
         insets_pt,
         unsent: shell.unsent.clone(),

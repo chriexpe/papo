@@ -5,6 +5,7 @@ use std::sync::Arc;
 use papo_sdk_ui as ui;
 
 use crate::{
+    card_details::{FfiCardDetails, FfiCardKind},
     error::FfiError,
     media_source::FfiMediaSource,
     message::FfiMessage,
@@ -149,6 +150,24 @@ impl From<ui::CardPicture> for FfiCardPicture {
     }
 }
 
+/// One photo with its text alternative, separate from the standalone GIF record.
+#[derive(Clone, uniffi::Record)]
+pub struct FfiGalleryPicture {
+    /// Image data and the authenticated source.
+    pub picture: FfiCardPicture,
+    /// Provider-supplied text alternative.
+    pub alt_text: Option<String>,
+}
+
+impl From<ui::CardPicture> for FfiGalleryPicture {
+    fn from(mut value: ui::CardPicture) -> Self {
+        Self {
+            alt_text: value.alt_text.take(),
+            picture: value.into(),
+        }
+    }
+}
+
 /// A provider player or a server-relayed clip, preserving their different load policies.
 #[derive(Clone, uniffi::Enum)]
 pub enum FfiCardVideo {
@@ -185,6 +204,20 @@ impl From<ui::CardVideo> for FfiCardVideo {
 /// One shared card anatomy; absent parts remain absent.
 #[derive(Clone, uniffi::Record)]
 pub struct FfiLinkCardView {
+    /// Shared classification, including the generic fallback.
+    pub kind: FfiCardKind,
+    /// Full optional metadata for this card.
+    pub details: FfiCardDetails,
+    /// Available gallery photos in viewer order.
+    pub pictures: Vec<FfiGalleryPicture>,
+    /// Whether the body opens Quick Preview instead of allowing inline selection.
+    pub opens_preview: bool,
+    /// Gallery cells visible in a timeline row.
+    pub row_picture_count: u64,
+    /// Maximum wrapped body lines in the row.
+    pub body_lines: u32,
+    /// Maximum wrapped quote lines in the row.
+    pub quote_lines: u32,
     /// Backend embed identity.
     pub embed_id: String,
     /// Page opened by the title or explicit native link action.
@@ -228,6 +261,13 @@ impl FfiLinkCard {
     pub fn snapshot(&self) -> FfiLinkCardView {
         let value = &self.inner;
         FfiLinkCardView {
+            kind: value.kind.into(),
+            details: value.details.clone().into(),
+            pictures: value.pictures.iter().cloned().map(Into::into).collect(),
+            opens_preview: value.opens_preview(),
+            row_picture_count: value.row_picture_count() as u64,
+            body_lines: value.kind.body_lines(),
+            quote_lines: ui::LinkCard::QUOTE_LINES,
             embed_id: value.embed.to_string(),
             page: value.page.clone().map(Into::into),
             colour: value.colour.map(Into::into),
@@ -248,6 +288,18 @@ impl FfiLinkCard {
             track: value.track.clone().map(|inner| Arc::new(inner.into())),
             footer: value.footer.clone(),
         }
+    }
+
+    /// Text for the reader clipboard action, including one level of quotation.
+    #[must_use]
+    pub fn copy_text(&self) -> Option<String> {
+        self.inner.copy_text()
+    }
+
+    /// Pass native layout overflow for the body and quote to the shared preview rule.
+    #[must_use]
+    pub fn can_preview(&self, body_clipped: bool, quote_clipped: bool) -> bool {
+        self.inner.can_preview(body_clipped, quote_clipped)
     }
 
     /// Applies the SDK's picture, clip and provider-poster geometry inside native measured bounds.
@@ -305,3 +357,6 @@ impl FfiMessage {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

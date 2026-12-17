@@ -20,6 +20,10 @@ impl MediaStore {
         source: &MediaSource,
         repair: bool,
     ) -> Result<Option<(Reference, MediaData)>, MediaError> {
+        // Gallery IDs can be revoked independently. The relay specifies no-store.
+        if matches!(source, MediaSource::EmbedPicture { .. }) {
+            return Ok(None);
+        }
         let read_pool = if source.is_small_visual() {
             &self.small_reads
         } else {

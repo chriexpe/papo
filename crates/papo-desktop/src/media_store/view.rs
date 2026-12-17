@@ -26,12 +26,22 @@ pub(crate) enum MediaOf {
     /// An embed's relayed picture (a link card's, a video's poster, a GIF link's) at a
     /// revision: a refetch that may change the picture keeps the embed's UUID, so the revision
     /// (hashed; its SDK source carries it whole) makes the new picture another key.
-    EmbedPicture { revision: u64 },
+    EmbedPicture {
+        revision: u64,
+    },
+    Gallery {
+        embed: Uuid,
+    },
+    EmbedAvatar {
+        revision: u64,
+    },
     /// An embed's relayed clip, a post's own video.
     EmbedClip,
     /// A picture fetched from its own address, not through the server: a GIF in the picker's
     /// GIF tab (§16.3), by its URL (hashed; its SDK source carries it whole).
-    External { url: u64 },
+    External {
+        url: u64,
+    },
     /// The account's own copy of a GIF (§16.4), by its SDK identity: a picker tile.
     OwnedGif,
 }
@@ -58,6 +68,22 @@ impl MediaKey {
                 revision: hasher.finish(),
             },
         }
+    }
+
+    pub(crate) fn gallery(account: AccountId, embed: Uuid, picture: Uuid) -> MediaKey {
+        MediaKey {
+            account,
+            id: picture,
+            of: MediaOf::Gallery { embed },
+        }
+    }
+
+    pub(crate) fn embed_avatar(account: AccountId, embed: Uuid, revision: &str) -> MediaKey {
+        let mut key = Self::embed_picture(account, embed, revision);
+        if let MediaOf::EmbedPicture { revision } = key.of {
+            key.of = MediaOf::EmbedAvatar { revision };
+        }
+        key
     }
 
     /// Embed `embed`'s relayed clip as `account` sees it.
@@ -98,7 +124,8 @@ impl MediaKey {
         let of = match self.of {
             MediaOf::Attachment | MediaOf::OwnedGif => 0,
             MediaOf::EmbedClip => 1,
-            MediaOf::EmbedPicture { revision } => revision,
+            MediaOf::Gallery { .. } => 2,
+            MediaOf::EmbedPicture { revision } | MediaOf::EmbedAvatar { revision } => revision,
             MediaOf::External { url } => url,
         };
         (self.id, of)
@@ -110,7 +137,14 @@ impl MediaKey {
         match self.of {
             MediaOf::Attachment => Some(papo_sdk::MediaSource::Attachment(self.id)),
             MediaOf::EmbedClip => Some(papo_sdk::MediaSource::EmbedVideo(self.id)),
-            MediaOf::EmbedPicture { .. } | MediaOf::External { .. } | MediaOf::OwnedGif => None,
+            MediaOf::Gallery { embed } => Some(papo_sdk::MediaSource::EmbedPicture {
+                embed,
+                picture: self.id,
+            }),
+            MediaOf::EmbedAvatar { .. }
+            | MediaOf::EmbedPicture { .. }
+            | MediaOf::External { .. }
+            | MediaOf::OwnedGif => None,
         }
     }
 }

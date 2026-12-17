@@ -214,3 +214,101 @@ fn offers_click(rt: &Runtime<Shell>, key: &str) -> bool {
         .and_then(serde_json::Value::as_array)
         .is_some_and(|actions| actions.iter().any(|action| action == "click"))
 }
+
+#[test]
+fn quick_preview_holds_the_pointer_and_returns_focus_to_its_message() {
+    use super::replying::{item, lia, message_id};
+    use crate::timeline::{OpenTimeline, rows::message_part_key};
+    use papo_sdk_ui::TimelineItem;
+    use std::sync::Arc;
+
+    let mut rt = conversation("");
+    let clipboard = rune::clipboard::memory();
+    rt.use_clipboard(&clipboard);
+    let id = message_id(1);
+    rt.update(|shell, _| {
+        let open = shell.tabs.shown_mut().unwrap();
+        let mut row = item(1, lia(), "", None);
+        let Some(TimelineItem::Message { message, .. }) = Arc::get_mut(&mut row) else {
+            panic!("expected message")
+        };
+        Arc::make_mut(message).embeds = Some(vec![papo_sdk::Embed {
+            id: Some(papo_sdk::Uuid::from_u128(8).to_string()),
+            url: Some("https://news.example/story".into()),
+            kind: Some("post".into()),
+            description: Some("line\n".repeat(12)),
+            ..Default::default()
+        }]);
+        let mut timeline = OpenTimeline::loaded(open.key, vec![row].into());
+        timeline.resources = open.resources.clone();
+        *open = timeline;
+    });
+    for _ in 0..4 {
+        rt.frame(FRAME_S);
+    }
+    let body = format!("media-{id}-0-card-body");
+    assert!(rt.find(&body).is_some());
+    assert!(rt.find(&format!("media-{id}-0-card-more")).is_some());
+    let bounds = |rt: &Runtime<Shell>| {
+        rt.elements()
+            .into_iter()
+            .find(|item| item.key.as_deref() == Some(body.as_str()))
+            .unwrap()
+            .rect
+    };
+    let rect = bounds(&rt);
+    let (x, y) = rt.find(&body).unwrap();
+    rt.pointer_move(x, y);
+    rt.frame(FRAME_S);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(FRAME_S);
+    assert!(
+        rt.state.content.preview.is_some(),
+        "body press was not handled at {x} {y}, hovered {:?}",
+        pointed_at(&mut rt, (x, y))
+    );
+    for _ in 0..12 {
+        rt.frame(FRAME_S);
+    }
+    assert!(rt.state.content.preview.is_some());
+    assert!(
+        rt.find("quick-preview-description").is_some(),
+        "panel {:?} card {:?} conversation {:?} root {:?}",
+        rt.find("quick-preview"),
+        rt.find(&format!("media-{id}-0-card")),
+        rt.find("conversation"),
+        rt.find(super::super::view::ROOT_KEY)
+    );
+    holds_the_pointer(&mut rt, "quick-preview", PressedKeyboard::TakenBySurface);
+    let (x, y) = empty_spot(&mut rt, "quick-preview");
+    rt.wheel(x, y, 120.0);
+    rt.frame(FRAME_S);
+    assert!(rt.find("quick-preview").is_some());
+    chord(&mut rt, 'a');
+    chord(&mut rt, 'c');
+    assert!(clipboard.text().is_some_and(|text| text.contains("line")));
+    click(&mut rt, "quick-preview-copy-text");
+    assert_eq!(
+        clipboard.text().map(|text| text.to_string()),
+        Some("line\n".repeat(12).trim().to_owned())
+    );
+    assert!(rt.find("quick-preview-copy").is_some());
+    super::press(&mut rt, Key::Escape);
+    for _ in 0..16 {
+        rt.frame(FRAME_S);
+    }
+    assert!(rt.find("quick-preview").is_none());
+    assert_eq!(focused(&rt), Some(message_part_key(id)));
+    assert_eq!(bounds(&rt), rect);
+    click(&mut rt, &body);
+    rt.frame(FRAME_S);
+    assert!(rt.find("quick-preview").is_some());
+    rt.pointer_down(1.0, 1.0);
+    rt.pointer_up(1.0, 1.0);
+    for _ in 0..16 {
+        rt.frame(FRAME_S);
+    }
+    rt.frame(FRAME_S);
+    assert!(rt.find("quick-preview").is_none());
+}

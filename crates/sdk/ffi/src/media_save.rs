@@ -201,6 +201,26 @@ impl FfiSession {
                 .save_attachment(parse_uuid(id)?, target.into()),
         ))
     }
+    /// Starts a gallery save through the account's picture relay.
+    ///
+    /// # Errors
+    /// Returns closed for a retired session or invalid input for malformed UUIDs.
+    pub fn save_embed_picture(
+        &self,
+        embed: &str,
+        picture: &str,
+        target: FfiSaveTarget,
+    ) -> Result<Arc<FfiMediaSave>, FfiError> {
+        self.ensure_open()?;
+        Ok(FfiMediaSave::from_sdk(
+            self.inner.media().save_embed_picture(
+                parse_uuid(embed)?,
+                parse_uuid(picture)?,
+                target.into(),
+            ),
+        ))
+    }
+
     /// Start an SDK save job for the exact backend embed-image revision.
     ///
     /// # Errors

@@ -174,3 +174,16 @@ fn a_role_colour_that_already_reads_keeps_its_lightness() {
     let name = floors::role_name(role, &palette);
     assert!((name.to_oklab()[0] - role.to_oklab()[0]).abs() < 1e-3);
 }
+
+#[test]
+fn issue_and_pull_request_marks_are_readable_in_every_theme() {
+    for theme in THEMES {
+        let p = Palette::new(theme);
+        for ink in [p.success, p.danger, p.text_muted, merged_ink()] {
+            let rule = card_rule(ink, &p);
+            assert!(contrast(rule, p.surface_content) >= CARD_RULE_FLOOR);
+            let badge = p.surface_content.mix(rule, 0.14);
+            assert!(contrast(p.text_primary, badge) >= 4.5);
+        }
+    }
+}

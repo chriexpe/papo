@@ -71,6 +71,10 @@ pub(crate) enum MenuAction {
     },
     /// Open `url`, as a click on it would.
     OpenLink { key: TimelineKey, url: String },
+    PreviewCard {
+        at: crate::message_media::received::MediaAt,
+        embed: Uuid,
+    },
     /// Copy `url`.
     CopyLink(String),
     /// What a provider video's menu does with its player (§15.6).

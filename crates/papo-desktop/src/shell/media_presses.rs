@@ -48,6 +48,10 @@ pub(super) enum SavedSource {
     /// An attachment's original.
     Attachment(papo_sdk::Uuid),
     /// An embed's relayed picture.
+    Gallery {
+        embed: papo_sdk::Uuid,
+        picture: papo_sdk::Uuid,
+    },
     EmbedImage {
         embed: papo_sdk::Uuid,
         revision: String,
@@ -266,6 +270,9 @@ impl Shell {
             };
             let mut handle = match source {
                 SavedSource::Attachment(id) => session.media().save_attachment(id, target),
+                SavedSource::Gallery { embed, picture } => {
+                    session.media().save_embed_picture(embed, picture, target)
+                }
                 SavedSource::EmbedImage { embed, revision } => {
                     session.media().save_embed_image(embed, revision, target)
                 }

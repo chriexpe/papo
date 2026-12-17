@@ -1,0 +1,362 @@
+//! Typed link metadata and row policy. Clients measure wrapping at the actual font and width.
+
+use super::{AttachmentKind, CardPicture, LinkCard, MediaSize, text};
+use crate::{ALBUM_CELLS, AlbumLayout};
+use papo_sdk::{Embed, EmbedQuote, MediaSource, Uuid};
+
+/// Maximum number of relayed photos in the backend contract.
+const MAX_PICTURES: usize = 8;
+
+/// Server-selected layout. Playback uses a separate provider allowlist.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum CardKind {
+    /// Older servers, custom embeds and unrecognized kinds.
+    #[default]
+    Generic,
+    /// Social post.
+    Post,
+    /// Community headline and excerpt.
+    CommunityPost,
+    /// Code repository.
+    Repository,
+    /// Issue.
+    Issue,
+    /// Pull request.
+    PullRequest,
+    /// Video page.
+    Video,
+    /// Music track.
+    Track,
+    /// Article excerpt.
+    Article,
+}
+
+impl CardKind {
+    pub(super) fn of(embed: &Embed) -> Self {
+        if embed.source_type.as_deref() == Some("custom") {
+            return Self::Generic;
+        }
+        match embed.kind.as_deref() {
+            Some("post") => Self::Post,
+            Some("community_post") => Self::CommunityPost,
+            Some("repository") => Self::Repository,
+            Some("issue") => Self::Issue,
+            Some("pull_request") => Self::PullRequest,
+            Some("video") => Self::Video,
+            Some("track") => Self::Track,
+            Some("article") => Self::Article,
+            _ => Self::Generic,
+        }
+    }
+
+    /// Maximum wrapped body lines at initial layout.
+    #[must_use]
+    pub fn body_lines(self) -> u32 {
+        match self {
+            Self::Post => 8,
+            Self::Article | Self::CommunityPost => 3,
+            _ => 2,
+        }
+    }
+}
+
+/// Recognized issue and pull request states. Unknown states have no badge.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum CardState {
+    /// Open for work.
+    Open,
+    /// Closed without merging.
+    Closed,
+    /// Merged pull request.
+    Merged,
+    /// Draft pull request.
+    Draft,
+}
+
+/// A single quoted post without recursive previews.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CardQuote {
+    /// Display name.
+    pub author_name: Option<String>,
+    /// Provider handle.
+    pub author_handle: Option<String>,
+    /// Available text with paragraph breaks.
+    pub text: Option<String>,
+    /// Original timestamp.
+    pub published_at: Option<String>,
+    /// The server shortened the source text.
+    pub truncated: bool,
+}
+
+impl CardQuote {
+    fn of(quote: &EmbedQuote) -> Option<Self> {
+        let result = Self {
+            author_name: text(quote.author_name.as_deref()),
+            author_handle: text(quote.author_handle.as_deref()),
+            text: text(quote.text.as_deref()),
+            published_at: text(quote.published_at.as_deref()),
+            truncated: quote.truncated.unwrap_or_default(),
+        };
+        (result.text.is_some() || result.author_name.is_some() || result.author_handle.is_some())
+            .then_some(result)
+    }
+}
+
+/// Additional metadata. The original title and fields remain available to legacy layouts.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CardDetails {
+    /// Post author display name, separate from the legacy combined title.
+    pub author_name: Option<String>,
+    /// Provider handle.
+    pub author_handle: Option<String>,
+    /// Relayed author picture.
+    pub avatar: Option<MediaSource>,
+    /// Source publication timestamp.
+    pub published_at: Option<String>,
+    /// Server-side shortening independent of the row's line clamp.
+    pub truncated: bool,
+    /// Structured quote to display in place of the compatibility field.
+    pub quote: Option<CardQuote>,
+    /// The relayed media belong to the quoted post.
+    pub media_from_quote: bool,
+    /// Community name.
+    pub community: Option<String>,
+    /// Length of the track or video in seconds.
+    pub duration_seconds: Option<u32>,
+    /// Estimated reading time in minutes.
+    pub reading_minutes: Option<u32>,
+    /// Repository in owner/name form.
+    pub repository: Option<String>,
+    /// Primary language.
+    pub language: Option<String>,
+    /// Star count, including an explicit zero.
+    pub stars: Option<u64>,
+    /// License identifier.
+    pub license: Option<String>,
+    /// Last repository or issue update.
+    pub updated_at: Option<String>,
+    /// Issue or pull request number.
+    pub number: Option<u32>,
+    /// Recognized badge state.
+    pub state: Option<CardState>,
+    /// Comment count, including an explicit zero.
+    pub comments: Option<u64>,
+    /// Nonempty label names in server order.
+    pub labels: Vec<String>,
+}
+
+impl CardDetails {
+    pub(super) fn of(id: Uuid, wire: &Embed, kind: CardKind) -> Self {
+        let mut result = Self::default();
+        if let Some(media) = wire
+            .author
+            .as_ref()
+            .and_then(|author| author.media.as_ref())
+            && media.mime_type.as_deref().is_some_and(is_photo)
+        {
+            result.avatar = Some(MediaSource::EmbedAvatar {
+                embed: id,
+                revision: revision(wire),
+            });
+        }
+        let Some(data) = &wire.details else {
+            return result;
+        };
+        result.truncated = data.truncated.unwrap_or_default();
+        if kind == CardKind::Generic {
+            return result;
+        }
+        result.published_at = text(data.published_at.as_deref());
+        result.duration_seconds = positive(data.duration_seconds).filter(|s| *s <= 86_400);
+        match kind {
+            CardKind::Post => {
+                result.author_name = text(data.author_name.as_deref());
+                result.author_handle = text(data.author_handle.as_deref());
+                result.quote = data.quote.as_ref().and_then(CardQuote::of);
+                result.media_from_quote = data.media_from_quote.unwrap_or_default();
+            }
+            CardKind::CommunityPost => result.community = text(data.community.as_deref()),
+            CardKind::Article => result.reading_minutes = positive(data.reading_minutes),
+            CardKind::Repository | CardKind::Issue | CardKind::PullRequest => {
+                result.repository = text(data.repository.as_deref());
+                result.updated_at = text(data.updated_at.as_deref());
+                if kind == CardKind::Repository {
+                    result.language = text(data.language.as_deref());
+                    result.stars = data.stars.and_then(|count| count.try_into().ok());
+                    result.license = text(data.license.as_deref());
+                } else {
+                    result.number = positive(data.number);
+                    result.state = match data.state.as_deref() {
+                        Some("open") => Some(CardState::Open),
+                        Some("closed") => Some(CardState::Closed),
+                        Some("merged") if kind == CardKind::PullRequest => Some(CardState::Merged),
+                        Some("draft") if kind == CardKind::PullRequest => Some(CardState::Draft),
+                        _ => None,
+                    };
+                    result.comments = data.comments.and_then(|count| count.try_into().ok());
+                    result.labels = data
+                        .labels
+                        .iter()
+                        .flatten()
+                        .filter_map(|s| text(Some(s)))
+                        .take(16)
+                        .collect();
+                }
+            }
+            _ => {}
+        }
+        result
+    }
+}
+
+fn positive(value: Option<i64>) -> Option<u32> {
+    u32::try_from(value?).ok().filter(|n| *n > 0)
+}
+
+pub(super) fn revision(wire: &Embed) -> String {
+    wire.fetched_at
+        .as_ref()
+        .or(wire.created_at.as_ref())
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn is_photo(mime: &str) -> bool {
+    matches!(
+        AttachmentKind::from_mime(mime, None),
+        AttachmentKind::Image | AttachmentKind::Gif
+    )
+}
+
+pub(super) fn gallery(embed: Uuid, wire: &Embed, kind: CardKind) -> Vec<CardPicture> {
+    if !matches!(kind, CardKind::Post | CardKind::CommunityPost) {
+        return Vec::new();
+    }
+    let mut seen = Vec::new();
+    wire.pictures
+        .iter()
+        .flatten()
+        .take(MAX_PICTURES)
+        .filter_map(|item| {
+            let picture = item.id.parse::<Uuid>().ok()?;
+            if picture.is_nil() || seen.contains(&picture) || !is_photo(&item.mime_type) {
+                return None;
+            }
+            seen.push(picture);
+            let mime = item.mime_type.trim().to_ascii_lowercase();
+            Some(CardPicture {
+                source: MediaSource::EmbedPicture { embed, picture },
+                size: match (positive(item.width), positive(item.height)) {
+                    (Some(w), Some(h)) => MediaSize::exact(w, h),
+                    _ => MediaSize::Unknown,
+                },
+                kind: AttachmentKind::from_mime(&mime, None),
+                mime: Some(mime),
+                alt_text: text(item.alt_text.as_deref()),
+            })
+        })
+        .collect()
+}
+
+impl LinkCard {
+    /// Maximum wrapped quote lines in a row.
+    pub const QUOTE_LINES: u32 = 3;
+
+    /// Gallery photos visible in the row. The viewer uses the whole list.
+    #[must_use]
+    pub fn row_picture_count(&self) -> usize {
+        if self.video.is_some() {
+            return 0;
+        }
+        self.pictures
+            .len()
+            .min(if self.kind == CardKind::CommunityPost {
+                1
+            } else {
+                ALBUM_CELLS
+            })
+    }
+
+    /// Album geometry for a post row, including its hidden count.
+    #[must_use]
+    pub fn row_album(&self) -> Option<AlbumLayout> {
+        if self.kind != CardKind::Post || self.video.is_some() {
+            return None;
+        }
+        AlbumLayout::for_count(self.pictures.len())
+    }
+
+    /// A press on the body opens a reader even when a short post fits.
+    /// Plain authored cards without a destination keep inline selection instead.
+    #[must_use]
+    pub fn opens_preview(&self) -> bool {
+        self.can_preview(false, false)
+            || ((self.page.is_some() || self.kind != CardKind::Generic)
+                && self.can_preview(true, true))
+    }
+
+    /// The body and the quoted text, without the legacy author title or duplicated fields.
+    #[must_use]
+    pub fn copy_text(&self) -> Option<String> {
+        let quote = self.details.quote.as_ref().and_then(|q| q.text.as_deref());
+        match (self.description.as_deref(), quote) {
+            (Some(body), Some(quote)) => Some(format!("{body}\n\n{quote}")),
+            (Some(body), None) | (None, Some(body)) => Some(body.to_owned()),
+            (None, None) => self.title.clone(),
+        }
+    }
+
+    /// Whether Read more has additional content.
+    /// Clients report actual layout overflow. Text lost upstream is unavailable
+    /// even in Quick Preview.
+    #[must_use]
+    pub fn can_preview(&self, body_clipped: bool, quote_clipped: bool) -> bool {
+        (body_clipped && self.description.is_some())
+            || (quote_clipped
+                && self
+                    .details
+                    .quote
+                    .as_ref()
+                    .is_some_and(|q| q.text.is_some()))
+            || self.pictures.len() > self.row_picture_count()
+    }
+}
+
+pub(super) fn picture(embed: Uuid, wire: &Embed) -> Option<CardPicture> {
+    // A stored type distinguishes a materialized thumbnail from dimensions alone. The
+    // backend relays that thumbnail first, falling back to the embed's stored image.
+    let picture = wire
+        .thumbnail
+        .as_ref()
+        .filter(|thumbnail| thumbnail.mime_type.is_some())
+        .or(wire.image.as_ref())?;
+    picture
+        .mime_type
+        .as_deref()
+        .filter(|mime| mime.trim().to_ascii_lowercase().starts_with("image/"))?;
+    let mime = picture
+        .mime_type
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_ascii_lowercase)
+        .filter(|mime| mime.starts_with("image/"));
+    let kind = match AttachmentKind::from_mime(mime.as_deref().unwrap_or_default(), None) {
+        AttachmentKind::Gif => AttachmentKind::Gif,
+        _ => AttachmentKind::Image,
+    };
+    Some(CardPicture {
+        alt_text: None,
+        source: MediaSource::EmbedImage {
+            embed,
+            revision: revision(wire),
+        },
+        size: super::size(picture),
+        kind,
+        mime,
+    })
+}
+
+#[cfg(test)]
+mod tests;

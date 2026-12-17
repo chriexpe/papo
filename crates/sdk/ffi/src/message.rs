@@ -127,7 +127,9 @@ pub struct FfiMessageView {
     pub avatar: Option<FfiAvatarOwner>,
     /// Attachments in server order.
     pub attachments: Option<Vec<FfiAttachment>>,
-    /// Embeds in server order; presentation uses the shared link-preview helpers.
+    /// Compatibility fields in server order. Read rich metadata and authenticated
+    /// picture sources once through `FfiMessage::link_previews` to avoid duplicating
+    /// the gallery and full quoted text in every message snapshot.
     pub embeds: Option<Vec<FfiEmbed>>,
     /// Confirmed totals in server order.
     pub reactions: Option<Vec<FfiReactionTotal>>,

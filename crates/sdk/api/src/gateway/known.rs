@@ -79,6 +79,12 @@ pub enum KnownEvent {
     /// Backend `role_remove` event.
     #[serde(rename = "role_remove")]
     RoleRemove(Box<RoleRemoveEvent>),
+    /// Backend `role_update` event.
+    #[serde(rename = "role_update")]
+    RoleUpdate(Box<RoleUpdateEvent>),
+    /// Backend `role_delete` event.
+    #[serde(rename = "role_delete")]
+    RoleDelete(Box<RoleDeleteEvent>),
     /// Backend `emoji_created` event.
     #[serde(rename = "emoji_created")]
     EmojiCreated(Box<EmojiCreatedEvent>),
@@ -152,6 +158,8 @@ impl KnownEvent {
             Self::UserJoin(_) => "user_join",
             Self::RoleAdd(_) => "role_add",
             Self::RoleRemove(_) => "role_remove",
+            Self::RoleUpdate(_) => "role_update",
+            Self::RoleDelete(_) => "role_delete",
             Self::EmojiCreated(_) => "emoji_created",
             Self::UserSettingsUpdate(_) => "user_settings_update",
             Self::DMUpdate(_) => "dm_update",
@@ -192,6 +200,8 @@ impl KnownEvent {
                 | "user_join"
                 | "role_add"
                 | "role_remove"
+                | "role_update"
+                | "role_delete"
                 | "emoji_created"
                 | "user_settings_update"
                 | "dm_update"
@@ -235,6 +245,8 @@ mod tests {
             KnownEvent::UserJoin(Box::default()),
             KnownEvent::RoleAdd(Box::default()),
             KnownEvent::RoleRemove(Box::default()),
+            KnownEvent::RoleUpdate(Box::default()),
+            KnownEvent::RoleDelete(Box::default()),
             KnownEvent::EmojiCreated(Box::default()),
             KnownEvent::UserSettingsUpdate(Box::default()),
             KnownEvent::DMUpdate(Box::default()),

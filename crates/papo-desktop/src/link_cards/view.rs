@@ -1,8 +1,4 @@
-//! A message's link previews, drawn (`docs/design.md` §15.1, §15.3 in D8a): a card is the 2 pt
-//! rule and its parts in order (the provider line with its letter tile, the title as the link,
-//! the description, the fields, the picture or a provider video's poster, the footer), one
-//! anatomy for every kind; a link to a bare GIF is media at Image size with its badge. Card text
-//! is not selectable: the link is already in the message's text. Pure.
+//! Timeline cards and bare media. Text and gallery gestures have separate targets.
 
 use papo_sdk::Message;
 use papo_sdk_ui::{
@@ -10,16 +6,16 @@ use papo_sdk_ui::{
 };
 use rune::{Color, El, Link, LinkPaint, Span, col, el, icon, rich, row, text};
 
+pub(crate) use super::fields::fields;
 use super::player::{self, PlayerBox};
-use super::provider_marks::{provider_chip, provider_line};
+use super::provider_marks::provider_chip;
+use super::words;
 use super::{
     CardPress, attachment_count, clip_of, is_provider_video, name_of, player_of, provider_of,
 };
 use crate::design::{
-    CARD_DESCRIPTION_LINES, CARD_FIELD_COLUMN_GAP_PT, CARD_FIELD_ROW_GAP_PT,
-    CARD_FIELD_VALUE_LINES, CARD_FIELDS_PER_ROW, CARD_RULE_PT, FOCUS_RING_PT, LINK_UNDERLINE_ALPHA,
-    Look, MESSAGE_BLOCK_GAP, PROVIDER_PLAY_HOVER_ALPHA, RADIUS_CARD, TYPE_BODY_STRONG,
-    TYPE_CAPTION, TYPE_CAPTION_MEDIUM, TYPE_SMALL, VIDEO_PLAY_ALPHA, VIDEO_PLAY_ICON_PT,
+    CARD_RULE_PT, FOCUS_RING_PT, LINK_UNDERLINE_ALPHA, Look, MESSAGE_BLOCK_GAP,
+    PROVIDER_PLAY_HOVER_ALPHA, RADIUS_CARD, TYPE_BODY_STRONG, VIDEO_PLAY_ALPHA, VIDEO_PLAY_ICON_PT,
     VIDEO_PLAY_PT, card_rule, srgb8,
 };
 use crate::icons::PLAY;
@@ -99,14 +95,19 @@ fn card_view<S: TimelineHost>(
         channel: at.channel,
     };
     let message = at.message;
-    let rule = card.colour.map_or(look.palette.line_strong, |channels| {
+    let mut rule = card.colour.map_or(look.palette.line_strong, |channels| {
         card_rule(srgb8(channels), &look.palette)
     });
+    if let Some((_, color)) = words::status(card, look) {
+        rule = card_rule(color, &look.palette);
+    }
     let mut parts = col()
         .grow(1.0)
         .min_w(0.0)
         .gap(look.space(MESSAGE_BLOCK_GAP));
-    if let Some(line) = provider_line(card, rule, look) {
+    if card.track.is_none()
+        && let Some(line) = words::attribution(card, rule, at, style, look)
+    {
         parts = parts.child(line);
     }
     // The card's picture box bounds: the card is as wide as Embed size.
@@ -131,7 +132,10 @@ fn card_view<S: TimelineHost>(
             look,
         ));
     } else {
-        if let Some(title) = &card.title {
+        if card.kind == papo_sdk_ui::CardKind::Video {
+            parts = parts.children(picture::<S>(at, preview, card, bounds, style, rule, look));
+        }
+        if let Some(title) = words::headline(card) {
             parts = parts.child(title_text::<S>(
                 key,
                 message,
@@ -141,30 +145,18 @@ fn card_view<S: TimelineHost>(
                 look,
             ));
         }
-        if let Some(description) = &card.description {
-            parts = parts.child(
-                text(description.clone())
-                    .font(look.font(TYPE_SMALL))
-                    .color(look.palette.text_secondary)
-                    .max_lines(CARD_DESCRIPTION_LINES)
-                    .w_full(),
-            );
-        }
-        if !card.fields.is_empty() {
-            parts = parts.child(fields(card, look));
-        }
-        if let Some(picture) = picture::<S>(at, preview, card, bounds, style, rule, look) {
-            parts = parts.child(picture);
+        if card.details.quote.is_none() && !card.fields.is_empty() {
+            parts = parts.child(fields(
+                card,
+                !card.opens_preview() && style.interactive,
+                look,
+            ));
         }
     }
-    if let Some(footer) = &card.footer {
-        parts = parts.child(
-            text(footer.clone())
-                .font(look.font(TYPE_CAPTION))
-                .color(look.palette.text_muted)
-                .w_full(),
-        );
+    if card.track.is_some() {
+        parts = parts.children(words::attribution(card, rule, at, style, look));
     }
+    parts = parts.children(card_body::<S>(at, preview, card, bounds, style, rule, look));
     let provider = provider_of(preview);
     let label = match &card.title {
         Some(title) => strings::embed_card_label(&provider, title),
@@ -188,6 +180,60 @@ fn card_view<S: TimelineHost>(
     built
 }
 
+/// Keep the row's gap between children even when a part is absent.
+fn card_body<S: TimelineHost>(
+    at: MediaAt,
+    preview: &LinkPreview,
+    card: &LinkCard,
+    bounds: MediaBounds,
+    style: &MediaStyle,
+    rule: Color,
+    look: &Look,
+) -> Vec<El> {
+    let mut parts = Vec::new();
+    if card.description.is_some() || card.details.quote.is_some() || card.can_preview(false, false)
+    {
+        parts.push(words::row_body::<S>(
+            card,
+            at,
+            bounds.max_width_pt,
+            style.interactive,
+            look,
+        ));
+    }
+    if card.details.media_from_quote {
+        parts.extend(words::quotation::<S>(
+            card,
+            at,
+            false,
+            style.interactive,
+            look,
+        ));
+    }
+    if !(card.track.is_some() && style.interactive && style.surface == MediaSurface::Timeline)
+        && card.kind != papo_sdk_ui::CardKind::Video
+    {
+        if card.row_picture_count() > 0 {
+            parts.push(super::gallery::photos::<S>(
+                at, card, bounds, false, style, look,
+            ));
+        } else {
+            parts.extend(picture::<S>(at, preview, card, bounds, style, rule, look));
+        }
+    }
+    if !card.details.media_from_quote {
+        parts.extend(words::quotation::<S>(
+            card,
+            at,
+            false,
+            style.interactive,
+            look,
+        ));
+    }
+    parts.extend(words::footer(card, look));
+    parts
+}
+
 /// The title, which is the link: underlined at 40 % under the pointer or the keyboard, opened
 /// by §9's link rules. Without a safe page it is plain text.
 pub(super) fn title_text<S: TimelineHost>(
@@ -202,6 +248,7 @@ pub(super) fn title_text<S: TimelineHost>(
     // Inside a confirmation the message only shows: no link opens there.
     let Some(page) = card.page.as_ref().filter(|_| interactive) else {
         return text(title.to_owned())
+            .selectable(interactive && !card.opens_preview())
             .font(look.font(TYPE_BODY_STRONG))
             .color(ink)
             .w_full();
@@ -212,6 +259,7 @@ pub(super) fn title_text<S: TimelineHost>(
         .font(look.font(TYPE_BODY_STRONG))
         .color(ink)
         .w_full()
+        .selectable(!card.opens_preview())
         .link(
             Link::new(0..title.len(), Press::Url(address.clone()).id())
                 .hover(whole)
@@ -225,42 +273,8 @@ pub(super) fn title_text<S: TimelineHost>(
         })
 }
 
-/// The fields, three to a row, each its label over its value.
-fn fields(card: &LinkCard, look: &Look) -> El {
-    let mut rows = col().w_full().gap(CARD_FIELD_ROW_GAP_PT);
-    for chunk in card.fields.chunks(CARD_FIELDS_PER_ROW) {
-        let mut line = row().w_full().gap(CARD_FIELD_COLUMN_GAP_PT).items_start();
-        for field in chunk {
-            line = line.child(
-                col()
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .child(
-                        text(field.label.clone())
-                            .font(look.font(TYPE_CAPTION_MEDIUM))
-                            .color(look.palette.text_muted)
-                            .truncate(),
-                    )
-                    .child(
-                        text(field.value.clone())
-                            .font(look.font(TYPE_SMALL))
-                            .color(look.palette.text_primary)
-                            .max_lines(CARD_FIELD_VALUE_LINES)
-                            .w_full(),
-                    ),
-            );
-        }
-        // A short last row keeps its columns where the full rows have them.
-        for _ in chunk.len()..CARD_FIELDS_PER_ROW {
-            line = line.child(el().grow(1.0).min_w(0.0));
-        }
-        rows = rows.child(line);
-    }
-    rows
-}
-
 /// A preview's picture as a picture cell shows it.
-pub(super) fn shown_picture(at: MediaAt, preview: &LinkPreview) -> Shown {
+pub(crate) fn shown_picture(at: MediaAt, preview: &LinkPreview) -> Shown {
     let gif = super::picture_of(preview).is_some_and(|picture| picture.kind == AttachmentKind::Gif);
     let label = if gif {
         strings::media_gif().to_owned()

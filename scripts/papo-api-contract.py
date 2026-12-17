@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate protocol records from the pinned contract; check drift without network."""
 import argparse
+import hashlib
 import pathlib
 import re
 import subprocess
@@ -22,6 +23,7 @@ ROUTES = {
     '/users/{user_id}/avatar': ['get', 'put'], '/users/{user_id}/banner': ['put'],
     '/users/{user_id}/status': ['put'], '/users/{user_id}/password': ['put'],
     '/users/{user_id}/ban': ['put'], '/users/{user_id}/reset': ['post'],
+    '/users/{user_id}/ban/preview': ['get'], '/channels/read': ['put'],
     '/users/me/push-device': ['put', 'delete'],
     '/users/{user_id}/roles': ['post'], '/users/{user_id}/roles/{role_id}': ['delete'],
     '/users/{user_id}/notifications': ['get'], '/users/{user_id}/read_notification': ['put'],
@@ -43,6 +45,7 @@ ROUTES = {
     '/emojis': ['get', 'post'], '/emojis/{emoji_id}': ['delete'],
     '/attachments/{file_id}': ['get'], '/attachments/{file_id}/thumbnail': ['get'],
     '/media/{sha_hash}': ['get'], '/embeds/{embed_id}': ['get'],
+    '/embeds/{embed_id}/pictures/{picture_id}': ['get'],
     '/embeds/{embed_id}/video': ['get'], '/search': ['post'],
     '/admin/audit-logs': ['get'], '/webhooks': ['get', 'post'],
     '/webhooks/{webhook_id}': ['patch', 'delete'],
@@ -131,7 +134,11 @@ def generate(spec):
                 lines += ['    #[serde(default, skip_serializing_if = "crate::NullableText::is_missing")]']
             elif optional:
                 typ = f'Option<{typ}>'
-                lines += ['    #[serde(default, skip_serializing_if = "Option::is_none")]']
+                if name in ('Embed', 'EmbedWithImage') and field in ('kind', 'details', 'pictures'):
+                    decoder = 'pictures' if field == 'pictures' else 'optional_card_field'
+                    lines += [f'    #[serde(default, deserialize_with = "crate::embeds::{decoder}", skip_serializing_if = "Option::is_none")]']
+                else:
+                    lines += ['    #[serde(default, skip_serializing_if = "Option::is_none")]']
             if snake(field) != field:
                 lines += [f'    #[serde(rename = "{field}")]']
             lines += [f'    pub r#{snake(field)}: {typ},']
@@ -279,7 +286,18 @@ def backend_spec(backend):
             raise ValueError('Backend path must be the checkout root')
         if head != pin:
             raise ValueError(f'Backend HEAD {head} does not match pinned commit {pin}')
-        return yaml.safe_load((backend / 'openapi.yml').read_text(encoding='utf-8'))
+        source = (backend / 'openapi.yml').read_text(encoding='utf-8')
+        spec = yaml.safe_load(source)
+        # The fork is ahead of its public base. Only supplement the exact pristine
+        # base document. A changed checkout must pass drift checks on its own.
+        if hashlib.sha256(source.encode()).hexdigest() == 'bbeb75ad6e4fab835aacd5f7173a1328ab61e825efdfe7700f2a209a2257a5cf':
+            extension = yaml.safe_load((API / 'protocol/link-cards.yml').read_text(encoding='utf-8'))
+            spec['paths'].update(extension['paths'])
+            schemas = spec['components']['schemas']
+            schemas.update(extension['schemas'])
+            properties = schemas['Embed']['properties']
+            schemas['Embed']['properties'] = {'id': properties['id'], **extension['properties'], **properties}
+        return spec
     except (OSError, subprocess.CalledProcessError, yaml.YAMLError) as error:
         raise ValueError(f'Cannot read backend checkout: {error}') from error
 

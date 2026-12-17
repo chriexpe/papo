@@ -200,3 +200,44 @@ pub(crate) fn settings_previews() -> &'static str {
 pub(crate) fn settings_previews_sub() -> &'static str {
     text!("settings.previews.sub")
 }
+
+pub(crate) fn embed_quick_preview() -> &'static str {
+    text!("embed.quick_preview")
+}
+
+pub(crate) fn embed_read_more() -> &'static str {
+    text!("embed.read_more")
+}
+
+pub(crate) fn embed_copy_text() -> &'static str {
+    text!("embed.copy_text")
+}
+
+pub(crate) fn embed_open() -> &'static str {
+    text!("embed.open")
+}
+
+pub(crate) fn embed_closed() -> &'static str {
+    text!("embed.closed")
+}
+
+pub(crate) fn embed_draft() -> &'static str {
+    text!("embed.draft")
+}
+
+pub(crate) fn embed_merged() -> &'static str {
+    text!("embed.merged")
+}
+
+pub(crate) fn embed_minutes(n: u32) -> String {
+    template!("embed.minutes","n"=>n.to_string())
+}
+pub(crate) fn embed_comments(n: u64) -> String {
+    template!("embed.comments","n"=>n.to_string())
+}
+pub(crate) fn embed_read_by(name: &str) -> String {
+    template!("embed.read_by","name"=>name)
+}
+pub(crate) fn embed_picture(i: usize, n: usize) -> String {
+    template!("embed.picture","i"=>i.to_string(),"n"=>n.to_string())
+}

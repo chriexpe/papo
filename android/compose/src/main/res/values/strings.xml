@@ -1254,4 +1254,18 @@
     <string name="voice_hold_to_talk">"Hold to talk"</string>
     <string name="voice_talk_sending">"Sending your voice"</string>
     <string name="voice_talk_waiting">"Not sending"</string>
+    <string name="card_read_more">"Read more"</string>
+    <string name="card_quick_preview">"Quick Preview"</string>
+    <string name="card_link_copied">"Link copied"</string>
+    <string name="card_text_copied">"Text copied"</string>
+    <string name="card_picture">"Picture %1$d of %2$d. Open in viewer"</string>
+    <string name="card_minutes">"%1$d min read"</string>
+    <string name="card_comments">"%1$d comments"</string>
+    <string name="card_open">"Open"</string>
+    <string name="card_closed">"Closed"</string>
+    <string name="card_merged">"Merged"</string>
+    <string name="card_draft">"Draft"</string>
+    <string name="card_read_by">"Read the whole post by %1$s"</string>
+    <string name="card_player_disclosure">"Playing loads the player from %1$s. The provider can see your IP address and set cookies."</string>
+    <string name="card_play">"Play"</string>
 </resources>

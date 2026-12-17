@@ -8,6 +8,14 @@ author metadata #62, spoiler attachments #63, and push author names and public
 avatar URLs #64). The OpenAPI and gateway drift checks enforce that
 same revision. It does not include unmerged plugin/app work.
 
+The public base revision also includes #75. While the link-card changes are on
+the development fork, `link-cards.yml` specifies its additive response fields and
+gallery endpoint. The contract generator applies it only to the pristine base
+OpenAPI document. A local checkout with changes is checked directly. Once the
+pinned backend includes link cards, remove the supplement and its fingerprint
+check together. Custom embed inputs contain no server classification or gallery
+IDs.
+
 | Concern | Production contract | SDK consequence |
 | --- | --- | --- |
 | Message creation | `POST /messages`, multipart; required `channel_id`, optional `content`, `reply_to`, JSON string `embeds`, repeated file parts `attachments`; success 201 with `Message` | Preserve each filename and file's bytes; never convert the upload to JSON |

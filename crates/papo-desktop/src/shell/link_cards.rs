@@ -36,19 +36,28 @@ impl Shell {
         let Some(preview) = self.preview_at(at) else {
             return;
         };
-        let Some(page) = preview.page() else {
-            return;
-        };
         let key = TimelineKey {
             account: at.account,
             channel: at.channel,
         };
-        if !self.tabs.is_shown(key) {
-            return;
-        }
         match press {
-            CardPress::OpenInBrowser => self.link_pressed(key, page.address.clone(), tx),
+            CardPress::QuickPreview(embed) => {
+                if self.tabs.is_shown(key)
+                    && matches!(&preview, LinkPreview::Card(card) if card.embed == embed && card.opens_preview())
+                {
+                    self.open_reader(at, embed, tx);
+                }
+            }
+            _ if !self.tabs.is_shown(key) => {}
+            CardPress::OpenInBrowser => {
+                if let Some(page) = preview.page() {
+                    self.link_pressed(key, page.address.clone(), tx);
+                }
+            }
             CardPress::Menu(point) => {
+                let Some(page) = preview.page() else {
+                    return;
+                };
                 if let Some((player, _)) = crate::link_cards::player_of(at, &preview).filter(|_| {
                     at.surface == crate::message_media::received::MediaSurface::Timeline
                 }) {
@@ -60,7 +69,11 @@ impl Shell {
                 } else {
                     strings::link_menu_open()
                 };
-                self.open_link_menu_as(key, page.address.clone(), point, open_label);
+                let item = match &preview {
+                    LinkPreview::Card(card) => preview_item(at, card),
+                    LinkPreview::Media(_) => None,
+                };
+                self.open_link_menu_as(key, page.address.clone(), point, open_label, item);
             }
         }
     }
@@ -130,7 +143,14 @@ impl Shell {
 /// extension.
 fn preview_saving(at: MediaAt, preview: &LinkPreview) -> Option<Saving> {
     let (key, _) = picture_key(at.account, preview)?;
-    let (embed, revision) = saved_source(preview)?;
+    let source = if let papo_sdk::MediaSource::EmbedPicture { embed, picture } =
+        picture_of(preview)?.source
+    {
+        SavedSource::Gallery { embed, picture }
+    } else {
+        let (embed, revision) = saved_source(preview)?;
+        SavedSource::EmbedImage { embed, revision }
+    };
     let extension = picture_of(preview)
         .and_then(|picture| picture.mime.as_deref())
         .and_then(extension_of);
@@ -144,7 +164,7 @@ fn preview_saving(at: MediaAt, preview: &LinkPreview) -> Option<Saving> {
         account: at.account,
         key,
         name,
-        source: SavedSource::EmbedImage { embed, revision },
+        source,
     })
 }
 
@@ -179,6 +199,18 @@ pub(super) fn card_menu_items(
         let Some(page) = &card.page else {
             continue;
         };
+        if let Some(id) = message.id.as_deref().and_then(|id| id.parse().ok()) {
+            let at = MediaAt {
+                surface: crate::message_media::received::MediaSurface::Timeline,
+                account: key.account,
+                channel: key.channel,
+                message: id,
+                index: crate::link_cards::attachment_count(message) + place,
+            };
+            if let Some(item) = preview_item(at, card) {
+                items.push(item.with_sub(links::host(&page.address)));
+            }
+        }
         let provider_video = crate::link_cards::plays_on_provider(preview);
         let linked = text_links
             .iter()
@@ -215,6 +247,21 @@ pub(super) fn card_menu_items(
         );
     }
     items
+}
+
+pub(super) fn preview_item(at: MediaAt, card: &papo_sdk_ui::LinkCard) -> Option<MenuItem> {
+    card.opens_preview().then(|| {
+        MenuItem::plain(
+            &format!("menu-card-preview-{}", at.index),
+            strings::embed_quick_preview(),
+            MenuAction::PreviewCard {
+                at,
+                embed: card.embed,
+            },
+            false,
+        )
+        .with_icon(&icons::FULLSCREEN)
+    })
 }
 
 #[cfg(test)]

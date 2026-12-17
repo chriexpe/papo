@@ -300,6 +300,7 @@ impl TimelineHost for Host {
     fn link_menu_requested(
         &mut self,
         _key: TimelineKey,
+        _message: Uuid,
         _url: String,
         _at: [f32; 2],
         _tx: &mut Tx,

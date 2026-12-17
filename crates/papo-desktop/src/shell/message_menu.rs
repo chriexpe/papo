@@ -42,10 +42,36 @@ impl Shell {
         self.nav.menu = Some(menu);
     }
 
-    /// A link's menu beside the pointer at `at`: Open link, with its host,
-    /// and Copy link, nothing else (`docs/design.md` §10, Link menu).
-    pub(super) fn open_link_menu(&mut self, key: TimelineKey, url: String, at: [f32; 2]) {
-        self.open_link_menu_as(key, url, at, strings::link_menu_open());
+    /// Offer the reader for the matching card of this message only.
+    pub(super) fn open_link_menu(&mut self, key: TimelineKey, id: Uuid, url: String, at: [f32; 2]) {
+        let item = self
+            .tabs
+            .shown()
+            .and_then(|open| open.message(id))
+            .and_then(|(message, _)| {
+                let address = url::Url::parse(&url).ok()?;
+                let previews = crate::link_cards::previews(
+                    message,
+                    self.conversations.settings().link_previews,
+                );
+                previews.iter().enumerate().find_map(|(place, preview)| {
+                    let papo_sdk_ui::LinkPreview::Card(card) = preview else {
+                        return None;
+                    };
+                    if card.page.as_ref()?.address != address.as_str() {
+                        return None;
+                    }
+                    let location = crate::message_media::received::MediaAt {
+                        surface: crate::message_media::received::MediaSurface::Timeline,
+                        account: key.account,
+                        channel: key.channel,
+                        message: id,
+                        index: crate::link_cards::attachment_count(message) + place,
+                    };
+                    super::link_cards::preview_item(location, card)
+                })
+            });
+        self.open_link_menu_as(key, url, at, strings::link_menu_open(), item);
     }
 
     /// The link menu with its first item named `open_label` (a provider video's card says
@@ -56,6 +82,7 @@ impl Shell {
         url: String,
         at: [f32; 2],
         open_label: &str,
+        preview: Option<MenuItem>,
     ) {
         let open_link = MenuAction::OpenLink {
             key,
@@ -73,7 +100,7 @@ impl Shell {
             )
             .with_icon(&icons::COPY),
         ];
-        let entries = items.into_iter().map(Entry::Item).collect();
+        let entries = preview.into_iter().chain(items).map(Entry::Item).collect();
         // Opened by the pointer, which moves no keyboard focus: writing gets
         // the keyboard back.
         let trigger = COMPOSER_KEY.to_owned();

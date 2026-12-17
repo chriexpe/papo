@@ -1,7 +1,7 @@
 //! What a message's link previews show (`docs/design.md` §15.1): which embeds become previews,
 //! in what order and how many, a card's parts, a link to a bare GIF drawn as media, and whether
-//! a video is the provider's player or a clip the server relays. One anatomy for every kind:
-//! each part shows when the embed has it, since the server sends no kind. Whether a provider's
+//! a video is the provider's player or a clip the server relays.
+//! The server supplies the kind. Whether a provider's
 //! player may load, and from where, is [`crate::provider_player`]'s: the server's player page,
 //! else the one the card's page names (a `TikTok` video, a Spotify or `SoundCloud`
 //! track).
@@ -13,6 +13,9 @@
 //! are the page's own, which the message already links, and an allowlisted provider's player,
 //! rebuilt from its parsed id and loaded only once you press play: the embed's media, author and
 //! icon addresses are never handed out, so showing a preview cannot contact the site.
+
+mod rich;
+pub use rich::{CardDetails, CardKind, CardQuote, CardState};
 
 use papo_sdk::{Embed, EmbedMedia, MediaSource, Message, Uuid};
 
@@ -66,6 +69,12 @@ impl LinkPreview {
 /// A card's parts; a part the embed lacks is `None` or empty.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LinkCard {
+    /// Server classification, falling back to the ordinary card.
+    pub kind: CardKind,
+    /// Additional preview facts and the full quote, when present.
+    pub details: CardDetails,
+    /// Ordered relayed photos. The first replaces the legacy thumbnail in a gallery.
+    pub pictures: Vec<CardPicture>,
     /// The embed's UUID.
     pub embed: Uuid,
     /// The page the title opens.
@@ -114,7 +123,9 @@ pub struct CardField {
 /// A picture the server relays.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CardPicture {
-    /// Where its bytes come from: always [`MediaSource::EmbedImage`].
+    /// Text alternative provided for a gallery photo.
+    pub alt_text: Option<String>,
+    /// Server relay for a thumbnail or gallery picture.
     pub source: MediaSource,
     /// Its size as the embed gives it.
     pub size: MediaSize,
@@ -186,7 +197,7 @@ pub fn hides_text(message: &Message) -> bool {
 pub fn preview(embed: &Embed) -> Option<LinkPreview> {
     let id = embed.id.as_deref()?.parse::<Uuid>().ok()?;
     let page = embed.url.as_deref().and_then(page_link);
-    let picture = picture(id, embed);
+    let picture = rich::picture(id, embed);
     if embed.fetch_method.as_deref() == Some(FETCH_METHOD_GIF) {
         return Some(LinkPreview::Media(PreviewMedia {
             embed: id,
@@ -203,7 +214,14 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
         Some(player) if player.kind() == PlayerKind::Audio => (None, Some(player)),
         named => (named, None),
     };
+    let kind = CardKind::of(embed);
+    let details = CardDetails::of(id, embed, kind);
+    let pictures = rich::gallery(id, embed, kind);
+    let picture = picture.or_else(|| pictures.first().cloned());
     let card = LinkCard {
+        kind,
+        details,
+        pictures,
         embed: id,
         page,
         colour: embed.color.as_deref().and_then(hex_colour),
@@ -229,6 +247,7 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
     };
     let shows_something = card.title.is_some()
         || card.description.is_some()
+        || card.details.quote.is_some()
         || !card.fields.is_empty()
         || card.picture.is_some()
         || card.video.is_some()
@@ -243,6 +262,9 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
 /// letterboxed as a video file is.
 #[must_use]
 pub fn card_box(card: &LinkCard, bounds: MediaBounds) -> Option<MediaBox> {
+    if let Some(album) = card.row_album() {
+        return Some(album.album_box(bounds));
+    }
     match (&card.video, &card.picture) {
         (Some(CardVideo::Provider(player)), _) => {
             let aspect = player
@@ -266,41 +288,6 @@ fn filled(aspect: f32, bounds: MediaBounds) -> MediaBox {
         height_pt,
         fit: MediaFit::Fill,
     }
-}
-
-fn picture(embed: Uuid, wire: &Embed) -> Option<CardPicture> {
-    // A stored type distinguishes a materialized thumbnail from dimensions alone. The
-    // backend relays that thumbnail first, falling back to the embed's stored image.
-    let picture = wire
-        .thumbnail
-        .as_ref()
-        .filter(|thumbnail| thumbnail.mime_type.is_some())
-        .or(wire.image.as_ref())?;
-    picture
-        .mime_type
-        .as_deref()
-        .filter(|mime| mime.trim().to_ascii_lowercase().starts_with("image/"))?;
-    let revision = wire
-        .fetched_at
-        .clone()
-        .or_else(|| wire.created_at.clone())
-        .unwrap_or_default();
-    let mime = picture
-        .mime_type
-        .as_deref()
-        .map(str::trim)
-        .map(str::to_ascii_lowercase)
-        .filter(|mime| mime.starts_with("image/"));
-    let kind = match AttachmentKind::from_mime(mime.as_deref().unwrap_or_default(), None) {
-        AttachmentKind::Gif => AttachmentKind::Gif,
-        _ => AttachmentKind::Image,
-    };
-    Some(CardPicture {
-        source: MediaSource::EmbedImage { embed, revision },
-        size: size(picture),
-        kind,
-        mime,
-    })
 }
 
 /// The card's video: a clip the server relays, else the provider's player (the server's player

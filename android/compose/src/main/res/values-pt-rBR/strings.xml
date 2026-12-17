@@ -1254,4 +1254,18 @@
     <string name="voice_hold_to_talk">"Segure para falar"</string>
     <string name="voice_talk_sending">"Enviando a sua voz"</string>
     <string name="voice_talk_waiting">"Sem enviar"</string>
+    <string name="card_read_more">"Ler mais"</string>
+    <string name="card_quick_preview">"Prévia rápida"</string>
+    <string name="card_link_copied">"Link copiado"</string>
+    <string name="card_text_copied">"Texto copiado"</string>
+    <string name="card_picture">"Imagem %1$d de %2$d. Abrir no visualizador"</string>
+    <string name="card_minutes">"%1$d min de leitura"</string>
+    <string name="card_comments">"%1$d comentários"</string>
+    <string name="card_open">"Aberta"</string>
+    <string name="card_closed">"Fechada"</string>
+    <string name="card_merged">"Mesclada"</string>
+    <string name="card_draft">"Rascunho"</string>
+    <string name="card_read_by">"Ler a publicação completa de %1$s"</string>
+    <string name="card_player_disclosure">"A reprodução carrega o player de %1$s. O provedor pode ver seu endereço IP e definir cookies."</string>
+    <string name="card_play">"Reproduzir"</string>
 </resources>

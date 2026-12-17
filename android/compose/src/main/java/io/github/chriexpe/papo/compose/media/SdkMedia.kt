@@ -53,6 +53,8 @@ private fun FfiMediaSource.identity(): String =
         is FfiMediaSource.Thumbnail -> "thumbnail/$id"
         is FfiMediaSource.EmbedVideo -> "embed-video/$id"
         is FfiMediaSource.EmbedImage -> "embed-image/$embed/$revision"
+        is FfiMediaSource.EmbedAvatar -> "embed-avatar/$embed/$revision"
+        is FfiMediaSource.EmbedPicture -> "embed-picture/$embed/$picture"
         is FfiMediaSource.Range -> {
             val inner =
                 when (val range = source) {

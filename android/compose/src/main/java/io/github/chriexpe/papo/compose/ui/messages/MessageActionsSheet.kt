@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.papo.sdk.generated.FfiBlock
 import com.papo.sdk.generated.FfiDeleteAs
 import com.papo.sdk.generated.FfiInline
+import com.papo.sdk.generated.FfiLinkPreview
 import com.papo.sdk.generated.FfiMessagePresentation
 import com.papo.sdk.generated.FfiMessageTarget
 import com.papo.sdk.generated.FfiPinChange
@@ -38,6 +39,7 @@ import io.github.chriexpe.papo.compose.ui.common.PapoSheet
 import io.github.chriexpe.papo.compose.ui.conversation.dayLabel
 import io.github.chriexpe.papo.compose.ui.conversation.name
 import io.github.chriexpe.papo.compose.ui.conversation.timeLabel
+import io.github.chriexpe.papo.compose.ui.media.QuickPreview
 import io.github.chriexpe.papo.compose.ui.navigation.nowMicros
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 import java.util.UUID
@@ -126,6 +128,27 @@ internal fun MessageActionsSheet(
                     .takeIf { it >= 0 }
             }
         }
+    val readers =
+        remember(message.message, embed) {
+            message.message
+                ?.let { runCatching { it.linkPreviews() }.getOrNull() }
+                .orEmpty()
+                .take(3)
+                .filterIsInstance<FfiLinkPreview.Card>()
+                .mapNotNull {
+                    val card = it.card.snapshot()
+                    if (card.opensPreview && (embed == null || embed == card.embedId))
+                        it.card to card
+                    else null
+                }
+        }
+    var reading by remember(message.id, embed) { mutableStateOf<String?>(null) }
+    readers
+        .firstOrNull { it.second.embedId == reading }
+        ?.let { (source, card) ->
+            QuickPreview(scope, source, card, onDismiss)
+            return
+        }
     val presentation by
         produceState<FfiMessagePresentation?>(null, message.message, pinned) {
             val source = message.message
@@ -212,6 +235,8 @@ internal fun MessageActionsSheet(
                             presentation,
                             standalone,
                             cardIndex,
+                            previews = readers.map { it.second },
+                            onPreview = { reading = it },
                             onResult = ::finish,
                             onReactions = { step = MessageStep.Reactions },
                             onDelete = {

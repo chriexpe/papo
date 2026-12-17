@@ -282,15 +282,6 @@ internal fun settingsEntries(
     )
     add(
         SettingEntry(
-            "card-links",
-            SettingsPages.CONVERSATIONS,
-            ui(R.string.card_link_setting),
-            ui(R.string.card_link_setting_summary),
-            "link card address url preview endereço cartão",
-        )
-    )
-    add(
-        SettingEntry(
             "video-storage",
             SettingsPages.CONVERSATIONS,
             ui(R.string.video_storage),

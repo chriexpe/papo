@@ -40,7 +40,6 @@ internal fun previewText(
             else SpanStyle()
         for (part in parts) when (part) {
             is FfiInline.Text -> withStyle(hiding) { append(part.text) }
-            is FfiInline.LinkLine -> withStyle(hiding) { append(part.text) }
             is FfiInline.Code -> withStyle(hiding) { append(part.text) }
             FfiInline.LineBreak -> append(' ')
             is FfiInline.CustomEmoji -> withStyle(hiding) { append(part.raw) }

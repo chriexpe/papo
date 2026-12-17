@@ -1269,14 +1269,4 @@
     <string name="preview_resolution">"Por padrão, as prévias do servidor são limitadas a 1024 px."</string>
     <string name="card_min_read">"%1$d min de leitura"</string>
     <string name="card_joined">"%1$s · %2$s"</string>
-    <string name="card_link_setting">"Links que têm cartão"</string>
-    <string name="card_link_setting_summary">"Como um link com cartão aparece na mensagem"</string>
-    <string name="card_link_whole">"Inteiro"</string>
-    <string name="card_link_one_line">"Uma linha"</string>
-    <string name="card_link_in_card">"No cartão"</string>
-    <string name="card_address_label">"Abrir %1$s"</string>
-    <string name="card_video_label">"Vídeo de %1$s, %2$s. Abrir no visualizador"</string>
-    <string name="card_video_label_untitled">"Vídeo, %1$s. Abrir no visualizador"</string>
-    <string name="card_link_example_comment">"É este que eu queria mostrar"</string>
-    <string name="card_link_example_title">"Como um cartão de link mostra para onde leva"</string>
 </resources>

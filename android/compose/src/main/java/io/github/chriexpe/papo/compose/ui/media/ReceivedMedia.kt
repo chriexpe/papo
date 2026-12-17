@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +61,6 @@ import io.github.chriexpe.papo.compose.media.export
 import io.github.chriexpe.papo.compose.media.media
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.LocalAccountScope
-import io.github.chriexpe.papo.compose.session.LocalClientPreferences
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.session.uiLabel
 import io.github.chriexpe.papo.compose.ui.common.ReservedMedia
@@ -129,7 +127,6 @@ internal fun MessageMedia(
                 val card = remember(preview) { preview.card.snapshot() }
                 LinkCard(
                     scope,
-                    preview.card,
                     card,
                     rememberCardPreview(message.id, card.embedId, preview.card),
                     activePlayer,
@@ -503,38 +500,6 @@ internal fun CardMedia(
  */
 @Composable
 private fun LinkCard(
-    scope: AccountScope,
-    handle: FfiLinkCard,
-    card: FfiLinkCardView,
-    preview: CardPreview?,
-    activePlayer: String?,
-    onPlayer: (String?) -> Unit,
-    onActions: () -> Unit,
-) {
-    // Under In the card every card ends with its address (papo-link-cards-design §2.1); the frame
-    // draws it last, whatever the kind.
-    val setting = LocalClientPreferences.current.cardLinks
-    val address = remember(handle, setting) { runCatching { handle.address(setting) }.getOrNull() }
-    CompositionLocalProvider(
-        LocalCardAddress provides address?.let { CardAddressLine(it, onActions) }
-    ) {
-        val tile = remember(handle) { portraitTile(handle) }
-        if (tile != null) {
-            // The tile's parts leave a quote and fields out, so they count as more to read.
-            val tiled =
-                remember(preview, handle) {
-                    preview?.withRule { body, _, _ ->
-                        runCatching { handle.canPreviewWithTile(body) }.getOrDefault(false)
-                    }
-                }
-            PortraitCard(card, tile, { scope.media(it) }, tiled, onActions)
-        } else KindLinkCard(scope, card, preview, activePlayer, onPlayer, onActions)
-    }
-}
-
-/** A card with its media under its text, in its kind's shape. */
-@Composable
-private fun KindLinkCard(
     scope: AccountScope,
     card: FfiLinkCardView,
     preview: CardPreview?,

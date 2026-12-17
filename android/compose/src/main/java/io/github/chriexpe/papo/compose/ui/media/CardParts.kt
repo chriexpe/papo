@@ -93,7 +93,6 @@ internal fun CardFrame(
             val width = maxWidth
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 content(width)
-                LocalCardAddress.current?.let { CardAddressRow(it) }
             }
         }
     }

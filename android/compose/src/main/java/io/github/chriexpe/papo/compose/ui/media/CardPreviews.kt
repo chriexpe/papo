@@ -117,11 +117,6 @@ internal class CardPreview(
         rule(bodyClipped, quoteClipped, fieldsClipped)
 
     fun shown(showing: Boolean) = offered(showing)
-
-    /** The same preview, offered by [rule] instead (a card drawn with its portrait tile). */
-    fun withRule(
-        rule: (bodyClipped: Boolean, quoteClipped: Boolean, fieldsClipped: Boolean) -> Boolean
-    ) = CardPreview(rule, open, offered)
 }
 
 /**

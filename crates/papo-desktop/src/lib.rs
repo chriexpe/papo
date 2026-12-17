@@ -46,7 +46,6 @@ mod camera_loopback;
 #[cfg(unix)]
 mod camera_portal;
 mod camera_source;
-mod card_link_setting;
 mod channel_pane;
 mod checkbox;
 mod compact_videos;

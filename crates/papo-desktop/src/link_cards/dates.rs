@@ -13,11 +13,6 @@ fn instant_us(instant: &str) -> Option<i64> {
         .map(|time| time.timestamp_micros())
 }
 
-/// Whether `instant` is a time a card can show (RFC 3339).
-pub(crate) fn reads(instant: &str) -> bool {
-    instant_us(instant).is_some()
-}
-
 /// When something was published: "14:01 · Today", "09:30 · Monday, 14 December".
 pub(crate) fn published(instant: &str, style: &MediaStyle) -> Option<String> {
     let at_us = instant_us(instant)?;

@@ -110,17 +110,6 @@ fn album_of<S: TimelineHost>(
     .label(strings::card_pictures(shown + layout.more()))
 }
 
-/// The card's one gallery picture as its portrait tile (§4.8), in `base`.
-pub(crate) fn tile_cell<S: TimelineHost>(
-    at: MediaAt,
-    card: &LinkCard,
-    base: El,
-    style: &MediaStyle,
-    look: &Look,
-) -> El {
-    cell::<S>(at, card, 0, base, 0, style, look).child(inner_edge(look))
-}
-
 /// Picture `index` alone, in its own shape's box.
 fn single<S: TimelineHost>(
     at: MediaAt,

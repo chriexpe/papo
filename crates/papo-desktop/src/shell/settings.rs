@@ -383,7 +383,6 @@ fn applied(
         | Change::Language(_)
         | Change::MediaSize(..)
         | Change::KeepPlaying(_)
-        | Change::CardLinks(_)
         | Change::VideoStorage(_)
         | Change::CompactVideos(_)
         | Change::NoiseSuppressionLevel(_)

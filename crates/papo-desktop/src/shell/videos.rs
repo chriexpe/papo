@@ -585,14 +585,17 @@ impl Shell {
         let open = self.tabs.shown()?;
         let look = self.look(false);
         if key.of == crate::media_store::MediaOf::EmbedClip {
-            let cards = self.card_boxes(&look);
+            let embed_bounds = self.embed_bounds(&look);
+            let lead_gap_pt = crate::link_cards::rule_gap_pt(&look, self.message_layout().density);
             let shown = self.conversations.settings().link_previews;
             let boxed = open.items.iter().find_map(|item| match item.as_ref() {
                 papo_sdk_ui::TimelineItem::Message { message, .. } => {
                     crate::link_cards::previews(message, shown)
                         .iter()
                         .find(|preview| preview.embed() == key.id)
-                        .and_then(|preview| crate::link_cards::clip_box(preview, cards))
+                        .and_then(|preview| {
+                            crate::link_cards::clip_box(preview, embed_bounds, lead_gap_pt)
+                        })
                 }
                 _ => None,
             })?;

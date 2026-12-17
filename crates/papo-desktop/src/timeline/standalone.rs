@@ -112,12 +112,8 @@ fn draw<S: TimelineHost>(
             style.time.moment_label(at_us, style.today)
         }
     });
-    // Drawn as the timeline draws it (§15.1): a GIF-only message without its link, a link that
-    // has a card as Links that have a card says.
-    let card_links = style.media.previews.then_some(style.media.card_links);
-    let drawn = content::drawn_content(message, content, card_links);
     let doc = Doc::new(
-        &drawn,
+        content,
         &Context {
             resources: open.resources.as_deref(),
             revealed: open.revealed(id),

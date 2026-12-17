@@ -66,20 +66,6 @@ impl Shell {
         self.bounds_of(self.conversations.settings().embed_size.max_size_pt(), look)
     }
 
-    /// Where the shown timeline's cards reserve their media (§15.7, §4.8).
-    pub(super) fn card_boxes(&self, look: &Look) -> crate::link_cards::CardBoxes {
-        crate::link_cards::CardBoxes {
-            embed: self.embed_bounds(look),
-            lead_gap_pt: crate::link_cards::rule_gap_pt(look, self.message_layout().density),
-            tile_width_pt: self.card_tile_width_pt(),
-        }
-    }
-
-    /// A portrait tile's width at this device's Embed size (§4.8).
-    pub(super) fn card_tile_width_pt(&self) -> f32 {
-        crate::design::card_tile_width_pt(self.conversations.settings().embed_size.max_size_pt().0)
-    }
-
     /// The bounds of a size `setting` in the shown timeline.
     fn bounds_at(&self, setting: papo_sdk_ui::MediaSizeSetting, look: &Look) -> MediaBounds {
         self.bounds_of(setting.max_size_pt(), look)
@@ -119,8 +105,6 @@ impl Shell {
             video_bounds: self.video_bounds(look),
             embed_bounds: self.embed_bounds(look),
             previews: self.conversations.settings().link_previews,
-            card_links: self.conversations.settings().card_links,
-            tile_width_pt: self.card_tile_width_pt(),
             videos: self.videos.view(),
             video_surfaces: self.videos.surfaces(),
             video_attention: self.videos.attention,

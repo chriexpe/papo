@@ -48,20 +48,3 @@ pub(crate) const TYPE_READER: Font = {
     let size = TYPE_BODY_PT * 15.0 / 14.0;
     Font(TextStyle::new(size, WEIGHT_REGULAR).lh(size * 1.5))
 };
-
-/// The portrait tile (`papo-link-cards-design.md` §4.8): 150 wide at Medium's Embed size (448),
-/// and in proportion to the setting's max width otherwise (Christian, 2026-12-17).
-pub(crate) const CARD_TILE_WIDTH_AT_MEDIUM_PT: f32 = 150.0;
-const MEDIUM_EMBED_WIDTH_PT: f32 = 448.0;
-/// Between the tile and the column beside it.
-pub(crate) const CARD_TILE_GAP_PT: f32 = 12.0;
-/// The address line that ends a card under In the card (§2.1): its height, its `link` icon and
-/// the gap after the icon.
-pub(crate) const ADDRESS_LINE_PT: f32 = 22.0;
-pub(crate) const ADDRESS_ICON_PT: f32 = 13.0;
-pub(crate) const ADDRESS_ICON_GAP_PT: f32 = 6.0;
-
-/// The portrait tile's width at an Embed size whose max width is `embed_width_pt`.
-pub(crate) fn card_tile_width_pt(embed_width_pt: u16) -> f32 {
-    (CARD_TILE_WIDTH_AT_MEDIUM_PT * f32::from(embed_width_pt) / MEDIUM_EMBED_WIDTH_PT).round()
-}

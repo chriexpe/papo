@@ -27,8 +27,6 @@ pub(crate) enum SettingChoice {
     MediaSize(SizeSetting),
     /// Keep playing when hidden's value.
     KeepPlaying(crate::keep_playing::KeepPlaying),
-    /// Links that have a card's menu.
-    CardLinks(papo_sdk_ui::CardLinkSetting),
     /// Compact videos' value.
     CompactVideos(crate::compact_videos::CompactVideos),
     /// Video storage's value.
@@ -164,7 +162,6 @@ impl Shell {
             RowId::VideoSize => size_items(SizeSetting::Videos(settings.video_size)),
             RowId::EmbedSize => size_items(SizeSetting::Embeds(settings.embed_size)),
             RowId::KeepPlaying => keep_playing_items(settings.keep_playing),
-            RowId::CardLinks => card_link_items(settings.card_links),
             RowId::CompactVideos => compact_videos_items(settings.compact_videos),
             RowId::VideoStorage => video_storage_items(settings.video_storage),
             _ => return None,
@@ -192,7 +189,6 @@ impl Shell {
             SettingChoice::Presence(presence) => Change::Presence(presence),
             SettingChoice::MediaSize(size) => Change::MediaSize(size),
             SettingChoice::KeepPlaying(choice) => Change::KeepPlaying(choice),
-            SettingChoice::CardLinks(choice) => Change::CardLinks(choice),
             SettingChoice::CompactVideos(choice) => Change::CompactVideos(choice),
             SettingChoice::VideoStorage(choice) => Change::VideoStorage(choice),
             #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -226,25 +222,6 @@ impl Shell {
         self.settings_page(PageId::Voice, tx);
         tx.focus(SEARCH_KEY, true);
     }
-}
-
-/// Links that have a card's menu: each choice, `current` ticked.
-fn card_link_items(current: papo_sdk_ui::CardLinkSetting) -> Vec<MenuItem> {
-    crate::card_link_setting::ALL
-        .into_iter()
-        .map(|choice| {
-            MenuItem::plain(
-                &format!(
-                    "settings-card-links-{}",
-                    crate::card_link_setting::saved(choice)
-                ),
-                crate::card_link_setting::name(choice),
-                MenuAction::Setting(SettingChoice::CardLinks(choice)),
-                false,
-            )
-            .with_radio(choice == current)
-        })
-        .collect()
 }
 
 /// Keep playing when hidden's menu: each choice, `current` ticked.

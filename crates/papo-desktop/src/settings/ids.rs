@@ -165,8 +165,6 @@ pub(crate) enum RowId {
     CompactVideos,
     /// Media › Keep playing when hidden.
     KeepPlaying,
-    /// Links that have a card.
-    CardLinks,
     /// Media › Video storage.
     VideoStorage,
     /// Files › Save media to.
@@ -320,8 +318,6 @@ pub(crate) enum Change {
     Presence(Presence),
     /// Keep playing when hidden's menu.
     KeepPlaying(crate::keep_playing::KeepPlaying),
-    /// Links that have a card's menu.
-    CardLinks(papo_sdk_ui::CardLinkSetting),
     /// Compact videos' menu.
     CompactVideos(crate::compact_videos::CompactVideos),
     /// Video storage's menu.
@@ -351,7 +347,6 @@ impl Change {
             Change::MediaSize(size) => size.media().row(),
             Change::Presence(_) => RowId::Presence,
             Change::KeepPlaying(_) => RowId::KeepPlaying,
-            Change::CardLinks(_) => RowId::CardLinks,
             Change::CompactVideos(_) => RowId::CompactVideos,
             Change::VideoStorage(_) => RowId::VideoStorage,
             #[cfg(any(target_os = "macos", target_os = "windows"))]

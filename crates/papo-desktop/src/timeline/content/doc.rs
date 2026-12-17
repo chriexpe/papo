@@ -31,11 +31,6 @@ pub(crate) struct Doc {
 /// One block.
 pub(super) enum Node {
     Paragraph(Run),
-    /// A paragraph that holds a link drawn on one line (Links that have a card, One line): its
-    /// lines as [`Node::Paragraph`]s and [`Node::LinkLine`]s, with no gap between them.
-    Lines(Vec<Node>),
-    /// A link alone on its line, drawn on that one line and cut at its end.
-    LinkLine(Run),
     Heading {
         level: u8,
         run: Run,
@@ -214,11 +209,10 @@ impl Doc {
     /// Whether the content ends in a block of text (a paragraph or a
     /// heading), so "(edited)" follows its last line.
     pub(crate) fn ends_in_text(&self) -> bool {
-        match self.nodes.last() {
-            Some(Node::Paragraph(_) | Node::Heading { .. }) => true,
-            Some(Node::Lines(lines)) => matches!(lines.last(), Some(Node::Paragraph(_))),
-            _ => false,
-        }
+        matches!(
+            self.nodes.last(),
+            Some(Node::Paragraph(_) | Node::Heading { .. })
+        )
     }
 
     /// Every text, in document order.
@@ -277,11 +271,10 @@ fn collect<'a>(nodes: &'a [Node], runs: &mut Vec<&'a Run>) {
     for node in nodes {
         match node {
             Node::Paragraph(run)
-            | Node::LinkLine(run)
             | Node::Heading { run, .. }
             | Node::Code { run, .. }
             | Node::Jumbo(run) => runs.push(run),
-            Node::Quote(nodes) | Node::Lines(nodes) => collect(nodes, runs),
+            Node::Quote(nodes) => collect(nodes, runs),
             Node::List(items) => {
                 for item in items {
                     collect(&item.nodes, runs);

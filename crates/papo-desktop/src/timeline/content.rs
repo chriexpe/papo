@@ -11,7 +11,6 @@ mod blocks;
 mod code;
 pub(crate) mod copy;
 mod doc;
-mod drawn;
 mod emoji;
 mod inline;
 pub(crate) mod kept;
@@ -23,7 +22,6 @@ use papo_sdk::Uuid;
 use rune::{El, col, text};
 
 pub(crate) use self::doc::{Context, Doc, mention_names};
-pub(crate) use self::drawn::drawn_content;
 pub(crate) use self::emoji::custom_emoji_ids;
 use self::inline::Trailer;
 use super::{TimelineHost, TimelineKey};

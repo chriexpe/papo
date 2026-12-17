@@ -221,10 +221,6 @@ impl Shell {
             resources: open.resources.clone(),
             revealed: open.revealed.clone(),
             jumbo: self.appearance.appearance().messages.density != Density::ExtraCompact,
-            card_links: {
-                let settings = self.conversations.settings();
-                settings.link_previews.then_some(settings.card_links)
-            },
             time: self.local_time.clone(),
             today: self.today,
         }

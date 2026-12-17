@@ -37,7 +37,9 @@ pub(super) fn nodes<S: TimelineHost>(
             let trailer = trailer.filter(|_| index == last);
             let el = node_el::<S>(node, draw, ink, trailer);
             match node {
-                Node::Paragraph(_) | Node::Heading { .. } | Node::Jumbo(_) => el,
+                Node::Paragraph(_) | Node::LinkLine(_) | Node::Heading { .. } | Node::Jumbo(_) => {
+                    el
+                }
                 _ => el.key(format!("b{index}")),
             }
         })
@@ -53,6 +55,13 @@ fn node_el<S: TimelineHost>(
     let look = draw.look;
     match node {
         Node::Paragraph(run) => run_text::<S>(run, look.font(TYPE_BODY), ink, draw, trailer),
+        // One text per line, so each keeps its key; they are lines of one paragraph, so no gap.
+        Node::Lines(lines) => col()
+            .w_full()
+            .children(nodes::<S>(lines, draw, ink, trailer)),
+        Node::LinkLine(run) => {
+            run_text::<S>(run, look.font(TYPE_BODY), ink, draw, None).max_lines(1)
+        }
         Node::Heading { level, run } => {
             let ink = if *level == 6 {
                 look.palette.text_secondary

@@ -99,21 +99,29 @@ fn card_view<S: TimelineHost>(
         style,
         look,
     };
+    let portrait = super::portrait::Tile::of(
+        card,
+        drawing.bounds,
+        style.tile_width_pt,
+        super::more::offers_preview(style),
+        look,
+    );
     // A provider's track in the conversation: its bar, then its strip (§15.4, §4.6).
     let track = player_of(at, preview)
         .filter(|(_, player)| card.track.as_ref() == Some(*player))
         .filter(|_| style.interactive && style.surface == MediaSurface::Timeline);
-    let parts = if let Some((player_key, player)) = track {
+    let mut parts = if let Some((player_key, player)) = track {
         super::track::parts::<S>(&drawing, player_key, player)
     } else {
-        match card.kind {
-            CardKind::Post => super::posts::post::<S>(&drawing),
-            CardKind::CommunityPost => super::posts::community::<S>(&drawing),
-            CardKind::Video => video::<S>(&drawing),
-            CardKind::Article => article::<S>(&drawing),
-            _ => generic::<S>(&drawing),
+        match &portrait {
+            Some(placed) => super::portrait::parts::<S>(&drawing, placed),
+            None => kind_parts::<S>(&drawing),
         }
     };
+    parts.extend(
+        papo_sdk_ui::card_address(card, style.card_links)
+            .map(|address| super::address::address_line::<S>(at, &address, style, look)),
+    );
     let provider = provider_of(preview);
     let subject = card.title.as_ref().or(card.details.author_name.as_ref());
     let label = match subject {
@@ -142,6 +150,17 @@ fn card_view<S: TimelineHost>(
         });
     }
     built
+}
+
+/// The parts of `drawing`'s card by its kind; a kind this client does not draw is today's card.
+fn kind_parts<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
+    match drawing.card.kind {
+        CardKind::Post => super::posts::post::<S>(drawing),
+        CardKind::CommunityPost => super::posts::community::<S>(drawing),
+        CardKind::Video => video::<S>(drawing),
+        CardKind::Article => article::<S>(drawing),
+        _ => generic::<S>(drawing),
+    }
 }
 
 /// Today's card (§15.1): the provider line (only the author's name over a provider's poster,

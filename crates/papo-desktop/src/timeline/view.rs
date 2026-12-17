@@ -227,6 +227,7 @@ pub(crate) fn view<S: TimelineHost>(host: &S, style: Style) -> El {
         resources: open.resources.clone(),
         revealed: open.revealed.clone(),
         jumbo: style.layout.density != Density::ExtraCompact,
+        card_links: style.media.previews.then_some(style.media.card_links),
         time: style.time.clone(),
         today: style.today,
     };

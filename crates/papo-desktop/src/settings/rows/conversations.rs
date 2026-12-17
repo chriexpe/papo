@@ -123,12 +123,22 @@ pub(super) fn conversations(cx: &Context<'_>) -> Vec<Group> {
         },
         Group {
             title: None,
-            rows: vec![switch(
-                RowId::LinkPreviews,
-                strings::settings_previews(),
-                Some(strings::settings_previews_sub()),
-                settings.link_previews,
-            )],
+            rows: vec![
+                switch(
+                    RowId::LinkPreviews,
+                    strings::settings_previews(),
+                    Some(strings::settings_previews_sub()),
+                    settings.link_previews,
+                ),
+                Row {
+                    id: RowId::CardLinks,
+                    title: strings::settings_card_link().to_owned(),
+                    sub: Some(strings::settings_card_link_sub().to_owned()),
+                    kind: Kind::Choice(
+                        crate::card_link_setting::name(settings.card_links).to_owned(),
+                    ),
+                },
+            ],
         },
     ]
 }

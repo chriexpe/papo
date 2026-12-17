@@ -6,7 +6,7 @@
 //! placed. The row and the shell's menus measure through [`has_more`], so Read more and the
 //! menus' Preview always agree: a card with nothing more to show offers neither. Pure.
 
-use papo_sdk_ui::{CardKind, LinkCard};
+use papo_sdk_ui::{CardKind, LinkCard, MediaBounds};
 use rune::text::measure_lines;
 use rune::{El, Tx, icon, row, text};
 
@@ -66,10 +66,20 @@ fn cut(value: Option<&str>, font: Font, lines: u32, width_pt: f32, look: &Look) 
     })
 }
 
-/// Whether the card at a row whose parts are `parts_pt` wide holds more than the row shows:
-/// its text or its quoted post is cut, or it has more pictures than the row's grid
-/// (`LinkCard::can_preview`).
-pub(crate) fn has_more(card: &LinkCard, parts_pt: f32, look: &Look) -> bool {
+/// Whether the card at a row whose parts may take `bounds` (`super::picture_bounds`) holds more
+/// than the row shows: its text or its quoted post is cut, or it has more pictures than the
+/// row's grid (`LinkCard::can_preview`). A card beside its portrait tile, `tile_width_pt` wide,
+/// is measured as the column beside it draws (`super::portrait`).
+pub(crate) fn has_more(
+    card: &LinkCard,
+    bounds: MediaBounds,
+    tile_width_pt: f32,
+    look: &Look,
+) -> bool {
+    if let Some(tile) = super::portrait::Tile::of(card, bounds, tile_width_pt, true, look) {
+        return tile.has_more(card);
+    }
+    let parts_pt = bounds.max_width_pt;
     // A track's bar draws no text (§4.6), so its description is no reason to read more.
     let body = card.track.is_none()
         && cut(

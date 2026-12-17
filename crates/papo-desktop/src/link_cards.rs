@@ -16,12 +16,14 @@ use crate::media_store::MediaKey;
 use crate::message_media::received::MediaAt;
 use crate::provider_players::PlayerKey;
 
+mod address;
 mod dates;
 pub(crate) mod drawing;
 pub(crate) mod gallery;
 pub(crate) mod head;
 pub(crate) mod more;
 pub(crate) mod player;
+pub(crate) mod portrait;
 mod posts;
 pub(crate) mod prose;
 pub(crate) mod provider_marks;
@@ -241,38 +243,54 @@ pub(crate) fn picture_bounds(
     }
 }
 
-/// The box a preview's picture (or poster) is drawn in: a card's within `embed_bounds` (with
-/// the density's `lead_gap_pt`), a GIF link's within `image_bounds`; none without one, or for a
-/// clip, which plays as a video.
+/// Where a card's media is reserved: Embed size's bounds, the density's lead gap beside the
+/// rule, and the portrait tile's width (§4.8).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CardBoxes {
+    pub(crate) embed: MediaBounds,
+    pub(crate) lead_gap_pt: f32,
+    pub(crate) tile_width_pt: f32,
+}
+
+impl CardBoxes {
+    /// The box `card`'s picture, clip or poster is drawn in: its portrait tile, else its box
+    /// under the text.
+    fn of(self, card: &papo_sdk_ui::LinkCard) -> Option<MediaBox> {
+        let bounds = picture_bounds(card, self.embed, self.lead_gap_pt);
+        card.tile_box(self.tile_width_pt, bounds)
+            .or_else(|| card_box(card, bounds))
+    }
+
+    /// Whether `card` draws its media as a portrait tile, which never plays in place.
+    pub(crate) fn tiles(self, card: &papo_sdk_ui::LinkCard) -> bool {
+        let bounds = picture_bounds(card, self.embed, self.lead_gap_pt);
+        card.tile_box(self.tile_width_pt, bounds).is_some()
+    }
+}
+
+/// The box a preview's picture (or poster) is drawn in: a card's by `boxes`, a GIF link's
+/// within `image_bounds`; none without one, or for a clip, which plays as a video.
 pub(crate) fn picture_box(
     preview: &LinkPreview,
-    embed_bounds: MediaBounds,
+    boxes: CardBoxes,
     image_bounds: MediaBounds,
-    lead_gap_pt: f32,
 ) -> Option<MediaBox> {
     match preview {
         LinkPreview::Card(card) => match card.video {
             Some(CardVideo::Clip { .. }) => None,
-            _ => card_box(card, picture_bounds(card, embed_bounds, lead_gap_pt)),
+            _ => boxes.of(card),
         },
         LinkPreview::Media(media) => Some(media_box(media.picture.size, image_bounds)),
     }
 }
 
-/// The box a preview's relayed clip plays in, within `embed_bounds` (with the density's
-/// `lead_gap_pt`); none for a preview without one.
-pub(crate) fn clip_box(
-    preview: &LinkPreview,
-    embed_bounds: MediaBounds,
-    lead_gap_pt: f32,
-) -> Option<MediaBox> {
+/// The box a preview's relayed clip plays in, by `boxes`; none for a preview without one.
+pub(crate) fn clip_box(preview: &LinkPreview, boxes: CardBoxes) -> Option<MediaBox> {
     let LinkPreview::Card(card) = preview else {
         return None;
     };
     match card.video {
-        Some(CardVideo::Clip { .. }) => {
-            card_box(card, picture_bounds(card, embed_bounds, lead_gap_pt))
-        }
+        Some(CardVideo::Clip { .. }) => boxes.of(card),
         _ => None,
     }
 }

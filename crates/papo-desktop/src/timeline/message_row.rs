@@ -23,13 +23,12 @@
 //! row shows is gathered by `row_parts`.
 
 use papo_sdk::{Message, MessageKey, ResourceSnapshot, Uuid, parse_message_timestamp_us};
-use papo_sdk_ui::message_content::MessageContent;
 use rune::{El, col, el, memo, row, text};
 
 use super::boundary::boundary as boundary_line;
 use super::change_marks::{change_mark, delete_failed_line};
 use super::changes::ChangeState;
-use super::content::{self, Context, Doc, Draw, Edited};
+use super::content::{self, Context, Doc, Draw, Edited, drawn_content};
 use super::echoes::SendState;
 use super::hover_bar;
 use super::local_time::LocalTime;
@@ -68,11 +67,10 @@ pub(super) fn message_row<S: TimelineHost>(
     // Its own looks: a message pointed at plays its emoji when the others' are still.
     let looks = row_emoji(style, id);
     let (parts, content) = parts(open, row_message, previous, style, &looks);
-    // A GIF-only message shows only its GIF (§16, "A GIF-only message hides its link"); Copy
-    // text still copies the link, read from the message.
+    // A GIF-only message shows only its GIF (§16), and a link that has a card is drawn as Links
+    // that have a card says (§2.1); Copy text still copies the link, read from the message.
     let text_hidden = papo_sdk_ui::hides_text(row_message.message);
-    let hidden = MessageContent::default();
-    let content = if text_hidden { &hidden } else { content };
+    let card_links = style.media.previews.then_some(style.media.card_links);
     let key = open.key;
     let unsent = unsent_of(open, row_message, style);
     let unsent_version = unsent.as_ref().map(signature);
@@ -92,6 +90,7 @@ pub(super) fn message_row<S: TimelineHost>(
         unsent_version,
         received.as_ref().map(|(_, signature)| signature.clone()),
         text_hidden,
+        card_links,
         starred(row_message, style),
     );
     let row_key = if history {
@@ -100,8 +99,9 @@ pub(super) fn message_row<S: TimelineHost>(
         echo_key(id)
     };
     memo(row_key, version, || {
+        let drawn = drawn_content(row_message.message, content, card_links);
         let doc = Doc::new(
-            content,
+            &drawn,
             &Context {
                 resources: open.resources.as_deref(),
                 revealed,

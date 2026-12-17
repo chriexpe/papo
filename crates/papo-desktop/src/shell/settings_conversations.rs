@@ -113,6 +113,7 @@ pub(super) fn applied(
         Change::CompactVideos(choice) => next.compact_videos = choice,
         Change::Switch(RowId::LinkPreviews, on) => next.link_previews = on,
         Change::KeepPlaying(choice) => next.keep_playing = choice,
+        Change::CardLinks(choice) => next.card_links = choice,
         Change::VideoStorage(choice) => next.video_storage = choice,
         Change::Slider { row, value, .. } => {
             let media = SizedMedia::of_slider(row)?;

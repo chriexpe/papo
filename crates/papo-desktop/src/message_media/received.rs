@@ -145,6 +145,12 @@ pub(crate) struct MediaStyle {
     pub(crate) embed_bounds: MediaBounds,
     /// Show link previews: messages draw their cards (§15.7).
     pub(crate) previews: bool,
+    /// Links that have a card: how their links are drawn, and whether cards end with their
+    /// address (`papo-link-cards-design.md` §2.1).
+    pub(crate) card_links: papo_sdk_ui::CardLinkSetting,
+    /// A portrait tile's width (§4.8): 150 points at Medium's Embed size, in proportion to
+    /// the setting's max width otherwise (Christian, 2026-12-17).
+    pub(crate) tile_width_pt: f32,
     /// Videos: what plays and where each is.
     pub(crate) videos: VideoView,
     /// Each read video's frames.
@@ -219,6 +225,8 @@ impl MediaStyle {
             video_bounds: bounds,
             embed_bounds: bounds,
             previews: true,
+            card_links: papo_sdk_ui::CardLinkSetting::default(),
+            tile_width_pt: crate::design::CARD_TILE_WIDTH_AT_MEDIUM_PT,
             videos: VideoView::default(),
             video_surfaces: Arc::default(),
             video_attention: None,

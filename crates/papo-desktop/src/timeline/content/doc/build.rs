@@ -28,6 +28,7 @@ impl Builder<'_, '_> {
 
     fn block(&mut self, block: &Block, lists: usize) -> Node {
         match block {
+            Block::Paragraph(inlines) if has_link_line(inlines) => Node::Lines(self.lines(inlines)),
             Block::Paragraph(inlines) => Node::Paragraph(self.run(inlines, Joint::Line)),
             Block::Heading { level, inlines } => Node::Heading {
                 level: (*level).clamp(1, 6),
@@ -54,6 +55,39 @@ impl Builder<'_, '_> {
             },
             Block::BlankLine => Node::Blank,
         }
+    }
+
+    /// A paragraph with links drawn on one line: the text between them as paragraphs, each
+    /// link its own line. The line breaks around a link are its line's edges, not text.
+    fn lines(&mut self, inlines: &[Inline]) -> Vec<Node> {
+        let mut lines = Vec::new();
+        let mut pending: Vec<Inline> = Vec::new();
+        let mut after_link = false;
+        for inline in inlines {
+            match inline {
+                Inline::LinkLine { .. } => {
+                    if pending.last() == Some(&Inline::LineBreak) {
+                        pending.pop();
+                    }
+                    if !pending.is_empty() {
+                        lines.push(Node::Paragraph(self.run(&pending, Joint::Line)));
+                        pending.clear();
+                    }
+                    let run = self.run(std::slice::from_ref(inline), Joint::Line);
+                    lines.push(Node::LinkLine(run));
+                    after_link = true;
+                }
+                Inline::LineBreak if after_link && pending.is_empty() => after_link = false,
+                other => {
+                    after_link = false;
+                    pending.push(other.clone());
+                }
+            }
+        }
+        if !pending.is_empty() {
+            lines.push(Node::Paragraph(self.run(&pending, Joint::Line)));
+        }
+        lines
     }
 
     fn list(&mut self, start: Option<u64>, items: &[ListItem], lists: usize) -> Vec<Item> {
@@ -215,6 +249,15 @@ impl Builder<'_, '_> {
                     );
                     pad(run, Pad::Chip);
                 }
+                // A link drawn on one line: `lines` gives it a run of its own.
+                Inline::LinkLine { text, link, style } => {
+                    let range = push(run, text);
+                    styles(run, &range, *style);
+                    run.marks.push(Mark::Link {
+                        range,
+                        url: link.clone(),
+                    });
+                }
                 // Its `:name:` stays the text, so a selection copies it; the
                 // drawing sets the image over it.
                 Inline::CustomEmoji { id, raw } => {
@@ -229,12 +272,22 @@ impl Builder<'_, '_> {
 /// The first text of `nodes`, if it opens them.
 fn first_run(nodes: &mut [Node]) -> Option<&mut Run> {
     match nodes.first_mut()? {
-        Node::Paragraph(run) | Node::Heading { run, .. } | Node::Code { run, .. } => Some(run),
-        Node::Quote(nodes) => first_run(nodes),
+        Node::Paragraph(run)
+        | Node::LinkLine(run)
+        | Node::Heading { run, .. }
+        | Node::Code { run, .. } => Some(run),
+        Node::Quote(nodes) | Node::Lines(nodes) => first_run(nodes),
         Node::List(items) => first_run(&mut items.first_mut()?.nodes),
         Node::Table { header, .. } => header.first_mut(),
         Node::Rule | Node::Blank | Node::Jumbo(_) => None,
     }
+}
+
+/// Whether a paragraph holds a link drawn on one line.
+fn has_link_line(inlines: &[Inline]) -> bool {
+    inlines
+        .iter()
+        .any(|inline| matches!(inline, Inline::LinkLine { .. }))
 }
 
 fn push(run: &mut Run, text: &str) -> Range<usize> {

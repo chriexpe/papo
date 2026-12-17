@@ -16,7 +16,7 @@
 //! holds. What each one changes is its reader's (the composer, the
 //! timeline, the look).
 
-use papo_sdk_ui::{EmbedSizeSetting, MediaSizeSetting};
+use papo_sdk_ui::{CardLinkSetting, EmbedSizeSetting, MediaSizeSetting};
 use rune::prefs::Prefs;
 use serde_json::{Value, json};
 
@@ -60,6 +60,8 @@ const KEEP_PLAYING_KEY: &str = "keep_playing_hidden";
 const EMBED_SIZE_KEY: &str = "embed_size";
 /// Show link previews.
 const LINK_PREVIEWS_KEY: &str = "link_previews";
+/// Links that have a card: `whole`, `one_line` or `in_card`.
+const CARD_LINKS_KEY: &str = "card_links";
 const COMPACT_VIDEOS_KEY: &str = "compact_videos_mode";
 /// The earlier switch, on meaning Keep quality.
 const COMPACT_VIDEOS_SWITCH_KEY: &str = "compact_videos";
@@ -108,6 +110,8 @@ pub(crate) struct ConversationSettings {
     pub(crate) embed_size: EmbedSizeSetting,
     /// Messages draw cards for their links; off, the links stay text and nothing is reserved.
     pub(crate) link_previews: bool,
+    /// How a link that has a card is drawn, and whether cards end with their address.
+    pub(crate) card_links: CardLinkSetting,
     /// What videos attached from now on carry (D7d): off by default. Never retroactive: a
     /// draft keeps each tile's own choice.
     pub(crate) compact_videos: CompactVideos,
@@ -157,6 +161,7 @@ impl Default for ConversationSettings {
             keep_playing: KeepPlaying::default(),
             embed_size: EmbedSizeSetting::Medium,
             link_previews: true,
+            card_links: CardLinkSetting::default(),
             compact_videos: CompactVideos::Off,
             video_storage: VideoStorage::default(),
         }
@@ -211,6 +216,10 @@ impl ConversationStore {
             embed_size: saved_size(prefs, EMBED_SIZE_KEY)
                 .map_or(defaults.embed_size, SavedSize::embed),
             link_previews: switch(LINK_PREVIEWS_KEY, defaults.link_previews),
+            card_links: prefs
+                .get::<String>(CARD_LINKS_KEY)
+                .and_then(|saved| crate::card_link_setting::of_saved(&saved))
+                .unwrap_or(defaults.card_links),
             compact_videos: prefs
                 .get::<String>(COMPACT_VIDEOS_KEY)
                 .and_then(|saved| CompactVideos::of_saved(&saved))
@@ -313,6 +322,10 @@ fn entries(settings: &ConversationSettings) -> Vec<(&'static str, Value)> {
             SavedSize::of_embed(settings.embed_size).value(),
         ),
         (LINK_PREVIEWS_KEY, json!(settings.link_previews)),
+        (
+            CARD_LINKS_KEY,
+            json!(crate::card_link_setting::saved(settings.card_links)),
+        ),
         (COMPACT_VIDEOS_KEY, json!(settings.compact_videos.saved())),
         (VIDEO_STORAGE_KEY, json!(settings.video_storage.saved())),
     ]

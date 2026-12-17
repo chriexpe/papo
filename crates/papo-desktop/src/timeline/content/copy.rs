@@ -30,6 +30,9 @@ pub(crate) struct Source {
     pub(crate) revealed: HashMap<Uuid, Vec<u32>>,
     /// Whether the view draws one to three emoji large.
     pub(crate) jumbo: bool,
+    /// Links that have a card, when Show link previews is on: a selection copies the texts as
+    /// the row drew them.
+    pub(crate) card_links: Option<papo_sdk_ui::CardLinkSetting>,
     pub(crate) time: LocalTime,
     pub(crate) today: i64,
 }
@@ -60,8 +63,9 @@ pub(crate) fn text_of(source: &Source, selection: &TextSelection) -> Option<Stri
         .filter_map(|(id, selected)| {
             let (message, content) = find(&source.items, *id)?;
             let revealed = source.revealed.get(id).map_or(&[][..], Vec::as_slice);
+            let drawn = super::drawn_content(message, content, source.card_links);
             let doc = Doc::new(
-                content,
+                &drawn,
                 &Context {
                     resources: source.resources.as_deref(),
                     revealed,

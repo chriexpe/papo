@@ -27,9 +27,8 @@ impl Shell {
     ) -> (Vec<Want>, Vec<VideoWant>) {
         let shown = self.conversations.settings().link_previews;
         let boxes = PreviewBoxes {
-            embed: self.embed_bounds(look),
+            cards: self.card_boxes(look),
             image: self.media_bounds(look),
-            lead_gap_pt: crate::link_cards::rule_gap_pt(look, self.message_layout().density),
             scale: self.scale,
         };
         // Each message's previews, worked out once for its pictures and its clips.
@@ -116,8 +115,7 @@ impl Shell {
             .flat_map(|(previews, still)| {
                 clips_wanted(
                     previews,
-                    boxes.embed,
-                    boxes.lead_gap_pt,
+                    boxes.cards,
                     &Wanting {
                         account,
                         own_sizes: &self.own_sizes,
@@ -136,12 +134,10 @@ impl Shell {
 
 /// What a preview's picture box is fitted to in the shown timeline.
 struct PreviewBoxes {
-    /// Embed size's bounds, for cards.
-    embed: MediaBounds,
+    /// Where cards reserve their media.
+    cards: crate::link_cards::CardBoxes,
     /// Image size's, for GIF links.
     image: MediaBounds,
-    /// The density's lead gap, beside a card's rule.
-    lead_gap_pt: f32,
     scale: f32,
 }
 
@@ -157,12 +153,7 @@ fn pictures_of_previews(
             if matches!(preview,LinkPreview::Card(card) if card.row_picture_count()>0) {
                 return None;
             }
-            let picture = crate::link_cards::picture_box(
-                preview,
-                boxes.embed,
-                boxes.image,
-                boxes.lead_gap_pt,
-            )?;
+            let picture = crate::link_cards::picture_box(preview, boxes.cards, boxes.image)?;
             let (key, source) = crate::link_cards::picture_key(account, preview)?;
             let gif = crate::link_cards::picture_of(preview)
                 .is_some_and(|picture| picture.kind == AttachmentKind::Gif);
@@ -232,7 +223,7 @@ fn rich_pictures(
                         continue;
                     };
                     let key = crate::media_store::MediaKey::gallery(account, embed, picture);
-                    let drawn = papo_sdk_ui::media_box(photo.size, boxes.embed);
+                    let drawn = papo_sdk_ui::media_box(photo.size, boxes.cards.embed);
                     let box_pt = drawn.width_pt.max(drawn.height_pt);
                     pictures.push((
                         Want {
@@ -256,19 +247,21 @@ fn rich_pictures(
 /// What the relayed clips of `previews` want, each alone in its card.
 fn clips_wanted(
     previews: &[LinkPreview],
-    embed_bounds: MediaBounds,
-    lead_gap_pt: f32,
+    cards: crate::link_cards::CardBoxes,
     wanting: &Wanting<'_>,
 ) -> Vec<VideoWant> {
     previews
         .iter()
         .filter_map(|preview| {
             let (key, _) = crate::link_cards::clip_of(wanting.account, preview)?;
-            let boxed = crate::link_cards::clip_box(preview, embed_bounds, lead_gap_pt)?;
+            let boxed = crate::link_cards::clip_box(preview, cards)?;
+            // A portrait tile's clip, like an album's, shows its first frame and opens the
+            // viewer: it never plays in place.
+            let tiled = matches!(preview, LinkPreview::Card(card) if cards.tiles(card));
             Some(VideoWant {
                 key,
                 box_px: device_px(boxed, wanting.scale),
-                in_album: wanting.still,
+                in_album: wanting.still || tiled,
                 hidden: false,
             })
         })

@@ -33,7 +33,7 @@ impl Drawing<'_> {
     /// (`more`).
     pub(super) fn read_more<S: TimelineHost>(&self) -> Option<El> {
         let offered = super::more::offers_preview(self.style)
-            && super::more::has_more(self.card, self.bounds.max_width_pt, self.look);
+            && super::more::has_more(self.card, self.bounds, self.style.tile_width_pt, self.look);
         offered.then(|| super::more::read_more::<S>(self.at, self.card, self.look))
     }
 

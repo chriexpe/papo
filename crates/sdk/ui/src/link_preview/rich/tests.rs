@@ -228,3 +228,24 @@ fn a_card_offers_the_preview_only_when_its_row_cut_something() {
     let only_title = card("article", json!({}), json!({"url":"https://site.invalid/"}));
     assert!(!only_title.can_preview(true, true, false));
 }
+
+#[test]
+fn site_icons_use_the_picture_relay_without_creating_a_gallery() {
+    let mut data = json!({"site_icon":pictures(1)[0]});
+    let article = card("article", Value::Null, data.clone());
+    assert!(article.pictures.is_empty() && article.picture.is_none());
+    assert_eq!(
+        article.details.site_icon,
+        Some(MediaSource::EmbedPicture {
+            embed: Uuid::from_u128(1),
+            picture: Uuid::from_u128(10),
+        })
+    );
+    data["site_icon"]["mime_type"] = "text/html".into();
+    assert!(
+        card("article", Value::Null, data)
+            .details
+            .site_icon
+            .is_none()
+    );
+}

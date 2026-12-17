@@ -382,6 +382,7 @@ fn applied(
         | Change::Hue(..)
         | Change::Language(_)
         | Change::MediaSize(..)
+        | Change::CardLinks(_)
         | Change::KeepPlaying(_)
         | Change::VideoStorage(_)
         | Change::CompactVideos(_)

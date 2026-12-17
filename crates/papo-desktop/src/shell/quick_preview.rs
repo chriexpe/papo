@@ -74,7 +74,7 @@ impl Shell {
         // The row's own gap beside the rule, as `timeline::row_media` draws it.
         let lead_gap_pt = crate::link_cards::rule_gap_pt(&look, self.message_layout().density);
         let bounds = crate::link_cards::picture_bounds(card, self.embed_bounds(&look), lead_gap_pt);
-        crate::link_cards::more::has_more(card, bounds.max_width_pt, &look)
+        crate::link_cards::more::has_more(card, bounds, &look)
     }
 
     /// Escape or Close: the preview shuts and the keyboard goes back to its message.
@@ -136,6 +136,7 @@ impl Shell {
         };
         let drawing = Drawing {
             at: reader_at(reader.at),
+            tile: None,
             preview: &preview,
             card,
             bounds,
@@ -191,7 +192,7 @@ impl Shell {
                     }
                     false
                 })
-                .child(header::header(card, reader, look))
+                .child(header::header(&drawing, reader))
                 .child(
                     el().h(PILL_OUTLINE_PT)
                         .w_full()

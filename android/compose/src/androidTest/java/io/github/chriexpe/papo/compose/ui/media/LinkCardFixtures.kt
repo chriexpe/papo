@@ -60,6 +60,7 @@ private fun details(
         authorName = authorName,
         authorHandle = authorHandle,
         avatar = if (avatar) FfiMediaSource.EmbedAvatar(EMBED, "r1") else null,
+        siteIcon = null,
         publishedAt = published,
         truncated = false,
         quote = quote,
@@ -69,7 +70,7 @@ private fun details(
         readingMinutes = reading,
     )
 
-private fun card(
+internal fun fixtureCard(
     kind: FfiCardKind,
     host: String,
     provider: String?,
@@ -116,7 +117,7 @@ internal fun post(
     quote: Boolean = false,
     picturesFromQuote: Boolean = false,
 ) =
-    card(
+    fixtureCard(
         FfiCardKind.POST,
         "chirp.example",
         "Chirp",
@@ -145,7 +146,7 @@ internal fun post(
     )
 
 internal val community =
-    card(
+    fixtureCard(
         FfiCardKind.COMMUNITY_POST,
         "commons.example",
         "Commons",
@@ -161,7 +162,7 @@ internal val community =
     )
 
 internal val pageImage =
-    card(
+    fixtureCard(
         FfiCardKind.GENERIC,
         "github.com",
         "GitHub",
@@ -179,7 +180,7 @@ internal val quotedPictures =
     )
 
 internal val video =
-    card(
+    fixtureCard(
         FfiCardKind.VIDEO,
         "reel.example",
         "Reel",
@@ -192,7 +193,7 @@ internal val video =
     )
 
 internal val track =
-    card(
+    fixtureCard(
         FfiCardKind.TRACK,
         "tune.example",
         "Tune",
@@ -203,7 +204,7 @@ internal val track =
     )
 
 internal val article =
-    card(
+    fixtureCard(
         FfiCardKind.ARTICLE,
         "ledger.example",
         "The Ledger",
@@ -217,7 +218,7 @@ internal val article =
     )
 
 internal val generic =
-    card(
+    fixtureCard(
         FfiCardKind.GENERIC,
         "aurora.example",
         "aurora.example",
@@ -226,7 +227,7 @@ internal val generic =
     )
 
 internal val genericLong =
-    card(
+    fixtureCard(
         FfiCardKind.GENERIC,
         "notes.example",
         "Notes",

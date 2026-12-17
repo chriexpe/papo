@@ -172,14 +172,42 @@ pub struct PreviewMedia {
 /// the text), each that has something to show, at most [`MAX_PREVIEWS`].
 #[must_use]
 pub fn link_previews(message: &Message) -> Vec<LinkPreview> {
-    message
-        .embeds
-        .as_deref()
-        .unwrap_or_default()
+    let embeds = message.embeds.as_deref().unwrap_or_default();
+    let mut addresses = None;
+    let mut previews: Vec<_> = embeds
         .iter()
-        .filter_map(preview)
+        .filter_map(|embed| {
+            let mut item = preview(embed)?;
+            // Classify players from the canonical page, but show and open the link
+            // the sender shared. Match it in the message to retain any fragment.
+            if embed.source_type.as_deref() == Some("link")
+                && let LinkPreview::Card(card) = &mut item
+                && let Some(source) = embed.source_url.as_deref().and_then(page_link)
+                && let Some(content) = message.content.as_deref()
+                && let Some(original) = addresses
+                    .get_or_insert_with(|| crate::message_content::web_addresses(content))
+                    .iter()
+                    .find_map(|(_, address)| shared_link(address, &source))
+            {
+                card.page = Some(original);
+            }
+            Some(item)
+        })
         .take(MAX_PREVIEWS)
-        .collect()
+        .collect();
+    // A proxy can supply the publisher's canonical page in place of the shared URL.
+    // Older servers omit the original link. Never guess between multiple links or cards.
+    if let [embed] = embeds
+        && embed.source_url.is_none()
+        && embed.source_type.as_deref() == Some("link")
+        && let [LinkPreview::Card(card)] = previews.as_mut_slice()
+        && let Some(page) = &mut card.page
+        && let Some(source) = message.content.as_deref()
+        && let Some(original) = shared_post(source, page)
+    {
+        *page = original;
+    }
+    previews
 }
 
 /// Whether `message` hides its text (`docs/design.md` §16, "A GIF-only message hides its
@@ -218,6 +246,12 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
         named => (named, None),
     };
     let details = CardDetails::of(id, embed, kind);
+    let provider = text(embed.provider.as_deref())
+        .or_else(|| text(embed.site_name.as_deref()))
+        .or_else(|| {
+            details.site_icon.as_ref()?;
+            Some(page.as_ref()?.host.clone())
+        });
     let pictures = rich::gallery(id, embed, kind);
     let picture = picture.or_else(|| pictures.first().cloned());
     let card = LinkCard {
@@ -232,7 +266,7 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
         embed: id,
         page,
         colour: embed.color.as_deref().and_then(hex_colour),
-        provider: text(embed.provider.as_deref()).or_else(|| text(embed.site_name.as_deref())),
+        provider,
         author: text(
             embed
                 .author
@@ -368,6 +402,39 @@ fn text(value: Option<&str>) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_owned)
+}
+
+/// Match a bare shared post to its canonical page only when the post path survives
+/// intact. The original host and query must be used both for display and for navigation.
+fn shared_link(address: &str, source: &PageLink) -> Option<PageLink> {
+    let mut url = url::Url::parse(address).ok()?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    url.set_fragment(None);
+    if url.as_str() == source.address {
+        page_link(address)
+    } else {
+        None
+    }
+}
+
+fn shared_post(source: &str, page: &PageLink) -> Option<PageLink> {
+    let source = source.trim();
+    if source == page.address || source.contains(char::is_whitespace) {
+        return None;
+    }
+    let shared = url::Url::parse(source).ok()?;
+    let canonical = url::Url::parse(&page.address).ok()?;
+    let path = shared.path().trim_end_matches('/');
+    if !shared.username().is_empty()
+        || shared.password().is_some()
+        || path != canonical.path().trim_end_matches('/')
+        || path.split('/').filter(|part| !part.is_empty()).count() < 2
+    {
+        return None;
+    }
+    page_link(source)
 }
 
 fn page_link(address: &str) -> Option<PageLink> {

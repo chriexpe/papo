@@ -459,9 +459,16 @@ internal fun MessageContent(
     media: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(LocalMessageAppearance.current.contentGap)) {
-        // The SDK hides text that only repeats the message's own media link (for example a GIF).
-        if (!message.hidesText && message.blocks.isNotEmpty())
-            MessageText(message.blocks, onActions, prefix)
+        val mode = LocalClientPreferences.current.cardLinks
+        val content = message.cardContent
+        val source = message.message
+        val display =
+            remember(content, source, mode) {
+                if (content != null && source != null) content.cardText(source, mode) else null
+            }
+        val blocks = display?.blocks ?: message.blocks
+        if (!message.hidesText && blocks.isNotEmpty())
+            MessageText(blocks, onActions, prefix, display?.singleLines.orEmpty())
         else if (prefix != null) MarkdownPrefix(prefix)
         media()
     }

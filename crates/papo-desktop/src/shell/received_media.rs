@@ -105,6 +105,7 @@ impl Shell {
             video_bounds: self.video_bounds(look),
             embed_bounds: self.embed_bounds(look),
             previews: self.conversations.settings().link_previews,
+            link_display: self.conversations.settings().link_display,
             videos: self.videos.view(),
             video_surfaces: self.videos.surfaces(),
             video_attention: self.videos.attention,

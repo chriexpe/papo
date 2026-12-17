@@ -703,6 +703,15 @@
     <string name="sign_in_error_keyring">"Couldn\'t save the password on this device."</string>
     <string name="sign_in_error_failed">"Something went wrong."</string>
     <string name="someone">"Someone"</string>
+    <string name="card_links">"Links that have a card"</string>
+    <string name="card_link_whole">"Whole"</string>
+    <string name="card_link_one_line">"One line"</string>
+    <string name="card_link_in_card">"In the card"</string>
+    <string name="card_link_open">"Open %1$s"</string>
+    <string name="card_link_sample_provider">"Field Notes"</string>
+    <string name="card_link_sample_title">"Before sunrise"</string>
+    <string name="card_link_sample_description">"The last few minutes of moonlight over the ridge, just before the sun reached the valley."</string>
+    <string name="card_link_sample_footer">"2 min read"</string>
     <string name="link_preview_label">"Link preview, %1$s: %2$s"</string>
     <string name="link_preview_label_untitled">"Link preview, %1$s"</string>
     <string name="provider_video_label">"Video from %1$s, %2$s"</string>

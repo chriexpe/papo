@@ -85,7 +85,6 @@ internal fun SentActions(
     onDone: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
-    val uriHandler = LocalUriHandler.current
     val actions = presentation?.actions
     if (!standalone && actions?.react == true)
         QuickReactions(scope, channelId, message, presentation.reactions, onDone) {
@@ -136,31 +135,7 @@ internal fun SentActions(
         remember(message.blocks) { message.blocks.links().filter(::isPublicLink).distinct() }
     RowGroup {
         links.forEach { url ->
-            row {
-                SettingRow(
-                    ui(R.string.open_link),
-                    summary = linkHost(url),
-                    icon = Icons.AutoMirrored.Outlined.OpenInNew,
-                    onClick = {
-                        onDone()
-                        uriHandler.openUri(url)
-                    },
-                    trailing = {
-                        IconButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(url))
-                                onDone()
-                            }
-                        ) {
-                            Icon(
-                                Icons.Outlined.Link,
-                                ui(R.string.copy_link),
-                                tint = PapoTheme.colors.textSecondary,
-                            )
-                        }
-                    },
-                )
-            }
+            row { MessageLinkRow(url, onDone) }
         }
         // One Preview per card that has more than its row shows, after the Open link items.
         previews.forEach { card ->
@@ -363,3 +338,33 @@ private fun linkHost(url: String): String =
 
 /** Your six most used reactions, then More emoji: seven cells (§5). */
 private const val QUICK_REACTIONS = 6
+
+/** Identical open and copy actions in the message menu and on a card address. */
+@Composable
+internal fun MessageLinkRow(url: String, onDone: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val uriHandler = LocalUriHandler.current
+    SettingRow(
+        ui(R.string.open_link),
+        summary = linkHost(url),
+        icon = Icons.AutoMirrored.Outlined.OpenInNew,
+        onClick = {
+            onDone()
+            uriHandler.openUri(url)
+        },
+        trailing = {
+            IconButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(url))
+                    onDone()
+                }
+            ) {
+                Icon(
+                    Icons.Outlined.Link,
+                    ui(R.string.copy_link),
+                    tint = PapoTheme.colors.textSecondary,
+                )
+            }
+        },
+    )
+}

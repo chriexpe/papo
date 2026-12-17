@@ -9,19 +9,21 @@
 
 use papo_sdk::{AccountId, MediaSource, Message, Uuid};
 use papo_sdk_ui::{
-    CardPicture, CardVideo, LinkPreview, MediaBounds, MediaBox, ProviderPlayer, card_box, media_box,
+    CardPicture, CardVideo, LinkPreview, MediaBounds, MediaBox, ProviderPlayer, media_box,
 };
 
 use crate::media_store::MediaKey;
 use crate::message_media::received::MediaAt;
 use crate::provider_players::PlayerKey;
 
+mod address;
 mod dates;
 pub(crate) mod drawing;
 pub(crate) mod gallery;
 pub(crate) mod head;
 pub(crate) mod more;
 pub(crate) mod player;
+mod portrait;
 mod posts;
 pub(crate) mod prose;
 pub(crate) mod provider_marks;
@@ -253,7 +255,7 @@ pub(crate) fn picture_box(
     match preview {
         LinkPreview::Card(card) => match card.video {
             Some(CardVideo::Clip { .. }) => None,
-            _ => card_box(card, picture_bounds(card, embed_bounds, lead_gap_pt)),
+            _ => portrait::row_box(card, picture_bounds(card, embed_bounds, lead_gap_pt)),
         },
         LinkPreview::Media(media) => Some(media_box(media.picture.size, image_bounds)),
     }
@@ -271,7 +273,7 @@ pub(crate) fn clip_box(
     };
     match card.video {
         Some(CardVideo::Clip { .. }) => {
-            card_box(card, picture_bounds(card, embed_bounds, lead_gap_pt))
+            portrait::row_box(card, picture_bounds(card, embed_bounds, lead_gap_pt))
         }
         _ => None,
     }

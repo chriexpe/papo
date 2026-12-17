@@ -3,7 +3,7 @@
 
 use papo_sdk::Message;
 use papo_sdk_ui::{
-    AttachmentKind, CardKind, CardVideo, LinkCard, LinkPreview, MediaBounds, card_box, media_box,
+    AttachmentKind, CardKind, CardVideo, LinkCard, LinkPreview, MediaBox, media_box,
 };
 use rune::{Color, El, col, el, icon, row, text};
 
@@ -23,13 +23,14 @@ use crate::message_media::video::{self, VideoCell};
 use crate::message_media::{inner_edge, single_box};
 use crate::playback::PlaybackFailure;
 use crate::strings;
-use crate::timeline::TimelineHost;
+use crate::timeline::{TimelineHost, TimelineKey};
 use crate::video_store::Reading;
 
 /// `message`'s previews at `at` (the message's place; each preview's follows its
 /// attachments), one under the other at the parent's gap; none when it draws none.
 /// `lead_gap_pt` is the density's lead gap, between a card's rule and its parts.
 pub(crate) fn previews<S: TimelineHost>(
+    key: TimelineKey,
     at: MediaAt,
     message: &Message,
     style: &MediaStyle,
@@ -48,7 +49,9 @@ pub(crate) fn previews<S: TimelineHost>(
             ..at
         };
         block = block.child(match preview {
-            LinkPreview::Card(card) => card_view::<S>(at, preview, card, style, lead_gap_pt, look),
+            LinkPreview::Card(card) => {
+                card_view::<S>(key, at, preview, card, style, lead_gap_pt, look)
+            }
             LinkPreview::Media(media) => {
                 let boxed = media_box(media.picture.size, style.bounds);
                 let shown = shown_picture(at, preview);
@@ -82,6 +85,7 @@ pub(crate) fn card_key(at: MediaAt) -> String {
 /// One card: the rule, then its kind's parts (`papo-link-cards-design.md` §4); a kind this
 /// client does not draw is today's card, unchanged (§15.1).
 fn card_view<S: TimelineHost>(
+    key: TimelineKey,
     at: MediaAt,
     preview: &LinkPreview,
     card: &LinkCard,
@@ -89,12 +93,14 @@ fn card_view<S: TimelineHost>(
     lead_gap_pt: f32,
     look: &Look,
 ) -> El {
+    let bounds = super::picture_bounds(card, style.embed_bounds, lead_gap_pt);
     let drawing = Drawing {
         at,
         preview,
         card,
         // The card's picture box bounds: the card is as wide as Embed size.
-        bounds: super::picture_bounds(card, style.embed_bounds, lead_gap_pt),
+        bounds,
+        tile: super::portrait::tile(card, bounds),
         rule: rule_of(card, look),
         style,
         look,
@@ -114,6 +120,15 @@ fn card_view<S: TimelineHost>(
             _ => generic::<S>(&drawing),
         }
     };
+    let mut column = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(look.space(MESSAGE_BLOCK_GAP));
+    column = match drawing.tile {
+        Some(poster) => column.child(super::portrait::layout::<S>(&drawing, poster, parts)),
+        None => column.children(parts),
+    };
+    column = column.children(super::address::line::<S>(key, at, card, style, look));
     let provider = provider_of(preview);
     let subject = card.title.as_ref().or(card.details.author_name.as_ref());
     let label = match subject {
@@ -129,13 +144,7 @@ fn card_view<S: TimelineHost>(
         .role("group")
         .label(label)
         .child(el().w(CARD_RULE_PT).fill(drawing.rule).a11y_hidden())
-        .child(
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(look.space(MESSAGE_BLOCK_GAP))
-                .children(parts),
-        );
+        .child(column);
     if style.interactive {
         built = built.on_secondary_press(move |host: &mut S, press, tx| {
             host.card_pressed(at, CardPress::Menu([press.x, press.y]), tx);
@@ -155,7 +164,7 @@ fn generic<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
         // The chip on the poster names the provider, so the line names only the author.
         parts.extend(card.author.clone().map(|author| muted_line(author, look)));
     } else {
-        parts.extend(provider_line(card, drawing.rule, look));
+        parts.extend(provider_line(drawing));
     }
     if let Some(title) = &card.title {
         parts.push(drawing.title::<S>(title, TYPE_BODY_STRONG));
@@ -213,7 +222,7 @@ fn article<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
         (None, Some(minutes)) => Some(strings::card_min_read(minutes)),
         (None, None) => None,
     };
-    parts.extend(line.map(|words| named_line(words, drawing.rule, look)));
+    parts.extend(line.map(|words| named_line(words, drawing)));
     if let Some(title) = &card.title {
         parts.push(drawing.title::<S>(title, TYPE_TITLE));
     }
@@ -244,16 +253,13 @@ pub(crate) fn shown_picture(at: MediaAt, preview: &LinkPreview) -> Shown {
 }
 
 /// The card's picture, a relayed clip, or a provider video's poster, in its reserved box.
-pub(super) fn picture<S: TimelineHost>(
-    at: MediaAt,
-    preview: &LinkPreview,
-    card: &LinkCard,
-    bounds: MediaBounds,
-    style: &MediaStyle,
-    chip_tile: Color,
-    look: &Look,
-) -> Option<El> {
-    let boxed = card_box(card, bounds)?;
+pub(super) fn picture<S: TimelineHost>(drawing: &Drawing<'_>, boxed: MediaBox) -> El {
+    let at = drawing.at;
+    let card = drawing.card;
+    let preview = drawing.preview;
+    let style = drawing.style;
+    let look = drawing.look;
+    let chip_tile = drawing.rule;
     let base = single_box(boxed, look);
     if let Some((key, CardVideo::Clip { .. })) = clip_of(at.account, preview) {
         let gone = style
@@ -261,9 +267,7 @@ pub(super) fn picture<S: TimelineHost>(
             .get(key)
             .is_some_and(|shown| shown.reading == Reading::Failed(PlaybackFailure::Gone));
         if gone {
-            return Some(super::refused::refused_clip::<S>(
-                base, at, preview, style, look,
-            ));
+            return super::refused::refused_clip::<S>(base, at, preview, style, look);
         }
         let cell = VideoCell {
             at,
@@ -272,7 +276,7 @@ pub(super) fn picture<S: TimelineHost>(
             hidden: false,
         };
         let video = video::single::<S>(base, boxed.width_pt, &cell, style, look);
-        return Some(video.child(inner_edge(look)));
+        return video.child(inner_edge(look));
     }
     let shown = shown_picture(at, preview);
     let mut cell = if shown.key.is_some() {
@@ -293,7 +297,7 @@ pub(super) fn picture<S: TimelineHost>(
         if let Some((key, descriptor)) = player_of(at, preview).filter(|_| plays) {
             // Enter and Space belong to the ask, so its layers sit beside the poster.
             // The player draws its own edge around the media, excluding its controls.
-            return Some(player::player::<S>(
+            return player::player::<S>(
                 el().size(boxed.width_pt, boxed.height_pt)
                     .radius(look.radius(RADIUS_CARD))
                     .clip_rounded(look.radius(RADIUS_CARD)),
@@ -307,13 +311,13 @@ pub(super) fn picture<S: TimelineHost>(
                     players: &style.players,
                 },
                 look,
-            ));
+            );
         }
         // Pins, search and confirmations never play (§15.1), and a provider off the
         // allowlist has no player: the page opens in the browser.
         cell = cell.child(chip).child(open_disc::<S>(at, style, look));
     }
-    Some(cell.child(inner_edge(look)))
+    cell.child(inner_edge(look))
 }
 
 /// The play disc of a poster that never plays here: it opens the page in the browser, by §9's

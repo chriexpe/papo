@@ -22,6 +22,7 @@ pub(crate) struct Drawing<'a> {
     pub(crate) card: &'a LinkCard,
     /// The card's picture box bounds: Embed size in the card's column, as wide as its parts.
     pub(crate) bounds: MediaBounds,
+    pub(crate) tile: Option<papo_sdk_ui::MediaBox>,
     /// The rule's colour, which a provider's letter tile shares.
     pub(crate) rule: Color,
     pub(crate) style: &'a MediaStyle,
@@ -33,7 +34,7 @@ impl Drawing<'_> {
     /// (`more`).
     pub(super) fn read_more<S: TimelineHost>(&self) -> Option<El> {
         let offered = super::more::offers_preview(self.style)
-            && super::more::has_more(self.card, self.bounds.max_width_pt, self.look);
+            && super::more::has_more(self.card, self.bounds, self.look);
         offered.then(|| super::more::read_more::<S>(self.at, self.card, self.look))
     }
 
@@ -56,11 +57,11 @@ impl Drawing<'_> {
     pub(super) fn body(&self, color: Color) -> Option<El> {
         let value = self.card.description.as_ref()?;
         let font = super::more::body_font(self.card.kind);
-        let lines = self.card.kind.body_lines();
-        let width = self.bounds.max_width_pt;
+        let (width, lines) = super::portrait::column(self.card, self.bounds, self.look);
         let shown = super::more::row_text(value, font, lines, width, self.look);
         Some(
             text(shown)
+                .key(format!("{}-description", super::view::card_key(self.at)))
                 .font(self.look.font(font))
                 .color(color)
                 .max_lines(lines as usize)
@@ -70,15 +71,11 @@ impl Drawing<'_> {
 
     /// The card's own picture, relayed clip or provider poster, in its reserved box.
     pub(super) fn picture<S: TimelineHost>(&self) -> Option<El> {
-        super::view::picture::<S>(
-            self.at,
-            self.preview,
-            self.card,
-            self.bounds,
-            self.style,
-            self.rule,
-            self.look,
-        )
+        if self.tile.is_some() {
+            return None;
+        }
+        let boxed = papo_sdk_ui::card_box(self.card, self.bounds)?;
+        Some(super::view::picture::<S>(self, boxed))
     }
 
     /// The server's footer line, `type.caption` in `text.muted`.

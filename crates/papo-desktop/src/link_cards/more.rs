@@ -59,7 +59,7 @@ pub(crate) fn row_text(value: &str, font: Font, lines: u32, width_pt: f32, look:
 }
 
 /// Whether `value` takes more than `lines` lines in `font` at `width_pt`.
-fn cut(value: Option<&str>, font: Font, lines: u32, width_pt: f32, look: &Look) -> bool {
+pub(super) fn cut(value: Option<&str>, font: Font, lines: u32, width_pt: f32, look: &Look) -> bool {
     value.is_some_and(|value| {
         let drawn = measure_lines(value, look.font(font), Some(width_pt.max(1.0)));
         drawn.len() > lines as usize
@@ -69,13 +69,14 @@ fn cut(value: Option<&str>, font: Font, lines: u32, width_pt: f32, look: &Look) 
 /// Whether the card at a row whose parts are `parts_pt` wide holds more than the row shows:
 /// its text or its quoted post is cut, or it has more pictures than the row's grid
 /// (`LinkCard::can_preview`).
-pub(crate) fn has_more(card: &LinkCard, parts_pt: f32, look: &Look) -> bool {
+pub(crate) fn has_more(card: &LinkCard, bounds: papo_sdk_ui::MediaBounds, look: &Look) -> bool {
+    let (parts_pt, lines) = super::portrait::column(card, bounds, look);
     // A track's bar draws no text (§4.6), so its description is no reason to read more.
     let body = card.track.is_none()
         && cut(
             card.description.as_deref(),
             body_font(card.kind),
-            card.kind.body_lines(),
+            lines,
             parts_pt,
             look,
         );

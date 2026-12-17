@@ -145,6 +145,8 @@ pub(crate) struct MediaStyle {
     pub(crate) embed_bounds: MediaBounds,
     /// Show link previews: messages draw their cards (§15.7).
     pub(crate) previews: bool,
+    /// Address format when previews are enabled.
+    pub(crate) link_display: papo_sdk_ui::LinkDisplay,
     /// Videos: what plays and where each is.
     pub(crate) videos: VideoView,
     /// Each read video's frames.
@@ -203,6 +205,15 @@ pub(crate) fn media_element_key(at: MediaAt) -> String {
 }
 
 impl MediaStyle {
+    /// When no card is rendered, the original message is the only way to reach the link.
+    pub(crate) fn displayed_links(&self) -> papo_sdk_ui::LinkDisplay {
+        if self.previews {
+            self.link_display
+        } else {
+            papo_sdk_ui::LinkDisplay::Whole
+        }
+    }
+
     /// Media within `bounds`, nothing loaded, saved or sent from this device yet.
     #[cfg(test)]
     pub(crate) fn new(bounds: MediaBounds) -> MediaStyle {
@@ -219,6 +230,7 @@ impl MediaStyle {
             video_bounds: bounds,
             embed_bounds: bounds,
             previews: true,
+            link_display: papo_sdk_ui::LinkDisplay::default(),
             videos: VideoView::default(),
             video_surfaces: Arc::default(),
             video_attention: None,

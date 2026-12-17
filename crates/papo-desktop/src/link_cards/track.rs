@@ -39,7 +39,7 @@ pub(super) fn parts<S: TimelineHost>(
         strip::<S>(drawing, key, player)
     };
     let mut parts = vec![shown];
-    parts.extend(provider_line(drawing.card, drawing.rule, drawing.look));
+    parts.extend(provider_line(drawing));
     parts.extend(drawing.footer(drawing.card.footer.clone()));
     parts
 }

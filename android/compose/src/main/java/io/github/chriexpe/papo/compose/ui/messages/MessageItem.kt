@@ -76,6 +76,8 @@ internal data class MessageItem(
     val operationDelivery: Delivery?,
     val hasMedia: Boolean,
     val message: FfiMessage?,
+    /** Keep the SDK parse for card presentation. Actions always use the original blocks. */
+    val cardContent: FfiContent? = null,
 ) {
     val pending: Boolean
         get() = delivery != null
@@ -124,7 +126,7 @@ private fun AccountScope.messageItem(
     val view = message.snapshot()
     val attention = session.messageAttention(message, reply)
     val pendingEdit = (pending?.kind as? FfiOperationKind.Edit)
-    val blocks = pendingEdit?.let { parseMessageContent(it.content).blocks() } ?: content.blocks()
+    val parsed = pendingEdit?.let { parseMessageContent(it.content) } ?: content
     val own = view.ownReactions.orEmpty()
     val replyAuthorIdentity = (reply as? FfiReplyOriginal.Held)?.message?.snapshot()?.author
     return MessageItem(
@@ -136,7 +138,8 @@ private fun AccountScope.messageItem(
         avatar = view.avatar,
         atMillis = isoMillis(view.createdAt),
         edited = view.editedAt != null || pendingEdit != null,
-        blocks = blocks,
+        blocks = parsed.blocks(),
+        cardContent = parsed.takeUnless { view.embeds.isNullOrEmpty() },
         source = pendingEdit?.content ?: view.content.orEmpty(),
         hidesText = view.hidesText,
         replyTo = view.replyTo,

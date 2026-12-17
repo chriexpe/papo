@@ -5,9 +5,8 @@
 
 use papo_sdk::MediaSource;
 use papo_sdk_ui::{CardKind, LinkCard};
-use rune::{Color, El, el, row, text};
+use rune::{El, el, row, text};
 
-use super::provider_marks::letter_tile;
 use crate::design::{
     CARD_AUTHOR_PT, CARD_HEAD_GAP_PT, Look, PROVIDER_LINE_GAP_PT, RADIUS_CONTROL, TYPE_BODY_STRONG,
     TYPE_SMALL,
@@ -25,7 +24,7 @@ pub(crate) struct Head {
     pub(crate) detail: Option<String>,
     /// The provider at the row's end, with its tile in this colour; none in Quick Preview,
     /// whose header names it.
-    pub(crate) provider: Option<(String, Color)>,
+    pub(crate) provider: Option<(String, El)>,
 }
 
 /// The row: the lead, the name, the detail (giving way first), the provider at the end.
@@ -58,7 +57,7 @@ pub(crate) fn head_row(head: Head, look: &Look) -> El {
             row()
                 .items_center()
                 .gap(PROVIDER_LINE_GAP_PT)
-                .child(letter_tile(&provider, tile))
+                .child(tile)
                 .child(
                     text(provider)
                         .font(look.font(TYPE_SMALL))

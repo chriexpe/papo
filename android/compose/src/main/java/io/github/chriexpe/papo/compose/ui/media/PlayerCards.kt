@@ -44,16 +44,16 @@ internal fun VideoCard(card: FfiLinkCardView, host: CardHost) {
     val colors = PapoTheme.colors
     val look = PapoTheme.look
     val rule = embedRule(card)
-    CardFrame(card, rule, host.onActions) { width ->
+    CardFrame(card, rule, host.onActions, host.placement) { width, lines ->
         val small = look.type.small
-        val bodyCut = measureCut(card.description, small, card.bodyLines.toInt(), width)
+        val bodyCut = measureCut(card.description, small, lines, width)
         val open =
             host.preview.offer(
                 bodyCut?.clipped == true,
                 quoteClipped = false,
                 fieldsClipped = card.fields.isNotEmpty(),
             )
-        host.lead(rule)
+        if (host.placement.tile == null) host.lead(rule)
         card.title?.let { CardHeadline(card, AnnotatedString(it), look.type.bodyStrong) }
         card.author?.let {
             Text(
@@ -69,7 +69,7 @@ internal fun VideoCard(card: FfiLinkCardView, host: CardHost) {
                 it.text,
                 small,
                 colors.textSecondary,
-                lines = card.bodyLines.toInt(),
+                lines = lines,
                 ellipsis = it.ellipsis,
                 onOpen = open,
                 onActions = host.onActions,
@@ -97,7 +97,7 @@ internal fun TrackCard(card: FfiLinkCardView, host: CardHost) {
     val look = PapoTheme.look
     val rule = embedRule(card)
     val track = host.track
-    CardFrame(card, rule, host.onActions) {
+    CardFrame(card, rule, host.onActions, host.placement) { _, _ ->
         if (track != null && track.playing)
             Box(
                 Modifier.fillMaxWidth()
@@ -107,7 +107,7 @@ internal fun TrackCard(card: FfiLinkCardView, host: CardHost) {
                 track.player()
             }
         else TrackBar(card, host, track?.play)
-        card.providerName?.let { ProviderMark(it, rule) }
+        card.providerName?.let { ProviderMark(card, it, rule) }
         card.footer?.let {
             Text(it, style = look.type.caption, color = PapoTheme.colors.textMuted)
         }

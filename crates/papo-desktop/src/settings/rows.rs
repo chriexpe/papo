@@ -76,6 +76,7 @@ pub(crate) struct Row {
 pub(crate) enum Kind {
     /// Flips at once.
     Switch(bool),
+    CardLinks(papo_sdk_ui::LinkDisplay),
     /// A menu under the row; its current value shown.
     Choice(String),
     /// Opens a sub-page; its current value shown.
@@ -356,6 +357,7 @@ pub(crate) fn searchable(row: &Row) -> Vec<String> {
     let mut words = vec![row.title.clone()];
     words.extend(row.sub.clone());
     match &row.kind {
+        Kind::CardLinks(mode) => words.push(strings::card_link_choice(*mode).to_owned()),
         Kind::Choice(value)
         | Kind::SubPage(_, value)
         | Kind::Value(value)

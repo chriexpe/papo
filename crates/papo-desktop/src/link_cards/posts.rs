@@ -19,6 +19,12 @@ use crate::design::{CARD_AUTHOR_PT, SPACE_MD, TYPE_BODY_STRONG, TYPE_CAPTION, TY
 use crate::strings;
 use crate::timeline::TimelineHost;
 
+fn provider_mark(drawing: &Drawing<'_>) -> Option<(String, El)> {
+    let name = provider_name(drawing.card)?;
+    let tile = super::provider_marks::site_tile(drawing, &name, crate::design::LETTER_TILE_PT);
+    Some((name, tile))
+}
+
 /// A post's parts.
 pub(super) fn post<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
     let card = drawing.card;
@@ -31,12 +37,12 @@ pub(super) fn post<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
                 lead: author_picture(card, drawing.at, CARD_AUTHOR_PT, drawing.style, look),
                 name: details.author_name.clone(),
                 detail: details.author_handle.clone(),
-                provider: provider_name(card).map(|name| (name, drawing.rule)),
+                provider: provider_mark(drawing),
             },
             look,
         ));
     } else {
-        parts.extend(provider_line(card, drawing.rule, look));
+        parts.extend(provider_line(drawing));
         if let Some(title) = &card.title {
             parts.push(drawing.title::<S>(title, TYPE_BODY_STRONG));
         }
@@ -68,12 +74,12 @@ pub(super) fn community<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
                 lead: author_picture(card, drawing.at, CARD_AUTHOR_PT, drawing.style, look),
                 name: Some(community.clone()),
                 detail: card.author.as_deref().map(strings::card_by),
-                provider: provider_name(card).map(|name| (name, drawing.rule)),
+                provider: provider_mark(drawing),
             },
             look,
         ));
     } else {
-        parts.extend(provider_line(card, drawing.rule, look));
+        parts.extend(provider_line(drawing));
     }
     if let Some(title) = &card.title {
         parts.push(drawing.title::<S>(title, TYPE_TITLE));
@@ -114,6 +120,9 @@ fn media_and_quote<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
 
 /// The post's album, else its own picture, clip or poster.
 fn pictures<S: TimelineHost>(drawing: &Drawing<'_>) -> Option<El> {
+    if drawing.tile.is_some() {
+        return None;
+    }
     super::gallery::row_pictures::<S>(
         drawing.at,
         drawing.card,

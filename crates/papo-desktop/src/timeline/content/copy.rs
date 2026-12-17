@@ -30,6 +30,8 @@ pub(crate) struct Source {
     pub(crate) revealed: HashMap<Uuid, Vec<u32>>,
     /// Whether the view draws one to three emoji large.
     pub(crate) jumbo: bool,
+    /// Selection offsets refer to displayed paragraphs.
+    pub(crate) display: papo_sdk_ui::LinkDisplay,
     pub(crate) time: LocalTime,
     pub(crate) today: i64,
 }
@@ -60,8 +62,10 @@ pub(crate) fn text_of(source: &Source, selection: &TextSelection) -> Option<Stri
         .filter_map(|(id, selected)| {
             let (message, content) = find(&source.items, *id)?;
             let revealed = source.revealed.get(id).map_or(&[][..], Vec::as_slice);
-            let doc = Doc::new(
+            let doc = Doc::for_message(
+                message,
                 content,
+                source.display,
                 &Context {
                     resources: source.resources.as_deref(),
                     revealed,

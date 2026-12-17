@@ -108,6 +108,8 @@ pub(crate) struct Run {
     pub(super) joint: Joint,
     /// A jumbo message's run: its custom emoji are the text size, not the line's height.
     pub(super) jumbo: bool,
+    /// Standalone card link, ellipsized at the column edge.
+    pub(super) single_line: bool,
 }
 
 /// A styled byte range of a [`Run`]'s text.
@@ -189,6 +191,25 @@ pub(crate) struct Context<'a> {
 }
 
 impl Doc {
+    /// Lays out the display projection, leaving the original tree for whole-message copies.
+    pub(crate) fn for_message(
+        message: &papo_sdk::Message,
+        content: &MessageContent,
+        display: papo_sdk_ui::LinkDisplay,
+        given: &Context<'_>,
+    ) -> Self {
+        let Some(shown) = display.text(message, content) else {
+            return Self::new(content, given);
+        };
+        let mut doc = Self::new(&shown.content, given);
+        for index in shown.single_lines {
+            if let Some(Node::Paragraph(run)) = doc.nodes.get_mut(index) {
+                run.single_line = true;
+            }
+        }
+        doc
+    }
+
     /// Lays `content` out.
     pub(crate) fn new(content: &MessageContent, given: &Context<'_>) -> Doc {
         let mut builder = Builder {

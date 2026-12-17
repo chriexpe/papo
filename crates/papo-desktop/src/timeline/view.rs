@@ -223,6 +223,7 @@ pub(crate) fn view<S: TimelineHost>(host: &S, style: Style) -> El {
         Phase::Failed | Phase::Closed => return el().w_full().grow(1.0),
     }
     let source = Source {
+        display: style.media.displayed_links(),
         items: open.items.clone(),
         resources: open.resources.clone(),
         revealed: open.revealed.clone(),

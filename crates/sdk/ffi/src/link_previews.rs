@@ -231,7 +231,7 @@ pub struct FfiLinkCardView {
 /// Immutable original card, retained so later layout uses exactly the same shared anatomy.
 #[derive(uniffi::Object)]
 pub struct FfiLinkCard {
-    inner: ui::LinkCard,
+    pub(crate) inner: ui::LinkCard,
 }
 impl FfiLinkCard {
     pub(crate) fn new(inner: ui::LinkCard) -> Self {

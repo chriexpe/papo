@@ -184,7 +184,7 @@ private fun PreviewHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
     ) {
-        if (provider != null) LetterTile(provider, rule, PROVIDER_TILE)
+        if (provider != null) SiteTile(card, provider, rule, PROVIDER_TILE)
         Column(Modifier.weight(1f).padding(start = look.spaceXs)) {
             provider?.let {
                 Text(

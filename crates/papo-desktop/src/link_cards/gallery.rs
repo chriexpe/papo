@@ -126,7 +126,7 @@ fn single<S: TimelineHost>(
 
 /// Picture `index`'s cell in `base`, at its own media place, spoken with its place and its
 /// text alternative.
-fn cell<S: TimelineHost>(
+pub(super) fn cell<S: TimelineHost>(
     at: MediaAt,
     card: &LinkCard,
     index: usize,

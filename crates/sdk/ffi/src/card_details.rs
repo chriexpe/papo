@@ -67,6 +67,8 @@ pub struct FfiCardDetails {
     pub author_handle: Option<String>,
     /// Relayed author picture.
     pub avatar: Option<FfiMediaSource>,
+    /// Authenticated provider icon.
+    pub site_icon: Option<FfiMediaSource>,
     /// Source publication timestamp.
     pub published_at: Option<String>,
     /// Server-side shortening independent of the row's line clamp.
@@ -88,6 +90,7 @@ impl From<ui::CardDetails> for FfiCardDetails {
             author_name: value.author_name,
             author_handle: value.author_handle,
             avatar: value.avatar.map(Into::into),
+            site_icon: value.site_icon.map(Into::into),
             published_at: value.published_at,
             truncated: value.truncated,
             quote: value.quote.map(Into::into),

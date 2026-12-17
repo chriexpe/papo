@@ -197,11 +197,22 @@ fn rich_pictures(
     for (list, _) in previews {
         for preview in list {
             if let LinkPreview::Card(card) = preview {
-                if let Some(source @ MediaSource::EmbedAvatar { embed, revision }) =
-                    &card.details.avatar
+                for source in [&card.details.avatar, &card.details.site_icon]
+                    .into_iter()
+                    .flatten()
                 {
-                    let key = crate::media_store::MediaKey::embed_avatar(account, *embed, revision);
-                    let box_pt = crate::link_cards::head::author_picture_side();
+                    use crate::media_store::MediaKey;
+                    let (key, box_pt) = match source {
+                        MediaSource::EmbedAvatar { embed, revision } => (
+                            MediaKey::embed_avatar(account, *embed, revision),
+                            crate::link_cards::head::author_picture_side(),
+                        ),
+                        MediaSource::EmbedPicture { embed, picture } => (
+                            MediaKey::gallery(account, *embed, *picture),
+                            crate::design::READER_FAVICON_PT,
+                        ),
+                        _ => continue,
+                    };
                     let drawn = papo_sdk_ui::MediaBox {
                         width_pt: box_pt,
                         height_pt: box_pt,

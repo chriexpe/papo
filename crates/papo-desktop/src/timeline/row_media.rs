@@ -17,6 +17,7 @@ use crate::design::{Look, MESSAGE_BLOCK_GAP, PREVIEW_GROW_S};
 use crate::media_store::MediaKey;
 use crate::message_media::received::{self, MediaAt, MediaStyle, attachment_id};
 use crate::saving::SaveView;
+use papo_sdk_ui::LinkPreview;
 
 /// A message's body in its parts, which a layout may place apart (§5, §6): the text, the
 /// blocks under it (its link previews, then its attachments), and what follows them (its
@@ -114,9 +115,16 @@ fn audio_drawn(media: &MediaStyle, key: AudioKey) -> Option<AudioDrawn> {
     })
 }
 
-/// What one link preview's picture or clip draws from, for its row's memo, as an attachment's.
+/// What one link preview draws from, for its row's memo: its picture or clip as an
+/// attachment's, its player, its gallery cells and author picture, and the day its dates are
+/// written on.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct PreviewState(AttachmentState, Option<PlayerState>);
+pub(crate) struct PreviewState(
+    AttachmentState,
+    Option<PlayerState>,
+    Vec<AttachmentState>,
+    Option<i64>,
+);
 
 /// What a provider player's box draws from (`link_cards::player`): whether players load, its
 /// phase, its ring, its glass buttons, its cursor, whether the viewer has it, and whether it
@@ -253,7 +261,12 @@ pub(crate) fn received_signature(
                     )
                 }),
             });
-            PreviewState(state_of(at, key, false, media), player)
+            PreviewState(
+                state_of(at, key, false, media),
+                player,
+                card_pictures(at, preview, media),
+                dated(preview).then_some(media.today),
+            )
         })
         .collect();
     (
@@ -274,6 +287,44 @@ pub(crate) fn received_signature(
 }
 
 /// What media `at` (`key` in the stores) draws from.
+/// What a card draws beyond its own picture: its gallery cells in the row and its author's
+/// picture, each as it is decoded and shown.
+fn card_pictures(at: MediaAt, preview: &LinkPreview, media: &MediaStyle) -> Vec<AttachmentState> {
+    let LinkPreview::Card(card) = preview else {
+        return Vec::new();
+    };
+    let cells = card
+        .pictures
+        .iter()
+        .take(card.row_picture_count())
+        .enumerate()
+        .filter_map(|(photo, picture)| {
+            let papo_sdk::MediaSource::EmbedPicture { embed, picture } = picture.source else {
+                return None;
+            };
+            let place = MediaAt {
+                index: crate::link_cards::gallery_position(at.index, photo),
+                ..at
+            };
+            let key = MediaKey::gallery(at.account, embed, picture);
+            Some(state_of(place, Some(key), false, media))
+        });
+    let author = match &card.details.avatar {
+        Some(papo_sdk::MediaSource::EmbedAvatar { embed, revision }) => {
+            let key = MediaKey::embed_avatar(at.account, *embed, revision);
+            Some(state_of(at, Some(key), false, media))
+        }
+        _ => None,
+    };
+    cells.chain(author).collect()
+}
+
+/// Whether a card writes a date, which names today and yesterday by the day it is drawn.
+fn dated(preview: &LinkPreview) -> bool {
+    matches!(preview, LinkPreview::Card(card)
+        if card.details.published_at.is_some() || card.details.updated_at.is_some())
+}
+
 fn state_of(
     at: MediaAt,
     key: Option<MediaKey>,

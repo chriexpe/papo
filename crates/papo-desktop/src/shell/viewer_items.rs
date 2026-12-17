@@ -8,47 +8,52 @@ use papo_sdk_ui::{AttachmentKind, MediaSize};
 
 use super::Shell;
 use crate::media_store::MediaKey;
-use crate::message_media::received::{attachment_id, split};
+use crate::message_media::received::{
+    MediaAt, MediaSurface, attachment_id, media_element_key, split,
+};
 use crate::viewer::ViewerItem;
 
 impl Shell {
-    /// Hidden gallery photos return to the last visible cell. Within a reader all are present.
+    /// Where the keyboard goes back to when the viewer closes: the picture it shows then. A
+    /// card's photo past its row's album has no cell of its own there, so the album's last
+    /// cell takes it; in Quick Preview, which draws every photo, the photo's own cell does.
     pub(super) fn viewer_return_focus(&self, viewer: &crate::viewer::Viewer) -> String {
         let Some(item) = viewer.item() else {
             return viewer.return_focus();
         };
-        let MediaSource::EmbedPicture { embed, picture } = item.source else {
+        if !matches!(item.source, MediaSource::EmbedPicture { .. }) {
             return viewer.return_focus();
-        };
-        if self
-            .content
-            .preview
-            .as_ref()
-            .is_some_and(|reader| reader.at.message == viewer.at.message && reader.embed == embed)
-        {
-            return format!("reader-photo-{picture}");
         }
-        let Some(message) = self.message_at(viewer.at) else {
+        let mut at = MediaAt {
+            index: item.index,
+            ..viewer.at
+        };
+        if at.surface == MediaSurface::Reader {
+            if self.content.reader.is_some() {
+                return media_element_key(at);
+            }
+            // The preview closed while the viewer was open: the row's cell takes the keyboard.
+            at.surface = MediaSurface::Timeline;
+        }
+        let Some(message) = self.message_at(at) else {
             return viewer.return_focus();
         };
         let first = crate::link_cards::attachment_count(&message);
         let Some(relative) = item.index.checked_sub(first) else {
             return viewer.return_focus();
         };
-        let base = first + relative % papo_sdk_ui::MAX_PREVIEWS;
-        let at = crate::message_media::received::MediaAt {
-            index: base,
-            ..viewer.at
+        let card_at = MediaAt {
+            index: first + relative % papo_sdk_ui::MAX_PREVIEWS,
+            ..at
         };
-        let Some(papo_sdk_ui::LinkPreview::Card(card)) = self.preview_at(at) else {
+        let Some(papo_sdk_ui::LinkPreview::Card(card)) = self.preview_at(card_at) else {
             return viewer.return_focus();
         };
-        let visible = card.row_picture_count();
-        if visible == 0 {
+        let Some(last) = card.row_picture_count().checked_sub(1) else {
             return crate::timeline::rows::message_part_key(at.message);
-        }
-        let last = crate::link_cards::gallery::position(base, visible - 1);
-        crate::message_media::received::media_element_key(crate::message_media::received::MediaAt {
+        };
+        let last = crate::link_cards::gallery_position(card_at.index, last);
+        media_element_key(MediaAt {
             index: item.index.min(last),
             ..at
         })
@@ -99,7 +104,7 @@ impl Shell {
                         continue;
                     };
                     items.push(ViewerItem {
-                        index: crate::link_cards::gallery::position(index, number),
+                        index: crate::link_cards::gallery_position(index, number),
                         key: MediaKey::gallery(account, embed, picture),
                         name: name.clone(),
                         gif: photo.kind == AttachmentKind::Gif,

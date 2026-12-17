@@ -1,12 +1,13 @@
 // The message sheet's parts (papo-compose-design §5): a sent message's actions (seven reaction
-// cells, up to four tiles, the link and copy rows, Delete apart) and an unsent message's (Retry,
-// Copy text, Discard). The sheet and its steps are `MessageActionsSheet`'s.
+// cells, up to four tiles, the link, preview and copy rows, Delete apart) and an unsent message's
+// (Retry, Copy text, Discard). The sheet and its steps are `MessageActionsSheet`'s.
 
 package io.github.chriexpe.papo.compose.ui.messages
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,10 +33,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiDeleteAs
-import com.papo.sdk.generated.FfiLinkCardView
+import com.papo.sdk.generated.FfiLinkCard
 import com.papo.sdk.generated.FfiMessagePresentation
 import com.papo.sdk.generated.FfiPinChange
 import io.github.chriexpe.papo.compose.R
@@ -45,14 +48,13 @@ import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.common.RowEnd
 import io.github.chriexpe.papo.compose.ui.common.RowGroup
 import io.github.chriexpe.papo.compose.ui.common.SettingRow
-import io.github.chriexpe.papo.compose.ui.common.SheetActionCell
 import io.github.chriexpe.papo.compose.ui.common.labelLines
 import io.github.chriexpe.papo.compose.ui.conversation.label
 import io.github.chriexpe.papo.compose.ui.icons.AddReaction
 import io.github.chriexpe.papo.compose.ui.icons.Code
 import io.github.chriexpe.papo.compose.ui.icons.ContentCopy
+import io.github.chriexpe.papo.compose.ui.icons.Description
 import io.github.chriexpe.papo.compose.ui.icons.Link
-import io.github.chriexpe.papo.compose.ui.icons.OpenInFull
 import io.github.chriexpe.papo.compose.ui.icons.PushPin
 import io.github.chriexpe.papo.compose.ui.icons.SentimentSatisfiedAlt
 import io.github.chriexpe.papo.compose.ui.icons.Tag
@@ -72,8 +74,8 @@ internal fun SentActions(
     presentation: FfiMessagePresentation?,
     standalone: Boolean,
     cardIndex: Int?,
-    previews: List<FfiLinkCardView>,
-    onPreview: (String) -> Unit,
+    /** The cards that offer Quick Preview, in link order. */
+    previews: List<FfiLinkCard>,
     onResult: (MessageSheetResult) -> Unit,
     onReactions: () -> Unit,
     onDelete: () -> Unit,
@@ -133,17 +135,6 @@ internal fun SentActions(
     val links =
         remember(message.blocks) { message.blocks.links().filter(::isPublicLink).distinct() }
     RowGroup {
-        previews.forEach { card ->
-            row {
-                SettingRow(
-                    ui(R.string.card_quick_preview),
-                    summary = card.page?.host ?: card.title ?: card.provider,
-                    icon = Icons.Outlined.OpenInFull,
-                    end = RowEnd.Opens(),
-                    onClick = { onPreview(card.embedId) },
-                )
-            }
-        }
         links.forEach { url ->
             row {
                 SettingRow(
@@ -168,6 +159,18 @@ internal fun SentActions(
                             )
                         }
                     },
+                )
+            }
+        }
+        // One Preview per card that has more than its row shows, after the Open link items.
+        previews.forEach { card ->
+            row {
+                val view = remember(card) { card.snapshot() }
+                SettingRow(
+                    ui(R.string.card_preview),
+                    summary = view.provider ?: view.page?.host,
+                    icon = Icons.Outlined.Description,
+                    onClick = { onResult(MessageSheetResult.Preview(card)) },
                 )
             }
         }
@@ -256,10 +259,10 @@ private fun QuickReactions(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(look.spaceSm)) {
         quick.forEach { emoji ->
             val mine = chips.any { it.emoji == emoji && it.mine }
-            SheetActionCell(
+            ReactionCell(
+                mine,
                 ui(R.string.react_with_1_s, emoji.token(scope)),
-                Modifier.weight(1f).aspectRatio(1f),
-                selected = mine,
+                Modifier.weight(1f),
                 onClick = {
                     scope.work.launch { scope.setReaction(channelId, message.id, emoji, !mine) }
                     onDone()
@@ -268,13 +271,33 @@ private fun QuickReactions(
                 ReactionEmojiGlyph(emoji, 26)
             }
         }
-        SheetActionCell(
-            ui(R.string.more_emoji),
-            Modifier.weight(1f).aspectRatio(1f),
-            onClick = onMore,
-        ) {
+        ReactionCell(false, ui(R.string.more_emoji), Modifier.weight(1f), onClick = onMore) {
             Icon(Icons.Outlined.AddReaction, null, tint = colors.textSecondary)
         }
+    }
+}
+
+@Composable
+private fun ReactionCell(
+    mine: Boolean,
+    label: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val colors = PapoTheme.colors
+    val look = PapoTheme.look
+    Box(
+        modifier
+            .aspectRatio(1f)
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(look.radiusPill))
+            .background(if (mine) colors.accentSoft else colors.surfaceTile)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 

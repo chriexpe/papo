@@ -1,241 +1,348 @@
+// Quick Preview on Android (papo-link-cards-design §3.2, §3.4): a bottom sheet that shows one card
+// whole, from what the server already sent. Owns the sheet's header (provider tile, name and host,
+// Copy text, Copy link and Open in browser) and the order of its content; the sheet is `PapoSheet`
+// (papo-compose-design §4), the card's parts `CardParts`', `CardText`' and `CardAlbum`'s.
+
 package io.github.chriexpe.papo.compose.ui.media
 
-import android.content.ClipData
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.*
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.papo.sdk.generated.FfiCardKind
 import com.papo.sdk.generated.FfiLinkCard
 import com.papo.sdk.generated.FfiLinkCardView
 import io.github.chriexpe.papo.compose.R
+import io.github.chriexpe.papo.compose.design.pressScale
+import io.github.chriexpe.papo.compose.media.media
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.common.PapoSheet
-import io.github.chriexpe.papo.compose.ui.common.SheetActionCell
 import io.github.chriexpe.papo.compose.ui.icons.ContentCopy
-import io.github.chriexpe.papo.compose.ui.icons.DoneAll
 import io.github.chriexpe.papo.compose.ui.icons.Link
 import io.github.chriexpe.papo.compose.ui.icons.automirrored.OpenInNew
 import io.github.chriexpe.papo.compose.ui.messages.markdownHref
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-/** A sheet never inherits the source row's viewport or owns its playback. */
+/** How long Copy's check stays (§3.2). */
+private const val COPIED_MS = 1500L
+
+/** The header's provider tile and its buttons (§3.4). */
+private val PROVIDER_TILE = 32.dp
+private val HEADER_BUTTON = 44.dp
+private val AUTHOR_PICTURE = 40.dp
+
+/**
+ * The screen's Quick Preview of [card]. A provider's player is never started inside the sheet: its
+ * poster closes the sheet and plays in the row ([onPlayer]), so one card never runs two players.
+ */
+@Composable
+internal fun QuickPreviewSheet(
+    scope: AccountScope,
+    card: FfiLinkCard,
+    onPlayer: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val view = remember(card) { card.snapshot() }
+    val copyText = remember(card) { runCatching { card.copyText() }.getOrNull() }
+    QuickPreview(
+        view,
+        copyText,
+        media = { scope.media(it) },
+        lead = { rule ->
+            CardMedia(
+                scope,
+                view,
+                rule,
+                activePlayer = null,
+                onPlayer = { id ->
+                    onDismiss()
+                    onPlayer(id)
+                },
+                onActions = {},
+            )
+        },
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * Quick Preview's sheet (§3.4): top corners 28, a grabber, as tall as its content and never past
+ * the top pill, scrolling inside; closed by a drag down, the scrim or Back. Its content, in order
+ * (§3.2): the header, the author, the whole text (selectable, with working links), the pictures,
+ * the quoted post whole, and the time. [lead] draws a card's media when it has no pictures.
+ */
 @Composable
 internal fun QuickPreview(
-    scope: AccountScope,
-    source: FfiLinkCard,
     card: FfiLinkCardView,
-    dismiss: () -> Unit,
+    copyText: String?,
+    media: CardMediaSource,
+    lead: @Composable (rule: Color) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    // Action sheets also live outside the timeline media host. Keep the viewer above
-    // this sheet, so Back returns to the same scroll position.
-    var viewed by remember(card.embedId) { mutableStateOf<ViewerMedia?>(null) }
     val colors = PapoTheme.colors
-    val name = card.provider ?: card.page?.host ?: ui(R.string.card_quick_preview)
-    val subject = card.details.authorName ?: card.title
-    val label =
-        if (subject == null) ui(R.string.link_preview_label_untitled, name)
-        else ui(R.string.link_preview_label, name, subject)
-    var player by remember(card.embedId) { mutableStateOf<String?>(null) }
-    CompositionLocalProvider(
-        LocalMediaRowId provides null,
-        LocalMediaViewport provides null,
-        LocalTimelineMediaVisible provides true,
-        LocalViewedMedia provides viewed,
-        LocalInlinePlayer provides player,
-        LocalMediaOverlayBlocking provides (viewed != null),
-        LocalMediaViewer provides { media -> viewed = media },
-    ) {
-        QuickPreviewSheet(
-            name = name,
-            host = card.page?.host,
-            label = label,
-            copyText = remember(source) { source.copyText() },
-            address = card.page?.address,
-            dismiss = dismiss,
+    val look = PapoTheme.look
+    val uriHandler = LocalUriHandler.current
+    // A link leaves the sheet first: "Open this link?" is a sheet of its own (§4, one at a time).
+    val openLink: (String) -> Unit = { url ->
+        onDismiss()
+        runCatching { uriHandler.openUri(url) }
+    }
+    val rule = embedRule(card)
+    val name = previewName(card)
+    PapoSheet(onDismiss = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().semantics { paneTitle = name }.testTag("quick-preview"),
+            verticalArrangement = Arrangement.spacedBy(look.spaceMd),
         ) {
-            CardAttribution(card, colors.lineStrong, true)
-            card.headline()?.let {
-                SelectableCardText(it, MaterialTheme.typography.titleMedium)
+            PreviewHeader(card, copyText, rule, openLink)
+            BoxWithConstraints(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+            ) {
+                val width = maxWidth
+                Column(
+                    Modifier.fillMaxWidth().padding(top = look.spaceXs),
+                    verticalArrangement = Arrangement.spacedBy(look.spaceLg),
+                ) {
+                    PreviewBody(card, media, lead, rule, width.coerceAtLeast(1.dp), openLink)
+                }
             }
-            card.description?.let {
-                SelectableCardText(
-                    it,
-                    MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp,
-                    ),
-                )
-            }
-            if (card.details.quote == null && card.fields.isNotEmpty())
-                SelectionContainer { CardFields(card, true) }
-            if (card.details.mediaFromQuote) CardQuotation(card, true)
-            if (card.pictures.isEmpty() || card.video != null)
-                CardMedia(scope, card, colors.lineStrong, player, { player = it }, {})
-            if (card.pictures.isNotEmpty()) CardGallery(scope, card, true, { player = it }, {})
-            if (!card.details.mediaFromQuote) CardQuotation(card, true)
-            CardMetadata(card)
         }
-        viewed?.let { media -> MediaViewer(media) { viewed = null } }
     }
 }
 
-/** The fixed provider and actions sit on the same panel as the message sheet's cells. */
+/** "Post by {author} on {provider}" for a post, else "{title}, {provider}" (§3.5). */
+private fun previewName(card: FfiLinkCardView): String {
+    val provider = card.providerName.orEmpty()
+    val author = card.authorName
+    val title = card.title
+    return when {
+        card.kind == FfiCardKind.POST && author != null ->
+            ui(R.string.preview_post_label, author, provider)
+        title != null -> ui(R.string.preview_title_label, title, provider)
+        else -> card.spokenName()
+    }
+}
+
+/** The header (§3.4): a 32 provider tile, the name at 600 over the host in mono, the buttons. */
 @Composable
-internal fun QuickPreviewSheet(
-    name: String,
-    host: String?,
-    label: String,
+private fun PreviewHeader(
+    card: FfiLinkCardView,
     copyText: String?,
-    address: String?,
-    dismiss: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
+    rule: Color,
+    openLink: (String) -> Unit,
 ) {
     val colors = PapoTheme.colors
-    PapoSheet(onDismiss = dismiss, rows = true) {
-        Row(
-            Modifier.fillMaxWidth().semantics { paneTitle = label }.testTag("quick-preview"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            LetterTile(name, colors.lineStrong, 32)
-            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+    val look = PapoTheme.look
+    val clipboard = LocalClipboardManager.current
+    val provider = card.providerName
+    val host = card.page?.host
+    val page = remember(card.page) { card.page?.address?.let { markdownHref("", it) } }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(look.spaceSm),
+    ) {
+        if (provider != null) LetterTile(provider, rule, PROVIDER_TILE)
+        Column(Modifier.weight(1f).padding(start = look.spaceXs)) {
+            provider?.let {
                 Text(
-                    name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    it,
+                    style = look.type.bodyStrong,
+                    color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                host
-                    ?.takeUnless { it.equals(name, ignoreCase = true) }
-                    ?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(PapoTheme.look.spaceLg)) {
-                val handler = LocalUriHandler.current
-                copyText?.let {
-                    ClipboardButton(
-                        it,
-                        Icons.Outlined.ContentCopy,
-                        R.string.copy_text,
-                        R.string.card_text_copied,
-                    )
-                }
-                if (address != null) {
-                    ClipboardButton(
-                        address,
-                        Icons.Outlined.Link,
-                        R.string.copy_link,
-                        R.string.card_link_copied,
-                    )
-                    markdownHref("", address)?.let { url ->
-                        HeaderButton(
-                            Icons.AutoMirrored.Outlined.OpenInNew,
-                            ui(R.string.open_in_browser),
-                        ) {
-                            dismiss()
-                            runCatching { handler.openUri(url) }
-                        }
-                    }
-                }
-            }
+            if (host != null && host != provider)
+                Text(
+                    host,
+                    style = look.type.mono.copy(fontSize = look.type.caption.fontSize),
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
         }
-        HorizontalDivider(color = colors.lineSubtle)
-        Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            content()
+        if (copyText != null)
+            CopyButton(
+                Icons.Outlined.ContentCopy,
+                R.string.copy_text,
+                R.string.preview_text_copied,
+            ) {
+                clipboard.setText(AnnotatedString(copyText))
+            }
+        if (page != null) {
+            CopyButton(Icons.Outlined.Link, R.string.copy_link, R.string.preview_copied) {
+                clipboard.setText(AnnotatedString(page))
+            }
+            HeaderButton(Icons.AutoMirrored.Outlined.OpenInNew, ui(R.string.open_in_browser)) {
+                openLink(page)
+            }
         }
     }
 }
 
+/** A copy button: its icon turns into a check for 1.5 s and says [doneLabel] (§3.2). */
 @Composable
-private fun ClipboardButton(value: String, icon: ImageVector, action: Int, confirmation: Int) {
-    val clipboard = LocalClipboard.current
-    val work = rememberCoroutineScope()
-    var copied by remember(value) { mutableIntStateOf(0) }
+private fun CopyButton(icon: ImageVector, label: Int, doneLabel: Int, copy: () -> Unit) {
+    var copied by remember { mutableStateOf(0) }
     LaunchedEffect(copied) {
-        if (copied != 0) {
-            delay(1500)
+        if (copied > 0) {
+            delay(COPIED_MS)
             copied = 0
         }
     }
+    val done = copied > 0
     HeaderButton(
-        if (copied == 0) icon else Icons.Outlined.DoneAll,
-        ui(if (copied == 0) action else confirmation),
+        if (done) Icons.Outlined.Check else icon,
+        ui(if (done) doneLabel else label),
+        tint = if (done) PapoTheme.colors.link else PapoTheme.colors.textSecondary,
+        announce = done,
     ) {
-        work.launch {
-            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(ui(action), value)))
-            copied++
-        }
+        copy()
+        copied++
     }
 }
 
+/** A 44 squircle on the pill's pressed step, as the sheets' buttons are, with `press`. */
 @Composable
-private fun HeaderButton(icon: ImageVector, label: String, press: () -> Unit) {
+private fun HeaderButton(
+    icon: ImageVector,
+    label: String,
+    tint: Color = PapoTheme.colors.textSecondary,
+    announce: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    Box(
+        Modifier.size(HEADER_BUTTON)
+            .pressScale(interactions)
+            .clip(PapoTheme.look.pillShape)
+            .background(PapoTheme.colors.surfacePillHover)
+            .clickable(interactions, null, role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                if (announce) liveRegion = LiveRegionMode.Polite
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = tint)
+    }
+}
+
+/** The card's content in §3.2's order, below the header. */
+@Composable
+private fun PreviewBody(
+    card: FfiLinkCardView,
+    media: CardMediaSource,
+    lead: @Composable (rule: Color) -> Unit,
+    rule: Color,
+    width: Dp,
+    openLink: (String) -> Unit,
+) {
     val colors = PapoTheme.colors
-    SheetActionCell(
-        label,
-        Modifier.size(44.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        onClick = press,
-    ) {
-        Icon(icon, null, Modifier.size(20.dp), tint = colors.textSecondary)
-    }
-}
-
-private val webLink = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
-
-/** Preserve server prose verbatim. Only validated web URLs are interactive. */
-@Composable
-internal fun SelectableCardText(value: String, style: TextStyle) {
-    val color = PapoTheme.colors.link
-    val annotated =
-        remember(value, color) {
-            buildAnnotatedString {
-                append(value)
-                webLink.findAll(value).forEach { match ->
-                    val raw = match.value.trimEnd('.', ',', ';', ':', ')', '!', '?')
-                    markdownHref("", raw)?.let {
-                        addLink(
-                            LinkAnnotation.Url(
-                                it,
-                                TextLinkStyles(style = SpanStyle(color = color)),
-                            ),
-                            match.range.first,
-                            match.range.first + raw.length,
-                        )
-                    }
-                }
+    val look = PapoTheme.look
+    val details = card.details
+    // One step larger than body (16 at the default 14), line height 1.5 (§3.2).
+    val reading =
+        look.type.body.let {
+            val size = it.fontSize * (16f / 14f)
+            TextStyle(fontFamily = it.fontFamily, fontSize = size, lineHeight = size * 1.5f)
+        }
+    val author = card.authorName
+    val handle = details.authorHandle
+    // A community post leads with its community, as in its row; the header names the provider.
+    if (card.kind == FfiCardKind.COMMUNITY_POST) CommunityHead(card, rule, provider = null)
+    else if (author != null || handle != null)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(look.spaceLg),
+        ) {
+            details.avatar?.let {
+                CardPicture(
+                    media(it),
+                    AUTHOR_PICTURE,
+                    RoundedCornerShape(look.avatarRadius(AUTHOR_PICTURE)),
+                )
+            }
+            Column {
+                author?.let { Text(it, style = look.type.bodyStrong, color = colors.textPrimary) }
+                handle?.let { Text(it, style = look.type.small, color = colors.textMuted) }
             }
         }
-    SelectionContainer { Text(annotated, style = style) }
+    if (card.kind != FfiCardKind.POST)
+        card.title?.let {
+            CardText(
+                it,
+                reading.copy(fontWeight = FontWeight.SemiBold),
+                colors.textPrimary,
+                selectable = true,
+            )
+        }
+    card.description?.let {
+        CardText(it, reading, colors.textPrimary, selectable = true, onLink = openLink)
+    }
+    // The fields, whole, unless a quoted post takes their place (as on the desktop).
+    if (details.quote == null && card.fields.isNotEmpty()) CardFields(card.fields, whole = true)
+    // Every picture, each one there to open; inside the quote when they are the quoted post's.
+    val pictures: @Composable (Dp) -> Unit = { at ->
+        if (card.pictures.isNotEmpty() && card.video == null)
+            CardAllPictures(card.pictures, media, at, onActions = {})
+        else lead(rule)
+    }
+    val quote = details.quote
+    val inQuote = details.mediaFromQuote && quote != null
+    if (!inQuote) pictures(width)
+    if (quote != null)
+        QuoteBlock(
+            quote,
+            lines = Int.MAX_VALUE,
+            selectable = true,
+            onLink = openLink,
+            media = if (inQuote) ({ pictures(quoteTextWidth(width)) }) else null,
+        )
+    postTime(details.publishedAt)?.let {
+        Text(it, style = look.type.caption, color = colors.textMuted)
+    }
 }

@@ -59,7 +59,6 @@ fn a_preview_requires_more_available_text_or_photos() {
         post.details.quote.as_ref().unwrap().text.as_deref(),
         Some("first\n\nsecond")
     );
-    assert!(post.opens_preview());
     assert_eq!(post.copy_text().as_deref(), Some("body\n\nfirst\n\nsecond"));
     assert!(!post.can_preview(false, false));
     assert!(post.can_preview(true, false));
@@ -100,7 +99,7 @@ fn galleries_reuse_album_layout_and_keep_order_and_all_viewer_sources() {
         json!({}),
         json!({"pictures":pictures(2),"video":{"mime_type":"video/mp4"}}),
     );
-    assert!(mixed.row_album().is_none() && mixed.can_preview(false, false));
+    assert!(mixed.row_album().is_none() && !mixed.can_preview(false, false));
 }
 
 #[test]
@@ -168,17 +167,15 @@ fn counts_preserve_zero_and_player_permission_is_independent_of_kind() {
 }
 
 #[test]
-fn short_linked_prose_opens_without_a_disclosure_but_plain_fields_stay_inline() {
+fn a_card_offers_the_preview_only_when_its_row_cut_something() {
     let linked = card(
         "generic",
         json!({}),
         json!({"url":"https://site.invalid/","description":"first\n\nsecond"}),
     );
-    assert!(linked.opens_preview());
     assert!(!linked.can_preview(false, false));
     assert_eq!(linked.copy_text().as_deref(), Some("first\n\nsecond"));
-    let plain = card("generic", json!({}), json!({"description":"body"}));
-    assert!(!plain.opens_preview());
+    assert!(linked.can_preview(true, false));
     let only_title = card("article", json!({}), json!({"url":"https://site.invalid/"}));
-    assert!(!only_title.opens_preview());
+    assert!(!only_title.can_preview(true, true));
 }

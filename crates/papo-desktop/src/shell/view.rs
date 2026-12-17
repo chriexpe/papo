@@ -38,11 +38,6 @@ pub(crate) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> El {
     });
     // The grain lies over everything (`docs/design.md` §4), taking no
     // input.
-    let reader = shell
-        .content
-        .preview
-        .as_ref()
-        .and_then(|_| cx.window_layout("quick-preview"));
     let root = col()
         .key(ROOT_KEY)
         .w_full()
@@ -58,12 +53,7 @@ pub(crate) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> El {
             }
         })
         // Any press ends a control's tooltip, as Rune's own.
-        .on_any_press(move |shell: &mut Shell, _button, press, tx| {
-            if let Some([x, y, w, h]) = reader
-                && (press.x < x || press.x >= x + w || press.y < y || press.y >= y + h)
-            {
-                shell.content.preview = None;
-            }
+        .on_any_press(|shell: &mut Shell, _button, _press, tx| {
             crate::tooltip::TooltipHost::tooltip_dismissed(shell, tx);
         });
     #[cfg(windows)]
@@ -125,6 +115,9 @@ fn body(shell: &Shell, look: &Look, cx: &mut Cx<Shell>) -> El {
                 // The sidebar open over the dimmed conversation (§3), under every popup: what
                 // grows from it opens over it.
                 app = app.children(super::sidebar_view::open(shell, &look));
+                // Quick Preview beside its card, under the pickers, the menus and the viewer
+                // that open from it.
+                app = app.children(shell.quick_preview(&look, cx));
                 if let Some(((key, _), picker)) =
                     shell.composer.shown().zip(shell.composer.picker())
                 {
@@ -138,7 +131,6 @@ fn body(shell: &Shell, look: &Look, cx: &mut Cx<Shell>) -> El {
                         cx,
                     ));
                 }
-                app = app.children(shell.quick_preview(&look, cx));
                 if let Some(picker) = &shell.picker {
                     app = app.child(super::picker::view(shell, picker, &look, cx));
                 }
@@ -359,22 +351,26 @@ fn timeline_style(
     insets_pt: [f32; 2],
     reduced_motion: bool,
 ) -> timeline::Style {
+    // The message the composer replies to or edits, else the one whose card Quick Preview
+    // reads (`papo-link-cards-design.md` §3.3).
     let selected = shell
         .composer
         .shown()
-        .and_then(|(_, draft)| draft.mode.target());
+        .and_then(|(_, draft)| draft.mode.target())
+        .or_else(|| {
+            shell
+                .content
+                .reader
+                .as_ref()
+                .map(|reader| reader.at.message)
+        });
     timeline::Style {
         layout: shell.message_layout(),
         look: *look,
         time: shell.local_time.clone(),
         today: shell.today,
         hourglass: shell.conversations.settings().unread_hourglass,
-        selected: shell
-            .content
-            .preview
-            .as_ref()
-            .map(|reading| reading.at.message)
-            .or(selected),
+        selected,
         reacting: shell.reacting(),
         insets_pt,
         unsent: shell.unsent.clone(),

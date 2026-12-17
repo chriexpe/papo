@@ -112,8 +112,8 @@ pub(crate) trait TimelineHost: crate::message_media::received::MediaHost {
         emoji: ReactionEmoji,
         tx: &mut Tx,
     );
-    /// A link's menu was asked for, by a secondary click on `url` at `at`,
-    /// in window points.
+    /// A link's menu was asked for, by a secondary click on `url` in message `message` at
+    /// `at`, in window points.
     fn link_menu_requested(
         &mut self,
         key: TimelineKey,

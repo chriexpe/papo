@@ -22,8 +22,6 @@ use crate::trusted_domains::Trusted;
 /// What the shell keeps for message content.
 #[derive(Default)]
 pub(crate) struct Content {
-    /// The open reader is bound to the embed, even when an edit moves its media slot.
-    pub(super) preview: Option<super::quick_preview::Reader>,
     /// The link waiting for the reader's answer.
     pub(crate) link: Option<Prompt>,
     pub(crate) trusted: Trusted,
@@ -32,6 +30,8 @@ pub(crate) struct Content {
     hovered: Option<(TimelineKey, Uuid)>,
     /// The message the keyboard is on, in its timeline.
     focused: Option<(TimelineKey, Uuid)>,
+    /// The card read in Quick Preview, while it is open.
+    pub(crate) reader: Option<super::quick_preview::Reader>,
 }
 
 impl Content {

@@ -254,6 +254,26 @@ pub(crate) fn card_rule(colour: Color, palette: &Palette) -> Color {
     })
 }
 
+/// An issue's state word in `colour` on its pill's `fill` (`papo-link-cards-design.md`
+/// §4.4): its hue and chroma, its lightness moved toward the text until it holds 4.5:1 on the
+/// fill. A colour that already does keeps its lightness.
+pub(crate) fn pill_ink(colour: Color, fill: Color, palette: &Palette) -> Color {
+    let (lightness, chroma, hue_degrees) = lch(colour);
+    let text_is_lighter =
+        palette.text_primary.to_oklab()[0] > palette.surface_content.to_oklab()[0];
+    let step = if text_is_lighter {
+        RULE_LIGHTNESS_STEP
+    } else {
+        -RULE_LIGHTNESS_STEP
+    };
+    reach_floor(lightness, chroma, hue_degrees, step, |ink| {
+        contrast(ink, fill) >= PILL_INK_FLOOR
+    })
+}
+
+/// The contrast an issue's state word keeps on its pill: text's.
+const PILL_INK_FLOOR: f32 = 4.5;
+
 /// The first colour at `hue_degrees` and (as much as sRGB holds of)
 /// `chroma` that is `readable`, from lightness `start` on in `step`s;
 /// the last one inside 0–1 when none is.

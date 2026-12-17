@@ -240,7 +240,7 @@ fn capsule(
 
 /// The play disc: `text.primary` with its icon in `surface.content` (§14.5: neutral, not the
 /// accent, so a channel of audio isn't a column of accent dots).
-fn play_disc(playing: bool, look: &Look) -> El {
+pub(crate) fn play_disc(playing: bool, look: &Look) -> El {
     let glyph = if playing { &PAUSE } else { &PLAY };
     disc(
         icon(glyph, AUDIO_PLAY_ICON_PT).color(look.palette.surface_content),

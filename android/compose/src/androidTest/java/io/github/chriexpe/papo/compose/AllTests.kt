@@ -7,9 +7,9 @@ import io.github.chriexpe.papo.compose.ui.composer.ComposerMarkdownTest
 import io.github.chriexpe.papo.compose.ui.conversation.ConversationMarkersTest
 import io.github.chriexpe.papo.compose.ui.conversation.HistoryPrefetchTest
 import io.github.chriexpe.papo.compose.ui.conversation.StateMachineRegressionTest
+import io.github.chriexpe.papo.compose.ui.media.LinkCardRenders
 import io.github.chriexpe.papo.compose.ui.media.MediaLifecycleTest
 import io.github.chriexpe.papo.compose.ui.media.ProviderPlayerTest
-import io.github.chriexpe.papo.compose.ui.media.QuickPreviewTest
 import org.junit.runner.RunWith
 import org.junit.runners.Suite
 
@@ -24,6 +24,6 @@ import org.junit.runners.Suite
     PickerHeightStateTest::class,
     MediaLifecycleTest::class,
     ProviderPlayerTest::class,
-    QuickPreviewTest::class,
+    LinkCardRenders::class,
 )
 class AllTests

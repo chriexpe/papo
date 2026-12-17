@@ -20,14 +20,6 @@ pub(crate) const TYPE_LETTER_TILE: Font = {
     let size = TYPE_BODY_PT * 8.0 / 14.0;
     Font(TextStyle::new(size, WEIGHT_SEMIBOLD).lh(size))
 };
-/// Dimensions of the nonmodal reader and the row's disclosure.
-pub(crate) const READER_HEADER_PT: f32 = 44.0;
-pub(crate) const READER_WIDTH_PT: f32 = 440.0;
-pub(crate) const READER_MIN_SIDE_PT: f32 = 320.0;
-pub(crate) const READER_HEIGHT_SHARE: f32 = 0.7;
-pub(crate) const CARD_MORE_PT: f32 = 22.0;
-pub(crate) const CARD_QUOTE_PAD_PT: f32 = 10.0;
-pub(crate) const TYPE_READER: Font = Font(TextStyle::new(15.0, super::WEIGHT_REGULAR).lh(22.5));
 /// Fields to a row, the gaps between rows and between columns, and the lines a value takes.
 pub(crate) const CARD_FIELDS_PER_ROW: usize = 3;
 pub(crate) const CARD_FIELD_ROW_GAP_PT: f32 = 6.0;
@@ -78,15 +70,7 @@ pub(crate) const PLAYER_FAIL_ICON_PT: f32 = 20.0;
 pub(crate) const PLAYER_FAIL_GAP_PT: f32 = 8.0;
 /// The note on a released player's poster, a badge at its foot's start: its padding.
 pub(crate) const PLAYER_NOTE_PAD_PT: (f32, f32) = (8.0, 2.0);
-/// A track's card (§15.4): its cover, the play disc on it and the disc's icon, the gap to the
-/// title beside it, and the strip its player plays in.
-pub(crate) const PLAYER_COVER_PT: f32 = 56.0;
-pub(crate) const PLAYER_COVER_DISC_PT: f32 = 36.0;
-pub(crate) const PLAYER_COVER_ICON_PT: f32 = 18.0;
+/// A track's card (§15.4; its bar's measures are `card_kinds`'): the gap between its bar's
+/// parts, and the strip its player plays in.
 pub(crate) const PLAYER_COVER_GAP_PT: f32 = 12.0;
 pub(crate) const PLAYER_STRIP_PT: f32 = 152.0;
-
-/// The merged state keeps its hue across accent changes. The rule applies the palette floor.
-pub(crate) fn merged_ink() -> rune::Color {
-    rune::oklch(0.64, 0.17, 300.0)
-}

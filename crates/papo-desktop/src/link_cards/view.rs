@@ -1,22 +1,29 @@
-//! Timeline cards and bare media. Text and gallery gestures have separate targets.
+//! A message's link previews, drawn (`docs/design.md` §15.1, §15.3; by kind,
+//! `papo-link-cards-design.md` §4): a card is the 2 pt rule and its kind's parts. A kind this
+//! client does not draw (and every card from an older server) is today's card: the provider
+//! line with its letter tile, the title as the link, the description, the fields, the picture
+//! or a provider video's poster, the footer. A video and an article are that card rearranged
+//! here; a post, a community post, a repository, an issue and a track have modules of their
+//! own. A link to a bare GIF is media at Image size with its badge. Card text is not
+//! selectable: the link is already in the message's text, and Quick Preview holds the
+//! selectable copy. Pure.
 
 use papo_sdk::Message;
 use papo_sdk_ui::{
-    AttachmentKind, CardVideo, LinkCard, LinkPreview, MediaBounds, MediaFit, card_box, media_box,
+    AttachmentKind, CardKind, CardVideo, LinkCard, LinkPreview, MediaBounds, MediaFit, card_box,
+    media_box,
 };
-use rune::{Color, El, Link, LinkPaint, Span, col, el, icon, rich, row, text};
+use rune::{Color, El, col, el, icon, row, text};
 
-pub(crate) use super::fields::fields;
+use super::drawing::{Drawing, fields, rule_of};
 use super::player::{self, PlayerBox};
-use super::provider_marks::provider_chip;
-use super::words;
+use super::provider_marks::{named_line, provider_chip, provider_line};
 use super::{
     CardPress, attachment_count, clip_of, is_provider_video, name_of, player_of, provider_of,
 };
 use crate::design::{
-    CARD_RULE_PT, FOCUS_RING_PT, LINK_UNDERLINE_ALPHA, Look, MESSAGE_BLOCK_GAP,
-    PROVIDER_PLAY_HOVER_ALPHA, RADIUS_CARD, TYPE_BODY_STRONG, VIDEO_PLAY_ALPHA, VIDEO_PLAY_ICON_PT,
-    VIDEO_PLAY_PT, card_rule, srgb8,
+    CARD_RULE_PT, FOCUS_RING_PT, Look, MESSAGE_BLOCK_GAP, PROVIDER_PLAY_HOVER_ALPHA, RADIUS_CARD,
+    TYPE_BODY_STRONG, TYPE_SMALL, TYPE_TITLE, VIDEO_PLAY_ALPHA, VIDEO_PLAY_ICON_PT, VIDEO_PLAY_PT,
 };
 use crate::icons::PLAY;
 use crate::message_media::received::{MediaAt, MediaStyle, MediaSurface, Shown, picture_cell};
@@ -25,7 +32,6 @@ use crate::message_media::{inner_edge, single_box};
 use crate::playback::PlaybackFailure;
 use crate::strings;
 use crate::timeline::TimelineHost;
-use crate::timeline::content::Press;
 use crate::video_store::Reading;
 
 /// `message`'s previews at `at` (the message's place; each preview's follows its
@@ -81,7 +87,8 @@ pub(crate) fn card_key(at: MediaAt) -> String {
     )
 }
 
-/// One card.
+/// One card: the rule, then its kind's parts (`papo-link-cards-design.md` §4); a kind this
+/// client does not draw is today's card, unchanged (§15.1).
 fn card_view<S: TimelineHost>(
     at: MediaAt,
     preview: &LinkPreview,
@@ -90,75 +97,36 @@ fn card_view<S: TimelineHost>(
     lead_gap_pt: f32,
     look: &Look,
 ) -> El {
-    let key = crate::timeline::TimelineKey {
-        account: at.account,
-        channel: at.channel,
+    let drawing = Drawing {
+        at,
+        preview,
+        card,
+        // The card's picture box bounds: the card is as wide as Embed size.
+        bounds: super::picture_bounds(card, style.embed_bounds, lead_gap_pt),
+        rule: rule_of(card, look),
+        style,
+        look,
     };
-    let message = at.message;
-    let mut rule = card.colour.map_or(look.palette.line_strong, |channels| {
-        card_rule(srgb8(channels), &look.palette)
-    });
-    if let Some((_, color)) = words::status(card, look) {
-        rule = card_rule(color, &look.palette);
-    }
-    let mut parts = col()
-        .grow(1.0)
-        .min_w(0.0)
-        .gap(look.space(MESSAGE_BLOCK_GAP));
-    if card.track.is_none()
-        && let Some(line) = words::attribution(card, rule, at, style, look)
-    {
-        parts = parts.child(line);
-    }
-    // The card's picture box bounds: the card is as wide as Embed size.
-    let bounds = super::picture_bounds(card, style.embed_bounds, lead_gap_pt);
-    // A provider's track in the conversation: its cover row, then its strip (§15.4), in
-    // place of the title, description, fields and picture.
+    // A provider's track in the conversation: its bar, then its strip (§15.4, §4.6).
     let track = player_of(at, preview)
         .filter(|(_, player)| card.track.as_ref() == Some(*player))
         .filter(|_| style.interactive && style.surface == MediaSurface::Timeline);
-    if let Some((player_key, player)) = track {
-        parts = parts.child(super::track::track::<S>(
-            &super::track::TrackCard {
-                at,
-                preview,
-                card,
-                key: player_key,
-                player,
-                bounds,
-                chip_tile: rule,
-            },
-            style,
-            look,
-        ));
+    let parts = if let Some((player_key, player)) = track {
+        super::track::parts::<S>(&drawing, player_key, player)
     } else {
-        if card.kind == papo_sdk_ui::CardKind::Video {
-            parts = parts.children(picture::<S>(at, preview, card, bounds, style, rule, look));
+        match card.kind {
+            CardKind::Post => super::posts::post::<S>(&drawing),
+            CardKind::CommunityPost => super::posts::community::<S>(&drawing),
+            CardKind::Repository => super::code::repository::<S>(&drawing),
+            CardKind::Issue | CardKind::PullRequest => super::code::issue::<S>(&drawing),
+            CardKind::Video => video::<S>(&drawing),
+            CardKind::Article => article::<S>(&drawing),
+            _ => generic::<S>(&drawing),
         }
-        if let Some(title) = words::headline(card) {
-            parts = parts.child(title_text::<S>(
-                key,
-                message,
-                card,
-                title,
-                style.interactive,
-                look,
-            ));
-        }
-        if card.details.quote.is_none() && !card.fields.is_empty() {
-            parts = parts.child(fields(
-                card,
-                !card.opens_preview() && style.interactive,
-                look,
-            ));
-        }
-    }
-    if card.track.is_some() {
-        parts = parts.children(words::attribution(card, rule, at, style, look));
-    }
-    parts = parts.children(card_body::<S>(at, preview, card, bounds, style, rule, look));
+    };
     let provider = provider_of(preview);
-    let label = match &card.title {
+    let subject = card.title.as_ref().or(card.details.author_name.as_ref());
+    let label = match subject {
         Some(title) => strings::embed_card_label(&provider, title),
         None => strings::embed_card_label_untitled(&provider),
     };
@@ -170,8 +138,14 @@ fn card_view<S: TimelineHost>(
         .items_stretch()
         .role("group")
         .label(label)
-        .child(el().w(CARD_RULE_PT).fill(rule).a11y_hidden())
-        .child(parts);
+        .child(el().w(CARD_RULE_PT).fill(drawing.rule).a11y_hidden())
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(look.space(MESSAGE_BLOCK_GAP))
+                .children(parts),
+        );
     if style.interactive {
         built = built.on_secondary_press(move |host: &mut S, press, tx| {
             host.card_pressed(at, CardPress::Menu([press.x, press.y]), tx);
@@ -180,97 +154,87 @@ fn card_view<S: TimelineHost>(
     built
 }
 
-/// Keep the row's gap between children even when a part is absent.
-fn card_body<S: TimelineHost>(
-    at: MediaAt,
-    preview: &LinkPreview,
-    card: &LinkCard,
-    bounds: MediaBounds,
-    style: &MediaStyle,
-    rule: Color,
-    look: &Look,
-) -> Vec<El> {
+/// Today's card (§15.1): the provider line (only the author's name over a provider's poster,
+/// whose chip names the provider), the title, two lines of description (and Read more when
+/// they cut it), the fields, the picture or poster, the footer.
+fn generic<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
+    let card = drawing.card;
+    let look = drawing.look;
     let mut parts = Vec::new();
-    if card.description.is_some() || card.details.quote.is_some() || card.can_preview(false, false)
-    {
-        parts.push(words::row_body::<S>(
-            card,
-            at,
-            bounds.max_width_pt,
-            style.interactive,
-            look,
-        ));
+    if is_provider_video(drawing.preview) {
+        // The chip on the poster names the provider, so the line names only the author.
+        parts.extend(card.author.clone().map(|author| muted_line(author, look)));
+    } else {
+        parts.extend(provider_line(card, drawing.rule, look));
     }
-    if card.details.media_from_quote {
-        parts.extend(words::quotation::<S>(
-            card,
-            at,
-            false,
-            style.interactive,
-            look,
-        ));
+    if let Some(title) = &card.title {
+        parts.push(drawing.title::<S>(title, TYPE_BODY_STRONG));
     }
-    if !(card.track.is_some() && style.interactive && style.surface == MediaSurface::Timeline)
-        && card.kind != papo_sdk_ui::CardKind::Video
-    {
-        if card.row_picture_count() > 0 {
-            parts.push(super::gallery::photos::<S>(
-                at, card, bounds, false, style, look,
-            ));
-        } else {
-            parts.extend(picture::<S>(at, preview, card, bounds, style, rule, look));
-        }
+    parts.extend(drawing.body(look.palette.text_secondary));
+    parts.extend(drawing.read_more::<S>());
+    if !card.fields.is_empty() {
+        parts.push(fields(card, false, look));
     }
-    if !card.details.media_from_quote {
-        parts.extend(words::quotation::<S>(
-            card,
-            at,
-            false,
-            style.interactive,
-            look,
-        ));
-    }
-    parts.extend(words::footer(card, look));
+    parts.extend(drawing.picture::<S>());
+    parts.extend(drawing.footer(card.footer.clone()));
     parts
 }
 
-/// The title, which is the link: underlined at 40 % under the pointer or the keyboard, opened
-/// by §9's link rules. Without a safe page it is plain text.
-pub(super) fn title_text<S: TimelineHost>(
-    key: crate::timeline::TimelineKey,
-    message: papo_sdk::Uuid,
-    card: &LinkCard,
-    title: &str,
-    interactive: bool,
-    look: &Look,
-) -> El {
-    let ink = look.palette.text_primary;
-    // Inside a confirmation the message only shows: no link opens there.
-    let Some(page) = card.page.as_ref().filter(|_| interactive) else {
-        return text(title.to_owned())
-            .selectable(interactive && !card.opens_preview())
-            .font(look.font(TYPE_BODY_STRONG))
-            .color(ink)
-            .w_full();
-    };
-    let whole = LinkPaint::new().underline(ink.alpha(LINK_UNDERLINE_ALPHA));
-    let address = page.address.clone();
-    rich(title.to_owned(), vec![Span::new(0, title.len()).color(ink)])
-        .font(look.font(TYPE_BODY_STRONG))
-        .color(ink)
+/// A video (§4.5): its poster as §15.3 draws it, then the title at 600, the channel's name in
+/// `text.muted`, and its two lines of description (Read more when they are cut), as today's
+/// card has them.
+fn video<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
+    let card = drawing.card;
+    let look = drawing.look;
+    let mut parts = Vec::new();
+    parts.extend(drawing.picture::<S>());
+    if let Some(title) = &card.title {
+        parts.push(drawing.title::<S>(title, TYPE_BODY_STRONG));
+    }
+    parts.extend(card.author.clone().map(|channel| muted_line(channel, look)));
+    parts.extend(drawing.body(look.palette.text_secondary));
+    parts.extend(drawing.read_more::<S>());
+    parts
+}
+
+/// One line of `words` in `type.small`, `text.muted`: a video's channel.
+fn muted_line(words: String, look: &Look) -> El {
+    text(words)
+        .font(look.font(TYPE_SMALL))
+        .color(look.palette.text_muted)
+        .truncate()
         .w_full()
-        .selectable(!card.opens_preview())
-        .link(
-            Link::new(0..title.len(), Press::Url(address.clone()).id())
-                .hover(whole)
-                .focused(whole)
-                .help(address),
-        )
-        .on_link(move |host: &mut S, id: &str, tx| {
-            if let Some(press) = Press::parse(id) {
-                host.content_pressed(key, message, press, tx);
-            }
-        })
+}
+
+/// An article (§4.7): the provider line with its reading time, the headline a step above
+/// body, a three-line excerpt, and as today's card the fields, the lead picture and the
+/// footer.
+fn article<S: TimelineHost>(drawing: &Drawing<'_>) -> Vec<El> {
+    let card = drawing.card;
+    let look = drawing.look;
+    let mut parts = Vec::new();
+    let publication = card.provider.clone().or_else(|| card.author.clone());
+    let line = match (publication, card.details.reading_minutes) {
+        (Some(name), Some(minutes)) => Some(strings::card_joined(
+            &name,
+            &strings::card_min_read(minutes),
+        )),
+        (Some(name), None) => Some(name),
+        (None, Some(minutes)) => Some(strings::card_min_read(minutes)),
+        (None, None) => None,
+    };
+    parts.extend(line.map(|words| named_line(words, drawing.rule, look)));
+    if let Some(title) = &card.title {
+        parts.push(drawing.title::<S>(title, TYPE_TITLE));
+    }
+    parts.extend(drawing.body(look.palette.text_secondary));
+    parts.extend(drawing.read_more::<S>());
+    if !card.fields.is_empty() {
+        parts.push(fields(card, false, look));
+    }
+    parts.extend(drawing.picture::<S>());
+    parts.extend(drawing.footer(card.footer.clone()));
+    parts
 }
 
 /// A preview's picture as a picture cell shows it.
@@ -290,7 +254,7 @@ pub(crate) fn shown_picture(at: MediaAt, preview: &LinkPreview) -> Shown {
 }
 
 /// The card's picture, a relayed clip, or a provider video's poster, in its reserved box.
-fn picture<S: TimelineHost>(
+pub(super) fn picture<S: TimelineHost>(
     at: MediaAt,
     preview: &LinkPreview,
     card: &LinkCard,

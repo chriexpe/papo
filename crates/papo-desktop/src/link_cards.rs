@@ -16,21 +16,28 @@ use crate::media_store::MediaKey;
 use crate::message_media::received::MediaAt;
 use crate::provider_players::PlayerKey;
 
-mod fields;
+pub(crate) mod code;
+mod dates;
+pub(crate) mod drawing;
 pub(crate) mod gallery;
+pub(crate) mod head;
+pub(crate) mod more;
 pub(crate) mod player;
+mod posts;
+pub(crate) mod prose;
 pub(crate) mod provider_marks;
+pub(crate) mod quote;
+pub(crate) mod reading;
 mod refused;
 mod track;
 pub(crate) mod view;
-pub(crate) mod words;
 
 /// What a press on a card asks for, besides its picture's (which are media presses) and its
 /// title's (a link press).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum CardPress {
-    /// Read the supplied text for this embed without contacting the provider.
-    QuickPreview(Uuid),
+    /// Read more: Quick Preview opens beside the card (`papo-link-cards-design.md` §3).
+    Preview,
     /// The card's menu, beside the pointer at `at` (window points).
     Menu([f32; 2]),
     /// A provider video's play disc where it never plays (pins, search, a confirmation): the
@@ -81,6 +88,13 @@ pub(crate) fn media_item(message: &Message, index: usize, shown: bool) -> Option
         card.track = None;
     }
     Some(MediaItem::Preview(Box::new(preview)))
+}
+
+/// The media place of photo `photo` of the card at place `card` (`MediaAt::index`): after the
+/// places of the message's attachments and of its (at most three) cards, one group of three
+/// places per photo, so each photo of each card has its own and none takes another card's.
+pub(crate) fn gallery_position(card: usize, photo: usize) -> usize {
+    card + (photo + 1) * papo_sdk_ui::MAX_PREVIEWS
 }
 
 /// A preview's picture: a card's (its poster for a video), or a GIF link's.

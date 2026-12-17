@@ -1,168 +1,194 @@
-//! A nonmodal, source-bound reader. Only explicit link and media actions leave the reader.
+//! Quick Preview on the desktop (`papo-link-cards-design.md` §3.1, §3.3): a reading panel for
+//! one card, beside it in the conversation.
+//!
+//! It opens from Read more and from Preview in a link's or a message's menu, only for a card
+//! that holds more than its row shows. It is not a pill, so it opens beside the card,
+//! top-aligned with it, on the side of the conversation with room, moved up to stay in view
+//! and clear of the composer; with neither side 320 pt wide it opens over the card, aligned
+//! with its start. It is not modal: nothing dims, the source message takes
+//! `highlight.selected`, and the timeline keeps scrolling under it. Escape and Close shut it
+//! and give the keyboard back to the message; a press outside shuts it too. Opening another
+//! card's replaces it. An edit that drops the card, or the conversation going away, closes it.
+//!
+//! What it shows is `link_cards::reading`'s; its header (the provider, Copy text, Copy link,
+//! Open in browser, Close) is `header`'s.
+
+use papo_sdk::Uuid;
+use papo_sdk_ui::{CardKind, LinkCard, LinkPreview, MediaBounds};
+use rune::{Cx, El, Key, KeyEvent, PointerButton, PointerEvent, ScrollSpec, Tx, col, el};
 
 use super::Shell;
 use crate::design::{
-    Look, PILL_ICON_PT, PILL_OUTLINE_PT, PressedKeyboard, RADIUS_CONTROL, RADIUS_PILL,
-    READER_HEIGHT_SHARE, READER_MIN_SIDE_PT, READER_WIDTH_PT, SPACE_LG, SPACE_MD, SPACE_SM,
-    Surfaces, TYPE_BODY_STRONG, TYPE_TITLE,
+    Look, PILL_OUTLINE_PT, PressedKeyboard, RADIUS_PILL, READER_ENTER_S, READER_ENTER_SCALE,
+    READER_HEIGHT_SHARE, READER_INSET_PT, READER_LEAVE_S, READER_MIN_SIDE_PT, READER_PAD_PT,
+    READER_WIDTH_PT, Surfaces,
 };
-use crate::link_cards::words;
-use crate::message_media::{
-    received::{MediaAt, picture_cell},
-    single_box,
-};
+use crate::link_cards::drawing::{Drawing, rule_of};
+use crate::link_cards::reading::{self, READER_TEXT_KEY, reader_at};
+use crate::link_cards::view::card_key;
+use crate::message_media::received::MediaAt;
+use crate::strings;
 use crate::timeline::rows::message_part_key;
-use crate::{icons, link_cards, strings};
-use papo_sdk::Uuid;
-use papo_sdk_ui::{LinkCard, LinkPreview, MediaBounds, MediaFit, media_box};
-use rune::{Cx, El, Key, KeyEvent, ScrollSpec, Tx, col, el, icon, row, text};
 
-const PANEL: &str = "quick-preview";
-mod toolbar;
-use toolbar::toolbar;
+mod header;
 
-pub(super) struct Reader {
+/// The panel's element key.
+pub(super) const READER_KEY: &str = "quick-preview";
+
+/// The open preview.
+pub(crate) struct Reader {
+    /// The card's place in the timeline: its message and its media place.
     pub(super) at: MediaAt,
+    /// The card's embed: an edit that moves another card into its place closes the preview.
     pub(super) embed: Uuid,
-    source: std::sync::Weak<papo_sdk::Message>,
-    copied: Option<(&'static str, f64)>,
+    /// Which copy shows its check, and until when (clock seconds).
+    copied: Option<(header::Copied, f64)>,
 }
 
 impl Shell {
-    pub(super) fn open_reader(&mut self, at: MediaAt, embed: Uuid, tx: &mut Tx) {
-        let Some(message) = self.message_at(at) else {
+    /// Opens the preview of the card at `at` (the timeline's), when it has more than its row
+    /// shows; it replaces one already open.
+    pub(super) fn open_reader(&mut self, at: MediaAt, tx: &mut Tx) {
+        let Some(LinkPreview::Card(card)) = self.preview_at(at) else {
             return;
         };
-        self.content.preview = Some(Reader {
-            source: std::sync::Arc::downgrade(&message),
+        if !self.card_has_more(&card) {
+            return;
+        }
+        self.content.reader = Some(Reader {
             at,
-            embed,
+            embed: card.embed,
             copied: None,
         });
         self.want_media();
-        tx.focus(PANEL, true);
+        // The panel takes the keyboard without a ring: its edge is the pill's outline, and
+        // its buttons ring as Tab reaches them.
+        tx.focus(READER_KEY, false);
     }
 
+    /// Whether `card`, as the shown timeline draws it now, holds more than its row shows:
+    /// the row's Read more and the menus' Preview ask the same.
+    pub(super) fn card_has_more(&self, card: &LinkCard) -> bool {
+        // Sizes are the same in every theme.
+        let look = self.look(false);
+        // The row's own gap beside the rule, as `timeline::row_media` draws it.
+        let lead_gap_pt = crate::link_cards::rule_gap_pt(&look, self.message_layout().density);
+        let bounds = crate::link_cards::picture_bounds(card, self.embed_bounds(&look), lead_gap_pt);
+        crate::link_cards::more::has_more(card, bounds.max_width_pt, &look)
+    }
+
+    /// Escape or Close: the preview shuts and the keyboard goes back to its message.
     fn dismiss_reader(&mut self, tx: &mut Tx) {
-        if let Some(reader) = self.content.preview.take() {
+        if let Some(reader) = self.content.reader.take() {
             tx.focus(message_part_key(reader.at.message), true);
         }
     }
 
+    /// The open preview's card, while its message still holds it at its place.
     fn reader_card(&self, reader: &Reader) -> Option<LinkPreview> {
         let preview = self.preview_at(reader.at)?;
         match &preview {
-            LinkPreview::Card(card) if card.embed == reader.embed && card.opens_preview() => {
-                Some(preview)
-            }
+            LinkPreview::Card(card) if card.embed == reader.embed => Some(preview),
             _ => None,
         }
     }
 
+    /// Closes a preview whose card is gone (an edit, a deletion, Show link previews off, the
+    /// conversation closed) and ends a copy's check whose moment is over. Returns whether the
+    /// view changed.
     pub(super) fn poll_reader(&mut self, clock_s: f64) -> bool {
-        let Some(reader) = &self.content.preview else {
+        let Some(reader) = &self.content.reader else {
             return false;
         };
-        // Avoid projecting the message on each frame. Revalidate when a message is replaced.
-        let current = self.message_at(reader.at);
-        if !self.conversations.settings().link_previews || current.is_none() {
-            self.content.preview = None;
+        if self.reader_card(reader).is_none() {
+            self.content.reader = None;
             return true;
         }
-        if let Some(message) = current
-            && !reader.source.ptr_eq(&std::sync::Arc::downgrade(&message))
-        {
-            if self.reader_card(reader).is_some() {
-                if let Some(reader) = &mut self.content.preview {
-                    reader.source = std::sync::Arc::downgrade(&message);
-                }
-                return true;
-            }
-            self.content.preview = None;
-            return true;
-        }
-        if let Some(reader) = &mut self.content.preview
-            && reader.copied.is_some_and(|(_, end)| clock_s >= end)
-        {
-            reader.copied = None;
-            return true;
-        }
-        false
+        header::end_copied(self, clock_s)
     }
 
+    /// The open preview, over the conversation beside its card.
     pub(super) fn quick_preview(&self, look: &Look, cx: &Cx<Shell>) -> Option<El> {
-        let reader = self.content.preview.as_ref()?;
+        let reader = self.content.reader.as_ref()?;
         let preview = self.reader_card(reader)?;
         let LinkPreview::Card(card) = &preview else {
             return None;
         };
-        let at = reader.at;
-        let [window_w, window_h] = cx.layout_size(super::view::ROOT_KEY)?;
-        let [pane_x, top, pane_width, height] = cx
-            .window_layout("conversation")
-            .unwrap_or([0.0, 0.0, window_w, window_h]);
-        let source = cx
-            .window_layout(&format!(
-                "{}/{}",
-                crate::timeline::rows::message_key(at.message),
-                link_cards::view::card_key(at)
-            ))
-            .or_else(|| cx.window_layout(&link_cards::view::card_key(at)))
-            .or_else(|| cx.window_layout(&message_part_key(at.message)))
-            .unwrap_or([pane_x, top, pane_width, height]);
-        let bottom = cx
+        let conversation = cx.window_layout("conversation")?;
+        // A card scrolled out of layout keeps its preview, at the conversation's top.
+        let source = cx.window_layout(&card_key(reader.at)).unwrap_or([
+            conversation[0] + READER_INSET_PT,
+            conversation[1],
+            0.0,
+            0.0,
+        ]);
+        let composer_top = cx
             .window_layout(crate::composer::COMPOSER_PILL_KEY)
-            .map_or(window_h, |r| r[1])
-            .min(top + height);
-        let pad = look.space(SPACE_LG);
-        let (left, width) = horizontal(source, window_w, pad);
-        let max_height = (height * READER_HEIGHT_SHARE)
-            .min(bottom - top - 2.0 * pad)
-            .max(1.0);
-        let panel_h = cx
-            .layout_size(PANEL)
-            .map_or(max_height, |rect| rect[1].min(max_height));
-        let y = source[1].min(bottom - pad - panel_h).max(top + pad);
-        let bounds = MediaBounds {
-            max_width_pt: (width - 2.0 * pad).max(1.0),
-            max_height_pt: max_height,
-        };
+            .map(|rect| rect[1]);
+        let drawn_height = cx.layout_size(READER_KEY).map(|[_, height]| height);
+        let place = placement(conversation, source, composer_top, drawn_height);
         let style = self.media_style(look, cx.system_reduced_motion());
-        let body = reader_body(at, &preview, card, bounds, &style, look);
-        let name = card.details.author_name.as_ref().or(card.title.as_ref());
-        let label = strings::embed_card_label(
-            &link_cards::provider_of(&preview),
-            name.map_or("", String::as_str),
-        );
+        let bounds = MediaBounds {
+            max_width_pt: (place.width_pt - 2.0 * READER_PAD_PT.1).max(1.0),
+            max_height_pt: place.max_height_pt,
+        };
+        let drawing = Drawing {
+            at: reader_at(reader.at),
+            preview: &preview,
+            card,
+            bounds,
+            rule: rule_of(card, look),
+            style: &style,
+            look,
+        };
+        let body = reading::body::<Shell>(&drawing, reader.at);
+        let motion = if cx.system_reduced_motion() {
+            rune::Transition::none()
+        } else {
+            rune::Transition::scale(READER_ENTER_SCALE).combined(rune::Transition::opacity())
+        };
         Some(
             col()
-                .key(PANEL)
-                .w(width)
-                .max_h(max_height)
-                .pin(Some(left), Some(y), None, None)
+                .key(READER_KEY)
+                .w(place.width_pt)
+                .max_h(place.max_height_pt)
+                .pin(Some(place.x_pt), Some(place.y_pt), None, None)
                 .radius(look.radius(RADIUS_PILL))
                 .pill_surface(look)
-                .transition(if cx.system_reduced_motion() {
-                    rune::Transition::none()
-                } else {
-                    rune::Transition::scale(0.96).combined(rune::Transition::opacity())
-                })
+                // It grows from the card's side (§3.3).
+                .origin(if place.on_left { 1.0 } else { 0.0 }, 0.0)
+                .transition(motion)
+                .transition_motion(
+                    rune::Curve::tween(READER_ENTER_S, rune::Easing::EASE_OUT),
+                    rune::Curve::tween(READER_LEAVE_S, rune::Easing::EASE_IN),
+                )
                 .role("dialog")
-                .label(label)
-                .focusable(true)
+                .label(spoken(card, &preview))
+                .floating::<Shell>(PressedKeyboard::TakenBySurface)
+                .no_focus_ring()
+                // Observers run before the press itself, so a Read more pressed outside
+                // replaces this preview rather than being closed by it.
+                .on_any_press(
+                    |shell: &mut Shell, _: PointerButton, press: PointerEvent, _| {
+                        let inside =
+                            (0.0..press.w).contains(&press.x) && (0.0..press.h).contains(&press.y);
+                        if !inside {
+                            shell.content.reader = None;
+                        }
+                    },
+                )
                 .on_key(|shell: &mut Shell, event: &KeyEvent, tx| {
-                    if event.is_command('a') && !event.mods.shift && !event.mods.alt {
-                        tx.select_all_text("quick-preview-text");
-                        return true;
-                    }
                     if event.key == Key::Escape {
                         shell.dismiss_reader(tx);
                         return true;
                     }
+                    if event.is_command('a') && !event.mods.shift && !event.mods.alt {
+                        tx.select_all_text(READER_TEXT_KEY);
+                        return true;
+                    }
                     false
                 })
-                .floating::<Shell>(PressedKeyboard::TakenBySurface)
-                .child(toolbar(card, reader, look))
+                .child(header::header(card, reader, look))
                 .child(
                     el().h(PILL_OUTLINE_PT)
                         .w_full()
@@ -171,9 +197,10 @@ impl Shell {
                 )
                 .child(
                     col()
-                        .key(format!("reader-body-{}", card.embed))
-                        .min_h(0.0)
+                        .key(format!("{READER_KEY}-body-{}", card.embed))
                         .w_full()
+                        .min_h(0.0)
+                        .shrink()
                         .scroll(ScrollSpec {
                             stick_bottom: false,
                         })
@@ -183,136 +210,124 @@ impl Shell {
     }
 }
 
-fn reader_body(
-    at: MediaAt,
-    preview: &LinkPreview,
-    card: &LinkCard,
-    bounds: MediaBounds,
-    style: &crate::message_media::received::MediaStyle,
-    look: &Look,
-) -> El {
-    let mut body = col()
-        .w_full()
-        .padding(look.space(SPACE_LG))
-        .gap(look.space(SPACE_MD))
-        .key("quick-preview-text")
-        .selection_group(true)
-        .selection_color(look.palette.text_selection);
-    if let Some(info) = words::attribution(card, look.palette.line_strong, at, style, look) {
-        body = body.child(info);
+/// The preview, spoken as a dialog: "Post by {author} on {provider}", else "{title},
+/// {provider}" (§3.5).
+fn spoken(card: &LinkCard, preview: &LinkPreview) -> String {
+    let provider = crate::link_cards::provider_of(preview);
+    let author = card
+        .details
+        .author_name
+        .as_deref()
+        .or(card.details.author_handle.as_deref());
+    match (card.kind, author, card.title.as_deref()) {
+        (CardKind::Post, Some(author), _) => strings::preview_post_label(author, &provider),
+        (_, _, Some(title)) => strings::preview_title_label(title, &provider),
+        _ => strings::embed_card_label_untitled(&provider),
     }
-    if let Some(title) = words::headline(card) {
-        body = body.child(
-            text(title.to_owned())
-                .font(look.font(TYPE_TITLE))
-                .color(look.palette.text_primary)
-                .wrap_anywhere()
-                .w_full()
-                .selectable(true),
-        );
-    }
-    if let Some(value) = &card.description {
-        body = body.child(words::prose::<Shell>(value, at, look).key("quick-preview-description"));
-    }
-    if card.details.quote.is_none() && !card.fields.is_empty() {
-        body = body.child(link_cards::view::fields(card, true, look));
-    }
-    if card.details.media_from_quote {
-        body = body.children(words::quotation::<Shell>(card, at, true, true, look));
-    }
-    if card.video.is_some() || card.track.is_some() {
-        let mut play = row()
-            .w_full()
-            .gap(look.space(SPACE_SM))
-            .items_center()
-            .role("button")
-            .key("quick-preview-play")
-            .label(strings::video_play())
-            .focusable(true)
-            .radius(look.radius(RADIUS_CONTROL))
-            .hover(look.on_pill(look.palette.surface_hover));
-        if let Some((key, _)) = link_cards::picture_key(at.account, preview)
-            && let Some(image) = style.view.get(key).and_then(|shown| shown.picture(false))
-        {
-            let side = crate::design::PLAYER_COVER_PT;
-            play = play.child(
-                el().size(side, side)
-                    .clip_rounded(look.radius(RADIUS_CONTROL))
-                    .pixels_fit(image.pixels(), rune::SurfaceFit::Fill),
-            );
-        }
-        let clip = matches!(card.video, Some(papo_sdk_ui::CardVideo::Clip { .. }));
-        play = play
-            .child(icon(&icons::PLAY, PILL_ICON_PT).color(look.palette.text_primary))
-            .child(
-                text(strings::video_play())
-                    .font(look.font(TYPE_BODY_STRONG))
-                    .color(look.palette.text_primary),
-            )
-            .on_press(move |shell: &mut Shell, tx: &mut Tx| {
-                if clip {
-                    shell.open_viewer(at, tx);
-                } else {
-                    shell.dismiss_reader(tx);
-                    shell.play_player(at, tx);
-                }
-            });
-        body = body.child(play);
-    }
-    if !card.pictures.is_empty() {
-        body = body.child(link_cards::gallery::photos::<Shell>(
-            at, card, bounds, true, style, look,
-        ));
-    } else if card.video.is_none()
-        && card.track.is_none()
-        && let Some(picture) = &card.picture
-    {
-        let shown = link_cards::view::shown_picture(at, preview);
-        let base = single_box(media_box(picture.size, bounds), look);
-        body = body.child(
-            picture_cell::<Shell>(base, at, &shown, MediaFit::Fill, 0, style, look)
-                .key("quick-preview-photo"),
-        );
-    }
-    if !card.details.media_from_quote {
-        body = body.children(words::quotation::<Shell>(card, at, true, true, look));
-    }
-    body = body.children(words::footer(card, look));
-    body
 }
 
-fn horizontal([x, _, w, _]: [f32; 4], window: f32, gap: f32) -> (f32, f32) {
-    let right = window - x - w - 2.0 * gap;
-    let left = x - 2.0 * gap;
-    if right >= READER_MIN_SIDE_PT && right >= left {
-        return (x + w + gap, right.min(READER_WIDTH_PT));
+/// Where the panel sits, in window points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Placement {
+    x_pt: f32,
+    y_pt: f32,
+    width_pt: f32,
+    max_height_pt: f32,
+    /// Whether it opened on the card's left, so it grows from its right edge.
+    on_left: bool,
+}
+
+/// The panel's place for a card at `source` in a conversation at `conversation` (window
+/// rects: x, y, width, height), above the composer's top when there is one: beside the card
+/// on the side with room (the end first), top-aligned with it and moved up to stay clear of
+/// the composer, else over the card, aligned with its start. Its height is at most 70 % of the
+/// conversation's and what fits above the composer; `drawn_height` is its height as last laid
+/// out (none before its first layout, when it counts as its tallest).
+fn placement(
+    conversation: [f32; 4],
+    source: [f32; 4],
+    composer_top: Option<f32>,
+    drawn_height: Option<f32>,
+) -> Placement {
+    let [left_pt, top_pt, width_pt, height_pt] = conversation;
+    let [card_x, card_y, card_w, _] = source;
+    let right_pt = left_pt + width_pt;
+    let bottom_pt = composer_top.map_or(top_pt + height_pt, |top| top.min(top_pt + height_pt));
+    let max_height_pt = (height_pt * READER_HEIGHT_SHARE)
+        .min(bottom_pt - top_pt - 2.0 * READER_INSET_PT)
+        .max(1.0);
+    let room_after = right_pt - (card_x + card_w) - 2.0 * READER_INSET_PT;
+    let room_before = card_x - left_pt - 2.0 * READER_INSET_PT;
+    let (x_pt, panel_w, on_left) = if room_after >= READER_MIN_SIDE_PT {
+        let panel_w = room_after.min(READER_WIDTH_PT);
+        (card_x + card_w + READER_INSET_PT, panel_w, false)
+    } else if room_before >= READER_MIN_SIDE_PT {
+        let panel_w = room_before.min(READER_WIDTH_PT);
+        (card_x - READER_INSET_PT - panel_w, panel_w, true)
+    } else {
+        let panel_w = (width_pt - 2.0 * READER_INSET_PT).clamp(1.0, READER_WIDTH_PT);
+        let x_pt = card_x
+            .min(right_pt - READER_INSET_PT - panel_w)
+            .max(left_pt + READER_INSET_PT);
+        (x_pt, panel_w, false)
+    };
+    // Top-aligned with the card, moved up so it stays above the composer and down so it
+    // stays in the conversation.
+    let height_pt = drawn_height.map_or(max_height_pt, |drawn| drawn.min(max_height_pt));
+    let y_pt = card_y
+        .min(bottom_pt - READER_INSET_PT - height_pt)
+        .max(top_pt + READER_INSET_PT);
+    Placement {
+        x_pt,
+        y_pt,
+        width_pt: panel_w,
+        max_height_pt,
+        on_left,
     }
-    if left >= READER_MIN_SIDE_PT {
-        let width = left.min(READER_WIDTH_PT);
-        return (x - gap - width, width);
-    }
-    let width = (window - 2.0 * gap).clamp(1.0, READER_WIDTH_PT);
-    (x.min(window - gap - width).max(gap), width)
 }
 
 #[cfg(test)]
 mod tests {
-    //! The room beside a source determines the placement, with an in-pane fallback.
-    use super::horizontal;
+    //! The panel opens on the side with room, else over its card, and never under the composer.
+
+    use super::placement;
+
+    const CONVERSATION: [f32; 4] = [300.0, 50.0, 900.0, 700.0];
 
     #[test]
-    fn reader_uses_the_free_side_then_falls_back_over_its_card() {
-        assert_eq!(
-            horizontal([100.0, 0.0, 400.0, 100.0], 1100.0, 12.0),
-            (512.0, 440.0)
+    fn it_opens_after_the_card_when_that_side_has_room() {
+        let place = placement(
+            CONVERSATION,
+            [360.0, 200.0, 400.0, 120.0],
+            Some(700.0),
+            Some(300.0),
         );
         assert_eq!(
-            horizontal([650.0, 0.0, 400.0, 100.0], 1100.0, 12.0),
-            (198.0, 440.0)
+            (place.x_pt, place.width_pt, place.on_left),
+            (772.0, 416.0, false)
         );
-        assert_eq!(
-            horizontal([150.0, 0.0, 400.0, 100.0], 720.0, 12.0),
-            (150.0, 440.0)
-        );
+        assert_eq!(place.y_pt, 200.0);
+    }
+
+    #[test]
+    fn it_opens_before_the_card_when_only_that_side_has_room() {
+        let place = placement(CONVERSATION, [760.0, 200.0, 400.0, 120.0], None, None);
+        assert!(place.on_left);
+        assert_eq!(place.x_pt + place.width_pt + 12.0, 760.0);
+    }
+
+    #[test]
+    fn without_room_on_either_side_it_opens_over_the_card_at_its_start() {
+        let narrow = [300.0, 50.0, 500.0, 700.0];
+        let place = placement(narrow, [360.0, 200.0, 400.0, 120.0], None, None);
+        assert_eq!((place.x_pt, place.on_left), (348.0, false));
+        assert!(place.x_pt + place.width_pt <= 800.0 - 12.0);
+    }
+
+    #[test]
+    fn a_card_near_the_composer_moves_the_panel_up_to_stay_clear_of_it() {
+        let place = placement(CONVERSATION, [360.0, 640.0, 400.0, 60.0], Some(700.0), None);
+        assert!(place.y_pt + place.max_height_pt <= 700.0 - 12.0);
+        assert!(place.y_pt >= 50.0 + 12.0);
     }
 }

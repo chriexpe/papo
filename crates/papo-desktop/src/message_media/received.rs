@@ -66,6 +66,9 @@ pub(crate) enum MediaSurface {
     /// A sample message in a preview or the showroom (`crate::showroom`): it plays and animates
     /// as in a conversation, while its surface shows, and takes no press.
     Preview,
+    /// A card's Quick Preview, beside it in the conversation (`papo-link-cards-design.md` §3):
+    /// its pictures open the viewer as the row's do, at places of their own.
+    Reader,
 }
 
 /// Which attachment of which message, in the view that draws it.
@@ -160,6 +163,10 @@ pub(crate) struct MediaStyle {
     pub(crate) players: crate::link_cards::player::PlayersView,
     /// The account's GIF favorites: their stars are filled (§16.4).
     pub(crate) favorite_gifs: Arc<crate::favorite_gifs::FavoriteGifs>,
+    /// The time zone a card's dates are read in, and today's civil day, so they are written
+    /// as the date separators write them.
+    pub(crate) local_time: crate::timeline::local_time::LocalTime,
+    pub(crate) today: i64,
 }
 
 /// The id a picture shares with the viewer's while it shows it, so the viewer grows out of the
@@ -191,6 +198,7 @@ pub(crate) fn media_element_key(at: MediaAt) -> String {
         MediaSurface::Confirm => format!("media-confirm-{}-{}", at.message, at.index),
         MediaSurface::Search => format!("media-search-{}-{}", at.message, at.index),
         MediaSurface::Preview => format!("media-preview-{}-{}", at.message, at.index),
+        MediaSurface::Reader => format!("media-reader-{}-{}", at.message, at.index),
     }
 }
 
@@ -220,6 +228,11 @@ impl MediaStyle {
             audio_hover: None,
             players: crate::link_cards::player::PlayersView::default(),
             favorite_gifs: Arc::default(),
+            local_time: crate::timeline::local_time::LocalTime::fixed(
+                papo_sdk_ui::UtcOffset::default(),
+                || 0,
+            ),
+            today: 0,
         }
     }
 

@@ -83,7 +83,7 @@ impl Shell {
             account,
             &previews,
             &boxes,
-            self.content.preview.as_ref().map(|reader| reader.embed),
+            self.content.reader.as_ref().map(|reader| reader.embed),
         );
         // The shell's record of drawn players and relayed sources is the conversation's: a
         // sample's previews never play a provider and take their pictures from the bundle
@@ -170,7 +170,8 @@ fn pictures_of_previews(
         .collect()
 }
 
-/// Avatar and gallery demand. A closed row only needs visible cells.
+/// What a card's author picture and album want: the cells its row shows, and every picture
+/// of the card Quick Preview has open (`reader`).
 fn rich_pictures(
     pictures: &mut Vec<(Want, MediaSource)>,
     account: AccountId,
@@ -185,7 +186,7 @@ fn rich_pictures(
                     &card.details.avatar
                 {
                     let key = crate::media_store::MediaKey::embed_avatar(account, *embed, revision);
-                    let box_pt = crate::link_cards::gallery::avatar_side(card);
+                    let box_pt = crate::link_cards::head::author_picture_side(card);
                     let drawn = papo_sdk_ui::MediaBox {
                         width_pt: box_pt,
                         height_pt: box_pt,

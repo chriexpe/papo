@@ -2,6 +2,12 @@ package io.github.chriexpe.papo.compose.ui.media
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,34 +33,55 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.core.graphics.ColorUtils
 import com.papo.sdk.generated.FfiAttachment
 import com.papo.sdk.generated.FfiAttachmentKind
+import com.papo.sdk.generated.FfiCardKind
 import com.papo.sdk.generated.FfiCardPicture
+import com.papo.sdk.generated.FfiCardVideo
 import com.papo.sdk.generated.FfiGif
+import com.papo.sdk.generated.FfiLinkCard
+import com.papo.sdk.generated.FfiLinkCardView
 import com.papo.sdk.generated.FfiLinkPreview
-import com.papo.sdk.generated.FfiMediaSize
 import com.papo.sdk.generated.FfiMediaSource
 import com.papo.sdk.generated.FfiModeration
 import com.papo.sdk.generated.FfiOwnedGifCandidate
 import com.papo.sdk.generated.FfiOwnedGifSource
+import com.papo.sdk.generated.FfiProviderPlayer
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.media.SdkMedia
 import io.github.chriexpe.papo.compose.media.export
 import io.github.chriexpe.papo.compose.media.media
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.LocalAccountScope
+import io.github.chriexpe.papo.compose.session.label
 import io.github.chriexpe.papo.compose.session.ui
+import io.github.chriexpe.papo.compose.session.uiLabel
 import io.github.chriexpe.papo.compose.ui.common.ReservedMedia
 import io.github.chriexpe.papo.compose.ui.composer.GifStar
+import io.github.chriexpe.papo.compose.ui.conversation.label
 import io.github.chriexpe.papo.compose.ui.conversation.name
 import io.github.chriexpe.papo.compose.ui.icons.Shield
 import io.github.chriexpe.papo.compose.ui.icons.VisibilityOff
 import io.github.chriexpe.papo.compose.ui.icons.automirrored.InsertDriveFile
 import io.github.chriexpe.papo.compose.ui.icons.automirrored.OpenInNew
 import io.github.chriexpe.papo.compose.ui.messages.MessageItem
+import io.github.chriexpe.papo.compose.ui.messages.markdownHref
+import io.github.chriexpe.papo.compose.ui.settings.label
+import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
@@ -87,7 +114,7 @@ internal fun MessageMedia(
         ReceivedAttachment(scope, attachment, candidate, activePlayer, onPlayer, onActions)
     }
     // At most three previews, in link order (design §15.1); a fourth link stays text.
-    previews.take(MAX_PREVIEWS).forEach { preview ->
+    previews.take(MAX_PREVIEWS).forEachIndexed { order, preview ->
         when (preview) {
             is FfiLinkPreview.Media ->
                 PreviewPicture(
@@ -108,7 +135,13 @@ internal fun MessageMedia(
                 )
             is FfiLinkPreview.Card -> {
                 val card = remember(preview) { preview.card.snapshot() }
-                LinkCard(scope, preview.card, card, activePlayer, onPlayer) {
+                LinkCard(
+                    scope,
+                    card,
+                    rememberCardPreview(message.id, order, preview.card),
+                    activePlayer,
+                    onPlayer,
+                ) {
                     onCardActions(card.embedId)
                 }
             }
@@ -116,13 +149,30 @@ internal fun MessageMedia(
     }
 }
 
-private const val MAX_PREVIEWS = 3
-
-internal fun FfiMediaSize.pixels(): Pair<Int, Int> =
-    when (this) {
-        is FfiMediaSize.Exact -> widthPx.toInt() to heightPx.toInt()
-        else -> 0 to 0
+/**
+ * How a timeline card offers Quick Preview (papo-link-cards-design §3.1): the SDK's rule, opening
+ * the screen's sheet, and telling the screen while the row shows Read more, for the message sheet's
+ * Preview item. Null where the screen cannot show the sheet.
+ */
+@Composable
+private fun rememberCardPreview(messageId: String, order: Int, card: FfiLinkCard): CardPreview? {
+    val previews = LocalCardPreviews.current ?: return null
+    return remember(previews, messageId, order, card) {
+        val embedId = card.snapshot().embedId
+        CardPreview(
+            rule = { body, quote ->
+                runCatching { card.canPreview(body, quote) }.getOrDefault(false)
+            },
+            open = { previews.show(card) },
+            offered = { showing ->
+                if (showing) previews.offer(messageId, embedId, OfferedPreview(order, card))
+                else previews.withdraw(messageId, embedId)
+            },
+        )
     }
+}
+
+private const val MAX_PREVIEWS = 3
 
 private fun FfiAttachment.pixels(): Pair<Int, Int> =
     mediaSize.pixels().takeIf { it.first > 0 } ?: ((width ?: 0L).toInt() to (height ?: 0L).toInt())
@@ -312,5 +362,326 @@ private fun PreviewPicture(
     ReservedMedia(width, height, fallback = 4f / 3f, tag = "embed-$embedId") {
         CardVisual(scope, title, picture, onPlayer, onActions)
         if (picture.kind == FfiAttachmentKind.GIF) GifStar(scope, provider, candidate)
+    }
+}
+
+@Composable
+private fun BoxScope.CardVisual(
+    scope: AccountScope,
+    title: String,
+    picture: FfiCardPicture,
+    onPlayer: (String?) -> Unit,
+    onActions: () -> Unit,
+) {
+    val media = scope.media(picture.source)
+    val (width, height) = picture.size.pixels()
+    if (picture.kind == FfiAttachmentKind.VIDEO)
+        VideoPreview(
+            ViewerMedia(
+                media.identity,
+                title.ifBlank { uiLabel("Video") },
+                "video",
+                picture.mime.orEmpty(),
+                width,
+                height,
+                media = media,
+            ),
+            onPlayer = onPlayer,
+            onActions = onActions,
+        )
+    else
+        MediaImage(
+            media,
+            title.ifBlank { ui(R.string.image_preview) },
+            gif = picture.kind == FfiAttachmentKind.GIF,
+            mime = picture.mime.orEmpty(),
+            mediaWidth = width,
+            mediaHeight = height,
+            onActions = onActions,
+        )
+}
+
+/**
+ * A card's media: the server's relay of a clip, a provider's player behind its poster (a press
+ * anywhere on the poster plays it, design §15.3), or the picture, which opens the viewer.
+ */
+@Composable
+internal fun CardMedia(
+    scope: AccountScope,
+    card: FfiLinkCardView,
+    rule: Color,
+    activePlayer: String?,
+    onPlayer: (String?) -> Unit,
+    onActions: () -> Unit,
+) {
+    val title = card.title.orEmpty()
+    val picture = card.picture
+    val provider: FfiProviderPlayer? = (card.video as? FfiCardVideo.Provider)?.player ?: card.track
+    val video = card.video
+    if (video is FfiCardVideo.Clip) {
+        val (width, height) = video.size.pixels()
+        val media = scope.media(video.source)
+        // A card's box is final at its first layout, sized or not (§15.1).
+        ReservedMedia(width, height, tag = "embed-${card.embedId}", fixedFallback = true) {
+            VideoPreview(
+                ViewerMedia(
+                    media.identity,
+                    title.ifBlank { uiLabel("Video") },
+                    "video",
+                    video.mime,
+                    width,
+                    height,
+                    media = media,
+                    poster = picture?.let { scope.media(it.source) },
+                    source =
+                        VideoSource(
+                            card.provider ?: card.page?.host,
+                            card.page?.address?.let { markdownHref("", it) },
+                        ),
+                ),
+                onPlayer = onPlayer,
+                onActions = onActions,
+                cardDisc = true,
+            )
+        }
+        return
+    }
+    if (provider != null) {
+        val (width, height) = picture?.size?.pixels() ?: (0 to 0)
+        val id = "${scope.account.serverId}/${scope.account.userId}/player/${card.embedId}"
+        val name = card.provider.orEmpty()
+        ReservedMedia(width, height, tag = "embed-${card.embedId}", fixedFallback = true) {
+            if (activePlayer == id) ProviderPlayer(provider.address(), onPlayer)
+            else {
+                Box(
+                    Modifier.matchParentSize()
+                        .combinedClickable(
+                            onClickLabel =
+                                if (title.isBlank())
+                                    ui(R.string.provider_video_label_untitled, name)
+                                else ui(R.string.provider_video_label, name, title),
+                            onClick = { onPlayer(id) },
+                            onLongClick = onActions,
+                        )
+                ) {
+                    if (picture != null)
+                        MediaImage(scope.media(picture.source), title, viewer = false)
+                }
+                if (name.isNotBlank())
+                    Row(
+                        Modifier.align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black.copy(alpha = .55f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        LetterTile(name, rule)
+                        Text(name, style = MaterialTheme.typography.labelSmall, color = Color.White)
+                    }
+                PosterPlayDisc(title.ifBlank { name }) { onPlayer(id) }
+                // The length at the bottom right, in the badge style (§15.3).
+                lengthLabel(card.details.durationSeconds)?.let {
+                    Badge(it, Modifier.align(Alignment.BottomEnd).padding(8.dp))
+                }
+            }
+        }
+        return
+    }
+    if (picture != null) {
+        val (width, height) = picture.size.pixels()
+        // Without the server's size, a card picture reserves 1.91 : 1 (design §15.1).
+        ReservedMedia(
+            width,
+            height,
+            fallback = 1.91f,
+            tag = "embed-${card.embedId}",
+            fixedFallback = true,
+        ) {
+            CardVisual(scope, title, picture, onPlayer, onActions)
+        }
+    }
+}
+
+/**
+ * One link card in the shape of its kind (papo-link-cards-design §4): an article and anything else
+ * are today's card ([LinkCardLayout]); the other kinds are `KindCard`'s.
+ */
+@Composable
+private fun LinkCard(
+    scope: AccountScope,
+    card: FfiLinkCardView,
+    preview: CardPreview?,
+    activePlayer: String?,
+    onPlayer: (String?) -> Unit,
+    onActions: () -> Unit,
+) {
+    val lead: @Composable (Color) -> Unit = { rule ->
+        CardMedia(scope, card, rule, activePlayer, onPlayer, onActions)
+    }
+    val shape = card.shape()
+    if (shape == FfiCardKind.GENERIC || shape == FfiCardKind.ARTICLE) {
+        LinkCardLayout(card, onActions, preview, media = lead)
+        return
+    }
+    val track =
+        card.track?.let { player ->
+            val id = "${scope.account.serverId}/${scope.account.userId}/player/${card.embedId}"
+            TrackPlay(
+                playing = activePlayer == id,
+                play = { onPlayer(id) },
+                player = { ProviderPlayer(player.address(), onPlayer) },
+            )
+        }
+    KindCard(card, shape, CardHost({ scope.media(it) }, preview, onActions, lead, track))
+}
+
+/**
+ * Today's link card (design §15.1) around its [media], which gets the card's rule colour: a 2 dp
+ * rule, then each part the server sent, in order: the provider line, the title (the page's link),
+ * the description at the SDK's lines, Read more when the card has more ([preview]), the fields
+ * three to a row, the media, and the footer. The timeline draws the server's media there, the embed
+ * editor's preview its placeholders. An article (§4.7) adds its reading time and a larger headline.
+ */
+@Composable
+internal fun LinkCardLayout(
+    card: FfiLinkCardView,
+    onActions: () -> Unit = {},
+    /** How the row offers Quick Preview; null in the embed editor's preview. */
+    preview: CardPreview? = null,
+    media: @Composable (rule: Color) -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    // The same rule as links in message text.
+    val page = card.page?.address?.let { markdownHref("", it) }
+    val rule = embedRule(card)
+    val cardProvider = card.provider
+    val cardAuthor = card.author
+    val byline =
+        if (cardProvider != null && cardAuthor != null)
+            ui(R.string.embed_provider_author, cardProvider, cardAuthor)
+        else cardProvider ?: cardAuthor
+    // An article names its reading time after the publication (papo-link-cards-design §4.7).
+    val article = card.kind == FfiCardKind.ARTICLE
+    val reading =
+        card.details.readingMinutes
+            ?.takeIf { article }
+            ?.let { ui(R.string.card_min_read, it.toInt()) }
+    val words =
+        if (byline != null && reading != null) ui(R.string.card_joined, byline, reading)
+        else byline ?: reading
+    // A provider video's poster names its provider in a chip (§15.3); the line above it then
+    // names only the author or channel, so the provider is not said twice.
+    val posterNamesProvider =
+        (card.video as? FfiCardVideo.Provider)?.player != null && !cardProvider.isNullOrBlank()
+    val title = card.title
+    val label = card.spokenName()
+    val descriptionStyle = MaterialTheme.typography.bodySmall
+    // Two lines on today's card, three on an article's: the SDK's count.
+    val descriptionLines = card.bodyLines.toInt()
+    Row(
+        Modifier.fillMaxWidth()
+            // The 2 dp rule, drawn behind: the card's height is its parts', media included.
+            .drawBehind { drawRect(rule, size = Size(2.dp.toPx(), size.height)) }
+            .testTag("link-card-${card.embedId}")
+            .semantics(mergeDescendants = false) { contentDescription = label }
+            .combinedClickable(onClick = {}, onLongClick = onActions)
+    ) {
+        BoxWithConstraints(Modifier.padding(start = CARD_INSET).weight(1f)) {
+            val bodyCut = measureCut(card.description, descriptionStyle, descriptionLines, maxWidth)
+            val open = preview.offer(bodyCut?.clipped == true, quoteClipped = false)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (posterNamesProvider)
+                    cardAuthor?.let {
+                        Text(
+                            it,
+                            style = PapoTheme.look.type.small,
+                            color = PapoTheme.colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                else if (words != null)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        LetterTile(words, rule)
+                        Text(
+                            words,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                if (title != null)
+                    Text(
+                        title,
+                        // An article's headline is one step above body (§4.7).
+                        style =
+                            if (article) PapoTheme.look.type.title
+                            else MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier =
+                            if (page != null)
+                                Modifier.clickable(onClickLabel = ui(R.string.open_original)) {
+                                    runCatching { uriHandler.openUri(page) }
+                                }
+                            else Modifier,
+                    )
+                bodyCut?.let {
+                    CardText(
+                        it.text,
+                        descriptionStyle,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                        lines = descriptionLines,
+                        ellipsis = it.ellipsis,
+                        onOpen = open,
+                        onActions = onActions,
+                    )
+                }
+                if (open != null) ReadMore(null, open)
+                if (card.fields.isNotEmpty()) CardFields(card.fields, whole = false)
+                media(rule)
+                card.footer?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Contrast a card's rule holds on the message list (design §15.1). */
+private const val CARD_RULE_CONTRAST = 3.0
+
+/**
+ * A card's rule in its embed's [colour]: its hue kept, its lightness moved toward the text until it
+ * holds 3:1 on [surface]. A colour that already does keeps its lightness.
+ */
+internal fun cardRule(colour: Color, surface: Color): Color {
+    val background = surface.toArgb()
+    val lab = DoubleArray(3)
+    ColorUtils.colorToLAB(colour.toArgb(), lab)
+    val surfaceLab = DoubleArray(3)
+    ColorUtils.colorToLAB(background, surfaceLab)
+    // Toward the text: darker on a light list, lighter on a dark one.
+    val step = if (surfaceLab[0] > 50) -2.0 else 2.0
+    var lightness = lab[0]
+    while (true) {
+        val candidate = ColorUtils.LABToColor(lightness, lab[1], lab[2])
+        val next = lightness + step
+        if (
+            ColorUtils.calculateContrast(candidate, background) >= CARD_RULE_CONTRAST ||
+                next !in 0.0..100.0
+        )
+            return Color(candidate)
+        lightness = next
     }
 }

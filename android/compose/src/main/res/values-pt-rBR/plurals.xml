@@ -70,4 +70,9 @@
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>
     </plurals>
+    <plurals name="card_comments">
+        <item quantity="one">%d comentário</item>
+        <item quantity="many">%d comentários</item>
+        <item quantity="other">%d comentários</item>
+    </plurals>
 </resources>

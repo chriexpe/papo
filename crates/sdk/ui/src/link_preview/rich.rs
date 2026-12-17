@@ -288,15 +288,6 @@ impl LinkCard {
         AlbumLayout::for_count(self.pictures.len())
     }
 
-    /// A press on the body opens a reader even when a short post fits.
-    /// Plain authored cards without a destination keep inline selection instead.
-    #[must_use]
-    pub fn opens_preview(&self) -> bool {
-        self.can_preview(false, false)
-            || ((self.page.is_some() || self.kind != CardKind::Generic)
-                && self.can_preview(true, true))
-    }
-
     /// The body and the quoted text, without the legacy author title or duplicated fields.
     #[must_use]
     pub fn copy_text(&self) -> Option<String> {
@@ -308,9 +299,11 @@ impl LinkCard {
         }
     }
 
-    /// Whether Read more has additional content.
-    /// Clients report actual layout overflow. Text lost upstream is unavailable
-    /// even in Quick Preview.
+    /// Whether the card holds more than its row shows, so it offers Read more, Preview and
+    /// (on Android) a tap on its text. Clients pass whether their layout cut the body at
+    /// [`CardKind::body_lines`] and the quote at [`Self::QUOTE_LINES`], measured at the row's
+    /// width; pictures past the row's grid count without measuring. A card with nothing more
+    /// offers none of these (`papo-link-cards-design.md` §3.1).
     #[must_use]
     pub fn can_preview(&self, body_clipped: bool, quote_clipped: bool) -> bool {
         (body_clipped && self.description.is_some())
@@ -320,7 +313,9 @@ impl LinkCard {
                     .quote
                     .as_ref()
                     .is_some_and(|q| q.text.is_some()))
-            || self.pictures.len() > self.row_picture_count()
+            // A card with a video draws neither its pictures nor a grid of them, here or in
+            // the preview, so they are no reason to read more.
+            || (self.video.is_none() && self.pictures.len() > self.row_picture_count())
     }
 }
 

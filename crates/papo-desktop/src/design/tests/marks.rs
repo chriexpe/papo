@@ -176,14 +176,23 @@ fn a_role_colour_that_already_reads_keeps_its_lightness() {
 }
 
 #[test]
-fn issue_and_pull_request_marks_are_readable_in_every_theme() {
-    for theme in THEMES {
-        let p = Palette::new(theme);
-        for ink in [p.success, p.danger, p.text_muted, merged_ink()] {
-            let rule = card_rule(ink, &p);
-            assert!(contrast(rule, p.surface_content) >= CARD_RULE_FLOOR);
-            let badge = p.surface_content.mix(rule, 0.14);
-            assert!(contrast(p.text_primary, badge) >= 4.5);
+fn an_issues_state_marks_its_rule_and_reads_on_its_pill_in_every_theme() {
+    use papo_sdk_ui::CardState;
+    for (theme, palette) in sweep() {
+        for state in [
+            CardState::Open,
+            CardState::Merged,
+            CardState::Closed,
+            CardState::Draft,
+        ] {
+            let colours = state_colours(state, &palette);
+            let rule = contrast(colours.rule, palette.surface_content);
+            assert!(
+                rule >= CARD_RULE_FLOOR,
+                "{theme:?} {state:?} rule: {rule:.2}:1"
+            );
+            let word = contrast(colours.ink, colours.fill);
+            assert!(word >= 4.5, "{theme:?} {state:?} pill: {word:.2}:1");
         }
     }
 }

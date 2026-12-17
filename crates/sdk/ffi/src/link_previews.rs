@@ -11,6 +11,7 @@ use crate::{
     message::FfiMessage,
     people_records::FfiRgb,
     presentation_media::{FfiAttachmentKind, FfiMediaBounds, FfiMediaBox, FfiMediaSize},
+    text_range::FfiTextRange,
 };
 
 /// Provider identities accepted by the shared player allowlist.
@@ -210,8 +211,6 @@ pub struct FfiLinkCardView {
     pub details: FfiCardDetails,
     /// Available gallery photos in viewer order.
     pub pictures: Vec<FfiGalleryPicture>,
-    /// Whether the body opens Quick Preview instead of allowing inline selection.
-    pub opens_preview: bool,
     /// Gallery cells visible in a timeline row.
     pub row_picture_count: u64,
     /// Maximum wrapped body lines in the row.
@@ -264,7 +263,6 @@ impl FfiLinkCard {
             kind: value.kind.into(),
             details: value.details.clone().into(),
             pictures: value.pictures.iter().cloned().map(Into::into).collect(),
-            opens_preview: value.opens_preview(),
             row_picture_count: value.row_picture_count() as u64,
             body_lines: value.kind.body_lines(),
             quote_lines: ui::LinkCard::QUOTE_LINES,
@@ -296,7 +294,9 @@ impl FfiLinkCard {
         self.inner.copy_text()
     }
 
-    /// Pass native layout overflow for the body and quote to the shared preview rule.
+    /// Whether the card offers Read more, Preview and a tap on its text: pass whether the row's
+    /// layout cut the body at `body_lines` and the quote at `quote_lines`. A card with nothing
+    /// more to show offers none of them.
     #[must_use]
     pub fn can_preview(&self, body_clipped: bool, quote_clipped: bool) -> bool {
         self.inner.can_preview(body_clipped, quote_clipped)
@@ -356,6 +356,29 @@ impl FfiMessage {
             .map(Into::into)
             .collect()
     }
+}
+
+/// A web address in a card's plain text and the link it opens.
+#[derive(Clone, uniffi::Record)]
+pub struct FfiWebAddress {
+    /// Where it is in the text, in UTF-16 code units.
+    pub range: FfiTextRange,
+    /// The `http` or `https` link it opens.
+    pub url: String,
+}
+
+/// The web addresses in a card's or a quoted post's plain text, by the same rules as a
+/// message's bare addresses, so Quick Preview's links match the message's on every client.
+#[uniffi::export]
+#[must_use]
+pub fn card_web_addresses(text: &str) -> Vec<FfiWebAddress> {
+    ui::message_content::web_addresses(text)
+        .into_iter()
+        .map(|(bytes, url)| FfiWebAddress {
+            range: FfiTextRange::from_bytes(text, &bytes),
+            url,
+        })
+        .collect()
 }
 
 #[cfg(test)]

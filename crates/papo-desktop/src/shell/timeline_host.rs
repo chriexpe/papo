@@ -116,7 +116,7 @@ impl TimelineHost for Shell {
     }
 
     fn timeline_wheeled(&mut self, key: TimelineKey) -> bool {
-        self.tabs.is_shown(key) && (self.content.preview.take().is_some() | self.worked_outside())
+        self.tabs.is_shown(key) && self.worked_outside()
     }
 
     fn message_hovered(&mut self, key: TimelineKey, message: Uuid, hovered: bool) -> bool {
@@ -211,7 +211,8 @@ impl TimelineHost for Shell {
     ) {
         self.worked_outside();
         if self.tabs.is_shown(key) {
-            self.open_link_menu(key, message, url, at);
+            let preview = self.link_preview_item(key, message, &url);
+            self.open_link_menu_as(key, url, at, crate::strings::link_menu_open(), preview);
         }
     }
 

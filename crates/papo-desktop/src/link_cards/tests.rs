@@ -88,7 +88,7 @@ fn gallery_positions_resolve_each_photo_without_stealing_another_cards_slot() {
     );
     let message = message(2, vec![embed(2, None), post, embed(3, None)]);
     for index in 0..6 {
-        let pos = super::gallery::position(3, index);
+        let pos = super::gallery_position(3, index);
         let Some(MediaItem::Preview(preview)) = media_item(&message, pos, true) else {
             panic!("missing gallery cell")
         };
@@ -101,5 +101,5 @@ fn gallery_positions_resolve_each_photo_without_stealing_another_cards_slot() {
         );
         assert!(media_item(&message, pos, false).is_none());
     }
-    assert!(media_item(&message, super::gallery::position(3, 6), true).is_none());
+    assert!(media_item(&message, super::gallery_position(3, 6), true).is_none());
 }

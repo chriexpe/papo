@@ -125,6 +125,7 @@ fn links_and_feedback_lines_are_readable_on_the_screens_they_sit_on() {
             (palette.danger, "danger"),
             (palette.warning, "warning"),
             (palette.success, "success"),
+            (palette.merged, "merged"),
         ] {
             let ratio = contrast(colour, palette.surface_content);
             assert!(ratio >= 4.5, "{theme:?} {name} on content: {ratio:.2}:1");

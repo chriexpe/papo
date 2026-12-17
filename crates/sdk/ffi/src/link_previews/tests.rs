@@ -20,7 +20,6 @@ fn rich_snapshot_keeps_the_original_quote_and_scoped_media() {
         panic!("missing card")
     };
     let view = card.snapshot();
-    assert!(view.opens_preview);
     assert_eq!(card.copy_text().as_deref(), Some("body\n\nquote"));
     assert_eq!(view.kind, FfiCardKind::Post);
     assert_eq!(
@@ -43,5 +42,21 @@ fn rich_snapshot_keeps_the_original_quote_and_scoped_media() {
             embed: id,
             revision: "revision".into()
         }
+    );
+}
+
+#[test]
+fn a_cards_addresses_are_found_as_a_messages_are_and_counted_in_utf16() {
+    let found = card_web_addresses("ação https://a.example/x. and www.b.example");
+    let spans: Vec<(u64, u64, &str)> = found
+        .iter()
+        .map(|address| (address.range.start, address.range.end, address.url.as_str()))
+        .collect();
+    assert_eq!(
+        spans,
+        [
+            (5, 24, "https://a.example/x"),
+            (30, 43, "https://www.b.example")
+        ]
     );
 }

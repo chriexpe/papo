@@ -7,24 +7,19 @@ use rune::{El, col, row};
 use super::drawing::Drawing;
 use crate::design::{
     CARD_AUTHOR_PT, Look, MESSAGE_BLOCK_GAP, PORTRAIT_COLUMN_PT, PORTRAIT_GAP_PT, PORTRAIT_LINES,
-    PORTRAIT_WIDTH_PT, READ_MORE_PT, TYPE_BODY, TYPE_BODY_STRONG, TYPE_CAPTION, TYPE_TITLE,
+    READ_MORE_PT, TYPE_BODY, TYPE_BODY_STRONG, TYPE_CAPTION, TYPE_TITLE,
 };
 use crate::message_media::{inner_edge, single_box};
 use crate::timeline::TimelineHost;
 
-pub(super) fn tile(card: &LinkCard, mut bounds: MediaBounds) -> Option<MediaBox> {
-    bounds.max_width_pt = bounds.max_width_pt.min(PORTRAIT_WIDTH_PT);
-    portrait_tile(card, bounds)
-}
-
 pub(super) fn row_box(card: &LinkCard, bounds: MediaBounds) -> Option<MediaBox> {
-    tile(card, bounds).or_else(|| card_box(card, bounds))
+    portrait_tile(card, bounds).or_else(|| card_box(card, bounds))
 }
 
 /// Actual text column and line budget. Stacking restores the usual limits.
 pub(super) fn column(card: &LinkCard, bounds: MediaBounds, look: &Look) -> (f32, u32) {
     let normal = (bounds.max_width_pt, card.kind.body_lines());
-    let Some(poster) = tile(card, bounds) else {
+    let Some(poster) = portrait_tile(card, bounds) else {
         return normal;
     };
     let width = bounds.max_width_pt - poster.width_pt - PORTRAIT_GAP_PT;

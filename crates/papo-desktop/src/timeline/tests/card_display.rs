@@ -1,7 +1,7 @@
 //! Production timeline geometry before an image loads, plus display preference changes.
 
 use papo_sdk::Uuid;
-use papo_sdk_ui::LinkDisplay;
+use papo_sdk_ui::{EmbedSizeSetting, LinkDisplay, MediaBounds};
 use rune::Runtime;
 use serde_json::json;
 
@@ -14,12 +14,52 @@ use crate::timeline::content::copy::{Source, copies};
 fn portrait() -> Runtime<Host> {
     let mut card = article(1);
     card["thumbnail"] = json!({"width": 720, "height": 1600, "mime_type":"image/webp"});
+    card_runtime(card)
+}
+
+fn card_runtime(mut card: serde_json::Value) -> Runtime<Host> {
     card["fields"] = json!([]);
     let link = card["url"].as_str().unwrap().to_owned();
-    runtime(
+    let mut rt = runtime(
         std::iter::once(with_embeds(1, 0, &link, &json!([card]))).collect(),
         MessageLayout::default(),
-    )
+    );
+    set_embed_size(&mut rt, EmbedSizeSetting::Medium);
+    rt
+}
+
+fn set_embed_size(rt: &mut Runtime<Host>, size: EmbedSizeSetting) {
+    rt.update(move |host, _| {
+        host.media.embed_bounds =
+            MediaBounds::of_max_size(size.max_size_pt(), f32::INFINITY, f32::INFINITY);
+    });
+    until_idle(rt);
+}
+
+#[test]
+fn portrait_clips_follow_the_embed_height_and_keep_their_aspect_ratio() {
+    let key = format!("media-{}-0", Uuid::from_u128(1));
+    for (width_px, height_px, medium_pt, custom_pt) in [
+        (720, 1280, 189.0, 216.0),
+        (720, 1080, 224.0, 256.0),
+        (720, 960, 252.0, 288.0),
+    ] {
+        let mut card = article(1);
+        card["video"] = json!({"width":width_px, "height":height_px, "mime_type":"video/mp4"});
+        let mut rt = card_runtime(card);
+        let [_, _, w, h] = rect(&rt, &key);
+        assert!(
+            (w - medium_pt).abs() < 1.0 && (h - 336.0).abs() < 1.0,
+            "{w} by {h}"
+        );
+        set_embed_size(&mut rt, EmbedSizeSetting::custom(512, 384));
+        let [x, _, w, h] = rect(&rt, &key);
+        assert!(
+            (w - custom_pt).abs() < 1.0 && (h - 384.0).abs() < 1.0,
+            "{w} by {h}"
+        );
+        assert!(rect(&rt, "-card-description")[0] > x + w);
+    }
 }
 
 #[test]
@@ -29,7 +69,7 @@ fn the_description_sits_beside_the_reserved_tile_then_stacks_in_a_narrow_column(
     let [x, y, w, h] = rect(&rt, &key);
     let caption = rect(&rt, "-card-description");
     assert!(
-        (w - 150.0).abs() < 1.0 && (h - 267.0).abs() < 1.0,
+        (w - 189.0).abs() < 1.0 && (h - 336.0).abs() < 1.0,
         "{w} by {h}"
     );
     assert!(

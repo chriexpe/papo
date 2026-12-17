@@ -6,8 +6,7 @@ use rune::TextStyle;
 
 use super::{Font, TYPE_BODY_PT, WEIGHT_SEMIBOLD};
 
-/// A portrait tile and the smallest usable column beside it, in points.
-pub(crate) const PORTRAIT_WIDTH_PT: f32 = 150.0;
+/// The gap and smallest usable column beside a portrait, in points.
 pub(crate) const PORTRAIT_GAP_PT: f32 = 12.0;
 pub(crate) const PORTRAIT_COLUMN_PT: f32 = 120.0;
 pub(crate) const PORTRAIT_LINES: u32 = 8;

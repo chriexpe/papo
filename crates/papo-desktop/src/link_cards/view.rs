@@ -3,7 +3,7 @@
 
 use papo_sdk::Message;
 use papo_sdk_ui::{
-    AttachmentKind, CardKind, CardVideo, LinkCard, LinkPreview, MediaBox, media_box,
+    AttachmentKind, CardKind, CardVideo, LinkCard, LinkPreview, MediaBox, media_box, portrait_tile,
 };
 use rune::{Color, El, col, el, icon, row, text};
 
@@ -100,7 +100,7 @@ fn card_view<S: TimelineHost>(
         card,
         // The card's picture box bounds: the card is as wide as Embed size.
         bounds,
-        tile: super::portrait::tile(card, bounds),
+        tile: portrait_tile(card, bounds),
         rule: rule_of(card, look),
         style,
         look,

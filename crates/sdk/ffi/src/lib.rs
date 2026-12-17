@@ -35,6 +35,7 @@ pub mod calls;
 pub mod camera_effects;
 pub mod camera_gallery;
 pub mod capabilities;
+pub mod card_details;
 pub mod channel_badges;
 pub mod channels;
 pub mod client;

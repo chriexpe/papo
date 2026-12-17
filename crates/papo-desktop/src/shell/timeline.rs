@@ -404,7 +404,7 @@ impl Shell {
             | self.poll_players(clock_s, tx)
             | self.poll_media(clock_s, tx);
         let list_closed = self.poll_reactions() | self.poll_emoji_picker(tx);
-        let card_closed = self.poll_card();
+        let card_closed = self.poll_card() | self.poll_reader(clock_s);
         let members_watched = self.sync_members_watch() | self.server_emoji_follow();
         let searched = self.poll_search(clock_s) | self.poll_gif_search(clock_s, tx);
         let call_ticked = self.poll_call(clock_s, tx)

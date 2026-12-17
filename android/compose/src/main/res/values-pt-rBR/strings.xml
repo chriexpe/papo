@@ -1254,4 +1254,19 @@
     <string name="voice_hold_to_talk">"Segure para falar"</string>
     <string name="voice_talk_sending">"Enviando a sua voz"</string>
     <string name="voice_talk_waiting">"Sem enviar"</string>
+    <string name="card_read_more">"Ler mais"</string>
+    <string name="card_read_more_label">"Ler a publicação inteira de %1$s"</string>
+    <string name="card_preview">"Pré-visualizar"</string>
+    <string name="preview_post_label">"Publicação de %1$s no %2$s"</string>
+    <string name="preview_title_label">"%1$s, %2$s"</string>
+    <string name="preview_copied">"Link copiado"</string>
+    <string name="preview_text_copied">"Texto copiado"</string>
+    <string name="preview_picture">"Imagem %1$d de %2$d. Abrir no visualizador"</string>
+    <string name="preview_picture_alt">"Imagem %1$d de %2$d: %3$s. Abrir no visualizador"</string>
+    <string name="card_one_of">"1 de %1$d"</string>
+    <string name="card_by">"por %1$s"</string>
+    <string name="preview_shortened">"Prévia abreviada. Abra o original para ler o texto completo."</string>
+    <string name="preview_resolution">"Por padrão, as prévias do servidor são limitadas a 1024 px."</string>
+    <string name="card_min_read">"%1$d min de leitura"</string>
+    <string name="card_joined">"%1$s · %2$s"</string>
 </resources>

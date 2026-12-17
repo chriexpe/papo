@@ -58,6 +58,23 @@ pub(crate) fn split(text: &str) -> Vec<Span> {
     spans
 }
 
+/// The web addresses in plain `text`, each byte range with the link it opens, by the same rules
+/// as a message's bare addresses: a link card's text is the server's plain text, never
+/// Markdown, so all of it is scanned.
+#[must_use]
+pub fn web_addresses(text: &str) -> Vec<(Range<usize>, String)> {
+    if !may_hold(text) {
+        return Vec::new();
+    }
+    split(text)
+        .into_iter()
+        .filter_map(|span| match span {
+            Span::Address { range, url } => Some((range, url)),
+            Span::Plain(_) => None,
+        })
+        .collect()
+}
+
 /// The address starting at byte `start` of `text`, if one does: where it ends, and its link.
 fn address_at(text: &str, start: usize) -> Option<(usize, String)> {
     let rest = &text[start..];

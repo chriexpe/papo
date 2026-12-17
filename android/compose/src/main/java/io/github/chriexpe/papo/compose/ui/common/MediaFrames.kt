@@ -56,11 +56,23 @@ internal fun ReservedMedia(
     tag: String = "",
     background: Color = Color.Transparent,
     heightLimit: Dp? = 360.dp,
+    /** A link card reserves its fallback on the first layout, including before decode. */
+    fixedFallback: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val frame =
-        remember(LocalMediaVisibilityRegistry.current, tag, width, height) {
-            MediaFrameState(if (width > 0 && height > 0) width.toFloat() / height else null)
+        remember(
+            LocalMediaVisibilityRegistry.current,
+            tag,
+            width,
+            height,
+            fixedFallback,
+            fallback,
+        ) {
+            MediaFrameState(
+                if (width > 0 && height > 0) width.toFloat() / height
+                else fallback.takeIf { fixedFallback }
+            )
         }
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val ratio = frame.ratio ?: fallback

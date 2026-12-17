@@ -86,7 +86,12 @@ pub(crate) fn picture_cell<S: MediaHost>(
         let in_place = match at.surface {
             MediaSurface::Timeline => style.interactive,
             MediaSurface::Preview => true,
-            MediaSurface::Pins | MediaSurface::Confirm | MediaSurface::Search => false,
+            // Quick Preview's pictures stand still: animating by place follows the timeline's
+            // rows.
+            MediaSurface::Pins
+            | MediaSurface::Confirm
+            | MediaSurface::Search
+            | MediaSurface::Reader => false,
         };
         if let Some(key) = key.filter(|_| in_place && !hidden) {
             let reduced = style.reduced_motion;

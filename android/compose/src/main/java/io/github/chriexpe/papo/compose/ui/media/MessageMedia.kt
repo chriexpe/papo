@@ -64,6 +64,8 @@ internal fun BoxScope.VideoPreview(
     media: ViewerMedia,
     onPlayer: (String?) -> Unit,
     onActions: () -> Unit,
+    /** A link card's clip shows the provider poster's neutral disc (§15.3), not the accent one. */
+    cardDisc: Boolean = false,
 ) {
     val viewer = LocalMediaViewer.current
     val active = LocalInlinePlayer.current == media.id
@@ -98,6 +100,7 @@ internal fun BoxScope.VideoPreview(
                 },
                 onFullscreen = { viewer(media.copy(playback = it)) },
                 source = media.source,
+                cardDisc = cardDisc,
             )
         }
     }
@@ -159,6 +162,8 @@ internal fun BoxScope.MediaImage(
     mediaSize: FfiMediaSize? = null,
     onActions: (() -> Unit)? = null,
     onFailed: (() -> Unit)? = null,
+    /** Fill the box and crop the picture (an album cell, §14.4), rather than letterbox it. */
+    crop: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -240,8 +245,13 @@ internal fun BoxScope.MediaImage(
             media?.let { ImageRequest.Builder(context).data(it).build() }
         }
 
+    val scale = if (crop) ContentScale.Crop else ContentScale.Fit
+    // A cropped cell fills its box; anything else is fitted, its own corners rounded.
+    val frame: @Composable (@Composable BoxScope.() -> Unit) -> Unit =
+        if (crop) { inner -> Box(Modifier.fillMaxSize(), content = inner) }
+        else { inner -> FittedMediaContent(imageRatio, content = inner) }
     if (!decodeError) {
-        FittedMediaContent(imageRatio) {
+        frame {
             Box(
                 Modifier.fillMaxSize()
                     .onSizeChanged { boxSizePx = it }
@@ -265,7 +275,7 @@ internal fun BoxScope.MediaImage(
                         description,
                         imageLoader = loader,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
+                        contentScale = scale,
                         onSuccess = {
                             val image = it.result.image
                             if (image.width > 0 && image.height > 0) {
@@ -286,7 +296,7 @@ internal fun BoxScope.MediaImage(
                         if (thumbnailDecoded != null) null else description,
                         imageLoader = loader,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
+                        contentScale = scale,
                         onSuccess = {
                             originalDecoded = true
                             val image = it.result.image
@@ -518,6 +528,7 @@ internal fun BoxScope.PlayableMedia(
     onFullscreen: ((PlaybackHandle) -> Unit)? = null,
     onControlsVisible: (Boolean) -> Unit = {},
     source: VideoSource? = null,
+    cardDisc: Boolean = false,
 ) {
     val activity = rememberMediaActivity()
     Box(Modifier.fillMaxSize().then(activity.modifier)) {
@@ -540,6 +551,7 @@ internal fun BoxScope.PlayableMedia(
             activity.visible,
             onControlsVisible,
             source,
+            cardDisc,
         )
     }
 }
@@ -565,6 +577,7 @@ private fun BoxScope.PlayableMediaContent(
     mediaVisible: Boolean,
     onControlsVisible: (Boolean) -> Unit,
     source: VideoSource?,
+    cardDisc: Boolean,
 ) {
     var initialSeek by remember(id) { mutableStateOf<Float?>(null) }
     if (!active) {
@@ -620,7 +633,7 @@ private fun BoxScope.PlayableMediaContent(
             if (poster != null && !posterFailed)
                 MediaImage(poster, title, viewer = false, onFailed = { posterFailed = true })
             else VideoPoster(media, title, id)
-            PlayButton(title, activate)
+            if (cardDisc) PosterPlayDisc(title, activate) else PlayButton(title, activate)
         }
         return
     }
@@ -879,9 +892,12 @@ private fun AudioControls(
     }
 }
 
-private fun audioTime(milliseconds: Long): String {
+/** A length or position as players write it: "3:42", and "1:02:03" from an hour on. */
+internal fun audioTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0) / 1000
-    return "%d:%02d".format(seconds / 60, seconds % 60)
+    val hours = seconds / 3600
+    return if (hours > 0) "%d:%02d:%02d".format(hours, seconds % 3600 / 60, seconds % 60)
+    else "%d:%02d".format(seconds / 60, seconds % 60)
 }
 
 internal fun isPublicLink(raw: String): Boolean = runCatching {

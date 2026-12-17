@@ -184,9 +184,9 @@ mod resources;
 pub use account_cache::{AccountCache, AccountCaches, CacheError, CacheResource};
 pub use papo_api::wire::{
     Attachment, ChangePasswordRequest, Channel, DirectConversation, DropConnectionRequest, Embed,
-    EmbedAuthor, EmbedField, EmbedFooter, EmbedMedia, ExternalAuthor, LoginRequest,
-    LoginServerRequest, PasswordResetConsumeRequest, RegisterRequest, RegisterResponse, Role,
-    RoleSummary, SearchResult, UserProfile, UserSummary,
+    EmbedAuthor, EmbedDetails, EmbedField, EmbedFooter, EmbedMedia, EmbedPicture, EmbedQuote,
+    ExternalAuthor, LoginRequest, LoginServerRequest, PasswordResetConsumeRequest, RegisterRequest,
+    RegisterResponse, Role, RoleSummary, SearchResult, UserProfile, UserSummary,
 };
 pub use read_points::ServerReadPoint;
 pub use resources::{

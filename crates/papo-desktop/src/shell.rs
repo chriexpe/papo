@@ -748,6 +748,7 @@ mod previews;
 mod profile_card;
 mod profile_pane;
 mod profile_pictures;
+mod quick_preview;
 mod quitting;
 mod reacting;
 mod reactions_list;

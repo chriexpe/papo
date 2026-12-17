@@ -8,7 +8,9 @@ use papo_sdk_ui::{AttachmentKind, MediaSize};
 
 use super::Shell;
 use crate::media_store::MediaKey;
-use crate::message_media::received::{attachment_id, split};
+use crate::message_media::received::{
+    MediaAt, MediaSurface, attachment_id, media_element_key, split,
+};
 use crate::viewer::ViewerItem;
 
 /// Only a video awaiting its probe or an item without a preview needs to fill the room.
@@ -57,6 +59,51 @@ impl Shell {
             .unwrap_or([SHAPE_LONG_PX, SHAPE_LONG_PX * 9.0 / 16.0])
     }
 
+    /// Where the keyboard goes back to when the viewer closes: the picture it shows then. A
+    /// card's photo past its row's album has no cell of its own there, so the album's last
+    /// cell takes it; in Quick Preview, which draws every photo, the photo's own cell does.
+    pub(super) fn viewer_return_focus(&self, viewer: &crate::viewer::Viewer) -> String {
+        let Some(item) = viewer.item() else {
+            return viewer.return_focus();
+        };
+        if !matches!(item.source, MediaSource::EmbedPicture { .. }) {
+            return viewer.return_focus();
+        }
+        let mut at = MediaAt {
+            index: item.index,
+            ..viewer.at
+        };
+        if at.surface == MediaSurface::Reader {
+            if self.content.reader.is_some() {
+                return media_element_key(at);
+            }
+            // The preview closed while the viewer was open: the row's cell takes the keyboard.
+            at.surface = MediaSurface::Timeline;
+        }
+        let Some(message) = self.message_at(at) else {
+            return viewer.return_focus();
+        };
+        let first = crate::link_cards::attachment_count(&message);
+        let Some(relative) = item.index.checked_sub(first) else {
+            return viewer.return_focus();
+        };
+        let card_at = MediaAt {
+            index: first + relative % papo_sdk_ui::MAX_PREVIEWS,
+            ..at
+        };
+        let Some(papo_sdk_ui::LinkPreview::Card(card)) = self.preview_at(card_at) else {
+            return viewer.return_focus();
+        };
+        let Some(last) = card.row_picture_count().checked_sub(1) else {
+            return crate::timeline::rows::message_part_key(at.message);
+        };
+        let last = crate::link_cards::gallery_position(card_at.index, last);
+        media_element_key(MediaAt {
+            index: item.index.min(last),
+            ..at
+        })
+    }
+
     /// What the viewer steps through for `message` of `account`, in the order they are drawn:
     /// its link previews' pictures and clips, then its pictures and videos, each at its place.
     pub(super) fn viewer_items(
@@ -99,6 +146,25 @@ impl Shell {
         {
             let index = first + place;
             let name = crate::link_cards::name_of(preview);
+            if let papo_sdk_ui::LinkPreview::Card(card) = preview {
+                for (number, photo) in card.pictures.iter().enumerate() {
+                    let MediaSource::EmbedPicture { embed, picture } = photo.source else {
+                        continue;
+                    };
+                    items.push(ViewerItem {
+                        index: crate::link_cards::gallery_position(index, number),
+                        key: MediaKey::gallery(account, embed, picture),
+                        name: name.clone(),
+                        gif: photo.kind == AttachmentKind::Gif,
+                        video: false,
+                        source: photo.source.clone(),
+                        natural_px: preview_px(photo.size, false),
+                    });
+                }
+                if !card.pictures.is_empty() && card.video.is_none() {
+                    continue;
+                }
+            }
             if let Some((key, papo_sdk_ui::CardVideo::Clip { source, size, .. })) =
                 crate::link_cards::clip_of(account, preview)
             {

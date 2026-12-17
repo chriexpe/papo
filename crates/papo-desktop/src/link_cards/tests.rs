@@ -72,3 +72,34 @@ fn a_preview_is_named_by_its_title_else_its_host() {
         "no provider: its host"
     );
 }
+
+#[test]
+fn gallery_positions_resolve_each_photo_without_stealing_another_cards_slot() {
+    let mut post = embed(1, None);
+    post.url = Some("https://x.com/demo/status/1".to_owned());
+    post.pictures = Some(
+        (5..11)
+            .map(|n| papo_sdk::EmbedPicture {
+                id: Uuid::from_u128(n).to_string(),
+                mime_type: "image/webp".to_owned(),
+                ..Default::default()
+            })
+            .collect(),
+    );
+    let message = message(2, vec![embed(2, None), post, embed(3, None)]);
+    for index in 0..6 {
+        let pos = super::gallery_position(3, index);
+        let Some(MediaItem::Preview(preview)) = media_item(&message, pos, true) else {
+            panic!("missing gallery cell")
+        };
+        assert_eq!(
+            super::picture_of(&preview).unwrap().source,
+            papo_sdk::MediaSource::EmbedPicture {
+                embed: Uuid::from_u128(1),
+                picture: Uuid::from_u128(5 + index as u128)
+            }
+        );
+        assert!(media_item(&message, pos, false).is_none());
+    }
+    assert!(media_item(&message, super::gallery_position(3, 6), true).is_none());
+}

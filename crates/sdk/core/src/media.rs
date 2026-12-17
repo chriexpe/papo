@@ -75,6 +75,20 @@ pub enum MediaSource {
         /// UUID and may change its picture, so a new revision is a new representation.
         revision: String,
     },
+    /// An author's relayed picture, distinct from the card thumbnail at the same revision.
+    EmbedAvatar {
+        /// Owning embed.
+        embed: crate::Uuid,
+        /// Exact fetch timestamp, falling back to creation time.
+        revision: String,
+    },
+    /// A gallery image whose UUID remains stable for unchanged content in the same embed.
+    EmbedPicture {
+        /// Owning embed, required for authorization.
+        embed: crate::Uuid,
+        /// Picture UUID scoped to this embed.
+        picture: crate::Uuid,
+    },
     /// A bounded encoded range of a blob, original attachment or relayed video; partial refs never grant full access.
     Range {
         /// Original representation; nested ranges, avatars and the server icon are refused.
@@ -196,6 +210,8 @@ impl MediaSource {
                 | MediaSource::UserAvatar { .. }
                 | MediaSource::WebhookAvatar { .. }
                 | MediaSource::EmbedImage { .. }
+                | MediaSource::EmbedAvatar { .. }
+                | MediaSource::EmbedPicture { .. }
                 | MediaSource::Emoji { .. }
                 | MediaSource::ServerIcon
         )

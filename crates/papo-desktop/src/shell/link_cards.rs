@@ -1,11 +1,13 @@
 //! The shell's side of link cards (`docs/design.md` §15.1, §15.6): a card's menu (§10's link
 //! menu; a provider video with a player opens the player's menu, `player_presses`), the play
 //! disc where a poster never plays opening the page, and a preview picture's media presses and
-//! menu actions (the viewer, Save, Save as…, Copy image, Retry), as an attachment's. The card
-//! items of a message's menu are `card_menu_items`.
+//! menu actions (the viewer, Save, Save as…, Copy image, Retry), as an attachment's; and
+//! Preview, which opens Quick Preview (`papo-link-cards-design.md` §3.1), in a link's menu and
+//! a message's for each card with more than its row shows. The card items of a message's menu
+//! are `card_menu_items`.
 
-use papo_sdk::Message;
-use papo_sdk_ui::{AttachmentKind, LinkPreview};
+use papo_sdk::{Message, Uuid};
+use papo_sdk_ui::{AttachmentKind, LinkCard, LinkPreview};
 use rune::Tx;
 
 use super::Shell;
@@ -16,7 +18,7 @@ use crate::link_cards::{
 };
 use crate::links;
 use crate::menu::{MenuAction, MenuItem};
-use crate::message_media::received::{MediaAt, MediaPress};
+use crate::message_media::received::{MediaAt, MediaPress, MediaSurface};
 use crate::strings;
 use crate::timeline::TimelineKey;
 
@@ -36,9 +38,6 @@ impl Shell {
         let Some(preview) = self.preview_at(at) else {
             return;
         };
-        let Some(page) = preview.page() else {
-            return;
-        };
         let key = TimelineKey {
             account: at.account,
             channel: at.channel,
@@ -46,12 +45,21 @@ impl Shell {
         if !self.tabs.is_shown(key) {
             return;
         }
+        // A card without a page still has its text to read.
+        if press == CardPress::Preview {
+            self.open_reader(at, tx);
+            return;
+        }
+        let Some(page) = preview.page() else {
+            return;
+        };
         match press {
+            CardPress::Preview => {}
             CardPress::OpenInBrowser => self.link_pressed(key, page.address.clone(), tx),
             CardPress::Menu(point) => {
-                if let Some((player, _)) = crate::link_cards::player_of(at, &preview).filter(|_| {
-                    at.surface == crate::message_media::received::MediaSurface::Timeline
-                }) {
+                if let Some((player, _)) = crate::link_cards::player_of(at, &preview)
+                    .filter(|_| at.surface == MediaSurface::Timeline)
+                {
                     self.open_player_menu(at, player, Some(point));
                     return;
                 }
@@ -60,9 +68,74 @@ impl Shell {
                 } else {
                     strings::link_menu_open()
                 };
-                self.open_link_menu_as(key, page.address.clone(), point, open_label);
+                let item = match &preview {
+                    LinkPreview::Card(card) => self.preview_item(at, card),
+                    LinkPreview::Media(_) => None,
+                };
+                self.open_link_menu_as(key, page.address.clone(), point, open_label, item);
             }
         }
+    }
+
+    /// Preview, for the card at `at` when it holds more than its row shows
+    /// (`papo-link-cards-design.md` §3.1); none otherwise, never greyed.
+    pub(super) fn preview_item(&self, at: MediaAt, card: &LinkCard) -> Option<MenuItem> {
+        if at.surface != MediaSurface::Timeline || !self.card_has_more(card) {
+            return None;
+        }
+        let item = MenuItem::plain(
+            &format!("menu-card-preview-{}", at.index),
+            strings::card_preview(),
+            MenuAction::PreviewCard(at),
+            false,
+        )
+        .with_icon(&icons::FULLSCREEN);
+        Some(match &card.page {
+            Some(page) => item.with_sub(links::host(&page.address)),
+            None => item,
+        })
+    }
+
+    /// Message `message`'s Preview items for its menu: one for each card with more than its
+    /// row shows, in link order (§3.1, after the Open link items).
+    pub(super) fn card_preview_items(&self, key: TimelineKey, message: &Message) -> Vec<MenuItem> {
+        let Some(id) = message.id.as_deref().and_then(|id| id.parse().ok()) else {
+            return Vec::new();
+        };
+        let first = crate::link_cards::attachment_count(message);
+        crate::link_cards::previews(message, self.conversations.settings().link_previews)
+            .iter()
+            .enumerate()
+            .filter_map(|(place, preview)| {
+                let LinkPreview::Card(card) = preview else {
+                    return None;
+                };
+                self.preview_item(card_at(key, id, first + place), card)
+            })
+            .collect()
+    }
+
+    /// Preview for the card of message `message` whose page is the link `url`, for that
+    /// link's menu.
+    pub(super) fn link_preview_item(
+        &self,
+        key: TimelineKey,
+        message: Uuid,
+        url: &str,
+    ) -> Option<MenuItem> {
+        let (shown, _) = self.tabs.shown()?.message(message)?;
+        let address = url::Url::parse(url).ok()?;
+        let first = crate::link_cards::attachment_count(shown);
+        crate::link_cards::previews(shown, self.conversations.settings().link_previews)
+            .iter()
+            .enumerate()
+            .find_map(|(place, preview)| {
+                let LinkPreview::Card(card) = preview else {
+                    return None;
+                };
+                (card.page.as_ref()?.address == address.as_str())
+                    .then(|| self.preview_item(card_at(key, message, first + place), card))?
+            })
     }
 
     /// A media press on a preview's picture: the viewer, its menu, Retry.
@@ -126,11 +199,30 @@ impl Shell {
     }
 }
 
+/// The timeline's place of the card at media place `index` of message `message`.
+fn card_at(key: TimelineKey, message: Uuid, index: usize) -> MediaAt {
+    MediaAt {
+        surface: MediaSurface::Timeline,
+        account: key.account,
+        channel: key.channel,
+        message,
+        index,
+    }
+}
+
 /// Saving a preview's picture: named after its title (else its host) with its type's
 /// extension.
 fn preview_saving(at: MediaAt, preview: &LinkPreview) -> Option<Saving> {
     let (key, _) = picture_key(at.account, preview)?;
-    let (embed, revision) = saved_source(preview)?;
+    // A gallery picture is saved by its own relay id; a card's single picture by its embed's.
+    let source = if let papo_sdk::MediaSource::EmbedPicture { embed, picture } =
+        picture_of(preview)?.source
+    {
+        SavedSource::Gallery { embed, picture }
+    } else {
+        let (embed, revision) = saved_source(preview)?;
+        SavedSource::EmbedImage { embed, revision }
+    };
     let extension = picture_of(preview)
         .and_then(|picture| picture.mime.as_deref())
         .and_then(extension_of);
@@ -144,7 +236,7 @@ fn preview_saving(at: MediaAt, preview: &LinkPreview) -> Option<Saving> {
         account: at.account,
         key,
         name,
-        source: SavedSource::EmbedImage { embed, revision },
+        source,
     })
 }
 

@@ -115,6 +115,9 @@ fn body(shell: &Shell, look: &Look, cx: &mut Cx<Shell>) -> El {
                 // The sidebar open over the dimmed conversation (§3), under every popup: what
                 // grows from it opens over it.
                 app = app.children(super::sidebar_view::open(shell, &look));
+                // Quick Preview beside its card, under the pickers, the menus and the viewer
+                // that open from it.
+                app = app.children(shell.quick_preview(&look, cx));
                 if let Some(((key, _), picker)) =
                     shell.composer.shown().zip(shell.composer.picker())
                 {
@@ -348,10 +351,19 @@ fn timeline_style(
     insets_pt: [f32; 2],
     reduced_motion: bool,
 ) -> timeline::Style {
+    // The message the composer replies to or edits, else the one whose card Quick Preview
+    // reads (`papo-link-cards-design.md` §3.3).
     let selected = shell
         .composer
         .shown()
-        .and_then(|(_, draft)| draft.mode.target());
+        .and_then(|(_, draft)| draft.mode.target())
+        .or_else(|| {
+            shell
+                .content
+                .reader
+                .as_ref()
+                .map(|reader| reader.at.message)
+        });
     timeline::Style {
         layout: shell.message_layout(),
         look: *look,

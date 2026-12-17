@@ -61,6 +61,8 @@ import io.github.chriexpe.papo.compose.ui.composer.UnicodeEmojiCatalog
 import io.github.chriexpe.papo.compose.ui.composer.closePickerOutside
 import io.github.chriexpe.papo.compose.ui.composer.composerToken
 import io.github.chriexpe.papo.compose.ui.composer.rememberConversationComposer
+import io.github.chriexpe.papo.compose.ui.media.CardPreviews
+import io.github.chriexpe.papo.compose.ui.media.LocalCardPreviews
 import io.github.chriexpe.papo.compose.ui.media.LocalInlinePlayer
 import io.github.chriexpe.papo.compose.ui.media.LocalMediaOverlayBlocking
 import io.github.chriexpe.papo.compose.ui.media.LocalMediaViewer
@@ -71,6 +73,7 @@ import io.github.chriexpe.papo.compose.ui.media.LocalViewedMedia
 import io.github.chriexpe.papo.compose.ui.media.MediaViewer
 import io.github.chriexpe.papo.compose.ui.media.MediaVisibilityRegistry
 import io.github.chriexpe.papo.compose.ui.media.PlaybackBookmarks
+import io.github.chriexpe.papo.compose.ui.media.QuickPreviewSheet
 import io.github.chriexpe.papo.compose.ui.media.ViewerMedia
 import io.github.chriexpe.papo.compose.ui.media.activity
 import io.github.chriexpe.papo.compose.ui.messages.ConversationRows
@@ -293,6 +296,8 @@ internal fun ConversationScreen(
     // The custom card whose long press opened the actions: Edit then edits that card.
     var selectedEmbed by remember(draftKey) { mutableStateOf<String?>(null) }
     var editingEmbeds by remember(draftKey) { mutableStateOf<Pair<MessageItem, Int>?>(null) }
+    // Quick Preview: the cards whose rows offer it, and the one open (papo-link-cards-design §3).
+    val cardPreviews = remember(draftKey) { CardPreviews() }
     var showingPins by remember(draftKey) { mutableStateOf(false) }
     var searching by rememberSaveable(draftKey) { mutableStateOf(false) }
     var reactionPeople by
@@ -307,6 +312,7 @@ internal fun ConversationScreen(
             viewedMedia != null ||
             selected != null ||
             editingEmbeds != null ||
+            cardPreviews.open != null ||
             reactionPeople != null ||
             showingPins ||
             searching ||
@@ -558,16 +564,17 @@ internal fun ConversationScreen(
         }
     val routed = remember(draftKey) { TimelineInteractions(currentInteraction) }
 
+    val openViewer: (ViewerMedia) -> Unit = { media ->
+        activeMedia = if (media.playback != null) media.id else null
+        viewedMedia = media
+    }
     CompositionLocalProvider(
-        LocalMediaViewer provides
-            { media ->
-                activeMedia = if (media.playback != null) media.id else null
-                viewedMedia = media
-            },
+        LocalMediaViewer provides openViewer,
         LocalViewedMedia provides viewedMedia,
         LocalInlinePlayer provides activeMedia,
         LocalPlaybackBookmarks provides playbackBookmarks,
         LocalMediaVisibilityRegistry provides mediaVisibility,
+        LocalCardPreviews provides cardPreviews,
     ) {
         Box(
             Modifier.fillMaxSize()
@@ -807,6 +814,7 @@ internal fun ConversationScreen(
                 message,
                 pins.pinned(message.id),
                 embed = selectedEmbed,
+                previews = cardPreviews.offeredBy(message.id, message.message),
                 onDismiss = { selected = null },
             ) { result ->
                 when (result) {
@@ -816,9 +824,28 @@ internal fun ConversationScreen(
                     is MessageSheetResult.EditEmbeds ->
                         editingEmbeds = result.message to result.index
                     is MessageSheetResult.MoreReactions -> reactingTo = result.id
+                    is MessageSheetResult.Preview ->
+                        cardPreviews.show(message.id, result.card.snapshot().embedId)
                 }
             }
     }
+    cardPreviews
+        .currentCard { id ->
+            rows.firstNotNullOfOrNull { row ->
+                row.takeIf { it.messageId() == id }?.let { window?.item(it)?.message }
+            }
+        }
+        ?.let { card ->
+            // The sheet's pictures open the same viewer as the timeline's.
+            CompositionLocalProvider(LocalMediaViewer provides openViewer) {
+                QuickPreviewSheet(
+                    scope,
+                    card,
+                    onPlayer = { activeMedia = it },
+                    onDismiss = cardPreviews::close,
+                )
+            }
+        }
     editingEmbeds?.let { (message, index) ->
         EditMessageEmbeds(scope, channelId, message, index) { editingEmbeds = null }
     }

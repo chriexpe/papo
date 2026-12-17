@@ -20,26 +20,37 @@ pub(super) fn provider_line(card: &LinkCard, tile: Color, look: &Look) -> Option
         (Some(name), None) | (None, Some(name)) => name.clone(),
         (None, None) => return None,
     };
-    Some(
-        row()
-            .w_full()
-            .gap(PROVIDER_LINE_GAP_PT)
-            .items_center()
-            .child(letter_tile(&words, tile))
-            .child(
-                text(words)
-                    .font(look.font(TYPE_SMALL))
-                    .color(look.palette.text_muted)
-                    .truncate()
-                    .grow(1.0)
-                    .min_w(0.0),
-            ),
-    )
+    Some(named_line(words, tile, look))
+}
+
+/// A provider line of `words` (a provider's name, with what a kind adds after it), led by
+/// the letter tile of its first letter.
+pub(super) fn named_line(words: String, tile: Color, look: &Look) -> El {
+    row()
+        .w_full()
+        .gap(PROVIDER_LINE_GAP_PT)
+        .items_center()
+        .child(letter_tile(&words, tile))
+        .child(
+            text(words)
+                .font(look.font(TYPE_SMALL))
+                .color(look.palette.text_muted)
+                .truncate()
+                .grow(1.0)
+                .min_w(0.0),
+        )
 }
 
 /// A 12 pt tile in `fill` with the first letter of `name`, standing for the favicon the server
 /// does not relay (§15.2).
 pub(crate) fn letter_tile(name: &str, fill: Color) -> El {
+    letter_tile_sized(name, fill, LETTER_TILE_PT)
+}
+
+/// [`letter_tile`] `side_pt` square (the 16 pt favicon of Quick Preview's header), its corner
+/// and its letter in proportion to the 12 pt tile's.
+pub(crate) fn letter_tile_sized(name: &str, fill: Color, side_pt: f32) -> El {
+    let ratio = side_pt / LETTER_TILE_PT;
     let letter: String = name
         .chars()
         .find(|c| c.is_alphanumeric())
@@ -53,12 +64,18 @@ pub(crate) fn letter_tile(name: &str, fill: Color) -> El {
     } else {
         Color::BLACK
     };
-    el().size(LETTER_TILE_PT, LETTER_TILE_PT)
-        .radius(LETTER_TILE_RADIUS_PT)
+    let style = TYPE_LETTER_TILE.0;
+    let letter_pt = style.size * ratio;
+    el().size(side_pt, side_pt)
+        .radius(LETTER_TILE_RADIUS_PT * ratio)
         .fill(fill)
         .center()
         .a11y_hidden()
-        .child(text(letter).font(TYPE_LETTER_TILE.0).color(ink))
+        .child(
+            text(letter)
+                .font(rune::TextStyle::new(letter_pt, style.weight).lh(letter_pt))
+                .color(ink),
+        )
 }
 
 /// The chip at a poster's top left naming whose player it is, on dark glass.

@@ -1,6 +1,6 @@
 // The message sheet's parts (papo-compose-design §5): a sent message's actions (seven reaction
-// cells, up to four tiles, the link and copy rows, Delete apart) and an unsent message's (Retry,
-// Copy text, Discard). The sheet and its steps are `MessageActionsSheet`'s.
+// cells, up to four tiles, the link, preview and copy rows, Delete apart) and an unsent message's
+// (Retry, Copy text, Discard). The sheet and its steps are `MessageActionsSheet`'s.
 
 package io.github.chriexpe.papo.compose.ui.messages
 
@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.papo.sdk.generated.FfiDeleteAs
+import com.papo.sdk.generated.FfiLinkCard
 import com.papo.sdk.generated.FfiMessagePresentation
 import com.papo.sdk.generated.FfiPinChange
 import io.github.chriexpe.papo.compose.R
@@ -52,6 +53,7 @@ import io.github.chriexpe.papo.compose.ui.conversation.label
 import io.github.chriexpe.papo.compose.ui.icons.AddReaction
 import io.github.chriexpe.papo.compose.ui.icons.Code
 import io.github.chriexpe.papo.compose.ui.icons.ContentCopy
+import io.github.chriexpe.papo.compose.ui.icons.Description
 import io.github.chriexpe.papo.compose.ui.icons.Link
 import io.github.chriexpe.papo.compose.ui.icons.PushPin
 import io.github.chriexpe.papo.compose.ui.icons.SentimentSatisfiedAlt
@@ -72,6 +74,8 @@ internal fun SentActions(
     presentation: FfiMessagePresentation?,
     standalone: Boolean,
     cardIndex: Int?,
+    /** The cards that offer Quick Preview, in link order. */
+    previews: List<FfiLinkCard>,
     onResult: (MessageSheetResult) -> Unit,
     onReactions: () -> Unit,
     onDelete: () -> Unit,
@@ -155,6 +159,18 @@ internal fun SentActions(
                             )
                         }
                     },
+                )
+            }
+        }
+        // One Preview per card that has more than its row shows, after the Open link items.
+        previews.forEach { card ->
+            row {
+                val view = remember(card) { card.snapshot() }
+                SettingRow(
+                    ui(R.string.card_preview),
+                    summary = view.provider ?: view.page?.host,
+                    icon = Icons.Outlined.Description,
+                    onClick = { onResult(MessageSheetResult.Preview(card)) },
                 )
             }
         }

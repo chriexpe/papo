@@ -61,6 +61,7 @@ mod picture_sessions;
 mod pins;
 pub(super) mod players;
 mod profile_card;
+mod quick_preview;
 mod quit_ask;
 mod recording;
 mod replying;

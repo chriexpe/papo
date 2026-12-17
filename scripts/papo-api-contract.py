@@ -44,6 +44,7 @@ ROUTES = {
     '/emojis': ['get', 'post'], '/emojis/{emoji_id}': ['delete'],
     '/attachments/{file_id}': ['get'], '/attachments/{file_id}/thumbnail': ['get'],
     '/media/{sha_hash}': ['get'], '/embeds/{embed_id}': ['get'],
+    '/embeds/{embed_id}/pictures/{picture_id}': ['get'],
     '/embeds/{embed_id}/video': ['get'], '/search': ['post'],
     '/admin/audit-logs': ['get'], '/webhooks': ['get', 'post'],
     '/webhooks/{webhook_id}': ['patch', 'delete'],
@@ -132,7 +133,11 @@ def generate(spec):
                 lines += ['    #[serde(default, skip_serializing_if = "crate::NullableText::is_missing")]']
             elif optional:
                 typ = f'Option<{typ}>'
-                lines += ['    #[serde(default, skip_serializing_if = "Option::is_none")]']
+                if name in ('Embed', 'EmbedWithImage') and field in ('details', 'pictures'):
+                    decoder = 'pictures' if field == 'pictures' else 'optional_card_field'
+                    lines += [f'    #[serde(default, deserialize_with = "crate::embeds::{decoder}", skip_serializing_if = "Option::is_none")]']
+                else:
+                    lines += ['    #[serde(default, skip_serializing_if = "Option::is_none")]']
             if snake(field) != field:
                 lines += [f'    #[serde(rename = "{field}")]']
             lines += [f'    pub r#{snake(field)}: {typ},']
@@ -280,7 +285,24 @@ def backend_spec(backend):
             raise ValueError('Backend path must be the checkout root')
         if head != pin:
             raise ValueError(f'Backend HEAD {head} does not match pinned commit {pin}')
-        return yaml.safe_load((backend / 'openapi.yml').read_text(encoding='utf-8'))
+        source = (backend / 'openapi.yml').read_text(encoding='utf-8')
+        spec = yaml.safe_load(source)
+        # The fork is ahead of its public base. Only supplement the exact pristine
+        # base document. A changed checkout must pass drift checks on its own.
+        if '/embeds/{embed_id}/pictures/{picture_id}' in spec['paths']:
+            return spec
+        pristine = subprocess.run(['git', '-C', str(backend), 'show', 'HEAD:openapi.yml'],
+                                  text=True, capture_output=True, check=True).stdout
+        if source != pristine:
+            return spec
+        extension = yaml.safe_load((API / 'protocol/link-cards.yml').read_text(encoding='utf-8'))
+        schemas = spec['components']['schemas']
+        properties = schemas['Embed']['properties']
+        if schemas.keys().isdisjoint(extension['schemas']) and properties.keys().isdisjoint(extension['properties']):
+            spec['paths'].update(extension['paths'])
+            schemas.update(extension['schemas'])
+            schemas['Embed']['properties'] = {'id': properties['id'], **extension['properties'], **properties}
+        return spec
     except (OSError, subprocess.CalledProcessError, yaml.YAMLError) as error:
         raise ValueError(f'Cannot read backend checkout: {error}') from error
 

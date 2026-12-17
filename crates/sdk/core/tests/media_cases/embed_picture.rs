@@ -290,3 +290,107 @@ fn a_denied_embed_picture_saves_nothing() -> Result {
     })??;
     f.finish()
 }
+
+#[test]
+fn gallery_reads_and_saves_reauthorize_without_a_disk_grant() -> Result {
+    let f = Fixture::new(Config::default())?;
+    let folder = tempfile::tempdir()?;
+    f.run(async {
+        let (session, other) = accounts(&f).await?;
+        let embed = Uuid::from_u128(2810);
+        let picture = Uuid::from_u128(2811);
+        let source = MediaSource::EmbedPicture { embed, picture };
+        let path = format!("/embeds/{embed}/pictures/{picture}");
+        let mut reply = encoded(path, BTreeSet::from([session.account().user().to_string()]));
+        reply.bytes = b"gallery".to_vec();
+        f.server().set_encoded_media(reply.clone()).await?;
+        let target = papo_sdk::SaveTarget::Folder {
+            folder: folder.path().to_path_buf(),
+            name: "gallery.webp".into(),
+        };
+        assert!(!source.streams_by_range());
+        assert_eq!(
+            &*session.media().fetch(source.clone()).await?.value.bytes,
+            b"gallery"
+        );
+        assert!(matches!(
+            session.media().cached(source.clone()).await,
+            Err(MediaError::Unavailable)
+        ));
+        assert!(other.media().fetch(source.clone()).await.is_err());
+        let saved = session
+            .media()
+            .save_embed_picture(embed, picture, target.clone())
+            .finished()
+            .await;
+        assert_eq!(saved, Ok(folder.path().join("gallery.webp")));
+        assert_eq!(
+            std::fs::read(folder.path().join("gallery.webp"))?,
+            b"gallery"
+        );
+        reply.content_range = Some("bytes 0-6/12".into());
+        f.server().set_encoded_media(reply.clone()).await?;
+        assert!(
+            session
+                .media()
+                .save_embed_picture(embed, picture, target.clone())
+                .finished()
+                .await
+                .is_err()
+        );
+        reply.status = 404;
+        reply.content_range = None;
+        f.server().set_encoded_media(reply).await?;
+        assert!(session.media().fetch(source).await.is_err());
+        assert!(
+            session
+                .media()
+                .save_embed_picture(embed, picture, target)
+                .finished()
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read_dir(folder.path())?.count(), 1);
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}
+
+#[test]
+fn author_pictures_cannot_replace_a_thumbnail_or_cross_revisions() -> Result {
+    let f = Fixture::new(Config::default())?;
+    f.run(async {
+        let site = MediaTestServer::start().await?;
+        let (session, _) = accounts(&f).await?;
+        let embed = Uuid::from_u128(2812);
+        let mut body = relayed(&site.base_url(), b"poster");
+        body["fetched_at"] = "revision".into();
+        body["author"]["media"]["mime_type"] = "image/png".into();
+        let users = BTreeSet::from([session.account().user().to_string()]);
+        f.server()
+            .set_encoded_media(answer(&format!("/embeds/{embed}"), users, &body)?)
+            .await?;
+        let avatar = |revision: &str| MediaSource::EmbedAvatar {
+            embed,
+            revision: revision.into(),
+        };
+        let thumbnail = MediaSource::EmbedImage {
+            embed,
+            revision: "revision".into(),
+        };
+        let image = session.media().fetch(avatar("revision")).await?.value;
+        assert_eq!(&*image.bytes, b"author");
+        assert_eq!(image.content_type.as_deref(), Some("image/png"));
+        assert_eq!(
+            &*session.media().fetch(thumbnail).await?.value.bytes,
+            b"poster"
+        );
+        assert!(matches!(
+            session.media().fetch(avatar("old")).await,
+            Err(MediaError::Unavailable)
+        ));
+        assert!(site.finish().await.is_empty());
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}

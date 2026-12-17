@@ -20,13 +20,11 @@ pub(crate) const TYPE_LETTER_TILE: Font = {
     let size = TYPE_BODY_PT * 8.0 / 14.0;
     Font(TextStyle::new(size, WEIGHT_SEMIBOLD).lh(size))
 };
-/// Lines a description shows before its ellipsis.
-pub(crate) const CARD_DESCRIPTION_LINES: usize = 2;
 /// Fields to a row, the gaps between rows and between columns, and the lines a value takes.
-pub(crate) const CARD_FIELDS_PER_ROW: usize = 3;
+pub(crate) const CARD_FIELDS_PER_ROW: u16 = 3;
 pub(crate) const CARD_FIELD_ROW_GAP_PT: f32 = 6.0;
 pub(crate) const CARD_FIELD_COLUMN_GAP_PT: f32 = 14.0;
-pub(crate) const CARD_FIELD_VALUE_LINES: usize = 2;
+pub(crate) const CARD_FIELD_VALUE_LINES: u16 = 2;
 /// The chip naming whose player a poster is, at its top left: its height, the padding at its
 /// start and end, the gap after its tile, and its inset from the box's corner.
 pub(crate) const PROVIDER_CHIP_PT: f32 = 24.0;
@@ -72,10 +70,7 @@ pub(crate) const PLAYER_FAIL_ICON_PT: f32 = 20.0;
 pub(crate) const PLAYER_FAIL_GAP_PT: f32 = 8.0;
 /// The note on a released player's poster, a badge at its foot's start: its padding.
 pub(crate) const PLAYER_NOTE_PAD_PT: (f32, f32) = (8.0, 2.0);
-/// A track's card (§15.4): its cover, the play disc on it and the disc's icon, the gap to the
-/// title beside it, and the strip its player plays in.
-pub(crate) const PLAYER_COVER_PT: f32 = 96.0;
-pub(crate) const PLAYER_COVER_DISC_PT: f32 = 36.0;
-pub(crate) const PLAYER_COVER_ICON_PT: f32 = 18.0;
+/// A track's card (§15.4; its bar's measures are `card_kinds`'): the gap between its bar's
+/// parts, and the strip its player plays in.
 pub(crate) const PLAYER_COVER_GAP_PT: f32 = 12.0;
 pub(crate) const PLAYER_STRIP_PT: f32 = 152.0;

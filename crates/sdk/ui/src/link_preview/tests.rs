@@ -404,7 +404,7 @@ fn a_picture_keeps_its_shape_never_enlarged_and_is_1_91_to_1_without_a_size() {
         (unsized_box.width_pt, unsized_box.height_pt),
         (448.0, 235.0)
     );
-    assert_eq!(unsized_box.fit, MediaFit::Fill);
+    assert_eq!(unsized_box.fit, MediaFit::Letterbox);
 }
 
 #[test]

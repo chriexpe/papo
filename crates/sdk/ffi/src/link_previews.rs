@@ -5,11 +5,13 @@ use std::sync::Arc;
 use papo_sdk_ui as ui;
 
 use crate::{
+    card_details::{FfiCardDetails, FfiCardKind},
     error::FfiError,
     media_source::FfiMediaSource,
     message::FfiMessage,
     people_records::FfiRgb,
     presentation_media::{FfiAttachmentKind, FfiMediaBounds, FfiMediaBox, FfiMediaSize},
+    text_range::FfiTextRange,
 };
 
 /// Provider identities accepted by the shared player allowlist.
@@ -137,6 +139,8 @@ pub struct FfiCardPicture {
     pub kind: FfiAttachmentKind,
     /// Server-stored media type when supplied.
     pub mime: Option<String>,
+    /// Provider-supplied text alternative.
+    pub alt_text: Option<String>,
 }
 impl From<ui::CardPicture> for FfiCardPicture {
     fn from(value: ui::CardPicture) -> Self {
@@ -145,6 +149,7 @@ impl From<ui::CardPicture> for FfiCardPicture {
             size: value.size.into(),
             kind: value.kind.into(),
             mime: value.mime,
+            alt_text: value.alt_text,
         }
     }
 }
@@ -185,6 +190,18 @@ impl From<ui::CardVideo> for FfiCardVideo {
 /// One shared card anatomy; absent parts remain absent.
 #[derive(Clone, uniffi::Record)]
 pub struct FfiLinkCardView {
+    /// Shared classification, including the generic fallback.
+    pub kind: FfiCardKind,
+    /// Full optional metadata for this card.
+    pub details: FfiCardDetails,
+    /// Available gallery photos in viewer order.
+    pub pictures: Vec<FfiCardPicture>,
+    /// Gallery cells visible in a timeline row.
+    pub row_picture_count: u64,
+    /// Maximum wrapped body lines in the row.
+    pub body_lines: u32,
+    /// Maximum wrapped quote lines in the row.
+    pub quote_lines: u32,
     /// Backend embed identity.
     pub embed_id: String,
     /// Page opened by the title or explicit native link action.
@@ -228,6 +245,12 @@ impl FfiLinkCard {
     pub fn snapshot(&self) -> FfiLinkCardView {
         let value = &self.inner;
         FfiLinkCardView {
+            kind: value.kind.into(),
+            details: value.details.clone().into(),
+            pictures: value.pictures.iter().cloned().map(Into::into).collect(),
+            row_picture_count: value.row_picture_count() as u64,
+            body_lines: value.kind.body_lines(),
+            quote_lines: ui::LinkCard::QUOTE_LINES,
             embed_id: value.embed.to_string(),
             page: value.page.clone().map(Into::into),
             colour: value.colour.map(Into::into),
@@ -248,6 +271,26 @@ impl FfiLinkCard {
             track: value.track.clone().map(|inner| Arc::new(inner.into())),
             footer: value.footer.clone(),
         }
+    }
+
+    /// Text for the reader clipboard action, including one level of quotation.
+    #[must_use]
+    pub fn copy_text(&self) -> Option<String> {
+        self.inner.copy_text()
+    }
+
+    /// Whether the card offers Read more, Preview and a tap on its text: pass whether the row's
+    /// layout cut the body, quote or field grid. A card with nothing
+    /// more to show offers none of them.
+    #[must_use]
+    pub fn can_preview(
+        &self,
+        body_clipped: bool,
+        quote_clipped: bool,
+        fields_clipped: bool,
+    ) -> bool {
+        self.inner
+            .can_preview(body_clipped, quote_clipped, fields_clipped)
     }
 
     /// Applies the SDK's picture, clip and provider-poster geometry inside native measured bounds.
@@ -277,7 +320,7 @@ pub enum FfiLinkPreview {
         /// Shared optional media title.
         title: Option<String>,
         /// Account-mediated picture metadata and dimensions.
-        picture: FfiCardPicture,
+        picture: Box<FfiCardPicture>,
     },
 }
 impl From<ui::LinkPreview> for FfiLinkPreview {
@@ -290,7 +333,7 @@ impl From<ui::LinkPreview> for FfiLinkPreview {
                 embed_id: value.embed.to_string(),
                 page: value.page.map(Into::into),
                 title: value.title,
-                picture: value.picture.into(),
+                picture: Box::new(value.picture.into()),
             },
         }
     }
@@ -305,3 +348,29 @@ impl FfiMessage {
             .collect()
     }
 }
+
+/// A web address in a card's plain text and the link it opens.
+#[derive(Clone, uniffi::Record)]
+pub struct FfiWebAddress {
+    /// Where it is in the text, in UTF-16 code units.
+    pub range: FfiTextRange,
+    /// The `http` or `https` link it opens.
+    pub url: String,
+}
+
+/// The web addresses in a card's or a quoted post's plain text, by the same rules as a
+/// message's bare addresses, so Quick Preview's links match the message's on every client.
+#[uniffi::export]
+#[must_use]
+pub fn card_web_addresses(text: &str) -> Vec<FfiWebAddress> {
+    ui::message_content::web_addresses(text)
+        .into_iter()
+        .map(|(bytes, url)| FfiWebAddress {
+            range: FfiTextRange::from_bytes(text, &bytes),
+            url,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

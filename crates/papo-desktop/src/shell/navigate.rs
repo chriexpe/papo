@@ -416,6 +416,7 @@ impl Shell {
             MenuAction::Message { key, id, action } => self.message_action(key, id, action, tx),
             MenuAction::OpenLink { key, url } => self.link_pressed(key, url, tx),
             MenuAction::CopyLink(url) => tx.copy(url),
+            MenuAction::PreviewCard(at) => self.open_reader(at, tx),
             MenuAction::Media { at, action } => self.media_action(at, action, tx),
             MenuAction::Player { at, key, action } => self.player_action(at, key, action, tx),
             MenuAction::React { key, id, emoji } => {

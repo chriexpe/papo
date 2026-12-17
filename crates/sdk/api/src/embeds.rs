@@ -27,12 +27,66 @@ impl RestClient {
     }
 }
 
+// A malformed optional enrichment must not discard an entire history page or
+// disconnect a gateway receiving an otherwise valid message update.
+pub(crate) fn optional_card_field<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = <serde_json::Value as serde::Deserialize>::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
+}
+
+pub(crate) fn pictures<'de, D>(
+    deserializer: D,
+) -> Result<Option<Vec<crate::wire::EmbedPicture>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = <serde_json::Value as serde::Deserialize>::deserialize(deserializer)?;
+    let serde_json::Value::Array(items) = value else {
+        return Ok(None);
+    };
+    Ok(Some(
+        items
+            .into_iter()
+            .filter_map(|item| serde_json::from_value(item).ok())
+            .take(8)
+            .collect(),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     //! Verifies the generated embed wire shape without network access.
 
     use super::EmbedWithImage;
     use serde_json::json;
+
+    #[test]
+    fn optional_card_data_survives_rest_and_gateway_without_poisoning_the_message() {
+        use crate::gateway::{Event, KnownEvent};
+        let card = json!({
+            "details":{"quote":{"text":"one"},"truncated":true},
+            "pictures":[null,{"id":"missing-type"},{"id":"second","mime_type":"image/webp","alt_text":"alt"}]
+        });
+        let response: EmbedWithImage = serde_json::from_value(card.clone()).unwrap();
+        assert_eq!(response.pictures.as_ref().unwrap().len(), 1);
+        let event = json!({"type":"message_embeds_update","channel_id":"c","message_id":"m",
+            "embeds":[card,{"title":"intact","details":{"word_count":"unknown"},"pictures":{}}]});
+        let Event::Known(KnownEvent::MessageEmbedsUpdate(update)) =
+            Event::decode(&serde_json::to_vec(&event).unwrap()).unwrap()
+        else {
+            panic!("embed update lost")
+        };
+        let [first, second] = update.embeds.as_slice() else {
+            panic!("wrong count")
+        };
+        assert!(first.details == response.details && first.pictures == response.pictures);
+        assert_eq!(second.title.as_deref(), Some("intact"));
+        assert!(second.details.is_none() && second.pictures.is_none());
+    }
 
     #[test]
     fn embed_response_retains_base_and_image_fields() {

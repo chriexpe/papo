@@ -33,7 +33,7 @@ impl Shell {
             scale: self.scale,
         };
         // Each message's previews, worked out once for its pictures and its clips.
-        let previews: Vec<(Vec<LinkPreview>, bool)> = messages
+        let mut previews: Vec<(Vec<LinkPreview>, bool)> = messages
             .iter()
             .map(|(message, still)| (crate::link_cards::previews(message, shown), *still))
             .collect();
@@ -74,10 +74,32 @@ impl Shell {
                 })
             })
             .collect();
-        let pictures: Vec<(Want, MediaSource)> = previews
+        // The panel can outlive the row's visible range. Keep only its own card
+        // loaded, without starting a player or loading the message's other embeds.
+        let reader = self
+            .content
+            .reader
+            .as_ref()
+            .filter(|r| r.at.account == account);
+        if let Some(reader) = reader
+            && !previews
+                .iter()
+                .any(|(list, _)| list.iter().any(|p| p.embed() == reader.embed))
+            && let Some(card) = self.reader_card(reader)
+        {
+            previews.push((vec![card], true));
+        }
+        let mut pictures: Vec<(Want, MediaSource)> = previews
             .iter()
             .flat_map(|(previews, _)| pictures_of_previews(account, previews, &boxes))
             .collect();
+        rich_pictures(
+            &mut pictures,
+            account,
+            &previews,
+            &boxes,
+            reader.map(|r| r.embed),
+        );
         // The shell's record of drawn players and relayed sources is the conversation's: a
         // sample's previews never play a provider and take their pictures from the bundle
         // (`crate::showroom`), so they leave both as they are.
@@ -132,6 +154,9 @@ fn pictures_of_previews(
     previews
         .iter()
         .filter_map(|preview| {
+            if matches!(preview,LinkPreview::Card(card) if card.row_picture_count()>0) {
+                return None;
+            }
             let picture = crate::link_cards::picture_box(
                 preview,
                 boxes.embed,
@@ -158,6 +183,74 @@ fn pictures_of_previews(
             ))
         })
         .collect()
+}
+
+/// What a card's author picture and album want: the cells its row shows, and every picture
+/// of the card Quick Preview has open (`reader`).
+fn rich_pictures(
+    pictures: &mut Vec<(Want, MediaSource)>,
+    account: AccountId,
+    previews: &[(Vec<LinkPreview>, bool)],
+    boxes: &PreviewBoxes,
+    reader: Option<papo_sdk::Uuid>,
+) {
+    for (list, _) in previews {
+        for preview in list {
+            if let LinkPreview::Card(card) = preview {
+                if let Some(source @ MediaSource::EmbedAvatar { embed, revision }) =
+                    &card.details.avatar
+                {
+                    let key = crate::media_store::MediaKey::embed_avatar(account, *embed, revision);
+                    let box_pt = crate::link_cards::head::author_picture_side();
+                    let drawn = papo_sdk_ui::MediaBox {
+                        width_pt: box_pt,
+                        height_pt: box_pt,
+                        fit: papo_sdk_ui::MediaFit::Fill,
+                    };
+                    pictures.push((
+                        Want {
+                            key,
+                            thumbnail: false,
+                            drawn,
+                            scale: boxes.scale,
+                            hidden: false,
+                            box_pt,
+                            box_px: box_pt * boxes.scale,
+                            gif: false,
+                        },
+                        source.clone(),
+                    ));
+                }
+                let reading = reader == Some(card.embed);
+                let count = if reading && card.video.is_none() {
+                    card.pictures.len()
+                } else {
+                    card.row_picture_count()
+                };
+                for photo in card.pictures.iter().take(count) {
+                    let MediaSource::EmbedPicture { embed, picture } = photo.source else {
+                        continue;
+                    };
+                    let key = crate::media_store::MediaKey::gallery(account, embed, picture);
+                    let drawn = papo_sdk_ui::media_box(photo.size, boxes.embed);
+                    let box_pt = drawn.width_pt.max(drawn.height_pt);
+                    pictures.push((
+                        Want {
+                            key,
+                            thumbnail: false,
+                            drawn,
+                            scale: boxes.scale,
+                            hidden: false,
+                            box_pt,
+                            box_px: box_pt * boxes.scale,
+                            gif: photo.kind == AttachmentKind::Gif,
+                        },
+                        photo.source.clone(),
+                    ));
+                }
+            }
+        }
+    }
 }
 
 /// What the relayed clips of `previews` want, each alone in its card.

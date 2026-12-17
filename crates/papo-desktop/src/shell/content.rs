@@ -30,6 +30,8 @@ pub(crate) struct Content {
     hovered: Option<(TimelineKey, Uuid)>,
     /// The message the keyboard is on, in its timeline.
     focused: Option<(TimelineKey, Uuid)>,
+    /// The card read in Quick Preview, while it is open.
+    pub(crate) reader: Option<super::quick_preview::Reader>,
 }
 
 impl Content {

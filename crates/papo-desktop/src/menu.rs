@@ -73,6 +73,8 @@ pub(crate) enum MenuAction {
     OpenLink { key: TimelineKey, url: String },
     /// Copy `url`.
     CopyLink(String),
+    /// Open Quick Preview for the card at `at` (`papo-link-cards-design.md` §3.1).
+    PreviewCard(crate::message_media::received::MediaAt),
     /// What a provider video's menu does with its player (§15.6).
     Player {
         at: crate::message_media::received::MediaAt,

@@ -201,10 +201,18 @@ impl TimelineHost for Shell {
         }
     }
 
-    fn link_menu_requested(&mut self, key: TimelineKey, url: String, at: [f32; 2], _tx: &mut Tx) {
+    fn link_menu_requested(
+        &mut self,
+        key: TimelineKey,
+        message: Uuid,
+        url: String,
+        at: [f32; 2],
+        _tx: &mut Tx,
+    ) {
         self.worked_outside();
         if self.tabs.is_shown(key) {
-            self.open_link_menu(key, url, at);
+            let preview = self.link_preview_item(key, message, &url);
+            self.open_link_menu_as(key, url, at, crate::strings::link_menu_open(), preview);
         }
     }
 

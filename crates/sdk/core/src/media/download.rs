@@ -36,7 +36,15 @@ pub(super) async fn download(
             MediaSource::Attachment(id) => rest.attachment_bytes(*id, None).await?,
             MediaSource::Thumbnail(id) => rest.attachment_thumbnail_bytes(*id).await?,
             MediaSource::EmbedVideo(id) => rest.embed_video_bytes(*id, None).await?,
-            MediaSource::EmbedImage { embed, .. } => embed_image(&rest, *embed).await?,
+            MediaSource::EmbedImage { embed, revision } => {
+                embed_image(&rest, *embed, revision, false).await?
+            }
+            MediaSource::EmbedAvatar { embed, revision } => {
+                embed_image(&rest, *embed, revision, true).await?
+            }
+            MediaSource::EmbedPicture { embed, picture } => {
+                rest.embed_picture_bytes(*embed, *picture).await?
+            }
             MediaSource::UserAvatar { user: id } | MediaSource::WebhookAvatar { webhook: id } => {
                 rest.avatar_bytes(*id, matches!(source, MediaSource::WebhookAvatar { .. }))
                     .await?
@@ -65,13 +73,38 @@ pub(super) async fn download(
 async fn embed_image(
     rest: &papo_api::RestClient,
     id: crate::Uuid,
+    revision: &str,
+    avatar: bool,
 ) -> Result<papo_api::media::MediaResponse, MediaError> {
     use base64::Engine;
     let embed = rest
         .embed(id)
         .await
         .map_err(papo_api::media::MediaError::from)?;
-    let encoded = embed.image_data.ok_or(MediaError::Unavailable)?;
+    // A refetch may have replaced the picture while this row was visible.
+    if embed
+        .fetched_at
+        .as_deref()
+        .or(embed.created_at.as_deref())
+        .is_some_and(|actual| !revision.is_empty() && actual != revision)
+    {
+        return Err(MediaError::Unavailable);
+    }
+    let (encoded, media) = if avatar {
+        (
+            embed.author_image_data,
+            embed.author.and_then(|author| author.media),
+        )
+    } else {
+        (
+            embed.image_data,
+            embed
+                .thumbnail
+                .filter(|thumbnail| thumbnail.mime_type.is_some())
+                .or(embed.image),
+        )
+    };
+    let encoded = encoded.ok_or(MediaError::Unavailable)?;
     let limit = papo_api::media::SMALL_VISUAL_LIMIT_BYTES;
     if encoded.len() > limit.div_ceil(3) * 4 {
         return Err(MediaError::TooLarge);
@@ -85,10 +118,7 @@ async fn embed_image(
         })?;
     bytes.truncate(length);
     let mut headers = reqwest::header::HeaderMap::new();
-    let content_type = embed
-        .thumbnail
-        .filter(|thumbnail| thumbnail.mime_type.is_some())
-        .or(embed.image)
+    let content_type = media
         .and_then(|picture| picture.mime_type)
         .filter(|mime| mime.starts_with("image/"))
         .and_then(|mime| reqwest::header::HeaderValue::from_str(&mime).ok());

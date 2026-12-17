@@ -284,7 +284,7 @@ impl Shell {
         }
         // It shrinks back into its box, crossing the pills' band.
         tx.unclipped_flights();
-        tx.focus(viewer.return_focus(), true);
+        tx.focus(self.viewer_return_focus(&viewer), true);
     }
 
     /// Whether the item showing is sensitive and not revealed yet.

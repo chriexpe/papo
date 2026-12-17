@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.papo.sdk.generated.FfiBlock
 import com.papo.sdk.generated.FfiDeleteAs
 import com.papo.sdk.generated.FfiInline
+import com.papo.sdk.generated.FfiLinkCard
 import com.papo.sdk.generated.FfiMessagePresentation
 import com.papo.sdk.generated.FfiMessageTarget
 import com.papo.sdk.generated.FfiPinChange
@@ -84,6 +85,9 @@ internal sealed interface MessageSheetResult {
     data class EditEmbeds(val message: MessageItem, val index: Int) : MessageSheetResult
 
     data class MoreReactions(val id: String) : MessageSheetResult
+
+    /** Open Quick Preview of one of the message's cards (papo-link-cards-design §3.1). */
+    data class Preview(val card: FfiLinkCard) : MessageSheetResult
 }
 
 /** The steps a row turns the sheet into (§4, one thing at a time). */
@@ -109,6 +113,8 @@ internal fun MessageActionsSheet(
     pinned: Boolean?,
     /** The embed whose card was long pressed, if one was. */
     embed: String? = null,
+    /** The cards whose rows showed Read more, in link order: one Preview item each. */
+    previews: List<FfiLinkCard> = emptyList(),
     standalone: Boolean = false,
     onDismiss: () -> Unit,
     onResult: (MessageSheetResult) -> Unit = {},
@@ -212,6 +218,7 @@ internal fun MessageActionsSheet(
                             presentation,
                             standalone,
                             cardIndex,
+                            previews,
                             onResult = ::finish,
                             onReactions = { step = MessageStep.Reactions },
                             onDelete = {

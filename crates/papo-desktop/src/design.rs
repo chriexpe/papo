@@ -129,6 +129,7 @@ mod background;
 mod call;
 mod call_scale;
 mod call_video;
+mod card_kinds;
 mod cards;
 mod code_ink;
 mod colour;
@@ -158,6 +159,7 @@ pub(crate) use background::{
 pub(crate) use call::*;
 pub(crate) use call_scale::*;
 pub(crate) use call_video::*;
+pub(crate) use card_kinds::*;
 pub(crate) use cards::*;
 pub(crate) use code_ink::CodeInk;
 pub(crate) use colour::{

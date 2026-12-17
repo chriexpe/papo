@@ -30,6 +30,7 @@ mod tests;
 #[cfg(test)]
 mod token_tests;
 
+pub use autolinks::web_addresses;
 pub use composer_mentions::{
     ComposerMentionBinding, DecodedComposerMentions, decode_composer_mentions,
     encode_composer_mentions, utf8_offset_to_utf16, utf8_range_to_utf16, utf16_offset_to_utf8,

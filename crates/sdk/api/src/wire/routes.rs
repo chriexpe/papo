@@ -731,6 +731,15 @@ pub(crate) const GET_EMBEDS_EMBED_ID: Route = Route {
     success: &[200],
 };
 
+/// `GET /embeds/{embed_id}/pictures/{picture_id}`.
+pub(crate) const GET_EMBEDS_EMBED_ID_PICTURES_PICTURE_ID: Route = Route {
+    method: reqwest::Method::GET,
+    path: "/embeds/{embed_id}/pictures/{picture_id}",
+    query: &[],
+    request_body: None,
+    success: &[200],
+};
+
 /// `GET /embeds/{embed_id}/video`.
 pub(crate) const GET_EMBEDS_EMBED_ID_VIDEO: Route = Route {
     method: reqwest::Method::GET,

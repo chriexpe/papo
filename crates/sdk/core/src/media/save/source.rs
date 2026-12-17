@@ -9,10 +9,25 @@ use super::{SaveFailure, failure_of};
 use crate::media::{MediaError, MediaSource};
 use crate::{Session, Uuid, generation::Epoch};
 
+impl crate::media::MediaService {
+    /// Saves one relayed gallery picture under this account's normal save policy.
+    #[must_use]
+    pub fn save_embed_picture(
+        &self,
+        embed: Uuid,
+        picture: Uuid,
+        target: super::SaveTarget,
+    ) -> super::MediaSave {
+        self.start_save(Saving::EmbedPicture { embed, picture }, target)
+    }
+}
+
 /// What a save writes out.
 pub(super) enum Saving {
     /// An attachment's original.
     Attachment(Uuid),
+    /// One gallery cell at its immutable picture ID.
+    EmbedPicture { embed: Uuid, picture: Uuid },
     /// An embed's relayed picture at a revision.
     EmbedImage { embed: Uuid, revision: String },
 }
@@ -21,6 +36,7 @@ impl Saving {
     /// The UUID its partial file is named after.
     pub(super) fn id(&self) -> Uuid {
         match self {
+            Saving::EmbedPicture { picture, .. } => *picture,
             Saving::Attachment(id) | Saving::EmbedImage { embed: id, .. } => *id,
         }
     }
@@ -29,6 +45,10 @@ impl Saving {
     pub(super) fn source(&self) -> MediaSource {
         match self {
             Saving::Attachment(id) => MediaSource::Attachment(*id),
+            Saving::EmbedPicture { embed, picture } => MediaSource::EmbedPicture {
+                embed: *embed,
+                picture: *picture,
+            },
             Saving::EmbedImage { embed, revision } => MediaSource::EmbedImage {
                 embed: *embed,
                 revision: revision.clone(),
@@ -81,9 +101,11 @@ pub(super) async fn open_source(
             .map_err(MediaError::Transport)
         }
         // A relayed picture is a few megabytes in one answer, under its own limit.
-        Saving::EmbedImage { .. } => crate::media::download::download(session, epoch, &source)
-            .await
-            .map(|response| Source::Cached(response.bytes.into())),
+        Saving::EmbedPicture { .. } | Saving::EmbedImage { .. } => {
+            crate::media::download::download(session, epoch, &source)
+                .await
+                .map(|response| Source::Cached(response.bytes.into()))
+        }
     };
     match opened {
         Ok(opened) => Ok(opened),

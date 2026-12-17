@@ -40,6 +40,9 @@ impl Shell {
             channel: at.channel,
         };
         let mut items = self.player_items(at, key, video);
+        if let papo_sdk_ui::LinkPreview::Card(card) = &preview {
+            items.extend(self.preview_item(at, card));
+        }
         items.push(
             MenuItem::plain(
                 "menu-player-browser",

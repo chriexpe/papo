@@ -62,6 +62,7 @@ import io.github.chriexpe.papo.compose.ui.common.rowShape
 import io.github.chriexpe.papo.compose.ui.common.userNameColor
 import io.github.chriexpe.papo.compose.ui.conversation.ConversationPins
 import io.github.chriexpe.papo.compose.ui.icons.PushPin
+import io.github.chriexpe.papo.compose.ui.media.LocalCardPreviews
 import io.github.chriexpe.papo.compose.ui.media.LocalInlinePlayer
 import io.github.chriexpe.papo.compose.ui.media.LocalMediaOverlayBlocking
 import io.github.chriexpe.papo.compose.ui.media.LocalMediaRowId
@@ -146,6 +147,9 @@ internal fun MessageResultsMediaHost(
         LocalPlaybackBookmarks provides bookmarks,
         LocalMediaVisibilityRegistry provides registry,
         LocalMediaViewport provides bounds,
+        // Standalone messages offer no Quick Preview, as on the desktop: no Read more, no Preview
+        // item. Not the conversation's either, which an in-channel search sits inside.
+        LocalCardPreviews provides null,
     ) {
         Box(Modifier.fillMaxSize().onGloballyPositioned { bounds = it.boundsInWindow() }) {
             content(active, { active = it }, if (enabled) visible else emptySet())

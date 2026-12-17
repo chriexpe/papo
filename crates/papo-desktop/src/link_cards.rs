@@ -16,8 +16,17 @@ use crate::media_store::MediaKey;
 use crate::message_media::received::MediaAt;
 use crate::provider_players::PlayerKey;
 
+mod dates;
+pub(crate) mod drawing;
+pub(crate) mod gallery;
+pub(crate) mod head;
+pub(crate) mod more;
 pub(crate) mod player;
+mod posts;
+pub(crate) mod prose;
 pub(crate) mod provider_marks;
+pub(crate) mod quote;
+pub(crate) mod reading;
 mod refused;
 mod track;
 pub(crate) mod view;
@@ -26,6 +35,8 @@ pub(crate) mod view;
 /// title's (a link press).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum CardPress {
+    /// Read more: Quick Preview opens beside the card (`papo-link-cards-design.md` §3).
+    Preview,
     /// The card's menu, beside the pointer at `at` (window points).
     Menu([f32; 2]),
     /// A provider video's play disc where it never plays (pins, search, a confirmation): the
@@ -62,10 +73,27 @@ pub(crate) fn media_item(message: &Message, index: usize, shown: bool) -> Option
     if index < attachments.len() {
         return Some(MediaItem::Attachment);
     }
-    let preview = previews(message, shown)
+    let relative = index - attachments.len();
+    let mut preview = previews(message, shown)
         .into_iter()
-        .nth(index - attachments.len())?;
+        .nth(relative % papo_sdk_ui::MAX_PREVIEWS)?;
+    // Reserve the first three slots for original cards, then one group per gallery position.
+    if let Some(photo) = (relative / papo_sdk_ui::MAX_PREVIEWS).checked_sub(1) {
+        let LinkPreview::Card(card) = &mut preview else {
+            return None;
+        };
+        card.picture = Some(card.pictures.get(photo)?.clone());
+        card.video = None;
+        card.track = None;
+    }
     Some(MediaItem::Preview(Box::new(preview)))
+}
+
+/// The media place of photo `photo` of the card at place `card` (`MediaAt::index`): after the
+/// places of the message's attachments and of its (at most three) cards, one group of three
+/// places per photo, so each photo of each card has its own and none takes another card's.
+pub(crate) fn gallery_position(card: usize, photo: usize) -> usize {
+    card + (photo + 1) * papo_sdk_ui::MAX_PREVIEWS
 }
 
 /// A preview's picture: a card's (its poster for a video), or a GIF link's.
@@ -128,6 +156,12 @@ pub(crate) fn picture_key(
     account: AccountId,
     preview: &LinkPreview,
 ) -> Option<(MediaKey, MediaSource)> {
+    if let MediaSource::EmbedPicture { embed, picture } = picture_of(preview)?.source {
+        return Some((
+            MediaKey::gallery(account, embed, picture),
+            MediaSource::EmbedPicture { embed, picture },
+        ));
+    }
     let (embed, revision) = relayed_picture(preview)?;
     Some((
         MediaKey::embed_picture(account, embed, revision),

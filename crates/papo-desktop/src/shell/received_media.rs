@@ -118,6 +118,8 @@ impl Shell {
                 .shown()
                 .map(|open| self.favorite_gifs(open.key.account))
                 .unwrap_or_default(),
+            local_time: self.local_time.clone(),
+            today: self.today,
         }
     }
 

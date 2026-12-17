@@ -42,20 +42,17 @@ impl Shell {
         self.nav.menu = Some(menu);
     }
 
-    /// A link's menu beside the pointer at `at`: Open link, with its host,
-    /// and Copy link, nothing else (`docs/design.md` §10, Link menu).
-    pub(super) fn open_link_menu(&mut self, key: TimelineKey, url: String, at: [f32; 2]) {
-        self.open_link_menu_as(key, url, at, strings::link_menu_open());
-    }
-
-    /// The link menu with its first item named `open_label` (a provider video's card says
-    /// Open in browser, §15.6).
+    /// A link's menu beside the pointer at `at` (`docs/design.md` §10, Link menu): Preview
+    /// first when the link's card has more than its row shows (`preview`), then Open link,
+    /// with its host, named `open_label` (a provider video's card says Open in browser,
+    /// §15.6), and Copy link.
     pub(super) fn open_link_menu_as(
         &mut self,
         key: TimelineKey,
         url: String,
         at: [f32; 2],
         open_label: &str,
+        preview: Option<MenuItem>,
     ) {
         let open_link = MenuAction::OpenLink {
             key,
@@ -73,7 +70,7 @@ impl Shell {
             )
             .with_icon(&icons::COPY),
         ];
-        let entries = items.into_iter().map(Entry::Item).collect();
+        let entries = preview.into_iter().chain(items).map(Entry::Item).collect();
         // Opened by the pointer, which moves no keyboard focus: writing gets
         // the keyboard back.
         let trigger = COMPOSER_KEY.to_owned();
@@ -164,6 +161,7 @@ impl Shell {
         push_group(&mut entries, group);
         let copies = copy::copies(&self.copy_source(open), id)?;
         push_group(&mut entries, link_items(key, &copies.links));
+        push_group(&mut entries, self.card_preview_items(key, message));
         let previews_shown = self.conversations.settings().link_previews;
         push_group(&mut entries, self.message_player_items(key, id));
         push_group(

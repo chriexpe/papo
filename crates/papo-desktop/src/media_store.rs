@@ -43,6 +43,8 @@ enum Still {
 struct Progress {
     still: Still,
     want: Want,
+    /// Upright dimensions of the original, kept only as long as its timeline entry.
+    original_px: Option<[f32; 2]>,
     /// The last tick a view wanted it.
     used: u64,
     /// The animation's live decoded bytes, once it landed.
@@ -106,6 +108,18 @@ impl MediaStore {
         self.view.clone()
     }
 
+    /// The original's dimensions, independent of the resolution decoded for the row.
+    pub(crate) fn original_px(&self, key: MediaKey) -> Option<[f32; 2]> {
+        self.progress.get(&key)?.original_px
+    }
+
+    /// Reopening the viewer can reuse the measurement without retaining its full image.
+    pub(crate) fn remember_original(&mut self, key: MediaKey, size_px: [f32; 2]) {
+        if let Some(progress) = self.progress.get_mut(&key) {
+            progress.original_px = Some(size_px);
+        }
+    }
+
     /// The shown views draw `wants` now (visible and near rows); anything else is no longer
     /// wanted. Starts what each needs and returns the fetches to run.
     pub(crate) fn want(&mut self, wants: impl IntoIterator<Item = Want>) -> Vec<Job> {
@@ -117,6 +131,7 @@ impl MediaStore {
             let progress = self.progress.entry(want.key).or_insert(Progress {
                 still: Still::Unasked,
                 want,
+                original_px: None,
                 used: tick,
                 animated_bytes: 0,
                 asked_px: 0.0,
@@ -264,6 +279,9 @@ impl MediaStore {
             return self.next_jobs();
         };
         let failed = image.as_ref().is_none_or(|image| image.error().is_some());
+        if job.fetch != Fetch::Thumbnail && progress.original_px.is_none() {
+            progress.original_px = image.as_ref().and_then(Image::intrinsic_size);
+        }
         let mut follow = None;
         match job.fetch {
             Fetch::Thumbnail => {

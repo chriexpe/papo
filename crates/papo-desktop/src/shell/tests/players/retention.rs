@@ -2,12 +2,90 @@
 use super::{calls, with_youtube};
 use crate::link_cards::player::PlayerEvent;
 use crate::message_media::received::{MediaAt, MediaSurface};
-use crate::provider_players::PlayerKey;
+use crate::provider_players::{Phase, PlayerKey};
 use crate::shell::Shell;
+use crate::web_view::{PageEvent, WebEvent};
 use papo_sdk::Uuid;
 use papo_sdk_ui::{PlayerProvider, TimelineItem};
 use rune::Tx;
 use std::sync::Arc;
+
+#[test]
+fn changing_channel_or_server_stops_the_page_before_the_next_frame() {
+    use crate::shell::tests::navigation::ana;
+    use crate::timeline::TimelineKey;
+
+    let mut rt = with_youtube();
+    let key = super::player_key(&rt);
+    let original = rt.state.tabs.shown().unwrap().key;
+    let other_channel = TimelineKey {
+        channel: Uuid::from_u128(2),
+        ..original
+    };
+    let other_server = TimelineKey {
+        account: ana("another").id,
+        ..original
+    };
+    for destination in [Some(other_channel), Some(other_server), None] {
+        super::play_once(&mut rt);
+        let page = rt.state.players.store.page(key).unwrap();
+        rt.update(move |shell, tx| {
+            if destination.is_some() {
+                shell.web_event(WebEvent::Page(page, PageEvent::Painted), tx);
+                shell.web_event(WebEvent::Page(page, PageEvent::Sound(true)), tx);
+            }
+            assert!(shell.switch_timeline(Some(original)).is_none());
+            assert_eq!(shell.players.store.page(key), Some(page));
+            assert!(shell.switch_timeline(destination).is_some());
+            assert_eq!(shell.players.store.phase(key), Some(Phase::Stopped));
+            assert!(!shell.players.sources.contains_key(&page));
+            assert!(!shell.web_event(WebEvent::Page(page, PageEvent::Painted), tx));
+            shell.switch_timeline(Some(original));
+        });
+        assert_eq!(
+            calls()
+                .iter()
+                .filter(|call| **call == format!("close {page}"))
+                .count(),
+            1
+        );
+        assert_eq!(rt.state.players.store.page(key), None);
+    }
+}
+
+#[test]
+fn panels_over_the_same_conversation_keep_the_page_past_the_scroll_grace_period() {
+    use crate::picker::OpenPicker;
+
+    for shortcut in [',', 'f', 'p', 'g', 'e'] {
+        let mut rt = with_youtube();
+        let key = super::player_key(&rt);
+        super::play_once(&mut rt);
+        let page = rt.state.players.store.page(key).unwrap();
+        rt.update(move |shell, tx| {
+            shell.gif.keyed = false;
+            shell.web_event(WebEvent::Page(page, PageEvent::Painted), tx);
+            shell.web_event(WebEvent::Page(page, PageEvent::Sound(true)), tx);
+        });
+        rt.key(crate::key_chords::press::primary(shortcut));
+        super::settle(&mut rt);
+        match shortcut {
+            ',' => assert!(rt.state.settings().is_some()),
+            'f' => assert!(rt.state.search.is_some()),
+            'p' => assert!(rt.state.shown_pins_panel().is_some()),
+            'g' => assert!(matches!(rt.state.picker, Some(OpenPicker::Gif(_)))),
+            'e' => assert!(matches!(rt.state.picker, Some(OpenPicker::Emoji(_)))),
+            _ => unreachable!(),
+        }
+        rt.update(|shell, tx| {
+            shell.want_media();
+            shell.poll_players(100.0, tx);
+            shell.poll_players(111.0, tx);
+        });
+        assert_eq!(rt.state.players.store.page(key), Some(page), "{shortcut}");
+        assert!(!calls().iter().any(|call| call.starts_with("close ")));
+    }
+}
 
 #[test]
 fn evicting_the_last_card_drops_the_page_origin() {

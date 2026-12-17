@@ -284,7 +284,7 @@ impl Shell {
             self.pause_audio();
         }
         if !self.window.shown() {
-            self.stop_hidden_players();
+            self.stop_players_except(keep);
         }
     }
 

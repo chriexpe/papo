@@ -1,11 +1,10 @@
 //! A page's frames into Rune (`docs/papo-desktop.md` §5, the spike's path): each buffer WPE
-//! finishes is a linear ARGB8888 dmabuf, pushed to the page's `NativeSurface`, which copies it
-//! on Rune's GPU the first time it draws it. Owns the buffers' identity (one
+//! finishes is a linear ARGB8888 dmabuf, pushed to the page's `NativeSurface`. Rune may
+//! sample it directly or copy it. Owns the buffers' identity (one
 //! `Arc<DmabufBuffer>` per WPE buffer, so Rune imports each once and not every frame), the
-//! wait for WebKit's rendering fence (Rune reads only finished frames) and the hand-back: a
-//! buffer returns to WPE once Rune has read it, or once a newer frame replaced it unread, so
-//! WebKit renders the next frame only after the last one was used. A box Rune doesn't draw
-//! (scrolled away, the window hidden) therefore stops the page's rendering at one frame.
+//! wait for WebKit's rendering fence and the two WPE notifications. Submitting a draw lets
+//! WebKit render the next frame. Only Rune letting go of the buffer allows WebKit to write
+//! to it again. An undrawn page still stops at one frame.
 //!
 //! Safety: runs on the WPE thread with the buffers its view passes; the hand-back holds its
 //! own references to the view and buffer and runs back on that thread.
@@ -56,8 +55,7 @@ impl Frames {
         }
     }
 
-    /// Shows `buffer`, which WebKit rendered for `view`; it returns to WPE once Rune has read
-    /// it. Returns whether it was the page's first frame.
+    /// Shows `buffer`, which WebKit rendered for `view`. Returns whether it was the first frame.
     pub(super) fn render(&self, view: Object, buffer: Object) -> Result<bool, FrameFailure> {
         let back = HandBack::new(
             self.wpe,
@@ -70,6 +68,18 @@ impl Frames {
         self.wait_for_rendering(buffer);
         let id = self.next_frame.get();
         self.next_frame.set(id + 1);
+        // A directly sampled frame stays current until its successor arrives. Waiting for
+        // on_read before requesting that successor would stall the page on its first draw.
+        let back = Arc::new(back);
+        let pending = Arc::downgrade(&back);
+        self.surface.set_observer(Arc::new(move |timing| {
+            if timing.frame_id == id
+                && timing.completed_at.is_none()
+                && let Some(frame) = pending.upgrade()
+            {
+                frame.submitted();
+            }
+        }));
         let frame = Dmabuf::new(imported).on_read(move |_read| drop(back));
         self.surface.push_dmabuf(frame, id).map_err(FrameFailure)?;
         Ok(id == 1)
@@ -163,14 +173,14 @@ impl Frames {
     }
 }
 
-/// Gives a buffer back to WPE when dropped: once Rune read its frame, or once the frame was
-/// replaced or let go unread.
+/// Keeps the buffer alive until Rune finishes reading it or discards it unread.
 struct HandBack {
     wpe: &'static Wpe,
     context: Context,
     view: Ref,
     buffer: Ref,
     alive: Arc<AtomicBool>,
+    rendered: AtomicBool,
 }
 
 /// A reference to a GObject, owned by a hand-back.
@@ -179,6 +189,8 @@ struct Ref(Object);
 // SAFETY: the reference is only taken and released on the WPE thread; other threads only move
 // it there.
 unsafe impl Send for Ref {}
+// SAFETY: sharing this immutable handle never accesses the object off the WPE thread.
+unsafe impl Sync for Ref {}
 
 impl HandBack {
     fn new(
@@ -199,7 +211,26 @@ impl HandBack {
             view: Ref(view),
             buffer: Ref(buffer),
             alive,
+            rendered: AtomicBool::new(false),
         }
+    }
+
+    /// A redraw of the same frame must not advance WebKit twice.
+    fn submitted(self: &Arc<Self>) {
+        if self.rendered.load(Ordering::Relaxed) {
+            return;
+        }
+        let pending = Arc::downgrade(self);
+        self.context.invoke(move || {
+            // If the read already finished, give_back handles both notifications.
+            if let Some(frame) = pending.upgrade()
+                && frame.alive.load(Ordering::Acquire)
+                && !frame.rendered.swap(true, Ordering::Relaxed)
+            {
+                // SAFETY: the frame retains both objects on the WPE thread.
+                unsafe { (frame.wpe.wpe_view_buffer_rendered)(frame.view.0, frame.buffer.0) };
+            }
+        });
     }
 }
 
@@ -209,16 +240,19 @@ impl Drop for HandBack {
         let view = Ref(self.view.0);
         let buffer = Ref(self.buffer.0);
         let alive = Arc::clone(&self.alive);
+        let rendered = *self.rendered.get_mut();
         self.context
-            .invoke(move || give_back(wpe, &view, &buffer, &alive));
+            .invoke(move || give_back(wpe, &view, &buffer, &alive, rendered));
     }
 }
 
-fn give_back(wpe: &Wpe, view: &Ref, buffer: &Ref, alive: &AtomicBool) {
+fn give_back(wpe: &Wpe, view: &Ref, buffer: &Ref, alive: &AtomicBool, rendered: bool) {
     // SAFETY: on the WPE thread, with the references `HandBack::new` took.
     unsafe {
         if alive.load(Ordering::Acquire) {
-            (wpe.wpe_view_buffer_rendered)(view.0, buffer.0);
+            if !rendered {
+                (wpe.wpe_view_buffer_rendered)(view.0, buffer.0);
+            }
             (wpe.wpe_view_buffer_released)(view.0, buffer.0);
         }
         gobject_sys::g_object_unref(buffer.0.cast());

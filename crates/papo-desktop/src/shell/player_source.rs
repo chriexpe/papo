@@ -16,6 +16,8 @@ use crate::web_view::PageId;
 
 /// Last admitted viewer content, retained only for the lifetime of the native page.
 pub(super) struct Source {
+    /// The conversation under the player at launch. Search hits can come from another channel.
+    pub(super) screen: Option<crate::timeline::TimelineKey>,
     pub(super) at: MediaAt,
     pub(super) message: Arc<Message>,
     pub(super) preview: LinkPreview,
@@ -96,6 +98,7 @@ impl Shell {
         self.players.sources.insert(
             page,
             Source {
+                screen: self.tabs.shown().map(|open| open.key),
                 at,
                 message: message.clone(),
                 preview,

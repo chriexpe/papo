@@ -41,8 +41,8 @@ pub(crate) struct ViewerItem {
     /// Where its whole picture comes from: an attachment's original, or an embed's relayed
     /// picture (which is already whole).
     pub(crate) source: papo_sdk::MediaSource,
-    /// Its size as known before the whole picture decodes.
-    pub(crate) size: papo_sdk_ui::MediaSize,
+    /// Snapshot used for fit and zoom, updated when the full picture arrives.
+    pub(crate) natural_px: Option<[f32; 2]>,
 }
 
 /// The open viewer.

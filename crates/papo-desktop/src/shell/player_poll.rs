@@ -1,7 +1,6 @@
-//! The window's clock for provider players (`docs/design.md` §15.3, §15.4): a video player below
-//! half shown for 10 s is released (the window hidden or another conversation shown counts as
-//! out of view, the viewer as in view); a track plays on while its conversation shows and is
-//! released the moment another shows; a loading player's ring shows after half a second.
+//! Provider players (`docs/design.md` §15.3, §15.4): scrolling a video below half shown gives
+//! it 10 s, a track plays on, and leaving the conversation stops both immediately. Hiding the
+//! window follows Keep playing when hidden. A loading player's ring shows after half a second.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -11,6 +10,7 @@ use rune::Tx;
 
 use super::Shell;
 use crate::design::PLAYER_RING_AFTER_S;
+use crate::keep_playing::KeepPlaying;
 use crate::provider_players::{Phase, PlayerKey};
 
 impl Shell {
@@ -65,7 +65,7 @@ impl Shell {
         // A shown conversation's track counts as fully in view.
         shares.extend(tracks_shown.into_iter().map(|key| (key, 1.0)));
         // Off screen, a player still live was kept by Keep playing when
-        // hidden (`stop_hidden_players`): it is not released for want of
+        // hidden (`stop_players_except`): it is not released for want of
         // being seen.
         if !self.window.shown() {
             shares.extend(
@@ -93,31 +93,32 @@ impl Shell {
         released | self.poll_rings(clock_s, tx)
     }
 
-    /// The window went off screen: each provider player stops at once unless
-    /// Keep playing when hidden keeps its kind (a track as audio, anything
-    /// else as video). Hiding is deliberate, so the out-of-view grace, which
-    /// is for scrolling past, does not apply.
-    pub(super) fn stop_hidden_players(&mut self) {
-        let keep = self.conversations.settings().keep_playing;
-        let stopped: Vec<PlayerKey> = self
-            .players
-            .store
-            .live_pages()
-            .into_iter()
-            .map(|(key, _)| key)
-            .filter(|key| !self.kept_while_hidden(*key, keep))
-            .collect();
-        for key in stopped {
-            let commands = self.players.store.stop(key);
-            self.run_player_commands(commands);
+    /// Stop only pages launched over the conversation being left.
+    pub(super) fn stop_players_on(&mut self, screen: crate::timeline::TimelineKey) {
+        for (key, page) in self.players.store.live_pages() {
+            if self
+                .players
+                .sources
+                .get(&page)
+                .is_some_and(|source| source.screen == Some(screen))
+            {
+                let commands = self.players.store.stop(key);
+                self.run_player_commands(commands);
+            }
         }
     }
 
-    /// Whether player `key` keeps playing while the window is off screen.
-    fn kept_while_hidden(&self, key: PlayerKey, keep: crate::keep_playing::KeepPlaying) -> bool {
-        match self.players.store.kind(key) {
-            Some(PlayerKind::Audio) => keep.audio(),
-            _ => keep.video(),
+    /// Hiding the window stops unkept pages without the scrolling grace period.
+    pub(super) fn stop_players_except(&mut self, keep: KeepPlaying) {
+        for (key, _) in self.players.store.live_pages() {
+            let kept = match self.players.store.kind(key) {
+                Some(PlayerKind::Audio) => keep.audio(),
+                _ => keep.video(),
+            };
+            if !kept {
+                let commands = self.players.store.stop(key);
+                self.run_player_commands(commands);
+            }
         }
     }
 

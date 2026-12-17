@@ -5,7 +5,7 @@ Reviewed against `Papo-Chat/papo-backend` at the revision in `backend-commit`
 #56, CSRC video routes and `peer_id` #57, same-MID republication from fresh RTP
 #58, self-`voice_leave` delivery #59, active-speaker SSRC ownership #60, push
 author metadata #62, spoiler attachments #63, and push author names and public
-avatar URLs #64). The OpenAPI and gateway drift checks enforce that
+avatar URLs #64, through #75 with ban preview, read state and role events). The OpenAPI and gateway drift checks enforce that
 same revision. It does not include unmerged plugin/app work.
 
 While link cards are on the development fork, `link-cards.yml` specifies their

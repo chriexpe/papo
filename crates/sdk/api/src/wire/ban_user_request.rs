@@ -8,4 +8,7 @@ pub struct BanUserRequest {
     pub r#user_id: Option<String>,
     /// Backend `ban_state` field.
     pub r#ban_state: bool,
+    /// Backend `ban_ip` field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#ban_ip: Option<bool>,
 }

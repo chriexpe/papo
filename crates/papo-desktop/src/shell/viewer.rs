@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use papo_sdk::Message;
-use papo_sdk_ui::{MediaSize, TimelineItem};
+use papo_sdk_ui::TimelineItem;
 use rune::Tx;
 
 use super::Shell;
@@ -22,9 +22,6 @@ use crate::viewer::{CLEAR_SIDE_PT, CLEAR_TOP_PT, Viewer};
 
 /// How long the full picture may take before its ring shows, in seconds.
 const RING_AFTER_S: f64 = 0.5;
-
-/// A shape's long side when only the shape is known: large enough to fit any room.
-const SHAPE_LONG_PX: f32 = 8192.0;
 
 impl Shell {
     /// Resolves a media location against the surface and channel that supplied it.
@@ -122,20 +119,30 @@ impl Shell {
 
     /// Fetches the shown item's whole picture and decodes it in full.
     pub(super) fn load_viewer_picture(&mut self, tx: &mut Tx) {
-        let (Some(sdk), Some(images)) = (self.sdk.clone(), self.images.clone()) else {
-            return;
-        };
         let Some(viewer) = self.viewer.as_mut() else {
             return;
         };
-        // A video plays rather than loads a picture.
-        let Some((key, source)) = viewer
-            .item()
+        let Some(item) = viewer
+            .items
+            .get_mut(viewer.current)
             .filter(|item| !item.video)
-            .map(|item| (item.key, item.source.clone()))
         else {
             return;
         };
+        let key = item.key;
+        // Snapshot the best available dimensions once. Later timeline decodes or
+        // eviction must not move the preview under the pointer during a zoom.
+        item.natural_px = self.media.original_px(key).or(item.natural_px).or_else(|| {
+            self.media
+                .view()
+                .get(key)
+                .and_then(|drawn| drawn.picture(true))
+                .and_then(rune::Image::intrinsic_size)
+        });
+        let (Some(sdk), Some(images)) = (self.sdk.clone(), self.images.clone()) else {
+            return;
+        };
+        let source = item.source.clone();
         viewer.asked_s = Some(tx.clock());
         tx.wake_after(std::time::Duration::from_secs_f64(RING_AFTER_S));
         let updates = sdk.updates();
@@ -155,34 +162,47 @@ impl Shell {
                 ),
                 None => None,
             };
-            updates.send(move |shell| {
-                // Stepped or closed meanwhile: the picture goes with this closure.
-                let shown = shell.viewer.as_ref().and_then(Viewer::item);
-                if shown.map(|item| item.key) != Some(key) {
-                    return false;
-                }
-                let natural_before = shell.viewer_natural();
-                let Some(viewer) = shell.viewer.as_mut() else {
-                    return false;
-                };
-                match image.filter(|image| image.error().is_none()) {
-                    Some(image) => viewer.full = Some(image),
-                    None => viewer.failed = true,
-                }
-                // A zoom made meanwhile stays, unless the picture's real size differs from
-                // what it was made against (EXIF orientation, an estimated shape).
-                // Pixel sides: a change of half a pixel or more is a different size.
-                let natural_after = shell.viewer_natural();
-                let resized = natural_after
-                    .iter()
-                    .zip(natural_before)
-                    .any(|(after, before)| (after - before).abs() >= 0.5);
-                if resized && let Some(viewer) = shell.viewer.as_mut() {
-                    viewer.fit();
-                }
-                true
-            });
+            updates.send(move |shell| shell.viewer_picture_loaded(key, image));
         });
+    }
+
+    /// Applies a completed decode only to the item that requested it.
+    pub(super) fn viewer_picture_loaded(
+        &mut self,
+        key: crate::media_store::MediaKey,
+        image: Option<rune::Image>,
+    ) -> bool {
+        let before = self.viewer_natural();
+        let Some(viewer) = self.viewer.as_mut() else {
+            return false;
+        };
+        let Some(item) = viewer
+            .items
+            .get_mut(viewer.current)
+            .filter(|item| item.key == key)
+        else {
+            return false;
+        };
+        let Some(image) = image.filter(|image| image.error().is_none()) else {
+            viewer.failed = true;
+            return true;
+        };
+        if let Some([width, height]) = image.size() {
+            #[expect(clippy::cast_precision_loss, reason = "picture sides")]
+            let size_px = [width as f32, height as f32];
+            item.natural_px = Some(size_px);
+            self.media.remember_original(key, size_px);
+            // Preserve zoom when the preview was already placed at the final dimensions.
+            if size_px
+                .iter()
+                .zip(before)
+                .any(|(after, before)| (after - before).abs() >= 0.5)
+            {
+                viewer.fit();
+            }
+        }
+        viewer.full = Some(image);
+        true
     }
 
     /// The room the viewer's stage will have: the window (the conversation reaches its bottom
@@ -200,53 +220,6 @@ impl Shell {
     /// The viewer's room was laid out at `rect`.
     pub(crate) fn viewer_room(&mut self, rect: [f32; 4]) {
         self.viewer_room = [rect[2], rect[3]];
-    }
-
-    /// The picture's size in pixels as far as it is known: the whole picture's once decoded,
-    /// else the attachment's own size, else its shape made large enough to fit any room.
-    pub(super) fn viewer_natural(&self) -> [f32; 2] {
-        let Some(viewer) = &self.viewer else {
-            return [1.0, 1.0];
-        };
-        if let Some([width, height]) = viewer
-            .full
-            .as_ref()
-            .filter(|image| image.is_ready())
-            .and_then(rune::Image::size)
-        {
-            #[expect(clippy::cast_precision_loss, reason = "picture sides")]
-            return [width as f32, height as f32];
-        }
-        // A video's size as its probe read it.
-        let probed = viewer
-            .item()
-            .filter(|item| item.video)
-            .and_then(|item| self.videos.view().get(item.key).copied())
-            .and_then(|video| match video.reading {
-                crate::video_store::Reading::Read(info) => info.video_px,
-                _ => None,
-            });
-        if let Some([width, height]) = probed {
-            #[expect(clippy::cast_precision_loss, reason = "video sides")]
-            return [width as f32, height as f32];
-        }
-        let size = viewer.item().map_or(MediaSize::Unknown, |item| item.size);
-        #[expect(clippy::cast_precision_loss, reason = "picture sides")]
-        match size {
-            MediaSize::Exact {
-                width_px,
-                height_px,
-            } => [width_px as f32, height_px as f32],
-            MediaSize::Shape {
-                width_px,
-                height_px,
-            } => {
-                let long = width_px.max(height_px) as f32;
-                let grow = SHAPE_LONG_PX / long;
-                [width_px as f32 * grow, height_px as f32 * grow]
-            }
-            MediaSize::Unknown => [SHAPE_LONG_PX, SHAPE_LONG_PX * 9.0 / 16.0],
-        }
     }
 
     /// The shown item's attachment, as the menu names it.

@@ -259,8 +259,7 @@ impl Shell {
         }
     }
 
-    /// Another conversation shows: what belonged to the one that showed
-    /// (its pins panel, the picker) closes.
+    /// A timeline switch closes the previous conversation's panels.
     pub(crate) fn conversation_left(&mut self) {
         // An opening still on its way would pull the conversation back.
         self.cancel_opening();

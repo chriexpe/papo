@@ -13,7 +13,52 @@ use crate::message_media::received::{
 };
 use crate::viewer::ViewerItem;
 
+/// Only a video awaiting its probe or an item without a preview needs to fill the room.
+const SHAPE_LONG_PX: f32 = 8192.0;
+
+/// The server never upscales thumbnails. Their dimensions give a lower bound for a
+/// picture, so an estimate can grow when the original arrives without overshooting it.
+#[expect(clippy::cast_precision_loss, reason = "picture and video sides")]
+fn preview_px(size: MediaSize, video: bool) -> Option<[f32; 2]> {
+    match size {
+        MediaSize::Shape {
+            width_px,
+            height_px,
+        } if video => {
+            let scale = SHAPE_LONG_PX / width_px.max(height_px) as f32;
+            Some([width_px as f32 * scale, height_px as f32 * scale])
+        }
+        MediaSize::Exact {
+            width_px,
+            height_px,
+        }
+        | MediaSize::Shape {
+            width_px,
+            height_px,
+        } => Some([width_px as f32, height_px as f32]),
+        MediaSize::Unknown => None,
+    }
+}
+
 impl Shell {
+    /// A video's probe can supply its dimensions while playing. Picture dimensions
+    /// stay fixed between the initial placement and the full decode.
+    pub(super) fn viewer_natural(&self) -> [f32; 2] {
+        let Some(item) = self.viewer.as_ref().and_then(|viewer| viewer.item()) else {
+            return [1.0, 1.0];
+        };
+        if item.video
+            && let Some(video) = self.videos.view().get(item.key)
+            && let crate::video_store::Reading::Read(info) = video.reading
+            && let Some([width, height]) = info.video_px
+        {
+            #[expect(clippy::cast_precision_loss, reason = "video sides")]
+            return [width as f32, height as f32];
+        }
+        item.natural_px
+            .unwrap_or([SHAPE_LONG_PX, SHAPE_LONG_PX * 9.0 / 16.0])
+    }
+
     /// Where the keyboard goes back to when the viewer closes: the picture it shows then. A
     /// card's photo past its row's album has no cell of its own there, so the album's last
     /// cell takes it; in Quick Preview, which draws every photo, the photo's own cell does.
@@ -74,18 +119,21 @@ impl Shell {
                 let attachment = &attachments[*index];
                 let id = attachment_id(attachment)?;
                 let kind = AttachmentKind::of(attachment);
+                let key = MediaKey::attachment(account, id);
+                let reported = MediaSize::of(attachment);
+                let size = match self.own_sizes.get(&key).copied() {
+                    Some(own @ MediaSize::Exact { .. }) => own,
+                    Some(own) if reported == MediaSize::Unknown => own,
+                    _ => reported,
+                };
                 Some(ViewerItem {
                     index: *index,
-                    key: MediaKey::attachment(account, id),
+                    key,
                     name: attachment.original_file_name.clone().unwrap_or_default(),
                     gif: kind == AttachmentKind::Gif,
                     video: kind == AttachmentKind::Video,
                     source: MediaSource::Attachment(id),
-                    size: self
-                        .own_sizes
-                        .get(&MediaKey::attachment(account, id))
-                        .copied()
-                        .unwrap_or_else(|| MediaSize::of(attachment)),
+                    natural_px: preview_px(size, kind == AttachmentKind::Video),
                 })
             })
             .collect();
@@ -110,7 +158,7 @@ impl Shell {
                         gif: photo.kind == AttachmentKind::Gif,
                         video: false,
                         source: photo.source.clone(),
-                        size: photo.size,
+                        natural_px: preview_px(photo.size, false),
                     });
                 }
                 if !card.pictures.is_empty() && card.video.is_none() {
@@ -127,7 +175,7 @@ impl Shell {
                     gif: false,
                     video: true,
                     source: source.clone(),
-                    size: *size,
+                    natural_px: preview_px(*size, true),
                 });
             } else if let (Some((key, source)), Some(picture)) = (
                 crate::link_cards::picture_key(account, preview),
@@ -140,7 +188,7 @@ impl Shell {
                     gif: picture.kind == AttachmentKind::Gif,
                     video: false,
                     source,
-                    size: picture.size,
+                    natural_px: preview_px(picture.size, false),
                 });
             }
         }

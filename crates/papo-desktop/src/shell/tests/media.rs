@@ -19,6 +19,8 @@ use super::{FRAME_S, Shell, press};
 use crate::menu::Entry;
 use crate::timeline::rows::message_key;
 
+mod sizing;
+
 /// The conversation with message 3 holding an album of two pictures.
 pub(super) fn with_album() -> Runtime<Shell> {
     let mut rt = conversation("");

@@ -27,7 +27,7 @@ fn album(count: usize, opened: usize) -> Viewer {
             gif: false,
             video: false,
             source: papo_sdk::MediaSource::Attachment(Uuid::from_u128(10 + index as u128)),
-            size: papo_sdk_ui::MediaSize::Unknown,
+            natural_px: None,
         })
         .collect();
     Viewer::new(at(opened), items, "Ana".into(), "Today, 21:30".into())
@@ -124,7 +124,7 @@ fn closing_on_a_card_picture_returns_to_that_card_and_on_an_album_past_its_cells
         gif: false,
         video: false,
         source: papo_sdk::MediaSource::Attachment(Uuid::from_u128(1)),
-        size: papo_sdk_ui::MediaSize::Unknown,
+        natural_px: None,
     };
     // Six pictures (places 0–5), then three cards (places 6–8), drawn first.
     let mut items: Vec<ViewerItem> = (6..9)

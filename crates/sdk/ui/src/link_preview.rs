@@ -15,9 +15,7 @@
 //! icon addresses are never handed out, so showing a preview cannot contact the site.
 
 mod rich;
-mod tile;
 pub use rich::{CardDetails, CardKind, CardQuote};
-pub use tile::{TILE_MAX_BODY_LINES, tile_beside, tile_body_lines};
 
 use papo_sdk::{Embed, EmbedMedia, MediaSource, Message, Uuid};
 
@@ -83,10 +81,6 @@ pub struct LinkCard {
     pub embed: Uuid,
     /// The page the title opens.
     pub page: Option<PageLink>,
-    /// The message's own link this card was made for, as the server keeps it (its host never
-    /// rewritten): it pairs the card with a link in the text and is the card's address line
-    /// (`crate::card_links`). `None` for a custom embed or a server that does not send it.
-    pub source: Option<PageLink>,
     /// The embed's own colour for the rule, as sRGB; the client moves it to its contrast floor.
     pub colour: Option<[u8; 3]>,
     /// The provider's or site's name.
@@ -237,7 +231,6 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
         pictures,
         embed: id,
         page,
-        source: embed.source_url.as_deref().and_then(page_link),
         colour: embed.color.as_deref().and_then(hex_colour),
         provider: text(embed.provider.as_deref()).or_else(|| text(embed.site_name.as_deref())),
         author: text(

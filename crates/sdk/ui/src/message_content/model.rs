@@ -69,18 +69,6 @@ pub enum Inline {
         /// [`MessageContent::parse_with_custom_emojis`].
         allow_tokens: bool,
     },
-    /// A link that has a card, alone on its line, drawn on that one line and cut at its end
-    /// with an ellipsis (`docs/papo-link-cards-design.md` §2.1, One line). Parsing never makes
-    /// it: only [`crate::card_link_content`] does, for drawing; the parsed content still holds
-    /// the link as [`Inline::Text`] for copies, edits and search.
-    LinkLine {
-        /// The address as written.
-        text: String,
-        /// Active cumulative bold/italic/strikethrough flags.
-        style: TextStyle,
-        /// Safe target URL (`http` or `https`).
-        link: String,
-    },
     /// Inline code span (backtick-delimited); mentions, spoilers and emoji remain literal inside.
     Code(String),
     /// Explicit or single-newline line break.

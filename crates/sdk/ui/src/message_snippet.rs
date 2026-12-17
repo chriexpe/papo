@@ -257,9 +257,7 @@ fn inlines(inlines: &[Inline], line: &mut Line) {
             return;
         }
         match inline {
-            Inline::Text { text, .. } | Inline::LinkLine { text, .. } | Inline::Code(text) => {
-                line.text(text);
-            }
+            Inline::Text { text, .. } | Inline::Code(text) => line.text(text),
             Inline::LineBreak => {
                 if line.has_content() {
                     line.ended = true;

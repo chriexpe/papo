@@ -13,9 +13,6 @@ pub struct EmbedWithImage {
         skip_serializing_if = "Option::is_none"
     )]
     pub r#details: Option<super::EmbedDetails>,
-    /// Backend `source_url` field.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub r#source_url: Option<String>,
     /// Backend `pictures` field.
     #[serde(
         default,

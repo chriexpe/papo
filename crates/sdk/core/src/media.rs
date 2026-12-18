@@ -19,12 +19,14 @@ mod pins;
 mod race_tests;
 mod ranges;
 mod refreshes;
+mod relay;
 mod save;
 mod save_names;
 mod service;
 mod stream;
 #[cfg(test)]
 mod tests;
+mod transfer;
 mod videos;
 
 use crate::{

@@ -52,7 +52,16 @@ fn an_embed_picture_comes_from_the_relay_and_never_from_the_site() -> Result {
             embed: id,
             revision: "2026-11-25T10:00:00Z".into(),
         };
-        let picture = session.media().fetch(source.clone()).await?.value;
+        let avatar = MediaSource::EmbedAvatar {
+            embed: id,
+            revision: "2026-11-25T10:00:00Z".into(),
+        };
+        let media = session.media();
+        let (picture, author) =
+            tokio::join!(media.fetch(source.clone()), media.fetch(avatar.clone()));
+        let picture = picture?.value;
+        assert_eq!(&*author?.value.bytes, b"author");
+        assert_eq!(&*media.cached(avatar).await?.value.bytes, b"author");
         assert_eq!(&*picture.bytes, b"relayed picture");
         assert_eq!(picture.content_type.as_deref(), Some("image/webp"));
         let cached = session.media().cached(source).await?.value;
@@ -385,6 +394,7 @@ fn author_pictures_cannot_replace_a_thumbnail_or_cross_revisions() -> Result {
             &*session.media().fetch(thumbnail).await?.value.bytes,
             b"poster"
         );
+        assert_eq!(f.server().take_media_observations().await.len(), 1);
         assert!(matches!(
             session.media().fetch(avatar("old")).await,
             Err(MediaError::Unavailable)

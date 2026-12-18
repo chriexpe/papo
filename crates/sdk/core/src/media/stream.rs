@@ -207,7 +207,7 @@ impl MediaService {
                         tokio::select! {
                             biased;
                             () = caller.cancelled() => return Err(MediaError::TaskStopped),
-                            _ = flights::landed(waiting) => {}
+                            _ = flights::landed(waiting, &source) => {}
                         }
                     }
                     Joined::Started(flight, _) => {

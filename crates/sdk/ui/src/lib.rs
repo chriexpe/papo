@@ -42,8 +42,8 @@ pub use card_display::{CardAddress, CardText, LinkDisplay, portrait_tile};
 mod link_preview;
 pub use link_preview::{
     CardDetails, CardField, CardKind, CardPicture, CardQuote, CardVideo, LinkCard, LinkPreview,
-    MAX_FIELDS, MAX_PREVIEWS, PageLink, PreviewMedia, UNSIZED_PICTURE_ASPECT, card_box, hides_text,
-    link_previews, preview,
+    MAX_FIELDS, MAX_PREVIEWS, PageLink, PreviewMedia, UNSIZED_PICTURE_ASPECT, card_box,
+    embeds_in_link_order, hides_text, link_previews, preview,
 };
 mod provider_player;
 pub use provider_player::{PLAYER_ASPECT, PlayerKind, PlayerProvider, ProviderPlayer};

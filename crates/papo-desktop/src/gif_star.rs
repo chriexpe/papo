@@ -134,16 +134,22 @@ pub(crate) fn message_gifs(message: &Message) -> Vec<FavoriteGif> {
         return Vec::new();
     }
     let candidates = papo_sdk_ui::owned_gif_candidates(message);
+    // Only provider GIFs need interleaving with the already ordered candidates.
+    if !message
+        .embeds
+        .iter()
+        .flatten()
+        .any(|wire| wire.fetch_method.as_deref() == Some("gif"))
+    {
+        return candidates.into_iter().map(FavoriteGif::Candidate).collect();
+    }
     let attachments = candidates
         .iter()
         .filter(|candidate| matches!(candidate.source, OwnedGifSource::Attachment(_)))
         .cloned()
         .map(FavoriteGif::Candidate);
-    let embeds = message
-        .embeds
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
+    let embeds = papo_sdk_ui::embeds_in_link_order(message)
+        .into_iter()
         .filter_map(|wire| {
             if let Some(gif) = papo_sdk_ui::favorite_gif_of(wire) {
                 return Some(FavoriteGif::Provider(gif));

@@ -14,7 +14,9 @@
 //! rebuilt from its parsed id and loaded only once you press play: the embed's media, author and
 //! icon addresses are never handed out, so showing a preview cannot contact the site.
 
+mod order;
 mod rich;
+pub use order::embeds_in_link_order;
 pub use rich::{CardDetails, CardKind, CardQuote};
 
 use papo_sdk::{Embed, EmbedMedia, MediaSource, Message, Uuid};
@@ -168,28 +170,21 @@ pub struct PreviewMedia {
     pub picture: CardPicture,
 }
 
-/// The previews `message` draws: its embeds in the server's order (the order of the links in
-/// the text), each that has something to show, at most [`MAX_PREVIEWS`].
+/// Visible previews in message link order, capped after skipping empty embeds.
 #[must_use]
 pub fn link_previews(message: &Message) -> Vec<LinkPreview> {
     let embeds = message.embeds.as_deref().unwrap_or_default();
-    let mut addresses = None;
-    let mut previews: Vec<_> = embeds
-        .iter()
-        .filter_map(|embed| {
+    let mut previews: Vec<_> = order::matched_embeds(message)
+        .into_iter()
+        .filter_map(|(embed, original)| {
             let mut item = preview(embed)?;
-            // Classify players from the canonical page, but show and open the link
-            // the sender shared. Match it in the message to retain any fragment.
+            // Classify providers from the canonical page before restoring the
+            // sender's link and fragment for display and navigation.
             if embed.source_type.as_deref() == Some("link")
                 && let LinkPreview::Card(card) = &mut item
-                && let Some(source) = embed.source_url.as_deref().and_then(page_link)
-                && let Some(content) = message.content.as_deref()
-                && let Some(original) = addresses
-                    .get_or_insert_with(|| crate::message_content::web_addresses(content))
-                    .iter()
-                    .find_map(|(_, address)| shared_link(address, &source))
+                && let Some(page) = original.as_deref().and_then(page_link)
             {
-                card.page = Some(original);
+                card.page = Some(page);
             }
             Some(item)
         })
@@ -419,19 +414,6 @@ fn text(value: Option<&str>) -> Option<String> {
 
 /// Match a bare shared post to its canonical page only when the post path survives
 /// intact. The original host and query must be used both for display and for navigation.
-fn shared_link(address: &str, source: &PageLink) -> Option<PageLink> {
-    let mut url = url::Url::parse(address).ok()?;
-    if !url.username().is_empty() || url.password().is_some() {
-        return None;
-    }
-    url.set_fragment(None);
-    if url.as_str() == source.address {
-        page_link(address)
-    } else {
-        None
-    }
-}
-
 fn shared_post(source: &str, page: &PageLink) -> Option<PageLink> {
     let source = source.trim();
     if source == page.address || source.contains(char::is_whitespace) {

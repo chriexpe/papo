@@ -8,6 +8,7 @@ use papo_sdk_ui::{
     message_content::{Block, Inline, MessageContent},
 };
 
+use super::catch_up::report_visible_current;
 use super::support::{CHANNEL, Fixture, Result, channel, config, login, online, until};
 
 fn content_arc(subscription: &TimelineSubscription, id: Uuid) -> Option<Arc<MessageContent>> {
@@ -141,11 +142,9 @@ fn timeline_shares_content_across_windows_subscribers_and_unrelated_diffs() -> R
             &content_arc(&sub_a, target_id).ok_or("missing after append")?
         ));
 
-        let current = live.subscribe()?;
-        live.report_visible(
-            current.version,
-            current.generation,
-            &[target_id, append_id],
+        report_visible_current(
+            &live,
+            |_| vec![target_id, append_id],
             VisibilityContinuity::Continuous,
         )
         .await?;

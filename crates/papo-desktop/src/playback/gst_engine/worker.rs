@@ -364,7 +364,9 @@ impl Worker {
         let indices: Vec<usize> = sound
             .iter()
             .enumerate()
-            .filter_map(|(i, o)| (o.route != self.outputs.route_from(o.route, muted)).then_some(i))
+            .filter_map(|(i, o)| {
+                (o.sink.route != self.outputs.route_from(o.sink.route, muted)).then_some(i)
+            })
             .collect();
         if indices.is_empty() {
             drop(sound);
@@ -373,12 +375,18 @@ impl Worker {
             }
             return true;
         }
-        // A call withdraws its route after silencing its speaker. Reopening
-        // the player's device can take time that nobody heard.
-        let leaving_call = indices.iter().all(|&i| sound[i].route.through_call());
-        let at_withdrawal = leaving_call
-            .then(|| graph.pipeline.query_position::<gst::ClockTime>())
-            .flatten();
+        // The speaker cursor excludes buffered sound and time spent tearing
+        // down a device. For an untimed call sample the position before opening
+        // the new device, which can itself take time.
+        let played = indices
+            .iter()
+            .find_map(|&i| sound[i].sink.cursor.as_ref()?.resume_at());
+        let at_withdrawal =
+            if played.is_none() && indices.iter().all(|&i| sound[i].sink.route.through_call()) {
+                graph.pipeline.query_position::<gst::ClockTime>()
+            } else {
+                None
+            };
         let Ok(replacements) = (0..indices.len())
             .map(|_| self.outputs.sink(muted))
             .collect::<Result<Vec<_>, _>>()
@@ -388,22 +396,16 @@ impl Worker {
             self.set_state(PlayerState::Failed(PlaybackFailure::Unavailable));
             return false;
         };
-        // Another call can take over while the old one still plays. In that case,
-        // as when leaving our own device, count audio until the old sink stops.
-        let at_withdrawal =
-            at_withdrawal.filter(|_| replacements.iter().all(|(route, _)| !route.through_call()));
-        let playing = graph.pipeline.current_state() == gst::State::Playing;
-        let position = at_withdrawal.or_else(|| graph.pipeline.query_position::<gst::ClockTime>());
-        let before_stop = gst::SystemClock::obtain().time();
-        let mut stopped_at = before_stop;
-        let moved: Result<(), PlaybackFailure> = indices
+        // With overlapping calls an active sink may still be playing.
+        let position = played
+            .or_else(|| {
+                at_withdrawal.filter(|_| replacements.iter().all(|sink| !sink.route.through_call()))
+            })
+            .or_else(|| graph.pipeline.query_position::<gst::ClockTime>());
+        let moved = indices
             .into_iter()
             .zip(replacements)
-            .try_for_each(|(i, (route, sink))| {
-                let at = sound[i].replace(&graph.pipeline, route, sink)?;
-                stopped_at = stopped_at.max(at);
-                Ok(())
-            });
+            .try_for_each(|(i, sink)| sound[i].replace(&graph.pipeline, sink));
         drop(sound);
         if moved.is_err() {
             log::info!("A media player lost its sound output");
@@ -412,13 +414,7 @@ impl Worker {
         }
         loudness(graph).set_muted(steering.muted);
         let fallback = gst::ClockTime::from_mseconds(self.lock().position_ms);
-        let mut cut = position.unwrap_or(fallback);
-        if playing && position.is_some() && at_withdrawal.is_none() {
-            cut += stopped_at.saturating_sub(before_stop);
-            if let Some(duration) = graph.pipeline.query_duration::<gst::ClockTime>() {
-                cut = cut.min(duration);
-            }
-        }
+        let cut = position.unwrap_or(fallback);
         // The old sink's stop left the sound's branch stopped; a seek starts it again. At its
         // end, the next play seeks to the start anyway.
         if !steering.ended {
@@ -441,10 +437,10 @@ impl Worker {
         let refusing = sound.iter().find(|output| {
             message
                 .src()
-                .is_some_and(|source| source.has_as_ancestor(&output.sink))
+                .is_some_and(|source| source.has_as_ancestor(&output.sink.element))
         });
         if let Some(output) = refusing {
-            self.outputs.refuse(output.route);
+            self.outputs.refuse(output.sink.route);
         }
     }
 

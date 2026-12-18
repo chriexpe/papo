@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
-use papo_call::{LocalPlayback, PlaybackRoute, PlaybackWatch};
+use papo_call::{LocalPlayback, PlaybackCursor, PlaybackRoute, PlaybackWatch};
 
 use super::PlaybackFailure;
 
@@ -79,17 +79,22 @@ impl SoundOutputs {
     ///
     /// # Errors
     /// The own device's sink is missing.
-    pub(super) fn sink(
-        &self,
-        muted: bool,
-    ) -> Result<(PlaybackRoute, gst::Element), PlaybackFailure> {
+    pub(super) fn sink(&self, muted: bool) -> Result<SoundSink, PlaybackFailure> {
         let through_call = (!muted)
-            .then(|| self.local.call_sink())
+            .then(|| self.local.tracked_call_sink())
             .flatten()
-            .filter(|(route, _)| Some(*route) != *self.lock_refused());
+            .filter(|(route, _, _)| Some(*route) != *self.lock_refused());
         match through_call {
-            Some(through_call) => Ok(through_call),
-            None => Ok((PlaybackRoute::OWN_DEVICE, (self.own_device)()?)),
+            Some((route, element, cursor)) => Ok(SoundSink {
+                route,
+                element,
+                cursor: Some(cursor),
+            }),
+            None => Ok(SoundSink {
+                route: PlaybackRoute::OWN_DEVICE,
+                element: (self.own_device)()?,
+                cursor: None,
+            }),
         }
     }
 
@@ -101,13 +106,18 @@ impl SoundOutputs {
 /// The end of a player's sound: its sink, what feeds it, and where it goes.
 pub(super) struct SoundOutput {
     pub(super) feed: gst::Element,
-    pub(super) sink: gst::Element,
+    pub(super) sink: SoundSink,
+}
+
+/// The route and its timing must follow the element through every swap.
+pub(super) struct SoundSink {
+    pub(super) element: gst::Element,
     pub(super) route: PlaybackRoute,
+    pub(super) cursor: Option<PlaybackCursor>,
 }
 
 impl SoundOutput {
-    /// Puts `sink` in place of the sink, in `pipeline`, for `route`, returning the system-clock
-    /// time right after the old sink reached `Null` (no further audio can render from it). The old
+    /// Replaces this output’s sink in `pipeline`. The old
     /// sink stops before the new one is linked, so the two never play at once, and the sound is
     /// held before them meanwhile, so none reaches an unlinked pad (an error that would end the
     /// player). The sound's branch is left stopped by the old sink's stop: a flushing seek starts
@@ -118,9 +128,8 @@ impl SoundOutput {
     pub(super) fn replace(
         &mut self,
         pipeline: &gst::Pipeline,
-        route: PlaybackRoute,
-        sink: gst::Element,
-    ) -> Result<gst::ClockTime, PlaybackFailure> {
+        sink: SoundSink,
+    ) -> Result<(), PlaybackFailure> {
         let held_pad = self
             .feed
             .static_pad("src")
@@ -128,28 +137,21 @@ impl SoundOutput {
         let held = held_pad.add_probe(gst::PadProbeType::BLOCK_DOWNSTREAM, |_, _| {
             gst::PadProbeReturn::Ok
         });
-        let swapped = self.swap(pipeline, route, sink);
+        let swapped = self.swap(pipeline, sink);
         if let Some(held) = held {
             held_pad.remove_probe(held);
         }
         swapped
     }
 
-    fn swap(
-        &mut self,
-        pipeline: &gst::Pipeline,
-        route: PlaybackRoute,
-        sink: gst::Element,
-    ) -> Result<gst::ClockTime, PlaybackFailure> {
-        let old = std::mem::replace(&mut self.sink, sink);
-        self.route = route;
+    fn swap(&mut self, pipeline: &gst::Pipeline, sink: SoundSink) -> Result<(), PlaybackFailure> {
+        let old = std::mem::replace(&mut self.sink, sink).element;
         // Locked first, so the pipeline's own state changes leave it stopped until it is gone.
         old.set_locked_state(true);
         let _ = old.set_state(gst::State::Null);
-        let stopped_at = gst::SystemClock::obtain().time();
         self.feed.unlink(&old);
         let _ = pipeline.remove(&old);
-        let new = &self.sink;
+        let new = &self.sink.element;
         pipeline
             .add(new)
             .map_err(|_| PlaybackFailure::Unavailable)?;
@@ -158,6 +160,6 @@ impl SoundOutput {
             .map_err(|_| PlaybackFailure::Unavailable)?;
         new.sync_state_with_parent()
             .map_err(|_| PlaybackFailure::Unavailable)?;
-        Ok(stopped_at)
+        Ok(())
     }
 }

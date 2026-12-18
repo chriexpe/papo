@@ -10,7 +10,7 @@
 //! is the one offered. A stopping call takes no more sound and silences its output before it
 //! tells the players, so nothing it holds is heard again on their own devices.
 
-use crate::call_input::{CallInputs, REFUSED, handoff_sink};
+use crate::call_input::{CallInputs, PlaybackCursor, REFUSED, handoff_sink};
 use gstreamer as gst;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -69,7 +69,7 @@ impl LocalPlayback {
     ///
     /// The sink adds the call's latency to the player's, so the player's video waits for it: its
     /// sound is heard as its frames show. A paused player's sink stops taking sound and the call
-    /// plays on; the sound already handed over plays out, a call latency's worth, and resuming
+    /// plays on; the sound already handed over plays out, including its scheduling reserve, and resuming
     /// continues after it. When the call ends, the sink takes no more sound: the player moves to
     /// its own device when told (see [`LocalPlayback::watch`]). If the call can't take the
     /// sound, the sink posts one element message on the player's bus ([`call_sink_refused`]):
@@ -77,14 +77,22 @@ impl LocalPlayback {
     /// again.
     #[must_use]
     pub fn call_sink(&self) -> Option<(PlaybackRoute, gst::Element)> {
+        self.tracked_call_sink()
+            .map(|(route, sink, _)| (route, sink))
+    }
+
+    /// As [`Self::call_sink`], with a cursor for resuming on another device
+    /// when the call stops while the player has sound queued.
+    #[must_use]
+    pub fn tracked_call_sink(&self) -> Option<(PlaybackRoute, gst::Element, PlaybackCursor)> {
         let (id, inputs) = self.lock().call.clone()?;
         // A call that is stopping takes no new player, though it is still the route for those
         // it has until it stops.
         if !inputs.is_open() {
             return None;
         }
-        let sink = handoff_sink(inputs).ok()?;
-        Some((PlaybackRoute { call: Some(id) }, sink))
+        let (sink, cursor) = handoff_sink(inputs).ok()?;
+        Some((PlaybackRoute { call: Some(id) }, sink, cursor))
     }
 
     /// Calls `changed` whenever [`LocalPlayback::route`] changes (a call opens or ends), on the
@@ -213,14 +221,16 @@ impl CallOffer {
 
     /// The call is stopping: it takes no more sound.
     pub fn close(&mut self) {
-        if let Some(inputs) = self.inputs.take() {
+        if let Some(inputs) = &self.inputs {
             inputs.close();
         }
     }
 
     /// The call's output is silent: players are told to move.
-    pub fn withdraw(&mut self) {
-        self.close();
+    pub fn withdraw(&mut self, stopped_at: Option<gst::ClockTime>) {
+        if let (Some(inputs), Some(position)) = (self.inputs.take(), stopped_at) {
+            inputs.stopped_at(position);
+        }
         self.registration = None;
     }
 }
@@ -292,7 +302,7 @@ mod tests {
         offer.close();
         assert_eq!(local.route(), offered, "told only once silent");
         assert!(local.call_sink().is_none(), "no new player while it stops");
-        offer.withdraw();
+        offer.withdraw(None);
         assert_eq!(local.route(), PlaybackRoute::OWN_DEVICE);
     }
 

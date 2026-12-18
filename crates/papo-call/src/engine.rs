@@ -321,8 +321,8 @@ impl Engine {
 
     fn drain(&mut self, runtime: Option<&Handle>) -> bool {
         self.playback_offer.close();
-        self.audio.silence();
-        self.playback_offer.withdraw();
+        let stopped_at = self.audio.silence();
+        self.playback_offer.withdraw(stopped_at);
         self.video.revoke();
         self.camera.release();
         self.screen.release();

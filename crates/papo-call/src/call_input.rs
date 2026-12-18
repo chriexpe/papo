@@ -2,20 +2,15 @@
 //! that feeds it from the player's pipeline. Which call takes the sound, and when players move,
 //! is `local_playback.rs`'s.
 //!
-//! The two pipelines share the system clock but not their running times, so no timestamp
-//! crosses: the sink plays each buffer on the player's clock, as its own audio device would, and
-//! the input stamps it with the call's running time at that moment, less how late the sink got
-//! it (a stalled player), so late sound keeps its place and the mixer drops what is overdue, as
-//! a device's sink would. The call mixes as soon as
-//! every input has sound, so it is always about one mixer period past its present (measured):
-//! sound can't be slipped in for an earlier moment, and anything stamped earlier is dropped.
-//! Each new run of sound is stamped one period ahead and plays the call's latency later; the
-//! sink takes that much ahead of the player's frames (its render delay) so they stay together.
-//! Within a run the buffers are stamped back to back, so none overlaps or leaves a gap; a run
-//! ends only when sound comes late (a pause, a seek). When the call's latency grows, the sink
-//! hands a little sound over early and then waits as long, so the run goes on and stays with
-//! the frames. When it falls, the run goes on too and its sound stays that much behind the
-//! frames until the next run: dropping sound to catch up would be heard.
+//! The player hands over local media early. Its render delay includes both
+//! the call latency and a scheduling reserve. The same reserve in the mixer
+//! timestamps keeps the sound aligned with the video. A delayed callback
+//! spends that reserve without moving subsequent audio or delaying the call.
+//! A real stall outlasting the reserve can still drop overdue sound.
+//!
+//! The call speaker reports its position on the mixer timeline. Each input
+//! keeps the matching media times so a player can resume at the actual cut,
+//! even if the speaker took time to shut down or the player was paused.
 //!
 //! An input is opened by its player's first sound and closed with its sink, or with the call.
 //! When one can't be opened while the call runs, the sink says so once, on its player's bus
@@ -25,6 +20,8 @@
 //! how long the mixer may wait (a limit below the mixer's latency stops the call's sound;
 //! measured), so the mixer plays on without it. Its queue is bounded and drops its oldest sound,
 //! so neither pipeline ever waits on the other.
+
+mod timeline;
 
 use crate::{
     diagnostics,
@@ -39,13 +36,16 @@ use papo_sdk::MediaFatalError;
 use std::{
     collections::HashMap,
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak,
         atomic::{AtomicU64, Ordering},
     },
 };
+use timeline::Timeline;
 
-/// The call mixer's output period (`audiomixer`'s default), which it can be past its present.
-const MIXER_PERIOD: gst::ClockTime = gst::ClockTime::from_mseconds(10);
+/// One 10 ms mixer period, three 40 ms PCM buffers of scheduling slack
+/// observed on slow wakeups and one period to deliver through the input.
+/// This applies only to the local player. Remote voices never wait for it.
+const MIXER_LEAD: gst::ClockTime = gst::ClockTime::from_mseconds(140);
 
 /// How much later than the end of the one before it a buffer may come and still follow it
 /// directly. Later means a pause or a seek: the sound starts a new run.
@@ -76,6 +76,7 @@ pub(crate) struct CallInputs {
     /// The call's latency in nanoseconds, as last worked out by its engine.
     latency_ns: AtomicU64,
     state: Mutex<InputsState>,
+    stopped: OnceLock<gst::ClockTime>,
 }
 
 struct InputsState {
@@ -90,6 +91,7 @@ impl CallInputs {
     pub fn new(graph: &gst::Pipeline, mixer: &gst::Element) -> Arc<Self> {
         Arc::new(Self {
             latency_ns: AtomicU64::new(0),
+            stopped: OnceLock::new(),
             state: Mutex::new(InputsState {
                 graph: Some((graph.clone(), mixer.clone())),
                 open: HashMap::new(),
@@ -103,10 +105,14 @@ impl CallInputs {
         self.latency_ns.store(latency.nseconds(), Ordering::Relaxed);
     }
 
-    /// How far ahead of its player's frames a sink takes sound: the call's latency and the
-    /// period a new run is stamped ahead.
+    /// Publish the final mixer position before the players are told to move.
+    pub fn stopped_at(&self, position: gst::ClockTime) {
+        let _ = self.stopped.set(position);
+    }
+
+    /// How far ahead of video the sink takes local audio.
     fn render_delay(&self) -> gst::ClockTime {
-        gst::ClockTime::from_nseconds(self.latency_ns.load(Ordering::Relaxed)) + MIXER_PERIOD
+        gst::ClockTime::from_nseconds(self.latency_ns.load(Ordering::Relaxed)) + MIXER_LEAD
     }
 
     /// Whether the call still takes new sound.
@@ -169,31 +175,49 @@ fn input_source() -> AppSrc {
 }
 
 /// The sink a player's sound enters `inputs`' call through.
-pub(crate) fn handoff_sink(inputs: Arc<CallInputs>) -> MediaResult<gst::Element> {
+pub(crate) fn handoff_sink(inputs: Arc<CallInputs>) -> MediaResult<(gst::Element, PlaybackCursor)> {
     let sink = gst_app::AppSink::builder()
         .sync(true)
         .enable_last_sample(false)
         .max_buffers(1)
         // As a device's sink: sound that comes too late for its run is dropped, so a stalled
         // player's sound comes back in time with its frames rather than behind them for good.
-        .max_lateness(i64::try_from(RUN_TOLERANCE.nseconds()).unwrap_or(i64::MAX))
+        .max_lateness(i64::try_from(MIXER_LEAD.nseconds()).unwrap_or(i64::MAX))
         .build();
     sink.set_render_delay(inputs.render_delay());
-    let handoff = Mutex::new(Handoff {
+    let handoff = Arc::new(Mutex::new(Handoff {
         inputs,
         input: Input::Unopened,
         next: None,
-    });
+        timeline: Timeline::default(),
+    }));
+    let cursor = PlaybackCursor(Arc::downgrade(&handoff));
+    // A flushing seek invalidates the previous segment even if paused, when
+    // there may never be a new sample before the route changes.
+    let seek = Arc::clone(&handoff);
+    sink.static_pad("sink")
+        .ok_or(MediaFatalError::Internal)?
+        .add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, probe| {
+            if probe
+                .event()
+                .is_some_and(|e| e.type_() == gst::EventType::Segment)
+            {
+                seek.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .timeline
+                    .clear();
+            }
+            gst::PadProbeReturn::Ok
+        });
     sink.set_callbacks(
         gst_app::AppSinkCallbacks::builder()
             .new_sample(move |sink| {
                 let sample = sink.pull_sample().map_err(|_| gst::FlowError::Flushing)?;
                 if let Some(buffer) = sample.buffer_owned() {
-                    let late = lateness(sink, &sample);
                     handoff
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner)
-                        .deliver(sink, buffer, late);
+                        .deliver(sink, buffer, &sample);
                 }
                 Ok(gst::FlowSuccess::Ok)
             })
@@ -214,7 +238,22 @@ pub(crate) fn handoff_sink(inputs: Arc<CallInputs>) -> MediaResult<gst::Element>
         .ok_or(MediaFatalError::Internal)?;
     let ghost = gst::GhostPad::with_target(&inlet).map_err(|_| MediaFatalError::Internal)?;
     bin.add_pad(&ghost).map_err(|_| MediaFatalError::Internal)?;
-    Ok(bin.upcast())
+    Ok((bin.upcast(), cursor))
+}
+
+/// The handover point of one player in one call. This never owns the sink.
+#[derive(Clone)]
+pub struct PlaybackCursor(Weak<Mutex<Handoff>>);
+
+impl PlaybackCursor {
+    /// The first unplayed position on the media timeline, once the speaker
+    /// stops. Fall back to the player position if the sink has no timing.
+    #[must_use]
+    pub fn resume_at(&self) -> Option<gst::ClockTime> {
+        let handoff = self.0.upgrade()?;
+        let handoff = handoff.lock().unwrap_or_else(PoisonError::into_inner);
+        handoff.timeline.position(*handoff.inputs.stopped.get()?)
+    }
 }
 
 /// One sink's side of its input.
@@ -223,17 +262,12 @@ struct Handoff {
     input: Input,
     /// Where the buffer after the last one starts, in the call's running time.
     next: Option<gst::ClockTime>,
+    timeline: Timeline,
 }
 
 impl Handoff {
-    /// Hands `buffer` to the call as it plays on the player's clock, `late` after its moment.
-    fn deliver(&mut self, sink: &gst_app::AppSink, mut buffer: gst::Buffer, late: gst::ClockTime) {
-        // The call's latency changed: the player takes its sound that much further ahead, and
-        // its pipeline works its own latency out again.
-        let delay = self.inputs.render_delay();
-        if sink.render_delay() != delay {
-            sink.set_render_delay(delay);
-        }
+    /// Deliver in mixer time, preserving the player's matching stream position.
+    fn deliver(&mut self, sink: &gst_app::AppSink, mut buffer: gst::Buffer, sample: &gst::Sample) {
         if matches!(self.input, Input::Unopened) {
             self.input = match self.inputs.open_input() {
                 Ok((key, source)) => Input::Open(key, source),
@@ -253,16 +287,26 @@ impl Handoff {
         let Input::Open(_, source) = &self.input else {
             return;
         };
+        // Include input setup in lateness, using the delay of this sample.
+        let late = lateness(sink, sample);
         let Some(now) = source.current_running_time() else {
             return;
         };
+        let delay = self.inputs.render_delay();
+        if sink.render_delay() != delay {
+            sink.set_render_delay(delay);
+        }
+        let media_start = sample
+            .segment()
+            .and_then(|seg| seg.downcast_ref::<gst::ClockTime>())
+            .and_then(|seg| seg.to_stream_time(buffer.pts()));
         let duration = buffer.duration().unwrap_or_else(|| {
             gst::ClockTime::from_nseconds(
                 gst::ClockTime::SECOND.nseconds() * buffer.size() as u64 / BYTES_PER_SECOND,
             )
         });
         let (start, new_run) = next_start(now, late, self.next);
-        self.next = Some(start + duration);
+        let mixer_end = start + duration;
         let stamped = buffer.make_mut();
         stamped.set_pts(start);
         stamped.set_dts(gst::ClockTime::NONE);
@@ -271,7 +315,15 @@ impl Handoff {
             stamped.set_flags(gst::BufferFlags::DISCONT);
         }
         // Refused only while the call stops: its sound ends anyway.
-        let _ = source.push_buffer(buffer);
+        if source.push_buffer(buffer).is_ok() {
+            self.next = Some(mixer_end);
+            if let Some(at) = media_start {
+                self.timeline
+                    .record(at, duration, mixer_end, new_run, now.saturating_sub(delay));
+            } else {
+                self.timeline.clear();
+            }
+        }
     }
 }
 
@@ -316,13 +368,13 @@ fn lateness(sink: &gst_app::AppSink, sample: &gst::Sample) -> gst::ClockTime {
 
 /// Where a buffer handed over `now` (the call's running time), `late` after its moment, starts,
 /// and whether it starts a new run: right after the one before it, unless that came too long
-/// ago, else a mixer period ahead of its moment.
+/// ago, else the full scheduling lead ahead of its moment.
 fn next_start(
     now: gst::ClockTime,
     late: gst::ClockTime,
     after_last: Option<gst::ClockTime>,
 ) -> (gst::ClockTime, bool) {
-    let fresh = (now + MIXER_PERIOD).saturating_sub(late);
+    let fresh = (now + MIXER_LEAD).saturating_sub(late);
     match after_last {
         Some(next) if next + RUN_TOLERANCE >= fresh => (next, false),
         _ => (fresh, true),
@@ -330,140 +382,4 @@ fn next_start(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn ms(value: u64) -> gst::ClockTime {
-        gst::ClockTime::from_mseconds(value)
-    }
-
-    #[test]
-    fn the_first_sound_starts_a_period_ahead_of_the_call() {
-        assert_eq!(next_start(ms(1_000), ms(0), None), (ms(1_010), true));
-    }
-
-    #[test]
-    fn sound_handed_over_on_time_follows_the_last_buffer_exactly() {
-        // A little early or late on the player's thread: still back to back.
-        assert_eq!(
-            next_start(ms(1_018), ms(0), Some(ms(1_030))),
-            (ms(1_030), false)
-        );
-        assert_eq!(
-            next_start(ms(1_004), ms(0), Some(ms(1_030))),
-            (ms(1_030), false)
-        );
-    }
-
-    #[test]
-    fn a_pause_or_seek_starts_a_new_run() {
-        // The call went on without it.
-        assert_eq!(
-            next_start(ms(3_000), ms(0), Some(ms(1_030))),
-            (ms(3_010), true)
-        );
-    }
-
-    #[test]
-    fn late_sound_starts_its_run_at_its_own_moment() {
-        // After a 200 ms stall: stamped where it belonged, the overdue part is dropped.
-        assert_eq!(
-            next_start(ms(3_000), ms(40), Some(ms(2_800))),
-            (ms(2_970), true)
-        );
-    }
-
-    #[test]
-    fn sound_handed_over_early_stays_in_its_run() {
-        // The call's latency grew: the sink takes sound that much earlier, for a moment.
-        assert_eq!(
-            next_start(ms(900), ms(0), Some(ms(1_030))),
-            (ms(1_030), false)
-        );
-    }
-
-    #[test]
-    fn a_closed_call_takes_no_new_input() {
-        gst::init().unwrap();
-        let graph = gst::Pipeline::new();
-        let mixer = element("audiomixer").unwrap();
-        graph.add(&mixer).unwrap();
-        let inputs = CallInputs::new(&graph, &mixer);
-        let (key, _) = inputs.open_input().unwrap();
-        assert_eq!(mixer.num_sink_pads(), 1);
-        inputs.close_input(key);
-        assert_eq!(mixer.num_sink_pads(), 0);
-        inputs.open_input().unwrap();
-        inputs.close();
-        assert_eq!(mixer.num_sink_pads(), 0);
-        assert_eq!(inputs.open_input().err(), Some(Refusal::Closed));
-    }
-
-    /// Plays a tone into a sink for `inputs`' call for a moment: how many refusals its bus
-    /// heard, and whether it still plays.
-    fn refusals_while_playing(inputs: Arc<CallInputs>) -> (usize, bool) {
-        let player = gst::Pipeline::new();
-        let tone = element("audiotestsrc").unwrap();
-        let sink = handoff_sink(inputs).unwrap();
-        player.add_many([&tone, &sink]).unwrap();
-        tone.link(&sink).unwrap();
-        player.set_state(gst::State::Playing).unwrap();
-        let bus = player.bus().unwrap();
-        let mut refusals = 0;
-        let until = std::time::Instant::now() + std::time::Duration::from_millis(300);
-        while let Some(wait) = until.checked_duration_since(std::time::Instant::now()) {
-            let wait = gst::ClockTime::from_nseconds(u64::try_from(wait.as_nanos()).unwrap());
-            if let Some(message) = bus.timed_pop(wait) {
-                assert!(!matches!(message.view(), gst::MessageView::Error(_)));
-                refusals += usize::from(crate::call_sink_refused(&message));
-            }
-        }
-        let playing = player.current_state() == gst::State::Playing;
-        player.set_state(gst::State::Null).unwrap();
-        (refusals, playing)
-    }
-
-    #[test]
-    fn a_call_that_can_t_take_the_sound_says_so_once_and_the_player_plays_on() {
-        gst::init().unwrap();
-        let graph = gst::Pipeline::new();
-        // No inputs to give: what a failed attach looks like.
-        let not_a_mixer = element("fakesink").unwrap();
-        graph.add(&not_a_mixer).unwrap();
-        let inputs = CallInputs::new(&graph, &not_a_mixer);
-        assert_eq!(refusals_while_playing(inputs), (1, true));
-    }
-
-    #[test]
-    fn a_stopping_call_refuses_quietly() {
-        gst::init().unwrap();
-        let graph = gst::Pipeline::new();
-        let mixer = element("audiomixer").unwrap();
-        graph.add(&mixer).unwrap();
-        let inputs = CallInputs::new(&graph, &mixer);
-        inputs.close();
-        assert_eq!(refusals_while_playing(inputs), (0, true));
-    }
-
-    #[test]
-    fn a_sink_takes_sound_the_call_s_latency_ahead() {
-        gst::init().unwrap();
-        let graph = gst::Pipeline::new();
-        let mixer = element("audiomixer").unwrap();
-        graph.add(&mixer).unwrap();
-        let inputs = CallInputs::new(&graph, &mixer);
-        inputs.set_latency(ms(130));
-        let bin = handoff_sink(Arc::clone(&inputs))
-            .unwrap()
-            .downcast::<gst::Bin>()
-            .unwrap();
-        let sink = bin
-            .iterate_elements()
-            .into_iter()
-            .filter_map(Result::ok)
-            .find(|element| element.is::<gst_app::AppSink>())
-            .unwrap();
-        let sink = sink.downcast::<gst_app::AppSink>().unwrap();
-        assert_eq!(sink.render_delay(), ms(140));
-    }
-}
+mod tests;

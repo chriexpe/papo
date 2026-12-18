@@ -108,9 +108,17 @@ impl Speaker {
 
     /// Stops the output for good, leaving the feed held so nothing reaches the closed sink:
     /// what the call still holds is never heard.
-    pub fn silence(&mut self) {
+    pub fn silence(&mut self) -> Option<gst::ClockTime> {
         self.held.get_or_insert_with(|| PadProbe::block(&self.feed));
+        // Sample the speaker before stopping it. A pending write can trail the
+        // clock, and tearing down a sink can itself take several buffers.
+        let position = self
+            .feed
+            .peer()
+            .and_then(|pad| pad.parent_element())
+            .and_then(|sink| sink.query_position::<gst::ClockTime>());
         self.drain();
+        position
     }
 
     pub fn drain(&mut self) {

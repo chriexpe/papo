@@ -2,8 +2,8 @@ name: release
 
 # A `v*` tag builds the signed Android APK, the desktop's Linux packages (the
 # Flatpak bundle and the tarball the AUR's papo-bin installs), its macOS disk
-# image and Windows installer, and publishes them, with packaging/release-notes.md (installing, known
-# limitations) leading the notes. Manual runs build all packages by default
+# image and Windows installer, and publishes them with the bilingual notes in
+# packaging/release-notes.md. Manual runs build all packages by default
 # and never publish. The Flatpak consumes the pinned WPE BaseApp from GHCR.
 on:
   push:
@@ -303,7 +303,10 @@ jobs:
           bash -n release/PKGBUILD
       - uses: softprops/action-gh-release@v3
         with:
+          name: Papo ${{ github.ref_name }}
           body_path: packaging/release-notes.md
           files: release/*
           fail_on_unmatched_files: true
-          generate_release_notes: true
+          # The apps also display this body. Link the full history from the
+          # curated notes instead of appending hundreds of pull requests.
+          generate_release_notes: false

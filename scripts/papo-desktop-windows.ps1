@@ -84,6 +84,17 @@ try {
         & $probe $element | Out-Null
         if ($LASTEXITCODE) { throw "Missing GStreamer element $element" }
     }
+    # Probe the actual staged plugins. A successful manual rehearsal with an
+    # older development kit must still call out a blocked publication.
+    foreach ($parser in 'qtdemux','h264parse') {
+        & $probe --exists --atleast-version=1.28.10 $parser
+        if ($LASTEXITCODE) {
+            $reason = "Staged $parser is older than 1.28.10. Windows publication is blocked."
+            if ($env:GITHUB_REF_TYPE -eq 'tag') { throw $reason }
+            Write-Warning $reason
+            if ($env:GITHUB_ACTIONS -eq 'true') { Write-Output "::warning::$reason" }
+        }
+    }
 } finally {
     foreach ($name in $original.Keys) { [Environment]::SetEnvironmentVariable($name, $original[$name]) }
 }

@@ -57,6 +57,9 @@ jobs:
           echo "GST_PLUGIN_SCANNER_1_0=$framework/libexec/gstreamer-1.0/gst-plugin-scanner" >> "$GITHUB_ENV"
           "$framework/bin/gst-inspect-1.0" --exists qtdemux
           "$framework/bin/gst-inspect-1.0" --exists h264parse
+          # Without the echo reference the handover tests return before playing audio.
+          "$framework/bin/gst-inspect-1.0" --exists webrtcdsp
+          "$framework/bin/gst-inspect-1.0" --exists webrtcechoprobe
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.CLIPPY_TOOLCHAIN }}
@@ -68,6 +71,10 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check papo-desktop
         shell: bash
+        env:
+          # Run the player and mixer under the scheduling policy of a macOS
+          # app. The runner's background policy can delay audio by 100 ms.
+          CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: taskpolicy -a -l 0
         run: bash scripts/papo-desktop-check.sh
       - name: Clippy for Intel Macs
         env:

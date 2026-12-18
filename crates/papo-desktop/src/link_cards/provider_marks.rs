@@ -1,8 +1,10 @@
 //! A provider's marks on its card (`docs/design.md` §15.2, §15.3): the provider line with its
-//! letter tile, standing for the favicon the server does not relay, and the chip on a player's
+//! relayed site icon or fallback initial, and the chip on a player's
 //! poster. Pure.
 
-use papo_sdk_ui::LinkCard;
+use super::drawing::Drawing;
+use crate::media_store::MediaKey;
+use papo_sdk::MediaSource;
 use rune::{Color, El, el, row, text};
 
 use crate::design::{
@@ -14,23 +16,25 @@ use crate::message_media::glass;
 use crate::strings;
 
 /// The provider line: the letter tile, then the provider's name and the author's.
-pub(super) fn provider_line(card: &LinkCard, tile: Color, look: &Look) -> Option<El> {
+pub(super) fn provider_line(drawing: &Drawing<'_>) -> Option<El> {
+    let card = drawing.card;
     let words = match (&card.provider, &card.author) {
         (Some(provider), Some(author)) => strings::embed_provider_author(provider, author),
         (Some(name), None) | (None, Some(name)) => name.clone(),
         (None, None) => return None,
     };
-    Some(named_line(words, tile, look))
+    Some(named_line(words, drawing))
 }
 
 /// A provider line of `words` (a provider's name, with what a kind adds after it), led by
 /// the letter tile of its first letter.
-pub(super) fn named_line(words: String, tile: Color, look: &Look) -> El {
+pub(super) fn named_line(words: String, drawing: &Drawing<'_>) -> El {
+    let look = drawing.look;
     row()
         .w_full()
         .gap(PROVIDER_LINE_GAP_PT)
         .items_center()
-        .child(letter_tile(&words, tile))
+        .child(site_tile(drawing, &words, LETTER_TILE_PT))
         .child(
             text(words)
                 .font(look.font(TYPE_SMALL))
@@ -41,8 +45,26 @@ pub(super) fn named_line(words: String, tile: Color, look: &Look) -> El {
         )
 }
 
-/// A 12 pt tile in `fill` with the first letter of `name`, standing for the favicon the server
-/// does not relay (§15.2).
+/// Use the same-sized fallback until a relayed icon has actually decoded.
+pub(crate) fn site_tile(drawing: &Drawing<'_>, name: &str, side_pt: f32) -> El {
+    if let Some(MediaSource::EmbedPicture { embed, picture }) = drawing.card.details.site_icon {
+        let key = MediaKey::gallery(drawing.at.account, embed, picture);
+        if let Some(icon) = drawing
+            .style
+            .view
+            .get(key)
+            .and_then(|shown| shown.picture(false))
+        {
+            return el()
+                .size(side_pt, side_pt)
+                .a11y_hidden()
+                .pixels_fit(icon.pixels(), rune::SurfaceFit::Fit);
+        }
+    }
+    letter_tile_sized(name, drawing.rule, side_pt)
+}
+
+/// A 12 pt tile in `fill` with the first letter of `name`.
 pub(crate) fn letter_tile(name: &str, fill: Color) -> El {
     letter_tile_sized(name, fill, LETTER_TILE_PT)
 }

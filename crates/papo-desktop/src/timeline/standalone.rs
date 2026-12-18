@@ -112,8 +112,10 @@ fn draw<S: TimelineHost>(
             style.time.moment_label(at_us, style.today)
         }
     });
-    let doc = Doc::new(
+    let doc = Doc::for_message(
+        message,
         content,
+        style.media.displayed_links(),
         &Context {
             resources: open.resources.as_deref(),
             revealed: open.revealed(id),
@@ -129,6 +131,7 @@ fn draw<S: TimelineHost>(
     };
     let media = received::attachments::<S>(at, message, &style.media, &look);
     let previews = crate::link_cards::view::previews::<S>(
+        open.key,
         at,
         message,
         &style.media,

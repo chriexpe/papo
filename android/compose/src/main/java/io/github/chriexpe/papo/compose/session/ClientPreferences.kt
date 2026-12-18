@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import com.papo.sdk.generated.FfiCallSettings
 import com.papo.sdk.generated.FfiCompactVideos
+import com.papo.sdk.generated.FfiLinkDisplay
 import io.github.chriexpe.papo.compose.ui.messages.key
 import io.github.chriexpe.papo.compose.ui.settings.trustedDomain
 import io.github.chriexpe.papo.compose.ui.theme.AccountFontSize
@@ -114,6 +115,13 @@ internal class ClientPreferences(
     fun setMessageStacked(enabled: Boolean) = set("message-stacked", enabled)
 
     fun setMessageGrouping(enabled: Boolean) = set("message-grouped", enabled)
+
+    /** Only links that actually have a card use this device preference. */
+    var cardLinks: FfiLinkDisplay
+        get() =
+            FfiLinkDisplay.entries.firstOrNull { it.name == string("card-links") }
+                ?: FfiLinkDisplay.IN_CARD
+        set(mode) = set("card-links", mode.name)
 
     val enterToSend
         get() = boolean("enter-to-send", false)

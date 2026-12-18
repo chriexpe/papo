@@ -14,6 +14,8 @@ paths:
             image/gif:
               schema: {type: string, format: binary}
 properties:
+  source_url: {type: string, format: uri}
+  site_icon: {$ref: '#/components/schemas/EmbedPicture'}
   details: {$ref: '#/components/schemas/EmbedDetails'}
   pictures:
     type: array

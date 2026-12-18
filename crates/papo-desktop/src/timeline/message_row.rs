@@ -70,7 +70,13 @@ pub(super) fn message_row<S: TimelineHost>(
     let (parts, content) = parts(open, row_message, previous, style, &looks);
     // A GIF-only message shows only its GIF (§16, "A GIF-only message hides its link"); Copy
     // text still copies the link, read from the message.
-    let text_hidden = papo_sdk_ui::hides_text(row_message.message);
+    let text_hidden =
+        history && style.media.previews && papo_sdk_ui::hides_text(row_message.message);
+    let display = if history {
+        style.media.displayed_links()
+    } else {
+        papo_sdk_ui::LinkDisplay::Whole
+    };
     let hidden = MessageContent::default();
     let content = if text_hidden { &hidden } else { content };
     let key = open.key;
@@ -100,8 +106,10 @@ pub(super) fn message_row<S: TimelineHost>(
         echo_key(id)
     };
     memo(row_key, version, || {
-        let doc = Doc::new(
+        let doc = Doc::for_message(
+            row_message.message,
             content,
+            display,
             &Context {
                 resources: open.resources.as_deref(),
                 revealed,

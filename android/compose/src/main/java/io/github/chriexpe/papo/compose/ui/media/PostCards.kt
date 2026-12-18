@@ -39,10 +39,10 @@ internal fun PostCard(card: FfiLinkCardView, host: CardHost) {
     val look = PapoTheme.look
     val rule = embedRule(card)
     val details = card.details
-    CardFrame(card, rule, host.onActions) { width ->
+    CardFrame(card, rule, host.onActions, host.placement) { width, lines ->
         val body = look.type.body
         val quote = details.quote
-        val bodyCut = measureCut(card.description, body, card.bodyLines.toInt(), width)
+        val bodyCut = measureCut(card.description, body, lines, width)
         val quoteCut =
             measureCut(quote?.text, look.type.small, card.quoteLines.toInt(), quoteTextWidth(width))
         val open =
@@ -85,7 +85,7 @@ internal fun PostCard(card: FfiLinkCardView, host: CardHost) {
                             overflow = TextOverflow.Ellipsis,
                         )
                 },
-                end = { if (provider != null) ProviderMark(provider, rule) },
+                end = { if (provider != null) ProviderMark(card, provider, rule) },
             )
         if (name == null && handle == null)
             card.title?.let { CardHeadline(card, AnnotatedString(it), look.type.bodyStrong) }
@@ -94,7 +94,7 @@ internal fun PostCard(card: FfiLinkCardView, host: CardHost) {
                 it.text,
                 body,
                 colors.textPrimary,
-                lines = card.bodyLines.toInt(),
+                lines = lines,
                 ellipsis = it.ellipsis,
                 onOpen = open,
                 onActions = host.onActions,
@@ -109,13 +109,15 @@ internal fun PostCard(card: FfiLinkCardView, host: CardHost) {
             else host.lead(rule)
         }
         val inQuote = details.mediaFromQuote && quote != null
-        if (!inQuote) album(width)
+        if (!inQuote && host.placement.tile == null) album(width)
         if (quote != null)
             QuoteBlock(
                 quote,
                 card.quoteLines.toInt(),
                 cut = quoteCut,
-                media = if (inQuote) ({ album(quoteTextWidth(width)) }) else null,
+                media =
+                    if (inQuote && host.placement.tile == null) ({ album(quoteTextWidth(width)) })
+                    else null,
             )
         postTime(details.publishedAt)?.let {
             Text(it, style = look.type.caption, color = colors.textMuted)
@@ -160,7 +162,7 @@ internal fun CommunityHead(card: FfiLinkCardView, rule: Color, provider: String?
                     overflow = TextOverflow.Ellipsis,
                 )
         },
-        end = { if (provider != null) ProviderMark(provider, rule) },
+        end = { if (provider != null) ProviderMark(card, provider, rule) },
     )
 }
 
@@ -175,9 +177,9 @@ internal fun CommunityPostCard(card: FfiLinkCardView, host: CardHost) {
     val look = PapoTheme.look
     val rule = embedRule(card)
     val details = card.details
-    CardFrame(card, rule, host.onActions) { width ->
+    CardFrame(card, rule, host.onActions, host.placement) { width, lines ->
         val body = look.type.body
-        val bodyCut = measureCut(card.description, body, card.bodyLines.toInt(), width)
+        val bodyCut = measureCut(card.description, body, lines, width)
         val open =
             host.preview.offer(
                 bodyCut?.clipped == true,
@@ -191,14 +193,14 @@ internal fun CommunityPostCard(card: FfiLinkCardView, host: CardHost) {
                 it.text,
                 body,
                 colors.textSecondary,
-                lines = card.bodyLines.toInt(),
+                lines = lines,
                 ellipsis = it.ellipsis,
                 onOpen = open,
                 onActions = host.onActions,
             )
         }
         val first = card.pictures.firstOrNull()
-        if (first != null && card.video == null) {
+        if (host.placement.tile == null && first != null && card.video == null) {
             val count = card.pictures.size
             CardLeadPicture(
                 first,
@@ -208,7 +210,7 @@ internal fun CommunityPostCard(card: FfiLinkCardView, host: CardHost) {
                 count = count,
                 badge = if (count > 1) ui(R.string.card_one_of, count) else null,
             )
-        } else host.lead(rule)
+        } else if (host.placement.tile == null) host.lead(rule)
         val date =
             cardInstant(details.publishedAt)?.let {
                 dayLabel(it.atZone(ZoneId.systemDefault()).toLocalDate())

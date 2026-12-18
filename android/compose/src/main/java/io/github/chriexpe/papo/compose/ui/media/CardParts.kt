@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,9 +51,12 @@ import com.papo.sdk.generated.FfiLinkCardView
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.media.MediaImages
 import io.github.chriexpe.papo.compose.media.SdkMedia
+import io.github.chriexpe.papo.compose.media.media
+import io.github.chriexpe.papo.compose.session.LocalAccountScope
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.ui.conversation.dayLabel
 import io.github.chriexpe.papo.compose.ui.conversation.timeLabel
+import io.github.chriexpe.papo.compose.ui.messages.markdownHref
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -79,7 +83,8 @@ internal fun CardFrame(
     card: FfiLinkCardView,
     rule: Color,
     onActions: () -> Unit,
-    content: @Composable ColumnScope.(width: Dp) -> Unit,
+    placement: CardPlacement,
+    content: @Composable ColumnScope.(width: Dp, lines: Int) -> Unit,
 ) {
     val label = card.spokenName()
     Row(
@@ -92,7 +97,10 @@ internal fun CardFrame(
         BoxWithConstraints(Modifier.padding(start = CARD_INSET).weight(1f)) {
             val width = maxWidth
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                content(width)
+                CardColumns(card, placement, width, content)
+                placement.address?.let {
+                    CardAddress(it, card.page?.address?.let { url -> markdownHref("", url) })
+                }
             }
         }
     }
@@ -185,17 +193,42 @@ internal fun HeadRow(
     }
 }
 
+/** Keep the initial visible until the authenticated site icon decodes. */
+@Composable
+internal fun SiteTile(card: FfiLinkCardView, name: String, fill: Color, size: Dp = 12.dp) {
+    val icon = card.details.siteIcon
+    val scope = LocalAccountScope.current
+    if (icon == null || scope == null) {
+        LetterTile(name, fill, size)
+        return
+    }
+    val context = LocalContext.current
+    val loaded = remember(scope, icon) { mutableStateOf(false) }
+    Box(Modifier.size(size)) {
+        if (!loaded.value) LetterTile(name, fill, size)
+        ManagedAsyncImage(
+            scope.media(icon),
+            null,
+            imageLoader = remember(context) { MediaImages.loader(context) },
+            modifier = Modifier.matchParentSize(),
+            onSuccess = { loaded.value = true },
+            onError = { loaded.value = false },
+            eager = true,
+        )
+    }
+}
+
 /** The provider at a row's end or on its own line: its tile and name in `text.muted`. */
 @Composable
-internal fun ProviderMark(name: String, tile: Color, suffix: String? = null) {
+internal fun ProviderMark(card: FfiLinkCardView, name: String, tile: Color) {
     val colors = PapoTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        LetterTile(name, tile)
+        SiteTile(card, name, tile)
         Text(
-            suffix?.let { ui(R.string.card_joined, name, it) } ?: name,
+            name,
             style = PapoTheme.look.type.small,
             color = colors.textMuted,
             maxLines = 1,

@@ -1,12 +1,12 @@
 //! Quick Preview's header (`papo-link-cards-design.md` §3.2, §3.3): 44 tall, the provider's
-//! 16 pt favicon (its letter tile: the server relays none), its name at 600 and the page's
+//! 16 pt site icon or fallback initial, its name at 600 and the page's
 //! host in mono `text.muted`; then Copy text (Christian's addition of 2026-12-16), Copy link,
 //! Open in browser and Close as 28 pt buttons with 18 pt icons. A copy's icon turns to a
 //! check for 1.5 s and says what it copied; Open in browser follows §9's link rules.
 
 use std::time::Duration;
 
-use papo_sdk_ui::LinkCard;
+use crate::link_cards::drawing::Drawing;
 use rune::{El, Icon, Tx, el, icon, row, text};
 
 use super::{Reader, Shell};
@@ -16,7 +16,7 @@ use crate::design::{
 };
 use crate::icons::{CHECK, COPY, EXTERNAL, LINK, X};
 use crate::link_cards::head::provider_name;
-use crate::link_cards::provider_marks::letter_tile_sized;
+use crate::link_cards::provider_marks::site_tile;
 use crate::strings;
 use crate::timeline::TimelineKey;
 use crate::tooltip::Tooltipped;
@@ -29,7 +29,9 @@ pub(super) enum Copied {
 }
 
 /// The header row.
-pub(super) fn header(card: &LinkCard, reader: &Reader, look: &Look) -> El {
+pub(super) fn header(drawing: &Drawing<'_>, reader: &Reader) -> El {
+    let card = drawing.card;
+    let look = drawing.look;
     let palette = look.palette;
     let name = provider_name(card).unwrap_or_default();
     let mut bar = row()
@@ -39,11 +41,7 @@ pub(super) fn header(card: &LinkCard, reader: &Reader, look: &Look) -> El {
         .pl(crate::design::READER_PAD_PT.1)
         .pr(look.space(SPACE_SM) * 2.0)
         .gap(look.space(SPACE_SM) * 2.0)
-        .child(letter_tile_sized(
-            &name,
-            palette.line_strong,
-            READER_FAVICON_PT,
-        ))
+        .child(site_tile(drawing, &name, READER_FAVICON_PT))
         .child(
             text(name.clone())
                 .font(look.font(TYPE_BODY_STRONG))

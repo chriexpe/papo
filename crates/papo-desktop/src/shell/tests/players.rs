@@ -80,6 +80,10 @@ pub(super) fn embed_id() -> papo_sdk::Uuid {
 /// The conversation with message 3 linking a YouTube video, as the server's oEmbed crawl
 /// sends it.
 pub(super) fn with_youtube() -> Runtime<Shell> {
+    youtube_with_viewport(None)
+}
+
+fn youtube_with_viewport(size: Option<[u32; 2]>) -> Runtime<Shell> {
     CALLS.with_borrow_mut(Vec::clear);
     let mut rt = conversation("");
     rt.update(move |shell, _tx| {
@@ -95,7 +99,11 @@ pub(super) fn with_youtube() -> Runtime<Shell> {
                 "provider": "YouTube",
                 "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
                 "title": "Big Buck Bunny",
-                "video": { "url": "https://www.youtube.com/embed/aqz-KE-bpKQ" },
+                "video": {
+                    "url": "https://www.youtube.com/embed/aqz-KE-bpKQ",
+                    "width": size.map(|s| s[0]),
+                    "height": size.map(|s| s[1]),
+                },
             }],
         }))
         .unwrap();
@@ -271,6 +279,39 @@ fn the_first_escape_in_a_live_page_returns_to_the_message_and_never_reaches_it()
     );
     assert_ne!(rt.state.players.focused, Some(key));
     assert!(rt.state.players.store.page(key).is_some(), "still playing");
+}
+
+#[test]
+fn a_portrait_page_keeps_its_shape_and_session_across_the_viewer() {
+    let mut rt = youtube_with_viewport(Some([100, 150]));
+    let key = player_key(&rt);
+    play_once(&mut rt);
+    let (inline, viewer) = rt.state.player_box(key);
+    assert!(!viewer);
+    assert!(
+        (inline[0] - inline[1] * 2.0 / 3.0).abs() <= 1.0,
+        "{inline:?}"
+    );
+    rt.update(|shell, tx| shell.open_player_viewer(key, tx));
+    settle(&mut rt);
+    let (expanded, viewer) = rt.state.player_box(key);
+    assert!(viewer);
+    assert!((expanded[0] - expanded[1] * 2.0 / 3.0).abs() <= 1.0);
+    press(&mut rt, Key::Escape);
+    settle(&mut rt);
+    assert_eq!(rt.state.player_box(key), (inline, false));
+    assert_eq!(opened().len(), 1);
+}
+
+#[test]
+fn a_narrow_page_never_exceeds_the_available_viewer_height() {
+    let mut rt = youtube_with_viewport(Some([1, 65535]));
+    let key = player_key(&rt);
+    play_once(&mut rt);
+    rt.update(|shell, tx| shell.open_player_viewer(key, tx));
+    let ([width, height], viewer) = rt.state.player_box(key);
+    assert!(viewer);
+    assert!(width >= 1.0 && height <= rt.state.expected_viewer_room()[1]);
 }
 
 #[test]
@@ -682,4 +723,14 @@ fn the_browser_occupies_the_poster_and_leaves_both_controls_inside_the_conversat
         slot[0] + slot[2] + PLAYER_GLASS_GAP_PT + PLAYER_GLASS_PT
             <= conversation_rect[0] + conversation_rect[2]
     );
+}
+
+#[test]
+fn the_poster_fits_the_measured_conversation_before_play_is_pressed() {
+    let mut rt = with_youtube();
+    let key = player_key(&rt);
+    let poster = rt.state.players.rects[&key];
+    play_once(&mut rt);
+    let playing = rt.state.players.rects[&key];
+    assert_eq!(&poster[2..], &playing[2..]);
 }

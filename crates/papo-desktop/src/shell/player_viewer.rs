@@ -1,5 +1,5 @@
 //! The shell's side of the provider viewer (`docs/design.md` §15.5): the same live player
-//! moves there (its page resized to the viewer's 16 : 9, playing on) and back to its row on
+//! moves there (its page resized to fit, playing on) and back to its row on
 //! close, focus going to the player and back; Esc closes; the wheel goes to the page; Open in
 //! browser and Copy link use the card's page, never the player's address. Drawing is
 //! `viewer::provider`'s.
@@ -48,13 +48,21 @@ impl Shell {
         tx.focus(page_key(key), true);
     }
 
-    /// The player's box in the viewer: 16 : 9 at the largest in the room left between the
-    /// pills (64 pt clear at the top, 24 at the sides and below).
+    /// Fit the provider's viewport within the room between the viewer controls.
     pub(super) fn player_viewer_box(&self) -> [f32; 2] {
         let [room_w, room_h] = self.expected_viewer_room();
-        let aspect = papo_sdk_ui::PLAYER_ASPECT;
-        let width = room_w.min(room_h * aspect).max(1.0);
-        [width, (width / aspect).max(1.0)]
+        let aspect = self
+            .players
+            .store
+            .viewer()
+            .and_then(|key| self.players.store.page(key))
+            .and_then(|page| self.players.sources.get(&page))
+            .and_then(|source| player_of(source.at, &source.preview))
+            .map_or(papo_sdk_ui::PLAYER_ASPECT, |(_, player)| player.aspect());
+        [
+            room_w.min(room_h * aspect).max(1.0),
+            room_h.min(room_w / aspect).max(1.0),
+        ]
     }
 
     /// A key on the viewer around the player: Esc closes it.

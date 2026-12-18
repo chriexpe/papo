@@ -139,6 +139,8 @@ pub struct CardDetails {
     pub author_handle: Option<String>,
     /// Relayed author picture.
     pub avatar: Option<MediaSource>,
+    /// Site icon from the authenticated picture relay, separate from the gallery.
+    pub site_icon: Option<MediaSource>,
     /// Source publication timestamp.
     pub published_at: Option<String>,
     /// Server-side shortening independent of the row's line clamp.
@@ -158,6 +160,14 @@ pub struct CardDetails {
 impl CardDetails {
     pub(super) fn of(id: Uuid, wire: &Embed, kind: CardKind) -> Self {
         let mut result = Self::default();
+        if wire.source_type.as_deref() == Some("link")
+            && let Some(icon) = &wire.site_icon
+            && is_photo(&icon.mime_type)
+            && let Ok(picture) = icon.id.parse::<Uuid>()
+            && !picture.is_nil()
+        {
+            result.site_icon = Some(MediaSource::EmbedPicture { embed: id, picture });
+        }
         if let Some(media) = wire
             .author
             .as_ref()

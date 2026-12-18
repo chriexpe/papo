@@ -18,7 +18,7 @@ use crate::timeline::anchor::Anchor;
 use crate::timeline::rows::{anchor_key, message_key};
 
 /// Message `id` by Ana saying `body`, with `embeds` (wire JSON).
-fn with_embeds(id: u128, seconds: u32, body: &str, embeds: &Value) -> Arc<TimelineItem> {
+pub(super) fn with_embeds(id: u128, seconds: u32, body: &str, embeds: &Value) -> Arc<TimelineItem> {
     let id = Uuid::from_u128(id);
     let wire = json!({
         "id": id.to_string(),
@@ -38,7 +38,7 @@ fn with_embeds(id: u128, seconds: u32, body: &str, embeds: &Value) -> Arc<Timeli
 }
 
 /// An article's embed: provider, title, description, a footer, and no picture.
-fn article(n: u128) -> Value {
+pub(super) fn article(n: u128) -> Value {
     json!({
         "id": Uuid::from_u128(5_000 + n).to_string(),
         "source_type": "link",
@@ -358,6 +358,8 @@ fn a_link_s_address_and_its_card_s_title_keep_rune_s_own_tooltip() {
         std::iter::once(with_embeds(1, 0, link, &json!([article(1)]))).collect(),
         MessageLayout::default(),
     );
+    rt.update(|host, _| host.media.link_display = papo_sdk_ui::LinkDisplay::Whole);
+    until_idle(&mut rt);
     for (_, name) in [(0, link), (1, "Unladen Airspeed Velocity")] {
         let [x, y, width, height] = rt
             .elements()

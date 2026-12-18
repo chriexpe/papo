@@ -137,7 +137,7 @@ impl Shell {
 /// What a preview's picture box is fitted to in the shown timeline.
 struct PreviewBoxes {
     /// Embed size's bounds, for cards.
-    embed: MediaBounds,
+    embed: crate::link_cards::EmbedBounds,
     /// Image size's, for GIF links.
     image: MediaBounds,
     /// The density's lead gap, beside a card's rule.
@@ -198,11 +198,22 @@ fn rich_pictures(
     for (list, _) in previews {
         for preview in list {
             if let LinkPreview::Card(card) = preview {
-                if let Some(source @ MediaSource::EmbedAvatar { embed, revision }) =
-                    &card.details.avatar
+                for source in [&card.details.avatar, &card.details.site_icon]
+                    .into_iter()
+                    .flatten()
                 {
-                    let key = crate::media_store::MediaKey::embed_avatar(account, *embed, revision);
-                    let box_pt = crate::link_cards::head::author_picture_side();
+                    use crate::media_store::MediaKey;
+                    let (key, box_pt) = match source {
+                        MediaSource::EmbedAvatar { embed, revision } => (
+                            MediaKey::embed_avatar(account, *embed, revision),
+                            crate::link_cards::head::author_picture_side(),
+                        ),
+                        MediaSource::EmbedPicture { embed, picture } => (
+                            MediaKey::gallery(account, *embed, *picture),
+                            crate::design::READER_FAVICON_PT,
+                        ),
+                        _ => continue,
+                    };
                     let drawn = papo_sdk_ui::MediaBox {
                         width_pt: box_pt,
                         height_pt: box_pt,
@@ -233,7 +244,7 @@ fn rich_pictures(
                         continue;
                     };
                     let key = crate::media_store::MediaKey::gallery(account, embed, picture);
-                    let drawn = papo_sdk_ui::media_box(photo.size, boxes.embed);
+                    let drawn = papo_sdk_ui::media_box(photo.size, boxes.embed.for_card(card));
                     let box_pt = drawn.width_pt.max(drawn.height_pt);
                     pictures.push((
                         Want {
@@ -258,7 +269,7 @@ fn rich_pictures(
 /// What the relayed clips of `previews` want, each alone in its card.
 fn clips_wanted(
     previews: &[LinkPreview],
-    embed_bounds: MediaBounds,
+    embed_bounds: crate::link_cards::EmbedBounds,
     lead_gap_pt: f32,
     wanting: &Wanting<'_>,
 ) -> Vec<VideoWant> {

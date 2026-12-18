@@ -104,6 +104,7 @@ pub(super) fn plain_row(setting: Row, look: &Look) -> El {
         None => title.clone(),
     };
     match kind {
+        Kind::CardLinks(mode) => line.child(card_links(mode, &spoken, look)),
         Kind::Switch(on) => pressable(line, look)
             .role("switch")
             .checked(on)
@@ -325,4 +326,52 @@ pub(super) fn directions(setting: &Row, current: Option<Direction>, look: &Look)
                     )
             })),
     )
+}
+
+/// The selected address format applies to the open conversation immediately.
+fn card_links(current: papo_sdk_ui::LinkDisplay, label: &str, look: &Look) -> El {
+    use crate::design::{RADIUS_CONTROL, SPACE_XS};
+    use papo_sdk_ui::LinkDisplay::{InCard, OneLine, Whole};
+    let inset = look.space(SPACE_XS);
+    let radius = look.radius(RADIUS_CONTROL);
+    row()
+        .padding(inset)
+        .radius(radius)
+        .fill(look.palette.surface_code)
+        .role("radiogroup")
+        .label(label.to_owned())
+        .focus_group()
+        .children([Whole, OneLine, InCard].into_iter().map(|mode| {
+            let chosen = current == mode;
+            let name = strings::card_link_choice(mode);
+            let mut segment = el()
+                .key(format!("card-links-{mode:?}"))
+                .px(look.space(SPACE_MD))
+                .min_h(look.space(CHIP_HEIGHT))
+                .center()
+                .radius(Look::nested_radius(radius, inset))
+                .role("radio")
+                .checked(chosen)
+                .label(name)
+                .focusable(true)
+                .focus_selected(chosen)
+                .focus_ring(FOCUS_RING_PT.0, FOCUS_RING_PT.1, look.palette.focus_ring)
+                .on_press(move |shell: &mut Shell, tx: &mut Tx| {
+                    shell.settings_change(Change::CardLinks(mode), tx);
+                });
+            if chosen {
+                segment = segment.fill(look.palette.accent_soft);
+            } else {
+                segment = segment.hover(look.palette.surface_hover);
+            }
+            segment.child(
+                text(name)
+                    .font(look.font(TYPE_SMALL_MEDIUM))
+                    .color(if chosen {
+                        look.palette.link
+                    } else {
+                        look.palette.text_secondary
+                    }),
+            )
+        }))
 }

@@ -87,7 +87,7 @@ impl FfiProviderPlayer {
             name: self.inner.provider.name().to_owned(),
             host: self.inner.provider.host().to_owned(),
             key: self.inner.provider.key().to_owned(),
-            aspect: self.inner.aspect,
+            aspect: self.inner.aspect(),
         }
     }
     /// Native playback calls this only after the user's play or allowed-site choice.
@@ -231,7 +231,7 @@ pub struct FfiLinkCardView {
 /// Immutable original card, retained so later layout uses exactly the same shared anatomy.
 #[derive(uniffi::Object)]
 pub struct FfiLinkCard {
-    inner: ui::LinkCard,
+    pub(crate) inner: ui::LinkCard,
 }
 impl FfiLinkCard {
     pub(crate) fn new(inner: ui::LinkCard) -> Self {

@@ -15,10 +15,12 @@
 
 use url::Url;
 
+use crate::{MediaSize, aspect_of};
+
 mod pages;
 
 /// The shape a video player is reserved at (width over height) when its provider's isn't
-/// known: the server sends no player ratio.
+/// known.
 pub const PLAYER_ASPECT: f32 = 16.0 / 9.0;
 
 /// A provider whose player a client may load.
@@ -26,7 +28,7 @@ pub const PLAYER_ASPECT: f32 = 16.0 / 9.0;
 pub enum PlayerProvider {
     /// `YouTube`'s embed player.
     YouTube,
-    /// `TikTok`'s embed player, upright.
+    /// `TikTok`'s embed player.
     TikTok,
     /// Spotify's embed player (tracks, albums, playlists, episodes, shows).
     Spotify,
@@ -113,8 +115,8 @@ pub struct ProviderPlayer {
     /// The provider's own identifier for what it plays (a video id, Spotify's `track/{id}`,
     /// `SoundCloud`'s `{user}/{track}`), already checked character by character.
     id: String,
-    /// A video player's shape, width over height (`TikTok`'s is upright).
-    pub aspect: f32,
+    /// Suggested player dimensions describe a resizable viewport, independent of the poster.
+    pub(crate) size: MediaSize,
 }
 
 impl ProviderPlayer {
@@ -136,15 +138,23 @@ impl ProviderPlayer {
     }
 
     fn new(provider: PlayerProvider, id: String) -> ProviderPlayer {
-        let aspect = match provider {
-            PlayerProvider::TikTok => pages::TIKTOK_ASPECT,
-            _ => PLAYER_ASPECT,
-        };
         ProviderPlayer {
             provider,
             id,
-            aspect,
+            size: MediaSize::Unknown,
         }
+    }
+
+    /// Playback identity excludes layout hints that may arrive after the page opens.
+    #[must_use]
+    pub fn same_source(&self, other: &Self) -> bool {
+        self.provider == other.provider && self.id == other.id
+    }
+
+    /// Width over height for both the inline player and the expanded page.
+    #[must_use]
+    pub fn aspect(&self) -> f32 {
+        aspect_of(self.size).unwrap_or(PLAYER_ASPECT)
     }
 
     /// What its player plays.

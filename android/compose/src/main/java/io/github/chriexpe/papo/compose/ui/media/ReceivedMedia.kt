@@ -61,6 +61,7 @@ import io.github.chriexpe.papo.compose.media.export
 import io.github.chriexpe.papo.compose.media.media
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.LocalAccountScope
+import io.github.chriexpe.papo.compose.session.LocalClientPreferences
 import io.github.chriexpe.papo.compose.session.ui
 import io.github.chriexpe.papo.compose.session.uiLabel
 import io.github.chriexpe.papo.compose.ui.common.ReservedMedia
@@ -127,6 +128,7 @@ internal fun MessageMedia(
                 val card = remember(preview) { preview.card.snapshot() }
                 LinkCard(
                     scope,
+                    preview.card,
                     card,
                     rememberCardPreview(message.id, card.embedId, preview.card),
                     activePlayer,
@@ -403,6 +405,7 @@ internal fun CardMedia(
     activePlayer: String?,
     onPlayer: (String?) -> Unit,
     onActions: () -> Unit,
+    portrait: Boolean = false,
 ) {
     val title = card.title.orEmpty()
     val picture = card.picture
@@ -412,7 +415,7 @@ internal fun CardMedia(
         val (width, height) = video.size.pixels()
         val media = scope.media(video.source)
         // A card's box is final at its first layout, sized or not (§15.1).
-        ReservedMedia(width, height, tag = "embed-${card.embedId}", fixedFallback = true) {
+        val player: @Composable BoxScope.() -> Unit = {
             VideoPreview(
                 ViewerMedia(
                     media.identity,
@@ -434,13 +437,15 @@ internal fun CardMedia(
                 cardDisc = true,
             )
         }
+        CardPlayerFrame(card.embedId, portrait, width, height, content = player)
         return
     }
     if (provider != null) {
-        val (width, height) = picture?.size?.pixels() ?: (0 to 0)
+        // A video poster can be landscape even when its player is portrait.
+        val (width, height) = if (video == null) picture?.size?.pixels() ?: (0 to 0) else (0 to 0)
         val id = "${scope.account.serverId}/${scope.account.userId}/player/${card.embedId}"
         val name = card.provider.orEmpty()
-        ReservedMedia(width, height, tag = "embed-${card.embedId}", fixedFallback = true) {
+        val player: @Composable BoxScope.() -> Unit = {
             if (activePlayer == id) ProviderPlayer(provider.address(), onPlayer)
             else {
                 Box(
@@ -467,7 +472,7 @@ internal fun CardMedia(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        LetterTile(name, rule)
+                        SiteTile(card, name, rule)
                         Text(name, style = MaterialTheme.typography.labelSmall, color = Color.White)
                     }
                 PosterPlayDisc(title.ifBlank { name }) { onPlayer(id) }
@@ -477,6 +482,8 @@ internal fun CardMedia(
                 }
             }
         }
+        val aspect = remember(provider) { provider.snapshot().aspect }
+        CardPlayerFrame(card.embedId, portrait, width, height, aspect, player)
         return
     }
     if (picture != null) {
@@ -501,6 +508,7 @@ internal fun CardMedia(
 @Composable
 private fun LinkCard(
     scope: AccountScope,
+    source: FfiLinkCard,
     card: FfiLinkCardView,
     preview: CardPreview?,
     activePlayer: String?,
@@ -510,9 +518,32 @@ private fun LinkCard(
     val lead: @Composable (Color) -> Unit = { rule ->
         CardMedia(scope, card, rule, activePlayer, onPlayer, onActions)
     }
+    val mode = LocalClientPreferences.current.cardLinks
+    val address = remember(source, mode) { source.addressLine(mode) }
+    val tile =
+        remember(source) {
+            source.portraitTile(portraitBounds.widthPt, portraitBounds.heightPt)
+        }
+    val placement =
+        CardPlacement(tile, address) {
+            if (card.video == null) {
+                val picture = card.pictures.firstOrNull() ?: card.picture
+                if (picture != null)
+                    PictureCell(picture, 0, 1, { scope.media(it) }, onActions, crop = true)
+            } else
+                CardMedia(
+                    scope,
+                    card,
+                    embedRule(card),
+                    activePlayer,
+                    onPlayer,
+                    onActions,
+                    portrait = true,
+                )
+        }
     val shape = card.shape()
     if (shape == FfiCardKind.GENERIC || shape == FfiCardKind.ARTICLE) {
-        LinkCardLayout(card, onActions, preview, media = lead)
+        LinkCardLayout(card, onActions, preview, placement, media = lead)
         return
     }
     val track =
@@ -524,7 +555,7 @@ private fun LinkCard(
                 player = { ProviderPlayer(player.address(), onPlayer) },
             )
         }
-    KindCard(card, shape, CardHost({ scope.media(it) }, preview, onActions, lead, track))
+    KindCard(card, shape, CardHost({ scope.media(it) }, preview, onActions, lead, track, placement))
 }
 
 /**
@@ -540,6 +571,7 @@ internal fun LinkCardLayout(
     onActions: () -> Unit = {},
     /** How the row offers Quick Preview; null in the embed editor's preview. */
     preview: CardPreview? = null,
+    placement: CardPlacement = CardPlacement(),
     media: @Composable (rule: Color) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -567,8 +599,7 @@ internal fun LinkCardLayout(
         (card.video as? FfiCardVideo.Provider)?.player != null && !cardProvider.isNullOrBlank()
     val title = card.title
     val descriptionStyle = MaterialTheme.typography.bodySmall
-    val descriptionLines = card.bodyLines.toInt()
-    CardFrame(card, rule, onActions) { width ->
+    CardFrame(card, rule, onActions, placement) { width, descriptionLines ->
         val bodyCut = measureCut(card.description, descriptionStyle, descriptionLines, width)
         val open =
             preview.offer(
@@ -591,7 +622,7 @@ internal fun LinkCardLayout(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                LetterTile(words, rule)
+                SiteTile(card, words, rule)
                 Text(
                     words,
                     style = MaterialTheme.typography.bodySmall,
@@ -628,7 +659,7 @@ internal fun LinkCardLayout(
         }
         if (open != null) ReadMore(null, open)
         if (card.fields.isNotEmpty()) CardFields(card.fields, whole = false)
-        media(rule)
+        if (placement.tile == null) media(rule)
         card.footer?.let {
             Text(
                 it,

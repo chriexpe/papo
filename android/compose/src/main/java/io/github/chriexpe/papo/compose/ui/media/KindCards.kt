@@ -42,6 +42,7 @@ internal class CardHost(
     val lead: @Composable (rule: Color) -> Unit,
     /** The track's player, for a track card. */
     val track: TrackPlay? = null,
+    val placement: CardPlacement = CardPlacement(),
 )
 
 /**

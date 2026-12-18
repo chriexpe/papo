@@ -173,11 +173,36 @@ pub struct PreviewMedia {
 /// Visible previews in message link order, capped after skipping empty embeds.
 #[must_use]
 pub fn link_previews(message: &Message) -> Vec<LinkPreview> {
-    embeds_in_link_order(message)
+    let embeds = message.embeds.as_deref().unwrap_or_default();
+    let mut previews: Vec<_> = order::matched_embeds(message)
         .into_iter()
-        .filter_map(preview)
+        .filter_map(|(embed, original)| {
+            let mut item = preview(embed)?;
+            // Classify providers from the canonical page before restoring the
+            // sender's link and fragment for display and navigation.
+            if embed.source_type.as_deref() == Some("link")
+                && let LinkPreview::Card(card) = &mut item
+                && let Some(page) = original.as_deref().and_then(page_link)
+            {
+                card.page = Some(page);
+            }
+            Some(item)
+        })
         .take(MAX_PREVIEWS)
-        .collect()
+        .collect();
+    // A proxy can supply the publisher's canonical page in place of the shared URL.
+    // Older servers omit the original link. Never guess between multiple links or cards.
+    if let [embed] = embeds
+        && embed.source_url.is_none()
+        && embed.source_type.as_deref() == Some("link")
+        && let [LinkPreview::Card(card)] = previews.as_mut_slice()
+        && let Some(page) = &mut card.page
+        && let Some(source) = message.content.as_deref()
+        && let Some(original) = shared_post(source, page)
+    {
+        *page = original;
+    }
+    previews
 }
 
 /// Whether `message` hides its text (`docs/design.md` §16, "A GIF-only message hides its
@@ -216,6 +241,12 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
         named => (named, None),
     };
     let details = CardDetails::of(id, embed, kind);
+    let provider = text(embed.provider.as_deref())
+        .or_else(|| text(embed.site_name.as_deref()))
+        .or_else(|| {
+            details.site_icon.as_ref()?;
+            Some(page.as_ref()?.host.clone())
+        });
     let pictures = rich::gallery(id, embed, kind);
     let picture = picture.or_else(|| pictures.first().cloned());
     let card = LinkCard {
@@ -230,7 +261,7 @@ pub fn preview(embed: &Embed) -> Option<LinkPreview> {
         embed: id,
         page,
         colour: embed.color.as_deref().and_then(hex_colour),
-        provider: text(embed.provider.as_deref()).or_else(|| text(embed.site_name.as_deref())),
+        provider,
         author: text(
             embed
                 .author
@@ -274,7 +305,7 @@ pub fn card_box(card: &LinkCard, bounds: MediaBounds) -> Option<MediaBox> {
         (Some(CardVideo::Provider(player)), _) => {
             let aspect = player
                 .as_ref()
-                .map_or(PLAYER_ASPECT, |player| player.aspect);
+                .map_or(PLAYER_ASPECT, ProviderPlayer::aspect);
             Some(filled(aspect, bounds))
         }
         (Some(CardVideo::Clip { size, .. }), _) => Some(media_box(*size, bounds)),
@@ -318,11 +349,24 @@ fn video(
     // The server sets a type only on a video it relays (`/embeds/{id}/video`); a provider's
     // player page has none.
     let Some(mime) = mime else {
-        let player = video
+        let mut player = video
             .url
             .as_deref()
             .and_then(ProviderPlayer::from_embed_address)
             .or(named);
+        // oEmbed reports a suggested viewport. Its thumbnail can have an entirely
+        // different aspect and the suggested pixels are not a resolution cap.
+        if let Some(player) = &mut player
+            && let MediaSize::Exact {
+                width_px,
+                height_px,
+            } = size(video)
+        {
+            player.size = MediaSize::Shape {
+                width_px,
+                height_px,
+            };
+        }
         return Some(CardVideo::Provider(player));
     };
     let size = match size(video) {
@@ -366,6 +410,26 @@ fn text(value: Option<&str>) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_owned)
+}
+
+/// Match a bare shared post to its canonical page only when the post path survives
+/// intact. The original host and query must be used both for display and for navigation.
+fn shared_post(source: &str, page: &PageLink) -> Option<PageLink> {
+    let source = source.trim();
+    if source == page.address || source.contains(char::is_whitespace) {
+        return None;
+    }
+    let shared = url::Url::parse(source).ok()?;
+    let canonical = url::Url::parse(&page.address).ok()?;
+    let path = shared.path().trim_end_matches('/');
+    if !shared.username().is_empty()
+        || shared.password().is_some()
+        || path != canonical.path().trim_end_matches('/')
+        || path.split('/').filter(|part| !part.is_empty()).count() < 2
+    {
+        return None;
+    }
+    page_link(source)
 }
 
 fn page_link(address: &str) -> Option<PageLink> {

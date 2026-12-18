@@ -116,6 +116,7 @@ internal val conversationSwitches: List<ConversationSwitch>
 internal fun ConversationSettings(scope: AccountScope, serverName: String, onBack: () -> Unit) {
     val prefs = LocalClientPreferences.current
     var highlights by remember { mutableStateOf(false) }
+    var cardLinks by remember { mutableStateOf(false) }
     var compacting by remember { mutableStateOf(false) }
     var storing by remember { mutableStateOf(false) }
     val switches = conversationSwitches.groupBy { it.group }
@@ -124,7 +125,13 @@ internal fun ConversationSettings(scope: AccountScope, serverName: String, onBac
         onBack,
         Modifier.testTag("conversation-settings"),
         scope = ui(R.string.scope_device),
-    ) {
+        preview =
+            if (cardLinks) {
+                { CardLinkSample(prefs.cardLinks) }
+            } else null,
+        sheetOpen = cardLinks,
+    ) { previewBottom ->
+        if (cardLinks) CardLinkSheet(previewBottom) { cardLinks = false }
         ConversationGroup.entries.forEach { group ->
             RowGroup(label = ui(group.labelId)) {
                 switches[group].orEmpty().forEach { entry ->
@@ -161,6 +168,15 @@ internal fun ConversationSettings(scope: AccountScope, serverName: String, onBac
                             end = RowEnd.Choice(prefs.videoStorage.label),
                             target = "video-storage",
                             onClick = { storing = true },
+                        )
+                    }
+                if (group == ConversationGroup.Media)
+                    row {
+                        SettingRow(
+                            ui(R.string.card_links),
+                            end = RowEnd.Choice(ui(prefs.cardLinks.labelId)),
+                            target = "card-links",
+                            onClick = { cardLinks = true },
                         )
                     }
                 // The highlights follow the conversation's own switches (desktop §8's order).

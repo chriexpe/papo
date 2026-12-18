@@ -471,8 +471,13 @@ fn app(shell: &Shell, look: &Look, cx: &Cx<Shell>) -> El {
         .key("conversation")
         // Where the drop card centres while files are dragged in.
         .on_drawn_layout_tx(|shell: &mut Shell, rect, tx| {
+            // Media bounds depend on the measured column. A position-only move
+            // can skip layout, but a resize must refit posters before playback.
+            let previous = shell.conversation_rect;
             shell.conversation_rect = rect;
-            tx.live_only();
+            if previous[2..] == rect[2..] {
+                tx.live_only();
+            }
         })
         // A landmark, so F6 reaches it (`docs/design.md` §12).
         .role("main")

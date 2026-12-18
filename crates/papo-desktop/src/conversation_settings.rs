@@ -16,7 +16,7 @@
 //! holds. What each one changes is its reader's (the composer, the
 //! timeline, the look).
 
-use papo_sdk_ui::{EmbedSizeSetting, MediaSizeSetting};
+use papo_sdk_ui::{EmbedSizeSetting, LinkDisplay, MediaSizeSetting};
 use rune::prefs::Prefs;
 use serde_json::{Value, json};
 
@@ -60,6 +60,8 @@ const KEEP_PLAYING_KEY: &str = "keep_playing_hidden";
 const EMBED_SIZE_KEY: &str = "embed_size";
 /// Show link previews.
 const LINK_PREVIEWS_KEY: &str = "link_previews";
+/// How to show links that have a card.
+const LINK_DISPLAY_KEY: &str = "card_link_display";
 const COMPACT_VIDEOS_KEY: &str = "compact_videos_mode";
 /// The earlier switch, on meaning Keep quality.
 const COMPACT_VIDEOS_SWITCH_KEY: &str = "compact_videos";
@@ -108,6 +110,8 @@ pub(crate) struct ConversationSettings {
     pub(crate) embed_size: EmbedSizeSetting,
     /// Messages draw cards for their links; off, the links stay text and nothing is reserved.
     pub(crate) link_previews: bool,
+    /// How to draw addresses that have a visible card.
+    pub(crate) link_display: LinkDisplay,
     /// What videos attached from now on carry (D7d): off by default. Never retroactive: a
     /// draft keeps each tile's own choice.
     pub(crate) compact_videos: CompactVideos,
@@ -157,6 +161,7 @@ impl Default for ConversationSettings {
             keep_playing: KeepPlaying::default(),
             embed_size: EmbedSizeSetting::Medium,
             link_previews: true,
+            link_display: LinkDisplay::default(),
             compact_videos: CompactVideos::Off,
             video_storage: VideoStorage::default(),
         }
@@ -211,6 +216,11 @@ impl ConversationStore {
             embed_size: saved_size(prefs, EMBED_SIZE_KEY)
                 .map_or(defaults.embed_size, SavedSize::embed),
             link_previews: switch(LINK_PREVIEWS_KEY, defaults.link_previews),
+            link_display: match prefs.get::<String>(LINK_DISPLAY_KEY).as_deref() {
+                Some("whole") => LinkDisplay::Whole,
+                Some("one_line") => LinkDisplay::OneLine,
+                _ => defaults.link_display,
+            },
             compact_videos: prefs
                 .get::<String>(COMPACT_VIDEOS_KEY)
                 .and_then(|saved| CompactVideos::of_saved(&saved))
@@ -313,6 +323,14 @@ fn entries(settings: &ConversationSettings) -> Vec<(&'static str, Value)> {
             SavedSize::of_embed(settings.embed_size).value(),
         ),
         (LINK_PREVIEWS_KEY, json!(settings.link_previews)),
+        (
+            LINK_DISPLAY_KEY,
+            json!(match settings.link_display {
+                LinkDisplay::Whole => "whole",
+                LinkDisplay::OneLine => "one_line",
+                LinkDisplay::InCard => "in_card",
+            }),
+        ),
         (COMPACT_VIDEOS_KEY, json!(settings.compact_videos.saved())),
         (VIDEO_STORAGE_KEY, json!(settings.video_storage.saved())),
     ]
@@ -381,6 +399,7 @@ mod tests {
         changed.autoplay_videos = Some(true);
         changed.embed_size = EmbedSizeSetting::custom(304, 168);
         changed.link_previews = false;
+        changed.link_display = papo_sdk_ui::LinkDisplay::OneLine;
         let written = store.change(changed).expect("a write");
         store.write_of(&written).run().unwrap();
         assert_eq!(store.written(written, true), None);

@@ -37,6 +37,8 @@ pub use embed_authoring::{
     EmbedInputPart, EmbedInputProblem, MAX_EMBED_FIELDS, MAX_EMBED_TEXT_CHARS, MAX_EMBEDS,
     authored_card, check_custom_embeds, editable_custom_embeds,
 };
+mod card_display;
+pub use card_display::{CardAddress, CardText, LinkDisplay, portrait_tile};
 mod link_preview;
 pub use link_preview::{
     CardDetails, CardField, CardKind, CardPicture, CardQuote, CardVideo, LinkCard, LinkPreview,

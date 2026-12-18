@@ -217,6 +217,7 @@ impl Shell {
     /// What a copy reads: the shown timeline as its rows are drawn.
     pub(super) fn copy_source(&self, open: &OpenTimeline) -> Source {
         Source {
+            display: self.conversations.settings().link_display,
             items: open.items.clone(),
             resources: open.resources.clone(),
             revealed: open.revealed.clone(),

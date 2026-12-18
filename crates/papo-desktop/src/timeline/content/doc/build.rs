@@ -104,6 +104,7 @@ impl Builder<'_, '_> {
             prefix: None,
             joint,
             jumbo: false,
+            single_line: false,
         }
     }
 
@@ -134,6 +135,7 @@ impl Builder<'_, '_> {
             prefix: None,
             joint,
             jumbo: false,
+            single_line: false,
         };
         self.inlines(&mut run, inlines);
         run

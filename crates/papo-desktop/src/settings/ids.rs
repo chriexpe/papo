@@ -157,6 +157,7 @@ pub(crate) enum RowId {
     EmbedMaxHeight,
     /// Show link previews.
     LinkPreviews,
+    CardLinks,
     /// Media › Animate GIFs and emoji.
     AnimateGifs,
     /// Media › Autoplay videos.
@@ -297,6 +298,7 @@ pub(crate) enum Change {
     Theme(Theme),
     Density(Density),
     Switch(RowId, bool),
+    CardLinks(papo_sdk_ui::LinkDisplay),
     Accent(Accent),
     Direction(Direction),
     /// A slider at `value`; `done` when the drag ends or a key moved it,
@@ -338,6 +340,7 @@ impl Change {
     /// The row it belongs to, for its danger line.
     pub(crate) fn row(&self) -> RowId {
         match self {
+            Change::CardLinks(_) => RowId::CardLinks,
             Change::Theme(_) => RowId::Theme,
             Change::Density(_) => RowId::Density,
             Change::Switch(row, _) | Change::Slider { row, .. } | Change::Hue(row, _) => *row,

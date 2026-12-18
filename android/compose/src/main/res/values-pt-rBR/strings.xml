@@ -703,6 +703,15 @@
     <string name="sign_in_error_keyring">"Não deu para guardar a senha neste aparelho."</string>
     <string name="sign_in_error_failed">"Algo deu errado."</string>
     <string name="someone">"Alguém"</string>
+    <string name="card_links">"Links que têm cartão"</string>
+    <string name="card_link_whole">"Inteiro"</string>
+    <string name="card_link_one_line">"Uma linha"</string>
+    <string name="card_link_in_card">"No cartão"</string>
+    <string name="card_link_open">"Abrir %1$s"</string>
+    <string name="card_link_sample_provider">"Notas de campo"</string>
+    <string name="card_link_sample_title">"Antes do amanhecer"</string>
+    <string name="card_link_sample_description">"Os últimos minutos de luar sobre a serra, pouco antes de o sol chegar ao vale."</string>
+    <string name="card_link_sample_footer">"2 min de leitura"</string>
     <string name="link_preview_label">"Pré-visualização de link, %1$s: %2$s"</string>
     <string name="link_preview_label_untitled">"Pré-visualização de link, %1$s"</string>
     <string name="provider_video_label">"Vídeo do %1$s, %2$s"</string>

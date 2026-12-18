@@ -200,3 +200,22 @@ pub(crate) fn settings_previews() -> &'static str {
 pub(crate) fn settings_previews_sub() -> &'static str {
     text!("settings.previews.sub")
 }
+
+/// The device's setting for addresses above cards.
+pub(crate) fn settings_card_links() -> &'static str {
+    text!("settings.card_link")
+}
+
+/// One segment of the card link preference.
+pub(crate) fn card_link_choice(mode: papo_sdk_ui::LinkDisplay) -> &'static str {
+    match mode {
+        papo_sdk_ui::LinkDisplay::Whole => text!("settings.card_link.whole"),
+        papo_sdk_ui::LinkDisplay::OneLine => text!("settings.card_link.one_line"),
+        papo_sdk_ui::LinkDisplay::InCard => text!("settings.card_link.in_card"),
+    }
+}
+
+/// Spoken destination of the link below the card.
+pub(crate) fn card_address(host: &str) -> String {
+    template!("embed.address", "host" => host)
+}

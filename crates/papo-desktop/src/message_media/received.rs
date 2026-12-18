@@ -149,9 +149,11 @@ pub(crate) struct MediaStyle {
     /// The largest box a video takes (Video size, §14.9).
     pub(crate) video_bounds: MediaBounds,
     /// The largest box a link card's picture or a provider's poster takes (Embed size, §15.7).
-    pub(crate) embed_bounds: MediaBounds,
+    pub(crate) embed_bounds: crate::link_cards::EmbedBounds,
     /// Show link previews: messages draw their cards (§15.7).
     pub(crate) previews: bool,
+    /// Address format when previews are enabled.
+    pub(crate) link_display: papo_sdk_ui::LinkDisplay,
     /// Videos: what plays and where each is.
     pub(crate) videos: VideoView,
     /// Each read video's frames.
@@ -210,6 +212,15 @@ pub(crate) fn media_element_key(at: MediaAt) -> String {
 }
 
 impl MediaStyle {
+    /// When no card is rendered, the original message is the only way to reach the link.
+    pub(crate) fn displayed_links(&self) -> papo_sdk_ui::LinkDisplay {
+        if self.previews {
+            self.link_display
+        } else {
+            papo_sdk_ui::LinkDisplay::Whole
+        }
+    }
+
     /// Media within `bounds`, nothing loaded, saved or sent from this device yet.
     #[cfg(test)]
     pub(crate) fn new(bounds: MediaBounds) -> MediaStyle {
@@ -224,8 +235,12 @@ impl MediaStyle {
             revealed: Arc::default(),
             viewing: None,
             video_bounds: bounds,
-            embed_bounds: bounds,
+            embed_bounds: crate::link_cards::EmbedBounds {
+                regular: bounds,
+                portrait: bounds,
+            },
             previews: true,
+            link_display: papo_sdk_ui::LinkDisplay::default(),
             videos: VideoView::default(),
             video_surfaces: Arc::default(),
             video_attention: None,

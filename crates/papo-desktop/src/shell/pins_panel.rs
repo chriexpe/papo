@@ -238,8 +238,8 @@ fn list(shell: &Shell, open: &OpenTimeline, style: &Style, max_height_pt: f32) -
         f32::INFINITY,
         max_height_pt * papo_sdk_ui::HOST_HEIGHT_SHARE,
     );
-    style.media.embed_bounds = papo_sdk_ui::MediaBounds::of_max_size(
-        shell.conversations.settings().embed_size.max_size_pt(),
+    style.media.embed_bounds = crate::link_cards::EmbedBounds::new(
+        shell.conversations.settings().embed_size,
         f32::INFINITY,
         max_height_pt * papo_sdk_ui::HOST_HEIGHT_SHARE,
     );

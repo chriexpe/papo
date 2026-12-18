@@ -6,6 +6,12 @@ use rune::TextStyle;
 
 use super::{Font, TYPE_BODY_PT, WEIGHT_SEMIBOLD};
 
+/// The gap and smallest usable column beside a portrait, in points.
+pub(crate) const PORTRAIT_GAP_PT: f32 = 12.0;
+pub(crate) const PORTRAIT_COLUMN_PT: f32 = 120.0;
+pub(crate) const PORTRAIT_LINES: u32 = 8;
+pub(crate) const CARD_ADDRESS_HEIGHT_PT: f32 = 22.0;
+pub(crate) const CARD_ADDRESS_ICON_PT: f32 = 13.0;
 /// The rule on a card's left edge, in points.
 pub(crate) const CARD_RULE_PT: f32 = 2.0;
 /// The contrast the rule keeps on the message list (§15.1).

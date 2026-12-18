@@ -515,6 +515,7 @@ fn assert_near(actual: f32, expected: f32, what: &str) {
 
 mod app_badge;
 mod audio;
+mod card_display;
 mod changes;
 mod content;
 mod controls;

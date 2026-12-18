@@ -154,7 +154,8 @@ pub(crate) type ReceivedSignature = (
     usize,
     Vec<AttachmentState>,
     Vec<PreviewState>,
-    [u32; 6],
+    [u32; 8],
+    papo_sdk_ui::LinkDisplay,
     bool,
     u32,
 );
@@ -209,6 +210,10 @@ pub(super) fn previews_of<S: TimelineHost>(
     let (at, _) = received?;
     let lead_gap_pt = crate::link_cards::rule_gap_pt(look, style.layout.density);
     crate::link_cards::view::previews::<S>(
+        super::TimelineKey {
+            account: at.account,
+            channel: at.channel,
+        },
         *at,
         row_message.message,
         &style.media,
@@ -278,9 +283,12 @@ pub(crate) fn received_signature(
             media.bounds.max_height_pt.to_bits(),
             media.video_bounds.max_width_pt.to_bits(),
             media.video_bounds.max_height_pt.to_bits(),
-            media.embed_bounds.max_width_pt.to_bits(),
-            media.embed_bounds.max_height_pt.to_bits(),
+            media.embed_bounds.regular.max_width_pt.to_bits(),
+            media.embed_bounds.regular.max_height_pt.to_bits(),
+            media.embed_bounds.portrait.max_width_pt.to_bits(),
+            media.embed_bounds.portrait.max_height_pt.to_bits(),
         ],
+        media.displayed_links(),
         media.reduced_motion,
         media.video_volume.to_bits(),
     )
@@ -316,7 +324,14 @@ fn card_pictures(at: MediaAt, preview: &LinkPreview, media: &MediaStyle) -> Vec<
         }
         _ => None,
     };
-    cells.chain(author).collect()
+    let icon = match card.details.site_icon {
+        Some(papo_sdk::MediaSource::EmbedPicture { embed, picture }) => {
+            let key = MediaKey::gallery(at.account, embed, picture);
+            Some(state_of(at, Some(key), false, media))
+        }
+        _ => None,
+    };
+    cells.chain(author).chain(icon).collect()
 }
 
 /// Whether a card writes a date, which names today and yesterday by the day it is drawn.

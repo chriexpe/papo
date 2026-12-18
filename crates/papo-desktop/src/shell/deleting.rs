@@ -162,8 +162,8 @@ pub(super) fn delete_confirm(shell: &Shell, style: &Style) -> Option<El> {
         f32::INFINITY,
         shell.conversation_rect[3] * papo_sdk_ui::DIALOG_HEIGHT_SHARE,
     );
-    style.media.embed_bounds = papo_sdk_ui::MediaBounds::of_max_size(
-        shell.conversations.settings().embed_size.max_size_pt(),
+    style.media.embed_bounds = crate::link_cards::EmbedBounds::new(
+        shell.conversations.settings().embed_size,
         f32::INFINITY,
         shell.conversation_rect[3] * papo_sdk_ui::DIALOG_HEIGHT_SHARE,
     );

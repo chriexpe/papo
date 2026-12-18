@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.papo.sdk.generated.FfiBlock
@@ -58,10 +59,16 @@ internal fun MessageText(
     blocks: List<FfiBlock>,
     onActions: () -> Unit = {},
     prefix: MessageTextPrefix? = null,
+    singleLines: List<ULong> = emptyList(),
 ) {
     val leadsWithText = blocks.firstOrNull() is FfiBlock.Paragraph
     if (prefix != null && !leadsWithText) MarkdownPrefix(prefix)
-    MarkdownBlocks(blocks, onActions, prefix = prefix.takeIf { leadsWithText })
+    MarkdownBlocks(
+        blocks,
+        onActions,
+        prefix = prefix.takeIf { leadsWithText },
+        singleLines = singleLines,
+    )
 }
 
 @Composable
@@ -80,6 +87,7 @@ private fun MarkdownBlocks(
     onActions: () -> Unit,
     depth: Int = 0,
     prefix: MessageTextPrefix? = null,
+    singleLines: List<ULong> = emptyList(),
 ) {
     if (depth > 64) return
     val bodyStyle =
@@ -90,7 +98,13 @@ private fun MarkdownBlocks(
         blocks.forEachIndexed { index, block ->
             val first = prefix.takeIf { index == 0 }
             when (block) {
-                is FfiBlock.Paragraph -> MarkdownInline(block.inlines, bodyStyle, prefix = first)
+                is FfiBlock.Paragraph ->
+                    MarkdownInline(
+                        block.inlines,
+                        bodyStyle,
+                        prefix = first,
+                        singleLine = index.toULong() in singleLines,
+                    )
                 is FfiBlock.Heading ->
                     MarkdownInline(
                         block.inlines,
@@ -232,6 +246,7 @@ private fun MarkdownInline(
     style: TextStyle,
     textAlign: TextAlign = TextAlign.Start,
     prefix: MessageTextPrefix? = null,
+    singleLine: Boolean = false,
 ) {
     val scope = LocalAccountScope.current
     val openProfile by rememberUpdatedState(LocalOpenProfile.current)
@@ -367,6 +382,8 @@ private fun MarkdownInline(
         style = style,
         lineHeight = if (jumbo) 80.sp else style.lineHeight,
         textAlign = textAlign,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
         modifier =
             Modifier.then(if (textAlign != TextAlign.Start) Modifier.fillMaxWidth() else Modifier),
     )

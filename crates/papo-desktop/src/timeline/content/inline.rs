@@ -85,6 +85,9 @@ pub(super) fn text<S: TimelineHost>(
         .strikes(marks.strikes)
         .selectable(true)
         .selection_color(draw.look.palette.text_selection);
+    if run.single_line {
+        el = el.truncate();
+    }
     for range in uncopied {
         el = el.uncopied(range);
     }

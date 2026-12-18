@@ -1,5 +1,5 @@
 //! The provider viewer drawn (`docs/design.md` §15.5): only a provider's page uses this shell.
-//! Black at 92 % over the whole window, the same player 16 : 9 and centred with 64 pt clear at
+//! Black at 92 % over the whole window, the same player fitted and centred with 64 pt clear at
 //! the top and 24 at the sides, and §14.8's two pills, dark in every theme: on the left the
 //! provider's letter tile, the title at 600, then the provider, the sender and the time; on the
 //! right Open in browser, Copy link and ✕. There is no zoom, Save or Jump: a page can't offer

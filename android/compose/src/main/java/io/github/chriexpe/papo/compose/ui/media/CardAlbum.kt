@@ -167,7 +167,7 @@ internal fun CardLeadPicture(
  * text alternative after the count when the server sent one.
  */
 @Composable
-private fun BoxScope.PictureCell(
+internal fun BoxScope.PictureCell(
     picture: FfiCardPicture,
     index: Int,
     count: Int,

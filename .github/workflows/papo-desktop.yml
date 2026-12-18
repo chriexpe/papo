@@ -48,7 +48,10 @@ jobs:
           # Private session-bus tests need the daemon independently of GStreamer.
           brew install dbus pkgconf
           dbus-daemon --version
-          scripts/papo-desktop-macos.sh --provision-only
+      - uses: ./.github/actions/provision-gstreamer-macos
+        timeout-minutes: 15
+      - name: Configure GStreamer and check media plugins
+        run: |
           framework=/Library/Frameworks/GStreamer.framework/Versions/1.0
           # Unlike the DMG, cargo test runs the executables directly from target/.
           echo "PKG_CONFIG_PATH=$framework/lib/pkgconfig" >> "$GITHUB_ENV"

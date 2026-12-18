@@ -45,6 +45,7 @@ def select(paths, full=False):
         "desktop": shared_sdk or calls or arch or gst_download or touches(
             "crates/papo-desktop/", "packaging/", "assets/icons/",
             "scripts/papo-desktop-", ".github/workflows/papo-desktop.yml",
+            ".github/actions/provision-gstreamer-macos/",
         ),
         "compose": android or media_crates or gradle or media or bindings or touches(
             "android/compose/", "scripts/compose-instrumentation.sh",

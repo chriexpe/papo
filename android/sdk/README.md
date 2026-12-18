@@ -231,5 +231,5 @@ ledger rather than combined into an unqualified green run.
 
 Physical microphone and camera ownership, encoded call transport, MediaProjection permission and
 lifecycle behavior, and prolonged resource/power measurements remain platform acceptance work.
-Production Compose migration, foreground service/PiP integration and activation of SDK push belong
-to their approved later scope. The R5 gate still applies before production SDK push is enabled.
+Compose owns Firebase registration and wake scheduling. Verify delivery and cleanup on a configured
+physical device with a backend and relay that support Android data-only push.

@@ -2,7 +2,9 @@
 
 use crate::{AccountId, ClientError, ClientHandle};
 mod account;
+mod ordinary;
 use account::catch_up;
+pub(crate) use account::prepare_push_cursor;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -114,6 +116,19 @@ impl ClientHandle {
         account: AccountId,
         deadline: Instant,
     ) -> Result<BackgroundReport, ClientError> {
+        self.push_wake_with_hint(account, None, deadline).await
+    }
+
+    /// Also checks an ordinary channel post absent from the inbox. The optional
+    /// (channel, message) pair only selects a row from authorized recent history.
+    /// # Errors
+    /// Rejects an unavailable account or closed executor.
+    pub async fn push_wake_with_hint(
+        &self,
+        account: AccountId,
+        hint: Option<(crate::Uuid, crate::Uuid)>,
+        deadline: Instant,
+    ) -> Result<BackgroundReport, ClientError> {
         let expected = self.account_shell(account)?;
         let this = self.clone();
         let dropped = CancelOnDrop(CancellationToken::new());
@@ -124,12 +139,20 @@ impl ClientHandle {
                 deadline,
                 CancellationToken::new(),
                 token,
-                Some(expected),
+                Some(PushTarget {
+                    session: expected,
+                    hint,
+                }),
             )
             .await
         })
         .await
     }
+}
+
+struct PushTarget {
+    session: crate::Session,
+    hint: Option<(crate::Uuid, crate::Uuid)>,
 }
 
 struct CancelOnDrop(CancellationToken);
@@ -143,7 +166,7 @@ async fn run(
     deadline: Instant,
     cancel: CancellationToken,
     dropped: CancellationToken,
-    expected: Option<crate::Session>,
+    expected: Option<PushTarget>,
 ) -> Result<BackgroundReport, ClientError> {
     let preemption = {
         let token = client
@@ -154,6 +177,7 @@ async fn run(
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         token.child_token()
     };
+    let hint = expected.as_ref().and_then(|target| target.hint);
     let accounts = expected.map_or_else(
         || {
             client
@@ -165,7 +189,7 @@ async fn run(
                 .map(|a| (a.id, client.account_shell(a.id)))
                 .collect::<Vec<_>>()
         },
-        |session| vec![(session.account(), Ok(session))],
+        |target| vec![(target.session.account(), Ok(target.session))],
     );
     let mut report = BackgroundReport::default();
     if client.inner.background.interactive.load(Ordering::Acquire) > 0 {
@@ -187,7 +211,7 @@ async fn run(
         let slots = Arc::clone(&slots);
         jobs.spawn(async move {
             let (outcome, deliveries) =
-                account_job(session, slots, preemption, cancel, dropped, deadline).await;
+                account_job(session, slots, preemption, cancel, dropped, deadline, hint).await;
             (BackgroundAccountResult { account, outcome }, deliveries)
         });
     }
@@ -247,6 +271,7 @@ async fn account_job(
     cancel: CancellationToken,
     dropped: CancellationToken,
     deadline: Instant,
+    hint: Option<(crate::Uuid, crate::Uuid)>,
 ) -> (BackgroundOutcome, Vec<crate::NotificationDelivery>) {
     let mut deliveries = Vec::new();
     let work = async {
@@ -257,7 +282,7 @@ async fn account_job(
             .acquire()
             .await
             .map_err(|_| crate::NotificationError::from(ClientError::Closed))?;
-        catch_up(&session, &mut deliveries).await
+        catch_up(&session, &mut deliveries, hint).await
     };
     let result = tokio::select! {
         biased;

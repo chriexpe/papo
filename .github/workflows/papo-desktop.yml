@@ -57,6 +57,9 @@ jobs:
           echo "GST_PLUGIN_SCANNER_1_0=$framework/libexec/gstreamer-1.0/gst-plugin-scanner" >> "$GITHUB_ENV"
           "$framework/bin/gst-inspect-1.0" --exists qtdemux
           "$framework/bin/gst-inspect-1.0" --exists h264parse
+          # Without the echo reference the handover tests return before playing audio.
+          "$framework/bin/gst-inspect-1.0" --exists webrtcdsp
+          "$framework/bin/gst-inspect-1.0" --exists webrtcechoprobe
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.CLIPPY_TOOLCHAIN }}

@@ -94,7 +94,17 @@ class ProviderPlayerTest {
                 input{position:absolute;left:0;bottom:0;width:100%;height:24%;margin:0}</style>
                 <video id="video" loop playsinline src="data:video/mp4;base64,$clip"></video>
                 <input id="seek" type="range" min="0" max="100" value="60" oninput="video.currentTime=this.value/100*video.duration">
-                <script>video.onclick=()=>video.paused?video.play():video.pause();</script>
+                <script>
+                    window.playState = "waiting for tap";
+                    video.onclick = async () => {
+                        if (!video.paused) return video.pause();
+                        window.playState = "requested";
+                        try {
+                            await video.play();
+                            window.playState = "playing";
+                        } catch (error) { window.playState = error.name; }
+                    };
+                </script>
             """
                     .trimIndent(),
                 "text/html",
@@ -155,9 +165,22 @@ class ProviderPlayerTest {
     }
 
     private fun playInline() {
+        // The first draw can precede Chromium receiving focus from the new activity.
+        activity.onActivity { assertTrue(web.requestFocusFromTouch()) }
+        compose.waitUntil(10_000) {
+            js(
+                "document.hasFocus() && document.elementFromPoint(innerWidth*.5, innerHeight*.35) === video"
+            ) == "true"
+        }
         tap(.5f, .35f)
-        compose.waitUntil(15_000) {
-            js("video.webkitDecodedFrameCount > 2 && !video.paused") == "true"
+        try {
+            compose.waitUntil(15_000) {
+                js("video.webkitDecodedFrameCount > 2 && !video.paused") == "true"
+            }
+        } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {
+            val details =
+                js("[playState, video.paused, video.readyState, video.webkitDecodedFrameCount]")
+            throw AssertionError("Inline video did not start: $details", error)
         }
     }
 

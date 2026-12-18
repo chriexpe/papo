@@ -39,6 +39,11 @@ class MainActivity : ComponentActivity() {
         application.updates.check()
     }
 
+    override fun onResume() {
+        super.onResume()
+        application.notifications.push.refreshPermission()
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         consumeRecovery(intent)

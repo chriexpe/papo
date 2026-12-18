@@ -13,9 +13,12 @@ pub(super) async fn register(
     device: PushDevice,
 ) -> Result<PushRegistration, NotificationError> {
     // A revoked or signing-out session is refused at once, not after queueing behind cleanup.
-    validate(session, session.inner.epochs.current().generation)?;
-    let _serial = session.client.inner.push.serial.lock().await;
     let epoch = session.inner.epochs.current();
+    validate(session, epoch.generation)?;
+    if device.platform == "android" {
+        crate::background::prepare_push_cursor(session, &epoch).await?;
+    }
+    let _serial = session.client.inner.push.serial.lock().await;
     validate(session, epoch.generation)?;
     let registry = &session.client.inner.registry;
     let records = registry.push_records(session.account().server()).await?;

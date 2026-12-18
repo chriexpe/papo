@@ -1,4 +1,4 @@
-//! Typed push registration capabilities only; the production Android app remains behind the R5 gate.
+//! Typed push registration. Platform clients own provider tokens and permission changes.
 
 use crate::{
     notification_error::FfiNotificationError, notifications::FfiNotifications, secret::SecretBytes,

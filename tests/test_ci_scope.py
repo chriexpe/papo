@@ -39,6 +39,8 @@ class ScopeTests(TestCase):
             self.assertTrue(jobs["compose"] and jobs["native"])
 
     def test_packaging_changes(self):
+        jobs = select(["scripts/ci-gstreamer-download.sh"])
+        self.assertTrue(jobs["desktop"] and jobs["compose"] and jobs["native"])
         for path in ["packaging/aur/PKGBUILD.in", "scripts/papo-desktop-install-test.ps1",
                      "scripts/papo-desktop-macos-libs.py", "packaging/flatpak/app.yml"]:
             self.assertTrue(select([path])["desktop"])

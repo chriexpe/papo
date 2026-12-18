@@ -226,3 +226,18 @@ fn reopening_an_interrupted_cleanup_publishes_unknown_without_replaying_it() {
         assert_eq!(record.attempt, 2);
     });
 }
+
+#[test]
+fn only_android_registration_requests_data_only_delivery() {
+    let mut device = super::PushDevice {
+        token: "synthetic".into(),
+        platform: "android".into(),
+        device_name: None,
+        provider: "fcm".into(),
+        app_id: "fixture".into(),
+    };
+    assert_eq!(device.put_body().unwrap().data_only, Some(true));
+    assert_eq!(device.delete_body().unwrap().data_only, None);
+    device.platform = "ios".into();
+    assert_eq!(device.put_body().unwrap().data_only, None);
+}

@@ -27,7 +27,8 @@ def select(paths, full=False):
         "android/gradle", "android/settings.gradle", "android/build.gradle",
         ".github/actions/install-cargo-ndk/",
     )
-    media = touches(".github/actions/provision-gstreamer-android/", "scripts/ci-apt.sh")
+    gst_download = touches("scripts/ci-gstreamer-download.sh")
+    media = gst_download or touches(".github/actions/provision-gstreamer-android/", "scripts/ci-apt.sh")
     bindings = touches(
         "android/sdk/", "scripts/papo-sdk-android.sh", "scripts/papo-sdk-android-release.sh",
     )
@@ -41,7 +42,7 @@ def select(paths, full=False):
     return {
         "workspace": media_crates or arch or touches("tests/call-sfu/client/"),
         "deps": all_jobs or arch or touches("scripts/ci-apt.sh"),
-        "desktop": shared_sdk or calls or arch or touches(
+        "desktop": shared_sdk or calls or arch or gst_download or touches(
             "crates/papo-desktop/", "packaging/", "assets/icons/",
             "scripts/papo-desktop-", ".github/workflows/papo-desktop.yml",
         ),

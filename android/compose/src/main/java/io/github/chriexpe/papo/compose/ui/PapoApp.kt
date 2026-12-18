@@ -164,6 +164,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
     val coroutines = rememberCoroutineScope()
     var feedback by remember { mutableStateOf("") }
     val registry = rememberServerList(client) { feedback = ui(R.string.could_not_open_server) }
+    PushCleanup(client, registry.list.removals.items)
     val entry = remember(client) { AccountEntry(client, coroutines) }
     RestoreSelection(entry)
     val servers = registry.list.shownServers()
@@ -218,8 +219,7 @@ private fun PapoShell(client: FfiClient, application: PapoApplication) {
             scope.account.userId == conversationUser
     /**
      * Sign out as desktop does: the server ends the session (`logout`), then the SDK forgets the
-     * account. Like desktop, a failure of either is not shown; the SDK's account list says what
-     * remains.
+     * account. The registry keeps any unresolved push cleanup visible after sign-out.
      */
     fun signOut(account: FfiAccountId) {
         tab = AppTab.Servers

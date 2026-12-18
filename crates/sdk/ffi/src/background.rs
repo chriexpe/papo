@@ -155,6 +155,29 @@ impl FfiClient {
             .into())
     }
 
+    /// Resolves an untrusted channel and message hint only against authenticated history.
+    /// # Errors
+    /// Returns invalid identity, deadline, cancellation and dispatch errors as for push wake.
+    pub async fn push_message_wake(
+        &self,
+        account: FfiAccountId,
+        channel_id: &str,
+        message_id: &str,
+        timeout_ms: u64,
+        cancellation: Arc<FfiBackgroundCancellation>,
+    ) -> Result<FfiBackgroundReport, FfiError> {
+        use crate::identity::parse_uuid;
+        let ids = (parse_uuid(channel_id)?, parse_uuid(message_id)?);
+        let deadline = tokio::time::Instant::now()
+            .checked_add(Duration::from_millis(timeout_ms))
+            .ok_or(FfiError::InvalidInput)?;
+        tokio::select! {
+            biased;
+            () = cancellation.cancel.cancelled() => Err(FfiError::Cancelled),
+            report = self.handle.push_wake_with_hint(account.try_into()?, Some(ids), deadline) => Ok(report?.into()),
+        }
+    }
+
     /// Uses a push payload only as an account wake hint, then fetches authoritative SDK records.
     ///
     /// # Errors

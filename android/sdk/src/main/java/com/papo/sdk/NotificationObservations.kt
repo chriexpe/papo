@@ -34,8 +34,8 @@ fun FfiNotifications.accountPolicies(): Flow<FfiAccountNotificationEvent> =
 
 /**
  * One native presentation consumer of already SDK-claimed deliveries. This flow never broadcasts or
- * persists a second claim ledger. Validate the held target immediately before OS presentation.
- * Availability of this adapter does not enable production SDK push; that still requires R5.
+ * persists a second claim ledger. Validate the held target immediately before OS presentation. The
+ * Compose app schedules push wakes separately from this live consumer.
  */
 fun FfiSession.notificationDeliveries(): Flow<FfiNotificationDelivery> =
     sdkObservation(

@@ -1,3 +1,15 @@
+## Before upgrading to Papo 2 / Antes de atualizar para o Papo 2
+
+**Save drafts and finish sending pending messages before you upgrade.** Papo 2 starts with a new local profile. Add your servers and sign in again. Saved sessions, preferences, drafts and pending sends from 0.9.0 do not carry over. Papo 2 leaves the previous client’s files in place. Messages already on your servers remain there.
+
+**Salve os rascunhos e termine de enviar as mensagens pendentes antes de atualizar.** O Papo 2 começa com um novo perfil local. Adicione seus servidores e entre novamente. Sessões salvas, preferências, rascunhos e envios pendentes da versão 0.9.0 não são transferidos. O Papo 2 mantém os arquivos da versão anterior no aparelho. As mensagens já enviadas continuam nos servidores.
+
+## Android notifications / Notificações no Android
+
+Allow notifications in Settings. Push uses Firebase for the selected account on each server. Server operators need Android data-only support ([backend #66](https://github.com/Papo-Chat/papo-backend/pull/66)) and a compatible push configuration. A relay must preserve data-only delivery. Other accounts and devices without push rely on the live connection and periodic checks, which Android can delay.
+
+Permita as notificações nas configurações. O push usa o Firebase para a conta selecionada em cada servidor. Os administradores precisam de suporte a mensagens só com dados no Android ([backend #66](https://github.com/Papo-Chat/papo-backend/pull/66)) e de uma configuração de push compatível. Se houver um relay, ele deve encaminhar apenas os dados, sem acrescentar uma notificação. As outras contas e os aparelhos sem push usam a conexão em tempo real e verificações periódicas, que o Android pode adiar.
+
 ## Installing on Windows / Instalando no Windows
 
 **Windows 10 22H2 and Windows 11, x64.** Download `Papo-<version>-windows-x86_64.exe` from this release. The installer is unsigned, so Windows may warn that the publisher is unknown. Check the file against its accompanying `.sha256` before opening it. It installs for your account without administrator access. GStreamer is included. Embedded players require the Microsoft Edge WebView2 Runtime. When Papo offers an update, download it and choose **Open installer**.
@@ -31,19 +43,17 @@
 ## Known limitations / Limitações conhecidas
 
 Messages and conversations
-- Every reply notifies the person you reply to; there is no switch to reply without mentioning yet.
-- There is no notifications inbox yet.
+- The notifications inbox is available on Android only.
 - "Copy message link" and a picture's "Copy link" aren't available.
-- Attachments can't be marked as spoilers yet.
 - Voice messages show as audio files, without a speed control.
 - A custom emoji deleted on the server disappears from the picker only after Papo reconnects.
 
 Search
-- The words you searched for aren't highlighted in the results, and the number of results isn't shown.
+- Search results don’t highlight the words you searched for. While more results are available, the count covers only those already loaded.
 - `has:image` and `has:video` aren't available (`has:file` finds any attachment), and you can't search all of one person's direct messages at once.
 
 Links and players
-- Links to pictures other than GIFs stay links.
+- Image previews depend on the media information supplied by the server.
 - Video posters from other sites don't show the video's length.
 - Vimeo videos open in the browser.
 - On macOS, the glass bars over a playing video tint it instead of blurring it.
@@ -55,19 +65,17 @@ People and calls
 - On AMD graphics, camera and screen video are encoded by the processor, not the graphics card.
 
 Mensagens e conversas
-- Toda resposta notifica a pessoa respondida; ainda não há como responder sem mencionar.
-- Ainda não há uma caixa de notificações.
+- A caixa de notificações está disponível apenas no Android.
 - "Copiar link da mensagem" e o "Copiar link" de uma imagem não estão disponíveis.
-- Ainda não dá para marcar anexos como spoiler.
 - Mensagens de voz aparecem como arquivos de áudio, sem controle de velocidade.
 - Um emoji próprio apagado no servidor some do seletor só depois que o Papo reconecta.
 
 Busca
-- As palavras buscadas não aparecem destacadas nos resultados, e o número de resultados não é mostrado.
+- A busca não destaca as palavras pesquisadas. Enquanto houver mais resultados, a contagem inclui apenas os que já foram carregados.
 - `has:image` e `has:video` não estão disponíveis (`has:file` encontra qualquer anexo), e não dá para buscar em todas as mensagens diretas de uma pessoa de uma vez.
 
 Links e players
-- Links para imagens que não sejam GIFs continuam como links.
+- A prévia de imagens depende dos dados de mídia enviados pelo servidor.
 - As capas de vídeos de outros sites não mostram a duração.
 - Vídeos do Vimeo abrem no navegador.
 - No macOS, as barras de vidro sobre um vídeo tocando o tingem em vez de desfocá-lo.

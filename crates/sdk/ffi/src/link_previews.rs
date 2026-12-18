@@ -87,7 +87,7 @@ impl FfiProviderPlayer {
             name: self.inner.provider.name().to_owned(),
             host: self.inner.provider.host().to_owned(),
             key: self.inner.provider.key().to_owned(),
-            aspect: self.inner.aspect,
+            aspect: self.inner.aspect(),
         }
     }
     /// Native playback calls this only after the user's play or allowed-site choice.

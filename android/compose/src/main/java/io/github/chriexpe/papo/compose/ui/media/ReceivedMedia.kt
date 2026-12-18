@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -438,22 +437,15 @@ internal fun CardMedia(
                 cardDisc = true,
             )
         }
-        if (portrait) Box(Modifier.fillMaxSize(), content = player)
-        else
-            ReservedMedia(
-                width,
-                height,
-                tag = "embed-${card.embedId}",
-                fixedFallback = true,
-                content = player,
-            )
+        CardPlayerFrame(card.embedId, portrait, width, height, content = player)
         return
     }
     if (provider != null) {
-        val (width, height) = picture?.size?.pixels() ?: (0 to 0)
+        // A video poster can be landscape even when its player is portrait.
+        val (width, height) = if (video == null) picture?.size?.pixels() ?: (0 to 0) else (0 to 0)
         val id = "${scope.account.serverId}/${scope.account.userId}/player/${card.embedId}"
         val name = card.provider.orEmpty()
-        ReservedMedia(width, height, tag = "embed-${card.embedId}", fixedFallback = true) {
+        val player: @Composable BoxScope.() -> Unit = {
             if (activePlayer == id) ProviderPlayer(provider.address(), onPlayer)
             else {
                 Box(
@@ -490,6 +482,8 @@ internal fun CardMedia(
                 }
             }
         }
+        val aspect = remember(provider) { provider.snapshot().aspect }
+        CardPlayerFrame(card.embedId, portrait, width, height, aspect, player)
         return
     }
     if (picture != null) {
@@ -528,8 +522,7 @@ private fun LinkCard(
     val address = remember(source, mode) { source.addressLine(mode) }
     val tile =
         remember(source) {
-            if (card.video is FfiCardVideo.Clip) source.portraitTile(180f, 320f)
-            else source.portraitTile(135f, 240f)
+            source.portraitTile(portraitBounds.widthPt, portraitBounds.heightPt)
         }
     val placement =
         CardPlacement(tile, address) {

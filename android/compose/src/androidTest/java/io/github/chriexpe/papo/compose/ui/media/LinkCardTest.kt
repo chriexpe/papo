@@ -4,6 +4,7 @@ package io.github.chriexpe.papo.compose.ui.media
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,8 +17,6 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.papo.sdk.generated.FfiCardKind
 import com.papo.sdk.generated.FfiLinkDisplay
-import com.papo.sdk.generated.FfiMediaBox
-import com.papo.sdk.generated.FfiMediaFit
 import dev.chrisbanes.haze.HazeState
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.session.AppLanguage
@@ -48,11 +47,12 @@ class LinkCardTest {
     @Test
     fun aPortraitKeepsItsHeightAndStacksOnlyWhenTheColumnIsNarrow() {
         val width = mutableStateOf(320.dp)
-        val reserved = mutableStateOf(FfiMediaBox(135f, 240f, FfiMediaFit.FILL))
+        val video = mutableStateOf(false)
         val caption = ui(R.string.card_link_sample_title)
         val description = mutableStateOf<String?>(caption)
         val title = mutableStateOf<String?>(null)
         var played = false
+        var playerStarts = 0
         compose.setContent {
             PapoTheme(prefs) {
                 Box(Modifier.width(width.value)) {
@@ -66,8 +66,16 @@ class LinkCardTest {
                             )
                             .copy(embedId = "sample", page = null)
                     val placement =
-                        CardPlacement(reserved.value) {
-                            PosterPlayDisc("Sample") { played = true }
+                        CardPlacement(portraitBounds) {
+                            if (video.value) {
+                                CardPlayerFrame("sample", true, 100, 150) {
+                                    DisposableEffect(Unit) {
+                                        playerStarts++
+                                        onDispose {}
+                                    }
+                                    PosterPlayDisc("Sample") { played = true }
+                                }
+                            }
                         }
                     LinkCardLayout(card, placement = placement) {}
                 }
@@ -86,11 +94,12 @@ class LinkCardTest {
         compose.runOnIdle { description.value = null }
         assertEquals(tile.height, bounds("link-card-sample").height, 1f)
         compose.runOnIdle {
-            reserved.value = FfiMediaBox(180f, 320f, FfiMediaFit.FILL)
+            video.value = true
             description.value = caption
         }
         val player = bounds("embed-sample")
-        assertTrue(player.width > tile.width)
+        assertEquals(tile.width, player.width, 1f)
+        assertEquals(tile.height, player.height, 1f)
         assertTrue(words().left > player.right)
         compose.onNodeWithContentDescription(ui(R.string.play_named, "Sample")).performClick()
         compose.runOnIdle {
@@ -103,6 +112,9 @@ class LinkCardTest {
             width.value = 250.dp
         }
         assertTrue(words().top > bounds("embed-sample").bottom)
+        compose.runOnIdle { width.value = 320.dp }
+        assertTrue(words().left > bounds("embed-sample").right)
+        compose.runOnIdle { assertEquals(1, playerStarts) }
     }
 
     @Test

@@ -169,8 +169,8 @@ fn matching_address(part: &Inline, pages: &[String]) -> Option<CardAddress> {
         .then(|| CardAddress::from_url(&url))
 }
 
-/// The reserved box of a single portrait card picture or relayed clip. Provider players
-/// retain their full player layout. Crop only the portion beyond 9:16, from the centre.
+/// The reserved box of a single portrait picture, clip or provider player.
+/// Pictures and clips crop beyond 9:16. A player needs its whole viewport for controls.
 /// Supply the platform tile width and available height as the bounds.
 #[must_use]
 pub fn portrait_tile(card: &LinkCard, bounds: MediaBounds) -> Option<MediaBox> {
@@ -194,7 +194,7 @@ impl LinkCard {
             return None;
         }
         let size = match &self.video {
-            Some(CardVideo::Provider(_)) => return None,
+            Some(CardVideo::Provider(player)) => player.as_ref()?.size,
             Some(CardVideo::Clip { size, .. }) => *size,
             None => self.pictures.first().or(self.picture.as_ref())?.size,
         };
@@ -212,7 +212,9 @@ impl LinkCard {
         if width_px == 0 || u64::from(width_px) * 4 > u64::from(height_px) * 3 {
             return None;
         }
-        if u64::from(width_px) * 16 >= u64::from(height_px) * 9 {
+        if matches!(self.video, Some(CardVideo::Provider(_)))
+            || u64::from(width_px) * 16 >= u64::from(height_px) * 9
+        {
             return Some(size);
         }
         // A crop of an exact image must still respect its native width.

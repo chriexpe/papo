@@ -88,7 +88,14 @@ pub(super) fn layout<S: TimelineHost>(
             .gap(PORTRAIT_GAP_PT)
             // Rune fits an aspect-ratio child to the row's cross axis. Reserve
             // the media height independently of the caption, even for a short title.
-            .child(col().size(poster.width_pt, poster.height_pt).child(picture))
+            .child(
+                col()
+                    .size(
+                        poster.width_pt + super::player_controls_pt(drawing.card),
+                        poster.height_pt,
+                    )
+                    .child(picture),
+            )
             .child(words.grow(1.0))
     } else {
         col().w_full().gap(gap).child(picture).child(words.w_full())

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
@@ -18,8 +20,13 @@ import com.papo.sdk.generated.FfiCardAddress
 import com.papo.sdk.generated.FfiCardKind
 import com.papo.sdk.generated.FfiLinkCardView
 import com.papo.sdk.generated.FfiMediaBox
+import com.papo.sdk.generated.FfiMediaFit
 import io.github.chriexpe.papo.compose.design.TYPE_BODY_SP
+import io.github.chriexpe.papo.compose.ui.common.ReservedMedia
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
+
+/** Shared portrait limits for pictures, players and the settings example. */
+internal val portraitBounds = FfiMediaBox(180f, 320f, FfiMediaFit.FILL)
 
 internal class CardPlacement(
     val tile: FfiMediaBox? = null,
@@ -48,6 +55,8 @@ internal fun ColumnScope.CardColumns(
     val width = minOf(available, tile.widthPt.dp, (available - minimum - gap).coerceAtLeast(135.dp))
     val height = width * (tile.heightPt / tile.widthPt)
     val remaining = available - width - gap
+    // Moving a live player between the two arrangements must not dispose its WebView.
+    val movePoster = remember(card.embedId) { movableContentOf<@Composable () -> Unit> { it() } }
     val poster: @Composable () -> Unit = {
         Box(
             Modifier.size(width, height)
@@ -93,14 +102,36 @@ internal fun ColumnScope.CardColumns(
             card.fields.isNotEmpty() ||
             card.details.quote != null
     ) {
-        poster()
+        movePoster(poster)
         content(available, usual)
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            poster()
+            movePoster(poster)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 content(remaining, lines)
             }
         }
     }
+}
+
+/** A portrait already has its final bounds from CardColumns. */
+@Composable
+internal fun CardPlayerFrame(
+    embedId: String,
+    portrait: Boolean,
+    width: Int,
+    height: Int,
+    fallback: Float = 16f / 9f,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    if (portrait) Box(Modifier.fillMaxSize(), content = content)
+    else
+        ReservedMedia(
+            width,
+            height,
+            fallback = fallback,
+            tag = "embed-$embedId",
+            fixedFallback = true,
+            content = content,
+        )
 }

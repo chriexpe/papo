@@ -310,7 +310,7 @@ pub fn card_box(card: &LinkCard, bounds: MediaBounds) -> Option<MediaBox> {
         (Some(CardVideo::Provider(player)), _) => {
             let aspect = player
                 .as_ref()
-                .map_or(PLAYER_ASPECT, |player| player.aspect);
+                .map_or(PLAYER_ASPECT, ProviderPlayer::aspect);
             Some(filled(aspect, bounds))
         }
         (Some(CardVideo::Clip { size, .. }), _) => Some(media_box(*size, bounds)),
@@ -354,11 +354,24 @@ fn video(
     // The server sets a type only on a video it relays (`/embeds/{id}/video`); a provider's
     // player page has none.
     let Some(mime) = mime else {
-        let player = video
+        let mut player = video
             .url
             .as_deref()
             .and_then(ProviderPlayer::from_embed_address)
             .or(named);
+        // oEmbed reports a suggested viewport. Its thumbnail can have an entirely
+        // different aspect and the suggested pixels are not a resolution cap.
+        if let Some(player) = &mut player
+            && let MediaSize::Exact {
+                width_px,
+                height_px,
+            } = size(video)
+        {
+            player.size = MediaSize::Shape {
+                width_px,
+                height_px,
+            };
+        }
         return Some(CardVideo::Provider(player));
     };
     let size = match size(video) {

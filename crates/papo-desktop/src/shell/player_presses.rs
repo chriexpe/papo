@@ -141,7 +141,7 @@ impl Shell {
             .store
             .page(key)
             .and_then(|page| self.players.sources.get_mut(&page))
-            && player_of(at, &source.preview) == Some((key, descriptor))
+            && super::player_source::matches_player(at, &source.preview, key, descriptor)
         {
             source.at = at;
         }

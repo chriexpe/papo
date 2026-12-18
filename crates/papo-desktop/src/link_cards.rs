@@ -249,6 +249,18 @@ impl EmbedBounds {
     }
 }
 
+/// A portrait player shares the row with both its controls and its caption.
+fn player_controls_pt(card: &LinkCard) -> f32 {
+    let player = matches!(card.video, Some(CardVideo::Provider(Some(_))));
+    if (player && card.portrait_size().is_some())
+        || (cfg!(windows) && (player || card.track.is_some()))
+    {
+        crate::design::PLAYER_GLASS_PT + crate::design::PLAYER_GLASS_GAP_PT
+    } else {
+        0.0
+    }
+}
+
 /// The bounds of a card's picture: Embed size's, less the rule and the lead gap beside it, so
 /// the card is as wide as Embed size.
 pub(crate) fn picture_bounds(
@@ -256,15 +268,7 @@ pub(crate) fn picture_bounds(
     embed_bounds: MediaBounds,
     lead_gap_pt: f32,
 ) -> MediaBounds {
-    // The controls live outside WebView2. Reserve their column even before
-    // playback so a narrow timeline neither clips the buttons nor reflows.
-    let controls_pt = if cfg!(windows)
-        && (matches!(card.video, Some(CardVideo::Provider(Some(_)))) || card.track.is_some())
-    {
-        crate::design::PLAYER_GLASS_PT + crate::design::PLAYER_GLASS_GAP_PT
-    } else {
-        0.0
-    };
+    let controls_pt = player_controls_pt(card);
     MediaBounds {
         max_width_pt: (embed_bounds.max_width_pt
             - crate::design::CARD_RULE_PT

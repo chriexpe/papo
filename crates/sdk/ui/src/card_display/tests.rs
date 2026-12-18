@@ -248,3 +248,49 @@ fn source_links_match_across_redirects_without_losing_fragments() {
         assert_eq!(link_previews(&punctuated)[0].page().unwrap().address, raw);
     }
 }
+
+#[test]
+fn a_provider_uses_the_advertised_viewport_even_when_its_poster_disagrees() {
+    const SHORT: &str = "https://www.youtube.com/shorts/abcdefghijk";
+    const PLAYER: &str = "https://www.youtube.com/embed/abcdefghijk";
+    const POST: &str = "https://www.tiktok.com/@example/video/1234567890123456789";
+    let bounds = MediaBounds {
+        max_width_pt: 240.0,
+        max_height_pt: 360.0,
+    };
+    let mut wire = embed(1, SHORT);
+    wire.thumbnail = Some(EmbedMedia {
+        mime_type: Some("image/jpeg".into()),
+        width: Some(480),
+        height: Some(360),
+        ..Default::default()
+    });
+    for (page, address, [width, height], expected, portrait) in [
+        (SHORT, Some(PLAYER), [100, 150], [240.0, 360.0], true),
+        (SHORT, None, [200, 100], [240.0, 120.0], false),
+        (POST, None, [100, 240], [150.0, 360.0], true),
+        (POST, None, [100, 0], [240.0, 135.0], false),
+    ] {
+        wire.url = Some(page.into());
+        wire.video = Some(EmbedMedia {
+            url: address.map(str::to_owned),
+            width: Some(width),
+            height: Some(height),
+            ..Default::default()
+        });
+        let LinkPreview::Card(card) = preview(&wire).unwrap() else {
+            panic!()
+        };
+        let Some(CardVideo::Provider(Some(player))) = &card.video else {
+            panic!()
+        };
+        let original = crate::ProviderPlayer::from_page_address(page).unwrap();
+        assert!(player.same_source(&original));
+        let other =
+            crate::ProviderPlayer::from_page_address("https://youtu.be/aaaaaaaaaaa").unwrap();
+        assert!(!player.same_source(&other));
+        let full = crate::card_box(&card, bounds).unwrap();
+        assert_eq!([full.width_pt, full.height_pt], expected);
+        assert_eq!(portrait_tile(&card, bounds), portrait.then_some(full));
+    }
+}

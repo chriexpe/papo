@@ -24,6 +24,17 @@ pub(super) struct Source {
     _stop: oneshot::Sender<()>,
 }
 
+/// A metadata refresh can resize an existing page. A changed provider or id revokes it.
+pub(super) fn matches_player(
+    at: MediaAt,
+    preview: &LinkPreview,
+    key: PlayerKey,
+    player: &ProviderPlayer,
+) -> bool {
+    player_of(at, preview)
+        .is_some_and(|(found, descriptor)| found == key && descriptor.same_source(player))
+}
+
 enum Origin {
     Timeline(papo_sdk_ui::Timeline),
     Search(DetachedMessageSource),
@@ -62,7 +73,7 @@ impl Shell {
         let Some(preview) = self.preview_at(at) else {
             return false;
         };
-        if player_of(at, &preview) != Some((key, player)) {
+        if !matches_player(at, &preview, key, player) {
             return false;
         }
         let Ok(identity) = MessageKey::from_message(&message) else {
@@ -135,7 +146,7 @@ impl Shell {
                     let Some((index, preview)) = previews
                         .into_iter()
                         .enumerate()
-                        .find(|(_, preview)| player_of(at, preview) == Some((key, &player)))
+                        .find(|(_, preview)| matches_player(at, preview, key, &player))
                     else {
                         break;
                     };

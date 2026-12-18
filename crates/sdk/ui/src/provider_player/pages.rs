@@ -12,9 +12,6 @@ pub(super) const TIKTOK_PLAYER_HOST: &str = "www.tiktok.com";
 pub(super) const SPOTIFY_PLAYER_HOST: &str = "open.spotify.com";
 pub(super) const SOUNDCLOUD_PLAYER_HOST: &str = "w.soundcloud.com";
 
-/// `TikTok`'s player is upright (width over height).
-pub(super) const TIKTOK_ASPECT: f32 = 9.0 / 16.0;
-
 /// What a Spotify link may open.
 const SPOTIFY_KINDS: [&str; 5] = ["track", "album", "playlist", "episode", "show"];
 /// `SoundCloud` paths whose first part is the site's own page, not an artist.

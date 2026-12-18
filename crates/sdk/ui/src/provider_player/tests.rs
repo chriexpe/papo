@@ -11,7 +11,7 @@ fn only_the_servers_exact_youtube_player_page_is_taken_from_the_wire() {
     let player =
         ProviderPlayer::from_embed_address("https://www.youtube.com/embed/dQw4w9WgXcQ").unwrap();
     assert_eq!(player.provider, PlayerProvider::YouTube);
-    assert!((player.aspect - 16.0 / 9.0).abs() < f32::EPSILON);
+    assert!((player.aspect() - 16.0 / 9.0).abs() < f32::EPSILON);
     for refused in [
         "http://www.youtube.com/embed/dQw4w9WgXcQ",
         "https://youtube.com/embed/dQw4w9WgXcQ",
@@ -143,7 +143,7 @@ fn kinds_shapes_and_stored_keys() {
     let tiktok =
         ProviderPlayer::from_page_address("https://www.tiktok.com/@a/video/6718335390845095173")
             .unwrap();
-    assert!((tiktok.aspect - 9.0 / 16.0).abs() < f32::EPSILON, "upright");
+    assert!((tiktok.aspect() - PLAYER_ASPECT).abs() < f32::EPSILON);
     assert_eq!(tiktok.kind(), PlayerKind::Video);
     assert_eq!(PlayerProvider::Spotify.kind(), PlayerKind::Audio);
     assert_eq!(PlayerProvider::SoundCloud.kind(), PlayerKind::Audio);

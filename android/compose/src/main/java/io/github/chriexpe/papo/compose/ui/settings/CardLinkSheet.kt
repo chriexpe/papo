@@ -20,8 +20,6 @@ import com.papo.sdk.generated.FfiCardDetails
 import com.papo.sdk.generated.FfiCardKind
 import com.papo.sdk.generated.FfiLinkCardView
 import com.papo.sdk.generated.FfiLinkDisplay
-import com.papo.sdk.generated.FfiMediaBox
-import com.papo.sdk.generated.FfiMediaFit
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.session.LocalClientPreferences
 import io.github.chriexpe.papo.compose.session.ui
@@ -29,6 +27,7 @@ import io.github.chriexpe.papo.compose.ui.common.PapoSheet
 import io.github.chriexpe.papo.compose.ui.common.SegmentedControl
 import io.github.chriexpe.papo.compose.ui.media.CardPlacement
 import io.github.chriexpe.papo.compose.ui.media.LinkCardLayout
+import io.github.chriexpe.papo.compose.ui.media.portraitBounds
 import io.github.chriexpe.papo.compose.ui.theme.PapoTheme
 import kotlin.math.roundToInt
 
@@ -112,7 +111,7 @@ internal fun CardLinkSample(mode: FfiLinkDisplay) {
             card,
             placement =
                 CardPlacement(
-                    tile = FfiMediaBox(135f, 240f, FfiMediaFit.FILL),
+                    tile = portraitBounds,
                     address =
                         if (mode == FfiLinkDisplay.IN_CARD) FfiCardAddress(host, path) else null,
                 ) {

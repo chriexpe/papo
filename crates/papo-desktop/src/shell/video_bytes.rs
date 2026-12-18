@@ -67,7 +67,7 @@ pub(super) async fn streamed(
     let session = client
         .session(account)
         .map_err(|_| PlaybackFailure::Broken)?;
-    let stream = match session.media().stream(source).await {
+    let stream = match session.media().stream_for_display(source).await {
         Ok(stream) => stream.value,
         Err(error) => {
             log::debug!("a video was not opened: {error}");

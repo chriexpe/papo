@@ -218,7 +218,7 @@ impl MediaStore {
         match source {
             MediaSource::Attachment(id) => sources.push(MediaSource::Thumbnail(*id)),
             MediaSource::Thumbnail(id) => sources.push(MediaSource::Attachment(*id)),
-            _ => {}
+            _ => sources.extend(source.companion()),
         }
         self.flights.end(session.account(), |flying| {
             let whole = match flying {

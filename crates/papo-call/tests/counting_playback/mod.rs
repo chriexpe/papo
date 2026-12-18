@@ -217,7 +217,7 @@ impl Player {
         let file = TempFile(counting_wav(4));
         let pipeline = gst::parse::launch(
             "filesrc name=source ! wavparse name=parse ! audioconvert ! audioresample ! volume name=volume \
-             videotestsrc ! video/x-raw,framerate=50/1,width=16,height=16 \
+             videotestsrc name=video ! video/x-raw,framerate=50/1,width=16,height=16 \
              ! fakesink name=frames sync=true signal-handoffs=true",
         )
         .unwrap()

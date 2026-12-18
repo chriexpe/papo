@@ -34,9 +34,24 @@ pub(super) async fn open(
     epoch: &Epoch,
     source: &MediaSource,
     flight: Flight,
+    caller: &CancellationToken,
 ) -> Result<MediaStream, MediaError> {
-    let rest = crate::scoped_request::authenticated(session, epoch).await?;
-    let first = match request(session, epoch, &rest, source, 0).await {
+    // A caller may leave the viewport while waiting for sync or cooldown.
+    // Once a response arrives, finish any required authorization revocation.
+    let opening = async {
+        if matches!(source, MediaSource::EmbedVideo(_)) {
+            crate::media::admission::ready(session, epoch).await?;
+        }
+        let rest = crate::scoped_request::authenticated(session, epoch).await?;
+        let first = request(session, epoch, &rest, source, 0).await;
+        Ok::<_, MediaError>((rest, first))
+    };
+    let (rest, first) = tokio::select! {
+        biased;
+        () = caller.cancelled() => return Err(MediaError::TaskStopped),
+        result = opening => result?,
+    };
+    let first = match first {
         Ok(first) => first,
         Err(error) => return Err(denial(session, epoch, source, Some(flight), error).await),
     };
@@ -112,16 +127,21 @@ async fn request(
     source: &MediaSource,
     from: u64,
 ) -> Result<MediaBody, MediaError> {
-    let range = Some(ByteRange::From { start_bytes: from });
-    let asked = rest.media_body(route(source)?, range, MAX_STREAM_BYTES);
-    let answered = tokio::select! {
-        biased;
-        () = epoch.cancel.cancelled() => return Err(crate::ClientError::Superseded.into()),
-        answered = tokio::time::timeout(session.client.inner.config.request_timeout, asked) => {
-            answered.map_err(|_| crate::ClientError::Timeout)?
-        }
-    };
-    answered.map_err(MediaError::Transport)
+    session
+        .client
+        .inner
+        .media
+        .admission
+        .server(session.account().server())
+        .request(epoch, || async {
+            let range = Some(ByteRange::From { start_bytes: from });
+            let asked = rest.media_body(route(source)?, range, MAX_STREAM_BYTES);
+            tokio::time::timeout(session.client.inner.config.request_timeout, asked)
+                .await
+                .map_err(|_| crate::ClientError::Timeout)?
+                .map_err(MediaError::Transport)
+        })
+        .await
 }
 
 /// A denial's error, after revoking what this account holds of `source` if `flight` is still

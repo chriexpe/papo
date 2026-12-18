@@ -64,21 +64,13 @@ impl Shell {
             self.icon_bytes.retain(|id, _| self.icons.contains_key(id));
         }
         let before = self.server_accounts();
-        // Every account's own avatar, and the people each has blocked.
-        let people: Vec<_> = list
-            .servers
-            .iter()
-            .flat_map(|server| {
-                let own = server
-                    .accounts
-                    .iter()
-                    .map(|account| (account.id, account.id.user()));
-                let blocked = server.account.iter().flat_map(|account| {
-                    server.blocked.iter().map(|person| (account.id, person.id))
-                });
-                own.chain(blocked)
-            })
-            .collect();
+        // The account switcher shows our own photos. Other lists ask on display.
+        let people = list.servers.iter().flat_map(|server| {
+            server
+                .accounts
+                .iter()
+                .map(|account| (account.id, account.id.user()))
+        });
         self.want_avatars_of(people);
         self.nav.servers_changed(list);
         self.accounts_switched(&before);

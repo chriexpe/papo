@@ -6,9 +6,10 @@
 //! (`PanelPeek`), it keeps its header and one line for the opened pin.
 
 use crate::emoji_images::{EmojiLooks, with_images};
+use std::borrow::Cow;
 use std::sync::Arc;
 
-use rune::{Cx, El, KeyEvent, ScrollSpec, col, el, icon, memo, row, text};
+use rune::{Cx, El, GrowthSpec, KeyEvent, ScrollSpec, col, el, icon, memo, row, text};
 
 use super::Shell;
 use super::pins::{PINS_PANEL_KEY, PinsPanel, pin_row_key};
@@ -28,6 +29,8 @@ use crate::tooltip::Tooltipped;
 const PANEL_MAX_PT: f32 = 440.0;
 /// How much of the conversation's height the panel may take.
 const PANEL_HEIGHT_SHARE: f32 = 0.7;
+/// Initial height of a pinned message before Rune measures it, in points.
+const ESTIMATED_PIN_PT: f32 = 88.0;
 /// The empty panel's pin icon, in points.
 const EMPTY_ICON_PT: f32 = 32.0;
 
@@ -65,13 +68,7 @@ pub(super) fn panel(shell: &Shell, style: &Style, cx: &Cx<Shell>) -> Option<El> 
     let body = if state.peek {
         peek_line(open, &state, &look, &style.emoji)
     } else {
-        Some(list(
-            shell,
-            open,
-            &state,
-            style,
-            height_pt * PANEL_HEIGHT_SHARE,
-        ))
+        Some(list(shell, open, style, height_pt * PANEL_HEIGHT_SHARE))
     };
     Some(
         col()
@@ -199,13 +196,7 @@ pub(super) fn peek_row(
 
 /// The pins, newest first; the empty state; a failure; or a wait while
 /// they are not known.
-fn list(
-    shell: &Shell,
-    open: &OpenTimeline,
-    state: &PinsPanel,
-    style: &Style,
-    max_height_pt: f32,
-) -> El {
+fn list(shell: &Shell, open: &OpenTimeline, style: &Style, max_height_pt: f32) -> El {
     let look = style.look;
     let Some(pins) = open.pins.list() else {
         if open.pins.failed {
@@ -253,21 +244,6 @@ fn list(
         max_height_pt * papo_sdk_ui::HOST_HEIGHT_SHARE,
     );
     style.media.surface = crate::message_media::received::MediaSurface::Pins;
-    let style = &style;
-    let mut rows = Vec::new();
-    for (index, pin) in pins.iter().enumerate() {
-        if index > 0 {
-            rows.push(
-                el().w_full()
-                    .h(PILL_OUTLINE_PT)
-                    .fill(look.palette.line_subtle)
-                    .a11y_hidden(),
-            );
-        }
-        let unpin = shell.may_unpin(key, pin.id);
-        let marked = state.opened == Some(pin.id);
-        rows.push(pin_row(open, pin, unpin, marked, style));
-    }
     col()
         .w_full()
         .max_h(max_height_pt)
@@ -278,9 +254,58 @@ fn list(
         // corners, as a menu's rows do.
         .px(look.space(SPACE_SM))
         .pb(look.space(SPACE_SM))
-        .role("list")
-        .focus_group()
-        .children(rows)
+        .child(
+            col()
+                .key("pin-rows")
+                .w_full()
+                .role("list")
+                .focus_group()
+                .growth(GrowthSpec::default())
+                .virtual_rows(
+                    pins.len(),
+                    ESTIMATED_PIN_PT,
+                    move |shell: &Shell, index| {
+                        Cow::Owned(
+                            shell
+                                .shown_timeline(key)
+                                .and_then(|open| open.pins.list()?.get(index))
+                                .map_or_else(
+                                    || format!("missing-pin-{index}"),
+                                    |pin| pin_row_key(pin.id),
+                                ),
+                        )
+                    },
+                    move |shell: &Shell, index| pin_at(shell, key, index, &style),
+                )
+                .on_visible_rows(move |shell: &mut Shell, range| {
+                    shell.pin_rows_visible(key, range)
+                }),
+        )
+}
+
+/// Render the current pin at this index, even if a live update moved it.
+fn pin_at(shell: &Shell, key: crate::timeline::TimelineKey, index: usize, style: &Style) -> El {
+    let look = style.look;
+    let Some(open) = shell.shown_timeline(key) else {
+        return el();
+    };
+    let Some(pin) = open.pins.list().and_then(|pins| pins.get(index)) else {
+        return el();
+    };
+    let marked = shell.shown_pins_panel().and_then(|panel| panel.opened) == Some(pin.id);
+    let line = pin_row(open, pin, shell.may_unpin(key, pin.id), marked, style);
+    if index == 0 {
+        return line;
+    }
+    col()
+        .w_full()
+        .child(
+            el().w_full()
+                .h(PILL_OUTLINE_PT)
+                .fill(look.palette.line_subtle)
+                .a11y_hidden(),
+        )
+        .child(line)
 }
 
 /// One pin: the message on its own, pressed (or Enter) to open it, with

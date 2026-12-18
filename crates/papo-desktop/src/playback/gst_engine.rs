@@ -25,6 +25,7 @@ use super::{
     Probe,
 };
 
+mod position;
 mod worker;
 use worker::Worker;
 
@@ -402,31 +403,28 @@ impl Player for GstPlayer {
     }
 
     fn status(&self) -> PlayerStatus {
-        let (state, known_ms, duration_ms, seeking, pipeline) = {
+        let (seq, pipeline) = {
             let shared = self
                 .mailbox
                 .shared
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            (
-                shared.state,
-                shared.position_ms,
-                shared.duration_ms,
-                shared.seeking,
-                shared.pipeline.clone(),
-            )
+            let Some(pipeline) = shared.pipeline.as_ref().filter(|_| shared.can_sample()) else {
+                return shared.status();
+            };
+            (shared.seek_seq, pipeline.clone())
         };
-        // Asked of the pipeline outside the lock: the player's thread never waits on it.
-        let live = matches!(state, PlayerState::Playing | PlayerState::Paused) && !seeking;
-        let position_ms = pipeline
-            .filter(|_| live)
-            .and_then(|pipeline| pipeline.query_position::<gst::ClockTime>())
-            .map_or(known_ms, gst::ClockTime::mseconds);
-        PlayerStatus {
-            state,
-            position_ms,
-            duration_ms,
-        }
+        // The worker must remain free to seek or fail while GStreamer answers.
+        let sample_ms = pipeline
+            .query_position::<gst::ClockTime>()
+            .map(gst::ClockTime::mseconds);
+        let mut shared = self
+            .mailbox
+            .shared
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        shared.record_position(seq, sample_ms);
+        shared.status()
     }
 }
 

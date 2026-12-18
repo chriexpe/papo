@@ -338,9 +338,15 @@ async fn a_paused_player_moves_into_a_call_and_resumes_where_it_was() {
     let Some(rig) = Rig::new() else {
         return;
     };
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    rig.own.wait_for_frames(19_200).await;
     rig.player.pause();
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while rig.player.status().state != PlayerState::Paused {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("player did not pause");
     let paused_at = gst::SystemClock::obtain().time();
     // Joining a call while it is paused, as joining pauses media sound.
     let in_call = Arc::new(Heard::default());
@@ -349,7 +355,7 @@ async fn a_paused_player_moves_into_a_call_and_resumes_where_it_was() {
     assert_eq!(rig.player.status().state, PlayerState::Paused);
     assert!(in_call.frames().is_empty(), "nothing plays while paused");
     rig.player.play();
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    in_call.wait_for_frames(24_000).await;
     drop(rig.player);
     call.end().await;
 
@@ -385,7 +391,7 @@ async fn a_call_that_refused_a_player_is_not_offered_it_again_but_the_next_call_
     assert!(refusing.through_call());
     outputs.refuse(refusing);
     assert_eq!(outputs.route(), papo_call::PlaybackRoute::OWN_DEVICE);
-    let (route, _) = outputs.sink(false).unwrap();
+    let route = outputs.sink(false).unwrap().route;
     assert_eq!(route, papo_call::PlaybackRoute::OWN_DEVICE);
     assert_eq!(own_sinks.load(std::sync::atomic::Ordering::Relaxed), 1);
     // Other players are still offered the call.
@@ -393,7 +399,7 @@ async fn a_call_that_refused_a_player_is_not_offered_it_again_but_the_next_call_
     first.end().await;
     let second = rig.call(&Arc::new(Heard::default())).await;
     assert!(outputs.route().through_call());
-    assert!(outputs.sink(false).unwrap().0.through_call());
+    assert!(outputs.sink(false).unwrap().route.through_call());
     second.end().await;
 }
 

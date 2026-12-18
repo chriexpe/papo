@@ -68,6 +68,7 @@ mod voice_recorder;
 mod windows_camera;
 
 pub use audio_processing::{audio_processing_available, speech_detection_available};
+pub use call_input::PlaybackCursor;
 pub use camera_effects::camera_background_thumbnail;
 pub use camera_test::CameraTest;
 pub use cpu_video::{ArrivalClock, CpuVideoDestination, CpuVideoFrame, CpuVideoFrameLease};

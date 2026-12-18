@@ -3,7 +3,7 @@
 //! seek bar, the sound with its volume slider, shown while paused and until the pointer rests
 //! 2 s while it plays. A video that can't play says so, with Save when its format is the cause.
 //!
-//! Pure: the player is `shell::viewer_video`'s.
+//! Pure: the player is shared with the timeline in `shell::videos`.
 
 use rune::{Color, El, Icon, Transition, el, icon, row, text};
 
@@ -17,7 +17,7 @@ use crate::icons::{PAUSE, PLAY, SPEAKER, VIDEO, VOLUME_OFF};
 use crate::message_media::video::VideoPress;
 use crate::message_media::video_bar::volume_slider;
 use crate::message_media::video_track;
-use crate::playback::{PlaybackFailure, PlayerState, PlayerStatus};
+use crate::playback::{PlaybackFailure, PlayerStatus};
 use crate::shell::Shell;
 use crate::strings;
 use crate::tooltip::Tooltipped;
@@ -25,7 +25,7 @@ use crate::tooltip::Tooltipped;
 /// What the viewer's video draws from.
 pub(crate) struct VideoShown {
     pub(crate) status: PlayerStatus,
-    pub(crate) muted: bool,
+    pub(crate) target: crate::video_store::Desired,
     pub(crate) volume: f32,
     pub(crate) volume_open: bool,
     pub(crate) bar: bool,
@@ -34,8 +34,7 @@ pub(crate) struct VideoShown {
 /// The control bar along the viewer's bottom.
 pub(crate) fn bar(video: &VideoShown, look: &Look) -> El {
     let status = video.status;
-    let playing = status.state == PlayerState::Playing;
-    let (play_icon, play_label, play_press) = if playing {
+    let (play_icon, play_label, play_press) = if video.target.playing {
         (&PAUSE, strings::video_pause(), VideoPress::Pause)
     } else {
         (&PLAY, strings::video_play(), VideoPress::Play)
@@ -110,7 +109,7 @@ fn seek_bar(status: PlayerStatus, look: &Look) -> El {
 
 /// The sound: its button, and while the pointer is on it the volume slider beside it.
 fn sound(video: &VideoShown, look: &Look) -> El {
-    let (sound_icon, sound_label) = if video.muted {
+    let (sound_icon, sound_label) = if video.target.muted {
         (&VOLUME_OFF, strings::video_unmute())
     } else {
         (&SPEAKER, strings::video_mute())
@@ -125,7 +124,7 @@ fn sound(video: &VideoShown, look: &Look) -> El {
             "viewer-video-sound",
             sound_icon,
             sound_label,
-            VideoPress::Sound(video.muted),
+            VideoPress::Sound(video.target.muted),
             look,
         ));
     if video.volume_open {

@@ -108,7 +108,14 @@ pub(crate) trait MediaHost: Sized + crate::tooltip::TooltipHost {
     fn video_press(&mut self, at: MediaAt, key: MediaKey, press: VideoPress, tx: &mut Tx);
     /// Video `key`'s box is at `rect` (window points), for whether it shows (§14.5);
     /// `reduced_motion` is the system's, which Autoplay videos follows unless set.
-    fn video_moved(&mut self, key: MediaKey, rect: [f32; 4], reduced_motion: bool, tx: &mut Tx);
+    fn video_moved(
+        &mut self,
+        at: MediaAt,
+        key: MediaKey,
+        rect: [f32; 4],
+        reduced_motion: bool,
+        tx: &mut Tx,
+    );
     /// The pointer or the keyboard came to (or left) video `key`: its control bar shows.
     fn video_attention(&mut self, key: MediaKey, on: bool, tx: &mut Tx);
     /// The pointer or the keyboard came to (or left) video `key`'s sound: its volume slider

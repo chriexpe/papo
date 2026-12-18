@@ -42,6 +42,8 @@ pub(crate) struct PinsPanel {
     pub(crate) opened: Option<Uuid>,
     /// Shrunk to its header and the opened pin.
     pub(crate) peek: bool,
+    /// Half-open range reported by the scroll viewport, empty until layout.
+    visible: [usize; 2],
 }
 
 impl Shell {
@@ -73,11 +75,11 @@ impl Shell {
             key,
             opened: None,
             peek: false,
+            visible: [0, 0],
         });
         self.pins_return_focus = tx.focused().map(str::to_owned);
         self.refresh_pins(key);
-        // Pins already known post nothing new: their emoji are asked for now.
-        self.want_emoji();
+
         // The keyboard follows a keyboard open; a click moves no focus.
         if keyboard {
             tx.focus(PINS_PANEL_KEY, true);
@@ -89,6 +91,7 @@ impl Shell {
     pub(crate) fn close_pins(&mut self, tx: &mut Tx) {
         if self.pins_panel.take().is_some() {
             self.cancel_opening();
+            self.want_media();
             match self.pins_return_focus.take() {
                 Some(key) => tx.focus(key, true),
                 None => tx.focus(PINS_BUTTON_KEY, true),
@@ -123,13 +126,12 @@ impl Shell {
         match panel.opened {
             Some(_) if panel.peek => false,
             Some(_) => {
-                if let Some(panel) = &mut self.pins_panel {
-                    panel.peek = true;
-                }
+                self.pins_left();
                 true
             }
             None => {
                 self.pins_panel = None;
+                self.want_media();
                 true
             }
         }
@@ -154,9 +156,11 @@ impl Shell {
         if let Some(panel) = self
             .pins_panel
             .as_mut()
-            .filter(|panel| panel.opened.is_some())
+            .filter(|panel| !panel.peek && panel.opened.is_some())
         {
             panel.peek = true;
+            panel.visible = [0, 0];
+            self.want_media();
         }
     }
 
@@ -164,6 +168,37 @@ impl Shell {
     pub(crate) fn shown_pins_panel(&self) -> Option<PinsPanel> {
         let shown = self.tabs.shown()?.key;
         self.pins_panel.filter(|panel| panel.key == shown)
+    }
+
+    /// Only rows actually drawn may request media, including avatars and emoji.
+    pub(super) fn visible_pins(&self) -> &[crate::timeline::pinned::Pin] {
+        let Some(panel) = self.shown_pins_panel().filter(|panel| !panel.peek) else {
+            return &[];
+        };
+        let pins = self
+            .tabs
+            .shown()
+            .and_then(|open| open.pins.list())
+            .unwrap_or_default();
+        let [start, end] = panel.visible;
+        pins.get(start..end.min(pins.len())).unwrap_or_default()
+    }
+
+    pub(super) fn pin_rows_visible(
+        &mut self,
+        key: TimelineKey,
+        range: std::ops::Range<usize>,
+    ) -> bool {
+        let Some(panel) = self.pins_panel.as_mut().filter(|p| p.key == key && !p.peek) else {
+            return false;
+        };
+        let visible = [range.start, range.end];
+        if panel.visible == visible {
+            return false;
+        }
+        panel.visible = visible;
+        self.want_media();
+        true
     }
 
     /// Fetches timeline `key`'s pins again; a failure is said in the panel.
@@ -302,6 +337,7 @@ impl Shell {
             Some(OnTop::PinsPanel) => {
                 self.pins_panel = None;
                 self.cancel_opening();
+                self.want_media();
             }
             Some(OnTop::Search) => self.fold_search(),
             Some(OnTop::UpdatePanel) => {

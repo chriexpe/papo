@@ -16,7 +16,7 @@ impl RestClient {
     /// an embed or is larger than the limit.
     pub async fn embed(&self, id: Uuid) -> Result<EmbedWithImage, Error> {
         let request = self.route_request(&routes::GET_EMBEDS_EMBED_ID, &[id.to_string()])?;
-        let response = self.response(request).await?;
+        let response = self.media_response(request, false).await?;
         let body = bounded_body(response, EMBED_RESPONSE_LIMIT_BYTES)
             .await
             .map_err(|error| match error {

@@ -6,8 +6,8 @@
 //! if, under that same gate, it is still registered. A flight gives up waiting for admission or
 //! downloading once no request waits on it; storing what it downloaded is never cut short.
 //!
-//! Owns only who waits on which download. The download, the admission and the reference commit
-//! are `service`'s.
+//! Owns only who waits on which download. The download, admission and reference commit
+//! belong to `transfer`.
 
 use super::{MediaData, MediaError, MediaSource, index};
 use crate::{AccountId, Generation};
@@ -24,9 +24,20 @@ pub(super) enum Landing {
     Pending,
     /// The download ended with this outcome.
     Landed(Result<MediaData, MediaError>),
+    /// A shared relay read. Each waiter selects its own representation.
+    Card(Arc<super::relay::Card<MediaData>>),
     /// Invalidated, or let go, before it landed: the request looks again (the disk, else a new
     /// flight).
     Retry,
+}
+
+/// A save may share a relay answer without granting new cache access.
+/// A foreground display joining it wants the usual cache entry.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Demand {
+    Refresh,
+    Save,
+    Display,
 }
 
 /// Account, generation and representation, as the media index keys them.
@@ -37,7 +48,7 @@ struct Registration {
     account: AccountId,
     source: MediaSource,
     landing: watch::Sender<Landing>,
-    foreground: watch::Sender<bool>,
+    demand: watch::Sender<Demand>,
 }
 
 #[derive(Default)]
@@ -65,7 +76,7 @@ pub(super) struct Flight {
     key: Key,
     id: u64,
     landing: watch::Sender<Landing>,
-    foreground: watch::Receiver<bool>,
+    demand: watch::Receiver<Demand>,
 }
 
 impl Flights {
@@ -74,31 +85,33 @@ impl Flights {
     }
 
     /// Joins the flight for `source` as `account` sees it at `generation`, or registers one.
-    /// Joining with `foreground = true` promotes an existing background refresh flight immediately.
+    /// A display join promotes a background refresh or save immediately.
     /// # Errors
     /// Returns invalid data when `source` cannot be keyed.
-    pub(super) fn join_with_priority(
+    pub(super) fn join_for(
         &self,
         account: AccountId,
         generation: Generation,
         source: &MediaSource,
-        foreground: bool,
+        demand: Demand,
     ) -> Result<Joined, MediaError> {
+        // Only the network key is shared. Disk references remain distinct.
+        let image = match source {
+            MediaSource::EmbedAvatar { .. } => source.companion(),
+            _ => None,
+        };
         let key = (
             index::account_key(account),
             generation,
-            index::source_key(source)?,
+            index::source_key(image.as_ref().unwrap_or(source))?,
         );
         let mut registered = self.lock();
         if let Some(registration) = registered.flights.get(&key) {
-            if foreground {
-                registration.foreground.send_if_modified(|fg| {
-                    if *fg {
-                        false
-                    } else {
-                        *fg = true;
-                        true
-                    }
+            if demand == Demand::Display {
+                registration.demand.send_if_modified(|current| {
+                    let changed = *current != Demand::Display;
+                    *current = Demand::Display;
+                    changed
                 });
             }
             return Ok(Joined::Waiting(registration.landing.subscribe()));
@@ -106,7 +119,7 @@ impl Flights {
         registered.last_id += 1;
         let id = registered.last_id;
         let (landing, waiting) = watch::channel(Landing::Pending);
-        let (fg_tx, fg_rx) = watch::channel(foreground);
+        let (tx, rx) = watch::channel(demand);
         registered.flights.insert(
             key.clone(),
             Registration {
@@ -114,7 +127,7 @@ impl Flights {
                 account,
                 source: source.clone(),
                 landing: landing.clone(),
-                foreground: fg_tx,
+                demand: tx,
             },
         );
         Ok(Joined::Started(
@@ -123,13 +136,13 @@ impl Flights {
                 key,
                 id,
                 landing,
-                foreground: fg_rx,
+                demand: rx,
             },
             waiting,
         ))
     }
 
-    /// Joins as a foreground flight (default for direct fetches and saves).
+    /// Joins as a foreground reader of a stream or attachment.
     /// # Errors
     /// Returns invalid data when `source` cannot be keyed.
     pub(super) fn join(
@@ -138,7 +151,7 @@ impl Flights {
         generation: Generation,
         source: &MediaSource,
     ) -> Result<Joined, MediaError> {
-        self.join_with_priority(account, generation, source, true)
+        self.join_for(account, generation, source, Demand::Display)
     }
 
     /// Ends `account`'s registrations whose representation `ended` names, at every generation;
@@ -146,7 +159,9 @@ impl Flights {
     /// gate, with the change it fences.
     pub(super) fn end(&self, account: AccountId, ended: impl Fn(&MediaSource) -> bool) {
         self.lock().flights.retain(|_, registration| {
-            let keep = registration.account != account || !ended(&registration.source);
+            let keep = registration.account != account
+                || !(ended(&registration.source)
+                    || registration.source.companion().as_ref().is_some_and(&ended));
             if !keep {
                 registration.landing.send_replace(Landing::Retry);
             }
@@ -158,13 +173,17 @@ impl Flights {
 impl Flight {
     /// Whether any foreground caller wants this flight.
     pub(super) fn is_foreground(&self) -> bool {
-        *self.foreground.borrow()
+        *self.demand.borrow() != Demand::Refresh
+    }
+
+    pub(super) fn save_only(&self) -> bool {
+        *self.demand.borrow() == Demand::Save
     }
 
     /// Resolves once a foreground caller joins this background flight.
     pub(super) async fn promoted_to_foreground(&self) {
-        let mut rx = self.foreground.clone();
-        while !*rx.borrow_and_update() {
+        let mut rx = self.demand.clone();
+        while *rx.borrow_and_update() == Demand::Refresh {
             if rx.changed().await.is_err() {
                 std::future::pending::<()>().await;
             }
@@ -197,9 +216,17 @@ impl Flight {
     /// Hands `outcome` to every waiter and ends the registration. A flight already ended by an
     /// invalidation lands nothing: its waiters were told to look again.
     pub(super) fn land(self, outcome: Result<MediaData, MediaError>) {
+        self.finish(Landing::Landed(outcome));
+    }
+
+    pub(super) fn land_card(self, card: super::relay::Card<MediaData>) {
+        self.finish(Landing::Card(Arc::new(card)));
+    }
+
+    fn finish(self, landing: Landing) {
         let mut registered = self.flights.lock();
         if Self::unregister(&mut registered, &self.key, self.id) {
-            self.landing.send_replace(Landing::Landed(outcome));
+            self.landing.send_replace(landing);
         }
     }
 
@@ -228,15 +255,51 @@ impl Drop for Flight {
 /// look again.
 pub(super) async fn landed(
     mut waiting: watch::Receiver<Landing>,
+    source: &MediaSource,
 ) -> Option<Result<MediaData, MediaError>> {
     loop {
         match &*waiting.borrow_and_update() {
             Landing::Pending => {}
             Landing::Landed(outcome) => return Some(outcome.clone()),
+            Landing::Card(card) => return Some(card.for_source(source)),
             Landing::Retry => return None,
         }
         if waiting.changed().await.is_err() {
             return None;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Uuid;
+
+    #[tokio::test]
+    async fn a_display_joining_a_save_keeps_the_relay_alive_and_each_part_is_fenced() {
+        let flights = Flights::default();
+        let account = AccountId::new(crate::storage_tests::address(1).id(), Uuid::from_u128(1));
+        let generation = Generation(1);
+        let image = MediaSource::EmbedImage {
+            embed: Uuid::from_u128(5),
+            revision: "v1".into(),
+        };
+        let avatar = image.companion().unwrap();
+        let Joined::Started(flight, save) = flights
+            .join_for(account, generation, &image, Demand::Save)
+            .unwrap()
+        else {
+            panic!("a save starts this request");
+        };
+        assert!(flight.save_only());
+        let Joined::Waiting(reader) = flights.join(account, generation, &avatar).unwrap() else {
+            panic!("both fields use the same request");
+        };
+        drop(save);
+        assert!(!flight.save_only());
+        assert!(futures_util::poll!(Box::pin(flight.unwanted())).is_pending());
+        flights.end(account, |source| *source == avatar);
+        assert!(!flight.is_current());
+        assert!(landed(reader, &avatar).await.is_none());
     }
 }

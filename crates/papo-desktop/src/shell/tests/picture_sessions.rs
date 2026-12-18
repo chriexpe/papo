@@ -1,4 +1,4 @@
-//! Real SDK picture broadcasts and session replacement delivered to the headless shell.
+//! Real SDK picture reads, broadcasts and session replacement in the headless shell.
 
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
@@ -52,8 +52,13 @@ async fn sign_in(auth: &AuthService) -> Session {
     session
 }
 
-#[test]
-fn replacement_session_receives_its_own_changes_after_late_callbacks() {
+fn picture_session() -> (
+    tokio::runtime::Runtime,
+    TestServer,
+    tempfile::TempDir,
+    Client,
+    Session,
+) {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -63,7 +68,7 @@ fn replacement_session_receives_its_own_changes_after_late_callbacks() {
         .block_on(TestServer::start(Config::default()))
         .unwrap();
     let profile = tempfile::tempdir().unwrap();
-    let mut client = Client::open(
+    let client = Client::open(
         DataRoot::new(profile.path()),
         Arc::new(ScriptedSecretStore::default()),
         ClientConfig {
@@ -84,7 +89,83 @@ fn replacement_session_receives_its_own_changes_after_late_callbacks() {
             password: "Aqwertyuiopasdfgh!".into(),
         }))
         .unwrap();
-    let old = runtime.block_on(sign_in(&auth));
+    let session = runtime.block_on(sign_in(&auth));
+    (runtime, server, profile, client, session)
+}
+
+#[test]
+fn a_no_store_gallery_photo_decodes_inline_in_one_request() {
+    use crate::media_store::{MediaKey, MediaStore, Want};
+    use crate::shell::media_jobs::{Read, read};
+    use papo_sdk_ui::{MediaBox, MediaFit};
+
+    let (runtime, server, _profile, mut client, session) = picture_session();
+    let embed = Uuid::from_u128(11);
+    let picture = Uuid::from_u128(12);
+    let key = MediaKey::gallery(session.account(), embed, picture);
+    let source = MediaSource::EmbedPicture { embed, picture };
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgb8(96, 128)
+        .write_to(&mut bytes, image::ImageFormat::WebP)
+        .unwrap();
+    runtime
+        .block_on(server.set_encoded_media(EncodedMedia {
+            path: format!("/embeds/{embed}/pictures/{picture}"),
+            bytes: bytes.into_inner(),
+            users: std::collections::BTreeSet::default(),
+            etag: None,
+            status: 200,
+            content_range: None,
+            ranges: false,
+        }))
+        .unwrap();
+    let mut store = MediaStore::default();
+    let want = Want {
+        key,
+        thumbnail: false,
+        gif: false,
+        hidden: false,
+        scale: 1.0,
+        drawn: MediaBox {
+            width_pt: 48.0,
+            height_pt: 64.0,
+            fit: MediaFit::Fill,
+        },
+        box_pt: 64.0,
+        box_px: 64.0,
+    };
+    let job = store.want([want])[0];
+    let images = rune::ImageCache::new(Arc::new(|| {}));
+    let (_cancel, cancelled) = tokio::sync::watch::channel(false);
+    let outcome = runtime.block_on(read(
+        &client.handle(),
+        job,
+        source.clone(),
+        &images,
+        1.0,
+        cancelled,
+    ));
+    let Read::Decoded(Some(image), _) = outcome else {
+        panic!("a gallery response must reach the decoder without a disk read");
+    };
+    assert_eq!(image.size(), Some([48, 64]));
+    assert_eq!(store.landed(job, Some(image), 0), []);
+    assert_eq!(store.want([want]), []);
+    assert!(store.view().get(key).unwrap().picture(false).is_some());
+    assert!(runtime.block_on(session.media().cached(source)).is_err());
+    assert_eq!(runtime.block_on(server.take_media_observations()).len(), 1);
+    assert_eq!(store.want([]), []);
+    assert!(store.view().get(key).is_none());
+    assert_eq!(store.want([want]), [job]);
+    client.shutdown().unwrap();
+    runtime.block_on(server.shutdown()).unwrap();
+}
+
+#[test]
+fn replacement_session_receives_its_own_changes_after_late_callbacks() {
+    let (runtime, server, _profile, mut client, old) = picture_session();
+    let handle = client.handle();
+    let server_id = old.account().server();
     let account = old.account();
     let (tx, rx) = mpsc::channel();
     let watch = runtime.spawn(super::super::avatar_reads::watch(

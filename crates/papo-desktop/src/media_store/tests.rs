@@ -644,3 +644,21 @@ fn re_entering_animating_resets_warm_animation_idle_timer() {
     assert!(!evicted, "re-animating must clear prior anim_idle_since_s");
     assert_eq!(due, Some(40.0 + budgets::WARM_ANIMATION_TTL_S));
 }
+
+#[test]
+fn a_gallery_leaves_decode_slots_for_cache_hits_and_resumes_when_a_slot_frees() {
+    let mut store = MediaStore::default();
+    let gallery = (1..=4).map(|id| Want {
+        key: MediaKey::gallery(key(id).account, Uuid::from_u128(7), Uuid::from_u128(id)),
+        ..want(id, false)
+    });
+    let jobs = store.want(gallery.chain([want(5, false), want(6, false)]));
+    assert_eq!(
+        jobs.iter().map(|j| j.key.id.as_u128()).collect::<Vec<_>>(),
+        [1, 2, 5, 6]
+    );
+    assert_eq!(
+        fetches(&store.landed(jobs[0], None, 0)),
+        [(3, Fetch::Original)]
+    );
+}

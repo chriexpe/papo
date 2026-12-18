@@ -192,7 +192,7 @@ pub(crate) enum Fetch {
 /// Where a job is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Phase {
-    /// It holds a decode slot: it reads the SDK's held copy and decodes it.
+    /// Decode a held copy or a no-store gallery response in a bounded slot.
     Read,
     /// The SDK held no copy: it downloads one, holding no slot and no bytes, then reads again.
     Download,

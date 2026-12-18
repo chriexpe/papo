@@ -156,7 +156,8 @@ fn conversations(shell: &Shell, look: &Look) -> El {
                 }
                 None => el(),
             },
-        );
+        )
+        .on_visible_rows(Shell::direct_rows_shown);
     // With none, a line in the list's place.
     if shell.direct_rows().is_empty() {
         return el().padding(look.space(SPACE_MD)).child(

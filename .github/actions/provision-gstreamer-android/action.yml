@@ -25,13 +25,9 @@ runs:
         bash scripts/ci-apt.sh pkg-config libclang-dev curl xz-utils
         mkdir -p "$GSTREAMER_ROOT_ANDROID"
         sdk_archive="$RUNNER_TEMP/gstreamer-1.0-android-universal-1.28.10.tar.xz"
-        curl --fail --location --retry 4 --retry-all-errors --connect-timeout 20 --max-time 1200 \
-          --proto '=https' --proto-redir '=https' \
-          --output "$sdk_archive" \
-          'https://gstreamer.freedesktop.org/data/pkg/android/1.28.10/gstreamer-1.0-android-universal-1.28.10.tar.xz'
-        printf '%s  %s\n' \
-          '3d009925764625f582ff6185af5b3e3083445ef23c6116b2c9576e069a9a56ad' \
-          "$sdk_archive" | sha256sum --check
+        bash scripts/ci-gstreamer-download.sh \
+          'https://gstreamer.freedesktop.org/data/pkg/android/1.28.10/gstreamer-1.0-android-universal-1.28.10.tar.xz' \
+          "$sdk_archive" '3d009925764625f582ff6185af5b3e3083445ef23c6116b2c9576e069a9a56ad'
         if [[ -n "$REPORT" ]]; then
           mkdir -p "$REPORT"
           sha256sum "$sdk_archive" > "$REPORT/gstreamer-checksum.txt"

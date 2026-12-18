@@ -85,8 +85,7 @@ if $install_gstreamer; then
             pkg="gstreamer-1.0-devel-$gstreamer_version-universal.pkg"
             sum="$gstreamer_devel_sha256"
         fi
-        [ -f "$downloads/$pkg" ] || curl -fsSL --retry 3 -o "$downloads/$pkg" "$base/$pkg"
-        echo "$sum  $downloads/$pkg" | shasum -a 256 -c -
+        bash scripts/ci-gstreamer-download.sh "$base/$pkg" "$downloads/$pkg" "$sum"
         sudo installer -pkg "$downloads/$pkg" -target /
     done
 fi

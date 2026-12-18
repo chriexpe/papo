@@ -1,12 +1,55 @@
 """Release asset completeness, checksum binding and AUR metadata."""
 
 from hashlib import sha256
+import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from scripts.release_assets import render, verify
+
+
+class GStreamerDownloadTests(TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.package = self.root / "download.pkg"
+        self.command = ["bash", "scripts/ci-gstreamer-download.sh", "https://example.invalid/sdk",
+                        str(self.package), sha256(b"complete").hexdigest()]
+        self.env = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}")
+        self.stub("sleep", "exit 0")
+
+    def stub(self, name, script):
+        path = self.root / name
+        path.write_text("#!/usr/bin/env bash\nset -eu\n" + script)
+        path.chmod(0o755)
+
+    def test_resumes_a_truncated_file_then_reuses_only_verified_bytes(self):
+        self.package.write_bytes(b"broken")
+        self.stub("curl", """
+            [[ " $* " == *" --continue-at - "* ]] || exit 1
+            while [[ "$1" != --output ]]; do shift; done
+            if [[ ! -s "$2" ]]; then
+                printf comp > "$2"
+                exit 18
+            fi
+            printf lete >> "$2"
+        """)
+        subprocess.run(self.command, env=self.env, check=True, capture_output=True)
+        self.assertEqual(self.package.read_bytes(), b"complete")
+        self.stub("curl", "exit 1")
+        subprocess.run(self.command, env=self.env, check=True, capture_output=True)
+
+    def test_wrong_checksum_never_installs_a_package_or_leaves_partial_files(self):
+        self.stub("curl", """
+            while [[ "$1" != --output ]]; do shift; done
+            printf corrupt > "$2"
+        """)
+        result = subprocess.run(self.command, env=self.env, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(list(self.root.glob("download.pkg*")), [])
 
 
 class FlatpakTests(TestCase):

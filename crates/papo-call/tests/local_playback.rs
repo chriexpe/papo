@@ -70,13 +70,43 @@ async fn a_seek_moves_the_sound_once_with_nothing_heard_twice() {
     player.set(gst::State::Playing);
     tokio::time::sleep(Duration::from_millis(500)).await;
     player.seek(gst::ClockTime::from_seconds(2));
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    let settled = now();
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    let apart_ms = apart_ms(&host, &player, settled);
+    assert!(apart_ms <= 15, "after the seek, {apart_ms} ms apart");
     drop(player);
     let jumps = jumps(&host.frames());
     assert_eq!(jumps.len(), 1, "jumps {jumps:?}");
     let (before, after) = jumps[0];
     assert!(before < 2 * RATE, "before the seek, up to {before}");
     assert_eq!(after, 2 * RATE);
+    call.end().await;
+}
+
+#[tokio::test]
+async fn closing_at_end_of_stream_plays_the_last_sample() {
+    if !webrtcdsp_here() {
+        return;
+    }
+    let host = Arc::new(Host::default());
+    let local = LocalPlayback::new();
+    let call = call(&host, &local, InitialMediaSettings::default()).await;
+    let player = Player::new(&local);
+    // End the video first so only the audio sink determines when playback ends.
+    player
+        .pipeline
+        .by_name("video")
+        .unwrap()
+        .set_property("num-buffers", 1i32);
+    player.set(gst::State::Playing);
+    let bus = player.pipeline.bus().unwrap();
+    bus.timed_pop_filtered(gst::ClockTime::from_seconds(6), &[gst::MessageType::Eos])
+        .expect("player did not finish");
+    drop(player);
+    // Allow buffers already mixed into the speaker feed to drain.
+    wait_for_frames(&host, 4 * RATE as usize).await;
+    assert_eq!(host.frames().last(), Some(&(4 * RATE - 1)));
     call.end().await;
 }
 
@@ -110,7 +140,7 @@ async fn a_short_delivery_stall_preserves_every_frame_in_the_call() {
     // samples on both sides of the stall must still meet exactly.
     player.stall_sound_once(
         gst::ClockTime::from_mseconds(300),
-        Duration::from_millis(120),
+        Duration::from_millis(200),
     );
     player.set(gst::State::Playing);
     wait_for_frames(&host, 600 * 48).await;

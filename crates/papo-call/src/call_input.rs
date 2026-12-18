@@ -2,11 +2,11 @@
 //! that feeds it from the player's pipeline. Which call takes the sound, and when players move,
 //! is `local_playback.rs`'s.
 //!
-//! The player hands over local media early. Its render delay includes both
-//! the call latency and a scheduling reserve. The same reserve in the mixer
-//! timestamps keeps the sound aligned with the video. A delayed callback
-//! spends that reserve without moving subsequent audio or delaying the call.
-//! A real stall outlasting the reserve can still drop overdue sound.
+//! Read local media ahead of its presentation time. The player and call
+//! share a clock, so a sample's presentation time maps directly to mixer
+//! time regardless of when a callback wakes up. Only the device latency
+//! and mixer lead delay video. A stall beyond the read-ahead window can
+//! still drop overdue sound to restore sync.
 //!
 //! The call speaker reports its position on the mixer timeline. Each input
 //! keeps the matching media times so a player can resume at the actual cut,
@@ -21,6 +21,7 @@
 //! measured), so the mixer plays on without it. Its queue is bounded and drops its oldest sound,
 //! so neither pipeline ever waits on the other.
 
+mod scheduling;
 mod timeline;
 
 use crate::{
@@ -33,6 +34,7 @@ use gstreamer as gst;
 use gstreamer_app as gst_app;
 use gstreamer_base::prelude::*;
 use papo_sdk::MediaFatalError;
+use scheduling::{MIXER_LEAD, READ_AHEAD, mixer_time, next_start};
 use std::{
     collections::HashMap,
     sync::{
@@ -41,15 +43,6 @@ use std::{
     },
 };
 use timeline::Timeline;
-
-/// One 10 ms mixer period, three 40 ms PCM buffers of scheduling slack
-/// observed on slow wakeups and one period to deliver through the input.
-/// This applies only to the local player. Remote voices never wait for it.
-const MIXER_LEAD: gst::ClockTime = gst::ClockTime::from_mseconds(140);
-
-/// How much later than the end of the one before it a buffer may come and still follow it
-/// directly. Later means a pause or a seek: the sound starts a new run.
-const RUN_TOLERANCE: gst::ClockTime = gst::ClockTime::from_mseconds(20);
 
 /// The bytes in one second of the call's format (`pcm_caps`: 48 kHz, two 16-bit channels), to
 /// time a buffer that comes without a length.
@@ -176,13 +169,14 @@ fn input_source() -> AppSrc {
 
 /// The sink a player's sound enters `inputs`' call through.
 pub(crate) fn handoff_sink(inputs: Arc<CallInputs>) -> MediaResult<(gst::Element, PlaybackCursor)> {
+    let early_ns = -i64::try_from(READ_AHEAD.nseconds()).unwrap_or(i64::MAX);
     let sink = gst_app::AppSink::builder()
         .sync(true)
         .enable_last_sample(false)
         .max_buffers(1)
-        // As a device's sink: sound that comes too late for its run is dropped, so a stalled
-        // player's sound comes back in time with its frames rather than behind them for good.
-        .max_lateness(i64::try_from(MIXER_LEAD.nseconds()).unwrap_or(i64::MAX))
+        .ts_offset(early_ns)
+        // BaseSink measures lateness against the earlier submission time.
+        .max_lateness(i64::try_from((READ_AHEAD + MIXER_LEAD).nseconds()).unwrap_or(i64::MAX))
         .build();
     sink.set_render_delay(inputs.render_delay());
     let handoff = Arc::new(Mutex::new(Handoff {
@@ -192,23 +186,30 @@ pub(crate) fn handoff_sink(inputs: Arc<CallInputs>) -> MediaResult<(gst::Element
         timeline: Timeline::default(),
     }));
     let cursor = PlaybackCursor(Arc::downgrade(&handoff));
-    // A flushing seek invalidates the previous segment even if paused, when
-    // there may never be a new sample before the route changes.
     let seek = Arc::clone(&handoff);
+    let weak_sink = sink.downgrade();
     sink.static_pad("sink")
         .ok_or(MediaFatalError::Internal)?
-        .add_probe(gst::PadProbeType::EVENT_DOWNSTREAM, move |_, probe| {
-            if probe
-                .event()
-                .is_some_and(|e| e.type_() == gst::EventType::Segment)
-            {
-                seek.lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .timeline
-                    .clear();
-            }
-            gst::PadProbeReturn::Ok
-        });
+        .add_probe(
+            gst::PadProbeType::EVENT_DOWNSTREAM | gst::PadProbeType::EVENT_FLUSH,
+            move |_, probe| {
+                if let Some(sink) = weak_sink.upgrade() {
+                    match probe.event().map(|event| event.type_()) {
+                        // A seek also invalidates media already queued in the other pipeline.
+                        Some(gst::EventType::FlushStop) => {
+                            reset_input(&seek);
+                            sink.set_ts_offset(early_ns);
+                        }
+                        // Wait through the device delay before a loop or close can cut off the tail.
+                        Some(gst::EventType::Eos) => sink.set_ts_offset(
+                            i64::try_from(sink.render_delay().nseconds()).unwrap_or(i64::MAX),
+                        ),
+                        _ => {}
+                    }
+                }
+                gst::PadProbeReturn::Ok
+            },
+        );
     sink.set_callbacks(
         gst_app::AppSinkCallbacks::builder()
             .new_sample(move |sink| {
@@ -265,6 +266,22 @@ struct Handoff {
     timeline: Timeline,
 }
 
+/// Replace just this player's input on the next sample. Flushing the
+/// mixer would also discard remote voices and other players' sound.
+fn reset_input(handoff: &Mutex<Handoff>) {
+    let (inputs, key) = {
+        let mut state = handoff.lock().unwrap_or_else(PoisonError::into_inner);
+        state.timeline.clear();
+        state.next = None;
+        let Input::Open(key, _) = state.input else {
+            return;
+        };
+        state.input = Input::Unopened;
+        (Arc::clone(&state.inputs), key)
+    };
+    inputs.close_input(key);
+}
+
 impl Handoff {
     /// Deliver in mixer time, preserving the player's matching stream position.
     fn deliver(&mut self, sink: &gst_app::AppSink, mut buffer: gst::Buffer, sample: &gst::Sample) {
@@ -287,11 +304,10 @@ impl Handoff {
         let Input::Open(_, source) = &self.input else {
             return;
         };
-        // Include input setup in lateness, using the delay of this sample.
-        let late = lateness(sink, sample);
         let Some(now) = source.current_running_time() else {
             return;
         };
+        let target = mixer_time(sink, sample, source).unwrap_or(now + MIXER_LEAD);
         let delay = self.inputs.render_delay();
         if sink.render_delay() != delay {
             sink.set_render_delay(delay);
@@ -305,7 +321,7 @@ impl Handoff {
                 gst::ClockTime::SECOND.nseconds() * buffer.size() as u64 / BYTES_PER_SECOND,
             )
         });
-        let (start, new_run) = next_start(now, late, self.next);
+        let (start, new_run) = next_start(target, self.next, now);
         let mixer_end = start + duration;
         let stamped = buffer.make_mut();
         stamped.set_pts(start);
@@ -344,40 +360,6 @@ impl Drop for Handoff {
         if let Input::Open(key, _) = self.input {
             self.inputs.close_input(key);
         }
-    }
-}
-
-/// How long after its moment `sample` reached `sink`: a sink plays each buffer at its running
-/// time plus the pipeline's latency less its render delay, and one that comes later at once.
-fn lateness(sink: &gst_app::AppSink, sample: &gst::Sample) -> gst::ClockTime {
-    let due = || {
-        let pts = sample.buffer()?.pts()?;
-        let segment = sample.segment()?.downcast_ref::<gst::ClockTime>()?;
-        let running = segment.to_running_time(pts)?;
-        // The binding leaves the base sink's latency off `AppSink`; it is one underneath.
-        let latency = sink
-            .dynamic_cast_ref::<gstreamer_base::BaseSink>()?
-            .latency();
-        Some((running + latency).saturating_sub(sink.render_delay()))
-    };
-    match (due(), sink.current_running_time()) {
-        (Some(due), Some(now)) => now.saturating_sub(due),
-        _ => gst::ClockTime::ZERO,
-    }
-}
-
-/// Where a buffer handed over `now` (the call's running time), `late` after its moment, starts,
-/// and whether it starts a new run: right after the one before it, unless that came too long
-/// ago, else the full scheduling lead ahead of its moment.
-fn next_start(
-    now: gst::ClockTime,
-    late: gst::ClockTime,
-    after_last: Option<gst::ClockTime>,
-) -> (gst::ClockTime, bool) {
-    let fresh = (now + MIXER_LEAD).saturating_sub(late);
-    match after_last {
-        Some(next) if next + RUN_TOLERANCE >= fresh => (next, false),
-        _ => (fresh, true),
     }
 }
 

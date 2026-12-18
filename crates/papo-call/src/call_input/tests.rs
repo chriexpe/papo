@@ -6,58 +6,54 @@ fn ms(value: u64) -> gst::ClockTime {
 }
 
 #[test]
-fn the_first_sound_has_the_full_mixer_lead() {
-    assert_eq!(next_start(ms(1_000), ms(0), None), (ms(1_140), true));
+fn a_new_run_starts_at_its_presentation_time() {
+    assert_eq!(next_start(ms(1_020), None, ms(1_000)), (ms(1_020), true));
 }
 
 #[test]
 fn sound_handed_over_on_time_follows_the_last_buffer_exactly() {
-    // A little early or late on the player's thread: still back to back.
     assert_eq!(
-        next_start(ms(1_018), ms(0), Some(ms(1_160))),
-        (ms(1_160), false)
+        next_start(ms(1_058), Some(ms(1_060)), ms(900)),
+        (ms(1_060), false)
     );
     assert_eq!(
-        next_start(ms(1_004), ms(0), Some(ms(1_160))),
-        (ms(1_160), false)
+        next_start(ms(1_064), Some(ms(1_060)), ms(900)),
+        (ms(1_060), false)
     );
 }
 
 #[test]
 fn a_pause_or_seek_starts_a_new_run() {
-    // The call went on without it.
     assert_eq!(
-        next_start(ms(3_000), ms(0), Some(ms(1_160))),
-        (ms(3_140), true)
-    );
-}
-
-#[test]
-fn late_sound_starts_its_run_at_its_own_moment() {
-    // After a 200 ms stall: stamped where it belonged, the overdue part is dropped.
-    assert_eq!(
-        next_start(ms(3_000), ms(200), Some(ms(2_800))),
-        (ms(2_940), true)
+        next_start(ms(3_020), Some(ms(1_060)), ms(900)),
+        (ms(3_020), true)
     );
 }
 
 #[test]
 fn sound_handed_over_early_stays_in_its_run() {
-    // The call's latency grew: the sink takes sound that much earlier, for a moment.
     assert_eq!(
-        next_start(ms(900), ms(0), Some(ms(1_160))),
-        (ms(1_160), false)
+        next_start(ms(920), Some(ms(1_060)), ms(900)),
+        (ms(1_060), false)
     );
 }
 
 #[test]
-fn a_late_callback_keeps_all_queued_pcm_ahead_of_the_mixer() {
-    let (first, _) = next_start(ms(1_000), ms(0), None);
-    let now = ms(1_160);
-    let (second, reset) = next_start(now, ms(120), Some(first + ms(40)));
-    assert!(!reset);
-    assert_eq!(second, first + ms(40));
-    assert!(second >= now + ms(10));
+fn opening_a_slow_input_does_not_clip_the_first_sample() {
+    assert_eq!(next_start(ms(1_020), None, ms(1_050)), (ms(1_070), true));
+}
+
+#[test]
+fn late_delivery_does_not_shift_an_established_run() {
+    // This buffer had 160 ms of read-ahead plus the mixer lead. A 150 ms
+    // wakeup delay leaves 30 ms, without changing its presentation time.
+    let start = next_start(ms(1_060), Some(ms(1_060)), ms(1_030));
+    assert_eq!(start, (ms(1_060), false));
+    // After a real stall, preserve the timeline so overdue PCM can be dropped.
+    assert_eq!(
+        next_start(ms(2_940), Some(ms(2_800)), ms(3_000)),
+        (ms(2_940), true)
+    );
 }
 
 #[test]
@@ -144,4 +140,5 @@ fn a_sink_takes_sound_the_call_s_latency_ahead() {
         .unwrap();
     let sink = sink.downcast::<gst_app::AppSink>().unwrap();
     assert_eq!(sink.render_delay(), ms(130) + MIXER_LEAD);
+    assert_eq!(sink.ts_offset(), -160_000_000);
 }

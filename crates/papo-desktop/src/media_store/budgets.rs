@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use super::{MediaKey, MediaStore, Progress, decoded_bytes};
+use super::{MediaKey, MediaOf, MediaStore, Progress, decoded_bytes};
 
 /// Decoded bytes of stills no view draws that are kept for a quick return.
 const STILL_WARM_BYTES: u64 = 48 * 1024 * 1024;
@@ -89,6 +89,12 @@ impl MediaStore {
         let mut release_still = Vec::new();
         let mut release_animation = Vec::new();
         for (_, key) in idle {
+            // Gallery permissions can be revoked independently. A private
+            // no-store photo needs fresh authorization once it leaves all views.
+            if matches!(key.of, MediaOf::Gallery { .. }) {
+                release_still.push(key);
+                continue;
+            }
             // Never drawn, or nothing to draw (it failed): forget it, so it starts again if it
             // returns.
             let Some(still) = self

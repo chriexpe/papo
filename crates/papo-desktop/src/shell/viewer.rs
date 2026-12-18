@@ -204,11 +204,8 @@ impl Shell {
         viewer.full = Some(image);
         // The viewer has just populated the SDK cache. Let a failed embed
         // decode at its own size without retaining the viewer's full image.
-        if matches!(
-            key.of,
-            crate::media_store::MediaOf::EmbedPicture { .. }
-                | crate::media_store::MediaOf::Gallery { .. }
-        ) && self.relayed.contains_key(&key)
+        if matches!(key.of, crate::media_store::MediaOf::EmbedPicture { .. })
+            && self.relayed.contains_key(&key)
             && self.media.view().get(key).is_some_and(|drawn| drawn.failed)
         {
             let jobs = self.media.retry(key);

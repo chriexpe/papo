@@ -160,7 +160,15 @@ fn first_still(message: &Message, previews: bool) -> Option<MediaSource> {
             if card.video.is_some() || card.track.is_some() {
                 return None;
             }
-            let photo = card.pictures.first().or(card.picture.as_ref())?;
+            // Private galleries cannot be warmed. The thumbnail on the same
+            // card would also go unused because the row draws the gallery.
+            if card.row_picture_count() > 0 {
+                return None;
+            }
+            let photo = card.picture.as_ref()?;
+            if !matches!(photo.source, MediaSource::EmbedImage { .. }) {
+                return None;
+            }
             (photo.kind == AttachmentKind::Image).then(|| photo.source.clone())
         })
 }
@@ -226,6 +234,12 @@ mod tests {
             first_still(&parsed(&message), true),
             Some(MediaSource::EmbedImage { .. })
         ));
+        message["embeds"][0]["url"] = json!("https://x.com/demo/status/123");
+        message["embeds"][0]["pictures"] = json!([{
+            "id": Uuid::from_u128(9).to_string(), "mime_type": "image/webp"
+        }]);
+        assert_eq!(first_still(&parsed(&message), true), None);
+        message["embeds"][0]["pictures"] = json!([]);
         message["embeds"][0]["video"] = json!({"mime_type":"video/mp4","width":240,"height":320});
         assert_eq!(first_still(&parsed(&message), true), None);
         message["attachments"][0]["thumbnail_id"] = json!(Uuid::from_u128(8).to_string());

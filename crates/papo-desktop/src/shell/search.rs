@@ -224,6 +224,7 @@ impl Shell {
         // One header panel at a time.
         if self.pins_panel.take().is_some() {
             self.cancel_opening();
+            self.want_media();
         }
         self.nav.menu = None;
         tx.focus(SEARCH_FIELD_KEY, true);

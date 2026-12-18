@@ -211,14 +211,8 @@ impl Shell {
             if !pointed.is_empty() {
                 shown.pointed.extend(self.quick_custom(account));
             }
-            let pins_open = self
-                .pins_panel
-                .as_ref()
-                .is_some_and(|panel| panel.key == open.key);
-            if pins_open && let Some(pins) = open.pins.list() {
-                for pin in pins {
-                    shown.ids.extend(custom_emoji_ids(&pin.content));
-                }
+            for pin in self.visible_pins() {
+                shown.ids.extend(custom_emoji_ids(&pin.content));
             }
         }
         if let Some(search) = self

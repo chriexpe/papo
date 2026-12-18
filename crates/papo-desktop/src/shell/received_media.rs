@@ -129,7 +129,7 @@ impl Shell {
         // Your messages the timeline shows sent before their queue said so.
         let mut sent_audio = Vec::new();
         // The messages whose media show: the conversation's visible rows, then the
-        // open pins' and the search results' whole messages (§10: media included), whose
+        // visible pins' and search results' whole messages (§10: media included), whose
         // videos show their first frame only (they play in the conversation).
         let mut shown: Vec<(Arc<papo_sdk::Message>, bool)> = Vec::new();
         let account = self.tabs.shown().map(|open| open.key.account);
@@ -146,13 +146,11 @@ impl Shell {
                     shown.push((Arc::clone(message), false));
                 }
             }
-            let pins_open = self
-                .pins_panel
-                .as_ref()
-                .is_some_and(|panel| panel.key == open.key);
-            if pins_open && let Some(pins) = open.pins.list() {
-                shown.extend(pins.iter().map(|pin| (Arc::clone(&pin.message), true)));
-            }
+            shown.extend(
+                self.visible_pins()
+                    .iter()
+                    .map(|pin| (Arc::clone(&pin.message), true)),
+            );
         }
         shown.extend(self.search_results_on_screen(account));
         let mut wants = Vec::new();

@@ -214,8 +214,8 @@ impl ReceiveAudio {
     }
 
     /// Stops the call's output for good: the call is ending.
-    pub fn silence(&mut self) {
-        self.speaker.silence();
+    pub fn silence(&mut self) -> Option<gst::ClockTime> {
+        self.speaker.silence()
     }
 
     pub fn drain(&mut self) {

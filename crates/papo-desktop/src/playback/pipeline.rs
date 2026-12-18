@@ -309,17 +309,13 @@ impl Branches {
             loudness.muted
         };
         // A muted player (an autoplay) starts on its own device even during a call.
-        let (route, sink) = outputs.sink(muted)?;
+        let sink = outputs.sink(muted)?;
+        chain.push(volume.clone());
+        chain.push(sink.element.clone());
         self.sound
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push(SoundOutput {
-                feed: volume.clone(),
-                sink: sink.clone(),
-                route,
-            });
-        chain.push(volume);
-        chain.push(sink);
+            .push(SoundOutput { feed: volume, sink });
         Ok(chain)
     }
 }

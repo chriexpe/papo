@@ -71,10 +71,6 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check papo-desktop
         shell: bash
-        env:
-          # Run the player and mixer under the scheduling policy of a macOS
-          # app. The runner's background policy can delay audio by 100 ms.
-          CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: taskpolicy -a -l 0
         run: bash scripts/papo-desktop-check.sh
       - name: Clippy for Intel Macs
         env:

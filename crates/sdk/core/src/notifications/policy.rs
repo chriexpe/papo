@@ -46,6 +46,12 @@ impl PolicyResources {
         }
     }
 
+    pub(crate) fn channel_mode(&self, channel: Uuid) -> Option<&BackendMode> {
+        self.channels
+            .get(channel)
+            .and_then(|row| row.notification_settings.as_ref())
+    }
+
     pub(crate) const fn generation(&self) -> Generation {
         self.generation
     }
@@ -239,7 +245,7 @@ pub(crate) struct Candidate {
     /// The bridged or webhook identity the message speaks as.
     pub external: Option<papo_api::wire::ExternalAuthor>,
     pub content: String,
-    /// Only the live gateway message carries them; inbox rows have text only.
+    /// Gateway and verified history messages carry files. Inbox rows have text only.
     pub attachments: Vec<papo_api::wire::Attachment>,
     pub triggered: bool,
     pub read: bool,
@@ -301,7 +307,7 @@ pub(super) fn decide(
         // image cannot prove which policy applies to an otherwise deliverable candidate.
         return Err(UnresolvedPolicy);
     }
-    let backend_mode = ordinary.and_then(|channel| channel.notification_settings.as_ref());
+    let backend_mode = resources.channel_mode(candidate.channel);
     let policy = ChannelPolicy::new(settings, backend, candidate.channel, dm, backend_mode, now);
     if !policy
         .delivery_eligible(candidate.triggered)

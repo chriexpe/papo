@@ -33,15 +33,18 @@ private const val SYNC_DEADLINE_MS = 5L * 60_000
 private const val LEGACY_TAG = "compose-reconcile"
 
 /**
- * Periodic catch-up while the app isn't open (push is behind its activation gate): WorkManager runs
- * the SDK's bounded `backgroundSync` for every signed-in account, and the deliveries it claimed are
- * shown like live ones. Which messages notify and the claim that each is told once stay the SDK's;
+ * Periodic catch-up while the app isn't open and data-only push wakes: WorkManager runs the SDK's
+ * bounded `backgroundSync` for every signed-in account, and the deliveries it claimed are shown
+ * like live ones. Which messages notify and the claim that each is told once stay the SDK's;
  * Android owns only when it runs. An open app holds the SDK's interactive guard, which preempts
  * this.
  */
 class BackgroundSyncWorker(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
+        // Periodic work remains the fallback after a short burst of failed wake attempts.
+        val push = inputData.getBoolean(PUSH_WAKE, false)
+        if (push && runAttemptCount >= 3) return Result.success()
         val application = applicationContext as PapoApplication
         val ready =
             withTimeoutOrNull(OPEN_TIMEOUT_MS) {
@@ -52,13 +55,45 @@ class BackgroundSyncWorker(context: Context, parameters: WorkerParameters) :
         val cancellation = FfiBackgroundCancellation()
         val report =
             try {
-                client.backgroundSync(SYNC_DEADLINE_MS.toULong(), cancellation)
+                val hint = inputData.getByteArray(ACCOUNT_HINT)
+                if (!push) {
+                    client.backgroundSync(SYNC_DEADLINE_MS.toULong(), cancellation)
+                } else {
+                    val registry = client.observeServers()
+                    val account =
+                        try {
+                            val accounts = registry.snapshot().accounts.map { it.id }
+                            if (hint == null) accounts.singleOrNull()
+                            else matchingAccount(accounts, hint)
+                        } finally {
+                            registry.cancel()
+                            registry.close()
+                        }
+                    val channel = inputData.getString(CHANNEL_HINT)
+                    val message = inputData.getString(MESSAGE_HINT)
+                    val deadline = SYNC_DEADLINE_MS.toULong()
+                    when {
+                        account == null && hint != null -> return Result.success()
+                        account == null -> client.backgroundSync(deadline, cancellation)
+                        channel != null && message != null ->
+                            client.pushMessageWake(
+                                account,
+                                channel,
+                                message,
+                                deadline,
+                                cancellation,
+                            )
+                        else -> client.pushWake(account, deadline, cancellation)
+                    }
+                }
             } catch (stopped: CancellationException) {
                 // WorkManager stopped the run: the SDK stops admitting and fetching.
                 cancellation.cancel()
                 throw stopped
             } catch (_: Exception) {
                 return Result.retry()
+            } finally {
+                cancellation.close()
             }
         // Kinds and counts only: a run names no account, message or person.
         android.util.Log.i(
@@ -70,7 +105,13 @@ class BackgroundSyncWorker(context: Context, parameters: WorkerParameters) :
         val failed =
             report.accounts.isNotEmpty() &&
                 report.accounts.all { it.outcome == FfiBackgroundOutcome.FAILED }
-        return if (failed) Result.retry() else Result.success()
+        val unfinished =
+            push &&
+                report.accounts.any {
+                    it.outcome == FfiBackgroundOutcome.MORE ||
+                        it.outcome == FfiBackgroundOutcome.INTERRUPTED
+                }
+        return if (failed || unfinished) Result.retry() else Result.success()
     }
 
     companion object {

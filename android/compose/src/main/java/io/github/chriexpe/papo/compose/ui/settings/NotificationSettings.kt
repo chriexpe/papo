@@ -16,8 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import io.github.chriexpe.papo.compose.PapoApplication
 import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.notifications.DeliveryNotifications
+import io.github.chriexpe.papo.compose.notifications.PushStatus
 import io.github.chriexpe.papo.compose.session.AccountScope
 import io.github.chriexpe.papo.compose.session.label
 import io.github.chriexpe.papo.compose.session.rememberAccountSwitches
@@ -39,6 +41,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun NotificationSettings(scope: AccountScope, onBack: () -> Unit) {
     val context = LocalContext.current
+    val push = (context.applicationContext as PapoApplication).notifications.push
+    val delivery by push.status.collectAsState()
     val coroutines = rememberCoroutineScope()
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val settings = scope.phoneSettings
@@ -48,6 +52,7 @@ internal fun NotificationSettings(scope: AccountScope, onBack: () -> Unit) {
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             available = DeliveryNotifications.available(context)
+            push.refreshPermission()
         }
     LaunchedEffect(lifecycle) {
         lifecycle.currentStateFlow.collect {
@@ -139,10 +144,25 @@ internal fun NotificationSettings(scope: AccountScope, onBack: () -> Unit) {
                             phoneOn == false -> ui(R.string.notifications_are_off_on_this_device)
                             !available -> ui(R.string.allow_android_notifications_to_receive_alerts)
                             accountEnabled == false -> ui(R.string.server_notifications_disabled)
-                            // Push waits for its activation gate: periodic checks deliver.
-                            else -> ui(R.string.push_unavailable_description)
+                            else ->
+                                when (delivery[scope.account]) {
+                                    PushStatus.Retryable -> ui(R.string.push_retryable)
+                                    PushStatus.Registered -> ui(R.string.push_registered)
+                                    PushStatus.Uncertain -> ui(R.string.push_uncertain)
+                                    PushStatus.OtherAccount -> ui(R.string.push_other_account)
+                                    else -> ui(R.string.push_unavailable_description)
+                                }
                         },
                     target = "notification-delivery",
+                    onClick =
+                        if (
+                            delivery[scope.account] == PushStatus.Retryable &&
+                                available &&
+                                phoneOn == true &&
+                                accountEnabled != false
+                        ) {
+                            { push.retry(scope.account) }
+                        } else null,
                 )
             }
         }

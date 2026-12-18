@@ -61,6 +61,7 @@ async fn process_record(
 pub(super) async fn catch_up(
     session: &Session,
     deliveries: &mut Vec<crate::NotificationDelivery>,
+    hint: Option<(crate::Uuid, crate::Uuid)>,
 ) -> Result<BackgroundOutcome, crate::NotificationError> {
     use crate::notifications::{inbox, ledger};
     let epoch = session.inner.epochs.current();
@@ -82,6 +83,7 @@ pub(super) async fn catch_up(
         // durable cursor. Skipping quarantined unread rows and already-claimed rows behind a
         // frozen cursor avoids both redundant REST scans and clobbering `CanonicalPoints`.
         let mut deferred = false;
+        let mut ordinary = hint;
         for _ in 0..4 {
             let cursor = (!boundary.created_at.is_empty()).then_some(&boundary);
             let page = inbox::page(
@@ -93,6 +95,12 @@ pub(super) async fn catch_up(
             )
             .await?;
             for record in page.records {
+                // Inbox evidence takes precedence, including a row waiting on read evidence.
+                if let Some((_, message)) = ordinary
+                    && crate::notifications::id(record.record.message_id.as_deref())? == message
+                {
+                    ordinary = None;
+                }
                 match process_record(
                     session,
                     &rest,
@@ -123,6 +131,23 @@ pub(super) async fn catch_up(
                 }
             }
             if page.next.is_none() {
+                drop(points);
+                if let Some(ids) = ordinary {
+                    use crate::notifications::deliver::DeliveryOutcome;
+                    match super::ordinary::resolve(
+                        session,
+                        &rest,
+                        epoch.generation,
+                        &resources,
+                        ids,
+                    )
+                    .await?
+                    {
+                        DeliveryOutcome::Handled(Some(delivery)) => deliveries.push(*delivery),
+                        DeliveryOutcome::Handled(None) => {}
+                        DeliveryOutcome::Deferred => deferred = true,
+                    }
+                }
                 return Ok(if deferred {
                     BackgroundOutcome::More
                 } else {
@@ -131,6 +156,31 @@ pub(super) async fn catch_up(
             }
         }
         Ok(BackgroundOutcome::More)
+    };
+    tokio::select! {
+        biased;
+        () = epoch.cancel.cancelled() => Err(ClientError::Superseded.into()),
+        result = work => result,
+    }
+}
+
+/// Establish history before enabling remote wakes. Otherwise the first message after
+/// registration can become the quiet baseline and never notify on a cold start.
+pub(crate) async fn prepare_push_cursor(
+    session: &Session,
+    epoch: &crate::generation::Epoch,
+) -> Result<(), crate::NotificationError> {
+    let _task = session.inner.tasks.token();
+    let work = async {
+        if crate::notifications::ledger::load(session)
+            .await?
+            .1
+            .is_none()
+        {
+            let rest = crate::scoped_request::authenticated(session, epoch).await?;
+            establish_baseline(session, &rest, epoch.generation).await?;
+        }
+        Ok(())
     };
     tokio::select! {
         biased;

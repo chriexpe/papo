@@ -85,7 +85,11 @@ backend state. A stale notification read returning 404 is accepted.
 run on the existing SDK runtime. `push_wake(account, deadline)` treats the push
 payload solely as a wake hint for an explicitly resolved account. It does not
 trust push previews, IDs or the current active account as delivery authority.
-An absent account hint resolves only when exactly one signed-in account exists.
+For ordinary all-messages posts that have no inbox row, `push_wake_with_hint` can
+also match a channel and message UUID against one authenticated page of 100 recent
+messages after inbox catch-up. An unverified UUID cannot supply content or prove
+a mention. Without account context, Android uses the sole account if unambiguous,
+otherwise it runs ordinary multi-account inbox sync.
 
 Cold restoration counts against the caller's deadline. A background job waits
 for its original account session to verify and hydrate before acquiring a
@@ -126,6 +130,10 @@ retains both possible owners after an ambiguous transfer,
 and closes registration admission before unregistering on logout. An old account cannot delete
 a newer account's registration. Tokens are held in memory and never logged or
 persisted by the SDK.
+
+Android registration establishes the quiet inbox cursor before sending
+`data_only: true`. The server and any relay must support this mode so that
+Android cannot display an unclaimed notification outside SDK policy.
 
 Registration carries the host's `app_id` (on FCM, the Firebase project ID the app
 was built with), checked against the backend's pattern before any request; removal

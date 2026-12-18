@@ -36,6 +36,11 @@ impl PushDevice {
         request.platform = Some(self.platform.clone());
         request.device_name.clone_from(&self.device_name);
         request.provider = Some(self.provider.clone());
+        // Android must claim the delivery before showing it. A notification payload
+        // would let the OS bypass account policy and the shared deduplication ledger.
+        if self.platform == "android" {
+            request.data_only = Some(true);
+        }
         Ok(request)
     }
     /// The `DELETE` body. The backend ignores `app_id` there, so cleanup after a restart needs

@@ -113,7 +113,6 @@ impl Shell {
         }
         let stop = CancellationToken::new();
         plan.running = Some(stop.clone().drop_guard());
-        let pace = self.picture_pace.clone();
         sdk.run(move |client| async move {
             let Ok(session) = client.session(account) else {
                 return;
@@ -121,13 +120,7 @@ impl Shell {
             let media = session.media();
             let warm = async {
                 for source in sources {
-                    if media.cached(source.clone()).await.is_ok() {
-                        continue;
-                    }
-                    pace.admit().await;
-                    if let Err(error) = media.fetch(source).await
-                        && pace.recoverable(&error).await
-                    {
+                    if media.fetch(source).await.is_err() {
                         break;
                     }
                 }

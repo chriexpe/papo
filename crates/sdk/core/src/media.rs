@@ -1,6 +1,7 @@
 //! Account-authorized encoded media references and saving attachments to files; rendering,
 //! decoding and durable uploads live elsewhere.
 
+mod admission;
 mod cached;
 mod checks;
 mod collection;
@@ -288,6 +289,7 @@ pub(crate) struct MediaStore {
     foreground_waiters: Arc<AtomicUsize>,
     foreground_idle: Arc<Notify>,
     owned_acquisitions: Arc<tokio::sync::Semaphore>,
+    admission: admission::Admission,
     flights: flights::Flights,
     refreshes: refreshes::Refreshes,
     reads: Arc<tokio::sync::Semaphore>,
@@ -330,6 +332,7 @@ impl MediaStore {
             foreground_waiters: Arc::new(AtomicUsize::new(0)),
             foreground_idle: Arc::new(Notify::new()),
             owned_acquisitions: Arc::new(tokio::sync::Semaphore::new(2)),
+            admission: admission::Admission::default(),
             flights: flights::Flights::default(),
             refreshes: refreshes::Refreshes::default(),
             reads: Arc::new(tokio::sync::Semaphore::new(2)),

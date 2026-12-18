@@ -64,6 +64,21 @@ fn videos_are_probed_one_at_a_time_in_order() {
 }
 
 #[test]
+fn the_viewer_promotes_an_existing_probe_before_playback_takes_the_stream() {
+    let mut store = VideoStore::default();
+    store.want([want(1), want(2), want(3)]);
+    store.set_in_viewer(Some(key(3)), None);
+    store.want([want(2)]);
+    assert!(store.probe_pending(key(3)));
+    let next = store.probed(key(1), Ok(clip(5_000)));
+    assert_eq!(next[0].key, key(3));
+    assert!(store.probe_pending(key(3)));
+    let next = store.probed(key(3), Ok(clip(270_000)));
+    assert!(!store.probe_pending(key(3)));
+    assert_eq!(next[0].key, key(2));
+}
+
+#[test]
 fn a_queued_video_no_longer_wanted_is_not_probed() {
     let mut store = VideoStore::default();
     store.want([want(1), want(2)]);

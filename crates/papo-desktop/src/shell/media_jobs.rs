@@ -49,21 +49,17 @@ impl Shell {
             let (cancel, cancelled) = watch::channel(false);
             self.gif_places.cancels.insert((job.key, job.fetch), cancel);
             let updates = sdk.updates();
-            let pace = self.picture_pace.clone();
             match job.phase {
                 Phase::Read => {
                     let (images, scale) = (Arc::clone(&images), self.scale);
                     sdk.run(move |client| async move {
-                        let outcome =
-                            read(&client, job, source, &images, scale, cancelled, &pace).await;
+                        let outcome = read(&client, job, source, &images, scale, cancelled).await;
                         updates.send(move |shell| shell.media_read(job, outcome));
                     });
                 }
                 Phase::Download => {
                     sdk.run(move |client| async move {
-                        let outcome = download(&client, job, source, cancelled, &pace)
-                            .await
-                            .map(drop);
+                        let outcome = download(&client, job, source, cancelled).await.map(drop);
                         updates.send(move |shell| shell.media_downloaded(job, outcome));
                     });
                 }
@@ -156,10 +152,9 @@ pub(super) async fn read(
     images: &rune::ImageCache,
     scale: f32,
     cancelled: watch::Receiver<bool>,
-    pace: &super::picture_pace::Pace,
 ) -> Read {
     if matches!(source, MediaSource::EmbedPicture { .. }) {
-        return match download(client, job, source, cancelled.clone(), pace).await {
+        return match download(client, job, source, cancelled.clone()).await {
             Ok(bytes) => decode(job, bytes, images, scale, &cancelled).await,
             Err(DownloadError::Cancelled) => Read::Cancelled,
             Err(DownloadError::Failed) => Read::Decoded(None, 0),
@@ -229,34 +224,24 @@ async fn decode(
     }
 }
 
-/// Fetch once, with one bounded retry for recoverable errors. Cacheable downloads
+/// The SDK owns admission and connection changes. Cacheable downloads
 /// release the bytes before posting to the UI. Gallery reads decode them directly.
 async fn download(
     client: &papo_sdk::ClientHandle,
     job: Job,
     source: MediaSource,
     mut cancelled: watch::Receiver<bool>,
-    pace: &super::picture_pace::Pace,
 ) -> Result<Arc<[u8]>, DownloadError> {
-    let paced = !matches!(source, MediaSource::External(_) | MediaSource::OwnedGif(_));
     let fetch = async {
-        for attempt in 0..2 {
-            if paced {
-                pace.admit().await;
-            }
-            let Ok(session) = client.session(job.key.account) else {
-                return Err(DownloadError::Failed);
-            };
-            match session.media().fetch(source.clone()).await {
-                Ok(data) => return Ok(data.value.bytes),
-                Err(error) => {
-                    if !paced || !pace.recoverable(&error).await || attempt == 1 {
-                        break;
-                    }
-                }
-            }
-        }
-        Err(DownloadError::Failed)
+        let session = client
+            .session(job.key.account)
+            .map_err(|_| DownloadError::Failed)?;
+        session
+            .media()
+            .fetch_for_display(source)
+            .await
+            .map(|data| data.value.bytes)
+            .map_err(|_| DownloadError::Failed)
     };
     tokio::select! {
         biased;

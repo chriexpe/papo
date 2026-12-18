@@ -229,6 +229,7 @@ pub(crate) struct Shell {
     editor_openings: u64,
     /// People's photos and banners fetched this run.
     pub(crate) pictures: pictures::PictureCache,
+    avatar_lists: avatar_reads::Lists,
     /// Pins and unpins on their way.
     pinning: reacting::Pinning,
     /// The server card's waiting and failed rows and its "Copied".
@@ -278,7 +279,6 @@ pub(crate) struct Shell {
     /// Where the shown timeline's GIFs are, for which animate.
     gif_places: received_media::GifPlaces,
     picture_prefetch: picture_prefetch::Prefetch,
-    picture_pace: picture_pace::Pace,
     /// Sizes of attachments this device sent, read from the files: their received rows keep
     /// their unsent height.
     own_sizes: Arc<HashMap<crate::media_store::MediaKey, papo_sdk_ui::MediaSize>>,
@@ -304,8 +304,6 @@ pub(crate) struct Shell {
     viewer: Option<crate::viewer::Viewer>,
     /// The viewer's video, while it shows one.
     viewer_video: Option<viewer_video::ViewerVideo>,
-    /// Numbers the viewer's players, so a late one is let go.
-    serial_viewer: u64,
     /// The viewer's room, as last laid out, in points.
     viewer_room: [f32; 2],
     /// The client's call and the rooms it can see (`call`).
@@ -451,6 +449,7 @@ impl Default for Shell {
             editor: None,
             editor_openings: 0,
             pictures: pictures::PictureCache::default(),
+            avatar_lists: avatar_reads::Lists::default(),
             pinning: reacting::Pinning::default(),
             picker: None,
             picker_spare: rune::TextEdit::new(""),
@@ -472,7 +471,6 @@ impl Default for Shell {
             media: crate::media_store::MediaStore::default(),
             gif_places: received_media::GifPlaces::default(),
             picture_prefetch: picture_prefetch::Prefetch::default(),
-            picture_pace: picture_pace::Pace::default(),
             own_sizes: Arc::default(),
             relayed: HashMap::new(),
             saves: crate::saving::Saves::default(),
@@ -485,7 +483,6 @@ impl Default for Shell {
             media_reads: media_reads::MediaReads::default(),
             viewer: None,
             viewer_video: None,
-            serial_viewer: 0,
             viewer_room: [0.0, 0.0],
             // The desktop joins with the microphone on (§17.2) until Settings › Voice and video
             // can say otherwise.
@@ -736,7 +733,6 @@ mod outgoing;
 mod own_pictures;
 mod owned_gifs;
 mod picker;
-mod picture_pace;
 mod picture_prefetch;
 mod pictures;
 pub(crate) mod pins;

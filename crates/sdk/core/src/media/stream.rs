@@ -187,6 +187,8 @@ impl MediaService {
         if !source.streams_by_range() {
             return Err(MediaError::InvalidData);
         }
+        let caller = CancellationToken::new();
+        let _dropped = caller.clone().drop_guard();
         self.run(move |session, epoch| async move {
             let value = loop {
                 if let Some(stream) = held(&session, &epoch, &source).await? {
@@ -202,10 +204,14 @@ impl MediaService {
                 )? {
                     // A whole download runs: once it lands, the file is held.
                     Joined::Waiting(waiting) => {
-                        flights::landed(waiting).await;
+                        tokio::select! {
+                            biased;
+                            () = caller.cancelled() => return Err(MediaError::TaskStopped),
+                            _ = flights::landed(waiting) => {}
+                        }
                     }
                     Joined::Started(flight, _) => {
-                        break pump::open(&session, &epoch, &source, flight).await?;
+                        break pump::open(&session, &epoch, &source, flight, &caller).await?;
                     }
                 }
             };

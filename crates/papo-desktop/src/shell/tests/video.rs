@@ -291,7 +291,7 @@ fn inline_seek_click_and_drag_seek_once_per_target() {
     rt.update(|shell, tx| {
         shell.videos.store.play(key);
         let desired = *shell.videos.store.desired().get(&key).unwrap();
-        shell.videos.opening.insert(key, 1);
+        shell.videos.begin_open(key, 1, None);
         shell.video_opened(
             key,
             1,
@@ -375,12 +375,19 @@ fn viewer_seek_click_and_drag_seek_once_per_target() {
     let seeks = Arc::new(std::sync::Mutex::new(Vec::new()));
     let position_ms = Arc::new(std::sync::atomic::AtomicU64::new(4_000));
     rt.update(|shell, tx| {
-        let video = shell.viewer_video.as_mut().unwrap();
-        video.player = Some(Box::new(SpyPlayer {
-            seeks: Arc::clone(&seeks),
-            position_ms: Arc::clone(&position_ms),
-            duration_ms: 20_000,
-        }));
+        let video = shell.viewer_video.as_ref().unwrap();
+        let (key, target) = (video.key, video.target);
+        shell.videos.begin_open(key, 1, None);
+        shell.video_opened(
+            key,
+            1,
+            target,
+            Ok(Box::new(SpyPlayer {
+                seeks: Arc::clone(&seeks),
+                position_ms: Arc::clone(&position_ms),
+                duration_ms: 20_000,
+            })),
+        );
         shell.viewer_video_press(
             crate::message_media::video::VideoPress::Seek {
                 share: 0.4,
@@ -401,11 +408,73 @@ fn viewer_seek_click_and_drag_seek_once_per_target() {
             8_000
         );
 
+        // Playback progressed after a seek. Seeking explicitly to the
+        // previous target again must still tell the player.
+        position_ms.store(10_000, std::sync::atomic::Ordering::Relaxed);
+        shell.viewer_video_press(crate::message_media::video::VideoPress::SeekBy(0), tx);
         shell.viewer_video_press(crate::message_media::video::VideoPress::SeekBy(5_000), tx);
-        assert_eq!(*seeks.lock().unwrap(), vec![8_000, 13_000]);
+        assert_eq!(*seeks.lock().unwrap(), vec![8_000, 8_000, 13_000]);
         assert_eq!(
             shell.viewer_video.as_ref().unwrap().status.position_ms,
             13_000
         );
     });
+}
+
+#[test]
+fn a_long_video_keeps_its_opening_and_live_player_through_the_viewer() {
+    let mut rt = with_video(270_000);
+    let key = video_key(&rt);
+    focus_message(&mut rt);
+    let seeks = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let position_ms = Arc::new(std::sync::atomic::AtomicU64::new(41_000));
+    let mut pending = None;
+    rt.update(|shell, _| {
+        shell.videos.store.play(key);
+        pending = Some((
+            shell.videos.begin_open(key, 7, None),
+            shell.videos.store.desired()[&key],
+        ));
+        assert!(shell.videos.view().get(key).unwrap().loading);
+    });
+    press(&mut rt, Key::Text("o".to_owned()));
+    settle(&mut rt);
+    let (stop, applied) = pending.unwrap();
+    assert!(!stop.is_cancelled());
+    rt.update(|shell, _| {
+        shell.video_opened(
+            key,
+            7,
+            applied,
+            Ok(Box::new(SpyPlayer {
+                seeks: Arc::clone(&seeks),
+                position_ms: Arc::clone(&position_ms),
+                duration_ms: 270_000,
+            })),
+        );
+    });
+    settle(&mut rt);
+    assert_eq!(
+        rt.state.viewer_video.as_ref().unwrap().status.position_ms,
+        41_000
+    );
+    press(&mut rt, Key::Escape);
+    settle(&mut rt);
+    rt.update(|shell, _| {
+        assert!(shell.videos.status(key).is_some());
+        shell.videos.store.play(key);
+        shell.reconcile_videos();
+        assert!(!shell.videos.view().get(key).unwrap().loading);
+    });
+    position_ms.store(55_000, std::sync::atomic::Ordering::Relaxed);
+    focus_message(&mut rt);
+    press(&mut rt, Key::Text("o".to_owned()));
+    settle(&mut rt);
+    assert_eq!(
+        rt.state.viewer_video.as_ref().unwrap().status.position_ms,
+        55_000
+    );
+    press(&mut rt, Key::Escape);
+    assert!(rt.state.videos.status(key).is_some());
+    assert!(seeks.lock().unwrap().is_empty());
 }

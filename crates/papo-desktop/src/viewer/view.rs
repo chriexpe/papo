@@ -196,6 +196,13 @@ fn stage(shown: &Shown<'_>, look: &Look) -> El {
     if shown.hidden {
         stage = stage.child(hidden_mark());
     }
+    if !shown.hidden
+        && shown.video.as_ref().is_some_and(|video| {
+            video.controls.status.state == crate::playback::PlayerState::Loading
+        })
+    {
+        stage = stage.child(crate::message_media::video::loading_mark());
+    }
     if let Some(failure) = shown.video.as_ref().and_then(|video| video.failure) {
         return stage.child(super::video::failure(failure, look));
     }

@@ -199,7 +199,8 @@ impl VideoStore {
                 leave_view(&mut entry.intent);
             }
         }
-        self.queue.retain(|key| wanted.contains(key));
+        self.queue
+            .retain(|key| wanted.contains(key) || Some(*key) == self.in_viewer);
         self.forget(&wanted);
         self.next_probes()
     }
@@ -386,6 +387,35 @@ impl VideoStore {
             entry.intent.ended = false;
         }
         self.in_viewer = key;
+        if let Some(key) = key
+            && self.queue.contains(&key)
+        {
+            self.queue.retain(|queued| *queued != key);
+            self.queue.push_front(key);
+        }
+    }
+
+    /// The probe and playback both need the SDK's exclusive stream for a
+    /// representation. Finish the pending probe before starting playback.
+    pub(crate) fn probe_pending(&self, key: MediaKey) -> bool {
+        self.probing.contains(&key) || self.queue.contains(&key)
+    }
+
+    pub(crate) fn frame_box(&self, key: MediaKey) -> Option<[u32; 2]> {
+        self.entries.get(&key).map(|entry| entry.want.box_px)
+    }
+
+    /// Keep a visible, manually played video suspended on return, including
+    /// a long video first started in the viewer. Autoplay keeps its own rules.
+    pub(crate) fn resume_inline(&mut self, key: MediaKey, muted: bool) {
+        if let Some(entry) = self.entries.get_mut(&key)
+            && !entry.want.in_album
+            && !entry.want.hidden
+            && !entry.may_autoplay(self.autoplay)
+        {
+            entry.intent.by_person = true;
+            entry.intent.muted = muted;
+        }
     }
 
     /// The live pipelines the conversation should have, and how each should be, at most
@@ -474,6 +504,7 @@ impl VideoStore {
                 *key,
                 VideoShown {
                     reading: entry.reading,
+                    loading: false,
                     playing,
                     muted: !entry.intent.by_person || entry.intent.muted,
                     pressed: entry.intent.by_person,

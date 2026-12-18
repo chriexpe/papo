@@ -48,7 +48,7 @@ pub(super) fn view(shell: &Shell, cx: &mut Cx<Shell>) -> Option<El> {
                 failure: video.failure(),
                 controls: VideoShown {
                     status: video.status,
-                    muted: video.muted,
+                    target: video.target,
                     volume: shell.videos.volume.get(),
                     volume_open: video.volume_open,
                     bar: video.bar_shown(),

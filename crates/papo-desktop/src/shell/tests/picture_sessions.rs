@@ -144,7 +144,6 @@ fn a_no_store_gallery_photo_decodes_inline_in_one_request() {
         &images,
         1.0,
         cancelled,
-        &crate::shell::picture_pace::Pace::default(),
     ));
     let Read::Decoded(Some(image), _) = outcome else {
         panic!("a gallery response must reach the decoder without a disk read");

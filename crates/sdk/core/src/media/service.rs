@@ -8,6 +8,7 @@ use super::{
 };
 use crate::{Generated, Session, generation::Epoch};
 use std::sync::{Arc, atomic::Ordering};
+use tokio::sync::OwnedSemaphorePermit;
 
 /// Account-scoped encoded media service. No API accepts a local digest as proof of access.
 #[derive(Clone)]
@@ -255,79 +256,61 @@ impl Drop for ForegroundWaiter<'_> {
 /// dedicated single background slot, preventing starvation while keeping bursts responsive.
 const BACKGROUND_YIELD_CAP: std::time::Duration = std::time::Duration::from_millis(200);
 
-/// Acquires a bounded download slot, separating small interactive visual media (thumbnails,
-/// avatars, embed images — each strictly capped at `SMALL_VISUAL_LIMIT_BYTES`) from full-size
-/// attachments and prioritizing foreground requests over background refreshes without starving
-/// background work indefinitely.
+/// Only one background refresh may queue for a server turn. A foreground
+/// caller joining the same flight promotes it even while it waits here.
+async fn background_slot(store: &MediaStore) -> Result<OwnedSemaphorePermit, MediaError> {
+    let permit = Arc::clone(&store.background_fetches)
+        .acquire_owned()
+        .await
+        .map_err(|_| MediaError::TaskStopped)?;
+    let idle = async {
+        loop {
+            let notified = store.foreground_idle.notified();
+            if store.foreground_waiters.load(Ordering::Acquire) == 0 {
+                return;
+            }
+            notified.await;
+        }
+    };
+    let _ = tokio::time::timeout(BACKGROUND_YIELD_CAP, idle).await;
+    Ok(permit)
+}
+
+/// Reserve priority before queueing for a turn, then take a transfer slot at
+/// dispatch. Hold both permits through storage to bound pending response bytes.
 async fn acquire_fetch_admission(
     store: &MediaStore,
     source: &MediaSource,
     flight: &Flight,
-) -> Option<(
-    Result<tokio::sync::OwnedSemaphorePermit, tokio::sync::AcquireError>,
-    Option<tokio::sync::OwnedSemaphorePermit>,
-)> {
+    server: Option<&super::admission::Server>,
+) -> Result<(OwnedSemaphorePermit, Option<OwnedSemaphorePermit>), MediaError> {
+    let background = if flight.is_foreground() {
+        None
+    } else {
+        tokio::select! {
+            biased;
+            () = flight.promoted_to_foreground() => None,
+            permit = background_slot(store) => Some(permit?),
+        }
+    };
+    let _waiter =
+        (source.is_small_visual() && background.is_none()).then(|| ForegroundWaiter::enter(store));
     let pool = if source.is_small_visual() {
         &store.small_fetches
     } else {
         &store.fetches
     };
-    loop {
-        if flight.is_foreground() {
-            let _waiter = source
-                .is_small_visual()
-                .then(|| ForegroundWaiter::enter(store));
-            let permit = tokio::select! {
-                biased;
-                () = flight.unwanted() => return None,
-                permit = Arc::clone(pool).acquire_owned() => permit,
-            };
-            return Some((permit, None));
-        }
-        // Background refresh: cap concurrency to 1 and yield briefly while foreground small-media
-        // requests wait, promoting immediately if a foreground caller joins this flight.
-        let bg_permit = tokio::select! {
-            biased;
-            () = flight.unwanted() => return None,
-            () = flight.promoted_to_foreground() => continue,
-            permit = Arc::clone(&store.background_fetches).acquire_owned() => match permit {
-                Ok(permit) => permit,
-                Err(error) => return Some((Err(error), None)),
-            },
-        };
-        let mut promoted = false;
-        let yield_deadline = tokio::time::Instant::now() + BACKGROUND_YIELD_CAP;
-        while store.foreground_waiters.load(Ordering::Acquire) > 0 {
-            let notified = store.foreground_idle.notified();
-            if store.foreground_waiters.load(Ordering::Acquire) == 0 {
-                break;
-            }
-            tokio::select! {
-                biased;
-                () = flight.unwanted() => return None,
-                () = flight.promoted_to_foreground() => {
-                    promoted = true;
-                    break;
-                }
-                () = tokio::time::sleep_until(yield_deadline) => break,
-                () = notified => {}
-            }
-        }
-        if promoted {
-            drop(bg_permit);
-            continue;
-        }
-        let permit = tokio::select! {
-            biased;
-            () = flight.unwanted() => return None,
-            () = flight.promoted_to_foreground() => {
-                drop(bg_permit);
-                continue;
-            }
-            permit = Arc::clone(pool).acquire_owned() => permit,
-        };
-        return Some((permit, Some(bg_permit)));
-    }
+    let acquire = || async {
+        Arc::clone(pool)
+            .acquire_owned()
+            .await
+            .map_err(|_| MediaError::TaskStopped)
+    };
+    let permit = match server {
+        Some(server) => server.admit(source, acquire).await?,
+        None => acquire().await?,
+    };
+    Ok((permit, background))
 }
 
 /// Downloads `source` for `flight` and lands the outcome. It waits for a fetch slot and
@@ -335,22 +318,30 @@ async fn acquire_fetch_admission(
 /// landed under the media gate, if the flight is still registered then.
 async fn fly(session: &Session, epoch: &Epoch, source: &MediaSource, flight: Flight) {
     let store = &session.client.inner.media;
-    let Some((admission, _bg_admission)) = acquire_fetch_admission(store, source, &flight).await
-    else {
-        return;
-    };
-    // The slot is held until the bytes are stored, so the downloaded bodies waiting for the
-    // media gate stay as few as the slots.
-    let Ok(_admission) = admission else {
-        return flight.land(Err(MediaError::TaskStopped));
+    // Wait for the server budget before taking a transfer slot. Retain the
+    // permits with the response through storage to bound pending body bytes.
+    let transfer = async {
+        if source.is_small_visual() {
+            super::admission::ready(session, epoch).await?;
+        }
+        let flight = &flight;
+        let send = |server| async move {
+            let permits = acquire_fetch_admission(store, source, flight, server).await?;
+            Ok((download(session, epoch, source).await?, permits))
+        };
+        if matches!(source, MediaSource::External(_)) {
+            return send(None).await;
+        }
+        let server = store.admission.server(session.account().server());
+        server.request(epoch, || send(Some(&server))).await
     };
     let downloaded = tokio::select! {
         biased;
         () = flight.unwanted() => return,
-        downloaded = download(session, epoch, source) => downloaded,
+        result = transfer => result,
     };
-    let response = match downloaded {
-        Ok(response) => response,
+    let (response, _permits) = match downloaded {
+        Ok(held) => held,
         Err(error) if !denied(&error) => {
             // A failed refetch keeps the held picture; the next connection tries again.
             store

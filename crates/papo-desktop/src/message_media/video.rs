@@ -120,6 +120,9 @@ pub(crate) fn single<S: MediaHost>(
     match shown.reading {
         Reading::Failed(failure) => built.child(failure_block::<S>(at, key, failure, look)),
         Reading::Read(_) => {
+            if shown.loading {
+                built = built.child(loading_mark());
+            }
             let attention = style.video_attention == Some(key);
             let resting = shown.playing && !shown.pressed;
             let waiting = !shown.playing && !shown.pressed;
@@ -135,8 +138,27 @@ pub(crate) fn single<S: MediaHost>(
             }
             built
         }
-        Reading::Queued | Reading::Probing => built,
+        Reading::Queued | Reading::Probing => built.child(loading_mark()),
     }
+}
+
+/// The same pending state over the poster inline and in the viewer.
+pub(crate) fn loading_mark() -> El {
+    use crate::design::{SPINNER_PERIOD_S, VIDEO_PLAY_ALPHA, VIDEO_PLAY_ICON_PT, VIDEO_PLAY_PT};
+    let ring = icon(&crate::icons::SPINNER, VIDEO_PLAY_ICON_PT)
+        .color(Color::WHITE)
+        .looping(rune::LoopSpec::rotation(SPINNER_PERIOD_S));
+    el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .key("video-loading")
+        .center()
+        .a11y_hidden()
+        .child(
+            el().size(VIDEO_PLAY_PT, VIDEO_PLAY_PT)
+                .radius(VIDEO_PLAY_PT / 2.0)
+                .fill(Color::BLACK.alpha(VIDEO_PLAY_ALPHA))
+                .center()
+                .child(ring),
+        )
 }
 
 /// A video as an album's cell (`base`): its first frame, the play mark and its length. A press

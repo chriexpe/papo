@@ -148,7 +148,7 @@ impl Shell {
         let updates = sdk.updates();
         sdk.run(move |client| async move {
             let fetched = match client.session(key.account) {
-                Ok(session) => session.media().fetch(source).await.ok(),
+                Ok(session) => session.media().fetch_for_display(source).await.ok(),
                 Err(_) => None,
             };
             let image = match fetched {
@@ -229,6 +229,9 @@ impl Shell {
     /// The viewer's room was laid out at `rect`.
     pub(crate) fn viewer_room(&mut self, rect: [f32; 4]) {
         self.viewer_room = [rect[2], rect[3]];
+        if let Some(video) = &self.viewer_video {
+            self.videos.resize(video.key, self.viewer_frame_px());
+        }
     }
 
     /// The shown item's attachment, as the menu names it.

@@ -15,6 +15,8 @@ use crate::media_store::MediaKey;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct VideoShown {
     pub(crate) reading: Reading,
+    /// Opening the stream or waiting for the player to start.
+    pub(crate) loading: bool,
     /// It plays now.
     pub(crate) playing: bool,
     /// Its sound is off (an autoplay always).
@@ -53,6 +55,15 @@ impl VideoView {
     /// Video `key`, once a view wanted it.
     pub(crate) fn get(&self, key: MediaKey) -> Option<&VideoShown> {
         self.shown.get(&key)
+    }
+
+    pub(crate) fn loading(mut self, keys: impl Iterator<Item = MediaKey>) -> VideoView {
+        for key in keys {
+            if let Some(video) = Arc::make_mut(&mut self.shown).get_mut(&key) {
+                video.loading = video.playing;
+            }
+        }
+        self
     }
 
     /// Live players' positions over what the store remembers.

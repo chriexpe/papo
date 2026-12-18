@@ -32,10 +32,10 @@ pub(super) async fn read_avatar(
 ) -> Result<Image, MediaError> {
     let media = session.media();
     let data = match how {
-        Read::First => media.fetch(source).await,
+        Read::First => media.fetch_for_display(source).await,
         Read::Held => media.cached(source).await,
         Read::Changed => match media.cached(source.clone()).await {
-            Err(MediaError::Unavailable) => media.fetch(source).await,
+            Err(MediaError::Unavailable) => media.fetch_for_display(source).await,
             value => value,
         },
     }?;
@@ -86,7 +86,48 @@ pub(super) async fn watch(client: ClientHandle, updates: Updates<Shell>) {
     .await;
 }
 
+/// Each independently scrolling or grouped list replaces its pending range.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum List {
+    Direct,
+    Members(Option<crate::member_folds::MemberGroup>),
+}
+
+pub(super) type Lists = HashMap<List, tokio_util::sync::DropGuard>;
+
 impl Shell {
+    /// Coalesce transient rows during a fling before submitting misses to
+    /// the SDK. Photos already decoded remain visible while scrolling.
+    pub(super) fn list_avatars(&mut self, list: List, people: Vec<(AccountId, Uuid)>) {
+        self.avatar_lists.remove(&list);
+        let Some(sdk) = &self.sdk else { return };
+        if people.is_empty() {
+            return;
+        }
+        let stop = tokio_util::sync::CancellationToken::new();
+        self.avatar_lists.insert(list, stop.clone().drop_guard());
+        let updates = sdk.updates();
+        sdk.run(move |_| async move {
+            tokio::select! {
+                () = stop.cancelled() => return,
+                () = tokio::time::sleep(std::time::Duration::from_millis(100)) => {}
+            }
+            updates.send(move |shell| {
+                let visible = match list {
+                    List::Direct => shell.nav.direct_shown(),
+                    List::Members(_) => {
+                        shell.members_shown()
+                            && shell.members_account() == people.first().map(|pair| pair.0)
+                    }
+                };
+                if visible && !stop.is_cancelled() {
+                    shell.want_avatars_of(people);
+                }
+                false
+            });
+        });
+    }
+
     pub(crate) fn avatar_photos(&self) -> AvatarPhotos {
         self.pictures.photos()
     }

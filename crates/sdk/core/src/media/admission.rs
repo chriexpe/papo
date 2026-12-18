@@ -13,10 +13,13 @@ use tokio::time::Instant;
 /// Leave capacity for history, socket reconciliation and interactive reads.
 /// Avatar misses include negative lookups and launch-time refreshes.
 const AVATAR_INTERVAL: Duration = Duration::from_millis(350);
-// At most eight starts per second combined, below the server default of ten.
-const PICTURE_INTERVAL: Duration = Duration::from_millis(320);
+// Allow two pictures together after idle, then replenish three turns per
+// second. With the other lanes this averages fewer than eight starts/s.
+const PICTURE_INTERVAL: Duration = Duration::from_millis(334);
 const ORIGINAL_INTERVAL: Duration = Duration::from_millis(500);
-const COOLDOWN: Duration = Duration::from_secs(2);
+const FALLBACK_COOLDOWN: Duration = Duration::from_secs(2);
+/// Bound the effect of untrusted dates on every account using the server.
+const MAX_COOLDOWN: Duration = Duration::from_secs(60);
 /// A missing gateway must never indefinitely prevent an otherwise usable REST read.
 const SYNC_GRACE: Duration = Duration::from_secs(3);
 
@@ -52,31 +55,39 @@ impl Server {
     {
         let lane = match source {
             MediaSource::UserAvatar { .. } | MediaSource::WebhookAvatar { .. } => {
-                Some((&self.avatars, AVATAR_INTERVAL))
+                Some((&self.avatars, AVATAR_INTERVAL, Duration::ZERO))
             }
             MediaSource::Thumbnail(_)
             | MediaSource::EmbedImage { .. }
             | MediaSource::EmbedPicture { .. }
-            | MediaSource::EmbedAvatar { .. } => Some((&self.pictures, PICTURE_INTERVAL)),
+            | MediaSource::EmbedAvatar { .. } => {
+                Some((&self.pictures, PICTURE_INTERVAL, PICTURE_INTERVAL))
+            }
             // Originals use a separate transfer pool. A full pool must
             // never keep a thumbnail from taking its turn.
-            MediaSource::Attachment(_) => Some((&self.attachments, ORIGINAL_INTERVAL)),
+            MediaSource::Attachment(_) => {
+                Some((&self.attachments, ORIGINAL_INTERVAL, Duration::ZERO))
+            }
             _ => None,
         };
         let turn = match lane {
-            Some((queue, interval)) => Some((queue.lock().await, interval)),
+            Some((queue, interval, credit)) => Some((queue.lock().await, interval, credit)),
             None => None,
         };
         loop {
-            self.wait(turn.as_ref().and_then(|(next, _)| **next)).await;
+            let earliest = turn
+                .as_ref()
+                .and_then(|(next, _, credit)| next.and_then(|due| due.checked_sub(*credit)));
+            self.wait(earliest).await;
             let permit = acquire().await?;
             // Another account may have received a 429 during acquisition.
             // Yield the slot while the server is cooling down.
             if self.resume_at().is_some_and(|due| due > Instant::now()) {
                 continue;
             }
-            if let Some((mut next, interval)) = turn {
-                *next = Some(Instant::now() + interval);
+            if let Some((mut next, interval, _)) = turn {
+                let now = Instant::now();
+                *next = Some(next.unwrap_or(now).max(now) + interval);
             }
             return Ok(permit);
         }
@@ -96,19 +107,24 @@ impl Server {
         }
     }
 
-    fn pause(&self) {
-        *self.resume.lock().unwrap_or_else(PoisonError::into_inner) =
-            Some(Instant::now() + COOLDOWN);
+    fn pause(&self, delay: Duration) {
+        let deadline = Instant::now() + delay.min(MAX_COOLDOWN);
+        let mut resume = self.resume.lock().unwrap_or_else(PoisonError::into_inner);
+        *resume = (*resume).max(Some(deadline));
     }
 }
 
-fn limited(error: &MediaError) -> bool {
-    matches!(
-        error,
-        MediaError::Transport(papo_api::media::MediaError::Api(
-            papo_api::Error::Http { status: 429 } | papo_api::Error::Problem { status: 429, .. }
-        ))
-    )
+fn cooldown(error: &MediaError) -> Option<Duration> {
+    let MediaError::Transport(papo_api::media::MediaError::Api(error)) = error else {
+        return None;
+    };
+    match error {
+        papo_api::Error::RateLimited { retry_after } => Some(*retry_after),
+        papo_api::Error::Http { status: 429 } | papo_api::Error::Problem { status: 429, .. } => {
+            Some(FALLBACK_COOLDOWN)
+        }
+        _ => None,
+    }
 }
 
 /// Wait for the account's initial reconciliation to release the server budget.
@@ -152,10 +168,10 @@ impl Server {
         loop {
             self.wait(None).await;
             let result = send().await;
-            if !result.as_ref().is_err_and(limited) {
+            let Some(delay) = result.as_ref().err().and_then(cooldown) else {
                 return result;
-            }
-            self.pause();
+            };
+            self.pause(delay);
             if retried {
                 return result;
             }
@@ -229,6 +245,8 @@ mod tests {
             .unwrap();
         let sent = Instant::now();
         server.start(&photo).await;
+        assert_eq!(sent.elapsed(), Duration::ZERO);
+        server.start(&photo).await;
         assert_eq!(sent.elapsed(), PICTURE_INTERVAL);
     }
 
@@ -257,6 +275,7 @@ mod tests {
         let photo = MediaSource::Thumbnail(Uuid::nil());
         let start = Instant::now();
         server.start(&photo).await;
+        server.start(&photo).await;
         assert!(futures_util::poll!(Box::pin(server.start(&photo))).is_pending());
         server.start(&photo).await;
         assert_eq!(start.elapsed(), PICTURE_INTERVAL);
@@ -268,6 +287,7 @@ mod tests {
         let photo = MediaSource::Thumbnail(Uuid::nil());
         server.start(&photo).await;
         let start = Instant::now();
+        server.start(&photo).await;
         let mut attempts = 0;
         let refused = |status| {
             MediaError::Transport(papo_api::media::MediaError::Api(papo_api::Error::Http {
@@ -284,9 +304,56 @@ mod tests {
         );
         assert!(result.is_err());
         assert_eq!(attempts, 2);
-        assert_eq!(start.elapsed(), COOLDOWN);
+        assert_eq!(start.elapsed(), FALLBACK_COOLDOWN);
         server.wait(None).await;
-        assert_eq!(start.elapsed(), COOLDOWN * 2);
-        assert!(!limited(&refused(404)));
+        assert_eq!(start.elapsed(), FALLBACK_COOLDOWN * 2);
+        assert_eq!(cooldown(&refused(404)), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_idle_picture_lane_refills_only_one_extra_turn() {
+        let server = Server::default();
+        let photo = MediaSource::Thumbnail(Uuid::nil());
+        for _ in 0..2 {
+            let start = Instant::now();
+            for _ in 0..8 {
+                server.start(&photo).await;
+            }
+            assert_eq!(start.elapsed(), PICTURE_INTERVAL * 6);
+            tokio::time::advance(Duration::from_secs(10)).await;
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn retry_after_sets_a_shared_deadline_that_a_shorter_pause_cannot_override() {
+        let server = Server::default();
+        let start = Instant::now();
+        let mut attempts = 0;
+        let result = server.run(|| {
+            attempts += 1;
+            std::future::ready(if attempts == 1 {
+                Err(MediaError::Transport(papo_api::media::MediaError::Api(
+                    papo_api::Error::RateLimited {
+                        retry_after: Duration::from_secs(7),
+                    },
+                )))
+            } else {
+                Ok(())
+            })
+        });
+        let other = async {
+            server.pause(Duration::from_secs(1));
+            server
+                .start(&MediaSource::UserAvatar { user: Uuid::nil() })
+                .await;
+            assert_eq!(start.elapsed(), Duration::from_secs(7));
+        };
+        let (result, ()) = tokio::join!(biased; result, other);
+        result.unwrap();
+        assert_eq!(attempts, 2);
+        assert_eq!(start.elapsed(), Duration::from_secs(7));
+        server.pause(Duration::MAX);
+        server.wait(None).await;
+        assert_eq!(start.elapsed(), Duration::from_secs(7) + MAX_COOLDOWN);
     }
 }

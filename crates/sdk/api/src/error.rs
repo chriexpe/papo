@@ -99,6 +99,12 @@ pub enum Error {
         /// Decoded problem, including unknown future problem types.
         problem: Box<crate::wire::Problem>,
     },
+    /// A media GET received HTTP 429 with a valid Retry-After header.
+    #[error("backend rate limited media request (429)")]
+    RateLimited {
+        /// The requested delay as measured when the response arrived.
+        retry_after: std::time::Duration,
+    },
     /// An error response did not contain a valid problem document.
     #[error("backend HTTP failure ({status})")]
     Http {

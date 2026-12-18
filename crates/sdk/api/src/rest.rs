@@ -143,8 +143,30 @@ impl RestClient {
     }
 
     pub(crate) async fn response(&self, request: RequestBuilder) -> Result<Response, Error> {
+        self.authenticated_response(request, false).await
+    }
+
+    /// Preserve a media server's requested delay without changing the error
+    /// contract of unrelated requests such as sign-in and message sends.
+    pub(crate) async fn media_response(
+        &self,
+        request: RequestBuilder,
+        anonymous: bool,
+    ) -> Result<Response, Error> {
+        if anonymous {
+            Self::response_inner(&self.anonymous, request, true).await
+        } else {
+            self.authenticated_response(request, true).await
+        }
+    }
+
+    async fn authenticated_response(
+        &self,
+        request: RequestBuilder,
+        media: bool,
+    ) -> Result<Response, Error> {
         let sent_with = self.cookies.session_changes();
-        let result = Self::response_inner(&self.client, request).await;
+        let result = Self::response_inner(&self.client, request, media).await;
         if matches!(
             result,
             Err(Error::Http { status: 401 } | Error::Problem { status: 401, .. })
@@ -160,12 +182,13 @@ impl RestClient {
         &self,
         request: RequestBuilder,
     ) -> Result<Response, Error> {
-        Self::response_inner(&self.anonymous, request).await
+        Self::response_inner(&self.anonymous, request, false).await
     }
 
     async fn response_inner(
         client: &reqwest::Client,
         request: RequestBuilder,
+        media: bool,
     ) -> Result<Response, Error> {
         let request = request.build().map_err(|_| Error::NotDispatched)?;
         let response = client.execute(request).await.map_err(|error| {
@@ -178,6 +201,9 @@ impl RestClient {
         let status = response.status();
         if status.is_success() {
             return Ok(response);
+        }
+        if media && let Some(error) = crate::media::retry_after::rate_limit(&response) {
+            return Err(error);
         }
         let status = status.as_u16();
         match response.json::<Problem>().await {

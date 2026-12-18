@@ -14,7 +14,9 @@
 //! rebuilt from its parsed id and loaded only once you press play: the embed's media, author and
 //! icon addresses are never handed out, so showing a preview cannot contact the site.
 
+mod order;
 mod rich;
+pub use order::embeds_in_link_order;
 pub use rich::{CardDetails, CardKind, CardQuote};
 
 use papo_sdk::{Embed, EmbedMedia, MediaSource, Message, Uuid};
@@ -168,15 +170,11 @@ pub struct PreviewMedia {
     pub picture: CardPicture,
 }
 
-/// The previews `message` draws: its embeds in the server's order (the order of the links in
-/// the text), each that has something to show, at most [`MAX_PREVIEWS`].
+/// Visible previews in message link order, capped after skipping empty embeds.
 #[must_use]
 pub fn link_previews(message: &Message) -> Vec<LinkPreview> {
-    message
-        .embeds
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
+    embeds_in_link_order(message)
+        .into_iter()
         .filter_map(preview)
         .take(MAX_PREVIEWS)
         .collect()

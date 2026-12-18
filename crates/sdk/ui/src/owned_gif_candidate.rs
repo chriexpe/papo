@@ -25,11 +25,8 @@ pub fn owned_gif_candidates(message: &Message) -> Vec<OwnedGifCandidate> {
         .iter()
         .filter_map(attachment)
         .chain(
-            message
-                .embeds
-                .as_deref()
-                .unwrap_or_default()
-                .iter()
+            crate::embeds_in_link_order(message)
+                .into_iter()
                 .filter_map(embed),
         )
         .collect()

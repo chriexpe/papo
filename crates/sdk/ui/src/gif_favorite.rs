@@ -19,11 +19,8 @@ const MAX_TITLE_BYTES: usize = 4096;
 /// (another provider's GIF, a link the server didn't make a `gif` embed, or no GIF at all).
 #[must_use]
 pub fn favorite_gif(message: &Message) -> Option<Gif> {
-    message
-        .embeds
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
+    crate::embeds_in_link_order(message)
+        .into_iter()
         .find_map(favorite_gif_of)
 }
 
@@ -122,6 +119,18 @@ mod tests {
             }),
             ..Embed::default()
         }
+    }
+
+    #[test]
+    fn the_first_gif_follows_the_links_even_when_history_arrives_reversed() {
+        let first = "https://giphy.com/gifs/aaa111";
+        let second = "https://giphy.com/gifs/bbb222";
+        let message = Message {
+            content: Some(format!("{first} {second}")),
+            embeds: Some(vec![gif_embed(second), gif_embed(first)]),
+            ..Message::default()
+        };
+        assert_eq!(favorite_gif(&message).unwrap().id, "aaa111");
     }
 
     #[test]

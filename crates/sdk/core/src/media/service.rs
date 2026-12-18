@@ -1,13 +1,11 @@
 //! Revocable media capabilities and credential-separated fetching; immutable files and refs live below.
 
 use super::{
-    MediaData, MediaError, MediaSource, MediaStore,
-    download::{authoritative_absence, denied, download},
-    flights::{self, Flight, Joined},
-    index::Reference,
+    MediaData, MediaError, MediaSource,
+    download::authoritative_absence,
+    flights::{self, Demand, Flight, Joined},
 };
 use crate::{Generated, Session, generation::Epoch};
-use std::sync::{Arc, atomic::Ordering};
 
 /// Account-scoped encoded media service. No API accepts a local digest as proof of access.
 #[derive(Clone)]
@@ -88,11 +86,11 @@ impl MediaService {
                 {
                     return Err(MediaError::Unavailable);
                 }
-                let waiting = join(&session, &epoch, &source, true)?;
+                let waiting = join(&session, &epoch, &source, Demand::Display)?;
                 let landed = tokio::select! {
                     biased;
                     () = caller.cancelled() => return Err(MediaError::TaskStopped),
-                    landed = flights::landed(waiting) => landed,
+                    landed = flights::landed(waiting, &source) => landed,
                 };
                 // None: invalidated or let go before it landed, so the disk is looked at again.
                 if let Some(outcome) = landed {
@@ -181,20 +179,18 @@ impl MediaService {
 }
 
 /// A place in the flight for `source`, starting it (and its download) when none runs.
-fn join(
+pub(super) fn join(
     session: &Session,
     epoch: &Epoch,
     source: &MediaSource,
-    foreground: bool,
+    demand: Demand,
 ) -> Result<tokio::sync::watch::Receiver<flights::Landing>, MediaError> {
     let store = &session.client.inner.media;
     Ok(
-        match store.flights.join_with_priority(
-            session.account(),
-            epoch.generation,
-            source,
-            foreground,
-        )? {
+        match store
+            .flights
+            .join_for(session.account(), epoch.generation, source, demand)?
+        {
             Joined::Waiting(waiting) => waiting,
             Joined::Started(flight, waiting) => {
                 // A download of a changing picture is this launch's fetch of it.
@@ -205,7 +201,7 @@ fn join(
                 let (session, epoch, source) = (session.clone(), epoch.clone(), source.clone());
                 tokio::spawn(async move {
                     let _token = token;
-                    fly(&session, &epoch, &source, flight).await;
+                    super::transfer::fly(&session, &epoch, &source, flight).await;
                 });
                 waiting
             }
@@ -223,154 +219,14 @@ fn refresh_once(session: &Session, epoch: &Epoch, source: &MediaSource) -> Resul
     {
         return Ok(());
     }
-    let waiting = join(session, epoch, source, false)?;
+    let waiting = join(session, epoch, source, Demand::Refresh)?;
     let token = session.inner.tasks.token();
+    let source = source.clone();
     tokio::spawn(async move {
         let _token = token;
-        flights::landed(waiting).await;
+        flights::landed(waiting, &source).await;
     });
     Ok(())
-}
-
-struct ForegroundWaiter<'a> {
-    store: &'a MediaStore,
-}
-
-impl<'a> ForegroundWaiter<'a> {
-    fn enter(store: &'a MediaStore) -> Self {
-        store.foreground_waiters.fetch_add(1, Ordering::AcqRel);
-        Self { store }
-    }
-}
-
-impl Drop for ForegroundWaiter<'_> {
-    fn drop(&mut self) {
-        if self.store.foreground_waiters.fetch_sub(1, Ordering::AcqRel) == 1 {
-            self.store.foreground_idle.notify_waiters();
-        }
-    }
-}
-
-/// Maximum time a background refresh yields to continuous foreground traffic before taking its
-/// dedicated single background slot, preventing starvation while keeping bursts responsive.
-const BACKGROUND_YIELD_CAP: std::time::Duration = std::time::Duration::from_millis(200);
-
-/// Acquires a bounded download slot, separating small interactive visual media (thumbnails,
-/// avatars, embed images — each strictly capped at `SMALL_VISUAL_LIMIT_BYTES`) from full-size
-/// attachments and prioritizing foreground requests over background refreshes without starving
-/// background work indefinitely.
-async fn acquire_fetch_admission(
-    store: &MediaStore,
-    source: &MediaSource,
-    flight: &Flight,
-) -> Option<(
-    Result<tokio::sync::OwnedSemaphorePermit, tokio::sync::AcquireError>,
-    Option<tokio::sync::OwnedSemaphorePermit>,
-)> {
-    let pool = if source.is_small_visual() {
-        &store.small_fetches
-    } else {
-        &store.fetches
-    };
-    loop {
-        if flight.is_foreground() {
-            let _waiter = source
-                .is_small_visual()
-                .then(|| ForegroundWaiter::enter(store));
-            let permit = tokio::select! {
-                biased;
-                () = flight.unwanted() => return None,
-                permit = Arc::clone(pool).acquire_owned() => permit,
-            };
-            return Some((permit, None));
-        }
-        // Background refresh: cap concurrency to 1 and yield briefly while foreground small-media
-        // requests wait, promoting immediately if a foreground caller joins this flight.
-        let bg_permit = tokio::select! {
-            biased;
-            () = flight.unwanted() => return None,
-            () = flight.promoted_to_foreground() => continue,
-            permit = Arc::clone(&store.background_fetches).acquire_owned() => match permit {
-                Ok(permit) => permit,
-                Err(error) => return Some((Err(error), None)),
-            },
-        };
-        let mut promoted = false;
-        let yield_deadline = tokio::time::Instant::now() + BACKGROUND_YIELD_CAP;
-        while store.foreground_waiters.load(Ordering::Acquire) > 0 {
-            let notified = store.foreground_idle.notified();
-            if store.foreground_waiters.load(Ordering::Acquire) == 0 {
-                break;
-            }
-            tokio::select! {
-                biased;
-                () = flight.unwanted() => return None,
-                () = flight.promoted_to_foreground() => {
-                    promoted = true;
-                    break;
-                }
-                () = tokio::time::sleep_until(yield_deadline) => break,
-                () = notified => {}
-            }
-        }
-        if promoted {
-            drop(bg_permit);
-            continue;
-        }
-        let permit = tokio::select! {
-            biased;
-            () = flight.unwanted() => return None,
-            () = flight.promoted_to_foreground() => {
-                drop(bg_permit);
-                continue;
-            }
-            permit = Arc::clone(pool).acquire_owned() => permit,
-        };
-        return Some((permit, Some(bg_permit)));
-    }
-}
-
-/// Downloads `source` for `flight` and lands the outcome. It waits for a fetch slot and
-/// downloads only while a request waits on it; once the bytes are in, they are stored and
-/// landed under the media gate, if the flight is still registered then.
-async fn fly(session: &Session, epoch: &Epoch, source: &MediaSource, flight: Flight) {
-    let store = &session.client.inner.media;
-    let Some((admission, _bg_admission)) = acquire_fetch_admission(store, source, &flight).await
-    else {
-        return;
-    };
-    // The slot is held until the bytes are stored, so the downloaded bodies waiting for the
-    // media gate stay as few as the slots.
-    let Ok(_admission) = admission else {
-        return flight.land(Err(MediaError::TaskStopped));
-    };
-    let downloaded = tokio::select! {
-        biased;
-        () = flight.unwanted() => return,
-        downloaded = download(session, epoch, source) => downloaded,
-    };
-    let response = match downloaded {
-        Ok(response) => response,
-        Err(error) if !denied(&error) => {
-            // A failed refetch keeps the held picture; the next connection tries again.
-            store
-                .refreshes
-                .failed(session.account(), epoch.generation, source);
-            return flight.land(Err(error));
-        }
-        Err(denial) => return deny(session, epoch, source, flight, denial).await,
-    };
-    let _gate = Arc::clone(&store.gate).write_owned().await;
-    if !flight.is_current() {
-        return;
-    }
-    let stored = store_download(session, epoch, source.clone(), response).await;
-    if stored.is_err() {
-        store
-            .refreshes
-            .failed(session.account(), epoch.generation, source);
-    }
-    flight.land(stored);
 }
 
 /// `flight`'s download was denied. The denial removes what this account holds of `source` (its
@@ -437,56 +293,6 @@ async fn revoke_if_current(
     if let Err(failure) = store.revoke_family(session, epoch.generation, source).await {
         super::report_disk_fault(&session.client, &failure);
     }
-}
-
-/// Installs a downloaded representation and grants it to the account. Call it under the media
-/// gate.
-async fn store_download(
-    session: &Session,
-    epoch: &Epoch,
-    source: MediaSource,
-    mut response: papo_api::media::MediaResponse,
-) -> Result<MediaData, MediaError> {
-    let store = &session.client.inner.media;
-    session.inner.epochs.validate(epoch.generation)?;
-    let range = super::ranges::normalize(&source, &mut response)?;
-    let bytes: Arc<[u8]> = response.bytes.into();
-    let text = |name| {
-        response
-            .headers
-            .get(name)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned)
-    };
-    let content_type = text(reqwest::header::CONTENT_TYPE);
-    // The gallery relay is private, no-store. Share the result only with
-    // current waiters, without installing a file or an account grant.
-    if matches!(source, MediaSource::EmbedPicture { .. }) {
-        return Ok(MediaData {
-            bytes,
-            content_type,
-            range,
-        });
-    }
-    let digest = store.install(Arc::clone(&bytes)).await?;
-    store
-        .grant(
-            session.clone(),
-            epoch.generation,
-            source,
-            Reference {
-                digest,
-                content_type: content_type.clone(),
-                range,
-            },
-        )
-        .await?;
-    session.inner.epochs.validate(epoch.generation)?;
-    Ok(MediaData {
-        bytes,
-        content_type,
-        range,
-    })
 }
 
 /// An emoji image the store lacks: it has no route of its own, only the server's list carries

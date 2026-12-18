@@ -1,5 +1,7 @@
 //! Owns byte-only media downloads and range metadata; decoding and storage belong to callers.
 
+pub(crate) mod retry_after;
+
 use crate::{Error, RestClient, Uuid, routes};
 use reqwest::header;
 
@@ -229,7 +231,7 @@ impl RestClient {
         if let Some(range) = range {
             request = request.header(header::RANGE, range.header_value()?);
         }
-        let response = self.response(request).await?;
+        let response = self.media_response(request, false).await?;
         if !matches!(response.status().as_u16(), 200 | 206) {
             return Err(Error::Decode.into());
         }
@@ -337,11 +339,7 @@ impl RestClient {
         if let Some(range) = range {
             request = request.header(header::RANGE, range);
         }
-        let response = if anonymous {
-            self.anonymous_response(request).await?
-        } else {
-            self.response(request).await?
-        };
+        let response = self.media_response(request, anonymous).await?;
         let status = response.status().as_u16();
         let headers = representation_headers(response.headers());
         let bytes = bounded_body(response, limit_bytes).await?;
@@ -401,6 +399,9 @@ impl RestClient {
         };
         let request = self.anonymous_route_request(route, &[id.to_string()])?;
         let response = request.send().await.map_err(|_| Error::Transport)?;
+        if let Some(error) = retry_after::rate_limit(&response) {
+            return Err(error.into());
+        }
         let status = response.status();
         if !status.is_success() {
             return Err(Error::Http {

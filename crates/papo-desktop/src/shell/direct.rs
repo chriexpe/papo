@@ -47,7 +47,6 @@ impl Shell {
         // Remembered for an unblock, which reopens what a block hid.
         self.dm_peers
             .extend(rows.iter().map(|row| (row.id.account, row.user)));
-        self.want_avatars_of(rows.iter().map(|row| (row.id.account, row.user)));
         self.direct = rows;
         self.drop_unshown_dms();
         self.check_picked_dm();
@@ -117,6 +116,30 @@ impl Shell {
     /// The direct conversations, newest activity first.
     pub(crate) fn direct_rows(&self) -> &DirectRows {
         &self.direct
+    }
+
+    /// Read photos only for the virtual list range Direct is drawing.
+    pub(crate) fn direct_rows_shown(&mut self, range: std::ops::Range<usize>) -> bool {
+        let people = if self.nav.direct_blocked() {
+            self.nav
+                .servers()
+                .servers
+                .iter()
+                .filter_map(|server| Some((server.account.as_ref()?.id, &server.blocked)))
+                .flat_map(|(account, blocked)| {
+                    blocked.iter().map(move |person| (account, person.id))
+                })
+                .skip(range.start)
+                .take(range.len())
+                .collect()
+        } else {
+            range
+                .filter_map(|index| self.direct.get(index))
+                .map(|row| (row.id.account, row.user))
+                .collect()
+        };
+        self.list_avatars(super::avatar_reads::List::Direct, people);
+        false
     }
 
     /// Switches Direct between the conversations and the people the

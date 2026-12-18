@@ -6,7 +6,11 @@ use std::sync::Arc;
 
 use super::MAX_SAVE_BYTES;
 use super::{SaveFailure, failure_of};
-use crate::media::{MediaError, MediaSource};
+use crate::media::{
+    MediaError, MediaSource,
+    flights::{self, Demand},
+    service,
+};
 use crate::{Session, Uuid, generation::Epoch};
 
 impl crate::media::MediaService {
@@ -73,40 +77,49 @@ pub(super) async fn open_source(
 ) -> Result<Source, SaveFailure> {
     let source = saving.source();
     let store = &session.client.inner.media;
-    let cached = store
-        .cached_reference(session, epoch, &source, true)
-        .await
-        .map_err(|error| failure_of(&error))?;
-    if let Some((_, data)) = cached {
-        return Ok(Source::Cached(data.bytes));
-    }
+    let attachment = loop {
+        let cached = store
+            .cached_reference(session, epoch, &source, true)
+            .await
+            .map_err(|error| failure_of(&error))?;
+        if let Some((_, data)) = cached {
+            return Ok(Source::Cached(data.bytes));
+        }
+        if let Saving::Attachment(attachment) = saving {
+            break *attachment;
+        }
+        // Still pictures can share a bounded response with a display reader.
+        // A save alone leaves no cache reference. Recheck after invalidation.
+        let waiting = service::join(session, epoch, &source, Demand::Save)
+            .map_err(|error| failure_of(&error))?;
+        if let Some(result) = flights::landed(waiting, &source).await {
+            return result
+                .map(|data| Source::Cached(data.bytes))
+                .map_err(|error| failure_of(&error));
+        }
+    };
     // Streaming a save has its own destination and can proceed alongside a player paused
     // on this source. Observe the same flight as other readers until the answer arrives.
     let joined = store
         .flights
         .join(session.account(), epoch.generation, &source)
         .map_err(|error| failure_of(&error))?;
-    let opened = match saving {
-        Saving::Attachment(attachment) => {
-            let rest = crate::scoped_request::authenticated(session, epoch)
-                .await
-                .map_err(|error| failure_of(&error.into()))?;
+    let rest = crate::scoped_request::authenticated(session, epoch)
+        .await
+        .map_err(|error| failure_of(&error.into()))?;
+    let server = store.admission.server(session.account().server());
+    let opened = server
+        .request(epoch, || async {
             tokio::time::timeout(
                 session.client.inner.config.request_timeout,
-                rest.attachment_body(*attachment, MAX_SAVE_BYTES),
+                rest.attachment_body(attachment, MAX_SAVE_BYTES),
             )
             .await
-            .map_err(|_| SaveFailure::Unreachable)?
+            .map_err(|_| crate::ClientError::Timeout)?
             .map(Source::Streamed)
             .map_err(MediaError::Transport)
-        }
-        // A relayed picture is a few megabytes in one answer, under its own limit.
-        Saving::EmbedPicture { .. } | Saving::EmbedImage { .. } => {
-            crate::media::download::download(session, epoch, &source)
-                .await
-                .map(|response| Source::Cached(response.bytes.into()))
-        }
-    };
+        })
+        .await;
     match opened {
         Ok(opened) => Ok(opened),
         Err(error) => {

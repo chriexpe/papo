@@ -23,7 +23,8 @@ pub(crate) use view::{
 
 /// Pictures read and decoding at once: the encoded bytes held between the SDK's read and
 /// Rune's decoders, which run at most four at a time, so more would only wait there holding
-/// their bytes. Downloads are the SDK's to admit and hold no slot.
+/// their bytes. Cacheable downloads hold no slot. Gallery responses cannot be
+/// reread from disk, so they fetch in their slot and leave half available for cache hits.
 const DECODE_SLOTS: usize = 4;
 
 /// How far an attachment's still has come.
@@ -382,6 +383,11 @@ impl MediaStore {
         let mut jobs = Vec::new();
         let mut kept = VecDeque::new();
         let mut reserved_anim = self.active_and_reserved_anim_bytes();
+        let mut galleries = self
+            .in_flight
+            .iter()
+            .filter(|(key, _)| matches!(key.of, MediaOf::Gallery { .. }))
+            .count();
         while let Some(mut job) = self.queue.pop_front() {
             let still_wanted = match job.fetch {
                 Fetch::Animation => self.showing.contains(&job.key),
@@ -405,7 +411,10 @@ impl MediaStore {
             {
                 continue;
             }
-            if self.in_flight.len() + jobs.len() >= DECODE_SLOTS {
+            let gallery = matches!(job.key.of, MediaOf::Gallery { .. });
+            if self.in_flight.len() + jobs.len() >= DECODE_SLOTS
+                || (gallery && galleries >= DECODE_SLOTS / 2)
+            {
                 kept.push_back(job);
                 continue;
             }
@@ -428,6 +437,9 @@ impl MediaStore {
                 }
                 reserved_anim = reserved_anim.saturating_add(estimate);
                 self.in_flight_anim_bytes.insert(job.key, estimate);
+            }
+            if gallery {
+                galleries += 1;
             }
             jobs.push(job);
         }

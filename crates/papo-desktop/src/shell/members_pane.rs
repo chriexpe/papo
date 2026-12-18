@@ -24,9 +24,6 @@ use crate::menu::Placement;
 use crate::sdk_bridge::Updates;
 use crate::timeline::TimelineKey;
 
-/// Rows past the visible ones whose photos are read too, so a short scroll finds them drawn.
-const NEAR_ROWS: usize = 8;
-
 /// Where the pane lists: the selected server, its account, and the shown channel's timeline.
 struct Place<'a> {
     server: String,
@@ -174,24 +171,31 @@ impl Shell {
         self.open_card(key, user, Placement::Beside(row.clone()), row, tx);
     }
 
-    /// Rows `range` of `block` are on screen: their photos, and a few past them, are read.
+    /// Rows `range` of `block` are on screen: read just their photos.
     pub(crate) fn member_rows_shown(&mut self, block: Block, range: Range<usize>) -> bool {
         let Some(account) = self.members_account() else {
             return false;
         };
-        let near = range.start.saturating_sub(NEAR_ROWS)..range.end.saturating_add(NEAR_ROWS);
         let users: Vec<Uuid> = self
             .members
             .rows(block, account)
             .map(|rows| {
                 rows.iter()
-                    .skip(near.start)
-                    .take(near.len())
+                    .skip(range.start)
+                    .take(range.len())
                     .map(|row| row.member.id)
                     .collect()
             })
             .unwrap_or_default();
-        self.want_avatars(account, users);
+        let group = match block {
+            Block::Group { group, .. } => Some(group),
+            Block::Everyone { .. } => None,
+            Block::Loading => return false,
+        };
+        self.list_avatars(
+            super::avatar_reads::List::Members(group),
+            users.into_iter().map(|user| (account, user)).collect(),
+        );
         // A photo that lands redraws on its own; the range changes nothing drawn.
         false
     }

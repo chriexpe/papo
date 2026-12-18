@@ -78,7 +78,10 @@ pub(super) fn blocked_list(shell: &Shell, look: &Look) -> El {
         .w_full()
         .role("list")
         .label(strings::direct_blocked_list())
+        .growth(rune::GrowthSpec::default())
+        .virtualize(DM_ROW_HEIGHT_PT)
         .children(rows)
+        .on_visible_rows(Shell::direct_rows_shown)
 }
 
 fn blocked_row(

@@ -2,7 +2,8 @@
 //! the SDK's held copy of a picture and decodes it, holding one of `media_store`'s decode
 //! slots; a copy the SDK does not hold turns it into a download, which holds no slot (the SDK
 //! admits downloads) and drops its bytes, so the picture is read again in a slot. A cancel
-//! stops a read's decode and drops a download's SDK request.
+//! stops a read's decode and drops a download's SDK request. Gallery responses are no-store:
+//! the read fetches and decodes them directly while holding its bounded slot.
 //!
 //! What to run and what lands are `media_store`'s; which pictures views want is
 //! `received_media`'s.
@@ -52,13 +53,13 @@ impl Shell {
                 Phase::Read => {
                     let (images, scale) = (Arc::clone(&images), self.scale);
                     sdk.run(move |client| async move {
-                        let outcome = read(&client, job, source, &images, scale, &cancelled).await;
+                        let outcome = read(&client, job, source, &images, scale, cancelled).await;
                         updates.send(move |shell| shell.media_read(job, outcome));
                     });
                 }
                 Phase::Download => {
                     sdk.run(move |client| async move {
-                        let outcome = download(&client, job, source, cancelled).await;
+                        let outcome = download(&client, job, source, cancelled).await.map(drop);
                         updates.send(move |shell| shell.media_downloaded(job, outcome));
                     });
                 }
@@ -89,8 +90,15 @@ impl Shell {
 
     /// Read `job` ended with `outcome`. Returns whether what shows changed.
     fn media_read(&mut self, job: Job, outcome: Read) -> bool {
-        self.gif_places.cancels.remove(&(job.key, job.fetch));
+        // A row may have left between the cache lookup and this UI update.
+        // Its cancelled read must not turn into a new download.
+        let active = self
+            .gif_places
+            .cancels
+            .remove(&(job.key, job.fetch))
+            .is_some();
         self.mark_warm_dirty();
+        let outcome = if active { outcome } else { Read::Cancelled };
         let (jobs, changed) = match outcome {
             Read::Decoded(image, animated_bytes) => {
                 (self.media.landed(job, image, animated_bytes), true)
@@ -104,12 +112,12 @@ impl Shell {
 
     /// Download `job` ended: `held` when the SDK now holds its picture, which is read next.
     /// Returns whether what shows changed.
-    fn media_downloaded(&mut self, job: Job, outcome: Downloaded) -> bool {
+    fn media_downloaded(&mut self, job: Job, outcome: Result<(), DownloadError>) -> bool {
         self.gif_places.cancels.remove(&(job.key, job.fetch));
         let (jobs, changed) = match outcome {
-            Downloaded::Held => (self.media.downloaded(job), false),
-            Downloaded::Failed => (self.media.landed(job, None, 0), true),
-            Downloaded::Cancelled => (self.media.cancelled(job), false),
+            Ok(()) => (self.media.downloaded(job), false),
+            Err(DownloadError::Failed) => (self.media.landed(job, None, 0), true),
+            Err(DownloadError::Cancelled) => (self.media.cancelled(job), false),
         };
         self.run_media_jobs(jobs);
         changed
@@ -117,7 +125,7 @@ impl Shell {
 }
 
 /// How a read ended.
-enum Read {
+pub(super) enum Read {
     /// Decoded: the picture (none when it failed) and an animation's live decoded bytes.
     Decoded(Option<rune::Image>, u64),
     /// The SDK holds no copy: download it.
@@ -126,27 +134,32 @@ enum Read {
     Cancelled,
 }
 
-/// How a download ended.
+/// Why a download ended without a picture.
 #[derive(Clone, Copy)]
-enum Downloaded {
-    /// The SDK holds the picture now.
-    Held,
+enum DownloadError {
     /// It could not be fetched.
     Failed,
     /// Its row or GIF left before it ended.
     Cancelled,
 }
 
-/// Reads `job`'s picture from the SDK's held copy and decodes it at the job's box. Holds a
-/// decode slot: the encoded bytes live only until the decode ends.
-async fn read(
+/// Reads and decodes one picture in its slot. A gallery response is never
+/// installed on disk, so a second cache lookup could never satisfy that read.
+pub(super) async fn read(
     client: &papo_sdk::ClientHandle,
     job: Job,
     source: MediaSource,
     images: &rune::ImageCache,
     scale: f32,
-    cancelled: &watch::Receiver<bool>,
+    cancelled: watch::Receiver<bool>,
 ) -> Read {
+    if matches!(source, MediaSource::EmbedPicture { .. }) {
+        return match download(client, job, source, cancelled.clone()).await {
+            Ok(bytes) => decode(job, bytes, images, scale, &cancelled).await,
+            Err(DownloadError::Cancelled) => Read::Cancelled,
+            Err(DownloadError::Failed) => Read::Decoded(None, 0),
+        };
+    }
     if *cancelled.borrow() {
         return Read::Cancelled;
     }
@@ -156,7 +169,7 @@ async fn read(
     let Ok(held) = session.media().cached(source).await else {
         return Read::NotHeld;
     };
-    decode(job, held.value.bytes, images, scale, cancelled).await
+    decode(job, held.value.bytes, images, scale, &cancelled).await
 }
 
 /// Decode limits for animations: keep small animations eagerly decoded in memory and stream
@@ -211,25 +224,29 @@ async fn decode(
     }
 }
 
-/// Asks the SDK to download `job`'s picture, holding no decode slot; its bytes are dropped
-/// here and read again in a slot. A cancel drops the request.
+/// The SDK owns admission and connection changes. Cacheable downloads
+/// release the bytes before posting to the UI. Gallery reads decode them directly.
 async fn download(
     client: &papo_sdk::ClientHandle,
     job: Job,
     source: MediaSource,
     mut cancelled: watch::Receiver<bool>,
-) -> Downloaded {
-    let Ok(session) = client.session(job.key.account) else {
-        return Downloaded::Failed;
+) -> Result<Arc<[u8]>, DownloadError> {
+    let fetch = async {
+        let session = client
+            .session(job.key.account)
+            .map_err(|_| DownloadError::Failed)?;
+        session
+            .media()
+            .fetch_for_display(source)
+            .await
+            .map(|data| data.value.bytes)
+            .map_err(|_| DownloadError::Failed)
     };
-    let media = session.media();
     tokio::select! {
         biased;
-        _ = cancelled.wait_for(|cancelled| *cancelled) => Downloaded::Cancelled,
-        fetched = media.fetch(source) => match fetched {
-            Ok(_) => Downloaded::Held,
-            Err(_) => Downloaded::Failed,
-        },
+        _ = cancelled.wait_for(|cancelled| *cancelled) => Err(DownloadError::Cancelled),
+        result = fetch => result,
     }
 }
 

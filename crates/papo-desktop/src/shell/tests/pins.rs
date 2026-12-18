@@ -440,3 +440,48 @@ fn a_press_on_pinned_media_or_a_pinned_card_keeps_the_panel_open() {
         "the conversation's media is outside it"
     );
 }
+
+#[test]
+fn only_visible_pins_request_media_and_scrolling_changes_the_set() {
+    let mut rt = conversation("");
+    rt.update(|shell, _| {
+        let open = shell.tabs.shown_mut().unwrap();
+        let pins = (1..=50)
+            .map(|n| {
+                std::sync::Arc::new(papo_sdk::Message {
+                    id: Some(message_id(n).to_string()),
+                    author_id: Some(super::replying::lia().to_string()),
+                    content: Some(format!("pin {n}")),
+                    ..papo_sdk::Message::default()
+                })
+            })
+            .collect();
+        open.pins.set(
+            Some(pins),
+            &open.items,
+            &papo_sdk_ui::message_content::CustomEmojis::default(),
+        );
+    });
+    ctrl_p(&mut rt);
+    for _ in 0..4 {
+        rt.frame(FRAME_S);
+    }
+    let visible = rt.state.visible_pins();
+    assert!((1..50).contains(&visible.len()));
+    let first = visible[0].id;
+    let [x, y, w, h] = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("pins-panel"))
+        .unwrap()
+        .rect;
+    for _ in 0..5 {
+        rt.wheel(x + w / 2.0, y + h / 2.0, -150.0);
+        rt.frame(FRAME_S);
+    }
+    assert!(!rt.state.visible_pins().is_empty());
+    assert!(rt.state.visible_pins().iter().all(|pin| pin.id != first));
+    rt.update(|shell, _| shell.pins_panel.as_mut().unwrap().opened = Some(first));
+    rt.update(|shell, _| shell.pins_left());
+    assert!(rt.state.visible_pins().is_empty());
+}

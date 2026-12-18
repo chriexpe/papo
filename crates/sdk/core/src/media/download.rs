@@ -1,15 +1,20 @@
 //! Bounded backend and anonymous network fetching; account references and file installation live elsewhere.
 
-use super::{MediaError, MediaSource};
+use super::{
+    MediaError, MediaSource,
+    relay::{Card, Download},
+};
 use crate::{Session, generation::Epoch};
 
 pub(super) async fn download(
     session: &Session,
     epoch: &Epoch,
     source: &MediaSource,
-) -> Result<papo_api::media::MediaResponse, MediaError> {
+) -> Result<Download, MediaError> {
     if let MediaSource::External(url) = source {
-        return external(&session.client.inner.media, url, &epoch.cancel).await;
+        return external(&session.client.inner.media, url, &epoch.cancel)
+            .await
+            .map(Download::Single);
     }
     let work = async {
         // One verified client per connection, so one connection pool: a public avatar goes out
@@ -36,11 +41,13 @@ pub(super) async fn download(
             MediaSource::Attachment(id) => rest.attachment_bytes(*id, None).await?,
             MediaSource::Thumbnail(id) => rest.attachment_thumbnail_bytes(*id).await?,
             MediaSource::EmbedVideo(id) => rest.embed_video_bytes(*id, None).await?,
-            MediaSource::EmbedImage { embed, revision } => {
-                embed_image(&rest, *embed, revision, false).await?
-            }
-            MediaSource::EmbedAvatar { embed, revision } => {
-                embed_image(&rest, *embed, revision, true).await?
+            MediaSource::EmbedImage { embed, revision }
+            | MediaSource::EmbedAvatar { embed, revision } => {
+                let body = rest
+                    .embed(*embed)
+                    .await
+                    .map_err(papo_api::media::MediaError::from)?;
+                return Ok(Download::Card(Box::new(Card::decode(body, revision)?)));
             }
             MediaSource::EmbedPicture { embed, picture } => {
                 rest.embed_picture_bytes(*embed, *picture).await?
@@ -57,79 +64,13 @@ pub(super) async fn download(
                 return Err(MediaError::Unavailable);
             }
         };
-        Ok(response)
+        Ok(Download::Single(response))
     };
     tokio::select! {
         biased;
         () = epoch.cancel.cancelled() => Err(crate::ClientError::Superseded.into()),
         result = tokio::time::timeout(session.client.inner.config.request_timeout, work) => result.map_err(|_| crate::ClientError::Timeout)?,
     }
-}
-
-/// The relayed picture of embed `id`: `GET /embeds/{id}` carries it as base64 beside the
-/// embed's text. Stored MIME metadata identifies the materialized thumbnail the backend
-/// prefers over its image; dimensions alone do not establish a stored blob. An embed without
-/// relayed bytes is unavailable.
-async fn embed_image(
-    rest: &papo_api::RestClient,
-    id: crate::Uuid,
-    revision: &str,
-    avatar: bool,
-) -> Result<papo_api::media::MediaResponse, MediaError> {
-    use base64::Engine;
-    let embed = rest
-        .embed(id)
-        .await
-        .map_err(papo_api::media::MediaError::from)?;
-    // A refetch may have replaced the picture while this row was visible.
-    if embed
-        .fetched_at
-        .as_deref()
-        .or(embed.created_at.as_deref())
-        .is_some_and(|actual| !revision.is_empty() && actual != revision)
-    {
-        return Err(MediaError::Unavailable);
-    }
-    let (encoded, media) = if avatar {
-        (
-            embed.author_image_data,
-            embed.author.and_then(|author| author.media),
-        )
-    } else {
-        (
-            embed.image_data,
-            embed
-                .thumbnail
-                .filter(|thumbnail| thumbnail.mime_type.is_some())
-                .or(embed.image),
-        )
-    };
-    let encoded = encoded.ok_or(MediaError::Unavailable)?;
-    let limit = papo_api::media::SMALL_VISUAL_LIMIT_BYTES;
-    if encoded.len() > limit.div_ceil(3) * 4 {
-        return Err(MediaError::TooLarge);
-    }
-    let mut bytes = vec![0; (encoded.len().div_ceil(4) * 3).min(limit)];
-    let length = base64::engine::general_purpose::STANDARD
-        .decode_slice(encoded, &mut bytes)
-        .map_err(|error| match error {
-            base64::DecodeSliceError::OutputSliceTooSmall => MediaError::TooLarge,
-            base64::DecodeSliceError::DecodeError(_) => MediaError::InvalidData,
-        })?;
-    bytes.truncate(length);
-    let mut headers = reqwest::header::HeaderMap::new();
-    let content_type = media
-        .and_then(|picture| picture.mime_type)
-        .filter(|mime| mime.starts_with("image/"))
-        .and_then(|mime| reqwest::header::HeaderValue::from_str(&mime).ok());
-    if let Some(content_type) = content_type {
-        headers.insert(reqwest::header::CONTENT_TYPE, content_type);
-    }
-    Ok(papo_api::media::MediaResponse {
-        status: 200,
-        bytes,
-        headers,
-    })
 }
 
 pub(super) fn denied(error: &MediaError) -> bool {

@@ -108,7 +108,7 @@ pub(crate) fn single<S: MediaHost>(
     if in_place {
         let reduced = style.reduced_motion;
         built = built.on_layout_tx(move |host: &mut S, rect, tx| {
-            host.video_moved(key, rect, reduced, tx);
+            host.video_moved(at, key, rect, reduced, tx);
         });
     }
     let Some(shown) = shown else {
@@ -116,6 +116,9 @@ pub(crate) fn single<S: MediaHost>(
     };
     if cell.hidden {
         return built.child(hidden_mark());
+    }
+    if let Some(failure) = shown.playback_failure {
+        return built.child(failure_block::<S>(at, key, failure, look));
     }
     match shown.reading {
         Reading::Failed(failure) => built.child(failure_block::<S>(at, key, failure, look)),

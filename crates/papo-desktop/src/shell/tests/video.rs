@@ -478,3 +478,52 @@ fn a_long_video_keeps_its_opening_and_live_player_through_the_viewer() {
     assert!(rt.state.videos.status(key).is_some());
     assert!(seeks.lock().unwrap().is_empty());
 }
+
+#[test]
+fn returning_to_a_channel_does_not_reopen_a_paused_large_video() {
+    let mut rt = with_video(270_000);
+    let key = video_key(&rt);
+    rt.update(|shell, _| {
+        let want = VideoWant {
+            key,
+            box_px: [448, 252],
+            in_album: false,
+            hidden: false,
+        };
+        shell.videos.store.play(key);
+        let stop = shell.videos.begin_open(key, 1, None);
+        shell.videos.store.pause(key);
+        assert!(shell.videos.inline_targets(None).contains_key(&key));
+        shell.want_videos(Vec::new());
+        assert!(stop.is_cancelled());
+        shell.videos.store.released(key, 41_000);
+        shell.want_videos(vec![want; 4]);
+        shell.videos.store.shown(&HashMap::from([(key, 1.0)]));
+        assert!(shell.videos.inline_targets(None).is_empty());
+        shell.videos.store.seeked(key, 43_000);
+        let paused = shell.videos.inline_targets(Some(key))[&key];
+        assert!(!paused.playing);
+        assert_eq!(paused.start_ms, 43_000);
+        shell.videos.store.play(key);
+        assert_eq!(shell.videos.inline_targets(None)[&key].start_ms, 43_000);
+    });
+}
+
+#[test]
+fn a_pin_alone_cannot_keep_the_departed_timeline_video_audible() {
+    let mut rt = with_video(270_000);
+    let key = video_key(&rt);
+    rt.update(|shell, _| {
+        shell.videos.store.shown(&HashMap::from([(key, 1.0)]));
+        shell.videos.store.play(key);
+        assert!(shell.videos.store.has_sound());
+        shell.videos.retain_rows(key.account, &[]);
+        shell.want_videos(vec![VideoWant {
+            key,
+            box_px: [448, 252],
+            in_album: true,
+            hidden: false,
+        }]);
+        assert!(!shell.videos.store.has_sound());
+    });
+}

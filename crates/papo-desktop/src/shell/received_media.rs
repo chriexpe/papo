@@ -213,6 +213,7 @@ impl Shell {
     ) {
         let bounds = self.media_bounds(look);
         let video_bounds = self.video_bounds(look);
+        self.videos.retain_rows(account, shown);
         let scale = self.scale;
         for (message, still) in shown {
             let attachments = message.attachments.as_deref().unwrap_or_default();
@@ -692,8 +693,15 @@ impl crate::message_media::received::MediaHost for Shell {
         self.press_video(at, key, press, tx);
     }
 
-    fn video_moved(&mut self, key: MediaKey, rect: [f32; 4], reduced_motion: bool, tx: &mut Tx) {
-        if !Shell::video_moved(self, key, rect, reduced_motion) {
+    fn video_moved(
+        &mut self,
+        at: MediaAt,
+        key: MediaKey,
+        rect: [f32; 4],
+        reduced_motion: bool,
+        tx: &mut Tx,
+    ) {
+        if !Shell::video_moved(self, at, key, rect, reduced_motion) {
             tx.live_only();
         }
     }

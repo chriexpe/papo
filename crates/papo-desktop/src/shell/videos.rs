@@ -5,6 +5,7 @@
 //! the controls show. The rules are `video_store`'s; the frames `playback`'s.
 
 mod player;
+mod visibility;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -57,7 +58,7 @@ pub(crate) struct Videos {
     players: HashMap<MediaKey, Live>,
     opening: HashMap<MediaKey, Opening>,
     serial: u64,
-    rects: HashMap<MediaKey, [f32; 4]>,
+    rects: HashMap<MediaAt, (MediaKey, [f32; 4])>,
     pub(super) attention: Option<MediaKey>,
     pub(super) volume_open: Option<MediaKey>,
     pub(super) volume: VideoVolume,
@@ -175,22 +176,12 @@ impl Shell {
         self.videos.tick += 1;
         let wanted: std::collections::HashSet<MediaKey> =
             wants.iter().map(|want| want.key).collect();
-        self.videos.rects.retain(|key, _| wanted.contains(key));
+        self.videos.rects.retain(|_, (key, _)| wanted.contains(key));
         let autoplay = self
             .conversations
             .settings()
             .autoplays_videos(self.videos.reduced_motion);
         self.videos.store.set_autoplay(autoplay);
-        // A larger Video size, window or scale: live players deliver frames at the new box.
-        for want in &wants {
-            if self
-                .viewer_video
-                .as_ref()
-                .is_none_or(|video| video.key != want.key)
-            {
-                self.videos.resize(want.key, want.box_px);
-            }
-        }
         // A viewer-only item can enter the viewport after its player
         // started. Do not queue a probe behind that player's open stream.
         let wants = wants
@@ -203,6 +194,22 @@ impl Shell {
             })
             .collect::<Vec<_>>();
         let jobs = self.videos.store.want(wants);
+        // Removing a row need not trigger any more layout callbacks. A pin
+        // can still want the poster after the last playable copy left.
+        if !wanted.is_empty() {
+            self.update_video_shares();
+        }
+        // Resize once per player, using the playable copy's box.
+        for &key in &wanted {
+            if self
+                .viewer_video
+                .as_ref()
+                .is_none_or(|video| video.key != key)
+                && let Some(box_px) = self.videos.store.frame_box(key)
+            {
+                self.videos.resize(key, box_px);
+            }
+        }
         self.videos.prune_surfaces(&wanted);
         self.queue_video_probes(jobs);
         self.reconcile_videos();
@@ -259,11 +266,7 @@ impl Shell {
         key: MediaKey,
         outcome: Result<crate::playback::Probe, crate::playback::PlaybackFailure>,
     ) {
-        if let Err(failure) = outcome.as_ref()
-            && let Some(video) = self.viewer_video.as_mut().filter(|video| video.key == key)
-        {
-            video.status.state = PlayerState::Failed(*failure);
-        }
+        let failure = outcome.as_ref().err().copied();
         let outcome = outcome.map(|probe| {
             if let Some(poster) = probe.poster
                 && !self.videos.players.contains_key(&key)
@@ -276,6 +279,12 @@ impl Shell {
             probe.info
         });
         let jobs = self.videos.store.probed(key, outcome);
+        if let Some(failure) = failure
+            && !self.videos.store.probe_pending(key)
+            && let Some(video) = self.viewer_video.as_mut().filter(|video| video.key == key)
+        {
+            video.status.state = PlayerState::Failed(failure);
+        }
         // Queued first, so the next video goes before any audio.
         self.queue_video_probes(jobs);
         self.media_read_done();
@@ -350,7 +359,8 @@ impl Shell {
                 self.queue_video_probes(jobs);
             }
         }
-        self.reconcile_videos();
+        let scrub = matches!(press, VideoPress::Seek { .. } | VideoPress::SeekBy(_)).then_some(key);
+        self.reconcile_with_scrub(scrub);
         // One sound at a time: a video's sound pauses audio and quiets provider players.
         if self.videos.store.has_sound() {
             self.pause_audio();
@@ -368,11 +378,12 @@ impl Shell {
     /// change.
     pub(super) fn video_moved(
         &mut self,
+        at: MediaAt,
         key: MediaKey,
         rect: [f32; 4],
         reduced_motion: bool,
     ) -> bool {
-        self.videos.rects.insert(key, rect);
+        self.videos.rects.insert(at, (key, rect));
         let autoplay_changed = self.videos.reduced_motion != reduced_motion;
         self.videos.reduced_motion = reduced_motion;
         if autoplay_changed {
@@ -385,30 +396,18 @@ impl Shell {
         self.show_videos()
     }
 
+    fn update_video_shares(&mut self) {
+        let shares = self
+            .videos
+            .shares(self.timeline_span(), self.shown_sample_span());
+        self.videos.store.shown(&shares);
+    }
+
     /// Hands the store each video's shown share. Returns whether what plays changed.
     pub(super) fn show_videos(&mut self) -> bool {
-        // The conversation's videos by its viewport, the sample rows' by theirs.
-        let (conversation, samples) = (self.timeline_span(), self.shown_sample_span());
-        let shares: HashMap<MediaKey, f32> = self
-            .videos
-            .rects
-            .iter()
-            .filter_map(|(key, rect)| {
-                let span = if crate::showroom::is_sample(key.account) {
-                    samples
-                } else {
-                    conversation
-                };
-                let (top_pt, bottom_pt) = span?;
-                Some((
-                    *key,
-                    super::received_media::shown_share(*rect, top_pt, bottom_pt),
-                ))
-            })
-            .collect();
-        let before = self.videos.store.desired();
-        self.videos.store.shown(&shares);
-        if self.videos.store.desired() == before {
+        let before = self.videos.inline_targets(None);
+        self.update_video_shares();
+        if self.videos.inline_targets(None) == before {
             return false;
         }
         self.reconcile_videos();

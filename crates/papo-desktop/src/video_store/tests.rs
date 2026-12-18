@@ -319,3 +319,78 @@ fn a_preview_sample_plays_only_where_the_conversation_leaves_room() {
         "the conversation's come first"
     );
 }
+
+#[test]
+fn a_temporary_probe_failure_retries_once_per_visit_even_for_repeated_embeds() {
+    let mut video = want(1);
+    video.key = MediaKey::embed_clip(video.key.account, video.key.id);
+    let mut store = VideoStore::default();
+    assert_eq!(store.want([video; 4]).len(), 1);
+    store.probed(video.key, Err(PlaybackFailure::Broken));
+    assert_eq!(store.want([video; 4]), Vec::<ProbeJob>::new());
+    store.want([]);
+    assert_eq!(store.want([video; 4]).len(), 1);
+    assert_eq!(store.want([video; 4]), Vec::<ProbeJob>::new());
+    store.want([]);
+    store.probed(video.key, Err(PlaybackFailure::Unavailable));
+    assert_eq!(store.want([video; 4]).len(), 1);
+    store.probed(video.key, Err(PlaybackFailure::Gone));
+    store.want([]);
+    assert_eq!(store.want([video; 4]), Vec::<ProbeJob>::new());
+}
+
+#[test]
+fn a_playback_interruption_keeps_the_poster_and_retry_skips_the_probe() {
+    let info = clip(270_000);
+    let mut store = read(&[want(1)], info);
+    show(&mut store, &[(1, 1.0)]);
+    store.play(key(1));
+    store.player_failed(key(1), PlaybackFailure::Broken);
+    store.released(key(1), 41_000);
+    let shown = *store.view().get(key(1)).unwrap();
+    assert_eq!(shown.reading, Reading::Read(info));
+    assert_eq!(shown.playback_failure, Some(PlaybackFailure::Broken));
+    assert!(store.desired().is_empty());
+    assert_eq!(store.retry(key(1)), Vec::<ProbeJob>::new());
+    let target = store.desired()[&key(1)];
+    assert!(target.playing);
+    assert_eq!(target.start_ms, 41_000);
+    store.player_failed(key(1), PlaybackFailure::Unavailable);
+    store.want([]);
+    assert_eq!(store.want([want(1)]), Vec::<ProbeJob>::new());
+    let shown = *store.view().get(key(1)).unwrap();
+    assert_eq!(shown.reading, Reading::Read(info));
+    assert_eq!(shown.playback_failure, None);
+    assert!(!shown.playing);
+    store.player_failed(key(1), PlaybackFailure::Gone);
+    store.want([]);
+    assert_eq!(store.want([want(1)]), Vec::<ProbeJob>::new());
+    assert_eq!(
+        store.view().get(key(1)).unwrap().reading,
+        Reading::Failed(PlaybackFailure::Gone)
+    );
+}
+
+#[test]
+fn a_late_failure_from_the_previous_visit_gets_one_fresh_probe() {
+    let mut store = VideoStore::default();
+    assert_eq!(store.want([want(1)]).len(), 1);
+    store.want([]);
+    assert_eq!(store.want([want(1); 4]), Vec::<ProbeJob>::new());
+    let failure = Err(PlaybackFailure::Broken);
+    assert_eq!(store.probed(key(1), failure).len(), 1);
+    assert_eq!(store.probed(key(1), failure), Vec::<ProbeJob>::new());
+}
+
+#[test]
+fn a_still_copy_never_disables_a_playable_copy() {
+    let pinned = VideoWant {
+        in_album: true,
+        ..want(1)
+    };
+    for wants in [[want(1), pinned], [pinned, want(1)]] {
+        let mut store = read(&wants, clip(5_000));
+        show(&mut store, &[(1, 1.0)]);
+        assert!(store.desired()[&key(1)].playing);
+    }
+}

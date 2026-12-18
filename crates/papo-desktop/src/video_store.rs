@@ -76,6 +76,10 @@ struct Intent {
 /// One video.
 struct Entry {
     reading: Reading,
+    /// A temporary playback error leaves the successful probe and its frame intact.
+    playback_failure: Option<PlaybackFailure>,
+    /// A new visit joined the previous visit's pending probe.
+    revisited_while_probing: bool,
     want: VideoWant,
     intent: Intent,
     /// Where it was when its pipeline went, in milliseconds.
@@ -179,13 +183,30 @@ impl VideoStore {
             wanted.insert(want.key);
             let entry = self.entries.entry(want.key).or_insert_with(|| Entry {
                 reading: Reading::Queued,
+                playback_failure: None,
+                revisited_while_probing: false,
                 want,
                 intent: Intent::default(),
                 position_ms: 0,
                 shown: 0.0,
                 used: tick,
             });
-            entry.want = want;
+            // A new visit gets one fresh attempt. Repainting the same row, or
+            // drawing a second copy of the embed, must never start a retry loop.
+            if entry.used < tick - 1 && self.in_viewer != Some(want.key) {
+                entry.playback_failure = None;
+                entry.revisited_while_probing = entry.reading == Reading::Probing;
+                if matches!(
+                    entry.reading,
+                    Reading::Failed(PlaybackFailure::Broken | PlaybackFailure::Unavailable)
+                ) {
+                    entry.reading = Reading::Queued;
+                }
+            }
+            // A pin or search result must not demote a playable timeline copy.
+            if entry.used != tick || entry.want.in_album {
+                entry.want = want;
+            }
             entry.used = tick;
             // New, or its frames were let go: read (again) in turn.
             if entry.reading == Reading::Queued && !self.queue.contains(&want.key) {
@@ -227,8 +248,17 @@ impl VideoStore {
     ) -> Vec<ProbeJob> {
         self.probing.remove(&key);
         if let Some(entry) = self.entries.get_mut(&key) {
+            let revisited_while_probing = std::mem::take(&mut entry.revisited_while_probing);
+            entry.playback_failure = None;
             entry.reading = match outcome {
                 Ok(info) => Reading::Read(info),
+                Err(PlaybackFailure::Broken | PlaybackFailure::Unavailable)
+                    if revisited_while_probing
+                        && (entry.used == self.tick || self.in_viewer == Some(key)) =>
+                {
+                    self.queue.push_front(key);
+                    Reading::Queued
+                }
                 Err(failure) => Reading::Failed(failure),
             };
         }
@@ -249,15 +279,19 @@ impl VideoStore {
         if let Some(entry) = self.entries.get_mut(&key)
             && matches!(entry.reading, Reading::Read(_))
         {
+            entry.playback_failure = None;
             entry.reading = Reading::Queued;
         }
     }
 
-    /// Retry on a failed video: read it again. Returns the probes to start.
+    /// Retry the failed stage. A known poster needs only a new player.
     pub(crate) fn retry(&mut self, key: MediaKey) -> Vec<ProbeJob> {
-        if let Some(entry) = self.entries.get_mut(&key)
-            && matches!(entry.reading, Reading::Failed(_))
-        {
+        let Some(entry) = self.entries.get_mut(&key) else {
+            return Vec::new();
+        };
+        if entry.playback_failure.is_some() {
+            self.play(key);
+        } else if matches!(entry.reading, Reading::Failed(_)) {
             entry.reading = Reading::Queued;
             entry.intent = Intent::default();
             self.queue.push_back(key);
@@ -275,6 +309,7 @@ impl VideoStore {
         if !matches!(entry.reading, Reading::Read(_)) {
             return;
         }
+        entry.playback_failure = None;
         if entry.intent.ended {
             entry.position_ms = 0;
         }
@@ -353,8 +388,18 @@ impl VideoStore {
     /// Its player failed while playing.
     pub(crate) fn player_failed(&mut self, key: MediaKey, failure: PlaybackFailure) {
         if let Some(entry) = self.entries.get_mut(&key) {
-            entry.reading = Reading::Failed(failure);
-            entry.intent = Intent::default();
+            entry.intent.playing = false;
+            if matches!(
+                failure,
+                PlaybackFailure::Broken | PlaybackFailure::Unavailable
+            ) && matches!(entry.reading, Reading::Read(_))
+            {
+                entry.playback_failure = Some(failure);
+            } else {
+                entry.playback_failure = None;
+                entry.reading = Reading::Failed(failure);
+                entry.intent = Intent::default();
+            }
         }
     }
 
@@ -387,6 +432,9 @@ impl VideoStore {
             entry.intent.ended = false;
         }
         self.in_viewer = key;
+        if let Some(entry) = key.and_then(|key| self.entries.get_mut(&key)) {
+            entry.playback_failure = None;
+        }
         if let Some(key) = key
             && self.queue.contains(&key)
         {
@@ -418,19 +466,30 @@ impl VideoStore {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn desired(&self) -> HashMap<MediaKey, Desired> {
+        self.desired_keeping(|_| true)
+    }
+
     /// The live pipelines the conversation should have, and how each should be, at most
     /// [`MAX_LIVE`]: the conversation's before a preview's samples; what plays (what the person
     /// played first, then what shows most), then
     /// what the person paused while it still shows (suspended: it resumes at once). The rest
     /// are released; their last frame stays drawn.
-    pub(crate) fn desired(&self) -> HashMap<MediaKey, Desired> {
+    /// Reserve paused slots only for retained players or an explicit scrub.
+    pub(crate) fn desired_keeping(
+        &self,
+        keep: impl Fn(MediaKey) -> bool,
+    ) -> HashMap<MediaKey, Desired> {
         if self.window_hidden && !self.sound_while_hidden {
             return HashMap::new();
         }
         let mut live: Vec<(&MediaKey, &Entry, bool)> = self
             .entries
             .iter()
-            .filter(|(key, _)| Some(**key) != self.in_viewer)
+            .filter(|(key, entry)| {
+                Some(**key) != self.in_viewer && entry.playback_failure.is_none()
+            })
             // Off screen, only what plays with sound goes on.
             .filter(|(_, entry)| !self.window_hidden || self.sounds(entry))
             .filter_map(|(key, entry)| {
@@ -442,6 +501,7 @@ impl VideoStore {
                 let suspended = !playing
                     && waiting
                     && entry.shown > 0.0
+                    && keep(*key)
                     && matches!(entry.reading, Reading::Read(_));
                 (playing || suspended).then_some((key, entry, playing))
             })
@@ -475,7 +535,7 @@ impl VideoStore {
     /// Whether `entry` plays now: as autoplay says, or as the person asked (muted only while
     /// it shows; with sound until it leaves the view, which pauses it).
     fn plays(&self, entry: &Entry) -> bool {
-        if !matches!(entry.reading, Reading::Read(_)) {
+        if entry.playback_failure.is_some() || !matches!(entry.reading, Reading::Read(_)) {
             return false;
         }
         if !entry.intent.by_person {
@@ -504,6 +564,7 @@ impl VideoStore {
                 *key,
                 VideoShown {
                     reading: entry.reading,
+                    playback_failure: entry.playback_failure,
                     loading: false,
                     playing,
                     muted: !entry.intent.by_person || entry.intent.muted,

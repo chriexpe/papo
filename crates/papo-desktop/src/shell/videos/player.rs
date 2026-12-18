@@ -6,9 +6,21 @@ use crate::media_store::MediaKey;
 use crate::playback::{Player, PlayerSetup, PlayerState};
 use crate::video_store::{Desired, VideoView};
 use crate::video_surface::SurfaceSink;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 impl Videos {
+    /// Suspension can keep a live or pending player. Returning to a channel
+    /// with only its last frame left must not open a new stream until Play.
+    pub(in crate::shell) fn inline_targets(
+        &self,
+        scrub: Option<MediaKey>,
+    ) -> HashMap<MediaKey, Desired> {
+        self.store.desired_keeping(|key| {
+            scrub == Some(key) || self.players.contains_key(&key) || self.opening.contains_key(&key)
+        })
+    }
+
     /// What views read. Playing is intent, loading is the actual pipeline state.
     pub(crate) fn view(&self) -> VideoView {
         let loading = self.opening.keys().copied().chain(
@@ -90,6 +102,10 @@ impl Videos {
 impl Shell {
     /// Opens, steers and lets go of players as the store wants them now.
     pub(in crate::shell) fn reconcile_videos(&mut self) {
+        self.reconcile_with_scrub(None);
+    }
+
+    pub(super) fn reconcile_with_scrub(&mut self, scrub: Option<MediaKey>) {
         // What plays may change: the clock is read at the next poll.
         self.videos.next_clock_s = None;
         // Autoplay videos as set now (a switch in Settings takes effect at once).
@@ -98,7 +114,7 @@ impl Shell {
             .settings()
             .autoplays_videos(self.videos.reduced_motion);
         self.videos.store.set_autoplay(autoplay);
-        let mut desired = self.videos.store.desired();
+        let mut desired = self.videos.inline_targets(scrub);
         if let Some(video) = &self.viewer_video
             && video.failure().is_none()
             && (!self.videos.store.probe_pending(video.key)

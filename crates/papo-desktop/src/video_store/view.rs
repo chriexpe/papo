@@ -15,6 +15,8 @@ use crate::media_store::MediaKey;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct VideoShown {
     pub(crate) reading: Reading,
+    /// A retryable player error over a retained frame.
+    pub(crate) playback_failure: Option<crate::playback::PlaybackFailure>,
     /// Opening the stream or waiting for the player to start.
     pub(crate) loading: bool,
     /// It plays now.

@@ -1,6 +1,6 @@
 [package]
 name = "papo-desktop"
-version = "0.9.0"
+version.workspace = true
 edition = "2024"
 rust-version = "1.99"
 description = "Papo desktop client on Rune, built on the Papo SDK"

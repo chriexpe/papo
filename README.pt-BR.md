@@ -194,7 +194,7 @@ flowchart TD
 
 | Plataforma | Arquitetura | Empacotamento |
 | :--- | :--- | :--- |
-| **Linux** | `x86_64` | Flatpak (`.flatpak`, com GStreamer e WPE WebKit embutidos e aviso de atualização) · Arch AUR (`papo-bin`) |
+| **Linux** | `x86_64` | Flatpak (`.flatpak`, com WPE WebKit embutido e GStreamer do Freedesktop e aviso de atualização) · Arch AUR (`papo-bin`) |
 | **Windows** | `x86_64` (Win 10 22H2 / Win 11) | Instalador `.exe` por usuário (sem admin, GStreamer incluso, usa WebView2) |
 | **macOS** | Universal (`arm64` + `x86_64`, macOS 14+) | `.dmg` universal (Apple silicon e Intel, Chaves, ScreenCaptureKit, aviso de atualização) |
 | **Android** | `arm64-v8a` | `.apk` assinado em [GitHub Releases](https://github.com/chriexpe/papo-frontend/releases) |
@@ -231,7 +231,7 @@ cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D war
 bash scripts/papo-desktop-check.sh
 ```
 
-Empacotamento: `scripts/papo-desktop-flatpak.sh` · `scripts/papo-desktop-arch.sh`
+Empacotamento: [Instruções para compilar o Flatpak](packaging/flatpak/README.md) · `scripts/papo-desktop-arch.sh`
 
 </details>
 
@@ -273,7 +273,7 @@ cargo install cargo-ndk --locked
 scripts/android-compose.sh --arm64 --run
 ```
 
-Para notificações push via FCM, informe `PAPO_FIREBASE_APP_ID`, `PAPO_FIREBASE_API_KEY`, `PAPO_FIREBASE_PROJECT_ID` e `PAPO_FIREBASE_SENDER_ID` em variáveis de ambiente ou em `~/.gradle/gradle.properties`. Sem eles, o APK compila normalmente usando verificações periódicas com WorkManager.
+Para notificações push via FCM, informe `PAPO_FIREBASE_APP_ID`, `PAPO_FIREBASE_API_KEY`, `PAPO_FIREBASE_PROJECT_ID` e `PAPO_FIREBASE_SENDER_ID` em variáveis de ambiente ou em `~/.gradle/gradle.properties`. A versão de depuração usa `PAPO_COMPOSE_FIREBASE_APP_ID` para seu próprio ID. É preciso um backend com [push só com dados no Android](https://github.com/Papo-Chat/papo-backend/pull/66) e um relay que mantenha esse formato ou o envio direto pelo FCM. A conta selecionada em cada servidor recebe o push. Sem Firebase, o app usa a conexão em tempo real e as verificações periódicas do WorkManager.
 
 </details>
 

@@ -10,7 +10,7 @@ O Papo é uma alternativa ao Discord que você pode hospedar, com aplicativos na
 
 [English](README.md) · **Português (pt-BR)**
 
-**[Baixar o Papo 2.0.0](https://github.com/chriexpe/papo-frontend/releases/tag/v2.0.0)** · [Instalação, notificações e limitações conhecidas](packaging/papo-2.pt-BR.md)
+**[Baixar o Papo 2](https://github.com/chriexpe/papo-frontend/releases/latest)** · [Instalação, notificações e limitações conhecidas](packaging/papo-2.pt-BR.md)
 
 [Desktop](#desktop) · [Android](#android) · [Chamadas](#chamadas-e-efeitos-de-câmera) · [Mídia e privacidade](#mídia-e-privacidade) · [Plataformas](#quatro-plataformas-um-núcleo-em-rust) · [Compilar](#compilando-do-código-fonte)
 
@@ -35,7 +35,8 @@ Os dois aplicativos usam o mesmo SDK em Rust para gerenciar contas, histórico e
 | **Interface** | Rust + [Rune](https://github.com/anomalyco/rune) | Kotlin + Jetpack Compose |
 | **Integração com Rust** | Acesso direto a `crates/sdk` e `crates/papo-call` | UniFFI e JNI em `libpapo_sdk_android.so` |
 | **Chamadas** | WebRTC e GStreamer com captura de tela nativa | WebRTC e GStreamer com MediaProjection do Android |
-| **Players integrados** | WPE WebKit no Linux, WebView2 no Windows e WKWebView no macOS | Media3 e WebView do Android |
+| **Reprodução de áudio e vídeo** | GStreamer | Media3 |
+| **Players da web integrados** | WPE WebKit no Linux, WebView2 no Windows e WKWebView no macOS | WebView do Android |
 | **Exportação de vídeo** | FFmpeg e ffprobe no Linux e no macOS, indisponível no Windows | GStreamer incluído no aplicativo |
 
 ---
@@ -214,6 +215,8 @@ Baixe o pacote e o arquivo `.sha256` correspondente no [GitHub Releases](https:/
 ---
 
 ## Da V1 para a V2
+
+**Vai atualizar da versão 0.9.0?** O Papo 2 começa com um novo perfil local. Adicione seus servidores e entre nas contas novamente. Rascunhos e mensagens com envio pendente não são transferidos.
 
 O Papo 2 substitui o cliente de desktop em `egui` por uma nova interface em Rune. O desktop e o Android agora compartilham o gerenciamento de contas, a sincronização, o histórico de mensagens e as chamadas. A última versão do código em `egui` está na tag [`egui-final`](https://github.com/chriexpe/papo-frontend/tree/egui-final).
 

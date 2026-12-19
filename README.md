@@ -10,7 +10,7 @@ Papo is a self-hosted Discord alternative with native apps for **Linux, Windows,
 
 **English** · [Português (pt-BR)](README.pt-BR.md)
 
-**[Download Papo 2.0.0](https://github.com/chriexpe/papo-frontend/releases/tag/v2.0.0)** · [Installation, notifications and known limitations](packaging/papo-2.md)
+**[Download Papo 2](https://github.com/chriexpe/papo-frontend/releases/latest)** · [Installation, notifications and known limitations](packaging/papo-2.md)
 
 [Desktop](#desktop) · [Android](#android) · [Calls](#calls-and-camera-effects) · [Media and privacy](#media-and-privacy) · [Platforms](#four-platforms-one-rust-core) · [Build](#build-from-source)
 
@@ -35,7 +35,8 @@ Both apps use the same Rust SDK for accounts, message history and sync. They ren
 | **Interface** | Rust + [Rune](https://github.com/anomalyco/rune) | Kotlin + Jetpack Compose |
 | **Rust integration** | Directly through `crates/sdk` and `crates/papo-call` | UniFFI and JNI in `libpapo_sdk_android.so` |
 | **Calls** | WebRTC and GStreamer with native screen capture | WebRTC and GStreamer with Android MediaProjection |
-| **Embedded players** | WPE WebKit on Linux, WebView2 on Windows, WKWebView on macOS | Media3 and Android WebView |
+| **Audio and video playback** | GStreamer | Media3 |
+| **Embedded web players** | WPE WebKit on Linux, WebView2 on Windows, WKWebView on macOS | Android WebView |
 | **Video export** | FFmpeg and ffprobe on Linux and macOS, unavailable on Windows | GStreamer bundled with the app |
 
 ---
@@ -214,6 +215,8 @@ Download your package and its matching `.sha256` file from [GitHub Releases](htt
 ---
 
 ## From V1 to V2
+
+**Upgrading from 0.9.0?** Papo 2 starts with a fresh local profile. Add your servers and sign in again. Drafts and messages waiting to be sent don’t carry over.
 
 Papo 2 replaces the original `egui` desktop client with a new interface built in Rune. The desktop and Android apps now share account management, sync, timelines and calls. The final `egui` source is available under the [`egui-final`](https://github.com/chriexpe/papo-frontend/tree/egui-final) tag.
 

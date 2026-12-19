@@ -211,6 +211,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/provision-gstreamer-macos
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99.1"
@@ -225,7 +226,7 @@ jobs:
           PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
           # This app, downloaded from the release, checks GitHub for newer ones.
           PAPO_UPDATES_FROM: github
-        run: scripts/papo-desktop-macos.sh --install-gstreamer
+        run: scripts/papo-desktop-macos.sh
       - uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error

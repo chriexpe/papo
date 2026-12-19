@@ -1,20 +1,19 @@
 # Android SDK consumption boundary
 
-This Android library contains generated production SDK bindings, a Keystore credential adapter,
-native editor/list adapters and the narrow JNI host bridge. The production Compose application does
-not depend on it yet. Session 16 chooses navigation, Android permissions, lifecycle ownership and UI.
-
-The behavioral owners are the current SDK and SDK UI. The parked Android client is not a reference
-for shared behavior. This module has no token renewal coordinator, permission evaluator, message
-store, read algorithm, outbox, delivery ledger, or second attachment cache.
+The [Compose app](../compose/build.gradle.kts) depends on `:sdk` for generated Kotlin bindings,
+Keystore credentials, editor and list adapters, and the JNI bridge. Compose owns navigation,
+Android permissions, lifecycle and UI. The shared Rust SDK owns token renewal, permission checks,
+message storage, read state, the outbox, delivery tracking and the attachment cache.
 
 ## Build and generated code
 
 The project uses the Android SDK, NDK, minimum API and Rust versions pinned in the repository. The
 module defaults to `arm64-v8a,x86_64`; `-PpapoSdkAbis=arm64-v8a` selects one supported ABI.
 
-`scripts/papo-sdk-android.sh` builds the `crates/sdk/android-native` host and generates Kotlin
-from its exact final `libpapo_sdk_android.so`. That single image links the SDK, FFI and `papo-call`.
+Gradle runs [the debug script](../../scripts/papo-sdk-android.sh) or
+[the release script](../../scripts/papo-sdk-android-release.sh) to build `crates/sdk/android-native`
+and generate Kotlin from the resulting `libpapo_sdk_android.so`. That single image links the SDK,
+FFI and `papo-call`.
 It preserves Rust type and factory identity across generated bindings and JNI; an independently
 linked `libpapo_ffi.so` must not be packaged beside it as another SDK owner. The headless FFI crate
 itself does not depend on GStreamer or `papo-call`.

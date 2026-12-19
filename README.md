@@ -4,13 +4,15 @@
 
 # Papo V2
 
-### Chat shouldn't need a browser engine.
+### Text, voice and video on your own server
 
-A fast, deeply customizable, self-hosted Discord alternative — compiled natively for **Linux, Windows, macOS, and Android** on one shared Rust SDK. **Zero Electron.**
+Papo is a self-hosted Discord alternative with native apps for **Linux, Windows, macOS and Android**. Connect to a [Papo server](https://github.com/Papo-Chat/papo-backend) to chat, share files and join voice channels.
 
 **English** · [Português (pt-BR)](README.pt-BR.md)
 
-[The Craft](#desktop-without-the-bloat) · [Calls & AI Blur](#real-time-calls-zero-cloud-camera-blur) · [Media & Privacy](#built-in-media-studio--strict-anonymizer) · [Platforms](#four-platforms-one-rust-core) · [V1 → V2](#from-v1-to-v2) · [Build](#build-from-source)
+**[Download Papo 2](https://github.com/chriexpe/papo-frontend/releases/latest)** · [Installation, notifications and known limitations](packaging/papo-2.md)
+
+[Desktop](#desktop) · [Android](#android) · [Calls](#calls-and-camera-effects) · [Media and privacy](#media-and-privacy) · [Platforms](#four-platforms-one-rust-core) · [Build](#build-from-source)
 
 <br />
 
@@ -24,24 +26,26 @@ A fast, deeply customizable, self-hosted Discord alternative — compiled native
 
 ---
 
-## Built like a native app, because it is one
+## Native apps, shared Rust SDK
 
-Most modern chat clients ship an entire Chromium runtime per window and treat visual polish as an afterthought. **Papo V2** takes the opposite bet: a single shared Rust core driving **GPU-accelerated native UIs** on every platform, paired with self-hosted [Papo servers](https://github.com/Papo-Chat/papo-backend).
+Both apps use the same Rust SDK for accounts, message history and sync. They render chat natively without Electron. Embedded players for services such as YouTube use a web view.
 
 | | Desktop | Android |
 | :--- | :--- | :--- |
-| **UI & Rendering** | Rust + [Rune](https://github.com/anomalyco/rune) (`wgpu` / Vulkan, DirectComposition, Metal) | Kotlin + Jetpack Compose (`AGSL` shaders & Haze fallback) |
-| **Shared Engine** | `crates/sdk/` + `crates/papo-call/` (direct Rust) | `crates/sdk/` via UniFFI (`libpapo_sdk_android.so`) |
-| **Calls & Media** | WebRTC + GStreamer, native screen capture, inline web players | WebRTC + GStreamer, `MediaProjection`, Media3 / WebView players |
-| **Camera AI** | On-device `bgmatte` + `rten` background blur & backdrops | Same on-device `bgmatte` + `rten` model, zero cloud upload |
-| **Media & Privacy** | Fail-closed keep-list anonymizer, cropper, lossless trimmer & video compressor | Same shared Rust media pipeline & full-screen editors |
-| **Visual System** | 4 themes · `0–100%` Liquid Glass · OKLCH disc · 16 presets + grain | 1-to-1 parity across themes, glass, presets, grain & typography |
+| **Interface** | Rust + [Rune](https://github.com/anomalyco/rune) | Kotlin + Jetpack Compose |
+| **Rust integration** | Directly through `crates/sdk` and `crates/papo-call` | UniFFI and JNI in `libpapo_sdk_android.so` |
+| **Calls** | WebRTC and GStreamer with native screen capture | WebRTC and GStreamer with Android MediaProjection |
+| **Audio and video playback** | GStreamer | Media3 |
+| **Embedded web players** | WPE WebKit on Linux, WebView2 on Windows, WKWebView on macOS | Android WebView |
+| **Video export** | FFmpeg and ffprobe on Linux and macOS, unavailable on Windows | GStreamer bundled with the app |
 
 ---
 
-## Desktop without the bloat
+## Desktop
 
-From true-black `OLED` to translucent `Liquid Glass`, every surface on Linux, Windows, and macOS renders directly on the GPU — with grouped photo galleries, inline YouTube & X/Twitter embeds, live call stages inside chat, an OKLCH colour disc, and a floating glass emoji/GIF/sticker picker.
+Keep a call in view while you browse a photo gallery or read a post. On supported link previews, choose **Read more** to open the full post in Papo. When replying, turn off **@** to skip mentioning the author.
+
+In **Appearance**, choose OLED, Graphite, Light or Soft light. Preview your accent colour on the OKLCH disc and adjust the transparency and grain of Liquid Glass.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-montage-dark.webp" />
@@ -51,9 +55,11 @@ From true-black `OLED` to translucent `Liquid Glass`, every surface on Linux, Wi
 
 ---
 
-## Android that feels first-class
+## Android
 
-Not a watered-down companion app. The Jetpack Compose client speaks to the same Rust SDK through UniFFI and brings full visual and functional parity: Liquid Glass bars, OKLCH colour customization, grouped media, inline embeds, Hold-to-Talk calls, and System Picture-in-Picture.
+Use **Hold to talk** in voice channels and keep video visible over other apps with Android’s picture-in-picture mode. The notifications inbox is currently exclusive to Android.
+
+On servers configured for Firebase Cloud Messaging, the selected account on each server receives push notifications. Other accounts rely on a live connection and periodic background checks, which Android can delay.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/android-montage-dark.webp" />
@@ -110,11 +116,11 @@ Not a watered-down companion app. The Jetpack Compose client speaks to the same 
 
 ---
 
-## Real-time calls, zero-cloud camera blur
+## Calls and camera effects
 
-Voice channels, video cameras, and screen sharing run over a shared **WebRTC + GStreamer** pipeline with push-to-talk, echo cancellation, noise suppression, per-user volume, and four fluid call views: full stage, in-chat video overlay, Picture-in-Picture, and a compact voice pill.
+Join a voice channel to talk, turn on your camera or share your screen. Keep the camera on while presenting, spotlight a shared screen or adjust each person’s volume. Papo supports push-to-talk and uses GStreamer’s `webrtcdsp` plugin for echo cancellation and noise suppression when available. Direct messages don’t support calls.
 
-Even better: **camera background blur and replacement run 100% locally** via `bgmatte` + `rten` inside the shared Rust core — supporting adjustable blur (`0–100%`), built-in backdrops (`Hills`, `Dusk`), or your own custom images up to 8 MB.
+**Background blur and replacement run on your device.** The call engine uses [MediaPipe models](crates/papo-call/models/README.md) with RTen to separate you from the background. Adjust the blur, choose Hills or Dusk, or use your own image up to 8 MiB.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/camera-blur-dark.webp" />
@@ -147,9 +153,9 @@ Even better: **camera background blur and replacement run 100% locally** via `bg
 
 ---
 
-## Built-in media studio & strict anonymizer
+## Media and privacy
 
-Before a single byte leaves your device, Papo V2 lets you crop pictures, trim audio and video, compress oversized clips to an exact size ceiling, mark spoilers, and strip every hidden tag under a random filename — all driven by one shared Rust media pipeline across **Desktop and Android**.
+Before sending an attachment, you can crop or rotate an image, mark a spoiler or trim a recording. The available edits depend on the file format and the device.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/media-editor-dark.webp" />
@@ -157,10 +163,10 @@ Before a single byte leaves your device, Papo V2 lets you crop pictures, trim au
   <img src="assets/screenshots/media-editor-dark.webp" alt="Papo V2 built-in attachment editors: image crop and anonymize, video filmstrip trim and Fit to size compressor, and lossless audio waveform trimmer" width="100%" />
 </picture>
 
-- **Fail-closed keep-list anonymizer** — Rather than fragile EXIF blacklists, the Rust SDK rewrites containers to a strict keep-list and verifies every byte of the output (failing closed on formats it cannot clean, such as HEIC, TIFF, or RAW). It copies image pixels, colour profiles, animation frames, and A/V codec streams **without re-encoding** across `JPEG`, `PNG`, `GIF`, `WebP`, `Ogg` (Opus/Vorbis/FLAC), `WAV`, `FLAC`, `MP3`, `MP4`/`MOV`/`M4A`, and `Matroska`/`WebM`, always under a 15-character random filename. Toggle per attachment or enable by default in *Privacy & Security*.
-- **Image cropper & rotator** — Non-destructive `Original`, `Free`, and `Square` framing with zoom, 90° rotation, and spoiler blur — also powering avatars, `3:1` banners, server icons, and animated custom emojis.
-- **Lossless frame-snapped audio trimmer** — Interactive waveform editor that cuts between real codec frames with zero re-encoding (`Ogg Opus`, `WAV`, `FLAC`, and `M4A`), so the range you preview is byte-exact what gets sent.
-- **Smart video trimmer & compressor** — Filmstrip trimming defaults to an instant **lossless keyframe cut**, or switch to frame-accurate cutting and bitrate-budget compression: `Original`, `Compact, keep quality` (only kept if it saves ≥ 20%), `Compact, smaller file` (caps at 30 fps first, then scales as needed), or `Fit to size` (pick an exact MB ceiling with a live size estimate before export, explicit consent before lowering resolution, and safe refusal rather than silently mangling 10-bit/HDR video).
+- **Anonymize** removes metadata from supported photos, audio and video and gives the file a random name. If you require anonymization for a file and Papo can’t clean it, Papo stops the upload. The automatic setting leaves documents and text files unchanged, including their names and metadata.
+- **Audio trimming** snaps the selection to sample or codec frame boundaries for supported WAV, FLAC and Ogg Opus recordings. Trimming M4A requires the platform’s media exporter.
+- **Video trimming** can start at the preceding keyframe to avoid re-encoding. An exact cut can require re-encoding. **Fit to size** estimates the output against a maximum size and asks before reducing resolution.
+- **Desktop export** requires FFmpeg and ffprobe in a supported system directory. Compression also requires H.264 and AAC encoding. The Windows build can play videos but can’t export edited clips.
 
 ---
 
@@ -172,15 +178,17 @@ flowchart TD
 
     subgraph RUST["Shared Rust Core"]
         API["crates/sdk/api — REST / Gateway"]
-        CORE["crates/sdk/core — Sync, Cache, AI Camera"]
-        UI["crates/sdk/ui — Timelines, View Models"]
-        CALL["crates/papo-call — WebRTC, GStreamer"]
+        CORE["crates/sdk/core — Sync, cache, attachment edits"]
+        UI["crates/sdk/ui — Timelines, view models"]
+        CALL["crates/papo-call — WebRTC, GStreamer, camera effects"]
         API --> CORE
         CORE --> UI
         CORE --> CALL
     end
 
-    FFI["crates/sdk/ffi + android-native — UniFFI"]
+    FFI["crates/sdk/ffi — UniFFI"]
+    NATIVE["crates/sdk/android-native — libpapo_sdk_android.so"]
+    SDK["android/sdk — Kotlin bindings and JNI bridge"]
     DESK["crates/papo-desktop — Rust + Rune (Linux, Windows, macOS)"]
     AND["android/compose — Kotlin + Jetpack Compose"]
 
@@ -188,35 +196,35 @@ flowchart TD
     UI --> DESK
     CALL --> DESK
     UI --> FFI
-    CALL --> FFI
-    FFI --> AND
+    FFI --> NATIVE
+    CALL --> NATIVE
+    NATIVE --> SDK
+    SDK --> AND
 ```
 
 | Platform | Target | Packaging |
 | :--- | :--- | :--- |
-| **Linux** | `x86_64` | Flatpak (`.flatpak`, bundled WPE WebKit, Freedesktop GStreamer, update check) · Arch AUR (`papo-bin`) |
-| **Windows** | `x86_64` (Win 10 22H2 / Win 11) | Per-user `.exe` installer (no admin required, GStreamer bundled, uses WebView2) |
-| **macOS** | Universal (`arm64` + `x86_64`, macOS 14+) | Universal `.dmg` (Apple silicon & Intel, Keychain, ScreenCaptureKit, update check) |
-| **Android** | `arm64-v8a` | Signed `.apk` on [GitHub Releases](https://github.com/chriexpe/papo-frontend/releases) |
+| **Linux** | `x86_64` | Flatpak bundle with WPE WebKit |
+| **Arch Linux** | `x86_64` | Build `papo-bin` from the release’s `PKGBUILD` and `.tar.zst` |
+| **Windows 10 22H2 or 11** | `x86_64` | Unsigned per-user `.exe` installer with GStreamer |
+| **macOS 14+** | Apple silicon and Intel | Universal `.dmg`, signed ad hoc and not notarized |
+| **Android 12+** | `arm64-v8a` | Signed `.apk` |
 
-> Linux intentionally ships as **Flatpak** and **AUR** rather than `.deb`/`.rpm`/AppImage because most distros ship older GStreamer, echo-cancellation, and WPE WebKit builds than Papo V2 needs.
+Download your package and its matching `.sha256` file from [GitHub Releases](https://github.com/chriexpe/papo-frontend/releases/latest). See the [installation guide](packaging/papo-2.md) for verification, permissions and platform-specific limitations.
 
 ---
 
 ## From V1 to V2
 
-Papo started as an experimental native desktop client written in `egui` alongside an early Android app. While V1 proved that a self-hosted chat client did not need Electron, scaling rich media, live video/screen calls, GPU glass shaders, and consistent multi-platform behavior required a cleaner foundation.
+**Upgrading from 0.9.0?** Papo 2 starts with a fresh local profile. Add your servers and sign in again. Drafts and messages waiting to be sent don’t carry over.
 
-**Papo V2** is a ground-up evolution:
-- **Retiring `egui`** — The legacy V1 `egui` desktop client has been retired; its final source tree remains preserved at the [`egui-final`](https://github.com/chriexpe/papo-frontend/tree/egui-final) git tag for returning visitors or historical reference.
-- **One shared Rust SDK** — Sync, accounts, caching, timeline grouping, Gateway/REST networking, WebRTC calls, and on-device AI camera segmentation now live once in Rust (`crates/sdk/` and `crates/papo-call/`).
-- **Two idiomatic native UIs** — Desktop was rebuilt from scratch on Rust + Rune for Linux, Windows, and macOS, while Android evolved into a full-featured Kotlin + Jetpack Compose client sharing the exact same design system, themes, Liquid Glass rendering, and call capabilities.
+Papo 2 replaces the original `egui` desktop client with a new interface built in Rune. The desktop and Android apps now share account management, sync, timelines and calls. The final `egui` source is available under the [`egui-final`](https://github.com/chriexpe/papo-frontend/tree/egui-final) tag.
 
 ---
 
 ## Build from source
 
-Requires **Rust 1.99+**.
+Use **Rust 1.99+** and run the commands from the repository root. To enable GIF search in your build, set `PAPO_GIPHY_API_KEY` before compiling.
 
 <details open>
 <summary><strong>Linux</strong></summary>
@@ -231,19 +239,31 @@ cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D war
 bash scripts/papo-desktop-check.sh
 ```
 
-Packaging: [Flatpak build instructions](packaging/flatpak/README.md) · `scripts/papo-desktop-arch.sh`
+[Build a Flatpak](packaging/flatpak/README.md) · [Build the Arch archive](scripts/papo-desktop-arch.sh)
 
 </details>
 
 <details>
 <summary><strong>macOS (Apple silicon & Intel)</strong></summary>
 
-```bash
-brew install gstreamer pkgconf
-cargo run --locked -p papo-desktop
+Install the Xcode command line tools and Homebrew. The provisioning script verifies and installs the official universal GStreamer framework using `sudo`.
 
-# Universal .dmg
-bash scripts/papo-desktop-macos.sh
+```bash
+brew install dbus pkgconf
+scripts/papo-desktop-macos.sh --provision-only
+framework=/Library/Frameworks/GStreamer.framework/Versions/1.0
+PKG_CONFIG_PATH="$framework/lib/pkgconfig" \
+RUSTFLAGS="-C link-arg=-Wl,-rpath,$framework/lib" \
+GST_PLUGIN_SYSTEM_PATH_1_0="$framework/lib/gstreamer-1.0" \
+GST_PLUGIN_SCANNER_1_0="$framework/libexec/gstreamer-1.0/gst-plugin-scanner" \
+cargo run --locked -p papo-desktop
+```
+
+With the framework installed, build a universal DMG for both architectures.
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+scripts/papo-desktop-macos.sh
 ```
 
 </details>
@@ -251,7 +271,7 @@ bash scripts/papo-desktop-macos.sh
 <details>
 <summary><strong>Windows (x64)</strong></summary>
 
-Install Rust MSVC, Visual Studio Build Tools (C++ & Windows SDK), GStreamer MSVC `x64` (runtime + dev), and WebView2 Runtime:
+Install the Rust MSVC toolchain, Visual Studio Build Tools with C++ and the Windows SDK, the x64 GStreamer MSVC development kit and the WebView2 Runtime. Set `GSTREAMER_1_0_ROOT_MSVC_X86_64` to the kit’s installation directory.
 
 ```powershell
 $gst = $env:GSTREAMER_1_0_ROOT_MSVC_X86_64
@@ -260,20 +280,24 @@ $env:PKG_CONFIG_PATH = "$gst\lib\pkgconfig"
 cargo run --locked -p papo-desktop
 ```
 
-Local installer (requires Inno Setup 6): `./scripts/papo-desktop-windows.ps1`
+To build the installer, install Inno Setup 6 and run `./scripts/papo-desktop-windows.ps1`.
 
 </details>
 
 <details>
 <summary><strong>Android (arm64-v8a) & optional FCM</strong></summary>
 
+Set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to your Android SDK. Install SDK platforms 37.0 and 37.2, Build Tools 37.0.0, NDK 30.0.16248370, `pkg-config` and libclang. Extract the [GStreamer Android SDK used by CI](.github/actions/provision-gstreamer-android/action.yml) and set `GSTREAMER_ROOT_ANDROID` to the directory containing `arm64/`.
+
 ```bash
 rustup target add aarch64-linux-android
-cargo install cargo-ndk --locked
-scripts/android-compose.sh --arm64 --run
+cargo install cargo-ndk --locked --version 4.1.2
+scripts/android-compose.sh --arm64
 ```
 
-For FCM push notifications, supply `PAPO_FIREBASE_APP_ID`, `PAPO_FIREBASE_API_KEY`, `PAPO_FIREBASE_PROJECT_ID`, and `PAPO_FIREBASE_SENDER_ID` via environment variables or `~/.gradle/gradle.properties`. Debug builds use `PAPO_COMPOSE_FIREBASE_APP_ID` for their separate app ID. Push requires a backend with [Android data-only delivery](https://github.com/Papo-Chat/papo-backend/pull/66) and a relay that preserves it, or direct FCM delivery. The selected account on each server owns the device token. Builds without Firebase use live delivery and periodic WorkManager checks.
+Add `--run` to install and launch the debug APK on a connected ARM64 device.
+
+**Optional Firebase push.** Set `PAPO_FIREBASE_API_KEY`, `PAPO_FIREBASE_PROJECT_ID` and `PAPO_FIREBASE_SENDER_ID` in the environment or `~/.gradle/gradle.properties`. Use `PAPO_COMPOSE_FIREBASE_APP_ID` for debug builds and `PAPO_FIREBASE_APP_ID` for release builds. The backend and any relay must support [data-only Android messages](https://github.com/Papo-Chat/papo-backend/pull/66). Builds without Firebase use live delivery and periodic WorkManager checks.
 
 </details>
 

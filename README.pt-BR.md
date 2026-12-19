@@ -4,13 +4,15 @@
 
 # Papo V2
 
-### Chat não precisa carregar um navegador inteiro.
+### Texto, voz e vídeo no seu próprio servidor
 
-Uma alternativa rápida, altamente personalizável e auto-hospedada ao Discord — compilada nativamente para **Linux, Windows, macOS e Android** sobre um único SDK em Rust. **Sem Electron.**
+O Papo é uma alternativa ao Discord que você pode hospedar, com aplicativos nativos para **Linux, Windows, macOS e Android**. Conecte-se a um [servidor Papo](https://github.com/Papo-Chat/papo-backend) para conversar, compartilhar arquivos e entrar em canais de voz.
 
 [English](README.md) · **Português (pt-BR)**
 
-[Desktop](#desktop-sem-peso-morto) · [Chamadas e Desfoque IA](#chamadas-em-tempo-real-desfoque-de-câmera-sem-nuvem) · [Mídia e Privacidade](#estúdio-de-mídia-integrado-e-anonimizador-estrito) · [Plataformas](#quatro-plataformas-um-núcleo-em-rust) · [V1 → V2](#da-v1-para-a-v2) · [Compilar](#compilando-do-código-fonte)
+**[Baixar o Papo 2](https://github.com/chriexpe/papo-frontend/releases/latest)** · [Instalação, notificações e limitações conhecidas](packaging/papo-2.pt-BR.md)
+
+[Desktop](#desktop) · [Android](#android) · [Chamadas](#chamadas-e-efeitos-de-câmera) · [Mídia e privacidade](#mídia-e-privacidade) · [Plataformas](#quatro-plataformas-um-núcleo-em-rust) · [Compilar](#compilando-do-código-fonte)
 
 <br />
 
@@ -24,24 +26,26 @@ Uma alternativa rápida, altamente personalizável e auto-hospedada ao Discord �
 
 ---
 
-## Feito como um app nativo, porque é um
+## Aplicativos nativos com um SDK em Rust
 
-A maioria dos clientes de chat modernos empacota um Chromium inteiro em cada janela e trata o acabamento visual como detalhe secundário. O **Papo V2** faz a aposta oposta: um único núcleo compartilhado em Rust impulsionando **interfaces nativas aceleradas por GPU** em cada plataforma, conectado a servidores auto-hospedados do [Papo](https://github.com/Papo-Chat/papo-backend).
+Os dois aplicativos usam o mesmo SDK em Rust para gerenciar contas, histórico e sincronização. A interface do chat é nativa, sem Electron. Players integrados de serviços como o YouTube usam uma WebView.
 
 | | Desktop | Android |
 | :--- | :--- | :--- |
-| **UI e Renderização** | Rust + [Rune](https://github.com/anomalyco/rune) (`wgpu` / Vulkan, DirectComposition, Metal) | Kotlin + Jetpack Compose (shaders `AGSL` e fallback com Haze) |
-| **Motor Compartilhado** | `crates/sdk/` + `crates/papo-call/` (Rust direto) | `crates/sdk/` via UniFFI (`libpapo_sdk_android.so`) |
-| **Chamadas e Mídia** | WebRTC + GStreamer, captura nativa de tela, players embutidos | WebRTC + GStreamer, `MediaProjection`, players Media3 / WebView |
-| **IA de Câmera** | Desfoque e fundos locais com `bgmatte` + `rten` | Mesmo modelo local `bgmatte` + `rten`, zero envio à nuvem |
-| **Mídia e Privacidade** | Anonimizador por lista de permissão, recorte, corte sem perdas e compressor de vídeo | Mesmo pipeline Rust compartilhado e editores em tela cheia |
-| **Sistema Visual** | 4 temas · Liquid Glass `0–100%` · disco OKLCH · 16 presets + granulação | Paridade 1-para-1 em temas, vidro, presets, granulação e tipografia |
+| **Interface** | Rust + [Rune](https://github.com/anomalyco/rune) | Kotlin + Jetpack Compose |
+| **Integração com Rust** | Acesso direto a `crates/sdk` e `crates/papo-call` | UniFFI e JNI em `libpapo_sdk_android.so` |
+| **Chamadas** | WebRTC e GStreamer com captura de tela nativa | WebRTC e GStreamer com MediaProjection do Android |
+| **Reprodução de áudio e vídeo** | GStreamer | Media3 |
+| **Players da web integrados** | WPE WebKit no Linux, WebView2 no Windows e WKWebView no macOS | WebView do Android |
+| **Exportação de vídeo** | FFmpeg e ffprobe no Linux e no macOS, indisponível no Windows | GStreamer incluído no aplicativo |
 
 ---
 
-## Desktop sem peso morto
+## Desktop
 
-Do `OLED` preto puro ao `Liquid Glass` translúcido, cada superfície no Linux, Windows e macOS é renderizada diretamente na GPU — com galerias de fotos agrupadas, players embutidos do YouTube e embeds do X/Twitter, palco de chamada dentro do chat, disco de cores OKLCH e seletor flutuante de emojis/GIFs/figurinhas em vidro.
+Acompanhe a chamada enquanto navega pela galeria de fotos ou lê uma publicação. Nas prévias de links compatíveis, escolha **Ler mais** para abrir o texto completo no Papo. Ao responder, desligue o **@** se preferir não mencionar a pessoa.
+
+Em **Aparência**, escolha OLED, Grafite, Claro ou Claro suave. Veja a prévia da cor de destaque no disco OKLCH e ajuste a transparência e a textura do Liquid Glass.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-montage-dark.webp" />
@@ -51,9 +55,11 @@ Do `OLED` preto puro ao `Liquid Glass` translúcido, cada superfície no Linux, 
 
 ---
 
-## Android tratado como primeira classe
+## Android
 
-Nada de app complementar capado. O cliente em Jetpack Compose fala com o mesmo SDK Rust via UniFFI e entrega paridade visual e funcional completa: barras em Liquid Glass, personalização de cores em OKLCH, mídia agrupada, embeds embutidos, chamadas com Segurar para falar e Picture-in-Picture do sistema.
+Use **Segure para falar** nos canais de voz e acompanhe o vídeo em uma janela flutuante sobre outros aplicativos. A caixa de notificações está disponível apenas no Android.
+
+Nos servidores configurados para o Firebase Cloud Messaging, a conta selecionada em cada servidor recebe notificações push. As outras contas dependem da conexão em tempo real e de verificações periódicas em segundo plano, que o Android pode atrasar.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/android-montage-dark.webp" />
@@ -80,7 +86,7 @@ Nada de app complementar capado. O cliente em Jetpack Compose fala com o mesmo S
   <img src="assets/screenshots/android-glass-dark.webp" alt="Níveis de Liquid Glass no Android" width="100%" />
 </picture>
 
-#### Quatro Temas em Configurações de Aparência (`OLED` · `Graphite` · `Light` · `Soft light`)
+#### Quatro temas em Aparência (`OLED` · `Grafite` · `Claro` · `Claro suave`)
 
 <img src="assets/screenshots/desktop-themes-settings.webp" alt="Temas do Desktop em Configurações de Aparência" width="100%" />
 <img src="assets/screenshots/android-themes-settings.webp" alt="Temas do Android em Configurações de Aparência" width="100%" />
@@ -110,11 +116,11 @@ Nada de app complementar capado. O cliente em Jetpack Compose fala com o mesmo S
 
 ---
 
-## Chamadas em tempo real, desfoque de câmera sem nuvem
+## Chamadas e efeitos de câmera
 
-Canais de voz, câmeras de vídeo e compartilhamento de tela rodam em um pipeline compartilhado de **WebRTC + GStreamer** com push-to-talk, cancelamento de eco, supressão de ruído, volume por pessoa e quatro modos fluidos de visualização: palco completo, overlay de vídeo no chat, Picture-in-Picture e pílula compacta de voz.
+Entre em um canal de voz para conversar, ligar a câmera ou compartilhar a tela. Mantenha a câmera ligada durante a apresentação, destaque a tela compartilhada ou ajuste o volume de cada pessoa. O Papo oferece a opção de pressionar uma tecla para falar e usa o plugin `webrtcdsp` do GStreamer para cancelar o eco e reduzir o ruído quando disponível. As mensagens diretas não têm chamadas.
 
-E melhor ainda: **o desfoque e a troca de fundo da câmera rodam 100% localmente** via `bgmatte` + `rten` dentro do núcleo Rust compartilhado — com desfoque ajustável (`0–100%`), fundos integrados (`Hills`, `Dusk`) ou suas próprias imagens locais de até 8 MB.
+**O desfoque e a troca de fundo acontecem no próprio aparelho.** O Papo usa [modelos do MediaPipe](crates/papo-call/models/README.md) com o RTen para separar você do fundo. Ajuste o desfoque, escolha um dos dois fundos disponíveis ou use uma imagem sua de até 8 MiB.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/camera-blur-dark.webp" />
@@ -147,9 +153,9 @@ E melhor ainda: **o desfoque e a troca de fundo da câmera rodam 100% localmente
 
 ---
 
-## Estúdio de mídia integrado e anonimizador estrito
+## Mídia e privacidade
 
-Antes de um único byte sair do seu dispositivo, o Papo V2 permite recortar imagens, cortar trechos de áudio e vídeo, comprimir clipes pesados até um teto exato de tamanho, marcar spoilers e remover todos os metadados ocultos sob um nome aleatório — tudo sobre o mesmo pipeline de mídia em Rust no **Desktop e no Android**.
+Antes de enviar um anexo, você pode recortar ou girar uma imagem, marcar um spoiler ou cortar uma gravação. As opções de edição dependem do formato do arquivo e do aparelho.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/media-editor-dark.webp" />
@@ -157,10 +163,10 @@ Antes de um único byte sair do seu dispositivo, o Papo V2 permite recortar imag
   <img src="assets/screenshots/media-editor-dark.webp" alt="Editores de anexo integrados do Papo V2: recorte e anonimização de imagem, corte em tira de quadros e compressor de vídeo Ajustar ao tamanho, e corte de áudio por forma de onda sem perdas" width="100%" />
 </picture>
 
-- **Anonimizador fail-closed por lista de permissão** — Em vez de listas negras frágeis de EXIF, o SDK em Rust reescreve os contêineres mantendo apenas o estritamente necessário e verifica cada byte do resultado (recusando com segurança formatos que não consegue limpar, como HEIC, TIFF ou RAW). Copia pixels, perfis de cor, quadros de animação e fluxos de áudio/vídeo **sem recodificar** em `JPEG`, `PNG`, `GIF`, `WebP`, `Ogg` (Opus/Vorbis/FLAC), `WAV`, `FLAC`, `MP3`, `MP4`/`MOV`/`M4A` e `Matroska`/`WebM`, sempre com um nome aleatório de 15 caracteres. Ative por anexo ou por padrão em *Privacidade e segurança*.
-- **Recorte e rotação de imagens** — Enquadramento não destrutivo (`Original`, `Livre` e `Quadrado`) com zoom, rotação de 90° e desfoque de spoiler — o mesmo editor usado em avatares, banners `3:1`, ícones de servidor e emojis animados.
-- **Corte de áudio sem perdas alinhado a quadros** — Editor interativo por forma de onda que corta entre quadros reais do codec sem recodificar (`Ogg Opus`, `WAV`, `FLAC` e `M4A`), garantindo que o trecho reproduzido seja exatamente o arquivo enviado.
-- **Corte e compressão inteligente de vídeo** — O corte por tira de quadros começa com um **corte instantâneo sem perdas em keyframe**, ou permite ativar corte exato e compressão com orçamento de bitrate: `Original`, `Compactar mantendo a qualidade` (só aplicado se economizar ≥ 20%), `Compactar em arquivo menor` (limita a 30 fps primeiro e ajusta conforme necessário) ou `Ajustar ao tamanho` (defina um teto exato em MB com estimativa em tempo real antes de exportar, consentimento explícito antes de reduzir resolução e recusa segura em vez de corromper vídeos 10-bit/HDR).
+- **Anonimizar** remove metadados de fotos, áudios e vídeos compatíveis e dá um nome aleatório ao arquivo. Se você exigir a anonimização de um anexo e o Papo não conseguir processá-lo, o envio é interrompido. A opção automática mantém documentos e arquivos de texto intactos, inclusive os nomes e metadados.
+- **Corte de áudio** ajusta o trecho aos limites das amostras ou dos quadros do codec em gravações compatíveis em WAV, FLAC e Ogg Opus. O corte de M4A depende do exportador de mídia da plataforma.
+- **Corte de vídeo** pode começar no quadro-chave anterior para evitar a recodificação. Um corte exato pode exigir recodificação. **Ajustar ao tamanho** estima o tamanho do arquivo em relação ao limite escolhido e pede sua autorização antes de reduzir a resolução.
+- **Exportação no desktop** exige FFmpeg e ffprobe em um diretório do sistema reconhecido pelo Papo. A compressão também exige codificação em H.264 e AAC. No Windows, é possível reproduzir vídeos, mas não exportar trechos editados.
 
 ---
 
@@ -172,15 +178,17 @@ flowchart TD
 
     subgraph RUST["Núcleo Rust Compartilhado"]
         API["crates/sdk/api — REST / Gateway"]
-        CORE["crates/sdk/core — Sync, Cache, IA Câmera"]
-        UI["crates/sdk/ui — Timelines, View Models"]
-        CALL["crates/papo-call — WebRTC, GStreamer"]
+        CORE["crates/sdk/core — Sincronização, cache e edição de anexos"]
+        UI["crates/sdk/ui — Conversas e modelos de tela"]
+        CALL["crates/papo-call — WebRTC, GStreamer e efeitos de câmera"]
         API --> CORE
         CORE --> UI
         CORE --> CALL
     end
 
-    FFI["crates/sdk/ffi + android-native — UniFFI"]
+    FFI["crates/sdk/ffi — UniFFI"]
+    NATIVE["crates/sdk/android-native — libpapo_sdk_android.so"]
+    SDK["android/sdk — Integração Kotlin e ponte JNI"]
     DESK["crates/papo-desktop — Rust + Rune (Linux, Windows, macOS)"]
     AND["android/compose — Kotlin + Jetpack Compose"]
 
@@ -188,35 +196,35 @@ flowchart TD
     UI --> DESK
     CALL --> DESK
     UI --> FFI
-    CALL --> FFI
-    FFI --> AND
+    FFI --> NATIVE
+    CALL --> NATIVE
+    NATIVE --> SDK
+    SDK --> AND
 ```
 
 | Plataforma | Arquitetura | Empacotamento |
 | :--- | :--- | :--- |
-| **Linux** | `x86_64` | Flatpak (`.flatpak`, com WPE WebKit embutido e GStreamer do Freedesktop e aviso de atualização) · Arch AUR (`papo-bin`) |
-| **Windows** | `x86_64` (Win 10 22H2 / Win 11) | Instalador `.exe` por usuário (sem admin, GStreamer incluso, usa WebView2) |
-| **macOS** | Universal (`arm64` + `x86_64`, macOS 14+) | `.dmg` universal (Apple silicon e Intel, Chaves, ScreenCaptureKit, aviso de atualização) |
-| **Android** | `arm64-v8a` | `.apk` assinado em [GitHub Releases](https://github.com/chriexpe/papo-frontend/releases) |
+| **Linux** | `x86_64` | Pacote Flatpak com WPE WebKit |
+| **Arch Linux** | `x86_64` | Monte o pacote `papo-bin` com o `PKGBUILD` e o `.tar.zst` da versão |
+| **Windows 10 22H2 ou 11** | `x86_64` | Instalador `.exe` por usuário, sem assinatura digital e com GStreamer incluído |
+| **macOS 14+** | Apple silicon e Intel | `.dmg` universal com assinatura local, sem notarização |
+| **Android 12+** | `arm64-v8a` | `.apk` assinado |
 
-> No Linux, distribuímos intencionalmente via **Flatpak** e **AUR** em vez de `.deb`/`.rpm`/AppImage porque a maioria das distros traz versões mais antigas de GStreamer, cancelamento de eco e WPE WebKit do que o Papo V2 exige.
+Baixe o pacote e o arquivo `.sha256` correspondente no [GitHub Releases](https://github.com/chriexpe/papo-frontend/releases/latest). Consulte o [guia de instalação](packaging/papo-2.pt-BR.md) para verificar o download e conhecer as permissões e limitações de cada plataforma.
 
 ---
 
 ## Da V1 para a V2
 
-O Papo nasceu como um cliente desktop experimental em `egui` acompanhado de um primeiro app Android. Embora a V1 tenha provado que um cliente de chat auto-hospedado não precisava de Electron, escalar mídia rica, chamadas com vídeo e tela, shaders de vidro em GPU e paridade entre sistemas exigia uma base mais sólida.
+**Vai atualizar da versão 0.9.0?** O Papo 2 começa com um novo perfil local. Adicione seus servidores e entre nas contas novamente. Rascunhos e mensagens com envio pendente não são transferidos.
 
-O **Papo V2** é essa virada construída do zero:
-- **Aposentadoria do `egui`** — O cliente desktop legado em `egui` foi aposentado; seu código final segue preservado na tag [`egui-final`](https://github.com/chriexpe/papo-frontend/tree/egui-final) para quem voltar buscando a versão anterior.
-- **Um único SDK em Rust** — Sincronização, contas, cache, agrupamento de timeline, cliente REST/Gateway, chamadas WebRTC e segmentação de câmera com IA local agora existem uma só vez em Rust (`crates/sdk/` e `crates/papo-call/`).
-- **Duas interfaces nativas idiomáticas** — O desktop foi reescrito do zero em Rust + Rune para Linux, Windows e macOS, enquanto o Android evoluiu para um cliente completo em Kotlin + Jetpack Compose com a mesma linguagem visual, temas, Liquid Glass e recursos de chamada.
+O Papo 2 substitui o cliente de desktop em `egui` por uma nova interface em Rune. O desktop e o Android agora compartilham o gerenciamento de contas, a sincronização, o histórico de mensagens e as chamadas. A última versão do código em `egui` está na tag [`egui-final`](https://github.com/chriexpe/papo-frontend/tree/egui-final).
 
 ---
 
 ## Compilando do código-fonte
 
-Requer **Rust 1.99+**.
+Use **Rust 1.99+** e execute os comandos na raiz do repositório. Para ativar a busca de GIFs, defina `PAPO_GIPHY_API_KEY` antes de compilar.
 
 <details open>
 <summary><strong>Linux</strong></summary>
@@ -231,19 +239,31 @@ cargo clippy --locked --workspace --exclude papo-desktop --all-targets -- -D war
 bash scripts/papo-desktop-check.sh
 ```
 
-Empacotamento: [Instruções para compilar o Flatpak](packaging/flatpak/README.md) · `scripts/papo-desktop-arch.sh`
+[Compilar o Flatpak](packaging/flatpak/README.md) · [Gerar o arquivo para Arch](scripts/papo-desktop-arch.sh)
 
 </details>
 
 <details>
 <summary><strong>macOS (Apple silicon e Intel)</strong></summary>
 
-```bash
-brew install gstreamer pkgconf
-cargo run --locked -p papo-desktop
+Instale as ferramentas de linha de comando do Xcode e o Homebrew. O script verifica e instala o framework universal oficial do GStreamer com `sudo`.
 
-# .dmg universal
-bash scripts/papo-desktop-macos.sh
+```bash
+brew install dbus pkgconf
+scripts/papo-desktop-macos.sh --provision-only
+framework=/Library/Frameworks/GStreamer.framework/Versions/1.0
+PKG_CONFIG_PATH="$framework/lib/pkgconfig" \
+RUSTFLAGS="-C link-arg=-Wl,-rpath,$framework/lib" \
+GST_PLUGIN_SYSTEM_PATH_1_0="$framework/lib/gstreamer-1.0" \
+GST_PLUGIN_SCANNER_1_0="$framework/libexec/gstreamer-1.0/gst-plugin-scanner" \
+cargo run --locked -p papo-desktop
+```
+
+Com o framework instalado, gere um DMG universal para as duas arquiteturas.
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+scripts/papo-desktop-macos.sh
 ```
 
 </details>
@@ -251,7 +271,7 @@ bash scripts/papo-desktop-macos.sh
 <details>
 <summary><strong>Windows (x64)</strong></summary>
 
-Instale Rust MSVC, Visual Studio Build Tools (C++ e SDK do Windows), GStreamer MSVC `x64` (runtime e dev) e o WebView2 Runtime:
+Instale o Rust para MSVC, o Visual Studio Build Tools com C++ e o SDK do Windows, o kit de desenvolvimento GStreamer MSVC x64 e o WebView2 Runtime. Defina `GSTREAMER_1_0_ROOT_MSVC_X86_64` com o caminho da instalação do GStreamer.
 
 ```powershell
 $gst = $env:GSTREAMER_1_0_ROOT_MSVC_X86_64
@@ -260,20 +280,24 @@ $env:PKG_CONFIG_PATH = "$gst\lib\pkgconfig"
 cargo run --locked -p papo-desktop
 ```
 
-Instalador local (requer Inno Setup 6): `./scripts/papo-desktop-windows.ps1`
+Para gerar o instalador, instale o Inno Setup 6 e execute `./scripts/papo-desktop-windows.ps1`.
 
 </details>
 
 <details>
 <summary><strong>Android (arm64-v8a) e FCM opcional</strong></summary>
 
+Defina `JAVA_HOME` com o caminho do JDK 21 e `ANDROID_HOME` com o caminho do SDK do Android. Instale as plataformas 37.0 e 37.2 do SDK, o Build Tools 37.0.0, o NDK 30.0.16248370, o `pkg-config` e a libclang. Extraia o [SDK do GStreamer para Android usado na CI](.github/actions/provision-gstreamer-android/action.yml) e aponte `GSTREAMER_ROOT_ANDROID` para o diretório que contém `arm64/`.
+
 ```bash
 rustup target add aarch64-linux-android
-cargo install cargo-ndk --locked
-scripts/android-compose.sh --arm64 --run
+cargo install cargo-ndk --locked --version 4.1.2
+scripts/android-compose.sh --arm64
 ```
 
-Para notificações push via FCM, informe `PAPO_FIREBASE_APP_ID`, `PAPO_FIREBASE_API_KEY`, `PAPO_FIREBASE_PROJECT_ID` e `PAPO_FIREBASE_SENDER_ID` em variáveis de ambiente ou em `~/.gradle/gradle.properties`. A versão de depuração usa `PAPO_COMPOSE_FIREBASE_APP_ID` para seu próprio ID. É preciso um backend com [push só com dados no Android](https://github.com/Papo-Chat/papo-backend/pull/66) e um relay que mantenha esse formato ou o envio direto pelo FCM. A conta selecionada em cada servidor recebe o push. Sem Firebase, o app usa a conexão em tempo real e as verificações periódicas do WorkManager.
+Acrescente `--run` para instalar e abrir o APK de depuração em um aparelho ARM64 conectado.
+
+**Push opcional via Firebase.** Defina `PAPO_FIREBASE_API_KEY`, `PAPO_FIREBASE_PROJECT_ID` e `PAPO_FIREBASE_SENDER_ID` em variáveis de ambiente ou em `~/.gradle/gradle.properties`. Use `PAPO_COMPOSE_FIREBASE_APP_ID` para depuração e `PAPO_FIREBASE_APP_ID` para a versão de distribuição. O backend e o relay, se houver, precisam aceitar [mensagens só com dados no Android](https://github.com/Papo-Chat/papo-backend/pull/66). Sem Firebase, o app usa a conexão em tempo real e as verificações periódicas do WorkManager.
 
 </details>
 

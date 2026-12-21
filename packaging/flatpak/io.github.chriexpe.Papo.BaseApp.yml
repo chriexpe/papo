@@ -1,4 +1,4 @@
-# Built separately for the headless WPE 2.0 player. The runtime supplies GStreamer.
+# Headless WPE 2.0 runtime and development files. Freedesktop supplies GStreamer.
 id: io.github.chriexpe.Papo.BaseApp
 branch: '26.08'
 runtime: org.freedesktop.Platform
@@ -105,11 +105,10 @@ modules:
       # The SDK has neither; WebKit carries its own copies.
       - -DUSE_SYSTEM_SYSPROF_CAPTURE=OFF
       - -DUSE_SYSTEM_UNIFDEF=OFF
+    # Consumers need the headers and pkg-config modules until they finish linking.
     cleanup:
-      - /include
-      - /lib/pkgconfig
       - /share/wpe-webkit-2.0
     sources:
       - type: archive
-        url: https://wpewebkit.org/releases/wpewebkit-2.54.4.tar.xz
-        sha256: 1c26f099933666c14a87424907a67b0cb08263e8ea7c7065af644817c05051f7
+        url: https://wpewebkit.org/releases/wpewebkit-2.54.5.tar.xz
+        sha256: f9b8bad19d2873a5a433b2d69877319ad1d910cb10fce7d35e2ae8ac42f6f77c

@@ -8,6 +8,11 @@ sdk: org.freedesktop.Sdk
 # Start at login asks the Background portal to run exactly this (`autostart.rs`).
 command: papo-desktop
 
+# Files inherited from the BaseApp predate our modules. Papo opens WPE at runtime.
+cleanup-commands:
+  - rm -rf /app/include/wpe-webkit-2.0
+  - rm -f /app/lib/pkgconfig/wpe-*-2.0.pc
+
 finish-args:
   - --share=network
   - --share=ipc

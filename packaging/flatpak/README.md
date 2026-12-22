@@ -15,6 +15,11 @@ The script replaces the user installation of `io.github.chriexpe.Papo.BaseApp`
 on branch `26.08`. Flatpak copies its files into Papo at build time.
 People installing the finished app need neither ORAS nor a separate BaseApp.
 
+The BaseApp includes the WPE WebKit 2.0 headers and pkg-config files for
+the headless backend. The build checks that a small C program compiles,
+links and runs with `wpe-webkit-2.0` and `wpe-platform-headless-2.0` after
+BaseApp cleanup. Papo removes the development files from its own bundle.
+
 Freedesktop provides GStreamer. Until the runtime carries the required parser
 fixes, the app builds the ISO MP4 and video parser plugins. The build loads
 `qtdemux` and `h264parse` inside the finished app with the Platform runtime

@@ -33,4 +33,25 @@ if [[ -e "$files/ruby/bin/ruby" ]]; then
     echo "BaseApp still contains the Ruby build tool" >&2
     exit 1
 fi
+
+# Check the exported development files after cleanup. Papo loads WPE at runtime,
+# so its own build would miss broken include paths or a missing linker symlink.
+flatpak build --readonly --env=PKG_CONFIG_PATH=/app/lib/pkgconfig "$out/build" sh -ec '
+    flags=$(pkg-config --cflags --libs wpe-webkit-2.0 wpe-platform-headless-2.0)
+    cc -x c -o /tmp/wpe-check - $flags
+    /tmp/wpe-check
+' <<'EOF'
+#include <wpe/webkit.h>
+#include <wpe/headless/wpe-headless.h>
+
+int main(void)
+{
+    WPEDisplay *display = wpe_display_headless_new();
+    if (!display)
+        return 1;
+    g_object_unref(display);
+    return webkit_get_major_version() != WEBKIT_MAJOR_VERSION;
+}
+EOF
+
 flatpak build-bundle "$out/repo" "$out/$id.flatpak" "$id" "$branch"

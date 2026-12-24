@@ -17,6 +17,8 @@ import XCTest
         app.launch()
         rest(1.5)
         keep("chats")
+        XCTAssertGreaterThan(
+            app.images["search"].firstMatch.frame.width, 0, "the app has its icons")
 
         let bar = app.tabBars.firstMatch
         XCTAssert(bar.waitForExistence(timeout: 5))
@@ -63,6 +65,24 @@ import XCTest
         settings(bar)
         conversation(bar)
         panels()
+    }
+
+    /// The last picture must look like the first: the system's look is back after another theme.
+    func testTheme() {
+        app.launch()
+        rest(1.5)
+        app.buttons["You"].tap()
+        rest(1)
+        row("Appearance").tap()
+        rest(1)
+        keep("theme-start")
+        for theme in ["Light", "Graphite", "Follow the system"] {
+            row("Theme").tap()
+            rest(1)
+            app.buttons[theme].firstMatch.tap()
+            rest(1.2)
+            keep("theme-\(theme)")
+        }
     }
 
     private func settings(_ bar: XCUIElement) {
@@ -118,6 +138,7 @@ import XCTest
         row("tonight").tap()
         rest(1.2)
         keep("conversation")
+        expectNewestAboveComposer("on opening")
         XCTAssertFalse(bar.isHittable, "the tab bar stays away inside a conversation")
         app.buttons["title"].tap()
         rest(0.8)
@@ -136,6 +157,8 @@ import XCTest
         app.buttons["Latest messages"].tap()
         rest(1.4)
         keep("newest")
+        expectNewestAboveComposer("back at the newest message")
+        XCTAssert(app.buttons["Leave the call"].exists, "the call unfolds at the newest message")
         app.staticTexts["Save me three for the tart."].press(forDuration: 0.9)
         rest(1)
         keep("message-menu")
@@ -157,6 +180,7 @@ import XCTest
         app.descendants(matching: .any)["message"].firstMatch.tap()
         rest(1.2)
         keep("typing")
+        expectNewestAboveComposer("while typing")
         XCTAssert(app.buttons["Show the call"].exists, "the call folds while typing")
         app.swipeDown(velocity: .fast)
         rest(0.8)
@@ -165,6 +189,13 @@ import XCTest
         keep("after-swipe-back")
         XCTAssert(app.buttons["server-options"].isHittable, "the swipe from the edge goes back")
         XCTAssert(bar.isHittable, "the tab bar comes back with it")
+    }
+
+    /// The last message ends 15 points above the composer: its own margin and the composer's.
+    private func expectNewestAboveComposer(_ moment: String) {
+        let end = app.buttons["Not sent · tap to retry or discard"].firstMatch.frame.maxY
+        let composer = app.buttons["Photos and videos"].firstMatch.frame.minY
+        XCTAssertEqual(composer - end, 15, accuracy: 2, "the newest message \(moment)")
     }
 
     /// An open menu. None of the tour's places has another collection view while one is open.

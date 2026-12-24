@@ -8,7 +8,8 @@ struct ConversationScreen: View {
 
     @Environment(LookModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var place = ScrollPosition(edge: .bottom)
+    @State private var place = ScrollPosition()
+    @State private var newest = NewestMessage()
     @State private var catchUp = CatchUp(skipped: Message.skipped)
     @State private var draft = ""
     @State private var readingOlder = false
@@ -40,20 +41,25 @@ struct ConversationScreen: View {
             .padding(.bottom, 8)
         }
         .scrollPosition($place)
-        .defaultScrollAnchor(.bottom)
+        // Without the role for size changes: `NewestMessage` answers those.
+        .defaultScrollAnchor(.bottom, for: .initialOffset)
+        .defaultScrollAnchor(.bottom, for: .alignment)
         .onScrollTargetVisibilityChange(idType: Message.ID.self, threshold: 0.6) { shown in
             self.shown = shown
             readShown()
         }
-        .onScrollPhaseChange { _, phase in
+        .onScrollPhaseChange { _, phase, context in
             gliding = phase == .animating
+            newest.changed(to: phase, context.geometry)
+            stayAtNewest(context.geometry)
             readShown()
         }
         .scrollDismissesKeyboard(.interactively)
-        .onScrollGeometryChange(for: Bool.self) { list in
-            list.contentSize.height + list.contentInsets.bottom - list.visibleRect.maxY > 40
-        } action: { _, older in
-            readingOlder = older
+        .onScrollGeometryChange(for: ScrollGeometry.self) { list in
+            list
+        } action: { _, list in
+            readingOlder = !list.isAtNewest
+            stayAtNewest(list)
         }
         .onChange(of: away) {
             if !away { callReopened = false }
@@ -75,6 +81,10 @@ struct ConversationScreen: View {
         }
         .sheet(isPresented: $pinsShown) { PinsSheet() }
         .sheet(item: $deleting) { DeleteSheet(message: $0) }
+    }
+
+    private func stayAtNewest(_ list: ScrollGeometry) {
+        if let offset = newest.correction(list) { place.scrollTo(y: offset) }
     }
 
     private func openYouIfAsked() {
@@ -128,9 +138,11 @@ struct ConversationScreen: View {
     private var shortcuts: some View {
         CatchUpButtons(catchUp: catchUp, atNewest: !readingOlder) {
             guard let oldest = catchUp.skipped.first else { return }
+            newest.leave()
             withAnimation(.smooth) { place.scrollTo(id: oldest, anchor: .top) }
         } goToNewest: {
-            withAnimation(.smooth) { place.scrollTo(edge: .bottom) }
+            newest.comeBack()
+            withAnimation(.smooth) { place.scrollTo(y: newest.offset) }
         } clear: {
             catchUp.clear()
         }

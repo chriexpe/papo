@@ -18,7 +18,7 @@ struct Panel<Content: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .close) { dismiss() }
+                        Button(role: .close) { dismiss() }.tint(.primary)
                     }
                 }
         }
@@ -57,9 +57,10 @@ struct DeleteSheet: View {
                 .foregroundStyle(Color.papoMuted)
                 .multilineTextAlignment(.center)
             HStack(spacing: 8) {
-                button("Cancel").buttonStyle(.glass)
-                button("Delete").buttonStyle(.glassProminent).tint(.papoLeave)
+                button("Cancel", .primary).tint(.papoTile)
+                button("Delete", .white).tint(.papoLeave)
             }
+            .buttonStyle(.glassProminent)
             .controlSize(.large)
         }
         .padding(.horizontal, 16)
@@ -74,11 +75,14 @@ struct DeleteSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    private func button(_ name: LocalizedStringKey) -> some View {
+    private func button(_ name: LocalizedStringKey, _ colour: Color) -> some View {
         Button {
             dismiss()
         } label: {
-            Text(name).fontWeight(.semibold).frame(maxWidth: .infinity)
+            Text(name)
+                .fontWeight(.semibold)
+                .foregroundStyle(colour)
+                .frame(maxWidth: .infinity)
         }
     }
 }

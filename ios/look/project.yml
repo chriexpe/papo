@@ -12,7 +12,7 @@ targets:
   PapoLook:
     type: application
     platform: iOS
-    sources: [Sources, Assets.xcassets]
+    sources: [Sources]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: papo.look

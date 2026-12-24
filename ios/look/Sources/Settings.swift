@@ -18,6 +18,7 @@ struct YouPage: View {
                     }
                     .pickerStyle(.segmented)
                 }
+                .listRowBackground(Color.papoRow)
             }
             Section { SearchField(prompt: "Search settings", text: $query) }
                 .listRowInsets(EdgeInsets())
@@ -25,7 +26,9 @@ struct YouPage: View {
             group("Account on Night Kitchen", account)
             group("App", app)
             if !(account + app).contains(where: { $0.matches(query) }) {
-                Text("No matching settings").foregroundStyle(Color.papoMuted)
+                Text("No matching settings")
+                    .foregroundStyle(Color.papoMuted)
+                    .listRowBackground(Color.clear)
             }
         }
     }
@@ -52,6 +55,7 @@ struct YouPage: View {
             Section(name) {
                 ForEach(matching) { SettingsRow(entry: $0) }
             }
+            .listRowBackground(Color.papoRow)
         }
     }
 }
@@ -70,6 +74,7 @@ struct AppearancePage: View {
                 LabeledContent("Accent colour", value: "Blue")
                 LabeledContent("Background colour", value: "Neutral")
             }
+            .listRowBackground(Color.papoRow)
             Section("Messages") {
                 Picker("Message spacing", selection: $spacing) {
                     ForEach(["Extra compact", "Compact", "Normal", "Roomy"], id: \.self) {
@@ -77,6 +82,7 @@ struct AppearancePage: View {
                     }
                 }
             }
+            .listRowBackground(Color.papoRow)
         }
     }
 }
@@ -95,9 +101,11 @@ struct ServerSettingsPage: View {
                     }
                 }
             }
+            .listRowBackground(Color.papoRow)
             Section {
                 ForEach(Self.entries) { SettingsRow(entry: $0) }
             }
+            .listRowBackground(Color.papoRow)
         }
     }
 

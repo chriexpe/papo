@@ -5,6 +5,7 @@ import SwiftUI
 extension Color {
     static let papoSidebar = Color(dark: 0x1A1D20, light: 0xF4F6F9)
     static let papoContent = Color(dark: 0x1F2226, light: 0xFFFFFF)
+    static let papoRow = Color(dark: 0x22262A, light: 0xFFFFFF)
     static let papoTile = Color(dark: 0x2B2F34, light: 0xE9EDF2)
     static let papoMuted = Color(dark: 0xA0A2A5, light: 0x5F6266)
     static let papoLink = Color(dark: 0x7CB7FF, light: 0x1060BE)

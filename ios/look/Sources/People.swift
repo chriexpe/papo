@@ -30,7 +30,7 @@ struct PeopleSheet: View {
                     profile(person, background)
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
-                                Button(role: .close) { dismiss() }
+                                Button(role: .close) { dismiss() }.tint(.primary)
                             }
                         }
                 }

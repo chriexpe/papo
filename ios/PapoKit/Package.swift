@@ -7,7 +7,7 @@ import PackageDescription
 
 let package = Package(
     name: "PapoKit",
-    platforms: [.iOS(.v18)],
+    platforms: [.iOS(.v26)],
     products: [
         .library(name: "PapoModel", targets: ["PapoModel"])
     ],

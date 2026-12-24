@@ -1,5 +1,5 @@
-//! What can be done with a message: what opens when it is held, behind the line that says it was not
-//! sent, and for VoiceOver.
+//! What can be done with a message: what opens when it is held, behind the ⋯ beside its author's name
+//! and the line that says it was not sent, and for VoiceOver.
 
 import PapoFFI
 import PapoModel
@@ -46,6 +46,8 @@ struct MessageMenu {
     /// What destroys it, apart from the others.
     var removal: Choice? { unsent == nil ? nil : .discard }
 
+    var isEmpty: Bool { choices.isEmpty && removal == nil }
+
     func take(_ choice: Choice) {
         switch choice {
         case .retry:
@@ -55,6 +57,23 @@ struct MessageMenu {
         case .discard:
             if let unsent { actions.discard(unsent) }
         }
+    }
+}
+
+/// The ⋯ in the heading of a group. A message that goes on in the group is held instead.
+struct MessageMenuButton: View {
+    let menu: MessageMenu
+
+    var body: some View {
+        Menu {
+            MessageMenuItems(menu: menu).tint(.primary)
+        } label: {
+            Image("more")
+                .foregroundStyle(Color.papoMuted)
+                .contentShape(.rect.inset(by: -12))
+        }
+        .accessibilityLabel("Message actions")
+        .accessibilityIdentifier("message-actions")
     }
 }
 
@@ -91,9 +110,9 @@ extension UIMenu {
         let names = account.people.names(
             of: message.text.mentioned, nobody: String(localized: "@unknown"))
         let menu = MessageMenu(row: message, names: names, actions: actions)
+        guard !menu.isEmpty else { return nil }
         let choices = menu.choices.map { menu.action($0, attributes: []) }
         let removal = menu.removal.map { menu.action($0, attributes: .destructive) }
-        guard !choices.isEmpty || removal != nil else { return nil }
         let apart = removal.map { UIMenu(options: .displayInline, children: [$0]) }
         return UIMenu(children: choices + (apart.map { [$0] } ?? []))
     }

@@ -892,6 +892,16 @@
         }
       }
     },
+    "Message actions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ações da mensagem"
+          }
+        }
+      }
+    },
     "Messages will appear when the server is reachable." : {
       "localizations" : {
         "pt-BR" : {

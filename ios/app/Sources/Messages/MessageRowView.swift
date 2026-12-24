@@ -23,9 +23,7 @@ struct MessageRowView: View {
                 Tile(name: author.shownName, size: 44, picture: author.picture, account: account)
             }
             VStack(alignment: .leading, spacing: 4) {
-                if !continuesGroup {
-                    MessageHeading(author: author, sentAt: row.sentAt, isEdited: row.isEdited)
-                }
+                if !continuesGroup { heading(author, menu(names)) }
                 parts(names)
             }
         }
@@ -36,6 +34,13 @@ struct MessageRowView: View {
         .background(row.highlight?.colour ?? .clear, in: shape)
         .padding(.horizontal, 4)
         .padding(.top, continuesGroup ? 0 : 14)
+    }
+
+    private func heading(_ author: MessageAuthor, _ menu: MessageMenu) -> some View {
+        HStack(spacing: 8) {
+            MessageHeading(author: author, sentAt: row.sentAt, isEdited: row.isEdited)
+            if !menu.isEmpty { MessageMenuButton(menu: menu) }
+        }
     }
 
     @ViewBuilder private func parts(_ names: MentionNames) -> some View {

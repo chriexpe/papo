@@ -111,7 +111,8 @@ import UIKit
             notes.append("insert moved the rows by: \(list.insertOlder())")
             notes.append("insert took in ms: \((CACurrentMediaTime() - start) * 1000)")
         case .append: list?.append()
-        case .addCardsAbove: list?.addCardsAbove()
+        case .addCardsAbove:
+            notes.append("upper card at: \(list?.addCardsAbove() ?? 0)")
         case .setDraft(let text): draft = text
         case .closeKeyboard:
             // Without `@FocusState`, which Apple lists as broken in these bars on iOS 26.1.

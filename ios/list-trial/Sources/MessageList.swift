@@ -189,9 +189,9 @@ final class MessageListController: UIViewController {
     }
 
     /// Two rows get taller: the one that is off the screen but still has its cell, and the one above
-    /// it, which has none and is measured only when it comes back.
-    func addCardsAbove() {
-        guard let first = list.indexPathsForVisibleItems.min(), first.item > 0 else { return }
+    /// it, which has none and is measured only when it comes back. Returns the number of the latter.
+    func addCardsAbove() -> Int? {
+        guard let first = list.indexPathsForVisibleItems.min(), first.item > 0 else { return nil }
         let paths = [path(at: first.item - 1), first]
         update(isAnimated: false) { [self] in
             for path in paths { messages[path.item].hasCard = true }
@@ -199,6 +199,7 @@ final class MessageListController: UIViewController {
             // UIKit does not tell a layout of this.
             layout.reconfigureItems(at: paths)
         }
+        return messages[first.item - 1].number
     }
 
     private func update(isAnimated: Bool, _ change: @escaping () -> Void) {
@@ -250,6 +251,15 @@ extension MessageListController: UICollectionViewDataSource, ChatLayoutDelegate 
     func sizeForItem(_ chatLayout: CollectionViewChatLayout, at indexPath: IndexPath) -> ItemSize {
         let height = evenGuess ?? messages[indexPath.item].roughHeight
         return .estimated(CGSize(width: list.bounds.width, height: height))
+    }
+
+    /// A new message comes up from below together with the others. ChatLayout would let it appear at
+    /// its place, over the message that still has to leave there.
+    func initialLayoutAttributesForInsertedItem(
+        _ chatLayout: CollectionViewChatLayout, at indexPath: IndexPath,
+        modifying attributes: ChatLayoutAttributes, on state: InitialAttributesRequestType
+    ) {
+        attributes.frame.origin.y += attributes.frame.height
     }
 }
 

@@ -96,8 +96,8 @@ import XCTest
             taller["content grew by"], 104, accuracy: 2, "the row above the screen got its card")
         let back = try step { drag(by: 400) }
         expectInPlace(back)
-        // Its height was only a guess until now, so other new rows can change this number too.
-        XCTAssertGreaterThan(back["content grew by"], 60, "the row above it got its card")
+        XCTAssertLessThanOrEqual(
+            back["oldest row shown"], taller["upper card at"], "the row above it came back")
     }
 
     func testMessageArrivesAtTheEnd() throws {
@@ -162,14 +162,16 @@ import XCTest
 
     private func keyboardOpensAndCloses(_ scenario: String) throws {
         _ = try open(scenario)
-        let opening = try step { app.descendants(matching: .any)["message"].firstMatch.tap() }
-        expectInPlace(opening)
-        expectGlide(opening)
-        XCTAssertGreaterThan(opening["composer went up by"], 200, "the keyboard opened")
-        let closing = try step()
-        expectInPlace(closing)
-        expectGlide(closing)
-        XCTAssertLessThan(closing["composer went up by"], -200, "the keyboard closed")
+        for isFirst in [true, false] {
+            let opening = try step { app.descendants(matching: .any)["message"].firstMatch.tap() }
+            expectInPlace(opening)
+            if !isFirst { expectGlide(opening) }
+            XCTAssertGreaterThan(opening["composer went up by"], 200, "the keyboard opened")
+            let closing = try step()
+            expectInPlace(closing)
+            if !isFirst { expectGlide(closing) }
+            XCTAssertLessThan(closing["composer went up by"], -200, "the keyboard closed")
+        }
     }
 
     // MARK: - What a table has to say

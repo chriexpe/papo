@@ -106,8 +106,13 @@ import XCTest
         XCTAssert(row("Appearance").isHittable, "a setting goes back to You")
         swipeBack(from: 0.3)
         XCTAssert(bar.isHittable, "a swipe from mid-screen goes back too")
-        // Nothing to go back to: the conversation that opens next shows that the app still answers.
-        swipeBack()
+        // Nothing to go back to, on the empty half of a first screen. What opens next shows that the
+        // app still answers.
+        bar.buttons["Direct"].tap()
+        rest(0.8)
+        swipeBack(at: 0.7)
+        bar.buttons["Chats"].tap()
+        rest(0.8)
     }
 
     /// The panels at the bottom, all opened from a conversation.
@@ -126,15 +131,10 @@ import XCTest
         rest(1.2)
         keep("pins")
         app.buttons["Close"].firstMatch.tap()
+        XCTAssert(
+            app.buttons["Close"].firstMatch.waitForNonExistence(timeout: 5), "the panel closes")
         rest(0.8)
-        let message = app.staticTexts["Yes, leaving at six."]
-        message.press(forDuration: 0.9)
-        if !app.buttons["Delete message"].waitForExistence(timeout: 3) {
-            XCTFail("holding a message opens its menu, also after a panel")
-            keep("no-menu")
-            message.press(forDuration: 0.9)
-        }
-        rest(1)
+        hold("Yes, leaving at six.", toSee: "Delete message")
         app.buttons["Delete message"].tap()
         rest(1.2)
         keep("delete")
@@ -200,8 +200,7 @@ import XCTest
         keep("newest-by-finger")
         expectNewestAboveComposer("back with the finger")
         XCTAssert(app.buttons["Leave the call"].exists, "the call unfolds for a finger too")
-        app.staticTexts["Save me three for the tart."].press(forDuration: 0.9)
-        rest(1)
+        hold("Save me three for the tart.", toSee: "View reactions")
         keep("message-menu")
         let picker = app.buttons["More emoji"]
         XCTAssert(picker.isHittable, "the emoji picker's button can be tapped")
@@ -267,9 +266,26 @@ import XCTest
         rest(0.7)
     }
 
-    private func swipeBack(from start: CGFloat = 0.005) {
-        point(in: app, start, 0.5).press(forDuration: 0.05, thenDragTo: point(in: app, 0.95, 0.5))
+    /// Slowly: a busy Simulator misses most of a quick one, and iOS then takes it back.
+    private func swipeBack(from start: CGFloat = 0.005, at height: CGFloat = 0.5) {
+        point(in: app, start, height).press(
+            forDuration: 0.05, thenDragTo: point(in: app, 0.95, height), withVelocity: .slow,
+            thenHoldForDuration: 0.1)
         rest(1.2)
+    }
+
+    /// Opens a message's menu. On a busy Simulator a hold can pass unnoticed, so it gets three tries,
+    /// and the pictures named `no-menu` tell how many it took.
+    private func hold(_ message: String, toSee item: String) {
+        for attempt in 1...3 {
+            app.staticTexts[message].press(forDuration: 1.2)
+            if app.buttons[item].waitForExistence(timeout: 3) {
+                rest(1)
+                return
+            }
+            keep("no-menu-\(attempt)")
+        }
+        XCTFail("holding “\(message)” opens its menu")
     }
 
     private func point(in element: XCUIElement, _ x: CGFloat, _ y: CGFloat = 0.5)

@@ -32,11 +32,11 @@ struct ConversationScreen: View {
                 .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: catchUp.below) }
                 .overlay(alignment: .bottomTrailing) { shortcuts(place) }
         }
-        // Always as high as the title row and its gap: a bar that grows moves the messages, so the
-        // topic and the call lie over them.
-        .safeAreaBar(edge: .top) {
+        // Room for the title row and its gap alone. A bar that grows moves the messages, so the topic
+        // and the call lie over them, and what reaches out of a bar takes no taps.
+        .safeAreaBar(edge: .top) { Color.clear.frame(height: 62) }
+        .overlay(alignment: .top) {
             TopPill(folded: folded) { title }
-                .frame(height: 62, alignment: .top)
         }
         .safeAreaBar(edge: .bottom) {
             Composer(channel: channel, draft: $draft, typing: $typing)

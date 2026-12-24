@@ -1,0 +1,43 @@
+name: ios-list-trial
+
+# Measures the trial of the iPhone app's message list in the Simulator and keeps the numbers. Only
+# on its own branch.
+on:
+  push:
+    branches: [feat/ios-list-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-list-trial
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: iOS message list trial (${{ matrix.xcode }})
+    # The list has to hold still on iOS 26 and on 27, whose scroll views differ. The Simulator also
+    # overloads the free xcode-27 machines (actions/runner-images#15553).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            xcode: Xcode_26.6
+          - runner: xcode-27
+            # Pairs with the newest iOS on this image; the default Xcode is older than it.
+            xcode: Xcode_27.2
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - run: command -v xcodegen || brew install --quiet xcodegen
+      - run: scripts/papo-ios-list-trial.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-list-trial-${{ matrix.runner }}
+          path: target/ios-list-trial/result/
+          retention-days: 7

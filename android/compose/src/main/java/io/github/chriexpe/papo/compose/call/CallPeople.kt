@@ -56,6 +56,8 @@ internal data class CallImage(
     val talkers: List<CallPerson>,
     /** Pictures the call can show: each person's camera and share the engine receives. */
     val videos: List<CallVideo> = emptyList(),
+    /** Of [videos], those the server stopped sending for your connection's sake; they resume. */
+    val paused: Set<CallVideo>,
     /** What went wrong with your devices, as notices say it (docs/design.md §17.6). */
     val notices: Set<CallNotice> = emptySet(),
     /** Which of the phone's cameras sends; the front one unless you switched. */
@@ -102,6 +104,10 @@ internal fun videosOf(item: FfiCallParticipantItem): List<CallVideo> {
         CallVideo(item.userId, it)
     }
 }
+
+/** The pictures of [item] the server paused because they don't fit your connection. */
+internal fun pausedVideosOf(item: FfiCallParticipantItem): List<CallVideo> =
+    item.videoTracks.filter { it.paused }.map { CallVideo(item.userId, it.kind) }
 
 private fun person(
     userId: String,

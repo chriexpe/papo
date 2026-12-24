@@ -53,11 +53,11 @@ public final class Accounts {
     }
 
     private func follow(_ saved: FfiServerListSubscription) async throws {
-        try await PapoSDK.follow(saved) { update in try self.apply(update) }
+        try await PapoModel.follow(saved) { update in try self.apply(update) }
     }
 
     private func follow(_ changes: SessionChanges) async throws {
-        try await PapoSDK.follow(changes) { self.refreshSessions() }
+        try await PapoModel.follow(changes) { self.refreshSessions() }
     }
 
     private func show(_ snapshot: FfiServerListSnapshot) {

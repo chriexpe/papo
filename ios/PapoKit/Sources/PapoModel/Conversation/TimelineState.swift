@@ -1,0 +1,68 @@
+//! What one conversation window holds: the SDK's rows and the stamp that belongs to them.
+//! It never sorts, pages or reports reading; see `ConversationWindow`.
+
+public import Observation
+public import PapoFFI
+
+/// The rows the SDK published together, with its proof of them.
+///
+/// Whoever draws the rows keeps the whole image, because a list may draw one a little later than
+/// it arrives and must then report what was seen in the one it drew.
+public struct TimelineImage: Sendable {
+    /// Oldest first.
+    public let rows: [FfiTimelineItem]
+
+    /// Proves to the SDK which rows were shown, when they are reported as seen.
+    let stamp: FfiTimelineStamp
+
+    /// Counts the images of one window, so that two can be told apart.
+    let revision: Int
+}
+
+/// The newest image of one window. Make a fresh one for every window.
+@MainActor
+@Observable
+public final class TimelineState {
+    /// Nil before the window was read and after it ended.
+    public private(set) var image: TimelineImage?
+
+    /// Why the SDK ended the window, once it did.
+    public private(set) var closedReason: FfiHistoryClosedReason?
+
+    public init() {}
+
+    /// Shows the window's rows and follows its changes until it ends or the task is cancelled.
+    /// Calls `changed` after every new image.
+    ///
+    /// Throws when the window was released or can no longer be read, and when a change does not fit
+    /// the rows. A new call starts again from the window's current rows.
+    public func follow(
+        _ timeline: FfiTimeline,
+        changed: @MainActor () -> Void = {}
+    ) async throws {
+        let subscription = try timeline.subscribe()
+        let snapshot = subscription.snapshot()
+        publish(snapshot.items, stamp: snapshot.stamp)
+        changed()
+        try await PapoModel.follow(subscription) { event in
+            try self.apply(event)
+            changed()
+        }
+    }
+
+    private func apply(_ event: FfiTimelineEvent) throws {
+        switch event {
+        case .update(let stamp, let diffs):
+            var rows = image?.rows ?? []
+            try rows.apply(diffs.map(\.listEdit))
+            publish(rows, stamp: stamp)
+        case .closed(let reason):
+            image = nil
+            closedReason = reason
+        }
+    }
+
+    private func publish(_ rows: [FfiTimelineItem], stamp: FfiTimelineStamp) {
+        image = TimelineImage(rows: rows, stamp: stamp, revision: (image?.revision ?? 0) + 1)
+    }
+}

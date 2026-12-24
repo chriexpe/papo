@@ -3,7 +3,7 @@
 import Foundation
 import PapoFFI
 
-@testable import PapoSDK
+@testable import PapoModel
 
 /// Keeps test credentials in memory. An actor finishes one call before the next, so every read is
 /// settled.
@@ -49,6 +49,19 @@ func withProofServer(
     }
     try await runBlocking { try proof.shutdown() }
     try outcome.get()
+}
+
+extension FfiSession {
+    /// Lends one raw SDK window to `body`, for what a whole conversation would hide.
+    @MainActor
+    func withTimeline(
+        channelId: String, body: @MainActor (FfiTimeline) async throws -> Void
+    ) async throws {
+        try await withReleased(
+            open: { try await openTimeline(channelId: channelId, opening: .live, config: .test) },
+            release: { $0.release() },
+            body: body)
+    }
 }
 
 extension FfiTimelineConfig {

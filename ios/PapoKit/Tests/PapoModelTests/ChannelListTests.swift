@@ -1,7 +1,7 @@
 import PapoFFI
 import Testing
 
-@testable import PapoSDK
+@testable import PapoModel
 
 @MainActor
 @Suite struct ChannelListTests {

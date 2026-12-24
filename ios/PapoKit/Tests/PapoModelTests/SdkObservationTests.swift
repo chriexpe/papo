@@ -1,7 +1,7 @@
 import PapoFFI
 import Testing
 
-@testable import PapoSDK
+@testable import PapoModel
 
 @MainActor
 @Suite struct SdkObservationTests {
@@ -10,8 +10,7 @@ import Testing
     func cancellingTheTaskEndsAWaitForTheNextEvent() async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            try await session.withTimeline(channelId: channel, opening: .live, config: .test) {
-                timeline in
+            try await session.withTimeline(channelId: channel) { timeline in
                 let subscription = try timeline.subscribe()
                 let following = Task { try await follow(subscription) { _ in } }
                 try await Task.sleep(for: .milliseconds(50))
@@ -26,8 +25,7 @@ import Testing
         struct Refused: Error {}
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            try await session.withTimeline(channelId: channel, opening: .live, config: .test) {
-                timeline in
+            try await session.withTimeline(channelId: channel) { timeline in
                 let subscription = try timeline.subscribe()
                 _ = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
                 await #expect(throws: Refused.self) {

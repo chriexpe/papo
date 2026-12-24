@@ -21,7 +21,7 @@ public final class ChannelList {
         let snapshot = subscription.snapshot()
         channels = snapshot.items
         isLoaded = snapshot.version != 0
-        try await PapoSDK.follow(subscription) { update in
+        try await PapoModel.follow(subscription) { update in
             try self.channels.apply(update.diffs.map(\.listEdit))
             self.isLoaded = true
         }

@@ -9,7 +9,7 @@ let package = Package(
     name: "PapoKit",
     platforms: [.iOS(.v17)],
     products: [
-        .library(name: "PapoSDK", targets: ["PapoSDK"])
+        .library(name: "PapoModel", targets: ["PapoModel"])
     ],
     targets: [
         .systemLibrary(name: "papo_ffiFFI"),
@@ -20,7 +20,7 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [.linkedLibrary("papo_ffi", .when(platforms: [.linux]))]
         ),
-        .target(name: "PapoSDK", dependencies: ["PapoFFI"]),
-        .testTarget(name: "PapoSDKTests", dependencies: ["PapoSDK"]),
+        .target(name: "PapoModel", dependencies: ["PapoFFI"]),
+        .testTarget(name: "PapoModelTests", dependencies: ["PapoModel"]),
     ]
 )

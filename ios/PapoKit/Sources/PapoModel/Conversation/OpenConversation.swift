@@ -1,0 +1,104 @@
+//! Opening a window on a conversation at the right place, once the account may read it, and
+//! releasing it when the work that uses it ends.
+
+import Foundation
+public import PapoFFI
+
+/// Where in a conversation to open.
+public enum ConversationPlace: Equatable, Sendable {
+    /// Where the reader left it on this device, else the newest message.
+    case lastRead
+    case newest
+    /// An exact message, such as a search result, a pin or the original of a reply.
+    case message(FfiHistoryCursor)
+}
+
+extension FfiSession {
+    /// Opens a window on a conversation, lends it to `body` and releases it afterwards.
+    ///
+    /// Waits while the account's access is not known yet, as right after starting. A saved place
+    /// that is gone opens at the newest message. Throws `CancellationError`, without calling
+    /// `body`, when the task was cancelled meanwhile; otherwise what the SDK or `body` threw.
+    @MainActor
+    public func withConversation<Result>(
+        channelId: String,
+        at place: ConversationPlace = .lastRead,
+        config: FfiTimelineConfig = .conversation,
+        body: @MainActor (ConversationWindow) async throws -> Result
+    ) async throws -> Result {
+        try await withReleased(
+            open: { try await openWhenAllowed(channelId: channelId, at: place, config: config) },
+            release: { $0.window.release() },
+            body: { opened in
+                try await body(
+                    ConversationWindow(
+                        opened.window, isLive: opened.isLive, anchor: opened.anchor))
+            }
+        )
+    }
+
+    private func openWhenAllowed(
+        channelId: String, at place: ConversationPlace, config: FfiTimelineConfig
+    ) async throws -> OpenedWindow {
+        // Subscribed before the first attempt, so that no change between the two is missed.
+        let access = try observeCapabilities(channelId: channelId)
+        defer { access.cancel() }
+        while true {
+            do {
+                return try await open(channelId: channelId, at: place, config: config)
+            } catch FfiTimelineError.History(.unverified), FfiTimelineError.History(.accessUnknown)
+            {
+                guard try await access.nextUnlessCancelled() != nil else {
+                    try Task.checkCancellation()
+                    throw FfiTimelineError.Closed(reason: .accountClosed)
+                }
+            }
+        }
+    }
+
+    private func open(
+        channelId: String, at place: ConversationPlace, config: FfiTimelineConfig
+    ) async throws -> OpenedWindow {
+        func open(_ opening: FfiTimelineOpen) async throws -> FfiTimeline {
+            try await openTimeline(channelId: channelId, opening: opening, config: config)
+        }
+        switch place {
+        case .newest:
+            return OpenedWindow(window: try await open(.live), isLive: true)
+        case .message(let cursor):
+            return OpenedWindow(window: try await open(.focused(cursor: cursor)), isLive: false)
+        case .lastRead:
+            guard let saved = try readingPosition(channelId: channelId) else {
+                return OpenedWindow(window: try await open(.live), isLive: true)
+            }
+            do {
+                do {
+                    let window = try await open(.liveAt(messageId: saved.messageId))
+                    return OpenedWindow(window: window, isLive: true, anchor: saved)
+                } catch FfiTimelineError.AnchorTooFar {
+                    let window = try await open(.focusedAt(messageId: saved.messageId))
+                    return OpenedWindow(window: window, isLive: false, anchor: saved)
+                }
+            } catch FfiTimelineError.AnchorDeleted, FfiTimelineError.FocusMissing {
+                return OpenedWindow(window: try await open(.live), isLive: true)
+            }
+        }
+    }
+}
+
+/// A window as the SDK gave it, which a fallback can make different from what was asked for.
+private struct OpenedWindow: Sendable {
+    let window: FfiTimeline
+    let isLive: Bool
+    var anchor: FfiReadingPosition?
+}
+
+extension FfiTimelineConfig {
+    /// Pages of 50 as on the other clients, with days in this device's time zone.
+    public static var conversation: FfiTimelineConfig {
+        FfiTimelineConfig(
+            pageSize: 50,
+            subscriberCapacity: 64,
+            timeZone: .iana(name: TimeZone.current.identifier))
+    }
+}

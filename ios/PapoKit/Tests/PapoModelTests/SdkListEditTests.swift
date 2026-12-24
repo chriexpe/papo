@@ -1,6 +1,6 @@
 import Testing
 
-@testable import PapoSDK
+@testable import PapoModel
 
 @Suite struct SdkListEditTests {
     @Test func everyEditRefersToTheListTheOneBeforeItLeft() throws {

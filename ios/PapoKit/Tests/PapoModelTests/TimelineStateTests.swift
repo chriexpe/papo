@@ -1,12 +1,12 @@
 import PapoFFI
 import Testing
 
-@testable import PapoSDK
+@testable import PapoModel
 
 extension TimelineState {
-    fileprivate var messageIds: [String] {
-        rows.compactMap { row in
-            if case .message(let id, _, _, _, _) = row { id } else { nil }
+    var messageIds: [String] {
+        (image?.rows ?? []).compactMap { row in
+            if case .message(let id) = row.rowID { id } else { nil }
         }
     }
 }
@@ -19,8 +19,7 @@ extension TimelineState {
     ) async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            try await session.withTimeline(channelId: channel, opening: .live, config: .test) {
-                timeline in
+            try await session.withTimeline(channelId: channel) { timeline in
                 let state = TimelineState()
                 let following = Task { try await state.follow(timeline) }
                 try await eventually { !state.messageIds.isEmpty }
@@ -56,33 +55,18 @@ extension TimelineState {
     @Test(.timeLimit(.minutes(1)))
     func theStampIsTheOneThatCameWithTheRows() async throws {
         try await withFollowedChannel { proof, timeline, state in
-            let old = try #require(state.stamp)
+            let old = try #require(state.image?.stamp)
             let new = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
             try await eventually { state.messageIds.last == new[0] }
 
             // The rows' own stamp proves the new message was shown; the one before it cannot.
-            let current = try #require(state.stamp)
+            let current = try #require(state.image?.stamp)
             try await timeline.reportVisible(
                 stamp: current, messageIds: new, continuity: .discontinuous)
             await #expect(throws: FfiTimelineError.StaleSnapshot) {
                 try await timeline.reportVisible(
                     stamp: old, messageIds: new, continuity: .discontinuous)
             }
-        }
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func aClosedStateIgnoresWhatStillArrives() async throws {
-        try await withFollowedChannel { proof, timeline, state in
-            state.close()
-            let other = TimelineState()
-            let following = Task { try await other.follow(timeline) }
-            let new = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
-            try await eventually { other.messageIds.last == new[0] }
-            #expect(state.rows.isEmpty)
-            #expect(state.stamp == nil)
-            following.cancel()
-            try await following.value
         }
     }
 

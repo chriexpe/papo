@@ -14,6 +14,17 @@ public protocol SdkSubscription: AnyObject, Sendable {
     func cancel()
 }
 
+extension SdkSubscription {
+    /// As `next`, but gives nil as soon as the task is cancelled. That ends the subscription.
+    func nextUnlessCancelled() async throws -> Event? {
+        try await withTaskCancellationHandler {
+            try await next()
+        } onCancel: {
+            cancel()
+        }
+    }
+}
+
 /// Applies every event on the main actor, in order, until the subscription ends.
 ///
 /// The next event is asked for only after the last one was applied, so lag stays in the SDK's
@@ -28,12 +39,8 @@ public func follow<Subscription: SdkSubscription>(
     apply: @MainActor (Subscription.Event) throws -> Void
 ) async throws {
     defer { subscription.cancel() }
-    try await withTaskCancellationHandler {
-        while let event = try await subscription.next(), !Task.isCancelled {
-            try apply(event)
-        }
-    } onCancel: {
-        subscription.cancel()
+    while let event = try await subscription.nextUnlessCancelled(), !Task.isCancelled {
+        try apply(event)
     }
 }
 
@@ -53,6 +60,7 @@ func withReleased<Resource: Sendable, Result>(
     return try await body(resource)
 }
 
+extension FfiCapabilitySubscription: SdkSubscription {}
 extension FfiChannelSubscription: SdkSubscription {}
 extension FfiServerListSubscription: SdkSubscription {}
 extension FfiTimelineSubscription: SdkSubscription {}

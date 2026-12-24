@@ -60,6 +60,7 @@ func withReleased<Resource: Sendable, Result>(
     return try await body(resource)
 }
 
+extension FfiAuthSubscription: SdkSubscription {}
 extension FfiCapabilitySubscription: SdkSubscription {}
 extension FfiChannelSubscription: SdkSubscription {}
 extension FfiMemberSubscription: SdkSubscription {}

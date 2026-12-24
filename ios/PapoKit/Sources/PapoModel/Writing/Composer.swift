@@ -237,9 +237,3 @@ struct SentDraft: Sendable {
     /// The change that emptied the field.
     let sequence: UInt64
 }
-
-extension Int64 {
-    fileprivate static var unixMicrosecondsNow: Int64 {
-        Int64(Date.now.timeIntervalSince1970 * 1_000_000)
-    }
-}

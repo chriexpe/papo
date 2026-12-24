@@ -7,7 +7,7 @@ import PapoFFI
 
 /// Keeps test credentials in memory. An actor finishes one call before the next, so every read is
 /// settled.
-private actor MemorySecretStore: FfiSecretStore {
+actor MemorySecretStore: FfiSecretStore {
     private var secrets: [FfiSecretKey: SecretBytes] = [:]
 
     func read(key: FfiSecretKey) async throws -> FfiSecretRead {
@@ -21,13 +21,19 @@ private actor MemorySecretStore: FfiSecretStore {
     func delete(key: FfiSecretKey) async throws {
         secrets[key] = nil
     }
+
+    /// As after the system lost or withheld the app's keychain.
+    func loseEverything() {
+        secrets = [:]
+    }
 }
 
-/// Signs in on a fresh server with a little seeded history, runs `body`, and shuts it all down.
+/// Starts a fresh server with a little seeded history, runs `body`, and shuts it all down.
 @MainActor
-func withProofServer(
+func withProof(
     messages: UInt32 = 80,
-    body: @MainActor (FfiProductionProof, FfiSession) async throws -> Void
+    secrets: MemorySecretStore = MemorySecretStore(),
+    body: @MainActor (FfiProductionProof) async throws -> Void
 ) async throws {
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("papo-kit-\(UUID().uuidString)")
@@ -36,19 +42,29 @@ func withProofServer(
 
     let config = FfiProofConfig(messagesPerChannel: messages, members: 8, channels: 3)
     let proof = try await runBlocking {
-        try FfiProductionProof.open(
-            directory: directory.path, config: config, store: MemorySecretStore())
+        try FfiProductionProof.open(directory: directory.path, config: config, store: secrets)
     }
     let outcome: Swift.Result<Void, any Error>
     do {
-        let session = try await proof.login(server: .primary)
-        try await proof.waitOnline(session: session)
-        outcome = .success(try await body(proof, session))
+        outcome = .success(try await body(proof))
     } catch {
         outcome = .failure(error)
     }
     try await runBlocking { try proof.shutdown() }
     try outcome.get()
+}
+
+/// As `withProof`, with its account signed in and online.
+@MainActor
+func withProofServer(
+    messages: UInt32 = 80,
+    body: @MainActor (FfiProductionProof, FfiSession) async throws -> Void
+) async throws {
+    try await withProof(messages: messages) { proof in
+        let session = try await proof.login(server: .primary)
+        try await proof.waitOnline(session: session)
+        try await body(proof, session)
+    }
 }
 
 extension FfiSession {

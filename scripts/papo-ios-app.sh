@@ -81,6 +81,8 @@ run_tests() {
     touch "$out/started"
     for look in light dark; do
         xcrun simctl ui "$device" appearance "$look"
+        # The tests start from an app that has saved nothing yet.
+        xcrun simctl uninstall "$device" papo.app || true
         xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$look.mp4" &
         recording=$!
         rm -rf "$out/$look.xcresult"

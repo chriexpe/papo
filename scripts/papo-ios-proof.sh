@@ -63,13 +63,8 @@ build_library() {
         cargo rustc --locked -p papo-sdk-ios-native --features integration-proof \
         --target "$rust_target" --crate-type staticlib
     ls -lh "$library"
-    cargo run --locked -p papo-ffi --features bindgen --bin papo-sdk-bindgen -- \
-        generate "$library" --language swift --no-format --out-dir "$bindings"
-    # UniFFI 0.32.2 declares this enum comparable, although the record boxed in it holds an
-    # object and is not. Swift rejects that, so the declaration loses the claim.
-    local claim='public enum FfiOperationOutcome: Equatable, Hashable {'
-    grep -qxF "$claim" "$bindings/papo_ffi.swift"
-    sed -i '' "s/^$claim\$/public enum FfiOperationOutcome {/" "$bindings/papo_ffi.swift"
+    cargo build --locked -p papo-ffi --features bindgen --bin papo-sdk-bindgen
+    scripts/papo-ios-bindings.sh target/debug/papo-sdk-bindgen "$library" "$bindings"
 }
 
 build_app() {

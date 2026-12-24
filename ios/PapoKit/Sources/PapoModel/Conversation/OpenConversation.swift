@@ -11,6 +11,8 @@ public enum ConversationPlace: Equatable, Sendable {
     case newest
     /// An exact message, such as a search result, a pin or the original of a reply.
     case message(FfiHistoryCursor)
+    /// As `message`, for one whose history this device has already.
+    case messageId(String)
 }
 
 extension FfiSession {
@@ -67,6 +69,8 @@ extension FfiSession {
             return OpenedWindow(window: try await open(.live), isLive: true)
         case .message(let cursor):
             return OpenedWindow(window: try await open(.focused(cursor: cursor)), isLive: false)
+        case .messageId(let id):
+            return OpenedWindow(window: try await open(.focusedAt(messageId: id)), isLive: false)
         case .lastRead:
             guard let saved = try readingPosition(channelId: channelId) else {
                 return OpenedWindow(window: try await open(.live), isLive: true)

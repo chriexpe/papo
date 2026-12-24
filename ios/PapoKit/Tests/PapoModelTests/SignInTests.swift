@@ -38,18 +38,6 @@ import Testing
         return account
     }
 
-    /// Opens the saved profile again. The last call's end still holds it for a moment.
-    private func reopen(_ proof: FfiProductionProof) async throws -> FfiClient {
-        let deadline = ContinuousClock.now + .seconds(10)
-        while true {
-            do {
-                return try await runBlocking { try proof.reopenClient() }
-            } catch FfiError.ProfileInUse where ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(5))
-            }
-        }
-    }
-
     @Test(.timeLimit(.minutes(1)))
     func aNewAccountIsSignedInAndBecomesTheOneItsServerShows() async throws {
         try await withSignIn { _, accounts, signIn in
@@ -94,7 +82,7 @@ import Testing
         try await withProof(secrets: secrets) { proof in
             let account = try await signInAndShutDown(proof)
             await secrets.loseEverything()
-            let client = try await reopen(proof)
+            let client = try await proof.reopened()
             let accounts = Accounts(client: client)
             let listing = Task { try await accounts.follow() }
             try await eventually { accounts.isLoaded }

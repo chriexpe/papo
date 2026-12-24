@@ -1,0 +1,108 @@
+import PapoFFI
+import Testing
+
+@testable import PapoModel
+
+@MainActor
+@Suite struct SkippedMessagesTests {
+    /// Reads the first channel up to a new message, and waits until the SDK counts it as read:
+    /// only what comes after a known place can be skipped.
+    private func readEverything(
+        _ proof: FfiProductionProof, _ session: FfiSession, _ channel: String
+    ) async throws {
+        let list = ChannelList()
+        let listing = Task { try await list.follow(session) }
+        @MainActor func isUnread() -> Bool? {
+            list.channels.first { $0.id == channel }?.badges?.hasUnread
+        }
+        try await session.withDrawnConversation(channel) { window, screen in
+            screen.scroll(to: .oldest)
+            let new = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
+            try await eventually { window.timeline.messageIds.last == new.last }
+            try await eventually { isUnread() == true }
+            screen.scroll(to: .newest)
+            try await eventually { isUnread() == false }
+        }
+        listing.cancel()
+        try await listing.value
+    }
+
+    /// Opens the channel on its newest messages after `count` arrived unseen, which skips most.
+    private func withSkipped(
+        _ count: UInt32,
+        body: @MainActor (ConversationWindow, DrawnScreen, [String]) async throws -> Void
+    ) async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await readEverything(proof, session, channel)
+            let new = try await proof.publishMessages(server: .primary, channel: 0, count: count)
+            try await session.withDrawnConversation(channel, at: .newest) { window, screen in
+                try await eventually { window.reading?.catchUp != nil }
+                try await body(window, screen, new)
+            }
+        }
+    }
+
+    /// Reads everything and closes the app. Nothing may hold its profile once this returns.
+    private func readAndClose(_ proof: FfiProductionProof, channel: String) async throws
+        -> FfiAccountId
+    {
+        let session = try await proof.login(server: .primary)
+        try await proof.waitOnline(session: session)
+        try await readEverything(proof, session, channel)
+        try await proof.client().shutDown()
+        return session.account()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func whatWasSkippedGetsLessAsItIsRead() async throws {
+        try await withSkipped(18) { window, screen, new in
+            try await eventually { window.catchUp?.remaining == 8 }
+            #expect(window.catchUp?.above == 1)
+            #expect(window.oldestSkipped == new.first)
+            #expect(window.wayDown(atNewest: true, sawFirstNew: false) == .clearsCatchUp)
+
+            let start = try #require(
+                window.timeline.image?.rows.firstIndex { $0.id == .message(new[0]) })
+            screen.scroll(to: .rows(from: start))
+            try await eventually { window.reading?.catchUp == nil }
+            #expect(window.catchUp == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theOldestSkippedMessageIsFoundAlthoughHistoryIsMissing() async throws {
+        try await withProof { proof in
+            let channel = proof.channelIds(server: .primary)[0]
+            let account = try await readAndClose(proof, channel: channel)
+            // Many more than the 400 the SDK reads by itself and a page or two from the window.
+            let new = try await proof.publishMessages(server: .primary, channel: 0, count: 900)
+            let client = try await proof.reopened()
+            try await eventually { (try? client.session(account: account)) != nil }
+            let session = try client.session(account: account)
+            try await proof.waitOnline(session: session)
+
+            try await session.withDrawnConversation(channel, at: .newest) { window, _ in
+                try await eventually { window.reading?.catchUp != nil }
+                #expect(window.catchUp?.above == 1)
+                #expect(window.catchUp?.remaining == nil, "how many is not known yet")
+                let place = try await window.findOldestSkipped()
+                #expect(place == .messageId(new[0]))
+                try await session.withDrawnConversation(channel, at: try #require(place)) {
+                    found, _ in
+                    #expect(found.timeline.messageIds.contains(new[0]))
+                }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func clearingForgetsWhatWasSkipped() async throws {
+        try await withSkipped(18) { window, _, _ in
+            try await window.clearCatchUp()
+            try await eventually { window.reading?.catchUp == nil && window.catchUp == nil }
+            #expect(window.wayDown(atNewest: true, sawFirstNew: false) == nil)
+            #expect(try await window.findOldestSkipped() == nil)
+        }
+    }
+}

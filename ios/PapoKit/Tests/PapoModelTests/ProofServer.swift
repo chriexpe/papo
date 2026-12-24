@@ -67,6 +67,22 @@ func withProofServer(
     }
 }
 
+extension FfiProductionProof {
+    /// Opens the profile again after its client was shut down. The last call's end still holds it
+    /// for a moment.
+    @MainActor
+    func reopened() async throws -> FfiClient {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while true {
+            do {
+                return try await runBlocking { try self.reopenClient() }
+            } catch FfiError.ProfileInUse where ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+        }
+    }
+}
+
 extension FfiSession {
     /// Lends one raw SDK window to `body`, for what a whole conversation would hide.
     @MainActor

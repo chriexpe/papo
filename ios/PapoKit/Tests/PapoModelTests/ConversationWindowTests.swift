@@ -6,63 +6,8 @@ import Testing
 
 @testable import PapoModel
 
-/// Stands in for the list on screen: it shows ten rows, and says so once for each image it draws
-/// and each time it scrolls, as a real one does.
-@MainActor
-private final class Screen {
-    enum Edge { case oldest, newest }
-
-    private let window: ConversationWindow
-    private var edge = Edge.newest
-    private var drawnRevision: Int?
-
-    init(_ window: ConversationWindow) {
-        self.window = window
-    }
-
-    /// Draws every image until the task is cancelled.
-    func draw() async {
-        while !Task.isCancelled {
-            if let image = window.timeline.image, image.revision != drawnRevision {
-                show(image)
-            }
-            await Task.yield()
-        }
-    }
-
-    func scroll(to edge: Edge) {
-        self.edge = edge
-        if let image = window.timeline.image { show(image) }
-    }
-
-    private func show(_ image: TimelineImage) {
-        drawnRevision = image.revision
-        let count = image.rows.count
-        let shown = edge == .oldest ? 0..<min(10, count) : max(0, count - 10)..<count
-        window.rowsShown(shown, seen: image.rows[shown].compactMap(\.message?.id), of: image)
-    }
-}
-
 @MainActor
 @Suite struct ConversationWindowTests {
-    private func withWindow(
-        _ session: FfiSession, _ channel: String, at place: ConversationPlace = .lastRead,
-        body: @MainActor (ConversationWindow, Screen) async throws -> Void
-    ) async throws {
-        try await session.withConversation(channelId: channel, at: place, config: .test) {
-            window in
-            let following = Task { try await window.follow() }
-            try await eventually { !window.timeline.messageIds.isEmpty }
-            let screen = Screen(window)
-            let drawing = Task { await screen.draw() }
-            try await body(window, screen)
-            drawing.cancel()
-            await drawing.value
-            following.cancel()
-            try await following.value
-        }
-    }
-
     /// A message of the first channel that its first page holds.
     private func fifthNewest(_ proof: FfiProductionProof) throws -> String {
         let all = try proof.messageIds(server: .primary, channel: 0)
@@ -74,7 +19,7 @@ private final class Screen {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
             let all = try proof.messageIds(server: .primary, channel: 0)
-            try await withWindow(session, channel) { window, screen in
+            try await session.withDrawnConversation(channel) { window, screen in
                 #expect(window.isLive)
                 #expect(window.timeline.messageIds.count < all.count)
                 screen.scroll(to: .oldest)
@@ -95,7 +40,7 @@ private final class Screen {
                 list.channels.first { $0.id == channel }?.badges?.hasUnread
             }
 
-            try await withWindow(session, channel) { window, screen in
+            try await session.withDrawnConversation(channel) { window, screen in
                 screen.scroll(to: .oldest)
                 let new = try await proof.publishMessages(server: .primary, channel: 0, count: 3)
                 try await eventually { window.timeline.messageIds.last == new.last }
@@ -115,7 +60,7 @@ private final class Screen {
     func scrollingAlongDoesNotRedrawWhatShowsTheHistory() async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            try await withWindow(session, channel) { window, screen in
+            try await session.withDrawnConversation(channel) { window, screen in
                 screen.scroll(to: .oldest)
                 try await eventually { window.history.older == .exhausted }
                 let isChanged = Mutex(false)
@@ -168,13 +113,13 @@ private final class Screen {
                 messageId: try fifthNewest(proof),
                 offsetUnits: -12)
             // Only a message this device already has can be a place to come back to.
-            try await withWindow(session, channel) { _, _ in }
+            try await session.withDrawnConversation(channel) { _, _ in }
             try await session.saveReadingPosition(channelId: channel, position: place)
-            try await withWindow(session, channel) { window, _ in
+            try await session.withDrawnConversation(channel) { window, _ in
                 #expect(window.anchor == place)
                 #expect(window.timeline.messageIds.contains(place.messageId))
             }
-            try await withWindow(session, channel, at: .newest) { window, _ in
+            try await session.withDrawnConversation(channel, at: .newest) { window, _ in
                 #expect(window.anchor == nil)
             }
         }
@@ -185,14 +130,14 @@ private final class Screen {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
             let left = try fifthNewest(proof)
-            try await withWindow(session, channel) { window, _ in
+            try await session.withDrawnConversation(channel) { window, _ in
                 try await session.saveReadingPosition(
                     channelId: channel,
                     position: FfiReadingPosition(messageId: left, offsetUnits: 0))
                 #expect(try await proof.deleteMessage(server: .primary, id: left))
                 try await eventually { !window.timeline.messageIds.contains(left) }
             }
-            try await withWindow(session, channel) { window, _ in
+            try await session.withDrawnConversation(channel) { window, _ in
                 #expect(window.isLive)
                 #expect(window.anchor == nil)
             }

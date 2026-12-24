@@ -17,6 +17,9 @@ public final class ConversationWindow {
     /// The catch-up block and the messages that arrived meanwhile; nil until read.
     public private(set) var reading: FfiTimelineReadingState?
 
+    /// Where the messages the reader skipped are from what is on screen; nil when none are left.
+    public private(set) var catchUp: CatchUpMarks?
+
     /// Whether new messages arrive in this window. One opened further back does not reach them.
     public let isLive: Bool
 
@@ -82,6 +85,7 @@ public final class ConversationWindow {
         drawn = (rows, image)
         seen = messageIds
         askForHistory()
+        markCatchUp()
         reportSeen()
     }
 
@@ -90,6 +94,50 @@ public final class ConversationWindow {
     public func readingInterrupted() {
         seen = []
         reports.jumped()
+    }
+
+    /// Where the button at the bottom leads; nil when it has nothing to do. See `WayDown`.
+    public func wayDown(atNewest: Bool, sawFirstNew: Bool) -> WayDown? {
+        WayDown(reading, atNewest: atNewest && isLive, sawFirstNew: sawFirstNew)
+    }
+
+    /// The oldest message the reader skipped, when this window holds it: scroll to it. Otherwise
+    /// `findOldestSkipped` says where to open another window.
+    public var oldestSkipped: String? {
+        guard let block = reading?.catchUp, !block.needsHistory, let id = block.startTargetId,
+            timeline.image?.rows.contains(where: { $0.id == .message(id) }) == true
+        else { return nil }
+        return id
+    }
+
+    /// Loads the history that is missing before the oldest skipped message and says where that is.
+    /// Nil when nothing is skipped any more. Cancelling the task stops the loading.
+    ///
+    /// Keep this window open meanwhile; one at a time, a second fails as busy.
+    public func findOldestSkipped() async throws -> ConversationPlace? {
+        guard reading?.catchUp != nil else { return nil }
+        let seek = try window.seekCatchUp(config: .conversation)
+        return try await withReleased(
+            open: {
+                try await withTaskCancellationHandler {
+                    try await seek.finish()
+                } onCancel: {
+                    seek.cancel()
+                }
+            },
+            release: { $0.release() },
+            body: { found in
+                let subscription = try found.subscribeReading()
+                defer { subscription.cancel() }
+                guard let id = subscription.snapshot().catchUp?.startTargetId else { return nil }
+                return .messageId(id)
+            }
+        )
+    }
+
+    /// Forgets what the reader skipped, as they asked. It counts as read then.
+    public func clearCatchUp() async throws {
+        try await window.clearCatchUp()
     }
 
     /// Fills a gap that failed, at once when it is near the visible rows.
@@ -121,8 +169,20 @@ public final class ConversationWindow {
             // Why a window closed comes with its rows.
             if case .update(let state) = event {
                 self.reading = state
+                self.markCatchUp()
             }
         }
+    }
+
+    /// Equal marks tell no one, so scrolling where nothing glows redraws nothing.
+    private func markCatchUp() {
+        guard let drawn, let block = reading?.catchUp else {
+            catchUp = nil
+            return
+        }
+        catchUp = CatchUpMarks(
+            of: block, in: drawn.image.rows.lazy.map(\.id), visible: drawn.rows,
+            reachedOldest: history.older == .exhausted)
     }
 
     private func askForHistory() {

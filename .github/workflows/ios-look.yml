@@ -1,0 +1,32 @@
+name: ios-look
+
+# Runs the iOS design demo in the Simulator and keeps its recording. Only on its own branch.
+on:
+  push:
+    branches: [feat/ios-look]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-look
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: iOS design demo
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      # Pairs with the newest iOS on this image; the default Xcode is older than it.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - run: command -v xcodegen || brew install --quiet xcodegen
+      - run: scripts/papo-ios-look.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-look
+          path: target/ios-look/result/
+          retention-days: 7

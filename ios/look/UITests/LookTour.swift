@@ -1,0 +1,204 @@
+//! Walks through the demo the way a finger would, for the screen recording, and keeps a picture and
+//! the elements of each stop. It also fails when the swipe back or the tab bar misbehaves under the
+//! custom pill, or when a menu covers the pill it was opened from.
+
+import XCTest
+
+@MainActor final class LookTour: XCTestCase {
+    private let app = XCUIApplication()
+    /// Between a menu and its pill: eight points, less what rounding to pixels can take.
+    private let gap: CGFloat = 7
+
+    nonisolated override func setUp() {
+        continueAfterFailure = true
+    }
+
+    func testTour() {
+        app.launch()
+        rest(1.5)
+        keep("chats")
+
+        let bar = app.tabBars.firstMatch
+        XCTAssert(bar.waitForExistence(timeout: 5))
+        point(in: bar, 0.12).press(
+            forDuration: 0.3, thenDragTo: point(in: bar, 0.88), withVelocity: .slow,
+            thenHoldForDuration: 0.4)
+        rest(0.8)
+        keep("servers")
+        bar.buttons["Activity"].tap()
+        rest(0.8)
+        keep("activity")
+        bar.buttons["Direct"].tap()
+        rest(0.8)
+        keep("direct")
+        bar.buttons["Chats"].tap()
+        rest(0.8)
+
+        app.buttons["call"].tap()
+        rest(1)
+        keep("call-actions")
+        app.buttons["call"].tap()
+        rest(0.6)
+        app.buttons["Leave the call"].tap()
+        rest(1)
+        keep("call-left")
+        app.buttons["Rejoin"].tap()
+        rest(0.8)
+        // The call's row ends six points below its buttons.
+        let pillEnd = app.buttons["Leave the call"].frame.maxY + 6
+        app.buttons["server-options"].tap()
+        rest(1.2)
+        keep("server-menu")
+        let menuStart = menu.frame.minY
+        XCTAssertGreaterThanOrEqual(
+            menuStart, pillEnd + gap, "the server's menu opens a gap below the whole pill")
+        point(in: app, 0.9, 0.85).tap()
+        rest(0.8)
+        row("tonight").press(forDuration: 0.9)
+        rest(1)
+        keep("channel-menu")
+        point(in: app, 0.9, 0.08).tap()
+        rest(0.8)
+
+        settings(bar)
+        conversation(bar)
+        panels()
+    }
+
+    private func settings(_ bar: XCUIElement) {
+        app.buttons["You"].tap()
+        rest(1)
+        keep("you")
+        row("Appearance").tap()
+        rest(1)
+        keep("appearance")
+        swipeBack()
+        keep("back-to-you")
+        XCTAssert(row("Appearance").isHittable, "a setting goes back to You")
+        swipeBack()
+        XCTAssert(bar.isHittable, "You goes back to the place it was opened from")
+    }
+
+    /// The panels at the bottom, all opened from a conversation.
+    private func panels() {
+        row("tonight").tap()
+        rest(1.2)
+        app.buttons["Community members"].tap()
+        rest(1.2)
+        keep("people")
+        app.buttons["person-Mara Quill"].tap()
+        rest(1)
+        keep("profile")
+        app.buttons["Close"].firstMatch.tap()
+        rest(0.8)
+        app.buttons["Pinned messages"].tap()
+        rest(1.2)
+        keep("pins")
+        app.buttons["Close"].firstMatch.tap()
+        rest(0.8)
+        app.staticTexts["Yes, leaving at six."].press(forDuration: 0.9)
+        rest(1)
+        app.buttons["Delete message"].tap()
+        rest(1.2)
+        keep("delete")
+        XCTAssert(app.buttons["Cancel"].isHittable, "deleting asks first")
+        app.buttons["Cancel"].tap()
+        rest(0.8)
+        app.buttons["Community members"].tap()
+        rest(1.2)
+        app.buttons["person-Rowan Vale"].tap()
+        rest(1)
+        row("You and settings").tap()
+        rest(1.6)
+        keep("you-from-profile")
+        XCTAssert(row("Appearance").isHittable, "your own profile leads to You")
+    }
+
+    private func conversation(_ bar: XCUIElement) {
+        row("tonight").tap()
+        rest(1.2)
+        keep("conversation")
+        XCTAssertFalse(bar.isHittable, "the tab bar stays away inside a conversation")
+        app.buttons["title"].tap()
+        rest(0.8)
+        keep("topic")
+        app.buttons["title"].tap()
+        rest(0.6)
+
+        app.buttons["Go to the oldest unread message"].tap()
+        rest(1.4)
+        keep("oldest-skipped")
+        XCTAssert(app.staticTexts["Tart or sorbet?"].isHittable, "the hourglass goes to the oldest")
+        XCTAssert(app.buttons["Show the call"].exists, "the call folds while older ones are read")
+        app.swipeUp(velocity: .slow)
+        rest(1)
+        keep("catching-up")
+        app.buttons["Latest messages"].tap()
+        rest(1.4)
+        keep("newest")
+        app.staticTexts["Save me three for the tart."].press(forDuration: 0.9)
+        rest(1)
+        keep("message-menu")
+        point(in: app, 0.9, 0.1).tap()
+        rest(0.8)
+        let photos = app.buttons["Photos and videos"].firstMatch
+        let composerStart = photos.frame.minY
+        photos.press(forDuration: 0.9)
+        rest(1)
+        keep("attach-menu")
+        // The menu's own frame goes on below what it shows, so its end is the last row's, with as
+        // much empty glass as there is above the first row.
+        let inset = app.buttons["File"].frame.minY - menu.frame.minY
+        let menuEnd = app.buttons["Embed"].frame.maxY + inset
+        XCTAssertLessThanOrEqual(
+            menuEnd, composerStart - gap, "the sources open a gap above the composer")
+        point(in: app, 0.9, 0.2).tap()
+        rest(0.8)
+        app.descendants(matching: .any)["message"].firstMatch.tap()
+        rest(1.2)
+        keep("typing")
+        XCTAssert(app.buttons["Show the call"].exists, "the call folds while typing")
+        app.swipeDown(velocity: .fast)
+        rest(0.8)
+
+        swipeBack()
+        keep("after-swipe-back")
+        XCTAssert(app.buttons["server-options"].isHittable, "the swipe from the edge goes back")
+        XCTAssert(bar.isHittable, "the tab bar comes back with it")
+    }
+
+    /// An open menu. None of the tour's places has another collection view while one is open.
+    private var menu: XCUIElement { app.collectionViews.firstMatch }
+
+    /// A row is one button, named by all of its text.
+    private func row(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func swipeBack() {
+        point(in: app, 0.005, 0.5).press(forDuration: 0.05, thenDragTo: point(in: app, 0.9, 0.5))
+        rest(1.2)
+    }
+
+    private func point(in element: XCUIElement, _ x: CGFloat, _ y: CGFloat = 0.5)
+        -> XCUICoordinate
+    {
+        element.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+    }
+
+    private func keep(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+        let elements = XCTAttachment(string: app.debugDescription)
+        elements.name = name + "-elements"
+        elements.lifetime = .keepAlways
+        add(elements)
+    }
+
+    /// Long enough for a spring to end, so the recording shows it.
+    private func rest(_ seconds: TimeInterval) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+}

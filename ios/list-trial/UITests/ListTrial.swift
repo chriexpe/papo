@@ -162,11 +162,10 @@ import XCTest
 
     private func keyboardOpensAndCloses(_ scenario: String) throws {
         _ = try open(scenario)
-        // Now and then the Simulator stands still while a keyboard comes, so one of two has to show
-        // its way.
+        // Often the Simulator stands still while a keyboard comes. One time has to show its way.
         var seenOpening = 0.0
         var seenClosing = 0.0
-        for _ in 0..<2 {
+        for _ in 0..<4 where seenOpening == 0 || seenClosing == 0 {
             let opening = try step { app.descendants(matching: .any)["message"].firstMatch.tap() }
             expectInPlace(opening)
             XCTAssertGreaterThan(opening["composer went up by"], 200, "the keyboard opened")

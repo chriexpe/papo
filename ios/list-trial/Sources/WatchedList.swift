@@ -8,8 +8,14 @@ final class WatchedList: UICollectionView {
     /// Since it was last taken, in points, down being positive.
     private var movedByLayout: CGFloat = 0
 
+    /// The longest that one layout has taken since a moment began, rows included, in seconds. When a
+    /// frame takes far longer than this, something else held it up.
+    var slowestLayout: Double = 0
+
     override func layoutSubviews() {
+        let start = CACurrentMediaTime()
         movedByLayout += movement { super.layoutSubviews() }
+        slowestLayout = max(slowestLayout, CACurrentMediaTime() - start)
         let rows = indexPathsForVisibleItems.map(\.item)
         let layout = collectionViewLayout as? MessageListLayout
         layout?.shownRows = rows.min().flatMap { first in rows.max().map { first...$0 } }

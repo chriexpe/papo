@@ -58,6 +58,7 @@ import UIKit
         changedAt = nil
         hasClosedMenu = false
         notes = []
+        list?.list.slowestLayout = 0
         probe.start { [weak self] in self?.afterFrame() }
     }
 
@@ -129,6 +130,7 @@ import UIKit
         let verdict = Verdict(moment, frames: probe.frames, changedAt: changedAt ?? 0)
         if let list {
             notes.append("rows of a wrong height: \(list.wrongHeights)")
+            notes.append("slowest layout in ms: \(list.list.slowestLayout * 1000)")
             notes.append("finger let go at: \(list.releaseSpeed)")
             notes.append("fling is due to go on for: \(list.flingDistance)")
         }

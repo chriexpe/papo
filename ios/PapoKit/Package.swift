@@ -9,7 +9,8 @@ let package = Package(
     name: "PapoKit",
     platforms: [.iOS(.v26)],
     products: [
-        .library(name: "PapoModel", targets: ["PapoModel"])
+        // Both: the app names the SDK's types as well.
+        .library(name: "PapoKit", targets: ["PapoModel", "PapoFFI"])
     ],
     targets: [
         .systemLibrary(name: "papo_ffiFFI"),

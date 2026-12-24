@@ -135,10 +135,8 @@ public final class ConversationWindow {
                 messageIds: report.messageIds,
                 continuity: report.isJump ? .discontinuous : .continuous)
             answer = .accepted
-        } catch FfiTimelineError.StaleSnapshot {
-            answer = .stale
         } catch {
-            answer = .failed
+            answer = error.isStaleImage ? .stale : .failed
         }
         reports.answered(report, answer)
         reportSeen()

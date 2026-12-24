@@ -2,6 +2,8 @@
 //! way at a time; a refused one goes again from newer rows, a failed one waits for other rows.
 //! Whether the reader can see the rows at all is the screen's to say.
 
+import PapoFFI
+
 /// The messages last reported by one window, and what the next report says.
 struct ReadingReports {
     struct Report: Equatable {
@@ -57,5 +59,17 @@ struct ReadingReports {
             break
         }
         hasJumped = hasJumped || report.isJump
+    }
+}
+
+extension Error {
+    /// Whether the SDK refused a report because it has newer rows than the reported ones. Another
+    /// image always follows. The window says so when it knows them already, the history below it
+    /// when it published them a moment ago.
+    var isStaleImage: Bool {
+        switch self as? FfiTimelineError {
+        case .StaleSnapshot, .History(.staleSnapshot), .Reading(.History(.staleSnapshot)): true
+        default: false
+        }
     }
 }

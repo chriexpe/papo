@@ -1,3 +1,4 @@
+import PapoFFI
 import Testing
 
 @testable import PapoModel
@@ -47,6 +48,15 @@ private final class Reader {
         #expect(reader.due(seen: ["1"], revision: 1) == nil, "the same image")
         let again = try #require(reader.due(seen: ["1"], revision: 2))
         #expect(again.isJump)
+    }
+
+    @Test func everyFormOfAStaleImageCounts() {
+        #expect(FfiTimelineError.StaleSnapshot.isStaleImage)
+        #expect(FfiTimelineError.History(reason: .staleSnapshot).isStaleImage)
+        #expect(
+            FfiTimelineError.Reading(reason: .History(reason: .staleSnapshot)).isStaleImage)
+        #expect(!FfiTimelineError.Reading(reason: .History(reason: .cache)).isStaleImage)
+        #expect(!FfiTimelineError.Released.isStaleImage)
     }
 
     @Test func aFailedReportWaitsForOtherMessages() throws {

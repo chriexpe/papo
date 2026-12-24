@@ -68,7 +68,7 @@ extension TimelineState {
                     try await timeline.reportVisible(
                         stamp: current.stamp, messageIds: new, continuity: .discontinuous)
                     isAccepted = true
-                } catch FfiTimelineError.StaleSnapshot {
+                } catch  where error.isStaleImage {
                     try await eventually { state.image?.revision != current.revision }
                 }
             }

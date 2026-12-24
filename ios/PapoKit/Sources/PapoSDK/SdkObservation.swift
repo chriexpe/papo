@@ -53,5 +53,7 @@ func withReleased<Resource: Sendable, Result>(
     return try await body(resource)
 }
 
+extension FfiChannelSubscription: SdkSubscription {}
+extension FfiServerListSubscription: SdkSubscription {}
 extension FfiTimelineSubscription: SdkSubscription {}
 extension FfiTimelineReadingSubscription: SdkSubscription {}

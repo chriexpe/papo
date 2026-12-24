@@ -3,6 +3,8 @@
 import Foundation
 import PapoFFI
 
+@testable import PapoSDK
+
 /// Keeps test credentials in memory. An actor finishes one call before the next, so every read is
 /// settled.
 private actor MemorySecretStore: FfiSecretStore {
@@ -21,17 +23,6 @@ private actor MemorySecretStore: FfiSecretStore {
     }
 }
 
-/// Runs a call that blocks its thread where Swift's shared threads don't have to wait for it.
-private func offSharedThreads<Value: Sendable>(
-    _ work: @escaping @Sendable () throws -> Value
-) async throws -> Value {
-    try await withCheckedThrowingContinuation { continuation in
-        DispatchQueue.global().async {
-            continuation.resume(with: Swift.Result { try work() })
-        }
-    }
-}
-
 /// Signs in on a fresh server with a little seeded history, runs `body`, and shuts it all down.
 @MainActor
 func withProofServer(
@@ -44,7 +35,7 @@ func withProofServer(
     defer { try? FileManager.default.removeItem(at: directory) }
 
     let config = FfiProofConfig(messagesPerChannel: messages, members: 8, channels: 3)
-    let proof = try await offSharedThreads {
+    let proof = try await runBlocking {
         try FfiProductionProof.open(
             directory: directory.path, config: config, store: MemorySecretStore())
     }
@@ -56,7 +47,7 @@ func withProofServer(
     } catch {
         outcome = .failure(error)
     }
-    try await offSharedThreads { try proof.shutdown() }
+    try await runBlocking { try proof.shutdown() }
     try outcome.get()
 }
 

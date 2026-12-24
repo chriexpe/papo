@@ -89,8 +89,8 @@ import UIKit
         return switch cue {
         case .nothing: true
         case .arrival: list.hasArrived
-        // More than any composer covers.
-        case .keyboard: list.covered.bottom > 200
+        // More than any draft adds.
+        case .keyboard: list.rise > 200
         case .drag: list.isHeld
         case .fling: list.list.isDecelerating
         case .flingToOldest: list.list.isDecelerating && list.roomAbove < 500
@@ -116,6 +116,9 @@ import UIKit
         case .closeKeyboard:
             // Without `@FocusState`, which Apple lists as broken in these bars on iOS 26.1.
             list?.view.window?.endEditing(true)
+        case .stall:
+            // The fling then comes to several rows at once that nobody has measured.
+            Thread.sleep(forTimeInterval: 0.1)
         }
     }
 

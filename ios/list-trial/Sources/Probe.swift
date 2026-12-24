@@ -61,14 +61,17 @@ final class Probe {
         frame.composerStart = composerTop
         // Not `visibleCells`: Apple does not say whether a row that an animation takes off the
         // screen still counts as one.
+        let screen = list.window?.bounds.height ?? 0
         frame.rows = list.subviews
             .compactMap { view in
                 guard let number = (view as? MessageCell)?.number,
-                    let drawn = view.layer.presentation(), !drawn.isHidden, drawn.opacity > 0,
-                    drawn.frame.intersects(drawnList.bounds)
+                    let drawn = view.layer.presentation(), !drawn.isHidden, drawn.opacity > 0
                 else { return nil }
+                // The list is taller than the screen.
                 let top = drawn.frame.minY - drawnList.bounds.minY + listTop
-                return Frame.Row(number: number, top: top, bottom: top + drawn.frame.height)
+                let bottom = top + drawn.frame.height
+                guard bottom > 0, top < screen else { return nil }
+                return Frame.Row(number: number, top: top, bottom: bottom)
             }
             .sorted { $0.top < $1.top }
 
@@ -79,7 +82,9 @@ final class Probe {
         frame.messageCount = controller.messages.count
         frame.newest = controller.messages.last?.number ?? 0
         frame.movedByLayout = list.takeMovementByLayout()
-        if list.isDragging {
+        // UIKit calls a list dragged until its fling has come to rest, and tracked from the first
+        // touch, before the rows go with the finger.
+        if list.isTracking, list.isDragging {
             frame.finger = list.panGestureRecognizer.translation(in: list.superview).y
         }
         frame.isDecelerating = list.isDecelerating

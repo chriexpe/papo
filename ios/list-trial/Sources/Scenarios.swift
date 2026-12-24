@@ -32,6 +32,8 @@ enum Change: Equatable {
     case addCardsAbove
     case setDraft(String)
     case closeKeyboard
+    /// Nothing is drawn for a tenth of a second.
+    case stall
 }
 
 /// What the app waits for, before the change or to know that the test's finger was there.
@@ -61,15 +63,16 @@ struct Moment {
 }
 
 enum Scenario: String {
-    case newest, short, saved, unseen, older, keyboard, keyboardReading, draft, cards, arrival
-    case arrivalReading, jump, menu
+    case newest, short, saved, savedLate, unseen, stall, older, keyboard, keyboardReading, draft
+    case cards, arrival, arrivalReading, jump, menu
 
     var messageCount: Int { self == .short ? 200 : 10_000 }
 
     /// The first moment is always the page coming in, with the list at this place.
     var opening: Place {
         switch self {
-        case .saved, .unseen, .keyboardReading, .cards: .message(1_200, below: -60)
+        case .saved, .unseen, .stall, .keyboardReading, .cards: .message(1_200, below: -60)
+        case .savedLate: .message(9_900, below: -60)
         // About 900 points below the first message: a fling is under way before it gets there, and
         // goes past it.
         case .older: .message(8, below: 0)
@@ -79,10 +82,12 @@ enum Scenario: String {
 
     var moments: [Moment] {
         switch self {
-        case .newest, .short, .saved:
+        case .newest, .short, .saved, .savedLate:
             []
         case .unseen:
             [Moment(name: "fling to newer rows", rule: .unbroken, cue: .fling)]
+        case .stall:
+            [Moment(name: "fling over a stall", rule: .unbroken, cue: .fling, change: .stall)]
         case .older:
             [
                 Moment(

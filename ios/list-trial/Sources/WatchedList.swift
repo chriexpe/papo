@@ -1,6 +1,6 @@
-//! A collection view that notices when its own layout moves the rows on the screen. A finger or its
-//! momentum sets the offset before the layout runs, so neither has a part in that, and no frame has
-//! to come in time for it.
+//! A collection view that tells its layout which rows it shows, and that notices when this layout
+//! moves them. A finger or its momentum sets the offset before the layout runs, so neither has a part
+//! in that, and no frame has to come in time for it.
 
 import UIKit
 
@@ -10,6 +10,9 @@ final class WatchedList: UICollectionView {
 
     override func layoutSubviews() {
         movedByLayout += movement { super.layoutSubviews() }
+        let rows = indexPathsForVisibleItems.map(\.item)
+        let layout = collectionViewLayout as? MessageListLayout
+        layout?.shownRows = rows.min().flatMap { first in rows.max().map { first...$0 } }
     }
 
     /// How far the layout has moved the rows since this was last asked.

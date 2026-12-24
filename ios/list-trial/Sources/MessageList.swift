@@ -8,7 +8,7 @@ import ChatLayout
 import SwiftUI
 import UIKit
 
-/// The list has to go on behind the bars, so it is told what they cover.
+/// The list goes on behind the bars and past the screen, so it is told what that hides.
 struct MessageList: UIViewControllerRepresentable {
     let trial: Trial
     let covered: Covered
@@ -25,17 +25,16 @@ struct MessageList: UIViewControllerRepresentable {
     }
 }
 
-/// What the bars and the keyboard cover of the list, in points.
+/// How much of the list nobody sees, in points: from its upper edge to the end of the title, and
+/// from the composer's upper edge to its lower one.
 struct Covered: Equatable {
     var top: CGFloat = 0
     var bottom: CGFloat = 0
-    /// The same while a change is still on its way: SwiftUI moves the composer in steps.
-    var bottomNow: CGFloat = 0
 }
 
 final class MessageListController: UIViewController {
     let list: WatchedList
-    private let layout: CollectionViewChatLayout
+    private let layout: MessageListLayout
     private(set) var messages: [Message]
     private let opening: Place
     private let evenGuess: CGFloat?
@@ -45,19 +44,17 @@ final class MessageListController: UIViewController {
     private(set) var isMenuOpen = false
     /// How fast the finger last let go of the list, in points a second.
     private(set) var releaseSpeed: CGFloat = 0
-    /// Where the list was sent last. It rounds to pixels, and the many small steps of a keyboard
-    /// would add that up.
-    private var exactOffset: CGFloat = 0
+    private var openingTop: CGFloat = 0
 
     var covered = Covered() {
-        didSet {
-            // In the layout pass of the same frame, so that rows and composer are drawn together.
-            if covered != oldValue { viewIfLoaded?.setNeedsLayout() }
-        }
+        didSet { if covered != oldValue { viewIfLoaded?.setNeedsLayout() } }
     }
 
+    /// How much higher the composer is than when the page came in.
+    var rise: CGFloat { list.contentInset.top - openingTop }
+
     init(_ messages: [Message], at opening: Place, evenGuess: CGFloat?) {
-        let layout = CollectionViewChatLayout()
+        let layout = MessageListLayout()
         self.layout = layout
         list = WatchedList(frame: .zero, collectionViewLayout: layout)
         self.messages = messages
@@ -113,35 +110,19 @@ final class MessageListController: UIViewController {
             let isResized = list.frame != view.bounds
             if isResized { list.frame = view.bounds }
             let insets = UIEdgeInsets(
-                top: covered.top, left: 0, bottom: hasArrived ? covered.bottomNow : covered.bottom,
-                right: 0)
-            if !isPlaced {
-                isPlaced = true
-                cover(insets)
-                // Only now, so that no row is made for a place where the list does not open.
-                list.dataSource = self
-                go(to: opening)
-            } else if isResized || insets != list.contentInset {
-                follow(insets)
-            }
+                top: covered.top, left: 0, bottom: covered.bottom, right: 0)
+            guard isResized || insets != list.contentInset || !isPlaced else { return }
+            // The whole list goes along with the composer, so this moves no row: it only leaves
+            // room to scroll the first one out from under the title.
+            list.contentInset = insets
+            list.verticalScrollIndicatorInsets = insets
+            guard !hasArrived else { return }
+            openingTop = insets.top
+            // Only now, so that no row is made for a place where the list does not open.
+            if !isPlaced { list.dataSource = self }
+            isPlaced = true
+            go(to: opening)
         }
-    }
-
-    private func cover(_ insets: UIEdgeInsets) {
-        list.contentInset = insets
-        list.verticalScrollIndicatorInsets = insets
-    }
-
-    /// The rows go along with the composer, also while older ones are read.
-    private func follow(_ insets: UIEdgeInsets) {
-        let growth = insets.bottom - list.contentInset.bottom
-        let start =
-            abs(exactOffset - list.contentOffset.y) < 1 ? exactOffset : list.contentOffset.y
-        cover(insets)
-        guard hasArrived else { return go(to: opening) }
-        guard !isMoving else { return }
-        exactOffset = max(-insets.top, min(start + growth, end))
-        list.contentOffset.y = exactOffset
     }
 
     /// At once and without the way there. ChatLayout measures the rows of that place in this call,
@@ -156,7 +137,6 @@ final class MessageListController: UIViewController {
                     indexPath: path(at: number - messages[0].number), edge: .top, offset: below)
             }
         UIView.performWithoutAnimation { layout.restoreContentOffset(with: target) }
-        exactOffset = list.contentOffset.y
     }
 
     private var end: CGFloat {
@@ -176,9 +156,7 @@ final class MessageListController: UIViewController {
         return releaseSpeed / 1000 * rate / (1 - rate)
     }
 
-    var isHeld: Bool { list.isTracking || list.isDragging }
-
-    private var isMoving: Bool { isHeld || list.isDecelerating }
+    var isHeld: Bool { list.isTracking }
 
     // MARK: - What changes in it
 
@@ -210,8 +188,8 @@ final class MessageListController: UIViewController {
         }
     }
 
-    /// Two rows get taller: the one that is hidden by the title but still has its cell, and the one
-    /// above it, which has none and is measured only when it comes back.
+    /// Two rows get taller: the one that is off the screen but still has its cell, and the one above
+    /// it, which has none and is measured only when it comes back.
     func addCardsAbove() {
         guard let first = list.indexPathsForVisibleItems.min(), first.item > 0 else { return }
         let paths = [path(at: first.item - 1), first]

@@ -26,6 +26,11 @@ import XCTest
         expectStill(try open("saved"))
     }
 
+    /// The list once crashed at the last rows of a long history, and only there.
+    func testOpensAtASavedPlaceFarDown() throws {
+        expectStill(try open("savedLate"))
+    }
+
     func testOlderMessagesComeInDuringAFling() throws {
         try olderMessagesComeInDuringAFling()
     }
@@ -37,10 +42,9 @@ import XCTest
         expectStill(try open("short"))
     }
 
-    /// From a saved place down, no row has been measured yet. ChatLayout's source suggests that a
-    /// fast fling jumps there.
+    /// From a saved place down, no row has been measured yet.
     func testFlingThroughUnseenRows() throws {
-        try flingThroughUnseenRows()
+        try flingThroughUnseenRows("unseen")
     }
 
     // The same three with one guess for every row. If these fail and the ones above pass, the list
@@ -55,7 +59,12 @@ import XCTest
     }
 
     func testFlingThroughUnseenRowsWithoutGoodGuesses() throws {
-        try flingThroughUnseenRows(evenGuess: evenGuess)
+        try flingThroughUnseenRows("unseen", evenGuess: evenGuess)
+    }
+
+    /// After a frame that comes late, new rows are measured in the middle of the screen.
+    func testFlingOverAStallWithoutGoodGuesses() throws {
+        try flingThroughUnseenRows("stall", evenGuess: evenGuess)
     }
 
     func testKeyboardAtTheNewestMessage() throws {
@@ -84,7 +93,7 @@ import XCTest
         let taller = try step()
         expectStill(taller)
         XCTAssertEqual(
-            taller["content grew by"], 104, accuracy: 2, "the row under the title got its card")
+            taller["content grew by"], 104, accuracy: 2, "the row above the screen got its card")
         let back = try step { drag(by: 400) }
         expectInPlace(back)
         // Its height was only a guess until now, so other new rows can change this number too.
@@ -144,8 +153,8 @@ import XCTest
             abs(fling["insert moved the rows by"]), 1, "going in, they moved nothing")
     }
 
-    private func flingThroughUnseenRows(evenGuess: Int? = nil) throws {
-        _ = try open("unseen", evenGuess: evenGuess)
+    private func flingThroughUnseenRows(_ scenario: String, evenGuess: Int? = nil) throws {
+        _ = try open(scenario, evenGuess: evenGuess)
         let fling = try step { app.swipeUp(velocity: flingSpeed) }
         expectInPlace(fling)
         expectWholeFling(fling)

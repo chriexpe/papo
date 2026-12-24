@@ -8,21 +8,39 @@ struct TrialScreen: View {
     @Environment(Trial.self) private var trial
 
     var body: some View {
-        // UIKit does not reliably hear of SwiftUI's bars and keyboard, so they are read here.
         GeometryReader { page in
             let bars = page.safeAreaInsets
-            InSteps(animatableData: bars.bottom) { bottom in
-                MessageList(
-                    trial: trial,
-                    covered: Covered(top: bars.top, bottom: bars.bottom, bottomNow: bottom))
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                composer.background {
+                    list(titleEnd: bars.top, height: page.size.height + bars.top + bars.bottom)
+                }
             }
-            .ignoresSafeArea()
         }
-        // Without spacing, a bar's edge is where the list's inset ends.
         .safeAreaBar(edge: .top, spacing: 0) { title }
-        .safeAreaBar(edge: .bottom, spacing: 0) { composer }
         .toolbarVisibility(.hidden, for: .navigationBar)
     }
+
+    /// The list hangs on the composer, `height` being the screen's: whatever moves the composer, the
+    /// keyboard or a longer draft, takes the rows along in the same frames. UIKit is not told in time
+    /// how far the keyboard has come, so a list that moves itself jumps ahead.
+    ///
+    /// It ends well below the composer's upper edge, behind it, and begins above the screen. So rows
+    /// that a closing keyboard brings back are there already.
+    private func list(titleEnd: CGFloat, height: CGFloat) -> some View {
+        GeometryReader { composer in
+            let top = composer.frame(in: .global).minY - height
+            MessageList(
+                trial: trial,
+                covered: Covered(top: titleEnd - top, bottom: Self.behindComposer)
+            )
+            .frame(height: height + Self.behindComposer)
+            .offset(y: -height)
+        }
+    }
+
+    /// More than the tallest composer and the edge of the screen below it.
+    private static let behindComposer: CGFloat = 240
 
     private var title: some View {
         HStack(spacing: 16) {
@@ -49,17 +67,6 @@ struct TrialScreen: View {
             .padding(.vertical, 6)
             .background { Marker { trial.probe.composer = $0 } }
     }
-}
-
-/// While SwiftUI animates a number, this makes its content anew for each frame, with the number on
-/// its way. It does that with the keyboard's height in the same frames in which it moves the
-/// composer. Sending the list to the end in one UIKit animation would take away the rows that leave
-/// the screen before they have left it.
-private struct InSteps<Content: View>: View, nonisolated Animatable {
-    nonisolated var animatableData: CGFloat
-    @ViewBuilder let content: (CGFloat) -> Content
-
-    var body: some View { content(animatableData) }
 }
 
 /// An empty view of the size of what it lies behind: the probe looks up where that is drawn.

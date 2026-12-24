@@ -36,6 +36,11 @@ struct Frame {
     var isDecelerating = false
     var isMenuOpen = false
 
+    /// What moves the list.
+    enum Drive { case nothing, finger, momentum }
+
+    var drive: Drive { finger != nil ? .finger : isDecelerating ? .momentum : .nothing }
+
     /// Nothing moved from one to the other.
     func looksLike(_ other: Frame) -> Bool {
         isDrawn == other.isDrawn && rows == other.rows && offset == other.offset
@@ -89,14 +94,14 @@ struct Frame {
 
     static let columns =
         "time,offset,content,topInset,bottomInset,titleEnd,composerStart,anchorTop,anchorBottom,"
-        + "movedByLayout,finger,firstRow,lastRow,messages,decelerating,menu"
+        + "movedByLayout,finger,moved,firstRow,lastRow,messages,decelerating,menu"
 
-    /// One line of the file that is kept beside the recording.
-    func line(anchor: Int) -> String {
+    /// One line of the file that is kept beside the recording. `old` is the frame before.
+    func line(anchor: Int, since old: Frame) -> String {
         let place = row(anchor)
         let numbers: [CGFloat?] = [
             offset, contentHeight, topInset, bottomInset, titleEnd, composerStart, place?.top,
-            place?.bottom, movedByLayout, finger,
+            place?.bottom, movedByLayout, finger, movement(since: old),
         ]
         let counts: [Int?] = [
             rows.first?.number, rows.last?.number, messageCount, isDecelerating ? 1 : 0,

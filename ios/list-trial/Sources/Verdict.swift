@@ -17,8 +17,16 @@ struct Verdict {
         case notShown
         /// It came so late that nobody can tell.
         case tooSlow
+        /// A fling stood still in it, as if the frame before had been shown twice.
+        case stalled
 
-        var distance: CGFloat? { if case .off(let distance) = self { distance } else { nil } }
+        var distance: CGFloat? {
+            switch self {
+            case .off(let distance): distance
+            case .stalled: 0
+            case .notShown, .tooSlow: nil
+            }
+        }
     }
 
     /// From one frame to the next.
@@ -27,8 +35,8 @@ struct Verdict {
         let distance: CGFloat?
         /// How far the finger went that had the rows on it all the while.
         let finger: CGFloat?
-        /// No finger had them.
-        let isFree: Bool
+        /// What moved the list all the while. Nil in the step in which that changed.
+        let drive: Frame.Drive?
         let seconds: Double
     }
 
@@ -56,7 +64,7 @@ struct Verdict {
                 distance: moment.rule == .unbroken
                     ? new.movement(since: old) : new.movement(of: anchor, since: old),
                 finger: old.finger.flatMap { start in new.finger.map { $0 - start } },
-                isFree: old.finger == nil && new.finger == nil,
+                drive: old.drive == new.drive ? new.drive : nil,
                 seconds: max(new.time - old.time, 0.001))
         }
         self.moment = moment
@@ -140,31 +148,77 @@ struct Verdict {
     }
 
     /// The rows go where the finger goes, and a fling slows down as UIKit's do, up to its rest. What
-    /// the list's own layout does may show in neither. That it reports itself, to the pixel.
+    /// the list's own layout does may show in neither. That it reports itself, to the pixel, also
+    /// where a stalled frame leaves the steps around it hard to judge.
     private static func unbroken(_ frames: [Frame], steps: [Step]) -> [Judgment] {
         guard !frames.isEmpty else { return [] }
+        var stall = Stall()
         let judged = steps.indices.map { index -> Judgment in
             let step = steps[index]
             guard let distance = step.distance else { return lost(in: index, frames, steps) }
             let byLayout = abs(frames[index + 1].movedByLayout)
-            if let finger = step.finger {
+            if step.drive != .momentum { stall = Stall() }
+            switch step.drive {
+            case nil:
+                // The rows follow a finger that comes or goes only partly.
+                return .off(byLayout)
+            case .nothing:
+                return .off(max(byLayout, abs(distance)))
+            case .finger:
+                let finger = step.finger ?? 0
                 return .off(max(byLayout, abs(distance - finger) - room(for: finger)))
+            case .momentum:
+                let ahead = steps[index...].prefix { $0.drive == .momentum }
+                if let gap = ahead.firstIndex(where: { $0.distance == nil }) {
+                    return lost(in: gap, frames, steps)
+                }
+                let way = ahead.reduce(0) { $0 + ($1.distance ?? 0) }
+                // Apple does not say by which clock UIKit moves a fling. While the frames come in
+                // time, that makes no difference. Around a late one, a step may be a refresh longer
+                // or shorter.
+                let isLate = steps[max(0, index - 1)...index].contains {
+                    $0.seconds > refresh * 1.5
+                }
+                let gone = way < 0 ? -distance : distance
+                let error = stall.error(
+                    gone: gone, due: abs(way) * share(of: step.seconds),
+                    aRefresh: abs(way) * share(of: refresh), isLate: isLate)
+                if stall.isNow, byLayout <= tolerance { return .stalled }
+                return .off(max(byLayout, error))
             }
-            // In the step in which the finger comes or goes, the rows follow it only partly.
-            guard step.isFree else { return .off(byLayout) }
-            let ahead = steps[index...].prefix(while: \.isFree)
-            if let gap = ahead.firstIndex(where: { $0.distance == nil }) {
-                return lost(in: gap, frames, steps)
-            }
-            let way = ahead.reduce(0) { $0 + ($1.distance ?? 0) }
-            let due = way * share(of: step.seconds)
-            // Apple does not say by which clock UIKit moves a fling. While the frames come in time,
-            // that makes no difference. Around a late one, a step may be a refresh longer or shorter.
-            let isLate = steps[max(0, index - 1)...index].contains { $0.seconds > refresh * 1.5 }
-            let leeway = isLate ? abs(way) * share(of: refresh) : 0
-            return .off(max(byLayout, abs(distance - due) - room(for: due) - leeway))
         }
         return [.off(0)] + judged
+    }
+
+    /// The steps of one fling. On a slow machine the list now and then shows the same place in two
+    /// frames, and then goes the way of both, or simply on from there. Nobody sees rows jump in that.
+    private struct Stall {
+        /// So many steps may make up for one.
+        private static let catchingUp = 3
+        /// The way that the last one left undone, in points.
+        private var owed: CGFloat = 0
+        private var stepsSince = catchingUp
+        private(set) var isNow = false
+
+        /// How far a step is from what a fling does, in points, all counted along its way.
+        mutating func error(gone: CGFloat, due: CGFloat, aRefresh: CGFloat, isLate: Bool)
+            -> CGFloat
+        {
+            let room = Verdict.room(for: due)
+            isNow = abs(gone) <= Verdict.tolerance && due > room
+            if isNow {
+                owed += due
+                stepsSince = 0
+                return 0
+            }
+            guard stepsSince < Self.catchingUp else {
+                return abs(gone - due) - room - (isLate ? aRefresh : 0)
+            }
+            stepsSince += 1
+            let most = due + owed + room + aRefresh
+            owed = max(0, owed + due - gone)
+            return max(-gone, gone - most)
+        }
     }
 
     /// What a step may differ by, in points. A line of text is about twenty.
@@ -206,6 +260,7 @@ struct Verdict {
             "out of place: \(out.count)",
             "not shown: \(lost.count - tooSlow)",
             "too slow to judge: \(tooSlow)",
+            "stalled: \(judgments.count { if case .stalled = $0 { true } else { false } })",
             "furthest out: \(text(distances.compactMap(\.self).max()))",
             "ended off by: \(text(endedOffBy))",
             "largest step: \(text(steps.compactMap { $0.distance.map(abs) }.max()))",
@@ -230,13 +285,15 @@ struct Verdict {
         case .oneWay: lines += glide(of: frames.map { $0.row(anchor)?.top })
         case .unbroken:
             let byLayout = frames.dropFirst().map { abs($0.movedByLayout) }
-            let release = frames.lastIndex { $0.finger != nil } ?? 0
-            let leaving = steps.dropFirst(release).first?.distance ?? 0
-            let after = steps.dropFirst(release + 1).compactMap(\.distance).reduce(0, +)
+            let fling = steps.filter { $0.drive == .momentum }.compactMap(\.distance).reduce(0, +)
+            let start = steps.indices.first {
+                steps[$0].drive == nil && frames[$0 + 1].drive == .momentum
+            }
+            let leaving = start.flatMap { steps[$0].distance } ?? 0
             lines.append("layout moved the rows by: \(text(byLayout.max()))")
             // The step in which the finger leaves may be its own or the fling's.
-            lines.append("went on for at least: \(text(abs(after)))")
-            lines.append("went on for at most: \(text(abs(leaving + after)))")
+            lines.append("went on for at least: \(text(abs(fling)))")
+            lines.append("went on for at most: \(text(abs(leaving + fling)))")
         }
         if !out.isEmpty || !lost.isEmpty {
             let places = out.prefix(8).map { "#\($0) by \(text(distances[$0]))" }
@@ -248,7 +305,10 @@ struct Verdict {
 
     /// Every judged frame, for the file beside the recording.
     var log: String {
-        ([Frame.columns] + frames.map { $0.line(anchor: anchor) }).joined(separator: "\n") + "\n"
+        let lines = frames.indices.map { index in
+            frames[index].line(anchor: anchor, since: frames[max(0, index - 1)])
+        }
+        return ([Frame.columns] + lines).joined(separator: "\n") + "\n"
     }
 
     private var endedOffBy: CGFloat? {

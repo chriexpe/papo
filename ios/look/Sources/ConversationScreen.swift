@@ -28,6 +28,7 @@ struct ConversationScreen: View {
         // the keyboard opens.
         ScrollViewReader { place in
             list(place)
+                .overlay { TopFade(colour: .papoContent) }
                 .overlay(alignment: .top) { Halo(edge: .top, strength: catchUp.above) }
                 .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: catchUp.below) }
                 .overlay(alignment: .bottomTrailing) { shortcuts(place) }

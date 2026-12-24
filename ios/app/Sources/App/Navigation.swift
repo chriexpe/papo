@@ -1,0 +1,44 @@
+//! Where the user is: the place under the tab bar, and the pages pushed over each place.
+
+import PapoFFI
+import SwiftUI
+
+enum Place: CaseIterable, Identifiable {
+    case chats, servers
+
+    var id: Self { self }
+
+    var name: LocalizedStringKey {
+        switch self {
+        case .chats: "Chats"
+        case .servers: "Servers"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .chats: "hash"
+        case .servers: "stack"
+        }
+    }
+}
+
+enum Page: Hashable {
+    case conversation(account: FfiAccountId, channelId: String)
+}
+
+@Observable
+final class Navigation {
+    var place = Place.chats
+    private var pages: [Place: [Page]] = [:]
+
+    /// The pages pushed over a place, the newest last.
+    subscript(pagesOver place: Place) -> [Page] {
+        get { pages[place, default: []] }
+        set { pages[place] = newValue }
+    }
+
+    func open(_ page: Page) {
+        self[pagesOver: place].append(page)
+    }
+}

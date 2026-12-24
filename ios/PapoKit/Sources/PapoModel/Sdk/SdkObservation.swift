@@ -64,6 +64,7 @@ extension FfiAuthSubscription: SdkSubscription {}
 extension FfiCapabilitySubscription: SdkSubscription {}
 extension FfiChannelSubscription: SdkSubscription {}
 extension FfiConnectionSubscription: SdkSubscription {}
+extension FfiMediaChanges: SdkSubscription {}
 extension FfiMemberGroupSubscription: SdkSubscription {}
 extension FfiMemberSubscription: SdkSubscription {}
 extension FfiServerListSubscription: SdkSubscription {}

@@ -1,0 +1,72 @@
+//! The places under Apple's tab bar, each with its own stack of pages.
+
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        @Bindable var navigation = model.navigation
+        TabView(selection: $navigation.place) {
+            ForEach(Place.allCases) { place in
+                Tab(place.name, image: place.icon, value: place) {
+                    PlaceStack(place: place) { screen(place) }
+                }
+            }
+        }
+        .task { await model.follow() }
+        .onChange(of: phase) { _, phase in
+            switch phase {
+            // A connection may have died while the app was suspended.
+            case .active: model.accounts.reconnectAll()
+            case .background: saveDrafts()
+            default: break
+            }
+        }
+    }
+
+    @ViewBuilder private func screen(_ place: Place) -> some View {
+        switch place {
+        case .chats: ChatsScreen()
+        case .servers: ServersScreen()
+        }
+    }
+
+    /// iOS suspends the app within seconds unless it asks for the time to finish.
+    private func saveDrafts() {
+        let time = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await model.open.saveDrafts()
+            UIApplication.shared.endBackgroundTask(time)
+        }
+    }
+}
+
+/// One place with the pages pushed over it.
+private struct PlaceStack<Root: View>: View {
+    let place: Place
+    @ViewBuilder let root: Root
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var navigation = model.navigation
+        NavigationStack(path: $navigation[pagesOver: place]) {
+            root
+                .background(SwipeBack())
+                // The place decides, not the page: then the bar returns together with the place.
+                .toolbarVisibility(
+                    navigation[pagesOver: place].isEmpty ? .visible : .hidden, for: .tabBar
+                )
+                .navigationDestination(for: Page.self) { page in screen(page) }
+        }
+    }
+
+    @ViewBuilder private func screen(_ page: Page) -> some View {
+        switch page {
+        case .conversation(let account, let channelId):
+            ConversationScreen(account: account, channelId: channelId)
+        }
+    }
+}

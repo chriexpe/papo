@@ -1,0 +1,64 @@
+//! Opening the SDK's client on this device's profile, and what shows until it is open.
+
+import Foundation
+import PapoFFI
+import PapoModel
+import SwiftUI
+
+@Observable
+final class Launch {
+    enum State {
+        case opening
+        case open(AppModel)
+        case failed
+    }
+
+    private(set) var state = State.opening
+
+    /// Does nothing once it is open: one profile takes one client.
+    func open() async {
+        if case .open = state { return }
+        state = .opening
+        do {
+            let config = ffiClientConfig(dataRoot: try Self.profile().path)
+            let client = try await FfiClient.opened {
+                try FfiClient.open(config: config, store: KeychainStore())
+            }
+            state = .open(AppModel(client: client))
+        } catch {
+            state = .failed
+        }
+    }
+
+    /// The SDK's private folder. A backup leaves it out: it holds what the servers have too, and
+    /// sign-ins never leave the device, so a restored copy could not use it.
+    private static func profile() throws -> URL {
+        var folder = URL.applicationSupportDirectory.appending(path: "Papo")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        return folder
+    }
+}
+
+struct LaunchView: View {
+    let launch: Launch
+
+    var body: some View {
+        Group {
+            switch launch.state {
+            case .opening:
+                Color.papoSidebar.ignoresSafeArea()
+            case .open(let model):
+                RootView().environment(model)
+            case .failed:
+                Notice("Papo couldn’t open its data on this device.") {
+                    Button("Retry") { Task { await launch.open() } }
+                }
+                .screenColour(.papoSidebar)
+            }
+        }
+        .task { await launch.open() }
+    }
+}

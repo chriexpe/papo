@@ -64,7 +64,10 @@ struct ActivityScreen: View {
         )
         .contentShape(.rect)
         .contextMenu {
-            if unread { Button("Mark notification as read", image: "check") {} }
+            if unread {
+                Button("Mark notification as read", image: "check") {}
+                    .tint(.primary)
+            }
         }
         .padding(.bottom, 2)
     }

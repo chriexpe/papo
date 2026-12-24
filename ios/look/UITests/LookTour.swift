@@ -147,7 +147,7 @@ import XCTest
         rest(0.6)
 
         app.buttons["Go to the oldest unread message"].tap()
-        rest(1.4)
+        rest(2.2)
         keep("oldest-skipped")
         XCTAssert(app.staticTexts["Tart or sorbet?"].isHittable, "the hourglass goes to the oldest")
         XCTAssert(app.buttons["Show the call"].exists, "the call folds while older ones are read")
@@ -159,6 +159,13 @@ import XCTest
         keep("newest")
         expectNewestAboveComposer("back at the newest message")
         XCTAssert(app.buttons["Leave the call"].exists, "the call unfolds at the newest message")
+        // A little up and back again with the finger, past the point where the call folds.
+        drag(from: 0.4, to: 0.55)
+        drag(from: 0.55, to: 0.35)
+        rest(0.8)
+        keep("newest-by-finger")
+        expectNewestAboveComposer("back with the finger")
+        XCTAssert(app.buttons["Leave the call"].exists, "the call unfolds for a finger too")
         app.staticTexts["Save me three for the tart."].press(forDuration: 0.9)
         rest(1)
         keep("message-menu")
@@ -177,13 +184,20 @@ import XCTest
             menuEnd, composerStart - gap, "the sources open a gap above the composer")
         point(in: app, 0.9, 0.2).tap()
         rest(0.8)
-        app.descendants(matching: .any)["message"].firstMatch.tap()
+        field.tap()
         rest(1.2)
         keep("typing")
         expectNewestAboveComposer("while typing")
         XCTAssert(app.buttons["Show the call"].exists, "the call folds while typing")
-        app.swipeDown(velocity: .fast)
+        app.typeText("Bring the big pot, the lids, both ladles and the long spoon please")
         rest(0.8)
+        keep("long-draft")
+        expectNewestAboveComposer("while the draft grows")
+        // Down into the keyboard, which goes along with the finger.
+        drag(from: 0.3, to: 0.95)
+        rest(0.5)
+        keep("keyboard-gone")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "a swipe down puts the keyboard away")
 
         swipeBack()
         keep("after-swipe-back")
@@ -191,11 +205,14 @@ import XCTest
         XCTAssert(bar.isHittable, "the tab bar comes back with it")
     }
 
-    /// The last message ends 15 points above the composer: its own margin and the composer's.
+    /// From the last line of the newest message to the field, whose top rises as the draft grows.
     private func expectNewestAboveComposer(_ moment: String) {
-        let end = app.buttons["Not sent · tap to retry or discard"].firstMatch.frame.maxY
-        let composer = app.buttons["Photos and videos"].firstMatch.frame.minY
-        XCTAssertEqual(composer - end, 15, accuracy: 2, "the newest message \(moment)")
+        let end = app.staticTexts["Do we need the second burner?"].firstMatch.frame.maxY
+        XCTAssertEqual(field.frame.minY - end, 46, accuracy: 2, "the newest message \(moment)")
+    }
+
+    private var field: XCUIElement {
+        app.descendants(matching: .any)["message"].firstMatch
     }
 
     /// An open menu. None of the tour's places has another collection view while one is open.
@@ -204,6 +221,12 @@ import XCTest
     /// A row is one button, named by all of its text.
     private func row(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func drag(from start: CGFloat, to end: CGFloat) {
+        point(in: app, 0.6, start).press(
+            forDuration: 0.05, thenDragTo: point(in: app, 0.6, end))
+        rest(0.7)
     }
 
     private func swipeBack() {

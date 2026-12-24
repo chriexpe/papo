@@ -16,7 +16,10 @@ struct ChatsScreen: View {
                 ForEach(group.channels) { channel in
                     NavigationLink(value: Page.conversation(channel)) { row(channel) }
                         .buttonStyle(.plain)
-                        .contextMenu { ChannelMenu(channel: channel) }
+                        .contextMenu {
+                            // Its icons as in the menus that a tap opens.
+                            ChannelMenu(channel: channel).tint(.primary)
+                        }
                 }
             }
             voice

@@ -8,48 +8,96 @@ struct ConversationScreen: View {
 
     @Environment(LookModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var place = ScrollTrial.current.opening
-    @State private var hold = ListHold()
-    @State private var oldestAsked: Message.ID?
+    @State private var newest = NewestMessage()
     @State private var catchUp = CatchUp(skipped: Message.skipped)
     @State private var draft = ""
-    @State private var readingOlder = false
     @State private var callReopened = false
     @State private var topicShown = false
     @State private var people: PeoplePanel?
     @State private var opensYou = false
     @State private var pinsShown = false
     @State private var deleting: Message?
-    /// The messages on screen, and whether the list is on its way to one the person asked for.
     @State private var shown: [Message.ID] = []
-    @State private var gliding = false
+    /// The message that the hourglass is taking the list to.
+    @State private var goal: Message.ID?
     @FocusState private var typing: Bool
 
-    private var away: Bool { readingOlder || typing }
+    private var away: Bool { newest.isAway || typing }
     private var folded: Bool { away && !callReopened && model.call == .running }
 
     var body: some View {
-        list
-            .onChange(of: away) {
-                if !away { callReopened = false }
+        // Its `scrollTo` goes once. A `ScrollPosition` would keep its target and go there again when
+        // the call unfolds.
+        ScrollViewReader { place in
+            list(place)
+                .background(Color.papoContent)
+                .overlay(alignment: .top) { Halo(edge: .top, strength: catchUp.above) }
+                .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: catchUp.below) }
+                .overlay(alignment: .bottomTrailing) { shortcuts(place) }
+        }
+        .safeAreaBar(edge: .top) {
+            TopPill(folded: folded) { title }
+        }
+        .safeAreaBar(edge: .bottom) {
+            Composer(channel: channel, draft: $draft, typing: $typing)
+        }
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        // iOS may drop a page that is pushed while a sheet is still closing.
+        .sheet(item: $people, onDismiss: { openYouIfAsked() }) { panel in
+            PeopleSheet(panel: panel) { opensYou = true }
+        }
+        .sheet(isPresented: $pinsShown) { PinsSheet() }
+        .sheet(item: $deleting) { DeleteSheet(message: $0) }
+    }
+
+    private func list(_ place: ScrollViewProxy) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Message.tonight) { message in
+                    if message.id == Message.skipped.first { NewMessagesLine() }
+                    MessageRow(
+                        message: message, openProfile: { people = .person(message.author) },
+                        delete: { deleting = message })
+                }
             }
-            .background(Color.papoContent)
-            .overlay(alignment: .top) { Halo(edge: .top, strength: catchUp.above) }
-            .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: catchUp.below) }
-            .overlay(alignment: .bottomTrailing) { shortcuts }
-            .safeAreaBar(edge: .top) {
-                TopPill(folded: folded) { title }
+            .scrollTargetLayout()
+            .padding(.bottom, 8)
+            .background { NewestMessageKeeper(newest: newest) }
+        }
+        // Without the role for size changes: `NewestMessage` answers those.
+        .defaultScrollAnchor(.bottom, for: .initialOffset)
+        .defaultScrollAnchor(.bottom, for: .alignment)
+        .onScrollTargetVisibilityChange(idType: Message.ID.self, threshold: 0.6) { shown in
+            self.shown = shown
+            readShown()
+        }
+        .onScrollPhaseChange { _, phase in
+            newest.changed(to: phase)
+            switch phase {
+            case .tracking, .interacting: goal = nil
+            case .idle: finishTheWay(place)
+            default: break
             }
-            .safeAreaBar(edge: .bottom) {
-                Composer(channel: channel, draft: $draft, typing: $typing)
-            }
-            .toolbarVisibility(.hidden, for: .navigationBar)
-            // iOS may drop a page that is pushed while a sheet is still closing.
-            .sheet(item: $people, onDismiss: { openYouIfAsked() }) { panel in
-                PeopleSheet(panel: panel) { opensYou = true }
-            }
-            .sheet(isPresented: $pinsShown) { PinsSheet() }
-            .sheet(item: $deleting) { DeleteSheet(message: $0) }
+            readShown()
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: newest.isAway) { readShown() }
+        .onChange(of: away) {
+            if !away { callReopened = false }
+        }
+    }
+
+    private func glide(to message: Message.ID, _ place: ScrollViewProxy) {
+        newest.leave()
+        withAnimation(.smooth) { place.scrollTo(message, anchor: .top) }
+    }
+
+    /// The list only guesses where a message is that it has not laid out, and on iOS 26 it can stop
+    /// half a screen short of it. From there it knows.
+    private func finishTheWay(_ place: ScrollViewProxy) {
+        guard let goal else { return }
+        self.goal = nil
+        if !shown.contains(goal) { glide(to: goal, place) }
     }
 
     private func openYouIfAsked() {
@@ -60,7 +108,7 @@ struct ConversationScreen: View {
 
     /// Messages that only fly past on the way to another one are not read.
     private func readShown() {
-        if !gliding { catchUp.saw(shown, in: Message.tonight.map(\.id)) }
+        if !newest.isPassingBy { catchUp.saw(shown, in: Message.tonight.map(\.id)) }
     }
 
     private var title: some View {
@@ -100,235 +148,19 @@ struct ConversationScreen: View {
         }
     }
 
-    private func row(_ message: Message) -> some View {
-        MessageRow(
-            message: message, openProfile: { people = .person(message.author) },
-            delete: { deleting = message })
-    }
-
-    private var shortcuts: some View {
-        CatchUpButtons(catchUp: catchUp, atNewest: !readingOlder) {
+    private func shortcuts(_ place: ScrollViewProxy) -> some View {
+        CatchUpButtons(catchUp: catchUp, atNewest: !newest.isAway) {
             guard let oldest = catchUp.skipped.first else { return }
-            goToOldest(oldest)
+            goal = oldest
+            glide(to: oldest, place)
         } goToNewest: {
-            goToNewest()
+            goal = nil
+            newest.comeBack()
         } clear: {
             catchUp.clear()
         }
         .padding(.trailing, 18)
         .padding(.bottom, 8)
-    }
-}
-
-// The arrangements of the list, for the trial.
-extension ConversationScreen {
-    @ViewBuilder fileprivate var list: some View {
-        switch ScrollTrial.current {
-        case .offset, .prompt: offsetList
-        case .clamp: clampList
-        case .untargeted: untargetedList
-        case .anchored: anchoredList
-        case .control: controlList
-        }
-    }
-
-    // MARK: offset
-
-    private var offsetList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) { rows }
-                .scrollTargetLayout()
-                .padding(.bottom, 8)
-        }
-        .scrollPosition($place)
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(.bottom, for: .alignment)
-        .onScrollTargetVisibilityChange(idType: Message.ID.self, threshold: 0.6) { shown in
-            self.shown = shown
-            readShown()
-        }
-        .onScrollPhaseChange { _, phase, context in
-            changed(to: phase, context.geometry)
-            keepToEnd(context.geometry)
-            readShown()
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, list in
-            noteReading(list)
-            keepToEnd(list)
-        }
-    }
-
-    private func keepToEnd(_ list: ScrollGeometry) {
-        guard list.containerSize.height > 0 else { return }
-        hold.endY = list.endY
-        guard hold.isMisplaced(past: list.past) else { return }
-        if ScrollTrial.current == .prompt {
-            place.scrollTo(y: list.endY)
-        } else {
-            // After this layout: a correction inside it can start the next one, without end.
-            Task { place.scrollTo(y: hold.endY) }
-        }
-    }
-
-    // MARK: clamp
-
-    private var clampList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) { rows }
-                .scrollTargetLayout()
-                .padding(.bottom, 8)
-                .background { EndClamp(hold: hold) }
-        }
-        .scrollPosition($place)
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(.bottom, for: .alignment)
-        .onScrollTargetVisibilityChange(idType: Message.ID.self, threshold: 0.6) { shown in
-            self.shown = shown
-            readShown()
-        }
-        .onScrollPhaseChange { _, phase, context in
-            changed(to: phase, context.geometry)
-            readShown()
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, list in
-            noteReading(list)
-            hold.endY = list.endY
-        }
-    }
-
-    // MARK: untargeted
-
-    private var untargetedList: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) { rowsThatReport }
-                    .padding(.bottom, 8)
-            }
-            .scrollPosition($place)
-            .defaultScrollAnchor(.bottom)
-            .onScrollPhaseChange { _, phase, context in
-                changed(to: phase, context.geometry)
-                readShown()
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, list in
-                noteReading(list)
-            }
-            .onChange(of: oldestAsked) { _, oldest in
-                guard let oldest else { return }
-                withAnimation(.smooth) { proxy.scrollTo(oldest, anchor: .top) }
-                oldestAsked = nil
-            }
-        }
-    }
-
-    /// Without a target layout there is no list-wide report of the rows on screen.
-    private var rowsThatReport: some View {
-        ForEach(Message.tonight) { message in
-            if message.id == Message.skipped.first { NewMessagesLine() }
-            row(message)
-                .onScrollVisibilityChange(threshold: 0.6) { visible in
-                    shown.removeAll { $0 == message.id }
-                    if visible { shown.append(message.id) }
-                    readShown()
-                }
-                .onDisappear { shown.removeAll { $0 == message.id } }
-        }
-    }
-
-    // MARK: anchored
-
-    private var anchoredList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) { rows }
-                .scrollTargetLayout()
-                .padding(.bottom, 8)
-        }
-        .scrollPosition($place)
-        .defaultScrollAnchor(.bottom)
-        .onScrollTargetVisibilityChange(idType: Message.ID.self, threshold: 0.6) { shown in
-            self.shown = shown
-            readShown()
-        }
-        .onScrollPhaseChange { _, phase, context in
-            changed(to: phase, context.geometry)
-            readShown()
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, list in
-            noteReading(list)
-            hold.endY = list.endY
-        }
-    }
-
-    // MARK: control
-
-    private var controlList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) { rows }
-                .scrollTargetLayout()
-                .padding(.bottom, 8)
-        }
-        .scrollPosition($place)
-        .defaultScrollAnchor(.bottom)
-        .onScrollTargetVisibilityChange(idType: Message.ID.self, threshold: 0.6) { shown in
-            self.shown = shown
-            readShown()
-        }
-        .onScrollPhaseChange { _, phase in
-            gliding = phase == .animating
-            readShown()
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .onScrollGeometryChange(for: Bool.self) { list in
-            ListLog.note(list)
-            return list.contentSize.height + list.contentInsets.bottom - list.visibleRect.maxY > 40
-        } action: { _, older in
-            readingOlder = older
-        }
-    }
-
-    // MARK: shared
-
-    private func changed(to phase: ScrollPhase, _ list: ScrollGeometry) {
-        gliding = phase == .animating
-        hold.changed(to: phase, list)
-        if phase == .idle { readingOlder = !list.isAtEnd }
-    }
-
-    /// At rest the bars may change the geometry, and must not be changed by it in turn: the call
-    /// folds while older messages are read, which moves the top bar's end.
-    private func noteReading(_ list: ScrollGeometry) {
-        ListLog.note(list)
-        if hold.moving { readingOlder = !list.isAtEnd }
-    }
-
-    private var rows: some View {
-        ForEach(Message.tonight) { message in
-            if message.id == Message.skipped.first { NewMessagesLine() }
-            row(message)
-        }
-    }
-
-    fileprivate func goToOldest(_ oldest: Message.ID) {
-        hold.follows = false
-        if ScrollTrial.current == .untargeted {
-            oldestAsked = oldest
-        } else {
-            withAnimation(.smooth) { place.scrollTo(id: oldest, anchor: .top) }
-        }
-    }
-
-    fileprivate func goToNewest() {
-        hold.returning = true
-        switch ScrollTrial.current {
-        case .offset, .prompt, .clamp, .anchored:
-            withAnimation(.smooth) { place.scrollTo(y: hold.endY) }
-        case .untargeted, .control:
-            withAnimation(.smooth) { place.scrollTo(edge: .bottom) }
-        }
     }
 }
 

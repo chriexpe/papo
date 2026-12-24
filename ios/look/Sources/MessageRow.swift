@@ -35,7 +35,7 @@ struct MessageRow: View {
         .padding(.vertical, message.mentionsYou ? 6 : 1)
         .background(message.mentionsYou ? Color.papoMention : .clear, in: shape)
         .contentShape(shape)
-        .contextMenu { menu }
+        .contextMenu { menu.tint(.primary) }
         .padding(.horizontal, 4)
         .padding(.top, message.starts ? 14 : 0)
     }

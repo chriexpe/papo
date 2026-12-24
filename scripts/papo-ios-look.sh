@@ -42,12 +42,15 @@ xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
     DidShowContinuousPathIntroduction -bool true
 
 status=0
-xcodebuild test-without-building "${project[@]}" -resultBundlePath "$out/trial.xcresult" \
-    -only-testing:PapoLookUITests/ScrollTrialTests \
-    -test-timeouts-enabled YES -maximum-test-execution-time-allowance 360 | tee "$result/trial.log" ||
-    status=1
-grep -h '^SCROLL' "$result/trial.log" > "$result/distances.txt" || true
-xcrun simctl spawn "$device" log show --last 1h --style compact \
-    --predicate 'subsystem == "papo.look.scroll"' > "$result/geometry.log" || true
-xcrun xcresulttool export attachments --path "$out/trial.xcresult" --output-path "$result/trial"
+for look in dark light; do
+    xcrun simctl ui "$device" appearance "$look"
+    xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$look.mp4" &
+    recording=$!
+    xcodebuild test-without-building "${project[@]}" -resultBundlePath "$out/$look.xcresult" \
+        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
+    # simctl writes the file's index only when it is interrupted.
+    kill -INT "$recording"
+    wait "$recording" || true
+    xcrun xcresulttool export attachments --path "$out/$look.xcresult" --output-path "$result/$look"
+done
 exit "$status"

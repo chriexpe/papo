@@ -11,8 +11,8 @@ public import PapoFFI
 public final class ConversationWindow {
     public let timeline = TimelineState()
 
-    /// Which history is loading, failed or exhausted.
-    public private(set) var history: HistoryPaging
+    /// Which history is loading, failed or exhausted. Changes only when one of those does.
+    public private(set) var history: HistoryProgress
 
     /// The catch-up block and the messages that arrived meanwhile; nil until read.
     public private(set) var reading: FfiTimelineReadingState?
@@ -26,9 +26,11 @@ public final class ConversationWindow {
 
     @ObservationIgnored private let window: FfiTimeline
     @ObservationIgnored private let session: FfiSession
-    @ObservationIgnored private var visible: Set<TimelineRowID> = []
-    @ObservationIgnored private var seen: (messageIds: [String], image: TimelineImage)?
+    @ObservationIgnored private var paging: HistoryPaging
     @ObservationIgnored private var reports = ReadingReports()
+    /// What the screen drew last, and the messages of it that count as seen.
+    @ObservationIgnored private var drawn: (rows: Range<Int>, image: TimelineImage)?
+    @ObservationIgnored private var seen: [String] = []
 
     init(
         _ window: FfiTimeline, of session: FfiSession, isLive: Bool, anchor: FfiReadingPosition?
@@ -37,7 +39,8 @@ public final class ConversationWindow {
         self.session = session
         self.isLive = isLive
         self.anchor = anchor
-        history = HistoryPaging(isLive: isLive)
+        paging = HistoryPaging(isLive: isLive)
+        history = paging.progress
     }
 
     /// Whether a window that is not live was read up to the newest message. Open a live one then:
@@ -48,22 +51,36 @@ public final class ConversationWindow {
 
     /// Follows the window until it ends or the task is cancelled. Throws what the SDK threw.
     public func follow() async throws {
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            group.addTask { try await self.followRows() }
-            group.addTask { try await self.followReading() }
-            try await group.waitForAll()
+        try await withThrowingTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                try await self.timeline.follow(self.window, of: self.session)
+                return true
+            }
+            group.addTask {
+                try await self.followReading()
+                return false
+            }
+            group.addTask {
+                try await self.followConnection()
+                return false
+            }
+            // The window ends with its rows, which also say why.
+            for try await isTheEnd in group where isTheEnd {
+                group.cancelAll()
+            }
         }
     }
 
-    /// The screen drew `image` and shows these rows of it.
+    /// The screen drew `image` and shows these rows of it, counted from the oldest.
+    ///
+    /// Call it for every image that is drawn, also when it shows the same rows as the one before,
+    /// and whenever other rows show. What the SDK refused for an older image goes again only then.
     ///
     /// `seen` are the messages shown well enough to count as read, top to bottom. Leave it empty
     /// while something covers them or the app is not in front, and call `readingInterrupted`.
-    public func rowsShown(
-        _ rows: [TimelineRowID], seen messageIds: [String], in image: TimelineImage
-    ) {
-        visible = Set(rows)
-        seen = (messageIds, image)
+    public func rowsShown(_ rows: Range<Int>, seen messageIds: [String], of image: TimelineImage) {
+        drawn = (rows, image)
+        seen = messageIds
         askForHistory()
         reportSeen()
     }
@@ -71,18 +88,30 @@ public final class ConversationWindow {
     /// The reader stopped looking or is about to jump: messages between the last ones seen and
     /// the next were skipped, not read.
     public func readingInterrupted() {
-        seen = nil
+        seen = []
         reports.jumped()
     }
 
     /// Fills a gap that failed, at once when it is near the visible rows.
     public func retry(_ gap: FfiHistoryGap) {
-        history.retry(gap)
+        paging.retry(gap)
         askForHistory()
     }
 
-    private func followRows() async throws {
-        try await timeline.follow(window, of: session, changed: askForHistory)
+    /// Loads the page past one end again after it failed, while the reader is near that end.
+    public func retry(_ direction: FfiTimelineDirection) {
+        paging.retry(direction)
+        askForHistory()
+    }
+
+    private func followConnection() async throws {
+        try await PapoModel.follow(session.observeConnection()) { status in
+            // Whatever failed most likely failed for want of one.
+            if status.state == .online {
+                self.paging.retryAll()
+                self.askForHistory()
+            }
+        }
     }
 
     private func followReading() async throws {
@@ -97,34 +126,41 @@ public final class ConversationWindow {
     }
 
     private func askForHistory() {
-        guard let rows = timeline.image?.rows else { return }
-        for request in history.due(rows: rows.lazy.map(\.id), visible: visible) {
-            Task { await send(request) }
+        if let drawn {
+            for request in paging.due(rows: drawn.image.rows.lazy.map(\.id), visible: drawn.rows) {
+                Task { await send(request, from: drawn.image.revision) }
+            }
         }
+        // Equal progress tells no one.
+        history = paging.progress
     }
 
-    private func send(_ request: HistoryRequest) async {
-        let page: FfiTimelinePage?
+    private func send(_ request: HistoryRequest, from revision: Int) async {
+        let answer: HistoryAnswer
         do {
-            switch request {
-            case .page(let direction): page = try await window.paginate(direction: direction)
-            case .gap(let gap): page = try await window.fillGap(gap: gap)
-            }
+            let page =
+                switch request {
+                case .page(let direction): try await window.paginate(direction: direction)
+                case .gap(let gap): try await window.fillGap(gap: gap)
+                }
+            answer = .page(hasMore: page.hasMore)
         } catch {
-            page = nil
+            answer = error.isStaleImage ? .stale : .failed
         }
-        history.answered(request, page: page)
-        // The rows on screen may call for more without the reader moving.
-        if page != nil {
+        paging.answered(request, answer)
+        history = paging.progress
+        // The rows on screen may call for more without the reader moving. Those that were refused
+        // would only call for the same again, until newer ones are drawn.
+        if answer != .stale || drawn?.image.revision != revision {
             askForHistory()
         }
     }
 
     private func reportSeen() {
-        guard let seen,
-            let report = reports.due(seen: seen.messageIds, revision: seen.image.revision)
+        guard let image = drawn?.image,
+            let report = reports.due(seen: seen, revision: image.revision)
         else { return }
-        Task { await send(report, stamp: seen.image.stamp) }
+        Task { await send(report, stamp: image.stamp) }
     }
 
     private func send(_ report: ReadingReports.Report, stamp: FfiTimelineStamp) async {

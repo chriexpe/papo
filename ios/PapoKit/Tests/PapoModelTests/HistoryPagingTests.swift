@@ -8,70 +8,102 @@ import Testing
         numbers.map { .message("\($0)") }
     }
 
-    private func gap(_ id: String) -> FfiHistoryGap {
-        FfiHistoryGap(cursor: FfiHistoryCursor(createdAt: "", id: id), direction: .older)
-    }
-
-    private func page(hasMore: Bool) -> FfiTimelinePage {
-        FfiTimelinePage(generation: 1, messageCount: 1, hasMore: hasMore)
+    private func gap(_ id: String, _ direction: FfiTimelineDirection = .older) -> FfiHistoryGap {
+        FfiHistoryGap(cursor: FfiHistoryCursor(createdAt: "", id: id), direction: direction)
     }
 
     @Test func aLiveWindowPagesOnlyOlderAndOnlyNearItsTop() {
-        var history = HistoryPaging(isLive: true)
+        var paging = HistoryPaging(isLive: true)
         let rows = messages(0..<100)
-        #expect(history.due(rows: rows, visible: Set(rows[50...60])) == [])
-        #expect(history.due(rows: rows, visible: Set(rows[90...99])) == [])
-        #expect(history.due(rows: rows, visible: Set(rows[19...30])) == [.page(.older)])
-        #expect(history.due(rows: rows, visible: Set(rows[0...10])) == [], "one page at a time")
+        #expect(paging.due(rows: rows, visible: 50..<61) == [])
+        #expect(paging.due(rows: rows, visible: 90..<100) == [])
+        #expect(paging.due(rows: rows, visible: 19..<31) == [.page(.older)])
+        #expect(paging.due(rows: rows, visible: 0..<11) == [], "one page at a time")
     }
 
     @Test func aFocusedWindowPagesBothWaysUntilEachEndIsReached() {
-        var history = HistoryPaging(isLive: false)
+        var paging = HistoryPaging(isLive: false)
         let rows = messages(0..<10)
-        #expect(history.due(rows: rows, visible: Set(rows)) == [.page(.older), .page(.newer)])
-        history.answered(.page(.older), page: page(hasMore: false))
-        history.answered(.page(.newer), page: page(hasMore: true))
-        #expect(history.due(rows: rows, visible: Set(rows)) == [.page(.newer)])
-        #expect(history.older == .exhausted)
+        #expect(paging.due(rows: rows, visible: 0..<10) == [.page(.older), .page(.newer)])
+        paging.answered(.page(.older), .page(hasMore: false))
+        paging.answered(.page(.newer), .page(hasMore: true))
+        #expect(paging.due(rows: rows, visible: 0..<10) == [.page(.newer)])
+        #expect(paging.progress.older == .exhausted)
+    }
+
+    @Test func rowsFromBeforeTheAnswerCallForNothingMore() {
+        var paging = HistoryPaging(isLive: true)
+        let before = [.loading(.older), .gap(gap("a"))] + messages(20..<50)
+        #expect(paging.due(rows: messages(20..<50), visible: 0..<9) == [.page(.older)])
+        paging.answered(.page(.older), .page(hasMore: true))
+        #expect(paging.due(rows: before, visible: 0..<9) == [])
+        #expect(paging.due(rows: messages(0..<50), visible: 0..<9) == [.page(.older)])
     }
 
     @Test func aFailedPageWaitsForAnotherMessageAtThatEnd() {
-        var history = HistoryPaging(isLive: true)
+        var paging = HistoryPaging(isLive: true)
         let rows = messages(0..<30)
-        #expect(history.due(rows: rows, visible: Set(rows[0...5])) == [.page(.older)])
-        history.answered(.page(.older), page: nil)
+        #expect(paging.due(rows: rows, visible: 0..<6) == [.page(.older)])
+        paging.answered(.page(.older), .failed)
+        #expect(paging.progress.older == .failed)
 
-        let withLoadingRow = [.loading(.older)] + rows
-        #expect(history.due(rows: withLoadingRow, visible: Set(withLoadingRow[0...5])) == [])
-        #expect(history.due(rows: rows, visible: Set(rows[0...6])) == [])
-        #expect(history.due(rows: rows, visible: Set(rows[1...6])) == [.page(.older)])
+        let withDay = [.day(before: "0")] + rows
+        #expect(paging.due(rows: withDay, visible: 0..<6) == [])
+        #expect(paging.due(rows: rows, visible: 0..<7) == [])
+        #expect(paging.due(rows: rows, visible: 1..<7) == [.page(.older)])
+    }
+
+    @Test func whatFailedIsAskedForAgainOnceItMayWork() {
+        var paging = HistoryPaging(isLive: true)
+        let missing = gap("a", .newer)
+        let rows = messages(0..<5) + [.gap(missing)] + messages(5..<9)
+        let all: [HistoryRequest] = [.page(.older), .gap(missing)]
+        #expect(paging.due(rows: rows, visible: 0..<10) == all)
+        paging.answered(.page(.older), .failed)
+        paging.answered(.gap(missing), .failed)
+        #expect(paging.due(rows: rows, visible: 0..<10) == [])
+
+        paging.retry(.older)
+        #expect(paging.due(rows: rows, visible: 0..<10) == [.page(.older)])
+        paging.answered(.page(.older), .failed)
+        paging.retryAll()
+        #expect(paging.due(rows: rows, visible: 0..<10) == all)
     }
 
     @Test func gapsNearTheReaderFillOneAtATimeAndAFailedOneWaitsForRetry() {
-        var history = HistoryPaging(isLive: true)
+        var paging = HistoryPaging(isLive: true)
         let first = gap("a")
         let second = gap("b")
-        let far = gap("c")
         var rows = messages(0..<120)
-        rows.insert(.gap(far), at: 80)
+        rows.insert(.gap(gap("far")), at: 80)
         rows.insert(.gap(second), at: 45)
         rows.insert(.gap(first), at: 40)
-        let visible = Set(rows[36...50])
 
-        #expect(history.due(rows: rows, visible: visible) == [.gap(first)])
-        #expect(history.due(rows: rows, visible: visible) == [])
-        history.answered(.gap(first), page: nil)
-        #expect(history.failedGaps == [first])
-        #expect(history.due(rows: rows, visible: visible) == [.gap(second)])
-        history.answered(.gap(second), page: page(hasMore: false))
+        #expect(paging.due(rows: rows, visible: 36..<51) == [.gap(first)])
+        #expect(paging.due(rows: rows, visible: 36..<51) == [])
+        paging.answered(.gap(first), .failed)
+        #expect(paging.progress.failedGaps == [first])
+        #expect(paging.due(rows: rows, visible: 36..<51) == [.gap(second)])
+        paging.answered(.gap(second), .page(hasMore: false))
 
-        history.retry(first)
-        #expect(history.due(rows: rows, visible: visible) == [.gap(first)])
+        paging.retry(first)
+        #expect(paging.due(rows: rows, visible: 36..<51) == [.gap(first)])
+    }
+
+    @Test func aGapWaitsForAPageTheSameWayAndIsNotFailedByOldRows() {
+        var paging = HistoryPaging(isLive: true)
+        let missing = gap("a")
+        let rows = messages(0..<5) + [.gap(missing)] + messages(5..<30)
+        #expect(paging.due(rows: rows, visible: 0..<6) == [.page(.older)])
+        paging.answered(.page(.older), .page(hasMore: false))
+        #expect(paging.due(rows: rows, visible: 0..<6) == [.gap(missing)])
+        paging.answered(.gap(missing), .stale)
+        #expect(paging.progress.failedGaps.isEmpty)
     }
 
     @Test func nothingIsAskedForBeforeRowsShow() {
-        var history = HistoryPaging(isLive: false)
-        #expect(history.due(rows: messages(0..<5), visible: []) == [])
-        #expect(history.due(rows: [], visible: Set(messages(0..<5))) == [])
+        var paging = HistoryPaging(isLive: false)
+        #expect(paging.due(rows: messages(0..<5), visible: 0..<0) == [])
+        #expect(paging.due(rows: [], visible: 0..<5) == [])
     }
 }

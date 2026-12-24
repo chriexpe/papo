@@ -7,7 +7,7 @@ public import PapoFFI
 /// The rows the SDK published together, with its proof of them.
 ///
 /// Whoever draws the rows keeps the whole image, because a list may draw one a little later than
-/// it arrives and must then report what was seen in the one it drew.
+/// it arrives and must then report what it showed of the one it drew.
 public struct TimelineImage: Sendable {
     /// Oldest first.
     public let rows: [TimelineRow]
@@ -32,23 +32,19 @@ public final class TimelineState {
     public init() {}
 
     /// Shows the window's rows and follows its changes until it ends or the task is cancelled.
-    /// Calls `changed` after every new image.
     ///
     /// Throws when the window was released or can no longer be read, and when a change does not fit
     /// the rows. A new call starts again from the window's current rows.
-    public func follow(
-        _ timeline: FfiTimeline,
-        of session: FfiSession,
-        changed: @MainActor () -> Void = {}
-    ) async throws {
+    public func follow(_ timeline: FfiTimeline, of session: FfiSession) async throws {
         let reader = TimelineRowReader(session)
         let subscription = try timeline.subscribe()
         let snapshot = subscription.snapshot()
-        publish(await reader.rows(snapshot.items), stamp: snapshot.stamp)
-        changed()
+        let rows = await reader.rows(snapshot.items)
+        // Once cancelled, these rows may belong to another call already.
+        guard !Task.isCancelled else { return }
+        publish(rows, stamp: snapshot.stamp)
         try await PapoModel.follow(subscription) { event in
             try await self.apply(event, reader)
-            changed()
         }
     }
 
@@ -56,6 +52,7 @@ public final class TimelineState {
         switch event {
         case .update(let stamp, let diffs):
             let edits = await reader.edits(diffs)
+            guard !Task.isCancelled else { return }
             var rows = image?.rows ?? []
             try rows.apply(edits)
             publish(rows, stamp: stamp)

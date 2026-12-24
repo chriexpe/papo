@@ -63,9 +63,9 @@ struct ReadingReports {
 }
 
 extension Error {
-    /// Whether the SDK refused a report because it has newer rows than the reported ones. Another
-    /// image always follows. The window says so when it knows them already, the history below it
-    /// when it published them a moment ago.
+    /// Whether the SDK refused something because it has other rows than the ones it was about.
+    /// Another image always follows. The window says so when it knows them already, the history
+    /// below it when it published them a moment ago.
     var isStaleImage: Bool {
         switch self as? FfiTimelineError {
         case .StaleSnapshot, .History(.staleSnapshot), .Reading(.History(.staleSnapshot)): true

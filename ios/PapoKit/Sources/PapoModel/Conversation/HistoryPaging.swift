@@ -1,5 +1,5 @@
 //! Which history a window asks for, and when: the page past either end as the reader nears it, and
-//! each gap as it comes near, one at a time. The window sends the requests.
+//! each gap as it comes near. The window sends the requests.
 
 public import PapoFFI
 
@@ -9,114 +9,150 @@ private let pageAheadRows = 20
 /// A gap within this many rows of the visible ones fills itself.
 private let gapAheadRows = 10
 
+/// What a window has loaded, is loading and failed to load, for the screen to show.
+public struct HistoryProgress: Equatable, Sendable {
+    /// Loading the page past one end of the window.
+    public enum Edge: Equatable, Sendable {
+        case idle
+        case loading
+        /// Asked for again when the reader moves on, when the connection is back, or by `retry`.
+        case failed
+        /// The channel has nothing more that way.
+        case exhausted
+    }
+
+    public fileprivate(set) var older = Edge.idle
+
+    /// Exhausted from the start in a live window, which follows new messages by itself.
+    public fileprivate(set) var newer: Edge
+
+    /// Gaps whose fill failed. They wait for the connection to be back, or for `retry`.
+    public fileprivate(set) var failedGaps: Set<FfiHistoryGap> = []
+
+    fileprivate subscript(direction: FfiTimelineDirection) -> Edge {
+        get { direction == .older ? older : newer }
+        set { if direction == .older { older = newValue } else { newer = newValue } }
+    }
+}
+
 /// History a window should ask the SDK for.
 enum HistoryRequest: Equatable, Sendable {
     case page(FfiTimelineDirection)
     case gap(FfiHistoryGap)
 }
 
-/// What one window has loaded, is loading and failed to load.
-public struct HistoryPaging: Sendable {
-    /// Loading the page past one end of the window.
-    public enum Edge: Equatable, Sendable {
-        case idle
-        case loading
-        /// The last page failed while this message was the visible one nearest that end. It is
-        /// asked for again once another one is: a loading row that comes and goes is no reason.
-        case failed(at: TimelineRowID?)
-        /// The channel has nothing more that way.
-        case exhausted
-    }
+enum HistoryAnswer: Equatable, Sendable {
+    case page(hasMore: Bool)
+    /// The window has other rows since. They say what is still missing.
+    case stale
+    case failed
+}
 
-    public private(set) var older = Edge.idle
-
-    /// Exhausted from the start in a live window, which follows new messages by itself.
-    public private(set) var newer: Edge
-
-    /// Gaps whose fill failed. They wait for the reader to ask again; see `retry`.
-    public private(set) var failedGaps: Set<FfiHistoryGap> = []
+/// The requests of one window.
+struct HistoryPaging: Sendable {
+    private(set) var progress: HistoryProgress
 
     private var filling: FfiHistoryGap?
 
-    /// The outermost visible messages when history was last asked for.
-    private var oldestVisible: TimelineRowID?
-    private var newestVisible: TimelineRowID?
+    /// The outermost visible message each way when history was last asked for.
+    private var outermost: [FfiTimelineDirection: TimelineRowID] = [:]
+
+    /// What `outermost` was when a page failed. The page is asked for again once it is another: a
+    /// loading row that comes and goes is no reason.
+    private var failedAt: [FfiTimelineDirection: TimelineRowID] = [:]
 
     init(isLive: Bool) {
-        newer = isLive ? .exhausted : .idle
+        progress = HistoryProgress(newer: isLive ? .exhausted : .idle)
     }
 
     /// The requests that these visible rows call for. Each counts as sent, and is not returned
     /// again until it was answered.
-    mutating func due(
-        rows: some RandomAccessCollection<TimelineRowID>, visible: Set<TimelineRowID>
-    ) -> [HistoryRequest] {
-        guard let first = rows.firstIndex(where: visible.contains),
-            let last = rows.lastIndex(where: visible.contains)
-        else { return [] }
-        oldestVisible = rows[first...last].first(where: \.isMessage)
-        newestVisible = rows[first...last].last(where: \.isMessage)
-        let rowsBefore = rows.distance(from: rows.startIndex, to: first)
-        let rowsAfter = rows.distance(from: last, to: rows.endIndex) - 1
+    mutating func due<Rows: RandomAccessCollection>(
+        rows: Rows, visible: Range<Int>
+    ) -> [HistoryRequest] where Rows.Element == TimelineRowID, Rows.Index == Int {
+        let visible = visible.clamped(to: rows.startIndex..<rows.endIndex)
+        guard !visible.isEmpty else { return [] }
+        outermost[.older] = rows[visible].first(where: \.isMessage)
+        outermost[.newer] = rows[visible].last(where: \.isMessage)
 
         var requests: [HistoryRequest] = []
-        if rowsBefore < pageAheadRows, older.canAsk(at: oldestVisible) {
-            older = .loading
-            requests.append(.page(.older))
+        let rowsLeft: KeyValuePairs<FfiTimelineDirection, Int> = [
+            .older: visible.lowerBound - rows.startIndex,
+            .newer: rows.endIndex - visible.upperBound,
+        ]
+        for (direction, count) in rowsLeft
+        where count < pageAheadRows && canPage(direction) && !isBusy(direction, rows) {
+            progress[direction] = .loading
+            requests.append(.page(direction))
         }
-        if rowsAfter < pageAheadRows, newer.canAsk(at: newestVisible) {
-            newer = .loading
-            requests.append(.page(.newer))
-        }
-        if filling == nil {
-            let near = rows.dropFirst(max(0, rowsBefore - gapAheadRows))
-                .dropLast(max(0, rowsAfter - gapAheadRows))
-            let gaps = near.lazy.compactMap { row in
-                if case .gap(let gap) = row { gap } else { nil }
-            }
-            if let gap = gaps.first(where: { !failedGaps.contains($0) }) {
-                filling = gap
-                requests.append(.gap(gap))
-            }
+        if filling == nil, let gap = gapToFill(rows, near: visible) {
+            filling = gap
+            requests.append(.gap(gap))
         }
         return requests
     }
 
-    /// Records what came back for a request; `page` is nil when it failed.
-    mutating func answered(_ request: HistoryRequest, page: FfiTimelinePage?) {
+    /// Records what came back for a request.
+    mutating func answered(_ request: HistoryRequest, _ answer: HistoryAnswer) {
         switch request {
-        case .page(.older):
-            older = Edge(after: page, at: oldestVisible)
-        case .page(.newer):
-            newer = Edge(after: page, at: newestVisible)
+        case .page(let direction):
+            switch answer {
+            case .page(let hasMore): progress[direction] = hasMore ? .idle : .exhausted
+            case .stale: progress[direction] = .idle
+            case .failed:
+                progress[direction] = .failed
+                failedAt[direction] = outermost[direction]
+            }
         case .gap(let gap):
             filling = nil
-            if page == nil {
-                failedGaps.insert(gap)
+            if answer == .failed {
+                progress.failedGaps.insert(gap)
             }
         }
     }
 
     /// Lets a failed gap fill itself again once it is near.
     mutating func retry(_ gap: FfiHistoryGap) {
-        failedGaps.remove(gap)
+        progress.failedGaps.remove(gap)
     }
-}
 
-extension HistoryPaging.Edge {
-    fileprivate func canAsk(at visible: TimelineRowID?) -> Bool {
-        switch self {
-        case .idle: true
-        case .loading, .exhausted: false
-        case .failed(let failedAt): visible != failedAt
+    /// Lets a failed page load again while the reader is near that end.
+    mutating func retry(_ direction: FfiTimelineDirection) {
+        if progress[direction] == .failed {
+            progress[direction] = .idle
         }
     }
 
-    fileprivate init(after page: FfiTimelinePage?, at visible: TimelineRowID?) {
-        self =
-            switch page {
-            case .some(let page): page.hasMore ? .idle : .exhausted
-            case .none: .failed(at: visible)
-            }
+    mutating func retryAll() {
+        retry(.older)
+        retry(.newer)
+        progress.failedGaps = []
+    }
+
+    private func canPage(_ direction: FfiTimelineDirection) -> Bool {
+        switch progress[direction] {
+        case .idle: true
+        case .loading, .exhausted: false
+        case .failed: outermost[direction] != failedAt[direction]
+        }
+    }
+
+    /// Whether the SDK is loading that way. It takes one request each way at a time, for a page or
+    /// a gap. Its loading row stays in rows from before the answer, whose ends and gaps are old.
+    private func isBusy<Rows: RandomAccessCollection>(
+        _ direction: FfiTimelineDirection, _ rows: Rows
+    ) -> Bool where Rows.Element == TimelineRowID, Rows.Index == Int {
+        let end = direction == .older ? rows.first : rows.last
+        return progress[direction] == .loading || filling?.direction == direction
+            || end == .loading(direction)
+    }
+
+    private func gapToFill<Rows: RandomAccessCollection>(
+        _ rows: Rows, near visible: Range<Int>
+    ) -> FfiHistoryGap? where Rows.Element == TimelineRowID, Rows.Index == Int {
+        let near = (visible.lowerBound - gapAheadRows)..<(visible.upperBound + gapAheadRows)
+        return rows[near.clamped(to: rows.startIndex..<rows.endIndex)].lazy
+            .compactMap { row in if case .gap(let gap) = row { gap } else { nil } }
+            .first { !progress.failedGaps.contains($0) && !isBusy($0.direction, rows) }
     }
 }

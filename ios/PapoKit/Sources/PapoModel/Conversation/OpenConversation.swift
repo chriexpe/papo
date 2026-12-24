@@ -99,6 +99,18 @@ extension FfiTimelineConfig {
         FfiTimelineConfig(
             pageSize: 50,
             subscriberCapacity: 64,
-            timeZone: .iana(name: TimeZone.current.identifier))
+            timeZone: FfiTimeZone(.current))
+    }
+}
+
+extension FfiTimeZone {
+    /// A zone that is only an offset, such as "GMT-0300", has no name in the SDK's rules.
+    init(_ zone: TimeZone) {
+        self =
+            if TimeZone.knownTimeZoneIdentifiers.contains(zone.identifier) {
+                .iana(name: zone.identifier)
+            } else {
+                .fixed(secondsEast: Int32(zone.secondsFromGMT()))
+            }
     }
 }

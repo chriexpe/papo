@@ -39,7 +39,8 @@ public final class Accounts {
         try await withThrowingTaskGroup(of: Void.self) { group in
             group.addTask { try await self.follow(saved) }
             group.addTask { try await self.follow(changes) }
-            try await group.waitForAll()
+            // Not `waitForAll`: that would keep an error back until the other one ended too.
+            for try await _ in group {}
         }
     }
 

@@ -1,0 +1,120 @@
+//! What people reacted with, and how many did. Only to look at in this version.
+
+import PapoFFI
+import PapoModel
+import SwiftUI
+
+struct ReactionChips: View {
+    let reactions: [MessageRow.Reaction]
+    let account: OpenAccount
+
+    var body: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(reactions, id: \.self) { reaction in
+                ReactionChip(reaction: reaction, account: account)
+            }
+        }
+    }
+}
+
+private struct ReactionChip: View {
+    let reaction: MessageRow.Reaction
+    let account: OpenAccount
+
+    @ScaledMetric(relativeTo: .title3) private var pictureSide: CGFloat = 22
+
+    var body: some View {
+        HStack(spacing: 6) {
+            emoji
+            Text(reaction.count, format: .number)
+                .font(.subheadline.weight(reaction.isOwn ? .semibold : .regular))
+                .monospacedDigit()
+        }
+        .foregroundStyle(reaction.isOwn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+        .padding(.horizontal, 10)
+        .frame(minHeight: 34)
+        .background(
+            reaction.isOwn ? Color.papoSelected : .papoTile,
+            in: .rect(cornerRadius: 16, style: .continuous)
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    @ViewBuilder private var emoji: some View {
+        if let unicode = reaction.unicode {
+            Text(verbatim: unicode).font(.title3)
+        } else if let id = reaction.emojiId {
+            EmojiPicture(emojiId: id, side: pictureSide, account: account)
+        }
+    }
+
+    private var spoken: Text {
+        let name =
+            reaction.unicode ?? reaction.emojiId.flatMap { account.emojis[$0]?.name }
+            ?? String(localized: "Emoji")
+        return reaction.isOwn
+            ? Text("\(name), \(reaction.count), including you")
+            : Text(verbatim: "\(name), \(reaction.count)")
+    }
+}
+
+/// One of the server's emoji by itself. Its square is there before the picture.
+private struct EmojiPicture: View {
+    let emojiId: String
+    let side: CGFloat
+    let account: OpenAccount
+
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        let request = account.emojiRequest(emojiId, maxPixels: Int(side * scale))
+        LoadedPicture(requests: request.map { [$0] } ?? [], account: account) { phase in
+            if case .shown(let image) = phase {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else {
+                Color.papoMuted.opacity(0.25).clipShape(.rect(cornerRadius: 5, style: .continuous))
+            }
+        }
+        .frame(width: side, height: side)
+    }
+}
+
+/// Side by side from the leading edge, and on to the next line where there is no more room.
+private nonisolated struct FlowLayout: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        lines(proposal.width ?? .infinity, subviews).size
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        for (subview, corner) in zip(subviews, lines(bounds.width, subviews).corners) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + corner.x, y: bounds.minY + corner.y),
+                proposal: .unspecified)
+        }
+    }
+
+    private func lines(
+        _ width: CGFloat, _ subviews: Subviews
+    ) -> (corners: [CGPoint], size: CGSize) {
+        var corners: [CGPoint] = []
+        var size = CGSize.zero
+        var next = CGPoint.zero
+        for subview in subviews {
+            let chip = subview.sizeThatFits(.unspecified)
+            // Half a point of slack, since the width comes back rounded to the screen's pixels.
+            if next.x > 0, next.x + chip.width > width + 0.5 {
+                next = CGPoint(x: 0, y: size.height + spacing)
+            }
+            corners.append(next)
+            size.width = max(size.width, next.x + chip.width)
+            size.height = max(size.height, next.y + chip.height)
+            next.x += chip.width + spacing
+        }
+        return (corners, size)
+    }
+}

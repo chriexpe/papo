@@ -1,0 +1,237 @@
+//! One conversation: its messages, with the title over them, the composer below, and the light, the
+//! buttons and the pills that lie on them. `ConversationVisit` knows what shows and where to go;
+//! this lays it out.
+
+import PapoFFI
+import PapoModel
+import SwiftUI
+
+struct ConversationPage: View {
+    private let account: OpenAccount
+    private let channelId: String
+    /// Nil once the session is closed, just before the page goes.
+    private let composer: Composer?
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    @State private var visit: ConversationVisit
+    /// The channel as it was last listed: it keeps its name on screen after it is gone.
+    @State private var channel: FfiChannelItem?
+    @State private var topicShown = false
+    @State private var headerHeight = ConversationTitle.room
+    /// Something was presented over the page.
+    @State private var isObscured = false
+    @State private var unconfirmed: Unconfirmed?
+
+    /// A message that may have arrived, while the person decides whether to send it again.
+    private struct Unconfirmed: Identifiable {
+        /// The outbox's name for it.
+        let id: String
+    }
+
+    init(account: OpenAccount, channelId: String) {
+        self.account = account
+        self.channelId = channelId
+        composer = try? account.composers.composer(for: channelId)
+        _visit = State(
+            initialValue: ConversationVisit(session: account.session, channelId: channelId))
+    }
+
+    private var listed: FfiChannelItem? {
+        account.channels.channels.first { $0.id == channelId }
+    }
+
+    private var trouble: ConnectionTrouble? { account.facts.connection.trouble }
+
+    private var content: ConversationContent {
+        visit.content(
+            during: trouble, isListed: listed != nil || !account.channels.isLoaded)
+    }
+
+    private var name: String { channel?.name ?? "" }
+
+    var body: some View {
+        let content = content
+        layers(content)
+            // Room for the title row alone. A bar that grows moves the messages, so what unfolds
+            // under the title lies over them.
+            .safeAreaBar(edge: .top) { Color.clear.frame(height: ConversationTitle.room) }
+            .overlay(alignment: .top) { header }
+            .safeAreaBar(edge: .bottom) {
+                if let composer, content.canBeWrittenIn {
+                    ComposerBar(composer: composer, prompt: prompt) { visit.goToNewest() }
+                }
+            }
+            .screenColour(.papoContent)
+            .sheet(item: $unconfirmed) { message in
+                Confirmation(
+                    question: String(localized: "Send it again?"),
+                    detail: String(
+                        localized:
+                            "This message may already have arrived. Sending it again could post it twice."
+                    ),
+                    action: "Send it again"
+                ) { sendAgain(message.id, accepting: .mayDuplicate) }
+            }
+            .task { await visit.stay() }
+            .onChange(of: listed, initial: true) {
+                if let listed { channel = listed }
+            }
+            .onChange(of: phase == .active && !isObscured, initial: true) { _, isWatched in
+                visit.isWatched = isWatched
+            }
+            .onChange(of: visit.failedJourney) { tellFailedJourney() }
+            .onDisappear { Task { await composer?.saveNow() } }
+    }
+
+    // MARK: Layers
+
+    private func layers(_ content: ConversationContent) -> some View {
+        ZStack {
+            if content == .messages, let stage = visit.stage,
+                let image = stage.window.timeline.image
+            {
+                list(stage, image)
+            } else {
+                ConversationNotice(content: content, name: name) { visit.retry() }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { TopFade(colour: .papoContent) }
+        .overlay(alignment: .top) { Halo(edge: .top, strength: marks?.above ?? 0) }
+        .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: marks?.below ?? 0) }
+        .overlay(alignment: .bottom) {
+            if content == .messages { ways }
+        }
+    }
+
+    private var marks: CatchUpMarks? { visit.stage?.window.catchUp }
+
+    private func list(_ stage: ConversationVisit.Stage, _ image: TimelineImage) -> some View {
+        MessageList(
+            image, opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
+            covered: max(0, headerHeight - ConversationTitle.room), newLine: visit.newLine,
+            lit: visit.lit, account: account, actions: actions,
+            answers: MessageList.Answers(
+                drew: { image, shown, atEnd in
+                    visit.drew(image, shown, atEnd: atEnd, in: stage.window)
+                },
+                movedByHand: visit.movedByHand, obscured: { isObscured = $0 })
+        )
+        .equatable()
+        .id(ObjectIdentifier(stage.window))
+    }
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            TopPill {
+                ConversationTitle(
+                    name: name, topic: channel?.topic, topicShown: $topicShown
+                ) { dismiss() }
+            }
+            if let trouble {
+                ConnectionPill(trouble: trouble) {
+                    // Refused only while the SDK is asking already.
+                    try? account.session.reconnect()
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: trouble == nil)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            headerHeight = height
+        }
+    }
+
+    private var ways: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            CatchUpButtons(
+                isBehind: visit.isBehind, share: visit.skippedShare, marks: marks,
+                wayDown: visit.wayDown
+            ) {
+                go { visit.goToOldestSkipped() }
+            } goDown: {
+                go { visit.goDown() }
+            }
+            .padding(.trailing, 18)
+            if let journey = visit.journey {
+                JourneyPill(journey: journey) { visit.cancelJourney() }
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.bottom, 8)
+        .animation(.smooth(duration: 0.25), value: visit.journey)
+    }
+
+    private var prompt: String {
+        channel?.kind == .text
+            ? String(localized: "Message #\(name)") : String(localized: "Message \(name)")
+    }
+
+    // MARK: Actions
+
+    /// What the title unfolded would lie over the message that this goes to.
+    private func go(_ travel: () -> Void) {
+        withAnimation(reducesMotion ? .smooth : .bouncy(duration: 0.45)) { topicShown = false }
+        travel()
+    }
+
+    private var actions: MessageActions {
+        MessageActions(
+            openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
+            sendAgain: { operation in
+                switch operation.resending {
+                case .safe: sendAgain(operation.id, accepting: .safe)
+                case .mayDuplicate: unconfirmed = Unconfirmed(id: operation.id)
+                // It went, or could not go any more, while its menu was open.
+                case nil: break
+                }
+            },
+            discard: { operation in discard(operation.id) },
+            retryGap: { gap in visit.stage?.window.retry(gap) })
+    }
+
+    private func sendAgain(_ localId: String, accepting: FfiOperation.Resending) {
+        Task {
+            do {
+                try await account.session.sendAgain(localId: localId, accepting: accepting)
+            } catch {
+                model.outcomes.report(String(localized: "Could not queue message"))
+            }
+        }
+    }
+
+    private func discard(_ localId: String) {
+        Task {
+            do {
+                try await account.session.discardUnsent(localId: localId)
+            } catch {
+                model.outcomes.report(String(localized: "Something went wrong."))
+            }
+        }
+    }
+
+    private func tellFailedJourney() {
+        guard let journey = visit.failedJourney else { return }
+        visit.forgetFailedJourney()
+        let problem =
+            switch journey {
+            case .original: String(localized: "Couldn’t open original message")
+            case .new, .oldestSkipped: String(localized: "Couldn’t load these messages")
+            }
+        model.outcomes.report(problem)
+    }
+}
+
+extension ConversationContent {
+    /// Messages wait in the outbox while there is no connection, but not for a place that is gone.
+    fileprivate var canBeWrittenIn: Bool {
+        if case .closed = self { false } else { true }
+    }
+}

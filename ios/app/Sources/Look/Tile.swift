@@ -11,6 +11,8 @@ struct Tile: View {
     /// Whose picture it is, and the account that may see it. Without either, the initials stay.
     var picture: FfiMediaSource?
     var account: OpenAccount?
+    /// Or the picture itself, as of a server that nobody is signed in to yet.
+    var decoded: UIImage?
 
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var scale
@@ -51,7 +53,7 @@ struct Tile: View {
 
     /// Never the picture of an earlier request: a row is used again for someone else.
     private var image: UIImage? {
-        guard let request else { return nil }
+        guard let request else { return decoded }
         return loaded?.request == request ? loaded?.image : model.pictures.decoded(request)
     }
 

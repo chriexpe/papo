@@ -11,6 +11,8 @@ final class AppModel {
     let accounts: Accounts
     let open = OpenAccounts()
     let shown: ShownServer
+    let badges = ServerBadges()
+    let outcomes = Outcomes()
     let navigation = Navigation()
     let pictures = Pictures()
 
@@ -27,16 +29,19 @@ final class AppModel {
 
     /// Follows the client for as long as the app shows it.
     func follow() async {
-        async let accounts: Void = followAccounts()
+        async let accounts: Void = keepFollowing { try await self.accounts.follow() }
+        async let badges: Void = keepFollowing { try await self.badges.follow(self.client) }
         async let open: Void = open.follow(self.accounts)
         async let shown: Void = shown.restore()
-        _ = await (accounts, open, shown)
+        // The app may have ended in the middle of a sign-out.
+        async let leaving: Void? = try? client.finishLeaving()
+        _ = await (accounts, badges, open, shown, leaving)
     }
 
-    /// Starts again from what is saved when following fails.
-    private func followAccounts() async {
+    /// Starts again from what is known then when following fails.
+    func keepFollowing(_ follow: () async throws -> Void) async {
         while !Task.isCancelled, !client.isClosed() {
-            try? await accounts.follow()
+            try? await follow()
             try? await Task.sleep(for: .milliseconds(500))
         }
     }

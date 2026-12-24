@@ -1,5 +1,6 @@
 //! What the places share: a list that scrolls under the top pill, and how its rows look.
 
+import PapoModel
 import SwiftUI
 
 struct PlaceScreen<Title: View, Content: View>: View {
@@ -65,19 +66,20 @@ struct Row<Lead: View, Mark: View>: View {
 
 /// A mention count, else a dot for anything unread, else the way in.
 struct UnreadMark: View {
-    var mentions = 0
-    var unread = false
+    let badge: UnreadBadge
 
     var body: some View {
-        if mentions > 0 {
-            Text(verbatim: mentions > 99 ? "99+" : "\(mentions)")
+        if let count = badge.count {
+            Text(verbatim: count)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 6)
                 .frame(minWidth: 21, minHeight: 21)
                 .background(Color.papoDanger, in: .capsule)
-                .accessibilityLabel("\(mentions) mentions")
-        } else if unread {
+                .accessibilityLabel(
+                    badge.mayBeMore
+                        ? "At least \(badge.mentions) mentions" : "\(badge.mentions) mentions")
+        } else if badge.hasUnread {
             Circle().fill(.tint).frame(width: 9, height: 9).accessibilityLabel("Unread")
         } else {
             Image(systemName: "chevron.right")

@@ -1,0 +1,73 @@
+//! Who wrote the messages of a group, and when the first of them was sent.
+
+import PapoModel
+import SwiftUI
+
+struct MessageHeading: View {
+    let author: MessageAuthor
+    let sentAt: Date?
+    let isEdited: Bool
+
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        // Very large text leaves no room for a name and a time beside each other.
+        let layout =
+            textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(verbatim: author.shownName)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(author.colour.map(Color.init(chosen:)) ?? .primary)
+                    .lineLimit(1)
+                if author.isApp { AppBadge() }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let sentAt { Text(sentAt, format: .messageTime) }
+                if isEdited { Text("edited") }
+            }
+            .font(.caption)
+            .foregroundStyle(Color.papoMuted)
+            .fixedSize()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Under the text of a message that goes on in a group, whose heading speaks for another one.
+struct EditedLine: View {
+    let sentAt: Date?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("edited")
+            if let sentAt {
+                Text(verbatim: "·").accessibilityHidden(true)
+                Text(sentAt, format: .messageTime)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(Color.papoMuted)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct AppBadge: View {
+    var body: some View {
+        Text("APP")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Color.papoMuted)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Color.papoTile, in: .rect(cornerRadius: 5, style: .continuous))
+            .fixedSize()
+    }
+}
+
+extension FormatStyle where Self == Date.FormatStyle {
+    /// As the device writes the time of day, with 12 or 24 hours.
+    fileprivate static var messageTime: Date.FormatStyle { .dateTime.hour().minute() }
+}

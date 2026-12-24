@@ -1,0 +1,72 @@
+//! The message that a message answers: what it says, on up to two lines. A tap goes there.
+
+import PapoFFI
+import PapoModel
+import SwiftUI
+
+struct ReplyBox: View {
+    let reply: MessageRow.Reply
+    let people: People
+    let open: (_ messageId: String) -> Void
+
+    @ScaledMetric(relativeTo: .subheadline) private var iconSide: CGFloat = 16
+
+    var body: some View {
+        if let id = reply.messageId, reply.canBeOpened {
+            Button {
+                open(id)
+            } label: {
+                box.contentShape(.rect.inset(by: -4))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open the original message: \(words)")
+            .accessibilityIdentifier("open-original")
+        } else {
+            box
+        }
+    }
+
+    private var box: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(decorative: "reply").resizable().frame(width: iconSide, height: iconSide)
+                .alignmentGuide(.firstTextBaseline) { $0.height * 0.8 }
+            Text(verbatim: words).lineLimit(2)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .padding(8)
+        .background(Color.papoTile.opacity(0.6), in: .rect(cornerRadius: 8, style: .continuous))
+    }
+
+    private var words: String {
+        switch reply.original {
+        case .known(_, _, let snippet): words(of: snippet)
+        case .deleted: String(localized: "Original message deleted")
+        case .unknown: Self.unknown
+        }
+    }
+
+    private func words(of snippet: FfiSnippet) -> String {
+        switch snippet {
+        case .text(let parts):
+            parts.words(
+                people.names(of: parts.mentioned, nobody: String(localized: "@unknown")),
+                spoiler: "▮▮▮")
+        case .gif: String(localized: "GIF")
+        case .image: String(localized: "Image")
+        case .video: String(localized: "Video")
+        case .audio: String(localized: "Audio")
+        case .file(let name): name
+        case .link(let title, let domain): title ?? domain ?? Self.unknown
+        case .empty: Self.unknown
+        }
+    }
+
+    private static var unknown: String { String(localized: "Reply to an earlier message") }
+}
+
+extension MessageRow.Reply {
+    fileprivate var canBeOpened: Bool {
+        if case .deleted = original { false } else { true }
+    }
+}

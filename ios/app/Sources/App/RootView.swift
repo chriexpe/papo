@@ -13,8 +13,10 @@ struct RootView: View {
                 Tab(place.name, image: place.icon, value: place) {
                     PlaceStack(place: place) { screen(place) }
                 }
+                .badge(badge(place))
             }
         }
+        .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
         .task { await model.follow() }
         .onChange(of: phase) { _, phase in
             switch phase {
@@ -30,6 +32,15 @@ struct RootView: View {
         switch place {
         case .chats: ChatsScreen()
         case .servers: ServersScreen()
+        }
+    }
+
+    /// Servers counts the mentions on the servers that Chats does not show.
+    private func badge(_ place: Place) -> Text? {
+        switch place {
+        case .chats: nil
+        case .servers:
+            model.badges.elsewhere(than: model.shown.server?.id).count.map { Text(verbatim: $0) }
         }
     }
 

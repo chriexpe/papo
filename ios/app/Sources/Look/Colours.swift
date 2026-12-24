@@ -10,15 +10,25 @@ extension Color {
     static let papoMuted = Color(dark: 0xA0A2A5, light: 0x5F6266)
     static let papoLink = Color(dark: 0x7CB7FF, light: 0x1060BE)
     static let papoSelected = Color(dark: 0x222A35, light: 0xDEEBFB)
+    /// Behind a message that concerns you: it names you, names everyone, or answers you.
     static let papoMention = Color(dark: 0x2D2214, light: 0xFEF0DE)
+    static let papoEveryone = Color(dark: 0x252232, light: 0xF3F0FE)
+    static let papoReply = Color(dark: 0x112929, light: 0xD8FAFA)
     /// Something went wrong or is about to be lost; also behind white text.
     static let papoDanger = Color(dark: 0xD02D31, light: 0xD02D31)
+    /// Text on a button that is filled with the tint.
+    static let papoOnTint = Color(dark: 0x000000, light: 0xFFFFFF)
+
+    /// One line of feedback: what went wrong, what to be careful about, what is as it should be.
+    static let papoDangerText = Color(dark: 0xE88F87, light: 0x9F4D48)
+    static let papoWarningText = Color(dark: 0xE3BE80, light: 0x865725)
+    static let papoSuccessText = Color(dark: 0x87C293, light: 0x397247)
 
     /// Behind white initials, one for each of `NameTile`'s colours.
     static let papoNames = [0x4675A4, 0x9D6044, 0x7168A3, 0x3B825F, 0x9F5B5C, 0x118186]
         .map { Color(dark: $0, light: $0) }
 
-    private init(dark: Int, light: Int) {
+    init(dark: Int, light: Int) {
         self.init(
             uiColor: UIColor { @Sendable traits in
                 let hex = traits.userInterfaceStyle == .dark ? dark : light

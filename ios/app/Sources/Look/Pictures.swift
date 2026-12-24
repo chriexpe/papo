@@ -62,7 +62,7 @@ final class Pictures {
 
     /// Straight to the size it is drawn at: a photo decoded whole can take 200 MB.
     @concurrent
-    private nonisolated static func decode(_ data: Data?, maxPixels: Int) async -> UIImage? {
+    nonisolated static func decode(_ data: Data?, maxPixels: Int) async -> UIImage? {
         guard let data, let source = CGImageSourceCreateWithData(data as CFData, nil) else {
             return nil
         }

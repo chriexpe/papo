@@ -46,7 +46,9 @@ struct LaunchView: View {
     let launch: Launch
 
     var body: some View {
-        Group {
+        // Not a `Group`: that would hand the task to each branch, and one that failed would try again
+        // without end.
+        ZStack {
             switch launch.state {
             case .opening:
                 Color.papoSidebar.ignoresSafeArea()

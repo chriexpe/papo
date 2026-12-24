@@ -160,4 +160,7 @@ pub struct VoiceVideoRoute {
         skip_serializing_if = "Option::is_none"
     )]
     pub rtp_route_id: Option<u32>,
+    /// Backend `paused` field.
+    #[serde(default)]
+    pub paused: bool,
 }

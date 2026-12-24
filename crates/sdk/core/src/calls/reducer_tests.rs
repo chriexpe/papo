@@ -562,6 +562,7 @@ fn audio_and_video_routes_compare_revision_per_type_and_enforce_peer_id() {
                         user_id: ana.to_string(),
                         kind: "video".into(),
                         rtp_route_id: Some(1),
+                        paused: false,
                     },
                     // Ghost is not in room -> dropped.
                     VoiceVideoRoute {
@@ -569,6 +570,7 @@ fn audio_and_video_routes_compare_revision_per_type_and_enforce_peer_id() {
                         user_id: ghost.to_string(),
                         kind: "video".into(),
                         rtp_route_id: Some(1),
+                        paused: false,
                     },
                 ],
             },
@@ -634,6 +636,7 @@ fn video_routes_handle_reassignment_departed_member_and_release() {
                     user_id: beto.to_string(),
                     kind: "screen".into(),
                     rtp_route_id: Some(4200),
+                    paused: false,
                 }],
             },
         ),

@@ -4,10 +4,27 @@
 use serde_json::{Value, json};
 
 use crate::{
+    TestServer,
     presence::Presence,
     server::State,
     voice::{VoiceFault, VoicePeer},
 };
+
+impl TestServer {
+    /// Sends `user_id` its video routes in `channel_id` again, every one paused for the link's
+    /// sake or none, as the backend does when a video stops or starts fitting.
+    pub async fn emit_voice_videos_paused(&self, channel_id: &str, user_id: &str, paused: bool) {
+        let state = &mut *self.state.lock().await;
+        if let Some(sub) = state
+            .voice
+            .rooms
+            .get_mut(channel_id)
+            .and_then(|room| room.peers.get_mut(user_id))
+        {
+            emit_video_routes(&state.presence, channel_id, sub, paused);
+        }
+    }
+}
 
 fn voice_error(code: &str) -> Value {
     json!({"type": "error", "message": code, "code": code})
@@ -69,7 +86,7 @@ pub(crate) fn handle_subscribe(
         .flatten()
         .any(|(pub_id, k, _)| pub_id == publisher_id && k == kind)
     {
-        emit_video_routes(&state.presence, channel_id, sub);
+        emit_video_routes(&state.presence, channel_id, sub, false);
         return None;
     }
     let Some(index) = sub.video_slots.iter().position(Option::is_none) else {
@@ -79,7 +96,7 @@ pub(crate) fn handle_subscribe(
         return Some(voice_error("voice-room-full"));
     };
     sub.video_slots[index] = Some((publisher_id.to_owned(), kind.to_owned(), assignment_id));
-    emit_video_routes(&state.presence, channel_id, sub);
+    emit_video_routes(&state.presence, channel_id, sub, false);
     None
 }
 
@@ -117,12 +134,12 @@ pub(crate) fn handle_unsubscribe(
         }
     }
     if changed {
-        emit_video_routes(&state.presence, channel_id, sub);
+        emit_video_routes(&state.presence, channel_id, sub, false);
     }
     None
 }
 
-fn emit_video_routes(presence: &Presence, channel_id: &str, sub: &mut VoicePeer) {
+fn emit_video_routes(presence: &Presence, channel_id: &str, sub: &mut VoicePeer, paused: bool) {
     sub.routes_revision = sub.routes_revision.saturating_add(1);
     let routes: Vec<Value> = sub
         .video_slots
@@ -135,6 +152,7 @@ fn emit_video_routes(presence: &Presence, channel_id: &str, sub: &mut VoicePeer)
                 "user_id": pub_id,
                 "kind": kind,
                 "rtp_route_id": assignment_id,
+                "paused": paused,
             }))
         })
         .collect();

@@ -339,6 +339,7 @@ async fn a_refused_share_is_asked_again_while_a_routed_picture_stays() {
             user_id: ana.to_string(),
             kind: "video".into(),
             rtp_route_id: Some(1),
+            paused: false,
         }],
         &call.rt,
     );

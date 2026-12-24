@@ -235,6 +235,7 @@ impl ActiveAttempt {
                 participant: route.participant,
                 kind: route.kind,
                 destination_id: self.visible_video_destination(route).map(|dest| dest.id()),
+                paused: route.paused,
             })
             .collect();
         CallSnapshot {

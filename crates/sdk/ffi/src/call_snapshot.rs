@@ -109,6 +109,9 @@ pub struct FfiVideoBinding {
     pub kind: FfiVideoKind,
     /// Native destination identity, if bound and route-fenced.
     pub destination_id: Option<u64>,
+    /// The server stopped sending it because it doesn't fit this connection; it comes back by
+    /// itself.
+    pub paused: bool,
 }
 impl From<sdk::VideoBinding> for FfiVideoBinding {
     fn from(value: sdk::VideoBinding) -> Self {
@@ -117,6 +120,7 @@ impl From<sdk::VideoBinding> for FfiVideoBinding {
             user_id: value.participant.to_string(),
             kind: value.kind.into(),
             destination_id: value.destination_id.map(sdk::VideoDestinationId::raw),
+            paused: value.paused,
         }
     }
 }

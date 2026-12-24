@@ -594,6 +594,7 @@ async fn assert_stale_peer_events_dropped(
                 user_id: remote.to_string(),
                 kind: "video".into(),
                 rtp_route_id: Some(1),
+                paused: false,
             }],
         },
     )));
@@ -853,6 +854,7 @@ fn assert_video_reassignment(
                     user_id: participant.to_string(),
                     kind: "video".into(),
                     rtp_route_id,
+                    paused: false,
                 }],
             },
         )));

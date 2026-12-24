@@ -23,7 +23,8 @@ replace() {
     cmp -s "$1" "$2" || cp "$1" "$2"
 }
 
-mkdir -p "$out/lib" "$out/swift"
+# The sources of the bindings are generated, so a fresh checkout has no directory for them.
+mkdir -p "$out/lib" "$out/swift" "$package/Sources/PapoFFI" "$package/Sources/papo_ffiFFI"
 cargo build --locked -p papo-ffi --features bindgen,integration-proof
 # A copy without debug information: Swift links it on every build.
 if [[ target/debug/libpapo_ffi.so -nt $library ]]; then

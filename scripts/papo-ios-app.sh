@@ -28,6 +28,8 @@ build_library() {
     cargo build --locked -p papo-ffi --features bindgen --bin papo-sdk-bindgen
     local bindings=$out/bindings package=ios/PapoKit/Sources
     scripts/papo-ios-bindings.sh target/debug/papo-sdk-bindgen "$library" "$bindings"
+    # Generated, so a fresh checkout has neither.
+    mkdir -p "$package/PapoFFI" "$package/papo_ffiFFI"
     cp "$bindings/papo_ffi.swift" "$package/PapoFFI/"
     cp "$bindings/papo_ffiFFI.h" "$package/papo_ffiFFI/"
     cp "$bindings/papo_ffiFFI.modulemap" "$package/papo_ffiFFI/module.modulemap"

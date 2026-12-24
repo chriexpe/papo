@@ -1,0 +1,83 @@
+//! What the app holds for each account that is signed in: its server's facts, channels, people and
+//! drafts, followed for as long as its session is open.
+
+public import Observation
+public import PapoFFI
+
+/// One account's session with everything its screens read. An account that signs in again gets
+/// another one.
+@MainActor
+@Observable
+public final class OpenAccount: Identifiable {
+    public nonisolated let id: FfiAccountId
+    public nonisolated let session: FfiSession
+    public let facts = ServerFacts()
+    public let channels = ChannelList()
+    public let people = People()
+    public let composers: Composers
+
+    init(_ session: FfiSession) {
+        id = session.account()
+        self.session = session
+        composers = Composers(session)
+    }
+
+    /// Follows all of it until the session closes or the task is cancelled.
+    func follow() async {
+        let session = session
+        async let facts: Void = keepFollowing { try await self.facts.follow(session) }
+        async let channels: Void = keepFollowing { try await self.channels.follow(session) }
+        async let people: Void = keepFollowing { try await self.people.follow(session) }
+        _ = await (facts, channels, people)
+    }
+
+    /// Starts again from the current state when following fails: a list that stopped changing would
+    /// look right and be wrong.
+    private func keepFollowing(_ follow: @MainActor () async throws -> Void) async {
+        while !Task.isCancelled, !session.isClosed() {
+            try? await follow()
+            // The SDK may take a moment to close a session whose lists it has ended.
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+    }
+}
+
+/// The open accounts of every server.
+@MainActor
+@Observable
+public final class OpenAccounts {
+    private var byId: [FfiAccountId: OpenAccount] = [:]
+    @ObservationIgnored private var following: [FfiAccountId: Task<Void, Never>] = [:]
+
+    public init() {}
+
+    /// Nil while the account restores and when it has to sign in.
+    public subscript(account: FfiAccountId) -> OpenAccount? { byId[account] }
+
+    /// Opens and drops accounts as their sessions come and go, until the task is cancelled.
+    public func follow(_ accounts: Accounts) async {
+        for await sessions in Observations({ accounts.sessions }) {
+            show(sessions)
+        }
+        show([:])
+    }
+
+    /// Stores every draft that is not stored yet, as before the app is suspended.
+    public func saveDrafts() async {
+        for account in byId.values {
+            await account.composers.saveNow()
+        }
+    }
+
+    private func show(_ sessions: [FfiAccountId: FfiSession]) {
+        for (id, account) in byId where sessions[id] !== account.session {
+            following.removeValue(forKey: id)?.cancel()
+            byId[id] = nil
+        }
+        for (id, session) in sessions where byId[id] == nil {
+            let account = OpenAccount(session)
+            byId[id] = account
+            following[id] = Task { await account.follow() }
+        }
+    }
+}

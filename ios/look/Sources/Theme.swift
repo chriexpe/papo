@@ -28,6 +28,13 @@ extension Color {
     }
 }
 
+extension View {
+    /// The colour of a whole screen. It goes on behind the keyboard, whose round corners show it.
+    func screenColour(_ colour: Color) -> some View {
+        background { colour.ignoresSafeArea() }
+    }
+}
+
 /// A rounded square with a picture, as Papo draws people and servers. The name beside it, or the
 /// button around it, says who that is.
 struct Picture: View {

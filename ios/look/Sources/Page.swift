@@ -51,10 +51,10 @@ struct SettingsPage<Content: View>: View {
         List { content }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(Color.papoSidebar)
             .safeAreaBar(edge: .top) {
                 TopPill(folded: isCallFolded) { title }
             }
+            .screenColour(.papoSidebar)
             .toolbarVisibility(.hidden, for: .navigationBar)
     }
 

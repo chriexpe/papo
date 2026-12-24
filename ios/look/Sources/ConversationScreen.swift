@@ -30,7 +30,6 @@ struct ConversationScreen: View {
         // the keyboard opens.
         ScrollViewReader { place in
             list(place)
-                .background(Color.papoContent)
                 .overlay(alignment: .top) { Halo(edge: .top, strength: catchUp.above) }
                 .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: catchUp.below) }
                 .overlay(alignment: .bottomTrailing) { shortcuts(place) }
@@ -46,6 +45,7 @@ struct ConversationScreen: View {
         .safeAreaBar(edge: .bottom) {
             Composer(channel: channel, draft: $draft, typing: $typing)
         }
+        .screenColour(.papoContent)
         .toolbarVisibility(.hidden, for: .navigationBar)
         // iOS may drop a page that is pushed while a sheet is still closing.
         .sheet(item: $people, onDismiss: { openYouIfAsked() }) { panel in

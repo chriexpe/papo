@@ -9,6 +9,8 @@ struct MessageRow: View {
     let openProfile: () -> Void
     let delete: () -> Void
 
+    @State private var width: CGFloat = 0
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             if message.starts {
@@ -29,18 +31,29 @@ struct MessageRow: View {
                         .foregroundStyle(.red)
                 }
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, message.mentionsYou ? 6 : 1)
-        .background(message.mentionsYou ? Color.papoMention : .clear, in: shape)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            self.width = width
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(card, in: shape)
         .contentShape(shape)
+        .contentShape(.contextMenuPreview, HeldMessage(width: width))
         .contextMenu { menu.tint(.primary) }
         .padding(.horizontal, 4)
         .padding(.top, message.starts ? 14 : 0)
     }
 
     private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+
+    /// In the chat a message has the chat's own colour, which shows once it is held and lifts.
+    private var card: Color {
+        if message.mentionsYou { .papoMention } else { isCopy ? .clear : .papoContent }
+    }
 
     private var menu: some View { MessageMenu(message: message, delete: delete) }
 
@@ -96,6 +109,18 @@ struct MessageRow: View {
     }
 }
 
+/// The part of a row that lifts when it is held: the message, without the empty rest of the row. iOS
+/// shrinks what is almost as wide as the screen.
+private nonisolated struct HeldMessage: Shape {
+    let width: CGFloat
+
+    func path(in row: CGRect) -> Path {
+        let message = CGRect(
+            x: row.minX, y: row.minY, width: min(width, row.width), height: row.height)
+        return Path(roundedRect: message, cornerRadius: 18, style: .continuous)
+    }
+}
+
 private struct Quote: View {
     let text: String
 
@@ -116,7 +141,8 @@ private struct MessageMenu: View {
     let message: Message
     let delete: () -> Void
 
-    private static let reactions = ["❤️", "👍", "😂", "🎉", "🍋", "👀"]
+    /// Six places fit in the menu's width, and the last one opens the emoji picker.
+    private static let reactions = ["❤️", "👍", "😂", "🎉", "🍋"]
 
     var body: some View {
         if message.failed {

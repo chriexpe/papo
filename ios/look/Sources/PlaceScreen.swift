@@ -11,8 +11,8 @@ struct PlaceScreen<Title: View, Content: View>: View {
             LazyVStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, 8)
         }
-        .background(Color.papoSidebar)
         .safeAreaBar(edge: .top) { TopPill { title } }
+        .screenColour(.papoSidebar)
         .toolbarVisibility(.hidden, for: .navigationBar)
     }
 }

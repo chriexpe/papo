@@ -177,6 +177,9 @@ import XCTest
         app.staticTexts["Save me three for the tart."].press(forDuration: 0.9)
         rest(1)
         keep("message-menu")
+        XCTAssertLessThanOrEqual(
+            app.buttons["More emoji"].frame.maxX, menu.frame.maxX,
+            "the emoji picker's button is in the menu")
         point(in: app, 0.9, 0.1).tap()
         rest(0.8)
         let photos = app.buttons["Photos and videos"].firstMatch

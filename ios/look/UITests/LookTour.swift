@@ -134,7 +134,7 @@ import XCTest
         XCTAssert(
             app.buttons["Close"].firstMatch.waitForNonExistence(timeout: 5), "the panel closes")
         rest(0.8)
-        hold("Yes, leaving at six.", toSee: "Delete message")
+        hold("Yes, leaving at six.", at: 1.5, toSee: "Delete message")
         app.buttons["Delete message"].tap()
         rest(1.2)
         keep("delete")
@@ -275,10 +275,11 @@ import XCTest
     }
 
     /// Opens a message's menu. On a busy Simulator a hold can pass unnoticed, so it gets three tries,
-    /// and the pictures named `no-menu` tell how many it took.
-    private func hold(_ message: String, toSee item: String) {
+    /// and the pictures named `no-menu` tell how many it took. The first is `x` widths of the text
+    /// from its start: over 1 is beside it, on the empty rest of its line. The others are on the text.
+    private func hold(_ message: String, at x: CGFloat = 0.5, toSee item: String) {
         for attempt in 1...3 {
-            app.staticTexts[message].press(forDuration: 1.2)
+            point(in: app.staticTexts[message], attempt == 1 ? x : 0.5).press(forDuration: 1.2)
             if app.buttons[item].waitForExistence(timeout: 3) {
                 rest(1)
                 return

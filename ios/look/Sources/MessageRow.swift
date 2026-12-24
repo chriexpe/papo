@@ -9,8 +9,6 @@ struct MessageRow: View {
     let openProfile: () -> Void
     let delete: () -> Void
 
-    @State private var width: CGFloat = 0
-
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             if message.starts {
@@ -34,16 +32,14 @@ struct MessageRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, message.mentionsYou ? 6 : 1)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { width in
-            self.width = width
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .background(card, in: shape)
-        .contentShape(shape)
-        .contentShape(.contextMenuPreview, HeldMessage(width: width))
+        .contentShape(WholeLine())
+        .contentShape(.contextMenuPreview, shape)
+        // On the message, not on its line: iOS shrinks what is almost as wide as the screen, and
+        // iOS 26 puts a smaller part of a view back in the middle of that view.
         .contextMenu { menu.tint(.primary) }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(message.mentionsYou ? Color.papoMention : .clear, in: shape)
         .padding(.horizontal, 4)
         .padding(.top, message.starts ? 14 : 0)
     }
@@ -109,15 +105,14 @@ struct MessageRow: View {
     }
 }
 
-/// The part of a row that lifts when it is held: the message, without the empty rest of the row. iOS
-/// shrinks what is almost as wide as the screen.
-private nonisolated struct HeldMessage: Shape {
-    let width: CGFloat
-
-    func path(in row: CGRect) -> Path {
-        let message = CGRect(
-            x: row.minX, y: row.minY, width: min(width, row.width), height: row.height)
-        return Path(roundedRect: message, cornerRadius: 18, style: .continuous)
+/// Where a message can be held: also beside it, up to the end of its line.
+private nonisolated struct WholeLine: Shape {
+    func path(in message: CGRect) -> Path {
+        let widerThanAnyScreen: CGFloat = 2000
+        return Path(
+            CGRect(
+                x: message.minX, y: message.minY, width: widerThanAnyScreen, height: message.height)
+        )
     }
 }
 

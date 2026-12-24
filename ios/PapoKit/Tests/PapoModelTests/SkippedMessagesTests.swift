@@ -27,6 +27,23 @@ import Testing
         try await listing.value
     }
 
+    /// Reads everything, then has `count` more messages arrive that nobody sees.
+    private func arriveUnseen(
+        _ count: UInt32, _ proof: FfiProductionProof, _ session: FfiSession, _ channel: String
+    ) async throws -> [String] {
+        try await readEverything(proof, session, channel)
+        let new = try await proof.publishMessages(server: .primary, channel: 0, count: count)
+        // One that arrives while a window is open is new there, not skipped.
+        try await session.withConversation(channelId: channel, at: .newest, config: .test) {
+            window in
+            let following = Task { try await window.follow() }
+            try await eventually { window.timeline.messageIds.last == new.last }
+            following.cancel()
+            try await following.value
+        }
+        return new
+    }
+
     /// Opens the channel on its newest messages after `count` arrived unseen, which skips most.
     private func withSkipped(
         _ count: UInt32,
@@ -34,8 +51,7 @@ import Testing
     ) async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            try await readEverything(proof, session, channel)
-            let new = try await proof.publishMessages(server: .primary, channel: 0, count: count)
+            let new = try await arriveUnseen(count, proof, session, channel)
             try await session.withDrawnConversation(channel, at: .newest) { window, screen in
                 try await eventually { window.reading?.catchUp != nil }
                 try await body(window, screen, new)
@@ -62,9 +78,7 @@ import Testing
             #expect(window.oldestSkipped == new.first)
             #expect(window.wayDown(atNewest: true, sawFirstNew: false) == .clearsCatchUp)
 
-            let start = try #require(
-                window.timeline.image?.rows.firstIndex { $0.id == .message(new[0]) })
-            screen.scroll(to: .rows(from: start))
+            screen.scroll(to: .message(new[0]))
             try await eventually { window.reading?.catchUp == nil }
             #expect(window.catchUp == nil)
         }
@@ -103,6 +117,27 @@ import Testing
             try await eventually { window.reading?.catchUp == nil && window.catchUp == nil }
             #expect(window.wayDown(atNewest: true, sawFirstNew: false) == nil)
             #expect(try await window.findOldestSkipped() == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aWindowThatHasNotHeardThatAllWasReadFindsNothing() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            _ = try await arriveUnseen(18, proof, session, channel)
+            try await session.withDrawnConversation(channel, at: .newest) { window, _ in
+                try await eventually { window.reading?.catchUp != nil }
+                try await session.withConversation(channelId: channel, config: .test) { late in
+                    let following = Task { try await late.follow() }
+                    try await eventually { late.reading?.catchUp != nil }
+                    following.cancel()
+                    try await following.value
+
+                    try await window.clearCatchUp()
+                    #expect(late.reading?.catchUp != nil)
+                    #expect(try await late.findOldestSkipped() == nil)
+                }
+            }
         }
     }
 }

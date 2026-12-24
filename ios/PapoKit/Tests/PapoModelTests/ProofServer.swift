@@ -106,13 +106,17 @@ extension FfiTimelineConfig {
 @MainActor
 func eventually(
     within limit: Duration = .seconds(10),
+    line: Int = #line,
     _ condition: @MainActor () throws -> Bool
 ) async throws {
     let deadline = ContinuousClock.now + limit
     while try !condition() {
-        guard ContinuousClock.now < deadline else { throw NeverHappened() }
+        guard ContinuousClock.now < deadline else { throw NeverHappened(line: line) }
         try await Task.sleep(for: .milliseconds(5))
     }
 }
 
-struct NeverHappened: Error {}
+struct NeverHappened: Error {
+    /// Where it was waited for.
+    let line: Int
+}

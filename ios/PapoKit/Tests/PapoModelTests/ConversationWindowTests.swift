@@ -57,6 +57,38 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func anUnsentMessageOnScreenDoesNotKeepTheOthersUnread() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            let list = ChannelList()
+            let listing = Task { try await list.follow(session) }
+            @MainActor func isUnread() -> Bool? {
+                list.channels.first { $0.id == channel }?.badges?.hasUnread
+            }
+
+            try await session.withDrawnConversation(channel) { window, screen in
+                screen.scroll(to: .oldest)
+                // The server has no such message to answer.
+                let composer = try Composer(session: session, channelId: channel)
+                composer.editText { $0.edit(to: "to nobody") }
+                composer.reply(to: .init(messageId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab"))
+                composer.send()
+                try await eventually {
+                    window.timeline.image?.rows.last?.message?.pending?.resending == .safe
+                }
+                let new = try await proof.publishMessages(server: .primary, channel: 0, count: 2)
+                try await eventually {
+                    window.timeline.messageIds.contains(new[1]) && isUnread() == true
+                }
+                screen.scroll(to: .newest)
+                try await eventually { isUnread() == false }
+            }
+            listing.cancel()
+            try await listing.value
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func scrollingAlongDoesNotRedrawWhatShowsTheHistory() async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
@@ -102,6 +134,25 @@ import Testing
             try await session.withConversation(channelId: channel, config: config) { window in
                 #expect(window.isLive)
             }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aConversationOpensAlthoughItsConnectionIsReplacedMeanwhile() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[1]
+            let firstPage = try await proof.holdHistory(server: .primary, channel: 1)
+            let connection = session.generation()
+            let opening = Task {
+                try await session.withConversation(channelId: channel, config: .test) { window in
+                    window.isLive
+                }
+            }
+            try await firstPage.waitStarted()
+            try await proof.disconnectGateway(server: .primary)
+            try await eventually { session.generation() != connection }
+            firstPage.release()
+            #expect(try await opening.value)
         }
     }
 

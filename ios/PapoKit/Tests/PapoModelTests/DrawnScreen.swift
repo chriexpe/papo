@@ -10,7 +10,8 @@ import PapoFFI
 final class DrawnScreen {
     enum Edge {
         case oldest, newest
-        case rows(from: Int)
+        /// This message on top, wherever its row moves to.
+        case message(String)
     }
 
     private let window: ConversationWindow
@@ -39,12 +40,13 @@ final class DrawnScreen {
     private func show(_ image: TimelineImage) {
         drawnRevision = image.revision
         let count = image.rows.count
-        let shown =
+        let first =
             switch edge {
-            case .oldest: 0..<min(10, count)
-            case .newest: max(0, count - 10)..<count
-            case .rows(let first): first..<min(first + 10, count)
+            case .oldest: 0
+            case .newest: max(0, count - 10)
+            case .message(let id): image.rows.firstIndex { $0.id == .message(id) } ?? 0
             }
+        let shown = first..<min(first + 10, count)
         window.rowsShown(shown, seen: image.rows[shown].compactMap(\.message?.id), of: image)
     }
 }

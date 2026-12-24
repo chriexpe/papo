@@ -79,11 +79,14 @@ public final class ConversationWindow {
     /// Call it for every image that is drawn, also when it shows the same rows as the one before,
     /// and whenever other rows show. What the SDK refused for an older image goes again only then.
     ///
-    /// `seen` are the messages shown well enough to count as read, top to bottom. Leave it empty
-    /// while something covers them or the app is not in front, and call `readingInterrupted`.
+    /// `seen` are those of its messages that show well enough to count as read, top to bottom; the
+    /// unsent ones among them do not matter. Leave it empty while something covers them or the app
+    /// is not in front, and call `readingInterrupted`.
     public func rowsShown(_ rows: Range<Int>, seen messageIds: [String], of image: TimelineImage) {
         drawn = (rows, image)
-        seen = messageIds
+        // The SDK refuses a whole report for one ID that the server does not have.
+        let shown = image.rows[rows.clamped(to: image.rows.indices)]
+        seen = messageIds.filter { id in shown.contains { $0.id == .message(id) } }
         askForHistory()
         markCatchUp()
         reportSeen()
@@ -113,9 +116,21 @@ public final class ConversationWindow {
     /// Loads the history that is missing before the oldest skipped message and says where that is.
     /// Nil when nothing is skipped any more. Cancelling the task stops the loading.
     ///
-    /// Keep this window open meanwhile; one at a time, a second fails as busy.
+    /// Keep this window open meanwhile. A second call at once loads the same again.
     public func findOldestSkipped() async throws -> ConversationPlace? {
         guard reading?.catchUp != nil else { return nil }
+        do {
+            return try await seekOldestSkipped()
+        } catch FfiTimelineError.FocusMissing {
+            // Perhaps it was all read meanwhile. `reading` may hear of that only later.
+            let current = try window.subscribeReading()
+            defer { current.cancel() }
+            guard current.snapshot().catchUp == nil else { throw FfiTimelineError.FocusMissing }
+            return nil
+        }
+    }
+
+    private func seekOldestSkipped() async throws -> ConversationPlace? {
         let seek = try window.seekCatchUp(config: .conversation)
         return try await withReleased(
             open: {

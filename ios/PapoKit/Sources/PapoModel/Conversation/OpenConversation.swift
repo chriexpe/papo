@@ -18,9 +18,10 @@ public enum ConversationPlace: Equatable, Sendable {
 extension FfiSession {
     /// Opens a window on a conversation, lends it to `body` and releases it afterwards.
     ///
-    /// Waits while the account's access is not known yet, as right after starting. A saved place
-    /// that is gone opens at the newest message. Throws `CancellationError`, without calling
-    /// `body`, when the task was cancelled meanwhile; otherwise what the SDK or `body` threw.
+    /// Waits while the account's access is not known yet, as right after starting, and starts over
+    /// when the connection is replaced meanwhile. A saved place that is gone opens at the newest
+    /// message. Throws `CancellationError`, without calling `body`, when the task was cancelled
+    /// meanwhile; otherwise what the SDK or `body` threw.
     @MainActor
     public func withConversation<Result>(
         channelId: String,
@@ -46,6 +47,7 @@ extension FfiSession {
         let access = try observeCapabilities(channelId: channelId)
         defer { access.cancel() }
         while true {
+            let connection = generation()
             do {
                 return try await open(channelId: channelId, at: place, config: config)
             } catch FfiTimelineError.History(.unverified), FfiTimelineError.History(.accessUnknown)
@@ -54,6 +56,10 @@ extension FfiSession {
                     try Task.checkCancellation()
                     throw FfiTimelineError.Closed(reason: .accountClosed)
                 }
+            } catch  where generation() != connection {
+                // That ends the opening with one of several errors, none of them about the
+                // conversation. Every further turn takes yet another connection.
+                try Task.checkCancellation()
             }
         }
     }

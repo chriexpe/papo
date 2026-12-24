@@ -16,7 +16,7 @@ struct ReadingReports {
 
     enum Answer {
         case accepted
-        /// Refused because the SDK has replaced those rows since.
+        /// Refused because the SDK has replaced those rows since, or the connection they came by.
         case stale
         case failed
     }
@@ -65,10 +65,12 @@ struct ReadingReports {
 extension Error {
     /// Whether the SDK refused something because it has other rows than the ones it was about.
     /// Another image always follows. The window says so when it knows them already, the history
-    /// below it when it published them a moment ago.
+    /// below it when it published them a moment ago. A new connection brings other rows too, and
+    /// ends the reports that were on their way.
     var isStaleImage: Bool {
         switch self as? FfiTimelineError {
         case .StaleSnapshot, .History(.staleSnapshot), .Reading(.History(.staleSnapshot)): true
+        case .Reading(.History(.session(.Superseded))), .Reading(.Failure(.Superseded)): true
         default: false
         }
     }

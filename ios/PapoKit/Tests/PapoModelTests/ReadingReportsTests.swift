@@ -55,6 +55,10 @@ private final class Reader {
         #expect(FfiTimelineError.History(reason: .staleSnapshot).isStaleImage)
         #expect(
             FfiTimelineError.Reading(reason: .History(reason: .staleSnapshot)).isStaleImage)
+        #expect(
+            FfiTimelineError.Reading(reason: .History(reason: .session(error: .Superseded)))
+                .isStaleImage)
+        #expect(FfiTimelineError.Reading(reason: .Failure(reason: .Superseded)).isStaleImage)
         #expect(!FfiTimelineError.Reading(reason: .History(reason: .cache)).isStaleImage)
         #expect(!FfiTimelineError.Released.isStaleImage)
     }

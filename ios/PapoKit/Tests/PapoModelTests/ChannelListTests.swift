@@ -31,11 +31,14 @@ import Testing
             let list = ChannelList()
             let following = Task { try await list.follow(session) }
             let channel = proof.channelIds(server: .primary)[2]
+            @MainActor func isUnread() -> Bool {
+                list.channels.first { $0.id == channel }?.badges?.hasUnread == true
+            }
             try await eventually { list.channels.contains { $0.id == channel } }
-            let before = list.channels.first { $0.id == channel }
+            #expect(!isUnread())
 
             _ = try await proof.publishMessages(server: .primary, channel: 2, count: 1)
-            try await eventually { list.channels.first { $0.id == channel } != before }
+            try await eventually { isUnread() }
 
             following.cancel()
             try await following.value

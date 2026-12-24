@@ -35,7 +35,9 @@ serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 jiff = { version = "=0.2.37", default-features = false, features = ["std", "tzdb-concatenated", "tzdb-zoneinfo"] }
 
-[target.'cfg(windows)'.dependencies]
+# Windows has no zone files. An iPhone's may be out of an app's reach, and no timeline opens
+# without its zone. Built-in data serves there when the files are not found.
+[target.'cfg(any(windows, target_os = "ios"))'.dependencies]
 jiff = { version = "=0.2.37", default-features = false, features = ["tzdb-bundle-always"] }
 
 [dev-dependencies]

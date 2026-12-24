@@ -20,6 +20,7 @@ use crate::call_layout::{Room, tile_aspect};
 use crate::call_layouts::LayoutSurface;
 use crate::call_presentation::VIEWER_CONTROLS_IDLE_S;
 use crate::call_spotlight::{TileKey, on_stage};
+use crate::call_stage::paused::paused_words;
 use crate::call_video::CallVideo;
 use crate::call_videos::VideoKey;
 use crate::call_viewer::{CALL_VIEWER_KEY, TALKER_WIDTH_PT, ViewerShown, picture, talker, view};
@@ -258,7 +259,10 @@ impl Shell {
         // Before the room's first layout there is no corner to put it in.
         let laid_out = room[0] >= 1.0 && room[1] >= 1.0;
         let talker = talking(tile, people).filter(|_| laid_out).map(|talking| {
-            let video = self.picture_of(TileKey::camera(talking.user), talking);
+            // Paused, their camera's last frame would talk with a still face: the avatar.
+            let video = self
+                .picture_of(TileKey::camera(talking.user), talking)
+                .filter(|_| !talking.video_paused(VideoKind::Camera));
             let aspect = tile_aspect(video.and_then(CallVideo::picture_aspect));
             let height = TALKER_WIDTH_PT / aspect;
             talker(
@@ -280,7 +284,13 @@ impl Shell {
                 content: if tile.kind == VideoKind::Screen && person.you {
                     crate::call_stage::your_share::alone(shown.stage.your_share(), &look)
                 } else {
-                    picture(video, avatar(person, room[1].min(room[0])), &look)
+                    picture(
+                        video,
+                        avatar(person, room[1].min(room[0])),
+                        paused_words(shown.stage, person, tile.kind),
+                        room,
+                        &look,
+                    )
                 },
                 talker,
                 controls,

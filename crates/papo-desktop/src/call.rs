@@ -30,6 +30,7 @@ mod events;
 #[cfg(test)]
 pub(crate) mod fixtures;
 mod joins;
+pub(crate) mod paused;
 pub(crate) mod pill;
 mod share_sound;
 pub(crate) mod shown;

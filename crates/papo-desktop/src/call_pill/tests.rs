@@ -25,6 +25,7 @@ fn call(talkers: usize) -> PillCall {
                 audio: PersonAudio::Heard,
                 camera: false,
                 sharing: false,
+                paused: crate::call::paused::PausedVideos::default(),
             })
             .collect(),
         people: 16,

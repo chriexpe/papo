@@ -8,6 +8,7 @@ use std::sync::Arc;
 use papo_sdk::{AccountId, CameraTransmission, LocalAudio, ScreenTransmission, ServerId, Uuid};
 use papo_sdk_ui::{ActiveCallView, Talkers, VoiceCapability};
 
+use super::paused::PausedVideos;
 use super::pill::Problem;
 use super::{CallState, Setback};
 
@@ -33,6 +34,8 @@ pub(crate) struct Person {
     /// They share their screen (yours: as you asked, starting or sent; others': as the server
     /// announces it). Only in the call you are in.
     pub(crate) sharing: bool,
+    /// Their videos the server stopped sending you for your connection's sake.
+    pub(crate) paused: PausedVideos,
 }
 
 /// `people` in the people list's order (§17.12), which the call card keeps too: those talking
@@ -263,6 +266,7 @@ impl CallState {
                                 .device
                                 .is_some_and(|device| device.screen_sharing)
                         },
+                        paused: PausedVideos::of(&participant.video_tracks),
                     }
                 })
                 .collect()
@@ -293,6 +297,7 @@ impl CallState {
                     ),
                     camera: false,
                     sharing: false,
+                    paused: PausedVideos::default(),
                 })
                 .collect()
         };

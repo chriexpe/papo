@@ -64,7 +64,8 @@ pub(crate) fn call_camera_starting() -> &'static str {
     text!("call.camera_starting")
 }
 
-/// Your tile while your camera, still on, isn't sent for the connection's sake.
+/// Your tile while your camera, still on, isn't sent for the connection's sake, and a person's
+/// video while the server doesn't send it to you for the same reason.
 pub(crate) fn call_camera_paused() -> &'static str {
     text!("call.camera_paused")
 }

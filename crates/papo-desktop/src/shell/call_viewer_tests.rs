@@ -14,6 +14,7 @@ fn person(n: u128, talking: bool, camera: bool, sharing: bool) -> Person {
         audio: PersonAudio::Heard,
         camera,
         sharing,
+        paused: crate::call::paused::PausedVideos::default(),
     }
 }
 

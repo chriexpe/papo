@@ -8,7 +8,8 @@
 //! conversation's bottom-left corner, 16 pt in, above the composer. It shows only someone else's video that is on, and never
 //! in the call's own channel: there the stage is the call.
 //!
-//! Nothing sits on the picture at rest: its name chip, Full screen and ✕ come with the pointer or
+//! Nothing sits on the picture at rest but why it doesn't move, while the server paused it for
+//! your connection (`call_stage::paused`): its name chip, Full screen and ✕ come with the pointer or
 //! the keyboard. Someone talking who isn't on the picture shows in a 48 pt inset in its
 //! bottom-right corner, 8 pt in, ringed: their camera, else their avatar (the viewer's talker
 //! inset at its size).
@@ -25,13 +26,14 @@ use crate::call_layout::tile_aspect;
 use crate::call_pill::CALL_PILL_KEY;
 use crate::call_presentation::Elsewhere;
 use crate::call_spotlight::TileKey;
+use crate::call_stage::paused::{paused_words, still_notice};
 use crate::call_video::CallVideo;
 use crate::call_videos::VideoKey;
 use crate::design::{
-    Look, PIP_TALKER_INSET_PT, PIP_TALKER_PT, PressedKeyboard, SPACE_LG, Surfaces,
-    TILE_BUTTON_GAP_PT, TILE_BUTTON_ICON_PT, TILE_BUTTON_PT, TILE_CHIP_GAP_PT, TILE_CHIP_INSET_PT,
-    TILE_CHIP_MARK_PT, TILE_CHIP_PAD_PT, TILE_CHIP_PT, TILE_CHIP_RADIUS, TILE_RADIUS, TILE_RING_PT,
-    TYPE_SMALL_MEDIUM, TileInk, row_avatar,
+    Look, PIP_TALKER_INSET_PT, PIP_TALKER_PT, PressedKeyboard, SPACE_LG, STUCK_PICTURE_OPACITY,
+    Surfaces, TILE_BUTTON_GAP_PT, TILE_BUTTON_ICON_PT, TILE_BUTTON_PT, TILE_CHIP_GAP_PT,
+    TILE_CHIP_INSET_PT, TILE_CHIP_MARK_PT, TILE_CHIP_PAD_PT, TILE_CHIP_PT, TILE_CHIP_RADIUS,
+    TILE_RADIUS, TILE_RING_PT, TYPE_SMALL_MEDIUM, TileInk, row_avatar,
 };
 use crate::icons::{FULLSCREEN, SCREEN_SHARE, X};
 use crate::message_media::video_bar::tint;
@@ -121,13 +123,21 @@ impl Shell {
             .floating::<Shell>(PressedKeyboard::StaysWhereItWas)
             .role("region")
             .label(name.clone());
+        let paused = paused_words(&stage, person, tile.kind);
         if let Some(video) = video {
             floating = floating.child(
                 el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                     .native_surface(video.surface(), SurfaceFit::Fit)
+                    .opacity(if paused.is_some() {
+                        STUCK_PICTURE_OPACITY
+                    } else {
+                        1.0
+                    })
                     .a11y_hidden(),
             );
         }
+        floating =
+            floating.children(paused.map(|words| still_notice(words, [width, height], look)));
         let (chip, close) = floating_marks(&name, tile.kind, &ink, look);
         // Someone talking who isn't on the picture: in its corner, as in the viewer.
         let talker = super::call_viewer::talking(tile, stage.people())
@@ -168,7 +178,9 @@ impl Shell {
             .calls
             .videos
             .video(VideoKey::Person(person.user, VideoKind::Camera))
-            .filter(|video| person.camera && video.has_picture());
+            .filter(|video| person.camera && video.has_picture())
+            // Paused, its last frame would talk with a still face.
+            .filter(|_| !person.video_paused(VideoKind::Camera));
         let aspect = video
             .and_then(CallVideo::picture_aspect)
             .map_or(1.0, |aspect| tile_aspect(Some(aspect)));

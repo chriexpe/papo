@@ -2,8 +2,9 @@
 # Builds the iPhone app (ios/app) for the Simulator and runs its UI tests there. Needs macOS, Xcode,
 # XcodeGen and Rust with the target aarch64-apple-ios-sim. Nothing here runs on an iPhone.
 #
-# Usage: scripts/papo-ios-app.sh library|app|test
-#   library  build the SDK and its Swift bindings
+# Usage: scripts/papo-ios-app.sh library|bindings|app|test
+#   library  build the SDK and the program that writes its Swift bindings
+#   bindings write those bindings into PapoKit
 #   app      generate the Xcode project, build the app and its tests, and compare the app's texts with
 #            its string catalog
 #   test     run the tests in light and dark; leaves recordings, attachments and crash reports in
@@ -17,6 +18,7 @@ out=$PWD/target/ios-app
 result=$out/result
 library_dir=$PWD/target/$rust_target/debug
 library=$library_dir/libpapo_ffi.a
+bindgen=target/debug/papo-sdk-bindgen
 
 # The tests run the SDK's loopback server, so this library holds it; the app itself never starts it.
 # No GStreamer yet: this version has no calls.
@@ -26,8 +28,11 @@ build_library() {
         --target "$rust_target" --crate-type staticlib
     ls -lh "$library"
     cargo build --locked -p papo-ffi --features bindgen --bin papo-sdk-bindgen
+}
+
+write_bindings() {
     local bindings=$out/bindings package=ios/PapoKit/Sources
-    scripts/papo-ios-bindings.sh target/debug/papo-sdk-bindgen "$library" "$bindings"
+    scripts/papo-ios-bindings.sh "$bindgen" "$library" "$bindings"
     # Generated, so a fresh checkout has neither.
     mkdir -p "$package/PapoFFI" "$package/papo_ffiFFI"
     cp "$bindings/papo_ffi.swift" "$package/PapoFFI/"
@@ -104,10 +109,11 @@ run_tests() {
 
 case ${1:-} in
 library) build_library ;;
+bindings) write_bindings ;;
 app) build_app ;;
 test) run_tests ;;
 *)
-    echo "usage: $0 library|app|test" >&2
+    echo "usage: $0 library|bindings|app|test" >&2
     exit 2
     ;;
 esac

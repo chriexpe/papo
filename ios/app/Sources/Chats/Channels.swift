@@ -1,5 +1,5 @@
-//! One account's channels under their categories. Voice channels are left out while the app has no
-//! calls, although they hold messages too.
+//! One account's channels under their categories. A voice channel is a channel like any other, with a
+//! call besides: from here it opens at its messages.
 
 import PapoFFI
 import PapoModel
@@ -9,7 +9,7 @@ struct Channels: View {
     let account: OpenAccount
 
     var body: some View {
-        let sections = account.channels.channels.filter { $0.kind != .voice }.sections
+        let sections = account.channels.channels.sections
         if let trouble = account.facts.connection.trouble {
             // Every start connects first.
             WhenSlow { ConnectionBanner(trouble: trouble) { try? account.session.reconnect() } }
@@ -45,7 +45,7 @@ private struct ChannelRow: View {
                 name: channel.name ?? String(localized: "Unnamed"), line: channel.topic ?? "",
                 unread: badge.hasUnread
             ) {
-                Image(decorative: "hash")
+                icon
                     .foregroundStyle(Color.papoMuted)
                     .frame(width: 44, height: 44)
                     .background(Color.papoTile, in: .rect(cornerRadius: 14, style: .continuous))
@@ -55,5 +55,13 @@ private struct ChannelRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("channel-row")
+    }
+
+    @ViewBuilder private var icon: some View {
+        if channel.kind == .voice {
+            Image("speaker", label: Text("Voice channel"))
+        } else {
+            Image(decorative: "hash")
+        }
     }
 }

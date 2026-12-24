@@ -1656,6 +1656,16 @@
         }
       }
     },
+    "Voice channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canal de voz"
+          }
+        }
+      }
+    },
     "Wrong password." : {
       "localizations" : {
         "pt-BR" : {

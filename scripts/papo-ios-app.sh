@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Builds the iPhone app (ios/app) for the Simulator and runs its UI tests there. Needs macOS, Xcode,
+# XcodeGen and Rust with the target aarch64-apple-ios-sim. Nothing here runs on an iPhone.
+#
+# Usage: scripts/papo-ios-app.sh library|app|test
+#   library  build the SDK and its Swift bindings
+#   app      generate the Xcode project, build the app and its tests, and compare the app's texts with
+#            its string catalog
+#   test     run the tests in light and dark; leaves recordings, attachments and crash reports in
+#            target/ios-app/result
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+rust_target=aarch64-apple-ios-sim
+minimum_ios=26.0
+out=$PWD/target/ios-app
+result=$out/result
+library_dir=$PWD/target/$rust_target/debug
+library=$library_dir/libpapo_ffi.a
+
+# The tests run the SDK's loopback server, so this library holds it; the app itself never starts it.
+# No GStreamer yet: this version has no calls.
+build_library() {
+    IPHONEOS_DEPLOYMENT_TARGET=$minimum_ios \
+        cargo rustc --locked -p papo-ffi --features integration-proof --lib \
+        --target "$rust_target" --crate-type staticlib
+    ls -lh "$library"
+    cargo build --locked -p papo-ffi --features bindgen --bin papo-sdk-bindgen
+    local bindings=$out/bindings package=ios/PapoKit/Sources
+    scripts/papo-ios-bindings.sh target/debug/papo-sdk-bindgen "$library" "$bindings"
+    cp "$bindings/papo_ffi.swift" "$package/PapoFFI/"
+    cp "$bindings/papo_ffiFFI.h" "$package/papo_ffiFFI/"
+    cp "$bindings/papo_ffiFFI.modulemap" "$package/papo_ffiFFI/module.modulemap"
+}
+
+# The first available iPhone of the newest installed iOS. Runtimes made for one device have a longer
+# name and are left out, as is the folding iPhone: this design is for the usual shape.
+find_iphone() {
+    xcrun simctl list devices available --json | python3 -c '
+import json, re, sys
+
+runtimes = {}
+for name, devices in json.load(sys.stdin)["devices"].items():
+    version = re.search(r"SimRuntime\.iOS-(\d+)-(\d+)$", name)
+    if version:
+        runtimes[tuple(map(int, version.groups()))] = devices
+for version in sorted(runtimes, reverse=True):
+    for device in runtimes[version]:
+        if device["name"].startswith("iPhone") and device["name"] != "iPhone Duo":
+            print("iOS", *version, device["name"], file=sys.stderr)
+            print(device["udid"])
+            sys.exit()
+sys.exit("no iPhone Simulator is installed")'
+}
+
+project_arguments() {
+    project=(-project ios/app/Papo.xcodeproj -scheme Papo -destination "id=$1"
+        -derivedDataPath "$out/build" "PAPO_SDK_LIBRARY_DIR=$library_dir")
+}
+
+build_app() {
+    xcodebuild -version
+    xcodegen generate --spec ios/app/project.yml
+    project_arguments "$(find_iphone)"
+    xcodebuild build-for-testing "${project[@]}" -quiet
+    python3 scripts/papo-ios-strings.py "$out/build" ios/app/Resources/Localizable.xcstrings
+}
+
+run_tests() {
+    local device recording look status=0
+    device=$(find_iphone)
+    project_arguments "$device"
+    rm -rf "$result"
+    mkdir -p "$result/crashes"
+    # Expanded now: the trap runs after this function's variables are gone.
+    trap "xcrun simctl shutdown $device || true" EXIT
+    xcrun simctl bootstatus "$device" -b
+    # Without this, iOS can cover the first keyboard with a card about typing.
+    xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
+        DidShowContinuousPathIntroduction -bool true
+    touch "$out/started"
+    for look in light dark; do
+        xcrun simctl ui "$device" appearance "$look"
+        xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$look.mp4" &
+        recording=$!
+        rm -rf "$out/$look.xcresult"
+        xcodebuild test-without-building "${project[@]}" -resultBundlePath "$out/$look.xcresult" \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
+        # simctl writes the file's index only when it is interrupted.
+        kill -INT "$recording" || status=1
+        wait "$recording" || true
+        # What there is of these is wanted most after a failure.
+        xcrun xcresulttool export attachments --path "$out/$look.xcresult" \
+            --output-path "$result/$look" || status=1
+    done
+    find "$HOME/Library/Logs/DiagnosticReports" -name 'Papo*' -newer "$out/started" \
+        -exec cp {} "$result/crashes/" \; || true
+    return "$status"
+}
+
+case ${1:-} in
+library) build_library ;;
+app) build_app ;;
+test) run_tests ;;
+*)
+    echo "usage: $0 library|app|test" >&2
+    exit 2
+    ;;
+esac

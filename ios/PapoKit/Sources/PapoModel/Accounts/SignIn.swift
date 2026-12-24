@@ -111,9 +111,8 @@ public final class SignIn {
     }
 
     private func logIn(_ username: String, _ password: String) async throws {
-        let session = try await auth.login(
-            username: username, password: password, createdAtUs: .unixMicrosecondsNow)
-        try await session.makeActive()
+        let session = try await client.signIn(
+            through: auth, username: username, password: password)
         // The handle that signed in does not follow the session it made.
         auth = try client.accountAuth(account: session.account())
         state = auth.state()
@@ -139,8 +138,20 @@ public final class SignIn {
     }
 }
 
+extension FfiClient {
+    /// Signs in, and makes the account the one its server shows.
+    func signIn(
+        through auth: FfiAuth, username: String, password: String
+    ) async throws -> FfiSession {
+        let session = try await auth.login(
+            username: username, password: password, createdAtUs: .unixMicrosecondsNow)
+        try await session.makeActive()
+        return session
+    }
+}
+
 extension SignIn.Problem {
-    fileprivate init(_ error: any Error, serverPassword: Bool) {
+    init(_ error: any Error, serverPassword: Bool = false) {
         guard case FfiAuthError.Failed(let kind, let reason) = error else {
             self = .failed
             return

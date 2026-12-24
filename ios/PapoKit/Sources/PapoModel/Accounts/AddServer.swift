@@ -21,8 +21,7 @@ extension FfiClient {
     public func addServer(
         typed: String, saved: [FfiSavedServer]
     ) async throws(AddServerProblem) -> String {
-        let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        let address = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        let address = Self.address(typed: typed)
         guard let canonical = try? canonicalServerAddress(address: address) else {
             throw .invalidAddress
         }
@@ -33,10 +32,16 @@ extension FfiClient {
             throw AddServerProblem(error)
         }
     }
+
+    /// The address meant by what a person typed, not checked yet.
+    static func address(typed: String) -> String {
+        let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.contains("://") ? trimmed : "https://" + trimmed
+    }
 }
 
 extension AddServerProblem {
-    fileprivate init(_ error: any Error) {
+    init(_ error: any Error) {
         guard case FfiDiscoveryError.Failed(let kind, let reason) = error else {
             self = .failed
             return

@@ -41,9 +41,12 @@ public final class SignIn {
     /// since creating it again would only say that the name is taken.
     public private(set) var hasRegistered = false
 
-    private var state: FfiAuthState
+    private(set) var state: FfiAuthState
     /// Whether the server took its shared password.
     private var isUnlocked = false
+    /// Whether an attempt here has not ended signed in yet. After one that got no answer the SDK
+    /// says `needsServer`, as it does of an account that is signed in and cannot reach its server.
+    private var isAttempting = false
 
     @ObservationIgnored private let client: FfiClient
     @ObservationIgnored private var auth: FfiAuth
@@ -66,13 +69,19 @@ public final class SignIn {
     public var step: Step {
         switch state {
         // Not before the attempt is over: the account must also be the one its server shows.
-        case .ready, .needsServer: isBusy ? .credentials : .done
+        case .ready where !isBusy, .needsServer where !isAttempting: .done
         case .restoring: .connecting
-        case .needsServerPassword: .serverPassword
-        case .signedOut where identity?.public == false && !isUnlocked: .serverPassword
-        case .signedOut, .signingIn, .expired, .unsupported: .credentials
+        // Taking the password changes nothing in the state of an account that is saved here.
+        case .needsServerPassword where !isUnlocked: .serverPassword
+        case .signedOut where isLocked, .expired where isLocked, .needsServer where isLocked:
+            .serverPassword
+        case .ready, .needsServer, .needsServerPassword, .signedOut, .signingIn, .expired,
+            .unsupported:
+            .credentials
         }
     }
+
+    private var isLocked: Bool { identity?.public == false && !isUnlocked }
 
     /// Follows the account's state until the client closes or the task is cancelled.
     public func follow() async throws {
@@ -116,17 +125,22 @@ public final class SignIn {
         // The handle that signed in does not follow the session it made.
         auth = try client.accountAuth(account: session.account())
         state = auth.state()
+        isAttempting = false
         watching?.cancel()
     }
 
     private func attempt(serverPassword: Bool = false, _ action: () async throws -> Void) async {
         guard !isBusy else { return }
         isBusy = true
+        isAttempting = true
         problem = nil
         do {
             try await action()
+        } catch FfiAuthError.Failed(.serverAccessRequired, _) where !serverPassword {
+            // Its password is the next step: it was not given yet, or the access it gave has
+            // lapsed. What was typed now is not at fault.
+            isUnlocked = false
         } catch {
-            if case FfiAuthError.Failed(.serverAccessRequired, _) = error { isUnlocked = false }
             problem = Problem(error, serverPassword: serverPassword)
         }
         isBusy = false

@@ -6,21 +6,61 @@ import Testing
 @MainActor
 @Suite struct ServerSetupTests {
     private let password = "Secret-Enough-1"
+    private let serverPassword = "Shared-Secret-1"
 
-    /// A server that nobody set up yet, and not saved. `body` gets its address and the SDK's own
+    /// The address of a server that nobody set up yet and that is not saved, and the SDK's own
     /// setup of it.
+    private func newServer(
+        _ proof: FfiProductionProof
+    ) async throws -> (address: String, setup: FfiServerSetup) {
+        let client = try proof.client()
+        let before = client.observeServers().snapshot().servers
+        let setup = try await proof.prepareInitialServer(server: .primary)
+        let after = client.observeServers().snapshot().servers.map(\.id)
+        return (try #require(before.first { !after.contains($0.id) }).address, setup)
+    }
+
+    /// Runs `body` with a `newServer`.
     private func withNewServer(
         body:
             @MainActor (FfiProductionProof, FfiClient, String, FfiServerSetup) async throws -> Void
     ) async throws {
         try await withProof { proof in
-            let client = try proof.client()
-            let before = client.observeServers().snapshot().servers
-            let setup = try await proof.prepareInitialServer(server: .primary)
-            let after = client.observeServers().snapshot().servers.map(\.id)
-            let address = try #require(before.first { !after.contains($0.id) }).address
-            try await body(proof, client, address, setup)
+            let (address, setup) = try await newServer(proof)
+            try await body(proof, proof.client(), address, setup)
         }
+    }
+
+    /// Sets the server up as "founder", private with `serverPassword`, and saves it.
+    private func savePrivate(
+        _ client: FfiClient, _ address: String, _ setup: FfiServerSetup
+    ) async throws -> FfiSavedServer {
+        _ = try await setup.registerOwner(
+            username: "founder", password: SecretBytes(password.utf8))
+        _ = try await setup.provision(
+            username: "founder", password: SecretBytes(password.utf8),
+            request: FfiCreateServerRequest(
+                name: "Closed", iconBlob: nil, iconFormat: nil,
+                password: SecretBytes(serverPassword.utf8), public: false))
+        let serverId = try await client.addServer(typed: address, saved: [])
+        return try #require(
+            client.observeServers().snapshot().servers.first { $0.id == serverId })
+    }
+
+    /// Signs in on a private server and closes the app. Nothing may hold its profile once this
+    /// returns.
+    private func signInOnPrivateAndClose(
+        _ proof: FfiProductionProof
+    ) async throws -> (FfiSavedServer, FfiAccountId) {
+        let client = try proof.client()
+        let (address, setup) = try await newServer(proof)
+        let server = try await savePrivate(client, address, setup)
+        let signIn = try SignIn(client: client, server: server, account: nil)
+        await signIn.unlock(serverPassword: serverPassword)
+        await signIn.signIn(username: "founder", password: password)
+        let account = try #require(try shown(client, server.id)).id
+        try await client.shutDown()
+        return (server, account)
     }
 
     /// The account that `client` shows on a server, if it is signed in.
@@ -103,16 +143,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aPrivateServerAsksForItsPasswordFirst() async throws {
         try await withNewServer { _, client, address, raw in
-            _ = try await raw.registerOwner(
-                username: "founder", password: SecretBytes(password.utf8))
-            _ = try await raw.provision(
-                username: "founder", password: SecretBytes(password.utf8),
-                request: FfiCreateServerRequest(
-                    name: "Closed", iconBlob: nil, iconFormat: nil,
-                    password: SecretBytes("Shared-Secret-1".utf8), public: false))
-            let serverId = try await client.addServer(typed: address, saved: [])
-            let server = try #require(
-                client.observeServers().snapshot().servers.first { $0.id == serverId })
+            let server = try await savePrivate(client, address, raw)
             let signIn = try SignIn(client: client, server: server, account: nil)
             let following = Task { try await signIn.follow() }
             try await eventually { signIn.step == .serverPassword }
@@ -120,10 +151,96 @@ import Testing
             await signIn.unlock(serverPassword: "Wrong-Secret-1")
             #expect(signIn.problem == .wrongServerPassword)
             #expect(signIn.step == .serverPassword)
-            await signIn.unlock(serverPassword: "Shared-Secret-1")
+            await signIn.unlock(serverPassword: serverPassword)
             #expect(signIn.problem == nil && signIn.step == .credentials)
             await signIn.signIn(username: "founder", password: password)
             #expect(signIn.problem == nil && signIn.step == .done)
+
+            following.cancel()
+            try await following.value
+        }
+    }
+
+    /// Signing in again on a private server with an account that lost its credentials, once it
+    /// asks for the server's password.
+    private func withExpiredAccount(body: @MainActor (SignIn) async throws -> Void) async throws {
+        let secrets = MemorySecretStore()
+        try await withProof(secrets: secrets) { proof in
+            let (server, account) = try await signInOnPrivateAndClose(proof)
+            await secrets.loseEverything()
+            let client = try await proof.reopened()
+            let signIn = try SignIn(client: client, server: server, account: account)
+            let following = Task { try await signIn.follow() }
+            try await eventually { signIn.identity != nil && signIn.step == .serverPassword }
+            try await body(signIn)
+            following.cancel()
+            try await following.value
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anExpiredAccountOnAPrivateServerGetsPastItsPassword() async throws {
+        try await withExpiredAccount { signIn in
+            await signIn.unlock(serverPassword: "Wrong-Secret-1")
+            #expect(signIn.problem == .wrongServerPassword)
+            #expect(signIn.step == .serverPassword)
+            await signIn.unlock(serverPassword: serverPassword)
+            #expect(signIn.problem == nil)
+            try await eventually { signIn.step == .credentials }
+            await signIn.signIn(username: "founder", password: password)
+            try await eventually { signIn.step == .done }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aRefusedSignInAsksForTheServersPasswordAndGetsPastIt() async throws {
+        try await withExpiredAccount { signIn in
+            await signIn.signIn(username: "founder", password: password)
+            try await eventually { signIn.state == .needsServerPassword }
+            #expect(signIn.problem == nil && signIn.step == .serverPassword)
+            await signIn.unlock(serverPassword: serverPassword)
+            #expect(signIn.state == .needsServerPassword)
+            #expect(signIn.step == .credentials)
+
+            // The SDK drops the access it had, as when that lapses.
+            await signIn.unlock(serverPassword: "Wrong-Secret-1")
+            await signIn.signIn(username: "founder", password: password)
+            #expect(signIn.problem == nil)
+            try await eventually { signIn.step == .serverPassword }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anAttemptWithoutAnAnswerIsNotDone() async throws {
+        try await withNewServer { proof, client, address, raw in
+            let server = try await savePrivate(client, address, raw)
+            let signIn = try SignIn(client: client, server: server, account: nil)
+            let following = Task { try await signIn.follow() }
+            await signIn.unlock(serverPassword: serverPassword)
+            try await proof.failInitialSetup(server: .primary, step: .registerOwner)
+            await signIn.register(username: "newcomer", password: password)
+            #expect(signIn.problem == .noAnswer)
+            try await eventually { signIn.state == .needsServer }
+            #expect(signIn.step == .credentials)
+
+            await signIn.unlock(serverPassword: serverPassword)
+            #expect(signIn.problem == nil && signIn.step == .credentials)
+            await signIn.signIn(username: "founder", password: password)
+            try await eventually { signIn.step == .done }
+            following.cancel()
+            try await following.value
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func beingAskedForTheServersPasswordIsNoWrongPassword() async throws {
+        try await withNewServer { _, client, address, raw in
+            let server = try await savePrivate(client, address, raw)
+            let signIn = try SignIn(client: client, server: server, account: nil)
+            let following = Task { try await signIn.follow() }
+            await signIn.signIn(username: "founder", password: password)
+            #expect(signIn.problem == nil)
+            try await eventually { signIn.step == .serverPassword }
 
             following.cancel()
             try await following.value

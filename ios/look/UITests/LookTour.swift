@@ -21,10 +21,13 @@ import XCTest
             app.images["search"].firstMatch.frame.width, 0, "the app has its icons")
         // The Simulator takes seconds over its first keyboard. Here they do not spoil the chat's.
         app.textFields.firstMatch.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssert(keyboard.waitForExistence(timeout: 15), "searching opens the keyboard")
         rest(1)
         keep("search")
         app.typeText("\n")
-        rest(1)
+        XCTAssert(keyboard.waitForNonExistence(timeout: 5), "Return closes the keyboard")
+        rest(0.6)
 
         let bar = app.tabBars.firstMatch
         XCTAssert(bar.waitForExistence(timeout: 5))
@@ -124,7 +127,13 @@ import XCTest
         keep("pins")
         app.buttons["Close"].firstMatch.tap()
         rest(0.8)
-        app.staticTexts["Yes, leaving at six."].press(forDuration: 0.9)
+        let message = app.staticTexts["Yes, leaving at six."]
+        message.press(forDuration: 0.9)
+        if !app.buttons["Delete message"].waitForExistence(timeout: 3) {
+            XCTFail("holding a message opens its menu, also after a panel")
+            keep("no-menu")
+            message.press(forDuration: 0.9)
+        }
         rest(1)
         app.buttons["Delete message"].tap()
         rest(1.2)
@@ -153,12 +162,29 @@ import XCTest
         keep("topic")
         app.buttons["title"].tap()
         rest(0.6)
+        // The call's row reaches below the bar that it belongs to, and has to take taps there.
+        app.buttons["call"].tap()
+        rest(1)
+        keep("call-actions-in-chat")
+        XCTAssert(app.buttons["Camera"].isHittable, "the call opens its actions inside a chat")
+        expectNewestAboveComposer("under the call's actions")
+        app.buttons["call"].tap()
+        rest(0.6)
 
         app.buttons["Go to the oldest unread message"].tap()
         rest(2.2)
         keep("oldest-skipped")
         XCTAssert(app.staticTexts["Tart or sorbet?"].isHittable, "the hourglass goes to the oldest")
         XCTAssert(app.buttons["Show the call"].exists, "the call folds while older ones are read")
+        let place = app.staticTexts["Tart or sorbet?"].frame.minY
+        app.buttons["title"].tap()
+        rest(0.8)
+        keep("topic-over-older")
+        XCTAssertEqual(
+            app.staticTexts["Tart or sorbet?"].frame.minY, place, accuracy: 1,
+            "the topic opens over the messages and does not move them")
+        app.buttons["title"].tap()
+        rest(0.6)
         app.swipeUp(velocity: .slow)
         rest(1)
         keep("catching-up")
@@ -177,9 +203,10 @@ import XCTest
         app.staticTexts["Save me three for the tart."].press(forDuration: 0.9)
         rest(1)
         keep("message-menu")
+        let picker = app.buttons["More emoji"]
+        XCTAssert(picker.isHittable, "the emoji picker's button can be tapped")
         XCTAssertLessThanOrEqual(
-            app.buttons["More emoji"].frame.maxX, menu.frame.maxX,
-            "the emoji picker's button is in the menu")
+            picker.frame.maxX, menu.frame.maxX, "the emoji picker's button is in the menu")
         point(in: app, 0.9, 0.1).tap()
         rest(0.8)
         let photos = app.buttons["Photos and videos"].firstMatch

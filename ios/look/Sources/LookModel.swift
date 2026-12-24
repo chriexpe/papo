@@ -104,7 +104,8 @@ final class LookModel {
         call = .left
     }
 
-    private func moveOn() {
+    /// The person turned to something else.
+    func moveOn() {
         callActionsShown = false
         if call == .left { call = .none }
     }

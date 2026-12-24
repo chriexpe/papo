@@ -18,8 +18,6 @@ struct ConversationScreen: View {
     @State private var pinsShown = false
     @State private var deleting: Message?
     @State private var shown: [Message.ID] = []
-    /// The message that the hourglass is taking the list to.
-    @State private var goal: Message.ID?
     @FocusState private var typing: Bool
 
     private var away: Bool { newest.isAway || typing }
@@ -34,13 +32,11 @@ struct ConversationScreen: View {
                 .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: catchUp.below) }
                 .overlay(alignment: .bottomTrailing) { shortcuts(place) }
         }
-        // Room for the title row alone. A bar that grows moves the messages, so the topic and the
-        // call lie over them.
+        // Always as high as the title row and its gap: a bar that grows moves the messages, so the
+        // topic and the call lie over them.
         .safeAreaBar(edge: .top) {
-            titleRow.hidden().padding(.bottom, 8)
-        }
-        .overlay(alignment: .top) {
             TopPill(folded: folded) { title }
+                .frame(height: 62, alignment: .top)
         }
         .safeAreaBar(edge: .bottom) {
             Composer(channel: channel, draft: $draft, typing: $typing)
@@ -57,7 +53,9 @@ struct ConversationScreen: View {
 
     private func list(_ place: ScrollViewProxy) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            // Not lazy: a lazy stack guesses the heights of rows it has not shown, and on iOS 26 it
+            // opened the list far from its end.
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Message.tonight) { message in
                     if message.id == Message.skipped.first { NewMessagesLine() }
                     MessageRow(
@@ -69,6 +67,7 @@ struct ConversationScreen: View {
             // The first message ever can be scrolled out from under the call.
             .padding(.top, 54)
             .padding(.bottom, 8)
+            .opacity(newest.isPlaced ? 1 : 0)
             .background { NewestMessageKeeper(newest: newest) }
         }
         // Without the role for size changes: `NewestMessage` answers those.
@@ -80,11 +79,6 @@ struct ConversationScreen: View {
         }
         .onScrollPhaseChange { _, phase in
             newest.changed(to: phase)
-            switch phase {
-            case .tracking, .interacting: goal = nil
-            case .idle: finishTheWay(place)
-            default: break
-            }
             readShown()
         }
         .scrollDismissesKeyboard(.interactively)
@@ -95,16 +89,12 @@ struct ConversationScreen: View {
     }
 
     private func glide(to message: Message.ID, _ place: ScrollViewProxy) {
+        // What the pill shows below its title would lie over that message.
+        model.moveOn()
+        callReopened = false
+        withAnimation(.bouncy(duration: 0.45)) { topicShown = false }
         newest.leave()
         withAnimation(.smooth) { place.scrollTo(message, anchor: .top) }
-    }
-
-    /// The list only guesses where a message is that it has not laid out, and on iOS 26 it can stop
-    /// half a screen short of it. From there it knows.
-    private func finishTheWay(_ place: ScrollViewProxy) {
-        guard let goal else { return }
-        self.goal = nil
-        if !shown.contains(goal) { glide(to: goal, place) }
     }
 
     private func openYouIfAsked() {
@@ -113,14 +103,42 @@ struct ConversationScreen: View {
         model.open(.you)
     }
 
-    /// Messages that only fly past on the way to another one are not read.
+    /// Messages that only fly past on the way to another one are not read, and neither is the one
+    /// that the topic or the call lies over.
     private func readShown() {
-        if !newest.isPassingBy { catchUp.saw(shown, in: Message.tonight.map(\.id)) }
+        guard !newest.isPassingBy else { return }
+        let all = Message.tonight.map(\.id)
+        let isCovering = topicShown || (model.call != .none && !folded)
+        let covered = isCovering ? all.first(where: shown.contains) : nil
+        catchUp.saw(shown.filter { $0 != covered }, in: all)
     }
 
     private var title: some View {
         VStack(alignment: .leading, spacing: 0) {
-            titleRow
+            HStack(spacing: 0) {
+                IconButton("chevron-left", "Back") { dismiss() }
+                Button {
+                    withAnimation(.bouncy(duration: 0.45)) { topicShown.toggle() }
+                } label: {
+                    Text(channel.name)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("title")
+                if folded {
+                    CallCapsule { callReopened = true }
+                        .transition(.blurReplace)
+                }
+                IconButton("search", "Search")
+                IconButton("pin", "Pinned messages") { pinsShown = true }
+                IconButton("members", "Community members") { people = .everyone }
+            }
+            .padding(.horizontal, 5)
+            .frame(minHeight: 54)
             if topicShown {
                 Text(channel.topic)
                     .font(.subheadline)
@@ -132,40 +150,11 @@ struct ConversationScreen: View {
         }
     }
 
-    private var titleRow: some View {
-        HStack(spacing: 0) {
-            IconButton("chevron-left", "Back") { dismiss() }
-            Button {
-                withAnimation(.bouncy(duration: 0.45)) { topicShown.toggle() }
-            } label: {
-                Text(channel.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .padding(.horizontal, 4)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("title")
-            if folded {
-                CallCapsule { callReopened = true }
-                    .transition(.blurReplace)
-            }
-            IconButton("search", "Search")
-            IconButton("pin", "Pinned messages") { pinsShown = true }
-            IconButton("members", "Community members") { people = .everyone }
-        }
-        .padding(.horizontal, 5)
-        .frame(minHeight: 54)
-    }
-
     private func shortcuts(_ place: ScrollViewProxy) -> some View {
         CatchUpButtons(catchUp: catchUp, atNewest: !newest.isAway) {
             guard let oldest = catchUp.skipped.first else { return }
-            goal = oldest
             glide(to: oldest, place)
         } goToNewest: {
-            goal = nil
             newest.comeBack()
         } clear: {
             catchUp.clear()

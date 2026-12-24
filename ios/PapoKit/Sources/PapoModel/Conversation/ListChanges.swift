@@ -59,8 +59,8 @@ public struct ListChanges: Sendable {
     /// In this order. A step in which nothing changes is left out.
     public let steps: [Step]
 
-    /// The reader keeps the lowest row of `visible` that `after` still holds. Nil when it holds none
-    /// of them, and the list has to be made anew.
+    /// The reader keeps the lowest row of `visible` that `after` still holds, or else the one closest
+    /// above them. Nil when it holds none of these either, and the list has to be made anew.
     public init?(from before: [ListRow], to after: [ListRow], visible: Range<Int>) {
         let change = after.keys.difference(from: before.keys)
         let removed = change.removals.map(\.offset)
@@ -68,7 +68,7 @@ public struct ListChanges: Sendable {
         // Pairs of the same row, before and after.
         let staying = Array(
             zip(before.indices.without(removed), after.indices.without(inserted)))
-        guard let kept = staying.last(where: { visible.contains($0.0) }) else { return nil }
+        guard let kept = staying.last(where: { $0.0 < visible.upperBound }) else { return nil }
 
         var redrawn = before
         var changed: [Int] = []
@@ -79,21 +79,32 @@ public struct ListChanges: Sendable {
         let half = Array(after[...kept.1] + redrawn[(kept.0 + 1)...])
         let shift = kept.1 - kept.0
 
-        let steps = [
-            Step(
-                rows: redrawn, redrawn: changed.filter { $0 < kept.0 }, isAboveReader: true,
-                kept: kept.0),
-            Step(
-                rows: redrawn, redrawn: changed.filter { $0 >= kept.0 }, isAboveReader: false,
-                kept: kept.0),
-            Step(
-                rows: half, removed: removed.filter { $0 < kept.0 },
-                inserted: inserted.filter { $0 < kept.1 }, isAboveReader: true, kept: kept.1),
-            Step(
-                rows: after, removed: removed.filter { $0 > kept.0 }.map { $0 + shift },
-                inserted: inserted.filter { $0 > kept.1 }, isAboveReader: false, kept: kept.1),
-        ]
+        let steps =
+            Self.redrawing(changed, in: redrawn, kept: kept.0) + [
+                Step(
+                    rows: half, removed: removed.filter { $0 < kept.0 },
+                    inserted: inserted.filter { $0 < kept.1 }, isAboveReader: true, kept: kept.1),
+                Step(
+                    rows: after, removed: removed.filter { $0 > kept.0 }.map { $0 + shift },
+                    inserted: inserted.filter { $0 > kept.1 }, isAboveReader: false, kept: kept.1),
+            ]
         self.steps = steps.filter { !$0.isEmpty }
+    }
+
+    /// Rows that stay as they are and need another height.
+    public init(fitting indices: [Int], in rows: [ListRow], visible: Range<Int>) {
+        let kept = max(visible.lowerBound, visible.upperBound - 1)
+        steps = Self.redrawing(indices, in: rows, kept: kept).filter { !$0.isEmpty }
+    }
+
+    private static func redrawing(_ indices: [Int], in rows: [ListRow], kept: Int) -> [Step] {
+        [
+            Step(
+                rows: rows, redrawn: indices.filter { $0 < kept }, isAboveReader: true, kept: kept),
+            Step(
+                rows: rows, redrawn: indices.filter { $0 >= kept }, isAboveReader: false,
+                kept: kept),
+        ]
     }
 }
 

@@ -72,6 +72,8 @@ final class MessageCollection: UICollectionView {
         // As in ChatLayout's own example.
         isPrefetchingEnabled = false
         keyboardDismissMode = .interactive
+        // Also when all messages fit, or a finger could not take the keyboard away there.
+        alwaysBounceVertical = true
         backgroundColor = .clear
         accessibilityIdentifier = "messages"
     }

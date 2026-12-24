@@ -155,7 +155,12 @@ struct ConversationPage: View {
                 drew: { image, shown, atEnd in
                     visit.drew(image, shown, atEnd: atEnd, in: stage.window)
                 },
-                movedByHand: visit.movedByHand, obscured: { isObscured = $0 },
+                movedByHand: visit.movedByHand,
+                obscured: { isObscured in
+                    self.isObscured = isObscured
+                    // At once: what the list draws next is under a sheet already.
+                    if isObscured { visit.isWatched = false }
+                },
                 menu: { [account, actions] row in
                     UIMenu.message(row, of: account, actions: actions)
                 }))

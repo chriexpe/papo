@@ -93,11 +93,31 @@ import Testing
         #expect(ListChanges(from: after, to: after, visible: 0..<3)?.steps.isEmpty == true)
     }
 
-    @Test func theListIsMadeAnewWhenNothingThatShowsIsLeft() {
+    @Test func theRowAboveIsKeptWhenAllThatShowsGoesAway() throws {
+        let rows = drawn(messages("abcdef"))
+        let after = [rows[0], rows[1], rows[5]]
+        let changes = try #require(ListChanges(from: rows, to: after, visible: 2..<5))
+        let step = try #require(changes.steps.first)
+        #expect(changes.steps.count == 1)
+        #expect(step.kept == 1)
+        #expect(!step.isAboveReader, "so the rows below come up into the hole")
+        #expect(step.removed == [2, 3, 4])
+    }
+
+    @Test func theListIsMadeAnewWhenNothingIsLeftDownToTheReader() {
         let before = drawn(messages("abcd"))
-        #expect(ListChanges(from: before, to: drawn(messages("ab")), visible: 2..<4) == nil)
+        #expect(ListChanges(from: before, to: drawn(messages("cd")), visible: 0..<2) == nil)
         #expect(ListChanges(from: before, to: [], visible: 0..<4) == nil)
         #expect(ListChanges(from: [], to: before, visible: 0..<0) == nil)
+    }
+
+    @Test func aRowThatGrowsMovesOnlyWhatIsOnTheFarSideOfTheReader() {
+        let rows = drawn(messages("abcdef"))
+        let changes = ListChanges(fitting: [0, 2, 3, 5], in: rows, visible: 1..<4)
+        #expect(changes.steps.map(\.redrawn) == [[0, 2], [3, 5]])
+        #expect(changes.steps.map(\.isAboveReader) == [true, false])
+        #expect(changes.steps.map(\.kept) == [3, 3])
+        #expect(ListChanges(fitting: [], in: rows, visible: 1..<4).steps.isEmpty)
     }
 
     @Test func rowsWithTheSameIDAreToldApart() throws {
@@ -122,7 +142,7 @@ import Testing
                     else { continue }
                     let isRight =
                         list(rows, after: changes.steps) == wanted.map(\.row.id)
-                        && changes.steps.allSatisfy { keeps(rows[reader], $0) }
+                        && changes.steps.allSatisfy(keepsToOneSide)
                     if !isRight { wrong.append("\(before) to \(after) from \(reader)") }
                 }
             }
@@ -131,12 +151,8 @@ import Testing
         #expect(wrong.isEmpty)
     }
 
-    /// Whether the step knows where the reader's row is, and touches rows on one side of it only.
-    private func keeps(_ row: ListRow, _ step: ListChanges.Step) -> Bool {
-        step.rows[step.kept].row.id == row.row.id
-            && (step.redrawn + step.inserted).allSatisfy {
-                ($0 < step.kept) == step.isAboveReader
-            }
+    private func keepsToOneSide(_ step: ListChanges.Step) -> Bool {
+        (step.redrawn + step.inserted).allSatisfy { ($0 < step.kept) == step.isAboveReader }
     }
 
     /// Every choice of some of `letters` in every order.

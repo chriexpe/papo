@@ -97,8 +97,9 @@ final class MessageListController: UIViewController {
         list.delegate = self
         list.didLayOut = { [weak self] in self?.lookSoon() }
         view.addSubview(list)
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
-            (self: Self, _: UITraitCollection) in
+        registerForTraitChanges([
+            UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self,
+        ]) { (self: Self, _: UITraitCollection) in
             self.needsNewHeights = true
             self.lookSoon()
         }
@@ -117,6 +118,8 @@ final class MessageListController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         settle()
+        // Rows can also come out from under the title while the list stays as it is.
+        lookSoon()
     }
 
     // MARK: - Where the list is
@@ -166,13 +169,16 @@ final class MessageListController: UIViewController {
         UIView.performWithoutAnimation { layout.restoreContentOffset(with: target) }
     }
 
-    /// Whether nothing more than about a line of text is below what shows.
+    /// Whether the last row shows to its lower edge.
     private var isAtEnd: Bool {
-        let end =
-            layout.collectionViewContentSize.height + list.contentInset.bottom
-            - list.bounds.height
-        return end - list.contentOffset.y <= 40
+        let hidden =
+            layout.collectionViewContentSize.height - layout.visibleBounds.maxY
+        let fits = layout.collectionViewContentSize.height <= layout.visibleBounds.height
+        return fits || hidden <= Self.roomBelowRows
     }
+
+    /// Whether new messages push the others up, instead of staying below what shows.
+    private var isFollowing: Bool { isAtEnd && followsNewest && !isMenuOpen }
 
     // MARK: - What comes next
 
@@ -200,7 +206,6 @@ final class MessageListController: UIViewController {
 
     private func draw(_ next: MessageList.Content) {
         let wasAtEnd = isAtEnd
-        let follows = wasAtEnd && followsNewest && !isMenuOpen
         let newRows = next.rows
         content = next
         lookSoon()
@@ -209,6 +214,11 @@ final class MessageListController: UIViewController {
             UIView.performWithoutAnimation { list.reloadData() }
             return place(at: wasAtEnd && followsNewest ? .newest : openingPlace)
         }
+        carryOut(changes)
+    }
+
+    private func carryOut(_ changes: ListChanges) {
+        let follows = isFollowing
         let isCalm = !list.isDecelerating && !UIAccessibility.isReduceMotionEnabled
         // Held until all steps are made, or the first to come to rest would let the next image in.
         changesUnderWay += 1
@@ -230,7 +240,10 @@ final class MessageListController: UIViewController {
         let make = { [self] in
             list.performBatchUpdates { [self] in
                 rows = step.rows
-                redraw(step.redrawn.map(path(at:)))
+                let redrawn = step.redrawn.map(path(at:))
+                list.reconfigureItems(at: redrawn)
+                // UIKit does not tell a layout of this.
+                layout.reconfigureItems(at: redrawn)
                 list.deleteItems(at: step.removed.map(path(at:)))
                 list.insertItems(at: step.inserted.map(path(at:)))
             } completion: { [weak self] _ in
@@ -252,32 +265,14 @@ final class MessageListController: UIViewController {
         lookSoon()
     }
 
-    /// Only inside a batch of changes.
-    private func redraw(_ paths: [IndexPath]) {
-        guard !paths.isEmpty else { return }
-        list.reconfigureItems(at: paths)
-        // UIKit does not tell a layout of this.
-        layout.reconfigureItems(at: paths)
-    }
-
     /// Gives rows that no longer fit their cells the height they need.
     private func fitRows() {
         let cells = list.visibleCells.compactMap { $0 as? MessageCell }
         let grown = cells.filter { $0.needsOtherHeight() }.compactMap(list.indexPath(for:))
-        let paths = needsNewHeights ? rows.indices.map(path(at:)) : grown
+        let unfit = needsNewHeights ? Array(rows.indices) : grown.map(\.item)
         needsNewHeights = false
-        guard !paths.isEmpty else { return }
-        layout.lastRowKept = nil
-        arriving = nil
-        changesUnderWay += 1
-        UIView.performWithoutAnimation {
-            list.performBatchUpdates { [self] in
-                redraw(paths)
-            } completion: { [weak self] _ in
-                self?.finishChange()
-            }
-            list.layoutIfNeeded()
-        }
+        guard !unfit.isEmpty else { return }
+        carryOut(ListChanges(fitting: unfit, in: rows, visible: shownRows.rows))
     }
 
     // MARK: - What it shows
@@ -298,7 +293,8 @@ final class MessageListController: UIViewController {
         advance()
         // Before anything else is told, so that nothing counts as read under a sheet.
         cover.look()
-        guard changesUnderWay == 0 else { return }
+        // A place that the list is about to leave would count as where the reader scrolled from.
+        guard changesUnderWay == 0, nextMove == nil else { return }
         let report = Report(
             revision: content.image.revision, shown: shownRows, atEnd: isAtEnd)
         guard report != reported else { return }

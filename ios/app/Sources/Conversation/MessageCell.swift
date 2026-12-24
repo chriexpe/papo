@@ -20,8 +20,6 @@ final class MessageCell: UICollectionViewCell {
         wantedHeight = nil
         contentConfiguration = UIHostingConfiguration {
             row
-                // A cell is used again for other rows: what one of them remembers ends with it.
-                .id(id)
                 // A row that does not fit its cell yet is as high as it needs to be.
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { proxy in
@@ -30,6 +28,8 @@ final class MessageCell: UICollectionViewCell {
                     self?.wantedHeight = height
                     resized()
                 }
+                // A cell is used again for other rows: what one of them remembers ends with it.
+                .id(id)
         }
         .margins(.all, 0)
         .minSize(width: 0, height: 0)

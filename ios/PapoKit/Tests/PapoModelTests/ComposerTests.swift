@@ -19,6 +19,21 @@ import Testing
         }
     }
 
+    /// A composer that did not read the stored draft, `text`, yet.
+    private func withStoredDraft(
+        _ text: String,
+        body: @MainActor (FfiProductionProof, FfiSession, Composer) async throws -> Void
+    ) async throws {
+        try await withComposer { proof, session, writer in
+            writer.editText { $0.edit(to: "earlier") }
+            await writer.saveNow()
+            writer.editText { $0.edit(to: text) }
+            await writer.saveNow()
+            let composer = try Composer(session: session, channelId: writer.channelId)
+            try await body(proof, session, composer)
+        }
+    }
+
     /// Another device's or window's draft: it makes the composer's next save and send stale.
     private func storeElsewhere(_ session: FfiSession, _ channelId: String) async throws {
         var draft = MessageDraft()
@@ -85,6 +100,60 @@ import Testing
             #expect(reopened.draft.text.text == "@\(person.name) ")
             #expect(reopened.draft.text.mentions == composer.draft.text.mentions)
             #expect(reopened.draft.reply == composer.draft.reply)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aReplyChosenBeforeTheDraftIsReadKeepsItsText() async throws {
+        try await withStoredDraft("a long draft") { proof, session, composer in
+            let original = try proof.messageIds(server: .primary, channel: 0)[0]
+            composer.reply(to: .init(messageId: original))
+            await composer.saveNow()
+            #expect(composer.draft.text.text == "a long draft")
+            #expect(composer.draft.reply?.messageId == original)
+            let stored = try await session.outgoing().draft(channelId: composer.channelId)
+            #expect(stored?.body.message.content == "a long draft")
+            #expect(stored?.body.message.replyTo == .remote(id: original))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageSentBeforeTheDraftIsReadLeavesTheDraft() async throws {
+        try await withStoredDraft("a long draft") { _, session, composer in
+            composer.editText { $0.edit(to: "quick") }
+            composer.send()
+            await composer.saveNow()
+            #expect(composer.problem == nil)
+            #expect(composer.draft.text.text == "a long draft")
+            let stored = try await session.outgoing().draft(channelId: composer.channelId)
+            #expect(stored?.body.message.content == "a long draft")
+            let count = try await arrivals(of: "quick", in: session, composer.channelId)
+            #expect(count == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageRefusedBeforeTheEmptiedDraftIsReadComesBack() async throws {
+        try await withStoredDraft("") { _, _, composer in
+            let tooLong = String(repeating: "a", count: 9000)
+            composer.editText { $0.edit(to: tooLong) }
+            composer.send()
+            await composer.saveNow()
+            #expect(composer.problem == .notQueued)
+            #expect(composer.draft.text.text == tooLong)
+            #expect(composer.heldCount == 0)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func writingBeforeTheDraftIsReadReplacesIt() async throws {
+        try await withStoredDraft("a long draft") { _, session, composer in
+            composer.editText { $0.edit(to: "new") }
+            await composer.load()
+            await composer.saveNow()
+            #expect(composer.draft.text.text == "new")
+            let stored = try await session.outgoing().draft(channelId: composer.channelId)
+            #expect(stored?.body.message.content == "new")
         }
     }
 
@@ -174,7 +243,7 @@ import Testing
             #expect(composer.draft.text.text == "second")
             #expect(composer.heldCount == 1)
             composer.discardHeld()
-            #expect(composer.heldCount == 0)
+            #expect(composer.heldCount == 0 && composer.problem == nil)
         }
     }
 
@@ -192,6 +261,69 @@ import Testing
             #expect(count == 1)
             let requests = try await proof.requestCounts(server: .primary).outgoingRequests
             #expect(requests == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageThatMayBeInTheOutboxDoesNotComeBackIntoTheField() async throws {
+        try await withComposer { _, session, composer in
+            composer.editText { $0.edit(to: "once") }
+            // Nobody can say what is in the outbox of a closed session.
+            try await session.auth().logout()
+            composer.send()
+            await composer.saveNow()
+            #expect(composer.problem == .unsettled)
+            #expect(composer.draft.text.text.isEmpty && !composer.canSend)
+            #expect(composer.heldCount == 1)
+
+            await composer.restoreHeld()
+            #expect(composer.problem == .notRestored)
+            #expect(composer.heldCount == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aHeldMessageThatIsInTheOutboxAfterAllIsDropped() async throws {
+        try await withComposer { proof, session, composer in
+            var draft = MessageDraft()
+            draft.text.edit(to: "once")
+            let sent = SentDraft(
+                draft: draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab", sequence: 1)
+            #expect(await composer.admit(sent) == .admitted)
+            composer.settle(sent, nil)
+            #expect(composer.heldCount == 1)
+
+            await composer.restoreHeld()
+            #expect(composer.problem == nil)
+            #expect(composer.heldCount == 0)
+            #expect(composer.draft.text.text.isEmpty)
+            let count = try await arrivals(of: "once", in: session, composer.channelId)
+            #expect(count == 1)
+            let requests = try await proof.requestCounts(server: .primary).outgoingRequests
+            #expect(requests == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageHeldWhileOthersAreRestoredStaysHeld() async throws {
+        try await withComposer { _, _, composer in
+            func sent(_ text: String, _ localId: String) -> SentDraft {
+                var draft = MessageDraft()
+                draft.text.edit(to: text)
+                return SentDraft(draft: draft, localId: localId, sequence: 1)
+            }
+            let queued = sent("queued already", "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab")
+            #expect(await composer.admit(queued) == .admitted)
+            composer.settle(sent("never queued", "0b6f5f8e-2a3c-4d1e-9f00-1234567890ac"), nil)
+            let restoring = Task { await composer.restoreHeld() }
+            // Lets it begin, up to where it asks the outbox.
+            await Task.yield()
+            composer.settle(queued, nil)
+            await restoring.value
+
+            #expect(composer.draft.text.text == "never queued")
+            #expect(composer.heldCount == 1)
+            #expect(composer.problem == .unsettled)
         }
     }
 

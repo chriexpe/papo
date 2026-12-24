@@ -14,6 +14,9 @@ public final class Composer {
     public enum Problem: Equatable, Sendable {
         /// The message did not enter the outbox. It is back in the field, or held.
         case notQueued
+        /// Whether the message entered the outbox cannot be told now. It is held, never in the
+        /// field, where it could be sent twice. `restoreHeld` finds out.
+        case unsettled
         /// The held messages could not go back in front of what is written now.
         case notRestored
     }
@@ -24,7 +27,8 @@ public final class Composer {
     public private(set) var problem: Problem?
     /// Whether a message is on its way into the outbox. One goes at a time, so none overtakes.
     public private(set) var isSending = false
-    /// Messages the outbox did not take, oldest first, that newer writing kept out of the field.
+    /// Messages kept out of the field, oldest first: the outbox did not take them while newer
+    /// writing was there, or may have them after all.
     private(set) var held: [SentDraft] = []
 
     @ObservationIgnored private let session: FfiSession
@@ -35,6 +39,8 @@ public final class Composer {
     @ObservationIgnored private var sequence: UInt64 = 0
     /// Whether the stored draft lacks a change made here.
     @ObservationIgnored private var hasUnsavedChanges = false
+    /// Whether the stored draft was read. Until then nothing may be stored over it.
+    @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isRestoring = false
     @ObservationIgnored private var autosave: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
@@ -55,10 +61,25 @@ public final class Composer {
 
     /// Shows the stored draft, unless something was written first.
     func load() async {
-        guard let stored = try? await drafts.load()?.body.message, sequence == 0,
-            let text = try? session.decodeComposerMentions(wire: stored.content)
-        else { return }
-        draft = MessageDraft(stored, text: text)
+        // Tried again before the first save.
+        try? await loadOnce()
+    }
+
+    /// Reads the stored draft into a field that has no text, keeping a reply that was chosen
+    /// meanwhile. Does nothing once that succeeded.
+    private func loadOnce() async throws {
+        guard !isLoaded else { return }
+        let stored = try await drafts.load()?.body.message
+        let text = try stored.map { try session.decodeComposerMentions(wire: $0.content) }
+        guard !isLoaded else { return }
+        isLoaded = true
+        guard let stored, let text, !draft.hasContent else { return }
+        var restored = MessageDraft(stored, text: text)
+        // What sending a stored draft leaves behind.
+        guard !restored.text.text.isEmpty || restored.reply != nil else { return }
+        restored.reply = draft.reply ?? restored.reply
+        draft = restored
+        if sequence != 0 { changed() }
     }
 
     /// Changes the text: what the field holds now, a new caret, a picked suggestion.
@@ -86,7 +107,7 @@ public final class Composer {
     /// Empties the field and puts the message in the outbox, which sends it once online.
     ///
     /// A message the outbox refuses comes back into the field, or is held when something else was
-    /// written meanwhile.
+    /// written meanwhile. One that it may have taken is held in any case.
     public func send() {
         guard canSend else { return }
         autosave?.cancel()
@@ -99,7 +120,9 @@ public final class Composer {
         problem = nil
         isSending = true
         sending = Task {
-            if await admit(sent) != .admitted { takeBack(sent) }
+            // Sending empties the stored draft, so this is the last moment to read it.
+            try? await loadOnce()
+            settle(sent, await admit(sent))
             isSending = false
         }
     }
@@ -119,12 +142,20 @@ public final class Composer {
         }
     }
 
-    private func takeBack(_ sent: SentDraft) {
-        problem = .notQueued
-        if sequence == sent.sequence {
+    /// Acts on what `admit` said of `sent`.
+    func settle(_ sent: SentDraft, _ outcome: FfiAdmissionOutcome?) {
+        switch outcome {
+        case .admitted:
+            return
+        case .notAdmitted where sequence == sent.sequence:
+            problem = .notQueued
             draft = sent.draft
             changed()
-        } else {
+        case .notAdmitted:
+            problem = .notQueued
+            held.append(sent)
+        case nil:
+            problem = .unsettled
             held.append(sent)
         }
     }
@@ -134,22 +165,23 @@ public final class Composer {
     /// Puts the held messages in front of what is written now, if the SDK can store it all
     /// together. Otherwise everything stays as it was.
     public func restoreHeld() async {
-        guard !isRestoring else { return }
+        guard !isRestoring, !held.isEmpty else { return }
         isRestoring = true
         defer { isRestoring = false }
+        let returning: [SentDraft]
         do {
-            try await dropAdmitted()
+            returning = try await dropAdmitted()
         } catch {
             problem = .notRestored
             return
         }
-        guard !held.isEmpty else { return }
+        // Another send may have gone wrong meanwhile.
+        if held.count == returning.count { problem = nil }
+        guard !returning.isEmpty else { return }
 
-        let returning = held
         let before = draft
         for sent in returning.reversed() { draft.text.prepend(sent.draft.text) }
         draft.reply = before.reply ?? returning.lazy.compactMap(\.draft.reply).first
-        problem = nil
         changed()
         autosave?.cancel()
         let restored = sequence
@@ -169,15 +201,22 @@ public final class Composer {
 
     /// Forgets the held messages.
     public func discardHeld() {
-        if !isRestoring { held.removeAll() }
+        guard !isRestoring, !held.isEmpty else { return }
+        held.removeAll()
+        problem = nil
     }
 
-    /// Drops held messages that are in the outbox after all, which could not be told before.
-    private func dropAdmitted() async throws {
+    /// Drops held messages that are in the outbox after all, which could not be told before, and
+    /// gives those that are not. Leaves alone one that is held only since this began.
+    private func dropAdmitted() async throws -> [SentDraft] {
+        var returning: [SentDraft] = []
         for sent in held {
-            let outcome = try await session.outgoing().reconcileAdmission(localId: sent.localId)
-            if outcome == .admitted { held.removeAll { $0.localId == sent.localId } }
+            switch try await session.outgoing().reconcileAdmission(localId: sent.localId) {
+            case .admitted: held.removeAll { $0.localId == sent.localId }
+            case .notAdmitted: returning.append(sent)
+            }
         }
+        return returning
     }
 
     // MARK: Storing
@@ -203,6 +242,7 @@ public final class Composer {
     }
 
     private func store() async throws {
+        try await loadOnce()
         do {
             try await storeOnce()
         } catch FfiOutgoingError.StaleDraft {

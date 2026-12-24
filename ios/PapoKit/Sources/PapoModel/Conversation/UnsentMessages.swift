@@ -1,0 +1,43 @@
+//! What a person can do with a message of theirs that the server does not have. The outbox tries
+//! again by itself whenever that is safe.
+
+public import PapoFFI
+
+extension FfiOperation {
+    /// How sending again would go.
+    public enum Resending: Equatable, Sendable {
+        case safe
+        /// The message may have arrived already. Ask first, since it could then appear twice.
+        case mayDuplicate
+    }
+
+    /// Nil when it cannot be sent again: it is still on its way, or something it needs is gone.
+    public var resending: Resending? {
+        switch failure {
+        case .dependency, .attachmentLost, .attachmentRefused: return nil
+        case .rejected, .cancelled, .unsupported, nil: break
+        }
+        return switch state {
+        case .failed: .safe
+        case .unknown: .mayDuplicate
+        case .preparing, .queued, .sending, .sent, .unsupported: nil
+        }
+    }
+}
+
+extension FfiSession {
+    /// Sends an unsent message again. `accepting` is what the person was told, never more.
+    public func sendAgain(localId: String, accepting: FfiOperation.Resending) async throws {
+        let decision: FfiRetryDecision =
+            switch accepting {
+            case .safe: .definiteFailure
+            case .mayDuplicate: .acceptPossibleDuplicate
+            }
+        try await outgoing().retry(localId: localId, decision: decision)
+    }
+
+    /// Deletes an unsent message from this device.
+    public func discardUnsent(localId: String) async throws {
+        try await outgoing().discard(localId: localId)
+    }
+}

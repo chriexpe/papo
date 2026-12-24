@@ -50,6 +50,10 @@ class ScopeTests(TestCase):
         jobs = select(["crates/sdk/android-native/src/export/tests.rs"])
         self.assertEqual({k for k, run in jobs.items() if run}, {"workspace", "compose", "native"})
 
+    def test_ios_host_runs_the_workspace_checks_only(self):
+        jobs = select(["crates/sdk/ios-native/src/lib.rs"])
+        self.assertEqual({k for k, run in jobs.items() if run}, {"workspace"})
+
     def test_budgets_follow_shared_sdk_changes(self):
         jobs = select(["crates/sdk/core/src/history.rs"])
         self.assertTrue(jobs["budgets"] and jobs["core"])

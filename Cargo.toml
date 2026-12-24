@@ -7,6 +7,7 @@ members = [
     "crates/sdk/ui",
     "crates/sdk/ffi",
     "crates/sdk/android-native",
+    "crates/sdk/ios-native",
     "crates/sdk/test-server",
     "tests/call-sfu/client",
 ]

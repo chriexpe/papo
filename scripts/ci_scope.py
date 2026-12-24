@@ -40,7 +40,9 @@ def select(paths, full=False):
         "tests/test_papo_api_contract.py",
     )
     return {
-        "workspace": media_crates or arch or touches("tests/call-sfu/client/"),
+        "workspace": media_crates or arch or touches(
+            "crates/sdk/ios-native/", "tests/call-sfu/client/",
+        ),
         "deps": all_jobs or arch or touches("scripts/ci-apt.sh"),
         "desktop": shared_sdk or calls or arch or gst_download or touches(
             "crates/papo-desktop/", "packaging/", "assets/icons/",

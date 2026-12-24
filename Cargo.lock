@@ -3603,6 +3603,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "papo-sdk-ios-native"
+version = "0.1.0"
+dependencies = [
+ "gstreamer",
+ "papo-call",
+ "papo-ffi",
+ "papo-sdk",
+ "tokio",
+ "uniffi",
+]
+
+[[package]]
 name = "papo-sdk-ui"
 version = "0.1.0"
 dependencies = [

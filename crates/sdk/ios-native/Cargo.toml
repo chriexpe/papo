@@ -1,0 +1,37 @@
+[package]
+name = "papo-sdk-ios-native"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "One iOS image for the typed SDK bindings and native media ownership"
+
+[lib]
+name = "papo_sdk_ios"
+# `scripts/papo-ios-proof.sh` asks for the static library that the app links; with all its
+# dependencies inside, it is too large to build on every host check.
+crate-type = ["rlib"]
+
+[features]
+default = []
+# Only the Simulator proof app enables the loopback SDK fixture and the synthetic call.
+integration-proof = ["papo-ffi/integration-proof", "dep:tokio"]
+
+[dependencies]
+papo-ffi = { path = "../ffi" }
+papo-sdk = { path = "../core" }
+papo-call = { path = "../../papo-call" }
+gstreamer = "0.24"
+uniffi = "=0.32.2"
+# Runs the synthetic call's engine and its deadline; the version papo-call already builds.
+tokio = { version = "1", features = ["rt-multi-thread", "time"], optional = true }
+
+[[test]]
+name = "call_proof"
+required-features = ["integration-proof"]
+
+# The workspace's lints without its ban on unsafe code: this crate is the C boundary.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }

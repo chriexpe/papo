@@ -36,11 +36,11 @@ extension SdkSubscription {
 @MainActor
 public func follow<Subscription: SdkSubscription>(
     _ subscription: Subscription,
-    apply: @MainActor (Subscription.Event) throws -> Void
+    apply: @MainActor (Subscription.Event) async throws -> Void
 ) async throws {
     defer { subscription.cancel() }
     while let event = try await subscription.nextUnlessCancelled(), !Task.isCancelled {
-        try apply(event)
+        try await apply(event)
     }
 }
 
@@ -62,6 +62,7 @@ func withReleased<Resource: Sendable, Result>(
 
 extension FfiCapabilitySubscription: SdkSubscription {}
 extension FfiChannelSubscription: SdkSubscription {}
+extension FfiMemberSubscription: SdkSubscription {}
 extension FfiServerListSubscription: SdkSubscription {}
 extension FfiTimelineSubscription: SdkSubscription {}
 extension FfiTimelineReadingSubscription: SdkSubscription {}

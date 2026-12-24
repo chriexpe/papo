@@ -25,12 +25,16 @@ public final class ConversationWindow {
     public let anchor: FfiReadingPosition?
 
     @ObservationIgnored private let window: FfiTimeline
+    @ObservationIgnored private let session: FfiSession
     @ObservationIgnored private var visible: Set<TimelineRowID> = []
     @ObservationIgnored private var seen: (messageIds: [String], image: TimelineImage)?
     @ObservationIgnored private var reports = ReadingReports()
 
-    init(_ window: FfiTimeline, isLive: Bool, anchor: FfiReadingPosition?) {
+    init(
+        _ window: FfiTimeline, of session: FfiSession, isLive: Bool, anchor: FfiReadingPosition?
+    ) {
         self.window = window
+        self.session = session
         self.isLive = isLive
         self.anchor = anchor
         history = HistoryPaging(isLive: isLive)
@@ -78,7 +82,7 @@ public final class ConversationWindow {
     }
 
     private func followRows() async throws {
-        try await timeline.follow(window, changed: askForHistory)
+        try await timeline.follow(window, of: session, changed: askForHistory)
     }
 
     private func followReading() async throws {
@@ -94,7 +98,7 @@ public final class ConversationWindow {
 
     private func askForHistory() {
         guard let rows = timeline.image?.rows else { return }
-        for request in history.due(rows: rows.lazy.map(\.rowID), visible: visible) {
+        for request in history.due(rows: rows.lazy.map(\.id), visible: visible) {
             Task { await send(request) }
         }
     }

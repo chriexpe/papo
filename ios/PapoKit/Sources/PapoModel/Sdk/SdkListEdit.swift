@@ -18,6 +18,25 @@ public enum SdkListEdit<Item> {
 
 extension SdkListEdit: Sendable where Item: Sendable {}
 
+extension SdkListEdit {
+    /// The same edit of a list that holds `other(item)` for each item.
+    func map<Other>(_ other: (Item) -> Other) -> SdkListEdit<Other> {
+        switch self {
+        case .append(let items): .append(items.map(other))
+        case .clear: .clear
+        case .pushFront(let item): .pushFront(other(item))
+        case .pushBack(let item): .pushBack(other(item))
+        case .popFront: .popFront
+        case .popBack: .popBack
+        case .insert(let index, let item): .insert(index, other(item))
+        case .set(let index, let item): .set(index, other(item))
+        case .remove(let index): .remove(index)
+        case .truncate(let length): .truncate(length)
+        case .reset(let items): .reset(items.map(other))
+        }
+    }
+}
+
 /// An edit that does not fit the list. It names no content, so it is safe to log.
 public enum SdkListError: Error {
     case indexOutOfBounds

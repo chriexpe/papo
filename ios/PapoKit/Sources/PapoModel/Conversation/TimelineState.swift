@@ -1,5 +1,5 @@
-//! What one conversation window holds: the SDK's rows and the stamp that belongs to them.
-//! It never sorts, pages or reports reading; see `ConversationWindow`.
+//! What one conversation window holds: the SDK's rows, ready to draw, and the stamp that belongs
+//! to them. It never sorts, pages or reports reading; see `ConversationWindow`.
 
 public import Observation
 public import PapoFFI
@@ -10,7 +10,7 @@ public import PapoFFI
 /// it arrives and must then report what was seen in the one it drew.
 public struct TimelineImage: Sendable {
     /// Oldest first.
-    public let rows: [FfiTimelineItem]
+    public let rows: [TimelineRow]
 
     /// Proves to the SDK which rows were shown, when they are reported as seen.
     let stamp: FfiTimelineStamp
@@ -38,23 +38,26 @@ public final class TimelineState {
     /// the rows. A new call starts again from the window's current rows.
     public func follow(
         _ timeline: FfiTimeline,
+        of session: FfiSession,
         changed: @MainActor () -> Void = {}
     ) async throws {
+        let reader = TimelineRowReader(session)
         let subscription = try timeline.subscribe()
         let snapshot = subscription.snapshot()
-        publish(snapshot.items, stamp: snapshot.stamp)
+        publish(await reader.rows(snapshot.items), stamp: snapshot.stamp)
         changed()
         try await PapoModel.follow(subscription) { event in
-            try self.apply(event)
+            try await self.apply(event, reader)
             changed()
         }
     }
 
-    private func apply(_ event: FfiTimelineEvent) throws {
+    private func apply(_ event: FfiTimelineEvent, _ reader: TimelineRowReader) async throws {
         switch event {
         case .update(let stamp, let diffs):
+            let edits = await reader.edits(diffs)
             var rows = image?.rows ?? []
-            try rows.apply(diffs.map(\.listEdit))
+            try rows.apply(edits)
             publish(rows, stamp: stamp)
         case .closed(let reason):
             image = nil
@@ -62,7 +65,7 @@ public final class TimelineState {
         }
     }
 
-    private func publish(_ rows: [FfiTimelineItem], stamp: FfiTimelineStamp) {
+    private func publish(_ rows: [TimelineRow], stamp: FfiTimelineStamp) {
         image = TimelineImage(rows: rows, stamp: stamp, revision: (image?.revision ?? 0) + 1)
     }
 }

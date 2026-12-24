@@ -32,7 +32,7 @@ extension FfiSession {
             body: { opened in
                 try await body(
                     ConversationWindow(
-                        opened.window, isLive: opened.isLive, anchor: opened.anchor))
+                        opened.window, of: self, isLive: opened.isLive, anchor: opened.anchor))
             }
         )
     }

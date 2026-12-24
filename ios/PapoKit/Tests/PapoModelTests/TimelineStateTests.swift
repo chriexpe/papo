@@ -6,7 +6,7 @@ import Testing
 extension TimelineState {
     var messageIds: [String] {
         (image?.rows ?? []).compactMap { row in
-            if case .message(let id) = row.rowID { id } else { nil }
+            if case .message(let id) = row.id { id } else { nil }
         }
     }
 }
@@ -21,7 +21,7 @@ extension TimelineState {
             let channel = proof.channelIds(server: .primary)[0]
             try await session.withTimeline(channelId: channel) { timeline in
                 let state = TimelineState()
-                let following = Task { try await state.follow(timeline) }
+                let following = Task { try await state.follow(timeline, of: session) }
                 try await eventually { !state.messageIds.isEmpty }
                 try await body(proof, timeline, state)
                 following.cancel()
@@ -59,10 +59,19 @@ extension TimelineState {
             let new = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
             try await eventually { state.messageIds.last == new[0] }
 
-            // The rows' own stamp proves the new message was shown; the one before it cannot.
-            let current = try #require(state.image?.stamp)
-            try await timeline.reportVisible(
-                stamp: current, messageIds: new, continuity: .discontinuous)
+            // The rows' own stamp proves the new message was shown; the one before it cannot. The
+            // SDK may publish again meanwhile, and then wants the stamp of those rows.
+            var isAccepted = false
+            while !isAccepted {
+                let current = try #require(state.image)
+                do {
+                    try await timeline.reportVisible(
+                        stamp: current.stamp, messageIds: new, continuity: .discontinuous)
+                    isAccepted = true
+                } catch FfiTimelineError.StaleSnapshot {
+                    try await eventually { state.image?.revision != current.revision }
+                }
+            }
             await #expect(throws: FfiTimelineError.StaleSnapshot) {
                 try await timeline.reportVisible(
                     stamp: old, messageIds: new, continuity: .discontinuous)
@@ -72,10 +81,13 @@ extension TimelineState {
 
     @Test(.timeLimit(.minutes(1)))
     func aReleasedWindowCannotBeFollowed() async throws {
-        try await withFollowedChannel { _, timeline, _ in
-            timeline.release()
-            await #expect(throws: FfiTimelineError.Released) {
-                try await TimelineState().follow(timeline)
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await session.withTimeline(channelId: channel) { timeline in
+                timeline.release()
+                await #expect(throws: FfiTimelineError.Released) {
+                    try await TimelineState().follow(timeline, of: session)
+                }
             }
         }
     }

@@ -11,7 +11,7 @@ private struct Screen {
     /// Shows up to ten rows ending at the oldest, or at the newest.
     func show(oldest: Bool) {
         guard let image = window.timeline.image else { return }
-        let ids = image.rows.map(\.rowID)
+        let ids = image.rows.map(\.id)
         let shown = oldest ? Array(ids.prefix(10)) : Array(ids.suffix(10))
         let seen = shown.compactMap { if case .message(let id) = $0 { id } else { nil } }
         window.rowsShown(shown, seen: seen, in: image)

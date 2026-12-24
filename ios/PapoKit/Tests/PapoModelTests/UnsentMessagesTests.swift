@@ -13,10 +13,9 @@ import Testing
                 window in
                 let following = Task { try await window.follow() }
                 @MainActor func unsent() -> FfiOperation? {
-                    for case .localEcho(_, let operation, _) in window.timeline.image?.rows ?? [] {
-                        return operation
-                    }
-                    return nil
+                    let rows = window.timeline.image?.rows ?? []
+                    return rows.first { if case .unsent = $0.id { true } else { false } }?.message?
+                        .pending
                 }
 
                 // The server has no such message to answer.

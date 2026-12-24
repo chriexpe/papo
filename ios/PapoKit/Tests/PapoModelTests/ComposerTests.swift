@@ -38,13 +38,9 @@ import Testing
             let following = Task { try await window.follow() }
             try await eventually {
                 let rows = window.timeline.image?.rows ?? []
-                count = 0
-                for case .message(_, let message, _, _, _) in rows
-                where message.snapshot().content == content {
-                    count += 1
-                }
+                count = rows.count { $0.message?.message?.snapshot().content == content }
                 return count > 0
-                    && !rows.contains { if case .localEcho = $0 { true } else { false } }
+                    && !rows.contains { if case .unsent = $0.id { true } else { false } }
             }
             following.cancel()
             try await following.value

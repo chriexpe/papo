@@ -29,7 +29,7 @@ result=$out/result
 provision_gstreamer() {
     mkdir -p "$out/download" "$gst"
     local package=$out/download/gstreamer.tar.xz
-    scripts/ci-gstreamer-download.sh "$gst_url" "$package" "$gst_sha256"
+    bash scripts/ci-gstreamer-download.sh "$gst_url" "$package" "$gst_sha256"
     tar -xJf "$package" -C "$out/download" --include '*ios-arm64_x86_64-simulator/*'
     rm "$package"
     local slice

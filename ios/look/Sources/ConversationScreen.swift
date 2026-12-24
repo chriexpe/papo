@@ -67,7 +67,6 @@ struct ConversationScreen: View {
             // The first message ever can be scrolled out from under the call.
             .padding(.top, 54)
             .padding(.bottom, 8)
-            .opacity(newest.isPlaced ? 1 : 0)
             .background { NewestMessageKeeper(newest: newest) }
         }
         // Without the role for size changes: `NewestMessage` answers those.

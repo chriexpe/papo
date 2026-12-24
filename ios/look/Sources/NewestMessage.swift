@@ -12,9 +12,6 @@ import UIKit
     /// Older messages are being read. The call folds with this. While the list moves it only ever
     /// turns true, or the call would come and go under a finger that rests near the end.
     private(set) var isAway = false
-    /// SwiftUI opens the list without the room for the composer, so the first frames would show it
-    /// jump. Until it is in place its rows are better not seen.
-    private(set) var isPlaced = false
 
     /// On its way back because the person asked for it.
     @ObservationIgnored private var isReturning = false
@@ -40,7 +37,6 @@ import UIKit
     /// Once a frame. `share` is how much of its way to the end the list covers in this one.
     fileprivate func watch(_ list: UIScrollView, share: CGFloat) {
         let isHeld = list.isTracking || list.isDragging
-        if !isPlaced, isHeld || abs(list.wayToNewest) <= 1 { isPlaced = true }
         if isHeld { isReturning = false }
         if isReturning, list.isDecelerating || isGliding {
             list.stopScrollingAndZooming()
@@ -111,6 +107,23 @@ struct NewestMessageKeeper: UIViewRepresentable {
             let frames = CADisplayLink(target: self, selector: #selector(frame(_:)))
             frames.add(to: .main, forMode: .common)
             self.frames = frames
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            openAtNewest()
+        }
+
+        override func safeAreaInsetsDidChange() {
+            super.safeAreaInsetsDidChange()
+            openAtNewest()
+        }
+
+        /// SwiftUI opens the list a whole bottom inset away from its end. Layout comes before the
+        /// frame is drawn, so that is never seen; `frame(_:)` alone would be one frame late.
+        private func openAtNewest() {
+            guard CACurrentMediaTime() < arrival, let list else { return }
+            newest.watch(list, share: 1)
         }
 
         private var enclosingList: UIScrollView? {

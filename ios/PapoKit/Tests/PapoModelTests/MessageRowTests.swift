@@ -22,8 +22,8 @@ import Testing
     }
 
     @Test func oneAuthorsMessagesWithinFiveMinutesAreOneGroup() {
-        #expect(continues(row("1", at: 1000), row("2", at: 1300)))
-        #expect(!continues(row("1", at: 1000), row("2", at: 1301)))
+        #expect(continues(row("1", at: 1000), row("2", at: 1299)))
+        #expect(!continues(row("1", at: 1000), row("2", at: 1300)))
         // A message still unsent carries this device's clock, which may be behind the server's.
         #expect(continues(row("1", at: 1000), row("2", at: 990)))
         #expect(!continues(row("1", at: 1000), row("2", by: .account("bia"), at: 1001)))
@@ -31,9 +31,9 @@ import Testing
         #expect(![row("1", at: 1000)].continuesGroup(at: 0))
     }
 
-    @Test func aReplyStartsAGroup() {
+    @Test func aReplyContinuesAGroup() {
         let reply = MessageRow.Reply(original: .deleted, messageId: "0")
-        #expect(!continues(row("1", at: 1000), row("2", at: 1001, reply: reply)))
+        #expect(continues(row("1", at: 1000), row("2", at: 1001, reply: reply)))
         #expect(continues(row("1", at: 1000, reply: reply), row("2", at: 1001)))
     }
 

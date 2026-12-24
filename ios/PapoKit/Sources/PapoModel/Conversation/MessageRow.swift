@@ -130,13 +130,14 @@ extension MessageRow {
     }
 
     /// Whether this message goes on in the group of `previous`, the message right above it, and so
-    /// repeats neither name nor picture: the same author, at most five minutes apart, no reply.
+    /// repeats neither name nor picture: the same author, less than five minutes apart. A reply
+    /// goes on too; it carries its own quote.
     func continues(_ previous: MessageRow) -> Bool {
-        guard reply == nil, let writer, writer == previous.writer,
+        guard let writer, writer == previous.writer,
             let sentAt, let before = previous.sentAt
         else { return false }
         // Either way round: an unsent message carries this device's clock, not the server's.
-        return abs(sentAt.timeIntervalSince(before)) <= 5 * 60
+        return abs(sentAt.timeIntervalSince(before)) < 5 * 60
     }
 }
 

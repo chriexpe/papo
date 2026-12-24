@@ -127,8 +127,7 @@ enum Scenario: String {
         }
     }
 
-    /// Twice: the Simulator can take seconds over its first keyboard, and then shows nothing of its
-    /// way.
+    /// Twice: the Simulator can stand still while a keyboard comes, and then shows nothing of its way.
     private func keyboard(place: Place?) -> [Moment] {
         let once = [
             Moment(name: "keyboard opens", rule: .withComposer, place: place, cue: .keyboard),

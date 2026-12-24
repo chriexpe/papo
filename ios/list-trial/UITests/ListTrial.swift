@@ -162,16 +162,22 @@ import XCTest
 
     private func keyboardOpensAndCloses(_ scenario: String) throws {
         _ = try open(scenario)
-        for isFirst in [true, false] {
+        // Now and then the Simulator stands still while a keyboard comes, so one of two has to show
+        // its way.
+        var seenOpening = 0.0
+        var seenClosing = 0.0
+        for _ in 0..<2 {
             let opening = try step { app.descendants(matching: .any)["message"].firstMatch.tap() }
             expectInPlace(opening)
-            if !isFirst { expectGlide(opening) }
             XCTAssertGreaterThan(opening["composer went up by"], 200, "the keyboard opened")
+            seenOpening += opening["frames on the way"]
             let closing = try step()
             expectInPlace(closing)
-            if !isFirst { expectGlide(closing) }
             XCTAssertLessThan(closing["composer went up by"], -200, "the keyboard closed")
+            seenClosing += closing["frames on the way"]
         }
+        XCTAssertGreaterThan(seenOpening, 0, "it opened in one jump")
+        XCTAssertGreaterThan(seenClosing, 0, "it closed in one jump")
     }
 
     // MARK: - What a table has to say

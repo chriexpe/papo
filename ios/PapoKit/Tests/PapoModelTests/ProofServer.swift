@@ -32,7 +32,7 @@ actor MemorySecretStore: FfiSecretStore {
 @MainActor
 func withProof(
     messages: UInt32 = 80,
-    secrets: MemorySecretStore = MemorySecretStore(),
+    secrets: any FfiSecretStore = MemorySecretStore(),
     body: @MainActor (FfiProductionProof) async throws -> Void
 ) async throws {
     let directory = FileManager.default.temporaryDirectory

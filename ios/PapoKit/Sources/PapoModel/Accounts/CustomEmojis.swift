@@ -1,0 +1,30 @@
+//! A server's own emoji: what their pictures are, by the ID that messages and reactions name.
+//! Which names in a text mean one is the SDK's.
+
+public import Observation
+public import PapoFFI
+
+/// The emoji of one exact session. Another session gets fresh ones.
+@MainActor
+@Observable
+public final class CustomEmojis {
+    private var byId: [String: FfiCustomEmoji] = [:]
+
+    public init() {}
+
+    /// Nil when the server has no such emoji, or the SDK does not know them yet.
+    public subscript(id: String) -> FfiCustomEmoji? { byId[id] }
+
+    /// Follows the session's emoji until it ends or the task is cancelled. When the server cannot
+    /// list them, the last ones stay.
+    public func follow(_ session: FfiSession) async throws {
+        try await PapoModel.follow(try await session.observeEmojiCatalog()) { update in
+            guard case .ready(let catalog) = update else { return }
+            byId = Dictionary(
+                catalog.snapshot().emojis.map { ($0.id, $0) },
+                uniquingKeysWith: { first, _ in first })
+        }
+    }
+}
+
+extension FfiEmojiCatalogSubscription: SdkSubscription {}

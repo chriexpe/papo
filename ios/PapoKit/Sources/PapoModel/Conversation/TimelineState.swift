@@ -16,7 +16,7 @@ public struct TimelineImage: Sendable {
     let stamp: FfiTimelineStamp
 
     /// Counts the images of one window, so that two can be told apart.
-    let revision: Int
+    public let revision: Int
 }
 
 /// The newest image of one window. Make a fresh one for every window.
@@ -34,10 +34,16 @@ public final class TimelineState {
     /// Shows the window's rows and follows its changes until it ends or the task is cancelled.
     ///
     /// Throws when the window was released or can no longer be read, and when a change does not fit
-    /// the rows. A new call starts again from the window's current rows.
+    /// the rows. A new call starts again from the window's current rows, or says why it closed.
     public func follow(_ timeline: FfiTimeline, of session: FfiSession) async throws {
         let reader = TimelineRowReader(session)
-        let subscription = try timeline.subscribe()
+        let subscription: FfiTimelineSubscription
+        do {
+            subscription = try timeline.subscribe()
+        } catch {
+            guard let reason = error.closedReason else { throw error }
+            return close(reason)
+        }
         let snapshot = subscription.snapshot()
         let rows = await reader.rows(snapshot.items)
         // Once cancelled, these rows may belong to another call already.
@@ -57,9 +63,13 @@ public final class TimelineState {
             try rows.apply(edits)
             publish(rows, stamp: stamp)
         case .closed(let reason):
-            image = nil
-            closedReason = reason
+            close(reason)
         }
+    }
+
+    private func close(_ reason: FfiHistoryClosedReason) {
+        image = nil
+        closedReason = reason
     }
 
     private func publish(_ rows: [TimelineRow], stamp: FfiTimelineStamp) {

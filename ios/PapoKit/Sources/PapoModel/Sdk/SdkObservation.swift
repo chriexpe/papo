@@ -67,6 +67,7 @@ extension FfiConnectionSubscription: SdkSubscription {}
 extension FfiMediaChanges: SdkSubscription {}
 extension FfiMemberGroupSubscription: SdkSubscription {}
 extension FfiMemberSubscription: SdkSubscription {}
+extension FfiServerBadgeSubscription: SdkSubscription {}
 extension FfiServerListSubscription: SdkSubscription {}
 extension FfiServerMetadataSubscription: SdkSubscription {}
 extension FfiTimelineSubscription: SdkSubscription {}

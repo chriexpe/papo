@@ -70,6 +70,19 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aTypedAddressLeadsToTheSetupOfANewServerAndBack() async throws {
+        try await withNewServer { _, client, address, _ in
+            let adding = AddingServer(client: client)
+            adding.typed = " \(address)/"
+            #expect(await adding.connect(saved: []) == nil)
+            #expect(adding.setup?.address == address)
+            #expect(adding.line(isEditing: true) == nil)
+            adding.changeServer()
+            #expect(adding.setup == nil && adding.typed == " \(address)/")
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aNewServerIsNamedSavedAndItsOwnerSignedIn() async throws {
         try await withNewServer { proof, client, address, _ in
             await #expect(throws: AddServerProblem.notSetUp) {
@@ -117,6 +130,28 @@ import Testing
             await setup.create(name: "Fresh")
             #expect(setup.step == .owner)
             #expect(setup.problem == .owner(.wrongCredentials))
+            setup.forgetProblem()
+            #expect(setup.problem == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aServerThatIsSetUpBeforeTheOwnerIsSentNeedsNoName() async throws {
+        try await withNewServer { _, client, address, theirs in
+            let setup = ServerSetup(client: client, typed: address)
+            _ = try await theirs.registerOwner(
+                username: "theirs", password: SecretBytes(password.utf8))
+            _ = try await theirs.provision(
+                username: "theirs", password: SecretBytes(password.utf8),
+                request: FfiCreateServerRequest(
+                    name: "Theirs", iconBlob: nil, iconFormat: nil, password: nil, public: true))
+            await setup.use(username: "mine", password: password, isNew: true)
+            guard case .done(let serverId) = setup.step else {
+                Issue.record("not done: \(String(describing: setup.problem))")
+                return
+            }
+            let saved = client.observeServers().snapshot().servers
+            #expect(saved.contains { $0.id == serverId && $0.address == address })
         }
     }
 
@@ -145,8 +180,12 @@ import Testing
         try await withNewServer { _, client, address, raw in
             let server = try await savePrivate(client, address, raw)
             let signIn = try SignIn(client: client, server: server, account: nil)
+            #expect(signIn.step == .connecting, "it is not known yet that it is private")
+            #expect(signIn.serverName == server.shortAddress)
             let following = Task { try await signIn.follow() }
-            try await eventually { signIn.step == .serverPassword }
+            try await eventually { signIn.step != .connecting }
+            #expect(signIn.serverName == "Closed")
+            #expect(signIn.step == .serverPassword && signIn.notice == nil)
 
             await signIn.unlock(serverPassword: "Wrong-Secret-1")
             #expect(signIn.problem == .wrongServerPassword)
@@ -198,15 +237,17 @@ import Testing
             await signIn.signIn(username: "founder", password: password)
             try await eventually { signIn.state == .needsServerPassword }
             #expect(signIn.problem == nil && signIn.step == .serverPassword)
+            #expect(signIn.notice == nil, "nothing was open yet that could have closed")
             await signIn.unlock(serverPassword: serverPassword)
             #expect(signIn.state == .needsServerPassword)
-            #expect(signIn.step == .credentials)
+            #expect(signIn.step == .credentials && signIn.notice == .sessionExpired)
 
             // The SDK drops the access it had, as when that lapses.
             await signIn.unlock(serverPassword: "Wrong-Secret-1")
             await signIn.signIn(username: "founder", password: password)
             #expect(signIn.problem == nil)
             try await eventually { signIn.step == .serverPassword }
+            #expect(signIn.notice == .accessExpired)
         }
     }
 
@@ -220,6 +261,7 @@ import Testing
             try await proof.failInitialSetup(server: .primary, step: .registerOwner)
             await signIn.register(username: "newcomer", password: password)
             #expect(signIn.problem == .noAnswer)
+            #expect(!signIn.mayLackLocalNetwork, "this server is on the device itself")
             try await eventually { signIn.state == .needsServer }
             #expect(signIn.step == .credentials)
 

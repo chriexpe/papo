@@ -62,6 +62,9 @@ import Testing
             await signIn.signIn(username: "nobody", password: "wrong")
             #expect(signIn.problem == .wrongCredentials)
             #expect(signIn.step == .credentials && !signIn.isBusy)
+            #expect(signIn.notice == nil, "nobody was signed in before")
+            signIn.forgetProblem()
+            #expect(signIn.problem == nil)
         }
     }
 
@@ -73,6 +76,18 @@ import Testing
             #expect(signIn.problem == .wrongCredentials)
             #expect(signIn.hasRegistered)
             #expect(accounts.accounts.map(\.id) == saved)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aNameThatIsTakenIsNoAccountCreatedHere() async throws {
+        // The account's own handle refuses the login, so the account that is created stays out.
+        try await withSignIn(again: true) { _, _, signIn in
+            await signIn.register(username: "somebodyelse", password: password)
+            #expect(signIn.hasRegistered)
+            await signIn.register(username: "somebodyelse", password: password)
+            #expect(signIn.problem == .usernameTaken)
+            #expect(!signIn.hasRegistered)
         }
     }
 
@@ -90,6 +105,7 @@ import Testing
             let signIn = try SignIn(client: client, server: server, account: account)
             let following = Task { try await signIn.follow() }
             try await eventually { signIn.step == .credentials }
+            #expect(signIn.notice == .sessionExpired)
 
             await signIn.register(username: "somebodyelse", password: password)
             #expect(signIn.problem == .wrongCredentials)
@@ -104,6 +120,46 @@ import Testing
             following.cancel()
             listing.cancel()
             try await following.value
+            try await listing.value
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aServerLeavesOnlyWhileNobodyIsSavedOnIt() async throws {
+        try await withSignIn { client, accounts, signIn in
+            await signIn.removeServer()
+            #expect(signIn.problem == nil)
+            #expect(accounts.servers.contains(signIn.server), "someone is signed in there")
+
+            let empty = try #require(
+                accounts.servers.first { server in
+                    !accounts.accounts.contains { $0.id.serverId == server.id }
+                })
+            try await SignIn(client: client, server: empty, account: nil).removeServer()
+            try await eventually { !accounts.servers.contains(empty) }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func onlyALoneUnusedServerCanBeChangedForAnother() async throws {
+        try await withProof { proof in
+            let client = try proof.client()
+            let accounts = Accounts(client: client)
+            let listing = Task { try await accounts.follow() }
+            try await eventually { accounts.servers.count == 2 }
+            let other = try #require(accounts.servers.last)
+            let first = try #require(accounts.servers.first)
+            let signIn = try SignIn(client: client, server: first, account: nil)
+            #expect(!signIn.canChangeServer(accounts), "there is another one")
+
+            try await SignIn(client: client, server: other, account: nil).removeServer()
+            try await eventually { accounts.servers == [first] }
+            #expect(signIn.canChangeServer(accounts))
+
+            await signIn.register(username: "newcomer", password: password)
+            try await eventually { !accounts.accounts.isEmpty }
+            #expect(!signIn.canChangeServer(accounts), "someone is saved on it")
+            listing.cancel()
             try await listing.value
         }
     }

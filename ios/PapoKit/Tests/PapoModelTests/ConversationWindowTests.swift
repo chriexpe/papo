@@ -31,6 +31,52 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aListThatIsHeldStillCallsForNothingMoreUntilItDraws() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await session.withConversation(channelId: channel, at: .newest, config: .test) {
+                window in
+                let following = Task { try await window.follow() }
+                try await eventually { window.timeline.messageIds.count == 20 }
+                let held = try #require(window.timeline.image)
+                window.rowsShown(0..<10, seen: [], of: held)
+                try await eventually {
+                    window.timeline.messageIds.count == 40 && window.history.older == .idle
+                }
+                try await Task.sleep(for: .milliseconds(200))
+                #expect(window.timeline.messageIds.count == 40)
+
+                window.rowsShown(0..<10, seen: [], of: try #require(window.timeline.image))
+                try await eventually { window.timeline.messageIds.count == 60 }
+                following.cancel()
+                try await following.value
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aGapWithoutAConnectionIsAskedForOnce() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await session.withDrawnConversation(channel) { _, _ in }
+            try await proof.setGatewayAvailable(server: .primary, available: false)
+            try await proof.disconnectGateway(server: .primary)
+            try await session.withDrawnConversation(channel) { window, _ in
+                try await eventually {
+                    window.timeline.image?.rows.contains { row in
+                        if case .gap = row.id { true } else { false }
+                    } == true
+                }
+                try await Task.sleep(for: .milliseconds(200))
+                // Asking for it draws rows with and without its loading row, hundreds a second if
+                // each drawing asked again.
+                let images = try #require(window.timeline.image).revision
+                #expect(images < 20)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func seeingTheNewestMessagesMarksTheChannelRead() async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
@@ -119,6 +165,18 @@ import Testing
                 try await eventually { !window.timeline.messageIds.isEmpty }
                 try await session.auth().logout()
                 try await following.value
+                #expect(window.timeline.closedReason != nil)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aWindowThatClosedBeforeItWasFollowedSaysSo() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await session.withConversation(channelId: channel, config: .test) { window in
+                try await session.auth().logout()
+                try? await window.follow()
                 #expect(window.timeline.closedReason != nil)
             }
         }

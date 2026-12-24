@@ -101,6 +101,20 @@ import Testing
         #expect(paging.progress.failedGaps.isEmpty)
     }
 
+    @Test func aGapThatAPageDidNotMoveWaitsForTheConnectionOrForRetry() {
+        var paging = HistoryPaging(isLive: true)
+        let newest = gap("29", .newer)
+        let rows = messages(0..<30) + [.gap(newest)]
+        for letAgain in [{ $0.retry(newest) }, { $0.retryAll() }] as [(inout HistoryPaging) -> Void]
+        {
+            #expect(paging.due(rows: rows, visible: 22..<31) == [.gap(newest)])
+            paging.answered(.gap(newest), .page(hasMore: false))
+            #expect(paging.due(rows: rows, visible: 22..<31) == [])
+            #expect(paging.progress.failedGaps.isEmpty)
+            letAgain(&paging)
+        }
+    }
+
     @Test func nothingIsAskedForBeforeRowsShow() {
         var paging = HistoryPaging(isLive: false)
         #expect(paging.due(rows: messages(0..<5), visible: 0..<0) == [])

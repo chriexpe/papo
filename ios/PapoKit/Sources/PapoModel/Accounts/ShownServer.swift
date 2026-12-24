@@ -11,6 +11,9 @@ public import PapoFFI
 public final class ShownServer {
     private var chosen: String?
 
+    /// Whether the server of last time was asked for. Until then another one may show.
+    public private(set) var isRestored = false
+
     @ObservationIgnored private let client: FfiClient
     private let accounts: Accounts
     /// The write in progress. The SDK keeps the last one it acknowledged, so they go in turn.
@@ -20,6 +23,9 @@ public final class ShownServer {
         self.client = client
         self.accounts = accounts
     }
+
+    /// Whether the saved servers were read.
+    var isLoaded: Bool { accounts.isLoaded }
 
     /// Nil only when no server is saved.
     public var server: FfiSavedServer? {
@@ -39,6 +45,7 @@ public final class ShownServer {
     /// Goes back to the server of last time, unless one was chosen meanwhile.
     public func restore() async {
         let remembered = try? await client.rememberedPlace().place
+        defer { isRestored = true }
         guard chosen == nil, case .server(let id) = remembered else { return }
         chosen = id
     }
@@ -61,8 +68,10 @@ public final class ShownServer {
 }
 
 extension Accounts {
-    /// The account that a server shows, of those saved for it.
+    /// The account that a server shows: the chosen one, else the first saved for it. None is
+    /// chosen after the chosen one was removed.
     public func activeAccount(of serverId: String) -> FfiSavedAccount? {
-        accounts.first { $0.id.serverId == serverId && $0.active }
+        // Refuses only what is no server's ID.
+        try? shownAccount(accounts: accounts, serverId: serverId)
     }
 }

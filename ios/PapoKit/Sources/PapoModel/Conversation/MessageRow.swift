@@ -13,8 +13,12 @@ public struct MessageRow: Sendable {
     /// Nil when the server's time cannot be read.
     public let sentAt: Date?
     public let isEdited: Bool
-    /// The text, with an edit that is still on its way already in it.
+    /// The text, with an edit that is still on its way already in it. For copying: `text` is what
+    /// the row shows of it.
     public let blocks: [FfiBlock]
+    /// The text without the links that a card stands for.
+    public private(set) var text = MessageText([])
+    public private(set) var previews: [LinkPreview] = []
     /// Whether to leave the text out, because what it links to is shown instead.
     public let hidesText: Bool
     public let attachments: [FfiAttachment]
@@ -85,6 +89,8 @@ extension MessageRow {
         sentAt = view.createdAt.flatMap(Date.init(serverTime:))
         self.isEdited = isEdited
         blocks = content.blocks()
+        text = MessageText(content.blocks(besideCardsOf: message) ?? blocks)
+        previews = message.previews()
         hidesText = view.hidesText
         attachments = view.attachments ?? []
         embeds = view.embeds ?? []
@@ -112,7 +118,11 @@ extension MessageRow {
         isOwn = true
         sentAt = Date(timeIntervalSince1970: Double(operation.createdAtUs) / 1_000_000)
         isEdited = false
-        blocks = parseMessageContent(source: outgoing.content).blocks()
+        let content = parseMessageContent(source: outgoing.content)
+        blocks = content.blocks()
+        text = MessageText(
+            operation.message.flatMap(content.blocks(besideCardsOf:)) ?? blocks)
+        previews = operation.message?.previews() ?? []
         hidesText = view?.hidesText ?? false
         attachments = view?.attachments ?? []
         embeds = view?.embeds ?? []
@@ -138,6 +148,13 @@ extension MessageRow {
         else { return false }
         // Either way round: an unsent message carries this device's clock, not the server's.
         return abs(sentAt.timeIntervalSince(before)) < 5 * 60
+    }
+}
+
+extension FfiContent {
+    /// The text without the links that a card stands for. Nil when the message has no such card.
+    fileprivate func blocks(besideCardsOf message: FfiMessage) -> [FfiBlock]? {
+        cardText(message: message, display: .inCard)?.blocks
     }
 }
 

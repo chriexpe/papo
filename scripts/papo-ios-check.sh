@@ -11,7 +11,9 @@ library=$out/lib/libpapo_ffi.so
 bindings=$out/bindings
 
 swift_run() {
-    docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    # Every test has a server and databases of its own, and they run side by side.
+    docker run --rm --network none --ulimit nofile=65536:65536 \
+        --user "$(id -u):$(id -g)" -e HOME=/tmp \
         -e LD_LIBRARY_PATH="/papo/$out/lib" -v "$PWD:/papo" -w /papo "$swift_image" "$@"
 }
 

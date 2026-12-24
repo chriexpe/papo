@@ -200,8 +200,10 @@ public final class ConversationWindow {
             reachedOldest: history.older == .exhausted)
     }
 
+    /// Only for the rows this window has now. A list that draws them later, because a finger holds
+    /// it, would otherwise call for page after page from its older ones.
     private func askForHistory() {
-        if let drawn {
+        if let drawn, drawn.image.revision == timeline.image?.revision {
             for request in paging.due(rows: drawn.image.rows.lazy.map(\.id), visible: drawn.rows) {
                 Task { await send(request, from: drawn.image.revision) }
             }
@@ -224,9 +226,9 @@ public final class ConversationWindow {
         }
         paging.answered(request, answer)
         history = paging.progress
-        // The rows on screen may call for more without the reader moving. Those that were refused
-        // would only call for the same again, until newer ones are drawn.
-        if answer != .stale || drawn?.image.revision != revision {
+        // The rows on screen may call for more without the reader moving. Those from before the answer
+        // would only call for the same again: others follow each answer, also after this.
+        if drawn?.image.revision != revision {
             askForHistory()
         }
     }

@@ -54,6 +54,10 @@ struct HistoryPaging: Sendable {
 
     private var filling: FfiHistoryGap?
 
+    /// Gaps that a page came back for and that are there all the same, as the one at the newest end
+    /// while there is no connection. Asking again brings the same, until there is one.
+    private var unmovedGaps: Set<FfiHistoryGap> = []
+
     /// The outermost visible message each way when history was last asked for.
     private var outermost: [FfiTimelineDirection: TimelineRowID] = [:]
 
@@ -105,15 +109,19 @@ struct HistoryPaging: Sendable {
             }
         case .gap(let gap):
             filling = nil
-            if answer == .failed {
-                progress.failedGaps.insert(gap)
+            switch answer {
+            // A gap that got smaller is another one: it starts at another message.
+            case .page: unmovedGaps.insert(gap)
+            case .stale: break
+            case .failed: progress.failedGaps.insert(gap)
             }
         }
     }
 
-    /// Lets a failed gap fill itself again once it is near.
+    /// Lets a gap that failed, or stayed as it was, fill itself again once it is near.
     mutating func retry(_ gap: FfiHistoryGap) {
         progress.failedGaps.remove(gap)
+        unmovedGaps.remove(gap)
     }
 
     /// Lets a failed page load again while the reader is near that end.
@@ -127,6 +135,7 @@ struct HistoryPaging: Sendable {
         retry(.older)
         retry(.newer)
         progress.failedGaps = []
+        unmovedGaps = []
     }
 
     private func canPage(_ direction: FfiTimelineDirection) -> Bool {
@@ -153,6 +162,9 @@ struct HistoryPaging: Sendable {
         let near = (visible.lowerBound - gapAheadRows)..<(visible.upperBound + gapAheadRows)
         return rows[near.clamped(to: rows.startIndex..<rows.endIndex)].lazy
             .compactMap { row in if case .gap(let gap) = row { gap } else { nil } }
-            .first { !progress.failedGaps.contains($0) && !isBusy($0.direction, rows) }
+            .first { gap in
+                !progress.failedGaps.contains(gap) && !unmovedGaps.contains(gap)
+                    && !isBusy(gap.direction, rows)
+            }
     }
 }

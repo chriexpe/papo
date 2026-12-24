@@ -44,6 +44,11 @@ public final class ServerSetup {
         address = FfiClient.address(typed: typed)
     }
 
+    /// Drops the problem of the last attempt, once what it was about was changed.
+    public func forgetProblem() {
+        problem = nil
+    }
+
     /// Takes the owner's account, which `isNew` creates first.
     public func use(username: String, password: String, isNew: Bool) async {
         await attempt {

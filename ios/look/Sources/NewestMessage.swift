@@ -9,16 +9,14 @@ import SwiftUI
 import UIKit
 
 @Observable final class NewestMessage {
-    /// Older messages are being read. The call folds with this, which moves the list by more than
-    /// `nearby`: while the list moves it only ever turns true, or the two would set each other off.
+    /// Older messages are being read. The call folds with this. While the list moves it only ever
+    /// turns true, or the call would come and go under a finger that rests near the end.
     private(set) var isAway = false
 
     /// On its way back because the person asked for it.
     @ObservationIgnored private var isReturning = false
     /// On its way to a message that the screen scrolls to.
     @ObservationIgnored private var isGliding = false
-    /// What the last frame left, once there was one.
-    @ObservationIgnored private var last: (topInset: CGFloat, offset: CGFloat)?
 
     /// About a line of text, in points: that close to the end is at the newest message.
     private static let nearby: CGFloat = 40
@@ -45,15 +43,11 @@ import UIKit
             isGliding = false
         }
 
-        let topInset = list.adjustedContentInset.top
         if isHeld || list.isDecelerating || isGliding {
             if !isAway, list.wayToNewest > Self.nearby { isAway = true }
         } else {
-            // SwiftUI moves the messages along with the top bar. They stay where they are instead.
-            if let last, last.topInset != topInset { list.contentOffset.y = last.offset }
             settle(list, share: share)
         }
-        last = (topInset, list.contentOffset.y)
     }
 
     private func settle(_ list: UIScrollView, share: CGFloat) {

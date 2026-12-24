@@ -19,6 +19,12 @@ import XCTest
         keep("chats")
         XCTAssertGreaterThan(
             app.images["search"].firstMatch.frame.width, 0, "the app has its icons")
+        // The Simulator takes seconds over its first keyboard. Here they do not spoil the chat's.
+        app.textFields.firstMatch.tap()
+        rest(1)
+        keep("search")
+        app.typeText("\n")
+        rest(1)
 
         let bar = app.tabBars.firstMatch
         XCTAssert(bar.waitForExistence(timeout: 5))
@@ -95,8 +101,10 @@ import XCTest
         swipeBack()
         keep("back-to-you")
         XCTAssert(row("Appearance").isHittable, "a setting goes back to You")
+        swipeBack(from: 0.3)
+        XCTAssert(bar.isHittable, "a swipe from mid-screen goes back too")
+        // Nothing to go back to: the conversation that opens next shows that the app still answers.
         swipeBack()
-        XCTAssert(bar.isHittable, "You goes back to the place it was opened from")
     }
 
     /// The panels at the bottom, all opened from a conversation.
@@ -229,8 +237,8 @@ import XCTest
         rest(0.7)
     }
 
-    private func swipeBack() {
-        point(in: app, 0.005, 0.5).press(forDuration: 0.05, thenDragTo: point(in: app, 0.9, 0.5))
+    private func swipeBack(from start: CGFloat = 0.005) {
+        point(in: app, start, 0.5).press(forDuration: 0.05, thenDragTo: point(in: app, 0.95, 0.5))
         rest(1.2)
     }
 

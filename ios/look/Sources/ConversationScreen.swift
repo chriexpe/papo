@@ -27,7 +27,7 @@ struct ConversationScreen: View {
 
     var body: some View {
         // Its `scrollTo` goes once. A `ScrollPosition` would keep its target and go there again when
-        // the call unfolds.
+        // the keyboard opens.
         ScrollViewReader { place in
             list(place)
                 .background(Color.papoContent)
@@ -35,7 +35,12 @@ struct ConversationScreen: View {
                 .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: catchUp.below) }
                 .overlay(alignment: .bottomTrailing) { shortcuts(place) }
         }
+        // Room for the title row alone. A bar that grows moves the messages, so the topic and the
+        // call lie over them.
         .safeAreaBar(edge: .top) {
+            titleRow.hidden().padding(.bottom, 8)
+        }
+        .overlay(alignment: .top) {
             TopPill(folded: folded) { title }
         }
         .safeAreaBar(edge: .bottom) {
@@ -61,6 +66,8 @@ struct ConversationScreen: View {
                 }
             }
             .scrollTargetLayout()
+            // The first message ever can be scrolled out from under the call.
+            .padding(.top, 54)
             .padding(.bottom, 8)
             .background { NewestMessageKeeper(newest: newest) }
         }
@@ -113,30 +120,7 @@ struct ConversationScreen: View {
 
     private var title: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                IconButton("chevron-left", "Back") { dismiss() }
-                Button {
-                    withAnimation(.bouncy(duration: 0.45)) { topicShown.toggle() }
-                } label: {
-                    Text(channel.name)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .padding(.horizontal, 4)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("title")
-                if folded {
-                    CallCapsule { callReopened = true }
-                        .transition(.blurReplace)
-                }
-                IconButton("search", "Search")
-                IconButton("pin", "Pinned messages") { pinsShown = true }
-                IconButton("members", "Community members") { people = .everyone }
-            }
-            .padding(.horizontal, 5)
-            .frame(minHeight: 54)
+            titleRow
             if topicShown {
                 Text(channel.topic)
                     .font(.subheadline)
@@ -146,6 +130,33 @@ struct ConversationScreen: View {
                     .transition(.blurReplace)
             }
         }
+    }
+
+    private var titleRow: some View {
+        HStack(spacing: 0) {
+            IconButton("chevron-left", "Back") { dismiss() }
+            Button {
+                withAnimation(.bouncy(duration: 0.45)) { topicShown.toggle() }
+            } label: {
+                Text(channel.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("title")
+            if folded {
+                CallCapsule { callReopened = true }
+                    .transition(.blurReplace)
+            }
+            IconButton("search", "Search")
+            IconButton("pin", "Pinned messages") { pinsShown = true }
+            IconButton("members", "Community members") { people = .everyone }
+        }
+        .padding(.horizontal, 5)
+        .frame(minHeight: 54)
     }
 
     private func shortcuts(_ place: ScrollViewProxy) -> some View {

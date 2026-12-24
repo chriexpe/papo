@@ -6,6 +6,10 @@ import PapoFFI
 public struct TimelineRow: Identifiable, Sendable {
     public let id: TimelineRowID
     public let content: Content
+    /// Another one each time that the SDK hands the row over.
+    private let handover = Handover()
+
+    private final class Handover: Sendable {}
 
     public enum Content: Sendable {
         case message(MessageRow)
@@ -18,6 +22,9 @@ public struct TimelineRow: Identifiable, Sendable {
     public var message: MessageRow? {
         if case .message(let message) = content { message } else { nil }
     }
+
+    /// Whether the SDK said nothing new about the row in between.
+    func isUnchanged(since other: TimelineRow) -> Bool { handover === other.handover }
 }
 
 /// Makes one session's rows.

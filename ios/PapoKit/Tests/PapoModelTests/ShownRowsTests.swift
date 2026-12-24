@@ -5,12 +5,19 @@ import Testing
 
 @Suite struct ShownRowsTests {
     /// Four messages under their day, with an unsent one last: 20, then 100 points each.
-    private let rows = MeasuredRows(
-        ids: [
-            .day(before: "a"), .message("a"), .message("b"), .message("c"), .message("d"),
-            .unsent("e"),
-        ],
-        heights: [20, 100, 100, 100, 100, 100])
+    private let rows = places([
+        (.day(before: "a"), 20), (.message("a"), 100), (.message("b"), 100), (.message("c"), 100),
+        (.message("d"), 100), (.unsent("e"), 100),
+    ])
+
+    /// One below the other, from 0 on.
+    private static func places(_ rows: [(TimelineRowID, Double)]) -> [RowPlace] {
+        var end = 0.0
+        return rows.enumerated().map { index, row in
+            defer { end += row.1 }
+            return RowPlace(index: index, id: row.0, top: end, bottom: end + row.1)
+        }
+    }
 
     private func shown(from top: Double, to bottom: Double, covered: Double = 0) -> ShownRows {
         ShownRows(of: rows, visible: top..<bottom, covered: covered)
@@ -38,8 +45,7 @@ import Testing
 
     @Test func aMessageLongerThanTheScreenIsSeenWhenItFillsHalfOfIt() {
         func seen(from top: Double) -> [String] {
-            let rows = MeasuredRows(
-                ids: [.message("long"), .message("next")], heights: [2000, 1000])
+            let rows = Self.places([(.message("long"), 2000), (.message("next"), 1000)])
             return ShownRows(of: rows, visible: top..<(top + 500), covered: 0).seen
         }
         #expect(seen(from: 700) == ["long"])
@@ -47,11 +53,16 @@ import Testing
         #expect(seen(from: 1760) == ["next"])
     }
 
-    @Test func rowsThatAreNotMeasuredYetDoNotShow() {
-        let partly = MeasuredRows(ids: rows.ids, heights: [nil, nil, nil, 100, 100, 100])
-        #expect(ShownRows(of: partly, visible: 0..<300, covered: 0).rows == 3..<6)
-        let none = MeasuredRows(ids: [], heights: [])
-        #expect(ShownRows(of: none, visible: 0..<300, covered: 0) == .none)
+    @Test func theRowsThatShowAreEnough() {
+        let some = ShownRows(of: Array(rows[2..<5]), visible: 130..<310, covered: 0)
+        #expect(some == shown(from: 130, to: 310))
+        #expect(some.rows == 2..<4)
+        #expect(ShownRows(of: [], visible: 0..<300, covered: 0) == .none)
+    }
+
+    @Test func aRowWithoutHeightDoesNotShow() {
+        let mark = Self.places([(.message("a"), 100), (.unread, 0), (.message("b"), 100)])
+        #expect(ShownRows(of: mark, visible: 100..<300, covered: 0).rows == 2..<3)
     }
 
     @Test func nothingShowsPastTheEnds() {

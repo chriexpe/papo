@@ -56,6 +56,14 @@ import Testing
         #expect(![first, day, second].continuesGroup(at: 1))
     }
 
+    @Test func theNewMessagesLinePartsTheRowsOfTheList() {
+        let rows = [row("1", at: 1000), row("2", at: 1001), row("3", at: 1002)]
+        #expect(rows.listRows(newLine: nil).map(\.continuesGroup) == [false, true, true])
+        #expect(rows.listRows(newLine: nil).allSatisfy { !$0.showsNewLine })
+        #expect(rows.listRows(newLine: "2").map(\.continuesGroup) == [false, false, true])
+        #expect(rows.listRows(newLine: "2").map(\.showsNewLine) == [false, true, false])
+    }
+
     @Test(arguments: [
         ("2026-01-02T03:04:05Z", 0.0),
         ("2026-01-02T03:04:05.250000Z", 0.25),

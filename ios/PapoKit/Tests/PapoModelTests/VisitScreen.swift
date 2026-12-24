@@ -71,9 +71,11 @@ final class VisitScreen {
             case .at(.message(let id)):
                 min(image.rows.firstIndex { $0.id == .message(id) } ?? 0, max(0, count - 10))
             }
+        let places = image.rows.enumerated().map { index, row in
+            RowPlace(index: index, id: row.id, top: Double(index), bottom: Double(index + 1))
+        }
         let shown = ShownRows(
-            of: MeasuredRows(ids: image.rows.map(\.id), heights: image.rows.map { _ in 1 }),
-            visible: Double(first)..<Double(first + 10), covered: 0)
+            of: places, visible: Double(first)..<Double(first + 10), covered: 0)
         visit.drew(image, shown, atEnd: first + 10 >= count, in: window)
     }
 }

@@ -54,17 +54,15 @@ struct ConversationPage: View {
     private var name: String { channel?.name ?? "" }
 
     var body: some View {
-        let content = content
         layers(content)
+            .overlay { TopFade(colour: .papoContent) }
+            .overlay(alignment: .top) { Halo(edge: .top, strength: marks?.above ?? 0) }
             // Room for the title row alone. A bar that grows moves the messages, so what unfolds
             // under the title lies over them.
-            .safeAreaBar(edge: .top) { Color.clear.frame(height: ConversationTitle.room) }
-            .overlay(alignment: .top) { header }
-            .safeAreaBar(edge: .bottom) {
-                if let composer, content.canBeWrittenIn {
-                    ComposerBar(composer: composer, prompt: prompt) { visit.goToNewest() }
-                }
+            .safeAreaBar(edge: .top, spacing: 0) {
+                Color.clear.frame(height: ConversationTitle.room)
             }
+            .overlay(alignment: .top) { header }
             .screenColour(.papoContent)
             .sheet(item: $unconfirmed) { message in
                 Confirmation(
@@ -90,39 +88,77 @@ struct ConversationPage: View {
     // MARK: Layers
 
     private func layers(_ content: ConversationContent) -> some View {
-        ZStack {
-            if content == .messages, let stage = visit.stage,
-                let image = stage.window.timeline.image
-            {
-                list(stage, image)
-            } else {
-                ConversationNotice(content: content, name: name) { visit.retry() }
+        GeometryReader { page in
+            let bars = page.safeAreaInsets
+            VStack(spacing: 0) {
+                notice(content)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) {
+                        if content == .messages { ways }
+                    }
+                    // Over the messages, which come with the composer.
+                    .zIndex(1)
+                foot(content)
+                    .background { Halo(edge: .bottom, strength: marks?.below ?? 0) }
+                    .background {
+                        if content == .messages {
+                            messages(
+                                titleEnd: bars.top,
+                                screen: page.size.height + bars.top + bars.bottom)
+                        }
+                    }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { TopFade(colour: .papoContent) }
-        .overlay(alignment: .top) { Halo(edge: .top, strength: marks?.above ?? 0) }
-        .overlay(alignment: .bottom) { Halo(edge: .bottom, strength: marks?.below ?? 0) }
-        .overlay(alignment: .bottom) {
-            if content == .messages { ways }
+    }
+
+    @ViewBuilder private func notice(_ content: ConversationContent) -> some View {
+        if content == .messages {
+            Color.clear.allowsHitTesting(false)
+        } else {
+            ConversationNotice(content: content, name: name) { visit.retry() }
         }
+    }
+
+    /// Also there when nothing can be written, because the messages hang on it.
+    private func foot(_ content: ConversationContent) -> some View {
+        VStack(spacing: 0) {
+            if let composer, content.canBeWrittenIn {
+                ComposerBar(composer: composer, prompt: prompt) { visit.goToNewest() }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 1)
     }
 
     private var marks: CatchUpMarks? { visit.stage?.window.catchUp }
 
-    private func list(_ stage: ConversationVisit.Stage, _ image: TimelineImage) -> some View {
+    @ViewBuilder private func messages(titleEnd: CGFloat, screen: CGFloat) -> some View {
+        if let stage = visit.stage, let image = stage.window.timeline.image {
+            HungAbove(height: screen) { top, behind in
+                list(
+                    stage, image,
+                    covered: MessageList.Covered(
+                        top: titleEnd - top, bottom: behind,
+                        unfolded: max(0, headerHeight - ConversationTitle.room)))
+            }
+            .id(ObjectIdentifier(stage.window))
+        }
+    }
+
+    private func list(
+        _ stage: ConversationVisit.Stage, _ image: TimelineImage, covered: MessageList.Covered
+    ) -> some View {
         MessageList(
-            image, opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
-            covered: max(0, headerHeight - ConversationTitle.room), newLine: visit.newLine,
-            lit: visit.lit, account: account, actions: actions,
+            content: MessageList.Content(image: image, newLine: visit.newLine),
+            opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
+            covered: covered, lit: visit.lit, account: account, actions: actions,
             answers: MessageList.Answers(
                 drew: { image, shown, atEnd in
                     visit.drew(image, shown, atEnd: atEnd, in: stage.window)
                 },
-                movedByHand: visit.movedByHand, obscured: { isObscured = $0 })
-        )
-        .equatable()
-        .id(ObjectIdentifier(stage.window))
+                movedByHand: visit.movedByHand, obscured: { isObscured = $0 },
+                menu: { [account, actions] row in
+                    UIMenu.message(row, of: account, actions: actions)
+                }))
     }
 
     private var header: some View {

@@ -1,5 +1,21 @@
 //! Which rows of a drawn image are on screen, and which of its messages show well enough to count as
-//! read. The list measures its rows; this judges them.
+//! read. The list knows where its rows lie; this judges them.
+
+/// Where the list has a row, in points down from anywhere that is the same for all of them.
+public struct RowPlace: Sendable {
+    let index: Int
+    let id: TimelineRowID
+    let top: Double
+    let bottom: Double
+
+    /// `index` counts the rows of the image from the oldest.
+    public init(index: Int, id: TimelineRowID, top: Double, bottom: Double) {
+        self.index = index
+        self.id = id
+        self.top = top
+        self.bottom = bottom
+    }
+}
 
 /// What one drawing of the list shows of its rows.
 public struct ShownRows: Equatable, Sendable {
@@ -17,26 +33,25 @@ public struct ShownRows: Equatable, Sendable {
         self.seen = seen
     }
 
-    /// `visible` is counted from the top of the first row. `covered` is how much of its upper end
-    /// something lies over: rows under that are on screen and cannot be read.
-    public init(of rows: MeasuredRows, visible: Range<Double>, covered: Double) {
+    /// `places` go from top to bottom and hold at least the rows that show. `visible` is counted as
+    /// they are. `covered` is how much of its upper end something lies over: rows under that are on
+    /// screen and cannot be read.
+    public init(of places: [RowPlace], visible: Range<Double>, covered: Double) {
         let readable = min(visible.lowerBound + covered, visible.upperBound)..<visible.upperBound
         var first: Int?
         var end = 0
         var seen: [String] = []
-        var rowTop = 0.0
-        for (index, (id, height)) in zip(rows.ids, rows.heights).enumerated() {
-            let rowBottom = rowTop + (height ?? 0)
-            if rowBottom > visible.lowerBound, rowTop < visible.upperBound, rowBottom > rowTop {
-                first = first ?? index
-                end = index + 1
-                if case .message(let messageId) = id,
-                    Self.canBeRead(rowTop..<rowBottom, in: readable)
-                {
-                    seen.append(messageId)
-                }
+        for place in places
+        where place.bottom > visible.lowerBound && place.top < visible.upperBound
+            && place.bottom > place.top
+        {
+            first = first ?? place.index
+            end = place.index + 1
+            if case .message(let messageId) = place.id,
+                Self.canBeRead(place.top..<place.bottom, in: readable)
+            {
+                seen.append(messageId)
             }
-            rowTop = rowBottom
         }
         self.init(rows: (first ?? end)..<end, seen: seen)
     }

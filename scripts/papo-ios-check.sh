@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Check the iOS code that needs no Apple framework, on Linux: format, build and test PapoKit
-# against the real SDK and its loopback server. Swift runs in Docker, without a network.
+# Check the iOS code on Linux: format, and build and test PapoKit against the real SDK and its
+# loopback server. The app itself needs Apple's frameworks: scripts/papo-ios-app.sh builds it on a
+# Mac. Swift runs in Docker, without a network.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,6 +35,7 @@ replace "$bindings/papo_ffiFFI.h" "$package/Sources/papo_ffiFFI/papo_ffiFFI.h"
 replace "$bindings/papo_ffiFFI.modulemap" "$package/Sources/papo_ffiFFI/module.modulemap"
 
 swift_run swift format lint --strict --recursive --configuration ios/.swift-format \
-    "$package/Package.swift" "$package/Sources/PapoModel" "$package/Tests"
+    "$package/Package.swift" "$package/Sources/PapoModel" "$package/Tests" \
+    ios/app/Sources ios/app/UITests
 swift_run swift test --package-path "$package" --scratch-path "$out/swift" \
     -Xlinker "-L/papo/$out/lib" -Xlinker --allow-shlib-undefined "$@"

@@ -31,12 +31,7 @@ struct MessageRowView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, row.highlight == nil ? 1 : 6)
-        .background(row.highlight?.colour ?? .papoContent, in: shape)
-        .contentShape(WholeLine())
-        .contentShape(.contextMenuPreview, shape)
-        // On the message, not on its line: iOS shrinks what is almost as wide as the screen, and
-        // iOS 26 puts a smaller part of a view back in the middle of that view.
-        .contextMenu { menu(names).tint(.primary) }
+        .accessibilityActions { MessageMenuItems(menu: menu(names)) }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(row.highlight?.colour ?? .clear, in: shape)
         .padding(.horizontal, 4)
@@ -64,39 +59,14 @@ struct MessageRowView: View {
             ReactionChips(reactions: row.reactions, account: account)
         }
         if let state = row.sendState {
-            SendStateLine(state: state, resending: row.pending?.resending) { menu(names) }
+            SendStateLine(state: state, resending: row.pending?.resending) {
+                MessageMenuItems(menu: menu(names))
+            }
         }
     }
 
-    /// The message itself, once it did not go. `pending` may also be an edit or a deletion.
-    private var unsent: FfiOperation? {
-        row.sendState?.needsDecision == true ? row.pending : nil
-    }
-
-    @ViewBuilder private func menu(_ names: MentionNames) -> some View {
-        if let unsent, unsent.resending != nil {
-            Button {
-                actions.sendAgain(unsent)
-            } label: {
-                Label("Retry", image: "rotate")
-            }
-        }
-        if !row.blocks.isEmpty {
-            Button {
-                UIPasteboard.general.string = MessageText.copied(row.blocks, names)
-            } label: {
-                Label("Copy text", image: "copy")
-            }
-        }
-        if let unsent {
-            Section {
-                Button(role: .destructive) {
-                    actions.discard(unsent)
-                } label: {
-                    Label("Discard", image: "trash")
-                }
-            }
-        }
+    private func menu(_ names: MentionNames) -> MessageMenu {
+        MessageMenu(row: row, names: names, actions: actions)
     }
 }
 
@@ -111,16 +81,5 @@ extension MessageRow.Highlight {
         case .everyone: .papoEveryone
         case .reply: .papoReply
         }
-    }
-}
-
-/// Where a message can be held: also beside it, up to the end of its line.
-private nonisolated struct WholeLine: Shape {
-    func path(in message: CGRect) -> Path {
-        let widerThanAnyScreen: CGFloat = 2000
-        return Path(
-            CGRect(
-                x: message.minX, y: message.minY, width: widerThanAnyScreen, height: message.height)
-        )
     }
 }

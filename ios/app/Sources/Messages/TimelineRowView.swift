@@ -2,7 +2,8 @@
 //! text size alone, so a list can keep it: pictures get their room before they load. The space
 //! between rows is part of them, and the list adds none.
 //!
-//! It needs the `AppModel` in its environment, which cells of a UIKit list do not inherit.
+//! It needs the `AppModel` in its environment, which the cells of the list do not inherit. What opens
+//! when it is held is the list's to show.
 
 import PapoFFI
 import PapoModel

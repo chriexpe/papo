@@ -1,0 +1,4 @@
+module PapoNative {
+    header "papo_sdk_ios.h"
+    export *
+}

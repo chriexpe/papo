@@ -1,0 +1,65 @@
+name: ios-proof
+
+# Builds the SDK, papo-call and GStreamer into a small iOS app and runs it in the Simulator. Only
+# on its own branch: no other check needs it, and a macOS runner takes long to build it.
+on:
+  push:
+    branches: [feat/ios-proof]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ios-proof
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  simulator:
+    name: iOS Simulator proof
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          targets: aarch64-apple-ios-sim
+      # An artifact, not a cache: the repository's caches are full, and saving this one would
+      # evict main's. Only this workflow's own pushes are asked for it.
+      - name: Reuse an earlier run's GStreamer
+        id: earlier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh run list --workflow ios-proof.yml --event push --limit 10 --json databaseId --jq '.[].databaseId')
+          for run in $runs; do
+            if gh run download "$run" --name gstreamer-ios-simulator-1.28.10 --dir target/ios/gstreamer; then
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              break
+            fi
+          done
+      - name: Download GStreamer for iOS
+        if: steps.earlier.outputs.found != 'true'
+        run: scripts/papo-ios-proof.sh gstreamer
+      - uses: actions/upload-artifact@v7
+        if: steps.earlier.outputs.found != 'true'
+        with:
+          name: gstreamer-ios-simulator-1.28.10
+          path: target/ios/gstreamer/
+          retention-days: 7
+      - name: Build the Rust library and its Swift bindings
+        run: scripts/papo-ios-proof.sh library
+      - name: Build the app
+        run: scripts/papo-ios-proof.sh app
+      - name: Run the app in the Simulator
+        run: scripts/papo-ios-proof.sh run
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-proof
+          path: target/ios/result/
+          if-no-files-found: ignore

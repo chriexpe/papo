@@ -4,6 +4,11 @@
 public import Foundation
 public import PapoFFI
 
+#if canImport(CoreGraphics)
+    // Sizes can be compared only with this. On Linux, Foundation has it.
+    public import CoreGraphics
+#endif
+
 /// At most 480 × 360 points and as wide as its column. Small pictures fill that room too.
 public struct PictureBox: Equatable, Sendable {
     public let size: CGSize

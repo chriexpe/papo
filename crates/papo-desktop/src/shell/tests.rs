@@ -20,6 +20,7 @@ mod call_floating_wakes;
 mod call_growth;
 mod call_key_delivery;
 mod call_keys;
+mod call_paused_video;
 mod call_people;
 mod call_pill;
 mod call_quit;

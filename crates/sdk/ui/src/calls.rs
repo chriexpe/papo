@@ -221,6 +221,7 @@ fn project(
                         track_id: binding.track_id.clone(),
                         kind: binding.kind,
                         destination_id: binding.destination_id,
+                        paused: binding.paused,
                     })
                     .collect();
                 CallParticipantItem {

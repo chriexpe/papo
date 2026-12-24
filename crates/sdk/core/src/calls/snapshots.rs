@@ -210,6 +210,9 @@ pub struct VideoBinding {
     pub kind: VideoKind,
     /// Host video destination identity, if attached and the route has a valid fence.
     pub destination_id: Option<VideoDestinationId>,
+    /// The server stopped sending this video because it doesn't fit your connection. The route
+    /// stays, and the picture comes back by itself. Always false on servers that never pause.
+    pub paused: bool,
 }
 
 /// Observable state of a single call attempt.

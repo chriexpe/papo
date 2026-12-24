@@ -112,6 +112,7 @@ impl VoiceReducer {
                     participant,
                     kind,
                     fence,
+                    paused: route.paused,
                 },
             );
         }

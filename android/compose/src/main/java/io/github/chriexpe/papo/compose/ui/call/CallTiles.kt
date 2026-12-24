@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -44,6 +46,7 @@ import io.github.chriexpe.papo.compose.R
 import io.github.chriexpe.papo.compose.call.CallControlTarget
 import io.github.chriexpe.papo.compose.call.CallImage
 import io.github.chriexpe.papo.compose.call.CallPerson
+import io.github.chriexpe.papo.compose.call.CallStatus
 import io.github.chriexpe.papo.compose.call.CallVideo
 import io.github.chriexpe.papo.compose.call.CallVideos
 import io.github.chriexpe.papo.compose.call.VideoAttachment
@@ -65,10 +68,13 @@ import io.github.chriexpe.papo.compose.ui.theme.accent
  */
 private val LETTERBOX = Color.Black
 private val CHIP = Color.Black.copy(alpha = 0.55f)
+/** Over a paused picture's last frame: it dims as the desktop's does. */
+private val PAUSED_VEIL = Color.Black.copy(alpha = 0.55f)
 
 /**
  * [video] of [call] drawn natively on a texture while this is composed, letterboxed on black and
- * never cropped (a share is read, not looked at). The SDK receives it only while it shows.
+ * never cropped (a share is read, not looked at). The SDK receives it only while it shows. While
+ * the server pauses it for your connection, its last frame dims and says so.
  */
 @Composable
 internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier = Modifier) {
@@ -104,6 +110,29 @@ internal fun CallPicture(call: CallImage, video: CallVideo, modifier: Modifier =
                         .then(if (mirrored) Modifier.graphicsLayer { scaleX = -1f } else Modifier),
             )
         }
+        pausedWords(call, video)?.let { PausedNotice(ui(it)) }
+    }
+}
+
+/** What [video] says while it is paused: that, or that the whole call is reconnecting. */
+internal fun pausedWords(call: CallImage, video: CallVideo?): Int? =
+    when {
+        video !in call.paused -> null
+        call.status == CallStatus.Reconnecting -> R.string.call_reconnecting
+        else -> R.string.call_share_paused
+    }
+
+/** [words] over the whole of a paused picture. */
+@Composable
+private fun PausedNotice(words: String) {
+    Box(Modifier.fillMaxSize().background(PAUSED_VEIL), contentAlignment = Alignment.Center) {
+        Text(
+            words,
+            Modifier.padding(horizontal = 12.dp),
+            style = PapoTheme.look.type.smallMedium,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -155,6 +184,7 @@ internal fun CallTile(
     val yours = isYourShare(call, video)
     val name = if (person.you) ui(R.string.call_you) else person.name
     val spoken = if (share) ui(R.string.call_screen_of, name) else spokenPerson(person)
+    val paused = pausedWords(call, video)?.let { ui(it) }
     BoxWithConstraints(
         modifier
             .clip(shape)
@@ -165,7 +195,11 @@ internal fun CallTile(
                 onLongClick = onHold,
                 onClick = onTap,
             )
-            .semantics { contentDescription = spoken }
+            .semantics {
+                contentDescription = spoken
+                // The tile's description hides the words on its picture.
+                paused?.let { stateDescription = it }
+            }
     ) {
         if (yours) YourShareCard(call, Modifier.fillMaxSize())
         else if (video != null) CallPicture(call, video, Modifier.fillMaxSize())

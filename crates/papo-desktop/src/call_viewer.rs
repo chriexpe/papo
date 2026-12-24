@@ -12,11 +12,12 @@
 
 use rune::{Color, Curve, Easing, El, SurfaceFit, Transition, el, row, text};
 
+use crate::call_stage::paused::still_notice;
 use crate::call_video::CallVideo;
 use crate::design::{
-    Look, RADIUS_PILL, SPACE_LG, SPACE_MD, SPACE_SM, Surfaces, TILE_RADIUS, TILE_RING_PT,
-    TYPE_CAPTION, TYPE_SMALL_MEDIUM, TileInk, VIEWER_BACKDROP_ALPHA, VIEWER_BUTTON_PT,
-    VIEWER_GROW_S,
+    Look, RADIUS_PILL, SPACE_LG, SPACE_MD, SPACE_SM, STUCK_PICTURE_OPACITY, Surfaces, TILE_RADIUS,
+    TILE_RING_PT, TYPE_CAPTION, TYPE_SMALL_MEDIUM, TileInk, VIEWER_BACKDROP_ALPHA,
+    VIEWER_BUTTON_PT, VIEWER_GROW_S,
 };
 use crate::icons::X;
 use crate::shell::Shell;
@@ -114,13 +115,25 @@ pub(crate) fn view(shown: ViewerShown, look: &Look) -> El {
         }))
 }
 
-/// The picture filling the room, fitted with bars; `avatar` while it has none.
-pub(crate) fn picture(video: Option<&CallVideo>, avatar: El, look: &Look) -> El {
+/// The picture filling `room` (its width and height), fitted with bars; `avatar` while it has none.
+/// `paused`: the server stopped sending it, so its last frame dims under these words.
+pub(crate) fn picture(
+    video: Option<&CallVideo>,
+    avatar: El,
+    paused: Option<&str>,
+    room: [f32; 2],
+    look: &Look,
+) -> El {
     let ink = TileInk::of(look);
-    match video {
+    let shown = match video {
         Some(video) => el()
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .native_surface(video.surface(), SurfaceFit::Fit)
+            .opacity(if paused.is_some() {
+                STUCK_PICTURE_OPACITY
+            } else {
+                1.0
+            })
             .a11y_hidden(),
         None => el()
             .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
@@ -128,7 +141,10 @@ pub(crate) fn picture(video: Option<&CallVideo>, avatar: El, look: &Look) -> El 
             .a11y_hidden()
             .child(avatar)
             .fill(ink.letterbox),
-    }
+    };
+    el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .child(shown)
+        .children(paused.map(|words| still_notice(words, room, look)))
 }
 
 /// The talker's tile in the bottom-right corner of a picture of `picture_aspect` fitted in

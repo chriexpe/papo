@@ -150,7 +150,10 @@ fn call_service_joins_admitted_names_avatars_connect_voice_and_attached_video() 
             VoiceCapability::NotVoiceChannel
         );
         assert_call_service_projection(&server, &media, &service, voice_ch, &voice_ch_str, peer_id)
-            .await
+            .await?;
+        assert_paused_video_shows(&server, &service, &voice_ch_str, peer_id).await?;
+        service.active().ok_or("active call")?.leave();
+        Ok::<_, Box<dyn Error>>(())
     })??;
 
     client.shutdown()?;
@@ -224,7 +227,42 @@ async fn assert_call_service_projection(
         ana.video_tracks[0].destination_id,
         Some(VideoDestinationId::from_raw(7))
     );
+    Ok(())
+}
 
-    call.leave();
+/// A video the server pauses for the link says so on its participant, and stops saying it once
+/// the server sends it again.
+async fn assert_paused_video_shows(
+    server: &TestServer,
+    service: &CallService,
+    voice_ch_str: &str,
+    peer_id: Uuid,
+) -> Result {
+    let mut sub = service.subscribe();
+    let me = service
+        .active()
+        .ok_or("active call")?
+        .snapshot()
+        .account
+        .user()
+        .to_string();
+    for paused in [true, false] {
+        server
+            .emit_voice_videos_paused(voice_ch_str, &me, paused)
+            .await;
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let next = sub.stream.next().await.ok_or("stream closed")?;
+                if let Some(active) = &next.active
+                    && let Some(row) = active.participants.iter().find(|p| p.user == peer_id)
+                    && row.video_tracks.iter().any(|track| track.paused) == paused
+                    && !row.video_tracks.is_empty()
+                {
+                    return Ok::<_, Box<dyn Error>>(());
+                }
+            }
+        })
+        .await??;
+    }
     Ok(())
 }

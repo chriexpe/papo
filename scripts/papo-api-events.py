@@ -46,6 +46,10 @@ for filename in ['websocket/events.go', 'websocket/presence.go', 'webrtc/events.
 read_source = (backend / 'models/user_channel_state.go').read_text(encoding='utf-8')
 read_body = re.search(r'type ReadState struct \{(.*?)\n\}', read_source, re.S).group(1)
 structs['ReadState'] = [[field, typ, ''] for typ, field in re.findall(r'\w+\s+([\w.]+)\s+`json:"(\w+)"`', read_body)]
+# Ahead of the pin: servers that stop a video that doesn't fit a slow link say so on its route.
+# Remove once the pinned record has the field.
+if not any(field == 'paused' for field, _, _ in structs['VoiceVideoRoute']):
+    structs['VoiceVideoRoute'].append(['paused', 'bool', ''])
 names = {}
 for filename in ['websocket/events.go', 'webrtc/events.go']:
     for name, kind in re.findall(r'EventType(\w+)\s+(?:EventType\s+)?=\s+"([^"]+)"', (backend / filename).read_text(encoding='utf-8')):
@@ -127,6 +131,9 @@ for name, records in groups.items():
                 typ = '*' + typ
                 text += ('    #[serde(default, deserialize_with = "crate::gateway::optional_route_number", '
                          'skip_serializing_if = "Option::is_none")]\n')
+            elif kind == '_VoiceVideoRoute' and field == 'paused':
+                # Servers without the pause omit it; required, it would drop their connection.
+                text += '    #[serde(default)]\n'
             elif kind == 'message' and field == 'notify_reply':
                 # Servers before backend #65 omit it, and a known event that fails to decode
                 # drops the connection; optional like the REST Message's field.

@@ -180,7 +180,7 @@ fn voice_audio_and_video_routes_decode_revisions_and_optional_fences() {
         "revision": 8,
         "routes": [
             {"track_id": "papo-video-0", "user_id": "u1", "kind": "video"},
-            {"track_id": "papo-video-1", "user_id": "u2", "kind": "screen", "rtp_route_id": u32::MAX},
+            {"track_id": "papo-video-1", "user_id": "u2", "kind": "screen", "rtp_route_id": u32::MAX, "paused": true},
             {"track_id": "papo-video-2", "user_id": "u3", "kind": "video", "rtp_route_id": "bad"}
         ]
     });
@@ -199,6 +199,8 @@ fn voice_audio_and_video_routes_decode_revisions_and_optional_fences() {
     assert_eq!(event.routes[0].rtp_route_id, None);
     assert_eq!(event.routes[1].rtp_route_id, Some(u32::MAX));
     assert_eq!(event.routes[2].rtp_route_id, None);
+    assert!(!event.routes[0].paused, "servers without the pause omit it");
+    assert!(event.routes[1].paused);
 }
 
 #[test]

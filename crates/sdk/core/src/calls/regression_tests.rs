@@ -754,18 +754,18 @@ async fn delayed_leave_for_known_peer_preserves_newer_abandoned_join() {
     );
 }
 
-const VIDEO_TEST_GENERATION: Generation = Generation::for_test(1);
-const VIDEO_TEST_PARTICIPANT: Uuid = Uuid::from_u128(11);
-const VIDEO_TEST_CHANNEL: Uuid = Uuid::from_u128(100);
+pub(super) const VIDEO_TEST_GENERATION: Generation = Generation::for_test(1);
+pub(super) const VIDEO_TEST_PARTICIPANT: Uuid = Uuid::from_u128(11);
+pub(super) const VIDEO_TEST_CHANNEL: Uuid = Uuid::from_u128(100);
 
-struct VideoTestCall {
-    calls: Arc<SessionCalls>,
-    handle: CallHandle,
-    media: Arc<FakeMediaFactory>,
-    rx: VoiceCommandReceiver,
+pub(super) struct VideoTestCall {
+    pub(super) calls: Arc<SessionCalls>,
+    pub(super) handle: CallHandle,
+    pub(super) media: Arc<FakeMediaFactory>,
+    pub(super) rx: VoiceCommandReceiver,
 }
 
-async fn joined_video_receiver() -> VideoTestCall {
+pub(super) async fn joined_video_receiver() -> VideoTestCall {
     let rt = tokio::runtime::Handle::current();
     let gen1 = VIDEO_TEST_GENERATION;
     let acct = account(10);
@@ -872,6 +872,7 @@ async fn unsubscribe_race_with_stale_video_routes_never_sticks_target_requested(
         user_id: alice.to_string(),
         kind: "video".into(),
         rtp_route_id: Some(1),
+        paused: false,
     };
     deliver_video_routes(&calls, gen1, ch, "p1", 1, vec![route.clone()], &rt);
     let plan = |commands: Vec<MediaCommand>| {

@@ -52,6 +52,8 @@ mod local_audio_tests;
 #[cfg(test)]
 mod media_messages_tests;
 #[cfg(test)]
+mod paused_video_tests;
+#[cfg(test)]
 mod push_to_talk_tests;
 #[cfg(test)]
 mod reducer_tests;

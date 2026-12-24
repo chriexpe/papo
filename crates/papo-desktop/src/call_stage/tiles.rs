@@ -6,7 +6,8 @@
 //! 38 % of its height on the tile's surface (nothing says "camera off"). A screen is letterboxed
 //! on black and named "{name}'s screen". Talking puts a 2 pt ring inside a camera tile's edge;
 //! the name chip sits at the bottom left on dark glass, led by the microphone-off mark. A picture
-//! with no frame for 2 s dims, with "Weak connection" at its centre (sound is unaffected). Your
+//! with no frame for 2 s dims, with "Weak connection" at its centre (sound is unaffected); one the
+//! server paused for your connection dims at once and says so (`paused`), screens too. Your
 //! tile is your camera's preview, mirrored, and says while others don't see it yet (starting) or
 //! while it isn't sent for the connection's sake (paused): the camera itself is still on then.
 //!
@@ -23,16 +24,16 @@ use rune::{El, SurfaceFit, el};
 use super::Shown;
 use super::StagePlace;
 use super::name_chip::{ChipSize, centre_chip, mic_off_badge, name_chip};
+use super::paused::{paused_words, still_notice, still_words};
 use super::tile_buttons::buttons;
-use crate::call::pill::Problem;
-use crate::call::shown::{Person, PersonAudio, Stage, YourCamera};
+use crate::call::shown::{Person, PersonAudio, YourCamera};
 use crate::call_spotlight::TileKey;
 use crate::call_video::CallVideo;
 use crate::call_videos::VideoKey;
 use crate::design::{
     FOCUS_RING_PT, Look, STUCK_PICTURE_OPACITY, TILE_RADIUS, TILE_RING_PT, TileInk, tile_avatar,
 };
-use crate::icons::{MIC_OFF, SCREEN_SHARE, WARNING};
+use crate::icons::{MIC_OFF, SCREEN_SHARE};
 use crate::person_avatar::person_avatar;
 use crate::shell::Shell;
 use crate::strings;
@@ -124,13 +125,21 @@ pub(super) fn tile(
             shell.call_tile_person_pressed(key, anchor.clone(), tx);
         });
     }
-    tile = face(tile, &element_key, shown, drawn, height_pt, ink, look);
+    tile = face(
+        tile,
+        &element_key,
+        shown,
+        drawn,
+        [width_pt, height_pt],
+        ink,
+        look,
+    );
     if person.you
         && !screen
         && let Some(said) = your_camera_said(camera)
     {
         tile = tile.child(centred(
-            centre_chip(None, said, ink.chip_ink, look).role("status"),
+            centre_chip(None, said, ink.chip_ink, [width_pt, height_pt], look).role("status"),
         ));
     }
     let mark = if screen {
@@ -156,14 +165,14 @@ pub(super) fn tile(
     tile
 }
 
-/// What fills `tile`: your share's card; the picture (dimmed and said to be weak while stuck);
-/// a screen's black before its first frame; or the person's avatar.
+/// What fills `tile`: your share's card; the picture (dimmed while stuck or paused); a screen's
+/// black before its first frame; or the person's avatar. Over it, why no picture moves.
 fn face(
     tile: El,
     tile_key: &str,
     shown: &Shown<'_>,
     drawn: &Tile<'_>,
-    height_pt: f32,
+    size: [f32; 2],
     ink: &TileInk,
     look: &Look,
 ) -> El {
@@ -171,7 +180,6 @@ fn face(
     let key = drawn.key;
     let screen = key.kind == VideoKind::Screen;
     let own_name = person.name.as_deref().unwrap_or(strings::someone());
-    let stuck = |key| shown.videos.stuck(key);
     if screen && person.you {
         return tile
             .fill(ink.surface)
@@ -182,37 +190,21 @@ fn face(
                 look,
             )));
     }
-    match picture(shown, drawn) {
+    let paused = paused_words(shown.stage, person, key.kind);
+    let picture = picture(shown, drawn);
+    let stuck = picture.is_some() && shown.videos.stuck(VideoKey::of(key, person).0);
+    let tile = match picture {
         Some(video) => {
-            let video_key = match (screen, person.you) {
-                (false, true) => VideoKey::Preview,
-                _ => VideoKey::Person(key.user, key.kind),
-            };
-            let stuck = stuck(video_key);
             let picture = el()
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .native_surface(video.surface(), SurfaceFit::Fit)
-                .opacity(if stuck { STUCK_PICTURE_OPACITY } else { 1.0 })
+                .opacity(if stuck || paused.is_some() {
+                    STUCK_PICTURE_OPACITY
+                } else {
+                    1.0
+                })
                 .a11y_hidden();
-            let tile = tile.fill(ink.letterbox).child(picture);
-            // Not a status: the stage's own line says a weak connection once, not each tile.
-            if stuck {
-                let words = match shown.stage {
-                    Stage::Inside {
-                        problem: Some(Problem::Reconnecting),
-                        ..
-                    } => strings::call_reconnecting(),
-                    _ => strings::call_weak(),
-                };
-                tile.child(centred(centre_chip(
-                    Some((&WARNING, ink.chip_warning)),
-                    words,
-                    ink.chip_warning,
-                    look,
-                )))
-            } else {
-                tile
-            }
+            tile.fill(ink.letterbox).child(picture)
         }
         // A screen without its picture yet: black, as it will be letterboxed.
         None if screen => tile.fill(ink.letterbox),
@@ -223,17 +215,20 @@ fn face(
                 .child(person_avatar(
                     own_name,
                     shown.photos.user(shown.account, person.user),
-                    tile_avatar(height_pt),
+                    tile_avatar(size[1]),
                     None,
                     ink.surface,
                     look,
                 )),
         ),
-    }
+    };
+    let said = paused.or_else(|| stuck.then(|| still_words(shown.stage, strings::call_weak())));
+    // Not a status: the stage's own line says a weak connection once, not each tile.
+    tile.children(said.map(|words| still_notice(words, size, look)))
 }
 
-/// `child` at the tile's centre.
-fn centred(child: El) -> El {
+/// `child` at the centre of what holds it.
+pub(super) fn centred(child: El) -> El {
     el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .center()
         .child(child)

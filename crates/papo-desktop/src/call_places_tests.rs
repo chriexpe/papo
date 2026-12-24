@@ -25,6 +25,7 @@ fn people(last: u128, cameras: &[u128]) -> Vec<Person> {
             audio: PersonAudio::Heard,
             camera: cameras.contains(&n),
             sharing: false,
+            paused: crate::call::paused::PausedVideos::default(),
         })
         .collect()
 }
@@ -183,6 +184,7 @@ fn your_camera_s_place_never_goes_to_one_more_received_video() {
         audio: PersonAudio::Heard,
         camera: true,
         sharing: false,
+        paused: crate::call::paused::PausedVideos::default(),
     });
     let received = 3;
     let mut talkers = talkers(40);

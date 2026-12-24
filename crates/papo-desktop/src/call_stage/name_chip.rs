@@ -6,16 +6,22 @@
 //!
 //! Owns the chips' look; what they say is `tiles`'.
 
-use rune::{Color, El, Icon, el, icon, row, text};
+use rune::text::measure;
+use rune::{Align, Color, El, Icon, el, icon, row, text};
 
 use crate::design::{
     CALL_BADGE_INSET_PT, CALL_BADGE_PT, COMPACT_CHIP_FROM_PT, COMPACT_CHIP_PAD_PT, COMPACT_CHIP_PT,
-    COMPACT_CHIP_RADIUS, FULL_CHIP_FROM_PT, Look, TILE_CHIP_GAP_PT, TILE_CHIP_INSET_PT,
-    TILE_CHIP_MARK_PT, TILE_CHIP_PAD_PT, TILE_CHIP_PT, TILE_CHIP_RADIUS, TYPE_CAPTION_MEDIUM,
-    TYPE_SMALL_MEDIUM, TileInk,
+    COMPACT_CHIP_RADIUS, FULL_CHIP_FROM_PT, Font, Look, Radius, TILE_CHIP_GAP_PT,
+    TILE_CHIP_INSET_PT, TILE_CHIP_MARK_PT, TILE_CHIP_PAD_PT, TILE_CHIP_PT, TILE_CHIP_RADIUS,
+    TYPE_CAPTION_MEDIUM, TYPE_SMALL_MEDIUM, TileInk,
 };
 use crate::icons::MIC_OFF;
 use crate::message_media::video_bar::{glass, tint};
+
+/// Between a centre chip and the edges of a tile hardly wider than it.
+pub(super) const CENTRE_CHIP_EDGE_PT: f32 = 2.0;
+/// Above and below the words of a chip that may take two lines.
+const TWO_LINES_PAD_PT: f32 = 2.0;
 
 /// Which name chip a tile wears.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,17 +89,44 @@ pub(super) fn mic_off_badge(ink: &TileInk) -> El {
     )
 }
 
-/// A 24 pt chip on glass for a tile's centre: `mark` in its colour, then `words` in `colour`.
+/// A chip on glass for the centre of a tile of `size` points: `mark` in its colour, then `words`
+/// in `colour`, 24 pt or the compact one as the tile's name. Words too long for the tile's width
+/// take a second line, then the mark's room; where they still don't fit, the mark alone says them.
 pub(super) fn centre_chip(
     mark: Option<(&'static Icon, Color)>,
     words: &str,
     colour: Color,
+    [width_pt, height_pt]: [f32; 2],
     look: &Look,
 ) -> El {
-    glass(chip(mark, words, colour, false, look))
+    let compact = ChipSize::of(height_pt, false) != ChipSize::Full;
+    let (_, pad_pt, radius, font) = measures(compact);
+    let font = look.font(font);
+    let room_pt = width_pt - 2.0 * (CENTRE_CHIP_EDGE_PT + pad_pt);
+    // How wide the words are drawn in `room_pt`, on two lines at most.
+    let words_pt = |room_pt: f32| {
+        let (width, height) = measure(words, &[], font, Some(room_pt.max(1.0)));
+        (width <= room_pt && height < font.line_height * 2.5).then_some(width.ceil())
+    };
+    let beside_mark = words_pt(room_pt - TILE_CHIP_MARK_PT - TILE_CHIP_GAP_PT);
+    let (mark, words_pt) = match (mark, beside_mark, words_pt(room_pt)) {
+        (Some(_), Some(beside), _) => (mark, beside),
+        (Some((mark, mark_colour)), None, None) => {
+            return glass(
+                el().px(pad_pt)
+                    .py(pad_pt)
+                    .radius(look.radius(radius))
+                    .role("img")
+                    .label(words.to_owned())
+                    .child(icon(mark, TILE_CHIP_MARK_PT).color(mark_colour)),
+            );
+        }
+        (_, _, alone) => (None, alone.unwrap_or(room_pt)),
+    };
+    glass(chip_of(mark, words, colour, compact, Some(words_pt), look))
 }
 
-/// A chip's row: 24 pt, or 20 pt with 11 pt words when `compact`.
+/// A one-line chip's row: 24 pt, or 20 pt with 11 pt words when `compact`.
 fn chip(
     mark: Option<(&'static Icon, Color)>,
     words: &str,
@@ -101,7 +134,12 @@ fn chip(
     compact: bool,
     look: &Look,
 ) -> El {
-    let (height_pt, pad_pt, radius, font) = if compact {
+    chip_of(mark, words, colour, compact, None, look)
+}
+
+/// A chip's height, side padding, radius and font.
+fn measures(compact: bool) -> (f32, f32, Radius, Font) {
+    if compact {
         (
             COMPACT_CHIP_PT,
             COMPACT_CHIP_PAD_PT,
@@ -115,10 +153,28 @@ fn chip(
             TILE_CHIP_RADIUS,
             TYPE_SMALL_MEDIUM,
         )
+    }
+}
+
+/// A chip's row: its words on one line, or in `words_pt` points on at most two.
+fn chip_of(
+    mark: Option<(&'static Icon, Color)>,
+    words: &str,
+    colour: Color,
+    compact: bool,
+    words_pt: Option<f32>,
+    look: &Look,
+) -> El {
+    let (height_pt, pad_pt, radius, font) = measures(compact);
+    let words = text(words.to_owned()).font(look.font(font)).color(colour);
+    let (row, words) = match words_pt {
+        Some(words_pt) => (
+            row().min_h(height_pt).py(TWO_LINES_PAD_PT),
+            words.max_lines(2).w(words_pt).align(Align::Center),
+        ),
+        None => (row().h(height_pt), words.max_lines(1)),
     };
-    row()
-        .h(height_pt)
-        .px(pad_pt)
+    row.px(pad_pt)
         .gap(TILE_CHIP_GAP_PT)
         .center_y()
         .radius(look.radius(radius))
@@ -127,12 +183,7 @@ fn chip(
                 .color(mark_colour)
                 .a11y_hidden()
         }))
-        .child(
-            text(words.to_owned())
-                .font(look.font(font))
-                .color(colour)
-                .max_lines(1),
-        )
+        .child(words)
 }
 
 #[cfg(test)]

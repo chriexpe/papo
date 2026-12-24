@@ -46,6 +46,9 @@ pub struct FfiParticipantVideoBinding {
     pub kind: FfiVideoKind,
     /// Opaque bound native destination identity, when a view is attached.
     pub destination_id: Option<u64>,
+    /// The server stopped sending it because it doesn't fit this connection; it comes back by
+    /// itself.
+    pub paused: bool,
 }
 #[derive(Clone, Debug, uniffi::Record)]
 /// One participant in the active call, keyed by account, attempt and user.
@@ -93,6 +96,7 @@ impl From<&ui::CallParticipantItem> for FfiCallParticipantItem {
                     track_id: track.track_id.clone(),
                     kind: track.kind.into(),
                     destination_id: track.destination_id.map(sdk::VideoDestinationId::raw),
+                    paused: track.paused,
                 })
                 .collect(),
         }

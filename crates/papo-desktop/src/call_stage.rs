@@ -33,6 +33,7 @@ mod arrangement;
 pub(crate) mod avatar_row;
 mod controls;
 mod name_chip;
+pub(crate) mod paused;
 mod stage_controls;
 pub(crate) mod strip;
 mod tile_buttons;

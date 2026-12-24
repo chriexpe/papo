@@ -24,6 +24,8 @@ pub(crate) struct ReducedVideoRoute {
     pub kind: VideoKind,
     /// Validated RTP CSRC assignment fence, if supplied.
     pub fence: Option<VideoRouteFence>,
+    /// The server stopped sending it: it doesn't fit this peer's link.
+    pub paused: bool,
 }
 
 /// Internal per-room live occupancy and speaker state for one connection generation.

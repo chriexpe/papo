@@ -32,6 +32,9 @@ pub struct ParticipantVideoBinding {
     pub kind: VideoKind,
     /// Currently attached host video destination identity, if bound.
     pub destination_id: Option<VideoDestinationId>,
+    /// The server stopped sending it because it doesn't fit your connection; it comes back by
+    /// itself.
+    pub paused: bool,
 }
 
 /// View-ready participant inside an active call, carrying admitted name/avatar and attached video.

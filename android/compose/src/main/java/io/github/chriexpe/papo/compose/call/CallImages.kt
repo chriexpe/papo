@@ -44,6 +44,7 @@ internal fun callImage(
         people = people,
         talkers = talkers,
         videos = data.participants.flatMap(::videosOf),
+        paused = data.participants.flatMap(::pausedVideosOf).toSet(),
         notices = data.warnings.mapNotNull(::noticeOf).toSet(),
         cameraFacing = data.settings.cameraFacing,
         share = data.screenShare,

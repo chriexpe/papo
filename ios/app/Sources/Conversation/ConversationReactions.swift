@@ -16,6 +16,8 @@ final class ConversationReactions {
 
     /// Whose people the panel shows; nil while it is closed.
     fileprivate var shown: Shown?
+    /// Whose profile shows in the panel; nil while it shows its list.
+    fileprivate var person: String?
     fileprivate let pictures = QuickPictures()
 
     func actions(
@@ -35,6 +37,7 @@ final class ConversationReactions {
             },
             view: { [weak self] message, emoji in
                 guard let emoji = emoji ?? message.reactions.first?.emoji else { return }
+                self?.person = nil
                 self?.shown = Shown(message: message, emoji: emoji)
             })
     }
@@ -69,7 +72,9 @@ private struct MessageReactions: ViewModifier {
             .sheet(item: $reactions.shown) { shown in
                 ReactorsPanel(
                     row: current(shown.message) ?? shown.message, emoji: shown.emoji,
-                    account: account, actions: actions)
+                    account: account, actions: actions, person: $reactions.person,
+                    talkingTo: model.direct[account.id, channelId]?.userId
+                ) { reactions.shown = nil }
             }
             .onChange(of: nobodyIsLeft) { _, nobodyIsLeft in
                 if nobodyIsLeft { reactions.shown = nil }
@@ -89,9 +94,11 @@ private struct MessageReactions: ViewModifier {
     }
 
     /// Whether the message that the panel is about is gone, or its last reaction, or the whole
-    /// conversation.
+    /// conversation. Not while somebody looks at a profile, who then comes back to an empty list.
     private var nobodyIsLeft: Bool {
-        guard let shown = reactions.shown, let timeline = window?.timeline else { return false }
+        guard reactions.person == nil, let shown = reactions.shown,
+            let timeline = window?.timeline
+        else { return false }
         guard timeline.closedReason == nil else { return true }
         guard timeline.image != nil else { return false }
         return current(shown.message)?.reactions.isEmpty ?? true

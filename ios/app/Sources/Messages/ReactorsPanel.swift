@@ -1,5 +1,6 @@
 //! The panel "Reactions": who reacted to a message, for one of its emoji at a time. `Reactors` reads
-//! them; this shows them, and lets the account join in or take its own reaction back.
+//! them; this shows them, and lets the account join in or take its own reaction back. A tap on
+//! somebody goes on to their profile inside the same panel.
 
 import PapoFFI
 import PapoModel
@@ -10,16 +11,25 @@ struct ReactorsPanel: View {
     let row: MessageRow
     let account: OpenAccount
     let actions: ReactionActions
+    /// Whose profile shows in place of the list.
+    @Binding var person: String?
+    /// The other person of the direct conversation under the panel.
+    let talkingTo: String?
+    let close: () -> Void
 
     @State private var reactors: Reactors
 
     /// Opens with the people who reacted with `emoji`.
     init(
-        row: MessageRow, emoji: FfiReactionEmoji, account: OpenAccount, actions: ReactionActions
+        row: MessageRow, emoji: FfiReactionEmoji, account: OpenAccount, actions: ReactionActions,
+        person: Binding<String?>, talkingTo: String?, close: @escaping () -> Void
     ) {
         self.row = row
         self.account = account
         self.actions = actions
+        _person = person
+        self.talkingTo = talkingTo
+        self.close = close
         _reactors = State(initialValue: Reactors(of: account, emoji: emoji))
     }
 
@@ -27,8 +37,10 @@ struct ReactorsPanel: View {
         Panel(title: "Reactions") {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(reactors.people, id: \.userId) { person in
-                        ReactorRow(person: person, account: account)
+                    ForEach(reactors.people, id: \.userId) { reactor in
+                        ReactorRow(reactor: reactor, account: account) {
+                            person = reactor.userId
+                        }
                     }
                     rest
                 }
@@ -41,6 +53,10 @@ struct ReactorsPanel: View {
                     chips
                     joining
                 }
+            }
+            .navigationDestination(item: $person) { person in
+                PersonPage(
+                    account: account, userId: person, isTalking: person == talkingTo, close: close)
             }
         }
         // Again once there is a connection: nobody is saved here. Those who show stay without one.
@@ -129,23 +145,38 @@ struct ReactorsPanel: View {
 }
 
 private struct ReactorRow: View {
-    let person: FfiReactor
+    let reactor: FfiReactor
     let account: OpenAccount
+    let openProfile: () -> Void
 
     var body: some View {
-        let name = account.people.name(of: person.userId) ?? String(localized: "Someone")
-        let colour = account.people[person.userId]?.nameColour
-        HStack(spacing: 12) {
-            Tile(name: name, size: 36, picture: .userAvatar(user: person.userId), account: account)
-            Text(verbatim: person.you ? String(localized: "You") : name)
+        // An app has no profile, and nobody can tell whether somebody unknown is one.
+        if account.people[reactor.userId] == nil {
+            face(mark: EmptyView())
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("reactor")
+        } else {
+            Button(action: openProfile) { face(mark: UnreadMark(badge: .none)) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("reactor")
+        }
+    }
+
+    private func face(mark: some View) -> some View {
+        let name = account.people.shownName(of: reactor.userId)
+        let colour = account.people[reactor.userId]?.nameColour
+        return HStack(spacing: 12) {
+            Tile(
+                name: name, size: 36, picture: .userAvatar(user: reactor.userId), account: account)
+            Text(verbatim: reactor.you ? String(localized: "You") : name)
                 .fontWeight(.medium)
                 .foregroundStyle(colour.map(Color.init(chosen:)) ?? .primary)
                 .lineLimit(1)
             Spacer(minLength: 0)
+            mark
         }
         .frame(minHeight: 52)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("reactor")
+        .contentShape(.rect)
     }
 }
 

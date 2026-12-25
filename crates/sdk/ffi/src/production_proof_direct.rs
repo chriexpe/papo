@@ -1,11 +1,14 @@
 //! Direct conversations on the loopback server: which ones the account has, and what the other
 //! person writes and refuses. Every observation still travels through the real SDK boundary.
 
+use std::sync::Arc;
+
 use papo_sdk_ui::sdk;
 
 use crate::{
     error::FfiError,
     production_proof::{FfiProductionProof, FfiProofServer},
+    production_proof_hold::FfiProofHold,
     production_proof_seed::{CREATED_AT, direct_conversation_id, failure, publish_all},
 };
 
@@ -60,6 +63,23 @@ impl FfiProductionProof {
             .await
     }
 
+    /// Holds the next answer to a request for the list of direct conversations, after the server has
+    /// made it.
+    ///
+    /// # Errors
+    /// Returns fixture closure, task failure or inability to install the barrier.
+    pub async fn hold_direct_conversations(
+        &self,
+        server: FfiProofServer,
+    ) -> Result<Arc<FfiProofHold>, FfiError> {
+        let hold = self
+            .with_server(server, |server| async move {
+                server.hold_next_rest("GET", "/dms").await.map_err(failure)
+            })
+            .await?;
+        self.make_hold(hold)
+    }
+
     /// Refuses when the account asks next about its conversation with this member, as the backend
     /// does between two people of whom one blocked the other. The backend also leaves such a
     /// conversation out of the list, which `set_direct_conversations` does.
@@ -99,18 +119,24 @@ impl FfiProductionProof {
 
 #[cfg(test)]
 mod tests {
-    use std::{sync::Arc, time::Duration};
+    use std::time::Duration;
 
     use super::*;
     use crate::{
         error::{FfiProblemKind, FfiRequestFailure},
-        operation_result::FfiOperationError,
+        operation_result::{FfiOperationError, FfiRefreshFault, FfiRefreshStatus},
         production_proof::FfiProofConfig,
+        session::FfiSession,
         test_support::{MemorySecrets, TestResult},
     };
 
-    #[test]
-    fn a_question_about_a_conversation_is_refused_once() -> TestResult {
+    /// Runs `body` with an account that is online and has a conversation with member 1.
+    fn with_conversation<F>(
+        body: impl FnOnce(Arc<FfiProductionProof>, Arc<FfiSession>, String) -> F,
+    ) -> TestResult
+    where
+        F: Future<Output = TestResult>,
+    {
         let directory = tempfile::tempdir()?;
         let proof = FfiProductionProof::open(
             directory.path().to_string_lossy().into_owned(),
@@ -133,11 +159,20 @@ mod tests {
                 proof.wait_online(Arc::clone(&session)),
             )
             .await??;
+            body(Arc::clone(&proof), session, ids[0].clone()).await
+        });
+        proof.shutdown()?;
+        result
+    }
 
+    #[test]
+    fn a_question_about_a_conversation_is_refused_once() -> TestResult {
+        with_conversation(|proof, session, id| async move {
+            let server = FfiProofServer::Primary;
             assert!(proof.refuse_next_direct_lookup(server, 2).await.is_err());
             proof.refuse_next_direct_lookup(server, 1).await?;
             let operations = session.operations();
-            let refusal = operations.direct_conversation(ids[0].clone()).await;
+            let refusal = operations.direct_conversation(id.clone()).await;
             assert!(matches!(
                 refusal,
                 Err(FfiOperationError::Session {
@@ -149,10 +184,43 @@ mod tests {
                     }
                 })
             ));
-            operations.direct_conversation(ids[0].clone()).await?;
+            operations.direct_conversation(id).await?;
             Ok(())
-        });
-        proof.shutdown()?;
-        result
+        })
+    }
+
+    #[test]
+    fn a_change_during_a_held_list_is_told_to_the_operation() -> TestResult {
+        with_conversation(|proof, session, _| async move {
+            let server = FfiProofServer::Primary;
+            let member = proof.member_id(server, 1)?;
+            let hold = proof.hold_direct_conversations(server).await?;
+            let blocking = tokio::spawn({
+                let operations = session.operations();
+                async move { operations.block_user(member).await }
+            });
+            tokio::time::timeout(Duration::from_secs(10), hold.wait_started()).await??;
+            proof.rename_channel(server, 0, "renamed".into()).await?;
+            tokio::time::timeout(Duration::from_secs(10), async {
+                while !session
+                    .observe_channels()
+                    .snapshot()
+                    .items
+                    .iter()
+                    .any(|channel| channel.name.as_deref() == Some("renamed"))
+                {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await?;
+            hold.release();
+            assert!(matches!(
+                blocking.await??.refresh,
+                FfiRefreshStatus::Warning {
+                    reason: FfiRefreshFault::ConcurrentChange
+                }
+            ));
+            Ok(())
+        })
     }
 }

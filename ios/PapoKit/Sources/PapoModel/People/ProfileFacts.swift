@@ -38,7 +38,7 @@ public func shownStatus(heard: FfiListedMember?, read: FfiProfileItem?) -> Strin
 
 extension String {
     /// Nil when it says nothing.
-    fileprivate var statement: String? {
+    var statement: String? {
         let words = trimmingCharacters(in: .whitespacesAndNewlines)
         return words.isEmpty ? nil : words
     }

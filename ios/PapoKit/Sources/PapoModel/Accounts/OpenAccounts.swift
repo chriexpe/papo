@@ -26,6 +26,7 @@ public final class OpenAccount: Identifiable {
     public let favoriteGifs: FavoriteGifs
     public let ownReactions = OwnReactions()
     public let typing = Typing()
+    public let ownProfile: OwnProfile
     public let composers: Composers
 
     init(_ session: FfiSession) {
@@ -34,6 +35,7 @@ public final class OpenAccount: Identifiable {
         inbox = Inbox(session)
         favoriteGifs = FavoriteGifs(session)
         composers = Composers(session)
+        ownProfile = OwnProfile(session)
     }
 
     /// Follows all of it until the session closes or the task is cancelled.
@@ -55,8 +57,9 @@ public final class OpenAccount: Identifiable {
         async let gifs: Void = keepFollowing { try await self.favoriteGifs.follow() }
         async let reactions: Void = keepFollowing { try await self.ownReactions.follow(session) }
         async let typing: Void = keepFollowing { try await self.typing.follow(session) }
+        async let ownProfile: Void = self.ownProfile.follow(self.facts.roster)
         _ = await (facts, channels, people, pictures, emojis, badges, replies, changes, outbox)
-        _ = await (quick, gifs, reactions, typing, inbox, blocks, mutes)
+        _ = await (quick, gifs, reactions, typing, inbox, blocks, mutes, ownProfile)
     }
 
     fileprivate var isSending: Bool {

@@ -87,14 +87,12 @@ sample_app() {
     done
 }
 
-# The first app that a Simulator opens after its start can take longer than XCTest waits for it. When
-# this does not work either, the tests say so.
-open_app_once() {
-    local app=$out/build/Build/Products/Debug-iphonesimulator/Papo.app
-    xcrun simctl install "$1" "$app" || return 0
-    xcrun simctl launch "$1" papo.app || return 0
-    sleep 5
-    xcrun simctl terminate "$1" papo.app || true
+# The first test after a Simulator's start can take longer than XCTest waits. This one only takes that
+# time. When it fails, the tests after it say whether that matters.
+warm_up() {
+    xcodebuild test-without-building "${project[@]}" "-only-testing:PapoUITests/WarmUp" \
+        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
+        >"$result/warm-up.txt" 2>&1 || echo "The first launch failed, see warm-up.txt"
 }
 
 # Runs the tests of one class ($3) on a device ($1) in one look ($2). They start from an app that has
@@ -138,7 +136,7 @@ run_tests() {
     xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
         DidShowContinuousPathIntroduction -bool true
     xcrun simctl ui "$device" appearance "$look"
-    open_app_once "$device"
+    warm_up
     touch "$out/started"
     for tests in ios/app/UITests/*Tests.swift; do
         run_test_class "$device" "$look" "$(basename "$tests" .swift)" || status=1

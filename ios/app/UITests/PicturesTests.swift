@@ -19,6 +19,8 @@ import XCTest
         try see("album, the third covered", named("album-rest"))
         expectAboveTheField(named("album-rest"))
 
+        // The cells are there at once, and what is in them comes later.
+        try see("second picture in the album", picture(2, in: "message-picture"))
         picture(2, in: "message-picture").tap()
         try see("second picture", picture(2, in: "viewer-picture"))
         XCTAssert(caption("2 of 6").waitForExistence(timeout: patience), "it says which it is")
@@ -41,9 +43,21 @@ import XCTest
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25)).tap()
         expectClosed("a tap beside the picture closes the viewer")
 
+        try see("first picture in the album", picture(1, in: "message-picture"))
         picture(1, in: "message-picture").tap()
         try see("first picture", named("viewer-save"))
-        saveIt()
+        named("viewer-save").tap()
+        allowPhotos()
+        // The news goes by itself after two seconds, so a slow Mac can miss it. A problem stays.
+        _ = named("outcome").waitForExistence(timeout: patience / 3)
+        keep("saved")
+        XCTAssert(
+            named("viewer-save").wait(for: \.isEnabled, toEqual: true, timeout: patience),
+            "saving ends")
+        XCTAssertFalse(named("outcome-close").exists, "the picture is saved")
+        // The news lies over the buttons until then.
+        XCTAssert(named("outcome").waitForNonExistence(timeout: patience), "the news goes away")
+        try see("first picture, after saving", named("viewer-share"))
         named("viewer-share").tap()
         // Apple's own, whose parts are named differently from one iOS to the next.
         XCTAssert(
@@ -67,19 +81,20 @@ import XCTest
         expect("a double tap makes that whole too") { picture.frame.width < whole * 1.1 }
     }
 
-    private func saveIt() {
-        named("viewer-save").tap()
+    /// iOS asks only as long as nobody has answered on this device.
+    private func allowPhotos() {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = system.alerts.buttons["Allow"]
-        XCTAssert(allow.waitForExistence(timeout: patience), "iOS asks for the photos")
-        keep("may it add to the photos")
-        allow.tap()
-        XCTAssert(
-            named("viewer-save").wait(for: \.isEnabled, toEqual: true, timeout: patience),
-            "saving ends")
-        // The news goes by itself after two seconds; a problem would stay.
-        keep("saved")
-        XCTAssertFalse(named("outcome-close").exists, "the picture is saved")
+        // The other one is "Don’t Allow", with a curly apostrophe or a straight one.
+        let allow = system.alerts.buttons
+            .matching(NSPredicate(format: "NOT label BEGINSWITH %@", "Don")).firstMatch
+        let end = Date.now.addingTimeInterval(patience)
+        while Date.now < end, !named("outcome").exists {
+            if allow.exists {
+                keep("may it add to the photos")
+                return allow.tap()
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
     }
 
     /// The picture at this place, counted from one, in a row or in the viewer.

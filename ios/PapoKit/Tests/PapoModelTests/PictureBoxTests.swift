@@ -61,6 +61,16 @@ import Testing
         #expect(box.fit == .letterbox)
     }
 
+    /// The cell of an album cuts off the sides of a wide picture, and what is left must be sharp.
+    @Test func aPictureIsDecodedLargerWhereItsRoomCutsItOff() {
+        let wide = FfiMediaSize.exact(widthPx: 3000, heightPx: 1000)
+        let cell = PictureBox(size: CGSize(width: 100, height: 100), fit: .fill)
+        #expect(cell.longerSide(of: wide, scale: 3) == 900)
+        let whole = PictureBox(size: CGSize(width: 100, height: 100), fit: .letterbox)
+        #expect(whole.longerSide(of: wide, scale: 3) == 300)
+        #expect(cell.longerSide(of: .unknown, scale: 3) >= 300)
+    }
+
     /// A layout asks for the least and the most that a view can take.
     @Test func aColumnOfNoWidthOrNoEndHasABoxToo() {
         let shape = FfiMediaSize.shape(widthPx: 4, heightPx: 3)

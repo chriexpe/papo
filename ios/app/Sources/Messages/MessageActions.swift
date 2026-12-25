@@ -24,7 +24,7 @@ struct MessageActions {
     let openLink: (_ url: URL) -> Void
 
     /// Which cards of links show less than there is, and all of one.
-    let cards: CardReader
+    var cards: CardReader
 
     /// Puts videos of a message among the person's photos.
     let saveVideos: (_ videos: [FfiAttachment]) -> Void

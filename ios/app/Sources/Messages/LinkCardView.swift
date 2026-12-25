@@ -12,6 +12,7 @@ struct LinkCardView: View {
     let reader: CardReader?
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.playsMedia) private var playsMedia
     @ScaledMetric(relativeTo: .subheadline) private var narrowestWords: CGFloat = 120
 
     var body: some View {
@@ -113,8 +114,15 @@ struct LinkCardView: View {
     /// Is only there with the room that the layout gives it.
     private var more: some View {
         ViewThatFits(in: .vertical) {
-            ReadMoreButton(card: card) { reader?.open(preview) }
-                .onAppear { reader?.tellCut(preview) }
+            Group {
+                if playsMedia {
+                    ReadMoreButton(card: card) { reader?.open(preview) }
+                } else {
+                    // Nothing can be tapped there, but the message may have a menu that offers it.
+                    Color.clear.frame(minHeight: 1, idealHeight: 1)
+                }
+            }
+            .onAppear { reader?.tellCut(preview) }
             Color.clear.frame(width: 0, height: 0)
         }
     }

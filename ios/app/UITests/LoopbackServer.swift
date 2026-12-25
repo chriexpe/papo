@@ -79,10 +79,16 @@ final class LoopbackServer: Sendable {
 
     /// Every search finds the first messages that `author` now writes in the first channel, and enough
     /// follow to push them off the screen. Gives how the one begins that stands first in the results.
+    /// The one after it is a picture without words.
     func leaveSomethingToFind() async throws -> String {
-        let found = try await proof.publishFoundMessages(server: .primary, channel: 0, count: 3)
+        let older = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
+        let picture = try await proof.publishPictures(
+            server: .primary, channel: 0, pictures: [.drawn(1, .systemTeal)])
+        let newest = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
+        try await proof.findMessages(
+            server: .primary, channel: 0, messageIds: older + [picture] + newest)
         _ = try await proof.publishMessages(server: .primary, channel: 0, count: 10)
-        return try Self.beginning(ofMessage: found.last)
+        return try Self.beginning(ofMessage: newest.last)
     }
 
     func lastSearch() async throws -> FfiProofSearchRequest? {

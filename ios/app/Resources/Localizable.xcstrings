@@ -2954,6 +2954,17 @@
         }
       }
     },
+    "Open the message to see what is in it." : {
+      "comment" : "In a search result, where the message has no text and its files could not be loaded.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra a mensagem para ver o que há nela."
+          }
+        }
+      }
+    },
     "Open the original message: %@" : {
       "localizations" : {
         "pt-BR" : {
@@ -4183,16 +4194,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Isso não é um servidor Papo."
-          }
-        }
-      }
-    },
-    "This message has no text." : {
-      "localizations" : {
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta mensagem não tem texto."
           }
         }
       }

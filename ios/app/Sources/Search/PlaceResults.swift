@@ -13,6 +13,7 @@ struct PlaceResults: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var people: PeopleShown?
+    @State private var cards = CardReader()
 
     var body: some View {
         ScrollView {
@@ -27,6 +28,10 @@ struct PlaceResults: View {
             if let outcome, search.isShowing { speak(outcome) }
         }
         .peoplePanel($people)
+        // Of its own, since the results have to stay the same view while there is no account.
+        .background {
+            if let account = search.account { Color.clear.readsCards(cards, of: account) }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -50,7 +55,8 @@ struct PlaceResults: View {
                 MessagesFound(
                     search: messages, account: account,
                     server: model.serverName(of: account.id) ?? "",
-                    actions: .leadingOut(of: account, in: model, openURL: openURL),
+                    actions: .leadingOut(
+                        of: account, in: model, openURL: openURL, cards: cards),
                     // Otherwise the names and the messages have one line together.
                     saysNone: search.isOnlyForMessages
                 ) { hit in

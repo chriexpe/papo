@@ -82,6 +82,8 @@ struct SearchPanel: View {
     let open: (_ hit: SearchHit) -> Void
 
     @Environment(AppModel.self) private var model
+    /// Not the page's: a card may be cut here and not in its row.
+    @State private var cards = CardReader()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -99,7 +101,8 @@ struct SearchPanel: View {
                         SearchOffers(offer: offer, search: search.messages, account: account)
                     } else if search.messages.found.content != .nothing {
                         SearchResults(
-                            search: search.messages, account: account, actions: actions, open: open)
+                            search: search.messages, account: account, actions: actionsHere,
+                            open: open)
                     }
                 }
             }
@@ -107,6 +110,13 @@ struct SearchPanel: View {
         .animation(.smooth(duration: 0.25), value: search.messages.offer)
         .animation(.smooth(duration: 0.25), value: search.messages.found.content)
         .accessibilityAction(.escape) { search.close() }
+        .readsCards(cards, of: account)
+    }
+
+    private var actionsHere: MessageActions {
+        var actions = actions
+        actions.cards = cards
+        return actions
     }
 
     private var prompt: String {

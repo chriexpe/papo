@@ -57,6 +57,9 @@ struct MessageRowView: View {
         ForEach(Array(row.attachments.enumerated()), id: \.offset) { _, attachment in
             AttachmentView(attachment: attachment, account: account)
         }
+        ForEach(Array(row.unsentAttachments.enumerated()), id: \.offset) { index, file in
+            UnsentAttachmentView(file: file, index: index, message: row, account: account)
+        }
         ForEach(row.previews) { preview in
             LinkPreviewView(preview: preview, account: account)
         }

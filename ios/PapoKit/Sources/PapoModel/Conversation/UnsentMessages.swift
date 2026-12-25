@@ -36,6 +36,12 @@ extension FfiSession {
         try await outgoing().retry(localId: localId, decision: decision)
     }
 
+    /// Stops sending a message with files. It stays, and can be sent again or discarded; when all
+    /// of it had left already, it may have arrived.
+    public func cancelUpload(localId: String) async throws {
+        try await outgoing().cancelUpload(localId: localId)
+    }
+
     /// Deletes an unsent message from this device.
     public func discardUnsent(localId: String) async throws {
         try await outgoing().discard(localId: localId)

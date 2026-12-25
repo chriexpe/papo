@@ -23,6 +23,17 @@
         }
       }
     },
+    "%@ of %@" : {
+      "comment" : "How much of a file went up: 12.4 MB of 100 MB",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de %2$@"
+          }
+        }
+      }
+    },
     "%@, %lld, including you" : {
       "comment" : "A reaction, how many people have it, and that you are one of them",
       "localizations" : {
@@ -328,6 +339,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Cancel upload" : {
+      "comment" : "Stops the whole message with all its files",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar envio"
           }
         }
       }
@@ -1759,6 +1781,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Até %lld arquivos por mensagem."
+          }
+        }
+      }
+    },
+    "Uploading %@, %lld %%" : {
+      "comment" : "Read by VoiceOver: a file's name and how much of it went up",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando %@, %lld %%"
           }
         }
       }

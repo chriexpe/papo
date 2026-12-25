@@ -22,6 +22,8 @@ public struct MessageRow: Sendable {
     /// Whether to leave the text out, because what it links to is shown instead.
     public let hidesText: Bool
     public let attachments: [FfiAttachment]
+    /// The files of a message that the server does not have, which has no `attachments` then.
+    public private(set) var unsentAttachments: [UnsentAttachment] = []
     public let embeds: [FfiEmbed]
     public let reactions: [Reaction]
     public let reply: Reply?
@@ -109,7 +111,11 @@ extension MessageRow {
     }
 
     /// A message written here that the server has not shown yet. Nil for any other operation.
-    init?(unsent operation: FfiOperation, reply: FfiReplyOriginal?, userId: String) {
+    /// `files` are its own.
+    init?(
+        unsent operation: FfiOperation, files: [UnsentAttachment], reply: FfiReplyOriginal?,
+        userId: String
+    ) {
         guard case .message(let outgoing) = operation.kind else { return nil }
         let view = operation.message?.snapshot()
         id = operation.id
@@ -125,6 +131,7 @@ extension MessageRow {
         previews = operation.message?.previews() ?? []
         hidesText = view?.hidesText ?? false
         attachments = view?.attachments ?? []
+        unsentAttachments = view == nil ? files : []
         embeds = view?.embeds ?? []
         reactions = []
         self.reply =

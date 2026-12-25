@@ -1,5 +1,5 @@
-//! What a file that the SDK holds for sending will be shown as, and the bytes to draw it from.
-//! Decoding is the app's.
+//! What a file that the SDK holds for sending will be shown as, how large, and the bytes to draw it
+//! from. Decoding is the app's.
 
 public import Foundation
 public import PapoFFI
@@ -9,11 +9,20 @@ extension FfiSession {
     public func kind(
         of file: FfiStagedAttachment, named name: String
     ) async -> FfiAttachmentKind {
+        await showing(file, named: name).kind
+    }
+
+    /// As `kind`, with the size of a picture.
+    func showing(
+        _ file: FfiStagedAttachment, named name: String
+    ) async -> (kind: FfiAttachmentKind, size: FfiMediaSize) {
         // The server looks into a file to tell what it is. Here only pictures need that: films and
         // sounds go by their names.
-        let format = try? await inspectImage(source: file).format
-        return attachmentKind(
-            mime: format?.mimeType ?? "", fileName: name, sizeBytes: try? file.sizeBytes())
+        let picture = try? await inspectImage(source: file)
+        let kind = attachmentKind(
+            mime: picture?.format.mimeType ?? "", fileName: name, sizeBytes: try? file.sizeBytes())
+        let size = picture.map { FfiMediaSize.exact(widthPx: $0.width, heightPx: $0.height) }
+        return (kind, size ?? .unknown)
     }
 
     /// All of the file's bytes. Ask only for a picture's: a film can have 100 MB.

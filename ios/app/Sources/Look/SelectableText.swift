@@ -21,11 +21,12 @@ struct SelectableText: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         let text = NSMutableAttributedString(attributedString: NSAttributedString(words))
+        // Setting it again would end a selection.
+        guard view.text != text.string else { return }
         text.addAttributes(
             [.font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.label],
             range: NSRange(location: 0, length: text.length))
-        // Setting it again would end a selection.
-        if view.attributedText != text { view.attributedText = text }
+        view.attributedText = text
     }
 
     func sizeThatFits(

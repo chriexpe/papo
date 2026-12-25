@@ -11,45 +11,20 @@ struct EmojiParagraph: View {
     /// The spoilers that nobody revealed yet.
     let hidden: Set<Int>
 
-    @Environment(AppModel.self) private var model
-    @Environment(\.displayScale) private var scale
     @ScaledMetric(relativeTo: .body) private var small: CGFloat = 22
     @ScaledMetric(relativeTo: .body) private var large: CGFloat = 72
-    /// Each drawn once: the text is put together again whenever another one arrives.
-    @State private var squares: [Pictures.Request: UIImage] = [:]
+    private var squares = EmojiSquares()
+
+    init(runs: [MessageText.Run], style: MessageTextStyle, hidden: Set<Int>) {
+        self.runs = runs
+        self.style = style
+        self.hidden = hidden
+    }
 
     private var side: CGFloat { style.isLarge ? large : small }
 
     var body: some View {
-        text.task(
-            id: Attempt(
-                requests: Set(runs.emoji.compactMap(request)),
-                isOnline: style.account.facts.connection == .online)
-        ) {
-            await withTaskGroup(of: Void.self) { group in
-                for id in runs.emoji { group.addTask { await load(id) } }
-            }
-        }
-    }
-
-    private struct Attempt: Equatable {
-        let requests: Set<Pictures.Request>
-        let isOnline: Bool
-    }
-
-    private func request(_ emojiId: String) -> Pictures.Request? {
-        style.account.emojiRequest(emojiId, maxPixels: Int(side * scale))
-    }
-
-    private func load(_ emojiId: String) async {
-        guard let request = request(emojiId), squares[request] == nil else { return }
-        let picture = await model.pictures.picture(request, from: style.account.session)
-        squares[request] = picture?.fitted(side)
-    }
-
-    /// Nil until its picture is there.
-    private func square(of emojiId: String) -> UIImage? {
-        request(emojiId).flatMap { squares[$0] ?? model.pictures.decoded($0)?.fitted(side) }
+        text.loading(runs.emoji, into: squares, side: side, for: style.account)
     }
 
     /// Put together the way "\(first)\(second)" is, for as many parts as there are.
@@ -63,7 +38,8 @@ struct EmojiParagraph: View {
                 if !words.isEmpty { whole.appendInterpolation(text(words)) }
                 words = []
                 let isHidden = run.spoiler.map(hidden.contains) ?? false
-                let picture = isHidden ? nil : square(of: id)
+                let picture =
+                    isHidden ? nil : squares.square(of: id, side: side, for: style.account)
                 whole.appendInterpolation(
                     text(picture ?? block, named: name, isHidden: isHidden))
             } else {

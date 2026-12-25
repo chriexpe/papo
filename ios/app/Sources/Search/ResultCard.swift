@@ -44,7 +44,6 @@ struct ResultCard: View {
         }
         .buttonStyle(.plain)
         .contextMenu { MessageMenuItems(menu: menu).tint(.primary) }
-        .accessibilityElement(children: .combine)
         .accessibilityHint("Goes to the message in the conversation")
         .accessibilityActions { MessageSpokenActions(menu: menu) }
         .accessibilityIdentifier("search-result")

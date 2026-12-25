@@ -115,6 +115,5 @@ private struct OfferRow<Mark: View, Detail: View>: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
     }
 }

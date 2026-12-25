@@ -136,13 +136,16 @@ import XCTest
 
         let goesOn = try play(song)
         XCTAssert(goesOn, "the song goes on")
-        // Twelve seconds can be over by now on a slow Mac.
+        // Twelve seconds are soon over on a slow Mac. When they are already, it stands still there.
+        tapWaveform(of: song, at: 0.05)
         let pause = button("pause-sound", of: song)
         if pause.exists { pause.tap() }
         let again = button("play-sound", of: song)
         XCTAssert(again.waitForExistence(timeout: patience), "it stands still again")
+        // From a place that is known: it may stand where the next tap leads.
+        tapWaveform(of: song, at: 0.05)
         let start = place(in: song)
-        track(of: song).coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.4)).tap()
+        tapWaveform(of: song, at: 0.75)
         XCTAssert(changes(from: start, in: song), "a tap in the waveform goes there")
         keep("song paused near its end")
 
@@ -174,6 +177,11 @@ import XCTest
     /// The waveform with the times under it.
     private func track(of sound: String) -> XCUIElement {
         player(of: sound).descendants(matching: .any)["sound-place"].firstMatch
+    }
+
+    /// `share` is how far along the sound.
+    private func tapWaveform(of sound: String, at share: Double) {
+        track(of: sound).coordinate(withNormalizedOffset: CGVector(dx: share, dy: 0.4)).tap()
     }
 
     /// As VoiceOver says it.

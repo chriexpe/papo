@@ -31,12 +31,14 @@ import XCTest
         keep("server moved down again")
     }
 
-    /// As in the other places: eight points from the edges and nothing between two rows.
+    /// As in the other places, although a list draws them. Its rows reach from edge to edge.
     private func expectTheirPlaces() {
-        let (first, second) = (channel(Self.first).frame, channel(Self.second).frame)
-        XCTAssertEqual(first.minX, app.frame.minX + 8, accuracy: 1, "the row begins at its margin")
-        XCTAssertEqual(first.maxX, app.frame.maxX - 8, accuracy: 1, "the row ends at its margin")
-        XCTAssertEqual(first.maxY, second.minY, accuracy: 1, "the rows touch each other")
+        let (first, second) = (channel(Self.first), channel(Self.second))
+        XCTAssertEqual(
+            first.frame.maxY, second.frame.minY, accuracy: 1, "nothing is between two rows")
+        let icon = first.images.firstMatch.frame
+        XCTAssertEqual(icon.midX, app.frame.minX + 42, accuracy: 1, "the row begins at its margin")
+        XCTAssert(row("channel-row", saying: "Voice channel").exists, "a voice channel says so")
     }
 
     private func readBySwiping() throws {

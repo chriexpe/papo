@@ -56,10 +56,11 @@ struct ChannelRow: View {
             ChannelIcon(kind: channel.kind)
         } mark: {
             if isMuted {
-                Image("bell-off", label: Text("Muted"))
+                Image(decorative: "bell-off")
                     .resizable()
                     .frame(width: 18, height: 18)
                     .foregroundStyle(Color.papoMuted)
+                    .spoken(as: "Muted")
             } else {
                 UnreadMark(badge: channel.badge)
             }
@@ -88,14 +89,25 @@ struct ChannelIcon: View {
     let kind: FfiChannelKind
 
     var body: some View {
+        if kind == .voice {
+            tile(Image(decorative: "speaker")).spoken(as: "Voice channel")
+        } else {
+            tile(Image(decorative: "hash"))
+        }
+    }
+
+    private func tile(_ image: Image) -> some View {
         image
             .foregroundStyle(Color.papoMuted)
             .frame(width: 44, height: 44)
             .background(Color.papoTile, in: .rect(cornerRadius: 14, style: .continuous))
     }
+}
 
-    private var image: Image {
-        kind == .voice
-            ? Image("speaker", label: Text("Voice channel")) : Image(decorative: "hash")
+extension View {
+    /// Makes a picture count for the name of the button that it is in. SwiftUI makes that of the words
+    /// inside, and leaves out what a picture is called.
+    fileprivate func spoken(as words: LocalizedStringKey) -> some View {
+        accessibilityElement(children: .ignore).accessibilityLabel(Text(words))
     }
 }

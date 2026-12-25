@@ -17,6 +17,10 @@ import XCTest
         try see("conversation", message(server.newestMessage))
 
         named("attach").tap()
+        try see("photo panel", named("panel-close"))
+        XCTAssert(photo(0).waitForExistence(timeout: patience), "the picker shows photos")
+        // At half height the picker's own buttons can lie over the first row.
+        app.navigationBars["Photos and videos"].swipeUp()
         try see("photos to pick from", photo(0))
         photo(0).tap()
         photo(1).tap()

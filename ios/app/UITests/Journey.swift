@@ -39,10 +39,16 @@ import XCTest
         }
     }
 
+    /// The Simulator's keyboard sometimes never comes, and the field loses the focus again after about
+    /// twenty seconds. A person would tap once more. The picture tells how often that happens.
     func write(_ text: String, in field: XCUIElement) {
+        let keyboard = app.keyboards.firstMatch
         field.tap()
-        XCTAssert(
-            app.keyboards.firstMatch.waitForExistence(timeout: patience), "the keyboard opens")
+        if !keyboard.waitForExistence(timeout: patience / 3) {
+            keep("no keyboard")
+            field.tap()
+        }
+        XCTAssert(keyboard.waitForExistence(timeout: patience), "the keyboard opens")
         app.typeText(text)
     }
 

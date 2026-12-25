@@ -1,4 +1,5 @@
-//! Servers: every saved server, and the way to another one.
+//! Servers: every saved server, and the way to another one. Holding a server lifts it, to move it
+//! to another place in the list.
 
 import SwiftUI
 
@@ -7,7 +8,7 @@ struct ServersScreen: View {
     @State private var sheet: ServerSheet?
 
     var body: some View {
-        PlaceScreen {
+        PlaceList {
             if let server = model.shown.server {
                 ServerTitle(face: model.face(of: server), sheet: $sheet)
             } else {
@@ -21,13 +22,21 @@ struct ServersScreen: View {
     }
 
     @ViewBuilder private var servers: some View {
-        if !model.accounts.servers.isEmpty {
+        let servers = model.accounts.servers
+        if !servers.isEmpty {
             SectionName(String(localized: "Your servers"))
         }
-        ForEach(model.accounts.servers, id: \.id) { server in
+        ForEach(servers, id: \.id) { server in
             ServerRow(
                 face: model.face(of: server), badge: model.badges[server.id],
-                isShown: server.id == model.shown.server?.id, sheet: $sheet)
+                isShown: server.id == model.shown.server?.id, sheet: $sheet
+            )
+            .moveDisabled(servers.count == 1)
+        }
+        .onMove { places, destination in
+            var order = servers.map(\.id)
+            order.move(fromOffsets: places, toOffset: destination)
+            model.arrangeServers(order)
         }
         AddServerRow { sheet = .addServer }
     }

@@ -172,7 +172,7 @@
       }
     },
     "%lld of %lld" : {
-      "comment" : "A picture among those of its message",
+      "comment" : "A picture among those of its message, or a server among all in the list",
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
@@ -1551,6 +1551,16 @@
         }
       }
     },
+    "Couldn’t save the order of the servers." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar a ordem dos servidores."
+          }
+        }
+      }
+    },
     "Couldn’t save the password on this device." : {
       "localizations" : {
         "pt-BR" : {
@@ -2470,6 +2480,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais emojis"
+          }
+        }
+      }
+    },
+    "Move down" : {
+      "comment" : "A server in the list",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para baixo"
+          }
+        }
+      }
+    },
+    "Move up" : {
+      "comment" : "A server in the list",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para cima"
           }
         }
       }

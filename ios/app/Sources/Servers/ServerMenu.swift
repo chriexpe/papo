@@ -5,9 +5,10 @@ import PapoModel
 import SwiftUI
 
 extension UIMenu {
-    /// `show` opens what the menu cannot hold itself.
+    /// `show` opens what the menu cannot hold itself. `move` is for the server in the list of all.
     static func server(
-        _ face: ServerFace, in model: AppModel, show: @escaping (ServerSheet) -> Void
+        _ face: ServerFace, in model: AppModel, move: ((ServerStep) -> Void)? = nil,
+        show: @escaping (ServerSheet) -> Void
     ) -> UIMenu {
         var everyday: [UIMenuElement] = []
         if let account = face.account {
@@ -19,6 +20,12 @@ extension UIMenu {
         if let shown = model.accounts.activeAccount(of: face.server.id) {
             everyday.append(accounts(of: face, shown: shown, in: model, show: show))
         }
+        var moves: [UIMenuElement] = []
+        if let move {
+            moves = model.steps(of: face.server).map { step in
+                UIAction(title: step.name, image: UIImage(named: step.icon)) { _ in move(step) }
+            }
+        }
         let address = UIAction(
             title: String(localized: "Copy server address"), subtitle: face.server.shortAddress,
             image: UIImage(named: "copy")
@@ -28,7 +35,7 @@ extension UIMenu {
             attributes: .destructive
         ) { _ in show(.remove(face.server, name: face.name)) }
         return UIMenu(
-            children: [everyday, [address], [removal]].filter { !$0.isEmpty }.map { group in
+            children: [everyday, moves, [address], [removal]].filter { !$0.isEmpty }.map { group in
                 UIMenu(options: .displayInline, children: group)
             })
     }
@@ -58,6 +65,22 @@ extension UIMenu {
                 UIMenu(options: .displayInline, children: choices),
                 UIMenu(options: .displayInline, children: [addition, leaving]),
             ])
+    }
+}
+
+extension ServerStep {
+    var name: String {
+        switch self {
+        case .up: String(localized: "Move up")
+        case .down: String(localized: "Move down")
+        }
+    }
+
+    fileprivate var icon: String {
+        switch self {
+        case .up: "arrow-up"
+        case .down: "arrow-down"
+        }
     }
 }
 

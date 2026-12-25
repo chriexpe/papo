@@ -41,6 +41,29 @@ extension AppModel {
         outcomes.confirm(String(localized: "Copied address"))
     }
 
+    /// Where a server can be moved from its place in the list.
+    func steps(of server: FfiSavedServer) -> [ServerStep] {
+        ServerStep.allCases.filter { accounts.order(moving: server.id, $0) != nil }
+    }
+
+    /// VoiceOver says which place it has then.
+    func move(_ server: FfiSavedServer, _ step: ServerStep) {
+        guard let order = accounts.order(moving: server.id, step) else { return }
+        arrangeServers(order)
+        if let place = order.firstIndex(of: server.id) {
+            speak(String(localized: "\(place + 1) of \(order.count)"))
+        }
+    }
+
+    /// They show in this order at once, and in the one before when it cannot be stored.
+    func arrangeServers(_ serverIds: [String]) {
+        shown.stay()
+        let storing = accounts.arrangeServers(serverIds)
+        outcomes.attempt(orReport: String(localized: "Couldn’t save the order of the servers.")) {
+            try await storing.value
+        }
+    }
+
     /// Lands on Servers: the server may have nobody signed in any more.
     func signOut(_ account: FfiSavedAccount) {
         navigation.place = .servers

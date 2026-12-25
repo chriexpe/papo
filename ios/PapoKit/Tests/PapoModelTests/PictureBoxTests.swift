@@ -90,7 +90,8 @@ import Testing
     @Test func whatTheServerBlockedIsNeverShown() {
         #expect(attachment().showing == .picture)
         #expect(attachment(kind: .gif).showing == .picture)
-        #expect(attachment(kind: .video).showing == .file)
+        #expect(attachment(kind: .video).showing == .video)
+        #expect(attachment(kind: .audio).showing == .file)
         #expect(attachment(moderation: .blocked).showing == .blocked)
         #expect(attachment(moderation: .pending).showing == .picture)
     }

@@ -11,8 +11,10 @@ public actor MediaReader {
     /// On a slow connection the next one in turn waits for this much at most.
     static let mostBytes: UInt32 = 64 * 1024
 
-    /// Whether the server refuses the file for good, so that trying again cannot help.
-    public private(set) var isRefusedForGood = false
+    /// Whether the last read failed, and for a reason that may pass, as a lost connection does. A
+    /// player that fails without that never plays the file: the server refuses it for good, or its
+    /// bytes came and are of no kind that the player knows.
+    public private(set) var mayWorkLater = false
 
     private let open: @Sendable () async throws -> any MediaBytes
     private var file: (any MediaBytes)?
@@ -89,15 +91,17 @@ public actor MediaReader {
     ) async throws -> Value {
         let wasOpen = file != nil
         do {
-            return try await work(opened())
+            let value = try await work(opened())
+            mayWorkLater = false
+            return value
         } catch {
             if isClosed { throw CancellationError() }
-            isRefusedForGood = (error as? FfiMediaError)?.isPermanent() == true
+            mayWorkLater = (error as? FfiMediaError)?.isPermanent() != true
             file?.release()
             file = nil
             // The SDK gives up a download whose connection broke, as it does while a video stands
             // still for long or the app is away. A new one goes on at the same place.
-            guard wasOpen, !isRefusedForGood else { throw error }
+            guard wasOpen, mayWorkLater else { throw error }
         }
         return try await perform(work)
     }

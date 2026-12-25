@@ -62,6 +62,7 @@ private struct MessageToLose: View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         ScrollView {
             MessageRowView(row: message, continuesGroup: false, account: account, actions: nil)
+                .environment(\.playsVideos, false)
                 .padding(.vertical, 6)
                 .allowsHitTesting(false)
                 .accessibilityElement(children: .ignore)

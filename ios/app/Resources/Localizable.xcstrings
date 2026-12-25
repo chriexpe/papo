@@ -807,6 +807,17 @@
         }
       }
     },
+    "Couldn’t play this video" : {
+      "comment" : "In place of a video that the iPhone can never play.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível reproduzir este vídeo"
+          }
+        }
+      }
+    },
     "Couldn’t read %@." : {
       "localizations" : {
         "pt-BR" : {
@@ -1683,6 +1694,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos e vídeos"
+          }
+        }
+      }
+    },
+    "Play video" : {
+      "comment" : "VoiceOver: the button on a video's first picture.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduzir vídeo"
+          }
+        }
+      }
+    },
+    "Playback failed. Tap to retry." : {
+      "comment" : "In place of a video whose download broke.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A reprodução falhou. Toque para tentar novamente."
           }
         }
       }

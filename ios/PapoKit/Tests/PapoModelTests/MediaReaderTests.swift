@@ -147,13 +147,13 @@ private actor BreakingFile {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func aFileThatIsGoneIsRefusedForGood() async throws {
+    func aFileThatIsGoneWillNotWorkLaterEither() async throws {
         try await withProofServer { _, session in
             let nowhere = FfiMediaSource.attachment(id: "00000000-0000-4000-8000-000000000009")
             let reader = MediaReader(nowhere, of: session)
 
             await #expect(throws: FfiMediaError.self) { try await reader.lengthBytes() }
-            #expect(await reader.isRefusedForGood)
+            #expect(await !reader.mayWorkLater)
         }
     }
 
@@ -190,9 +190,10 @@ private actor BreakingFile {
 
         await #expect(throws: FfiMediaError.Unavailable) { try await reader.bytes(from: 0) }
         #expect(await file.timesOpened == 2)
-        #expect(await !reader.isRefusedForGood)
+        #expect(await reader.mayWorkLater)
         // Trying again later is a new chance.
         #expect(try await reader.bytes(from: 0, to: 10) == expected(0..<10))
+        #expect(await !reader.mayWorkLater)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -202,7 +203,7 @@ private actor BreakingFile {
 
         await #expect(throws: FfiMediaError.TooLarge) { try await reader.bytes(from: 0) }
         #expect(await file.timesOpened == 1)
-        #expect(await reader.isRefusedForGood)
+        #expect(await !reader.mayWorkLater)
     }
 
     @Test(.timeLimit(.minutes(1)))

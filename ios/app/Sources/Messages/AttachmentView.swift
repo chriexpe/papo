@@ -1,4 +1,4 @@
-//! One attachment of a message: a picture, a file, or neither when the server blocked it.
+//! One attachment of a message: a picture, a video, a file, or none of them when the server blocked it.
 
 import PapoFFI
 import PapoModel
@@ -12,6 +12,8 @@ struct AttachmentView: View {
         switch attachment.showing {
         case .picture:
             AttachmentPicture(attachment: attachment, account: account)
+        case .video:
+            VideoAttachment(attachment: attachment, account: account)
         case .file:
             FileCard(attachment: attachment, account: account)
         case .blocked:

@@ -1,5 +1,5 @@
-//! A file that someone attached, or a film or sound, which this version has no player for. Open
-//! downloads it and shows it in Apple's Quick Look, from where it can be saved or shared.
+//! A file that someone attached, or a sound, which this version has no player for. Open downloads it and
+//! shows it in Apple's Quick Look, from where it can be saved or shared.
 
 import PapoFFI
 import PapoModel

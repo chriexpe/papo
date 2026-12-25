@@ -167,6 +167,8 @@ extension PictureViewer {
         guard let page = UIViewController.onTop else { return }
         // The keyboard would stay over the pictures.
         page.view.window?.endEditing(true)
+        // Nobody would see where its sound comes from.
+        model.video.pause()
         let viewer = UIHostingController(rootView: PictureViewer(showing: showing, model: model))
         // Asked of the page behind it, so that whatever lies over the viewer goes with it.
         viewer.rootView.close = { [weak page] in page?.dismiss(animated: false) }

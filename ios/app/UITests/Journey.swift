@@ -72,6 +72,11 @@ import XCTest
             .matching(NSPredicate(format: "label BEGINSWITH %@", beginning)).firstMatch
     }
 
+    /// Whether the message that `part` belongs to shows down to there, and not behind the field.
+    func isAboveField(_ part: XCUIElement) -> Bool {
+        part.frame.maxY <= named("message").frame.minY
+    }
+
     func keep(_ name: String) {
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name

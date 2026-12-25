@@ -31,6 +31,7 @@ import XCTest
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the answer arrives")
         XCTAssert(named("open-original").exists, "the answer shows what it answers")
+        XCTAssert(isAboveField(message(words)), "the answer that arrived is not behind the field")
 
         try choose("Edit", in: "menu of an own message", of: message(words))
         try see("editing", named("save-edit"))

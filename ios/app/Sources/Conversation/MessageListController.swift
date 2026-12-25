@@ -171,10 +171,8 @@ final class MessageListController: UIViewController {
 
     /// Whether the last row shows to its lower edge.
     private var isAtEnd: Bool {
-        let hidden =
-            layout.collectionViewContentSize.height - layout.visibleBounds.maxY
         let fits = layout.collectionViewContentSize.height <= layout.visibleBounds.height
-        return fits || hidden <= Self.roomBelowRows
+        return fits || layout.hiddenBelow <= Self.roomBelowRows
     }
 
     /// Whether new messages push the others up, instead of staying below what shows.
@@ -223,11 +221,19 @@ final class MessageListController: UIViewController {
         // Held until all steps are made, or the first to come to rest would let the next image in.
         changesUnderWay += 1
         for step in changes.steps {
-            change(
-                step, keepsEnd: step.isAboveReader || follows,
-                slidesIn: follows && isCalm && step.isArrival)
+            let slidesIn = follows && isCalm && step.isArrival
+            change(step, keepsEnd: step.isAboveReader || follows, slidesIn: slidesIn)
+            if follows, !slidesIn { returnToEnd() }
         }
         finishChange()
+    }
+
+    /// A row that comes in without an animation is measured only after the change, and ChatLayout
+    /// then follows it no further than the height guessed for it. The rest of a higher one, as an
+    /// answer that the server just took, would stay behind the composer.
+    private func returnToEnd() {
+        guard !isAtEnd, !list.isDecelerating else { return }
+        UIView.performWithoutAnimation { list.contentOffset.y += layout.hiddenBelow }
     }
 
     /// `keepsEnd` holds the lowest row that shows by its lower edge and follows new ones below it.

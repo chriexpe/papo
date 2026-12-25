@@ -13,6 +13,9 @@ final class MessageListLayout: CollectionViewChatLayout {
     /// What `lastShownRow` is while the next changes are made, counted after them.
     var lastRowKept: Int?
 
+    /// How far the list goes on below what shows of it.
+    var hiddenBelow: CGFloat { collectionViewContentSize.height - visibleBounds.maxY }
+
     // ChatLayout hands out the objects that it keeps, and writes to them again whenever it is asked
     // for the same row, which it also does while UIKit makes that row's cell. UIKit then goes on
     // with an index path that no longer exists, and crashes far down a long conversation. So UIKit

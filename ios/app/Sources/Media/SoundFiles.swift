@@ -69,18 +69,36 @@ final class SoundFiles {
             files.append(known)
             return known.file
         }
-        if let task = loading[id] { return try await task.value }
-        let task = Task { [session = account.session] in
-            SoundFile(
+        let task = loading[id] ?? download(sound, as: id, from: account.session)
+        do {
+            return try await task.value
+        } catch {
+            guard task.isCancelled, !Task.isCancelled else { throw error }
+            // Called off for a conversation that closed, which it does only after the next one has
+            // opened. This sound is the next one's.
+            return try await file(of: sound, account: account)
+        }
+    }
+
+    private func download(
+        _ sound: FfiAttachment, as id: AttachmentID, from session: FfiSession
+    ) -> Task<SoundFile, any Error> {
+        let task = Task {
+            // What was called off is forgotten already, and may be on its way anew.
+            defer { if !Task.isCancelled { loading[id] = nil } }
+            let file = SoundFile(
                 try await session.attachmentFile(
                     id: id.attachment, name: sound.originalFileName ?? "", in: .temporaryDirectory))
+            if !Task.isCancelled { keep(file, as: id) }
+            return file
         }
         loading[id] = task
-        defer { if loading[id] == task { loading[id] = nil } }
-        let file = try await task.value
+        return task
+    }
+
+    private func keep(_ file: SoundFile, as id: AttachmentID) {
         files.append((id, file))
         if files.count > Self.mostFiles { files.removeFirst() }
-        return file
     }
 
     /// Nobody looks at them any more.

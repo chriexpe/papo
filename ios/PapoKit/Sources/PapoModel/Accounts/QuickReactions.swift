@@ -1,5 +1,6 @@
-//! The reactions that a message's menu offers first: the emoji this account uses most, and common
-//! ones where it has not used enough. What counts as use, and the order, are the SDK's.
+//! The emoji this account uses most, for a panel of all emoji, and the reactions that a message's
+//! menu offers first: the same ones, and common ones where it has not used enough. What counts as
+//! use, and the order, are the SDK's.
 
 public import Observation
 public import PapoFFI
@@ -11,12 +12,15 @@ public final class QuickReactions {
     /// As many as fit in a menu's first row, the most used one first. Empty until the SDK read what
     /// it knows of this account.
     public private(set) var emoji: [FfiReactionEmoji] = []
+    /// Two rows of a panel, the most used one first. Nothing fills them up.
+    public private(set) var mostUsed: [FfiReactionEmoji] = []
 
     @ObservationIgnored private var usage: [FfiEmojiUsage]?
     /// Says which of the server's emoji are still there.
     @ObservationIgnored private var catalog: FfiEmojiCatalog?
 
     private static let count: UInt32 = 5
+    private static let mostUsedCount = UInt32(2 * EmojiRows.columns)
 
     public init() {}
 
@@ -57,6 +61,7 @@ public final class QuickReactions {
         guard let usage, let catalog else { return }
         let ranked = catalog.quickReactions(usage: usage, count: Self.count)
         if ranked != emoji { emoji = ranked }
+        mostUsed = catalog.frequent(usage: usage, count: Self.mostUsedCount)
     }
 }
 

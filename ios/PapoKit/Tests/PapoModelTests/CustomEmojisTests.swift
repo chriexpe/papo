@@ -5,17 +5,12 @@ import Testing
 
 @MainActor
 @Suite struct CustomEmojisTests {
-    /// The smallest picture there is: one transparent pixel, as the server takes it.
-    private let pixel =
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
-
     @Test(.timeLimit(.minutes(1)))
     func aServersEmojiHasAPictureWhereverAMessageNamesIt() async throws {
         try await withProofServer { proof, session in
             let emojis = CustomEmojis()
             let following = Task { try await emojis.follow(session) }
-            _ = try await session.operations().createEmoji(
-                request: FfiCreateEmojiRequest(name: "cat", imageBlob: pixel, format: "png"))
+            try await session.createEmoji("cat")
 
             let channel = proof.channelIds(server: .primary)[0]
             try await session.withTimeline(channelId: channel) { timeline in

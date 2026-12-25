@@ -52,6 +52,22 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func addingAReactionThatIsThereAlreadyLeavesIt() async throws {
+        try await withReactions { conversation in
+            let row = try #require(conversation.row)
+            try await conversation.session.addReaction(thumb, on: row)
+            try await conversation.settled(thumb, isOwn: true)
+            try await conversation.session.addReaction(thumb, on: row)
+            try await conversation.session.addReaction(heart, on: row)
+            try await conversation.settled(heart, isOwn: true)
+            #expect(
+                conversation.reactions == [
+                    .init(thumb, 1, isOwn: true), .init(heart, 1, isOwn: true),
+                ])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aReactionWaitsForTheServerBeforeItCanBeTakenBack() async throws {
         try await withReactions { conversation in
             let id = conversation.message

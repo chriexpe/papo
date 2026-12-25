@@ -23,7 +23,7 @@ struct PlayingScreen: View {
     @State private var taps = 0
 
     /// Apple's button is there at 352 points and not at 314.
-    private static let leastWidthForApple: CGFloat = 350
+    private nonisolated static let leastWidthForApple: CGFloat = 350
 
     /// The button goes some time after the later of these.
     private struct Moment: Equatable {

@@ -23,7 +23,7 @@ private struct PillOverField: ViewModifier {
     @State private var pillHeight: CGFloat = 0
     @State private var room: CGFloat = 0
 
-    private static let gap: CGFloat = 6
+    private nonisolated static let gap: CGFloat = 6
     private static let motion = Animation.smooth(duration: 0.25)
 
     private var neededRoom: CGFloat {

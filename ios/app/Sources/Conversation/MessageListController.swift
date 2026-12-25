@@ -36,6 +36,8 @@ final class MessageListController: UIViewController {
 
     /// The changes that were begun and have not come to rest.
     private var changesUnderWay = 0
+    /// The list was at its end when they began and has to be there afterwards.
+    private var endsAtEnd = false
     private var isPlaced = false
     /// The page has come in. Until then the list belongs at its opening place, whatever changes.
     private var hasArrived = false
@@ -171,10 +173,8 @@ final class MessageListController: UIViewController {
 
     /// Whether the last row shows to its lower edge.
     private var isAtEnd: Bool {
-        let hidden =
-            layout.collectionViewContentSize.height - layout.visibleBounds.maxY
         let fits = layout.collectionViewContentSize.height <= layout.visibleBounds.height
-        return fits || hidden <= Self.roomBelowRows
+        return fits || list.hiddenBelow <= Self.roomBelowRows
     }
 
     /// Whether new messages push the others up, instead of staying below what shows.
@@ -222,10 +222,12 @@ final class MessageListController: UIViewController {
         let isCalm = !list.isDecelerating && !UIAccessibility.isReduceMotionEnabled
         // Held until all steps are made, or the first to come to rest would let the next image in.
         changesUnderWay += 1
+        endsAtEnd = follows
         for step in changes.steps {
-            change(
-                step, keepsEnd: step.isAboveReader || follows,
-                slidesIn: follows && isCalm && step.isArrival)
+            let slidesIn = follows && isCalm && step.isArrival
+            change(step, keepsEnd: step.isAboveReader || follows, slidesIn: slidesIn)
+            // Now, or it would show elsewhere for a frame. What slides in is on its way there.
+            if follows, !slidesIn { list.reachEnd() }
         }
         finishChange()
     }
@@ -262,6 +264,7 @@ final class MessageListController: UIViewController {
         changesUnderWay -= 1
         guard changesUnderWay == 0 else { return }
         layout.keepContentOffsetAtBottomOnBatchUpdates = true
+        if endsAtEnd { list.reachEnd() }
         lookSoon()
     }
 
@@ -363,6 +366,7 @@ extension MessageListController: UICollectionViewDataSource, ChatLayoutDelegate 
 extension MessageListController: UICollectionViewDelegate {
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         isDragged = true
+        endsAtEnd = false
         answers.movedByHand()
     }
 

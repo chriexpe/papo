@@ -58,9 +58,15 @@ final class MessageListLayout: CollectionViewChatLayout {
     }
 }
 
-/// Tells its layout which rows it shows, and its controller when it laid them out.
+/// Tells its layout which rows it shows, and its controller when it laid them out. Knows its end.
 final class MessageCollection: UICollectionView {
     var didLayOut: (() -> Void)?
+
+    /// How far its end is below what shows, with the room under the last row.
+    var hiddenBelow: CGFloat {
+        collectionViewLayout.collectionViewContentSize.height
+            - (bounds.maxY - adjustedContentInset.bottom)
+    }
 
     init(layout: MessageListLayout) {
         super.init(frame: .zero, collectionViewLayout: layout)
@@ -80,6 +86,19 @@ final class MessageCollection: UICollectionView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("made in code only") }
+
+    /// Shows the last row to its end, at once. ChatLayout keeps the end in sight, except for a row
+    /// that takes the place of the last one, as a message does once the server has it: it goes where
+    /// a row of the guessed height would show, and the rest of it ends up behind the composer.
+    func reachEnd() {
+        UIView.performWithoutAnimation {
+            // Rows are measured when they come near, so the end can move on meanwhile.
+            for _ in 1...3 where hiddenBelow >= 1 {
+                contentOffset.y += hiddenBelow
+                layoutIfNeeded()
+            }
+        }
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

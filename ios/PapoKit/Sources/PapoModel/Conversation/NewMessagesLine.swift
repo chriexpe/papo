@@ -22,9 +22,10 @@ struct NewMessagesLine: Equatable {
 }
 
 extension [TimelineRow] {
-    /// The first message after the unread mark; a day heading may stand between the two.
+    /// The first message after the unread mark that somebody else wrote: nobody has to be told of
+    /// their own. A day heading may stand between the two.
     fileprivate var firstUnread: String? {
         guard let mark = firstIndex(where: { $0.id == .unread }) else { return nil }
-        return self[mark...].lazy.compactMap(\.message?.id).first
+        return self[mark...].lazy.compactMap(\.message).first { !$0.isOwn }?.id
     }
 }

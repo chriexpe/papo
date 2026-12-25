@@ -38,6 +38,7 @@ import XCTest
             named("send-state").waitForNonExistence(timeout: patience), "the message arrives")
         // This server does not say what kind of file it was given, so the photo shows as a file.
         try see("photo arrived", named("message-file"))
+        expectAboveTheField(named("message-file"))
     }
 
     /// One in Apple's picker, which names its cells differently from one iOS to the next.

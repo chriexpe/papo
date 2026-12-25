@@ -31,6 +31,8 @@ import XCTest
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the answer arrives")
         XCTAssert(named("open-original").exists, "the answer shows what it answers")
+        expectAboveTheField(message(words))
+        XCTAssertFalse(named("new-messages").exists, "nothing is new about an own message")
 
         try choose("Edit", in: "menu of an own message", of: message(words))
         try see("editing", named("save-edit"))

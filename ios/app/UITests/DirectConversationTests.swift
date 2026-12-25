@@ -30,6 +30,7 @@ import XCTest
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the message arrives")
         keep("direct message arrived")
+        expectAboveTheField(message(words))
 
         named("back").tap()
         try see("direct, one read", named("direct-row"))

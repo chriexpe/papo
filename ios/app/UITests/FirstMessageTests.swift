@@ -31,6 +31,7 @@ import XCTest
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the message arrives")
         keep("message arrived")
+        expectAboveTheField(message(words))
 
         named("back").tap()
         let servers = app.tabBars.firstMatch.buttons["Servers"]

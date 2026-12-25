@@ -12,6 +12,8 @@ final class LoopbackServer: Sendable {
     static let introduced = "Lia Moreau"
     /// Who wrote the messages of the channels.
     static let author = "member-00000"
+    /// The third channel, which holds no messages at first. The others do, and nobody has read them.
+    static let emptyChannel = "boundary-channel-0002"
     /// How the first message begins that `receiveDirectMessages` leaves in the first of the list.
     static let firstDirectMessage = "Message 1000001:"
 

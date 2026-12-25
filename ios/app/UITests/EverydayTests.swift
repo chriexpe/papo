@@ -37,7 +37,8 @@ import XCTest
 
     private func markAChannelAsRead(at server: LoopbackServer) async throws {
         try await server.receiveMessageElsewhere()
-        let unread = row("channel-row", saying: "Unread")
+        // The channels above it are unread as well.
+        let unread = row("channel-row", saying: LoopbackServer.emptyChannel, "Unread")
         try see("unread channel", unread)
         try choose("Mark as read", in: "menu from holding a channel", of: unread)
         XCTAssert(unread.waitForNonExistence(timeout: patience), "the channel is read")
@@ -87,7 +88,9 @@ import XCTest
         found.tap()
         XCTAssert(field.waitForNonExistence(timeout: patience), "the search closes")
         try see("message that was found", message(beginning))
-        XCTAssert(named("way-down").exists, "it is further up than the newest")
+        XCTAssert(
+            named("way-down").waitForExistence(timeout: patience),
+            "it is further up than the newest")
         named("back").tap()
         try see("channels after the search", named("channel-row"))
     }
@@ -119,16 +122,23 @@ import XCTest
     }
 
     private func blockInTheConversation() throws {
+        // The field can be there before them.
+        let author = row("author", saying: lia)
+        try see("messages from them", author)
         // The name is at the beginning of the line.
-        tap(row("author", saying: lia), right: 20, down: 10)
+        tap(author, right: 20, down: 10)
+        try see("profile of whom they write to", named("profile"))
+        // At half height a profile with a banner and a status has no room for all that it offers.
+        named("profile").swipeUp()
         try see("profile with Block", named("block-person"))
         named("block-person").tap()
         try see("profile with Unblock", named("unblock-person"))
         closePanel()
         try see("blocked conversation", named("unblock"))
-        XCTAssertFalse(named("message").exists, "nobody can write any more")
+        XCTAssert(
+            named("message").waitForNonExistence(timeout: patience), "nobody can write any more")
         named("unblock").tap()
         try see("conversation after the unblock", named("message"))
-        try see("its messages are back", row("author", saying: lia))
+        try see("its messages are back", author)
     }
 }

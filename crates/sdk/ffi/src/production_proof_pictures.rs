@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use papo_sdk_ui::sdk;
-use papo_test_server::EncodedMedia;
+use papo_test_server::{EncodedMedia, TestServer};
 
 use crate::{
     error::FfiError,
@@ -75,18 +75,7 @@ impl FfiProductionProof {
                     format!("/attachments/{id}"),
                     format!("/attachments/{id}/thumbnail"),
                 ] {
-                    server
-                        .set_encoded_media(EncodedMedia {
-                            path,
-                            bytes: picture.bytes.clone(),
-                            users: BTreeSet::default(),
-                            etag: None,
-                            status: 200,
-                            content_range: None,
-                            ranges: true,
-                        })
-                        .await
-                        .map_err(failure)?;
+                    serve(&server, path, picture.bytes.clone()).await?;
                 }
             }
             publish_all(server, messages).await?;
@@ -94,6 +83,26 @@ impl FfiProductionProof {
         })
         .await
     }
+}
+
+/// Lets every account load these bytes at `path`, whole or by ranges.
+pub(super) async fn serve(
+    server: &TestServer,
+    path: String,
+    bytes: Vec<u8>,
+) -> Result<(), FfiError> {
+    server
+        .set_encoded_media(EncodedMedia {
+            path,
+            bytes,
+            users: BTreeSet::default(),
+            etag: None,
+            status: 200,
+            content_range: None,
+            ranges: true,
+        })
+        .await
+        .map_err(failure)
 }
 
 fn attachment(id: &str, picture: &FfiProofPicture) -> sdk::Attachment {
@@ -111,6 +120,6 @@ fn attachment(id: &str, picture: &FfiProofPicture) -> sdk::Attachment {
 }
 
 /// Another ID for each message and each `place` in it, which counts from one.
-fn attachment_id(message: sdk::Uuid, place: usize) -> String {
+pub(super) fn attachment_id(message: sdk::Uuid, place: usize) -> String {
     sdk::Uuid::from_u128(message.as_u128() ^ ((place as u128) << 96)).to_string()
 }

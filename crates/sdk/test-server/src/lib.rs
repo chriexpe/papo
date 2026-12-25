@@ -67,6 +67,7 @@ mod rest_hold;
 mod server;
 mod server_setup;
 mod session_controls;
+mod video;
 mod voice;
 mod voice_ws;
 mod voice_ws_slots;
@@ -80,6 +81,7 @@ pub use read_requests::ReadRequestCounts;
 pub use rest_hold::RestHold;
 pub use server::TestServer;
 pub use server_setup::SetupRequestCounts;
+pub use video::{VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
 pub use voice::{RecordedVoiceCommand, VoiceFault};
 
 /// Sanitized failures; no input, credential, address or event payload is retained.

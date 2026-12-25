@@ -165,6 +165,8 @@ mod production_proof_search;
 mod production_proof_seed;
 #[cfg(feature = "integration-proof")]
 mod production_proof_services;
+#[cfg(feature = "integration-proof")]
+mod production_proof_video;
 pub mod provisioning;
 pub mod provisioning_records;
 pub mod reaction_records;

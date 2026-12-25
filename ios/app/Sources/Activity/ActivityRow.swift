@@ -63,37 +63,45 @@ private struct NotificationFace: View {
     let place: String
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
+        // Very large text leaves no room for the words and a time beside each other.
+        let layout =
+            textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 24))
         let account = model.open[row.account]
         let author = account?.people.author(row.author, avatar: row.avatar)
         let name = author?.shownName ?? String(localized: "Someone")
         HStack(alignment: .top, spacing: 12) {
             picture(of: author, named: name, account)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: name)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(author?.colour.map(Color.init(chosen:)) ?? .primary)
-                    .lineLimit(1)
-                if !place.isEmpty {
-                    Text(verbatim: place)
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: name)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(author?.colour.map(Color.init(chosen:)) ?? .primary)
+                        .lineLimit(1)
+                    if !place.isEmpty {
+                        Text(verbatim: place)
+                            .font(.footnote)
+                            .foregroundStyle(Color.papoMuted)
+                            .lineLimit(1)
+                    }
+                    Text(verbatim: words(account?.people))
+                        .font(.subheadline)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 8) {
+                    Text(row.madeAt, format: .messageTime)
                         .font(.footnote)
                         .foregroundStyle(Color.papoMuted)
-                        .lineLimit(1)
-                }
-                Text(verbatim: words(account?.people))
-                    .font(.subheadline)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 8) {
-                Text(row.madeAt, format: .messageTime)
-                    .font(.footnote)
-                    .foregroundStyle(Color.papoMuted)
-                    .fixedSize()
-                if !row.isRead {
-                    Circle().fill(.tint).frame(width: 8, height: 8).accessibilityLabel("Unread")
+                        .fixedSize()
+                    if !row.isRead {
+                        Circle().fill(.tint).frame(width: 8, height: 8).accessibilityLabel("Unread")
+                    }
                 }
             }
         }

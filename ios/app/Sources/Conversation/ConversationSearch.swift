@@ -21,9 +21,13 @@ final class ConversationSearch {
 
     /// What is written and found stays for the next time, until the page goes.
     func close() {
-        // Somebody may be writing on a page over this one.
-        guard isOpen else { return }
         endWriting()
+        fold()
+    }
+
+    /// Closes by itself, which may be under the page of another conversation. Whoever writes there
+    /// keeps the keyboard.
+    func fold() {
         withAnimation(Self.growing) { isOpen = false }
     }
 

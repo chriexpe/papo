@@ -57,7 +57,7 @@ struct ConversationHeader: View {
             if let height { self.height = height }
         }
         .onChange(of: isGone) {
-            if isGone { search.close() }
+            if isGone { search.fold() }
         }
     }
 

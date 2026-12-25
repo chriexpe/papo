@@ -157,6 +157,11 @@ extension MessageRow {
         message.map { $0.snippet(content: parseMessageContent(source: wireText)) }
     }
 
+    /// The message as one that answers it shows it. Nil for one the server does not have.
+    public var asOriginal: Reply.Original? {
+        snippet.map { .known(author: author, avatar: avatar, snippet: $0) }
+    }
+
     /// Whether this message goes on in the group of `previous`, the message right above it, and so
     /// repeats neither name nor picture: the same author, less than five minutes apart. A reply
     /// goes on too; it carries its own quote.

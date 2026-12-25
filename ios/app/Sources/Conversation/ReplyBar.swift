@@ -43,21 +43,31 @@ struct ReplyBar: View {
     }
 
     private var words: String {
-        guard let original else { return "" }
-        let said = original.words(among: account.people)
-        guard let author else { return said }
-        return isOwn
+        original?.wordsWhenAnswered(by: account) ?? ""
+    }
+
+    private var author: MessageAuthor? { original?.author(among: account.people) }
+
+    private var isOwn: Bool { original?.isOwn(of: account) ?? false }
+}
+
+extension MessageRow.Reply.Original {
+    /// What stands over the field, or is said, while `account` answers it.
+    func wordsWhenAnswered(by account: OpenAccount) -> String {
+        let said = words(among: account.people)
+        guard let author = author(among: account.people) else { return said }
+        return isOwn(of: account)
             ? String(localized: "Replying to yourself: \(said)")
             : String(localized: "Reply to \(author.shownName): \(said)")
     }
 
-    private var author: MessageAuthor? {
-        guard case .known(let author, let avatar, _) = original else { return nil }
-        return account.people.author(author, avatar: avatar)
+    fileprivate func author(among people: People) -> MessageAuthor? {
+        guard case .known(let author, let avatar, _) = self else { return nil }
+        return people.author(author, avatar: avatar)
     }
 
-    private var isOwn: Bool {
-        guard case .known(let author, _, _) = original else { return false }
+    fileprivate func isOwn(of account: OpenAccount) -> Bool {
+        guard case .known(let author, _, _) = self else { return false }
         return author == .person(userId: account.id.userId)
     }
 }

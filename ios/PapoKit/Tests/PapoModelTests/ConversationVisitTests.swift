@@ -278,8 +278,9 @@ import Testing
                 screen.scroll(to: .at(.message(new[4])))
                 try await eventually { visit.skippedShare.map { $0 < 1 } ?? false }
                 visit.goToOldestSkipped()
-                try await eventually { !visit.isBehind }
-                #expect(visit.skippedShare == nil && visit.lit == new[0])
+                // The share follows a moment after.
+                try await eventually { !visit.isBehind && visit.skippedShare == nil }
+                #expect(visit.lit == new[0])
             }
         }
     }

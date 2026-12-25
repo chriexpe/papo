@@ -53,7 +53,12 @@ struct EmojiPicker: View {
                 }
             }
             // What is found next starts at the top again, and so does everything after a search.
-            .onChange(of: shelf.query) { position.scrollTo(edge: .top) }
+            .onChange(of: shelf.query) {
+                position.scrollTo(edge: .top)
+                // A search that finds nothing takes the grid away, and a new one does not say where
+                // it begins.
+                current = nil
+            }
         }
     }
 

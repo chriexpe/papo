@@ -63,7 +63,7 @@ func withProofServer(
 ) async throws {
     try await withProof(messages: messages) { proof in
         let session = try await proof.login(server: .primary)
-        try await proof.waitOnline(session: session)
+        try await session.online()
         try await body(proof, session)
     }
 }
@@ -84,7 +84,36 @@ extension FfiProductionProof {
     }
 }
 
+extension FfiProofHold {
+    /// Waits until the server holds the request, and fails instead of hanging when none comes:
+    /// the time limit of a test does not end the generated wait.
+    @MainActor
+    func started(within limit: Duration = .seconds(10), line: Int = #line) async throws {
+        let givingUp = Task {
+            try await Task.sleep(for: limit)
+            release()
+        }
+        defer { givingUp.cancel() }
+        do {
+            try await waitStarted()
+        } catch FfiError.Cancelled {
+            throw NeverHappened(line: line)
+        }
+    }
+}
+
 extension FfiSession {
+    /// Waits until the account is online, and fails instead of hanging when it never is.
+    @MainActor
+    func online(line: Int = #line) async throws {
+        var status: FfiConnectionStatus?
+        let following = Task { try await follow(observeConnection()) { status = $0 } }
+        defer { following.cancel() }
+        try await eventually(line: line) {
+            status?.state == .online && status?.generation == generation()
+        }
+    }
+
     /// Lends one raw SDK window to `body`, for what a whole conversation would hide.
     @MainActor
     func withTimeline(
@@ -108,10 +137,10 @@ extension FfiTimelineConfig {
 func eventually(
     within limit: Duration = .seconds(10),
     line: Int = #line,
-    _ condition: @MainActor () throws -> Bool
+    _ condition: @MainActor () async throws -> Bool
 ) async throws {
     let deadline = ContinuousClock.now + limit
-    while try !condition() {
+    while try await !condition() {
         guard ContinuousClock.now < deadline else { throw NeverHappened(line: line) }
         try await Task.sleep(for: .milliseconds(5))
     }

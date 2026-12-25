@@ -64,9 +64,9 @@ extension FfiSession {
             try await eventually { !window.timeline.messageIds.isEmpty }
             let screen = DrawnScreen(window)
             let drawing = Task { await screen.draw() }
+            // It takes a whole core, which the other tests would miss after a body that failed.
+            defer { drawing.cancel() }
             try await body(window, screen)
-            drawing.cancel()
-            await drawing.value
             following.cancel()
             try await following.value
         }

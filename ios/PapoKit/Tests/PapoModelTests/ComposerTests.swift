@@ -163,12 +163,11 @@ import Testing
             composer.editText { $0.edit(to: "a") }
             composer.editText { $0.edit(to: "ab") }
             let outgoing = session.outgoing()
-            var stored: String?
-            while stored != "ab" {
-                try await Task.sleep(for: .milliseconds(5))
-                stored = try await outgoing.draft(channelId: composer.channelId)?.body.message
-                    .content
-                #expect(stored != "a")
+            try await eventually {
+                let stored = try await outgoing.draft(channelId: composer.channelId)
+                let text = stored?.body.message.content
+                #expect(text != "a")
+                return text == "ab"
             }
         }
     }
@@ -315,9 +314,8 @@ import Testing
             let queued = sent("queued already", "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab")
             #expect(await composer.admit(queued) == .admitted)
             composer.settle(sent("never queued", "0b6f5f8e-2a3c-4d1e-9f00-1234567890ac"), nil)
-            let restoring = Task { await composer.restoreHeld() }
-            // Lets it begin, up to where it asks the outbox.
-            await Task.yield()
+            // Runs at once, up to where it asks the outbox.
+            let restoring = Task.immediate { await composer.restoreHeld() }
             composer.settle(queued, nil)
             await restoring.value
 

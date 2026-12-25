@@ -110,6 +110,7 @@ import Testing
             let visit = ConversationVisit(session: session, channelId: channel, config: .test)
             let screen = VisitScreen(visit)
             let drawing = Task { await screen.run() }
+            defer { drawing.cancel() }
             let first = Task { await visit.stay() }
             try await eventually { screen.hasDrawn && visit.isAtNewest }
             let window = try #require(visit.stage?.window)
@@ -123,8 +124,6 @@ import Testing
             #expect(visit.stage?.opening == place && visit.lit == nil)
             second.cancel()
             await second.value
-            drawing.cancel()
-            await drawing.value
         }
     }
 
@@ -135,6 +134,7 @@ import Testing
             let visit = ConversationVisit(session: session, channelId: channel, config: .test)
             let screen = VisitScreen(visit)
             let drawing = Task { await screen.run() }
+            defer { drawing.cancel() }
             let first = Task { await visit.stay() }
             try await eventually { screen.hasDrawn && visit.isAtNewest }
             let window = try #require(visit.stage?.window)
@@ -291,7 +291,7 @@ import Testing
     private func readUpToANewMessage(
         _ proof: FfiProductionProof, _ session: FfiSession, _ channel: String
     ) async throws {
-        try await proof.waitOnline(session: session)
+        try await session.online()
         let list = ChannelList()
         let listing = Task { try await list.follow(session) }
         try await withVisit(session, channel) { visit, screen in

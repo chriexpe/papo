@@ -148,9 +148,10 @@ async fn seal(
     Ok(changed)
 }
 
-/// Admit every Allowed channel after the producer wrote the accepted resources. A quarantined
-/// channel resumes on its existing incarnation; a channel whose revoke never reached disk
-/// is revoked first, so the regrant gets a fresh cache set. Returns whether anything changed.
+/// Settle the backend refusals that the accepted resources explain and admit every Allowed
+/// channel, after the producer wrote them. A quarantined channel resumes on its existing
+/// incarnation; a channel whose revoke never reached disk is revoked first, so the regrant
+/// gets a fresh cache set. Returns whether anything changed.
 async fn grant(
     session: &SessionInner,
     connection: &ResourceConnection,
@@ -193,6 +194,7 @@ async fn grant(
         let mut stored_connection = store.connection.write().await;
         // A reconnect can advance the epoch while any of these locks is contended.
         session.epochs.apply(generation, || {
+            admissions.explain_refusals(decisions);
             for id in allowed {
                 // Evidence fetched before a later denial (for example a 403 that completed while
                 // this producer was fetching or writing) cannot reopen the channel.
@@ -381,6 +383,8 @@ mod badge_tests;
 mod freshness_tests;
 #[cfg(test)]
 mod open_tests;
+#[cfg(test)]
+mod refusal_tests;
 #[cfg(test)]
 mod sequence_tests;
 #[cfg(test)]

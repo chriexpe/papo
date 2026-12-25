@@ -98,7 +98,7 @@ pub(super) fn snapshot(generation: Generation, evidence: Evidence) -> ResourceSn
     snapshot
 }
 
-fn with_dm(snapshot: &ResourceSnapshot, blocked: bool) -> ResourceSnapshot {
+pub(super) fn with_dm(snapshot: &ResourceSnapshot, blocked: bool) -> ResourceSnapshot {
     let peer = UserSummary {
         id: Some(PEER.to_string()),
         ..Default::default()

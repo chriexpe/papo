@@ -20,6 +20,13 @@ public final class ConversationWindow {
     /// Where the messages the reader skipped are from what is on screen; nil when none are left.
     public private(set) var catchUp: CatchUpMarks?
 
+    /// Whether the server said that nobody wrote here yet. A window that opened without a
+    /// connection has no messages either, only because none are saved here.
+    private(set) var isKnownEmpty = false
+
+    /// Which connection there is; nil without one.
+    private var connection: UInt64?
+
     /// The account's changes of messages that failed, for `dropChangesOfDeletedMessages`.
     var failedChanges: [FfiOperation] = []
 
@@ -68,6 +75,10 @@ public final class ConversationWindow {
             }
             group.addTask {
                 try await self.followConnection()
+                return false
+            }
+            group.addTask {
+                await self.askWhenEmpty()
                 return false
             }
             group.addTask {
@@ -206,10 +217,40 @@ public final class ConversationWindow {
 
     private func followConnection() async throws {
         try await PapoModel.follow(session.observeConnection()) { status in
+            self.connection = status.state == .online ? status.generation : nil
             // Whatever failed most likely failed for want of one.
             if status.state == .online {
                 self.paging.retryAll()
                 self.askForHistory()
+            }
+        }
+    }
+
+    /// Asks once on each connection while there are no messages: the screen, which asks for history
+    /// as its rows show, has none to draw.
+    private func askWhenEmpty() async {
+        var asked: UInt64?
+        for await (isEmpty, connection) in Observations({
+            (self.timeline.image?.isEmpty == true, self.connection)
+        }) {
+            guard isEmpty else {
+                asked = nil
+                isKnownEmpty = false
+                continue
+            }
+            guard let connection, connection != asked else { continue }
+            asked = connection
+            do {
+                let page = try await window.paginate(direction: .older)
+                isKnownEmpty = page.messageCount == 0 && !page.hasMore
+            } catch FfiTimelineError.Busy {
+                // Another image follows with the page that was on its way already.
+                asked = nil
+            } catch  where error.isStaleImage {
+                // Another image follows, of the new connection.
+                asked = nil
+            } catch {
+                // What failed most likely failed for want of a connection. The next one asks again.
             }
         }
     }

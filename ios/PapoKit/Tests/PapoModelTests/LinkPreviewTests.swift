@@ -11,7 +11,7 @@ import Testing
             let id = try await proof.prepareEmbedAuthoring(
                 server: .primary, channel: 0, scenario: .editable)
             let session = try await proof.login(server: .primary)
-            try await proof.waitOnline(session: session)
+            try await session.online()
             let channel = proof.channelIds(server: .primary)[0]
             try await session.withTimeline(channelId: channel) { timeline in
                 let state = TimelineState()

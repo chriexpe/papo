@@ -15,7 +15,9 @@ use std::{
 };
 use tokio::sync::watch;
 
-/// One channel's independent unread signal and eligible unread trigger total.
+/// One channel's independent unread signal and eligible unread trigger total. The two come from
+/// separate evidence and settle apart: for a moment after a change, an image can hold the new
+/// value of one and the earlier value of the other. A later image then holds both.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChannelBadges {
     /// `None` means reading evidence is insufficient; notification settings never clear this.

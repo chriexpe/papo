@@ -51,7 +51,7 @@ import Testing
             }
             // At once, as when the app is left. The second message may still be without its file.
             let finishing = Task { await open.finishSending() }
-            try await hold.waitStarted()
+            try await hold.started()
             let outOfTime = Task { await open.finishSending() }
             outOfTime.cancel()
             await outOfTime.value

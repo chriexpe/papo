@@ -1,6 +1,7 @@
-//! Evidence freshness and revoke ordering: partial evidence never clears a backend denial,
-//! forgetting a deleted channel never lets stale evidence regrant it, and an abandoned revoke
-//! can never land after a newer one and hide the fresh set a regrant allocated.
+//! Evidence freshness and revoke ordering: partial evidence never clears a backend denial that
+//! accepted resources do not explain, forgetting a deleted channel never lets stale evidence
+//! regrant it, and an abandoned revoke can never land after a newer one and hide the fresh set
+//! a regrant allocated.
 
 use super::{
     Admission, Refetch, Transition,

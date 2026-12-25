@@ -125,12 +125,14 @@ public final class ConversationVisit {
     /// `isListed` is false once the account's channels and direct conversations are known and this
     /// is none of them: the SDK waits for such a one, which may never come.
     public func content(during trouble: ConnectionTrouble?, isListed: Bool) -> ConversationContent {
-        if let timeline = stage?.window.timeline {
-            if let reason = timeline.closedReason { return .closed(reason) }
-            return timeline.image?.rows.isEmpty == true ? .empty : .messages
+        if let window = stage?.window {
+            if let reason = window.timeline.closedReason { return .closed(reason) }
+            if window.timeline.image?.isEmpty != true { return .messages }
+            if window.isKnownEmpty { return .empty }
+        } else {
+            if let reason = failure?.closedReason { return .closed(reason) }
+            if !isListed { return .closed(.notFound) }
         }
-        if let reason = failure?.closedReason { return .closed(reason) }
-        if !isListed { return .closed(.notFound) }
         if trouble == .offline { return .unreachable }
         return failure == nil ? .opening : .failed
     }

@@ -64,7 +64,7 @@ import Testing
         -> FfiAccountId
     {
         let session = try await proof.login(server: .primary)
-        try await proof.waitOnline(session: session)
+        try await session.online()
         try await readEverything(proof, session, channel)
         try await proof.client().shutDown()
         return session.account()
@@ -94,7 +94,7 @@ import Testing
             let client = try await proof.reopened()
             try await eventually { (try? client.session(account: account)) != nil }
             let session = try client.session(account: account)
-            try await proof.waitOnline(session: session)
+            try await session.online()
 
             try await session.withDrawnConversation(channel, at: .newest) { window, _ in
                 try await eventually { window.reading?.catchUp != nil }

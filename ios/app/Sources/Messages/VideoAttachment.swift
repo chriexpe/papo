@@ -16,19 +16,19 @@ struct VideoAttachment: View {
     @State private var opening = FileOpening()
 
     var body: some View {
-        PictureRoom(size: attachment.mediaSize) { box in
+        PictureRoom(size: attachment.mediaSize) { _ in
             if covers.hide(attachment) {
                 PictureNote(icon: "eye-off", words: attachment.coverWords, button: "Show media") {
                     covers.lift(attachment)
                 }
             } else {
-                video(box)
+                video
             }
         }
         .onDisappear { opening.cancel() }
     }
 
-    @ViewBuilder private func video(_ box: PictureBox) -> some View {
+    @ViewBuilder private var video: some View {
         let isMine = playsVideos && model.video.isAbout(attachment, of: account)
         if !isPlayable || (isMine && model.video.failure == .lasting) {
             wayOut
@@ -36,7 +36,7 @@ struct VideoAttachment: View {
             retry
         } else {
             VideoPoster(
-                attachment: attachment, box: box, account: account, isWaiting: !isMine, play: play
+                attachment: attachment, account: account, isWaiting: !isMine, play: play
             )
             .overlay {
                 if isMine { screen }
@@ -94,7 +94,6 @@ struct VideoAttachment: View {
 /// The first picture, and the button that plays the video, which is there from the start.
 private struct VideoPoster: View {
     let attachment: FfiAttachment
-    let box: PictureBox
     let account: OpenAccount
     /// False while the player lies over it.
     let isWaiting: Bool
@@ -132,11 +131,14 @@ private struct VideoPoster: View {
         }
     }
 
+    /// In the largest size that any row shows, so that a message shown again finds the picture that
+    /// its row has. Another one would wait for the player's download.
     private var request: Pictures.Request? {
         attachment.id.map { id in
-            Pictures.Request(
+            let largest = PictureBox(attachment.mediaSize, columnWidth: .infinity)
+            return Pictures.Request(
                 account: account.id, source: .attachment(id: id), revision: 0,
-                maxPixels: box.longerSide(of: attachment.mediaSize, scale: scale))
+                maxPixels: largest.longerSide(of: attachment.mediaSize, scale: scale))
         }
     }
 }

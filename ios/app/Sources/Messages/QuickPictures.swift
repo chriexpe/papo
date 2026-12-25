@@ -33,18 +33,34 @@ final class QuickPictures {
             isOnline: account.facts.connection == .online)
     }
 
+    /// One that takes its time, or never comes, holds up none of the others.
     func prepare(for account: OpenAccount, from pictures: Pictures, scale: CGFloat) async {
-        for emoji in account.quickReactions.emoji {
-            let request = request(emoji, of: account, scale: scale)
-            if let drawn = drawn[emoji], drawn.request == request { continue }
-            if case .unicode(let glyph) = emoji {
-                drawn[emoji] = Drawn(picture: .drawing(glyph), request: nil)
-            } else if let request,
-                let picture = await pictures.picture(request, from: account.session)
-            {
-                drawn[emoji] = Drawn(picture: picture.fitted(Self.side), request: request)
+        await withTaskGroup(of: Void.self) { group in
+            for emoji in account.quickReactions.emoji {
+                switch emoji {
+                case .unicode(let glyph):
+                    guard drawn[emoji] == nil else { continue }
+                    drawn[emoji] = Drawn(picture: .drawing(glyph), request: nil)
+                case .custom:
+                    guard let request = request(emoji, of: account, scale: scale),
+                        drawn[emoji]?.request != request
+                    else { continue }
+                    group.addTask {
+                        await self.load(emoji, as: request, from: pictures, of: account)
+                    }
+                }
             }
         }
+    }
+
+    private func load(
+        _ emoji: FfiReactionEmoji, as request: Pictures.Request, from pictures: Pictures,
+        of account: OpenAccount
+    ) async {
+        let picture = await pictures.picture(request, from: account.session)
+        // Once cancelled, another call may have a newer one already.
+        guard let picture, !Task.isCancelled else { return }
+        drawn[emoji] = Drawn(picture: picture.fitted(Self.side), request: request)
     }
 
     /// Without those whose picture is not there yet: an empty place would say nothing.

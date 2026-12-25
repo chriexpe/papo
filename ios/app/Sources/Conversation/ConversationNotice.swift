@@ -7,8 +7,7 @@ import SwiftUI
 
 struct ConversationNotice: View {
     let content: ConversationContent
-    /// The channel's.
-    let name: String
+    let subject: ConversationSubject?
     let retry: () -> Void
 
     var body: some View {
@@ -17,8 +16,7 @@ struct ConversationNotice: View {
             // An account that closes takes the whole page with it a moment later.
             WhenSlow { ProgressView().accessibilityLabel("Loading messages") }
         case .empty:
-            Notice(
-                "The start of something good.", detail: "Say hello in \(Text(verbatim: name)).")
+            Notice("The start of something good.", detail: greeting)
         case .unreachable:
             Notice("Messages will appear when the server is reachable.")
         case .failed:
@@ -26,9 +24,20 @@ struct ConversationNotice: View {
         case .closed(let reason):
             if reason.mayPass {
                 couldNotOpen
+            } else if case .person = subject {
+                Notice("This conversation is no longer available.")
             } else {
                 Notice("This channel no longer exists.")
             }
+        }
+    }
+
+    private var greeting: LocalizedStringKey {
+        let name = subject?.name ?? ""
+        return if case .person = subject {
+            "Say hello to \(Text(verbatim: name))."
+        } else {
+            "Say hello in \(Text(verbatim: name))."
         }
     }
 

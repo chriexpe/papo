@@ -4,13 +4,14 @@ import PapoFFI
 import SwiftUI
 
 enum Place: CaseIterable, Identifiable {
-    case chats, servers
+    case chats, direct, servers
 
     var id: Self { self }
 
     var name: LocalizedStringKey {
         switch self {
         case .chats: "Chats"
+        case .direct: "Direct"
         case .servers: "Servers"
         }
     }
@@ -18,6 +19,7 @@ enum Place: CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .chats: "hash"
+        case .direct: "chat"
         case .servers: "stack"
         }
     }

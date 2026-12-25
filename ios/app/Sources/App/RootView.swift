@@ -31,6 +31,7 @@ struct RootView: View {
     @ViewBuilder private func screen(_ place: Place) -> some View {
         switch place {
         case .chats: ChatsScreen()
+        case .direct: DirectScreen()
         case .servers: ServersScreen()
         }
     }
@@ -38,7 +39,7 @@ struct RootView: View {
     /// Servers counts the mentions on the servers that Chats does not show.
     private func badge(_ place: Place) -> Text? {
         switch place {
-        case .chats: nil
+        case .chats, .direct: nil
         case .servers:
             model.badges.elsewhere(than: model.shown.server?.id).count.map { Text(verbatim: $0) }
         }

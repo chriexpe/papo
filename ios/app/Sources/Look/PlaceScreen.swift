@@ -18,6 +18,21 @@ struct PlaceScreen<Title: View, Content: View>: View {
     }
 }
 
+/// What the top pill says in a place that belongs to no server.
+struct PlaceName: View {
+    let name: LocalizedStringKey
+
+    init(_ name: LocalizedStringKey) { self.name = name }
+
+    var body: some View {
+        Text(name)
+            .font(.headline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 struct SectionName: View {
     let name: String
 
@@ -40,6 +55,8 @@ struct Row<Lead: View, Mark: View>: View {
     let name: String
     var line = ""
     var unread = false
+    /// The name's.
+    var colour = Color.primary
     @ViewBuilder let lead: Lead
     @ViewBuilder let mark: Mark
 
@@ -47,7 +64,10 @@ struct Row<Lead: View, Mark: View>: View {
         HStack(spacing: 12) {
             lead
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: name).fontWeight(unread ? .bold : .medium).lineLimit(1)
+                Text(verbatim: name)
+                    .fontWeight(unread ? .bold : .medium)
+                    .foregroundStyle(colour)
+                    .lineLimit(1)
                 if !line.isEmpty {
                     Text(verbatim: line)
                         .font(.subheadline)
@@ -66,7 +86,15 @@ struct Row<Lead: View, Mark: View>: View {
 
 /// A mention count, else a dot for anything unread, else the way in.
 struct UnreadMark: View {
+    /// What the number is of, for VoiceOver.
+    enum Counted {
+        case mentions
+        /// Of a direct conversation, where every message is for the person.
+        case messages
+    }
+
     let badge: UnreadBadge
+    var counts = Counted.mentions
 
     var body: some View {
         if let count = badge.count {
@@ -76,9 +104,7 @@ struct UnreadMark: View {
                 .padding(.horizontal, 6)
                 .frame(minWidth: 21, minHeight: 21)
                 .background(Color.papoDanger, in: .capsule)
-                .accessibilityLabel(
-                    badge.mayBeMore
-                        ? "At least \(badge.mentions) mentions" : "\(badge.mentions) mentions")
+                .accessibilityLabel(spoken)
         } else if badge.hasUnread {
             Circle().fill(.tint).frame(width: 9, height: 9).accessibilityLabel("Unread")
         } else {
@@ -86,6 +112,18 @@ struct UnreadMark: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.papoMuted)
                 .accessibilityHidden(true)
+        }
+    }
+
+    private var spoken: LocalizedStringKey {
+        switch counts {
+        case .mentions:
+            badge.mayBeMore
+                ? "At least \(badge.mentions) mentions" : "\(badge.mentions) mentions"
+        case .messages:
+            badge.mayBeMore
+                ? "At least \(badge.mentions) unread messages"
+                : "\(badge.mentions) unread messages"
         }
     }
 }

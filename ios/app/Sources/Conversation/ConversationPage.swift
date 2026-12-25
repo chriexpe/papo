@@ -18,8 +18,8 @@ struct ConversationPage: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     @State private var visit: ConversationVisit
-    /// The channel as it was last listed: it keeps its name on screen after it is gone.
-    @State private var channel: FfiChannelItem?
+    /// The channel or person as last listed: they keep their name on screen after they are gone.
+    @State private var subject: ConversationSubject?
     @State private var topicShown = false
     @State private var headerHeight = ConversationTitle.room
     /// Something was presented over the page.
@@ -40,18 +40,21 @@ struct ConversationPage: View {
             initialValue: ConversationVisit(session: account.session, channelId: channelId))
     }
 
-    private var listed: FfiChannelItem? {
-        account.channels.channels.first { $0.id == channelId }
+    private var listed: ConversationSubject? {
+        if let channel = account.channels.channels.first(where: { $0.id == channelId }) {
+            return .channel(channel)
+        }
+        return model.direct[account.id, channelId].map { .person(name: $0.shownName) }
     }
+
+    /// Whether every channel and direct conversation of the account is known.
+    private var isListComplete: Bool { account.channels.isLoaded && account.badges.isComplete }
 
     private var trouble: ConnectionTrouble? { account.facts.connection.trouble }
 
     private var content: ConversationContent {
-        visit.content(
-            during: trouble, isListed: listed != nil || !account.channels.isLoaded)
+        visit.content(during: trouble, isListed: listed != nil || !isListComplete)
     }
-
-    private var name: String { channel?.name ?? "" }
 
     var body: some View {
         layers(content)
@@ -76,7 +79,7 @@ struct ConversationPage: View {
             }
             .task { await visit.stay() }
             .onChange(of: listed, initial: true) {
-                if let listed { channel = listed }
+                if let listed { subject = listed }
             }
             .onChange(of: phase == .active && !isObscured, initial: true) { _, isWatched in
                 visit.isWatched = isWatched
@@ -115,7 +118,7 @@ struct ConversationPage: View {
         if content == .messages {
             Color.clear.allowsHitTesting(false)
         } else {
-            ConversationNotice(content: content, name: name) { visit.retry() }
+            ConversationNotice(content: content, subject: subject) { visit.retry() }
         }
     }
 
@@ -123,7 +126,9 @@ struct ConversationPage: View {
     private func foot(_ content: ConversationContent) -> some View {
         VStack(spacing: 0) {
             if let composer, content.canBeWrittenIn {
-                ComposerBar(composer: composer, prompt: prompt) { visit.goToNewest() }
+                ComposerBar(composer: composer, prompt: subject?.prompt ?? "") {
+                    visit.goToNewest()
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 1)
@@ -169,9 +174,7 @@ struct ConversationPage: View {
     private var header: some View {
         VStack(spacing: 0) {
             TopPill {
-                ConversationTitle(
-                    name: name, topic: channel?.topic, topicShown: $topicShown
-                ) { dismiss() }
+                ConversationTitle(subject: subject, topicShown: $topicShown) { dismiss() }
             }
             if let trouble {
                 ConnectionPill(trouble: trouble) {
@@ -208,11 +211,6 @@ struct ConversationPage: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.bottom, 8)
         .animation(.smooth(duration: 0.25), value: visit.journey)
-    }
-
-    private var prompt: String {
-        channel?.kind == .text
-            ? String(localized: "Message #\(name)") : String(localized: "Message \(name)")
     }
 
     // MARK: Actions

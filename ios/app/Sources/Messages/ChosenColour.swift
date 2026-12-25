@@ -1,5 +1,6 @@
 //! Colours that people and apps chose, for a role or a link's card, brought to where they can be
-//! read on a message.
+//! read on a message. They can on `papoSidebar` too, which is no harder to read
+//! on than the hardest of those.
 
 import PapoFFI
 import PapoModel

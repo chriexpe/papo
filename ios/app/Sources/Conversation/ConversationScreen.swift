@@ -25,7 +25,7 @@ struct ConversationScreen: View {
     }
 }
 
-/// Says why there is no conversation. Signing in again is done in Chats, one page back.
+/// Says why there is no conversation. Signing in again is done in Chats.
 private struct WithoutAccount: View {
     let account: FfiAccountId
 

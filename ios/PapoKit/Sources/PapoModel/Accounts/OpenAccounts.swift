@@ -18,6 +18,7 @@ public final class OpenAccount: Identifiable {
     public let pictureChanges = PictureChanges()
     public let emojis = CustomEmojis()
     public let badges = ConversationBadges()
+    public let mutes = ChannelMutes()
     public let inbox: Inbox
     public let replyDefault = ReplyDefault()
     public let outbox = Outbox()
@@ -43,6 +44,7 @@ public final class OpenAccount: Identifiable {
         async let pictures: Void = keepFollowing { try await self.pictureChanges.follow(session) }
         async let emojis: Void = keepFollowing { try await self.emojis.follow(session) }
         async let badges: Void = keepFollowing { try await self.badges.follow(session) }
+        async let mutes: Void = keepFollowing { try await self.mutes.follow(session) }
         async let inbox: Void = keepFollowing { try await self.inbox.follow() }
         async let replies: Void = keepFollowing { try await self.replyDefault.follow(session) }
         async let changes: Void = keepFollowing { try await session.dropOutdatedChanges() }
@@ -51,7 +53,7 @@ public final class OpenAccount: Identifiable {
         async let reactions: Void = keepFollowing { try await self.ownReactions.follow(session) }
         async let typing: Void = keepFollowing { try await self.typing.follow(session) }
         _ = await (facts, channels, people, pictures, emojis, badges, replies, changes, outbox)
-        _ = await (quick, reactions, typing, inbox, blocks)
+        _ = await (quick, reactions, typing, inbox, blocks, mutes)
     }
 
     fileprivate var isSending: Bool {

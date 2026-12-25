@@ -10,7 +10,7 @@ mod source;
 mod verify;
 use sink::StagingSink;
 pub(super) use source::{EXPORT_ROOM_BYTES, MAX_SOURCE_BYTES, SourceGate, blob_path};
-pub(super) use verify::{open_for_upload, open_source, verify, verify_staged_metadata};
+pub(super) use verify::{open_for_upload, open_source, still_held, verify, verify_staged_metadata};
 
 use super::{
     ClientError, OutgoingAttachment, OutgoingAttachmentContent, OutgoingError, StagedAttachment,

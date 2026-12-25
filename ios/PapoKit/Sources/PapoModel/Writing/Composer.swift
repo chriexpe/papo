@@ -71,7 +71,8 @@ public final class Composer {
     }
 
     /// Reads the stored draft into a field that has no text, keeping a reply that was chosen
-    /// meanwhile. The stored files come back in any case. Does nothing once that succeeded.
+    /// meanwhile. The stored files come back in any case, except for those the SDK lost, which
+    /// `attachmentProblem` tells. Does nothing once that succeeded.
     private func loadOnce() async throws {
         guard !isLoaded else { return }
         let stored = try await drafts.load()?.body.message
@@ -88,7 +89,7 @@ public final class Composer {
             draft.reply = draft.reply ?? restored.reply
         }
         draft.attachments = restored.attachments + draft.attachments
-        if sequence != 0 { checkAttachments() }
+        if sequence != 0 || restored.attachments.contains(where: \.isFailed) { checkAttachments() }
     }
 
     /// Changes the text: what the field holds now, a new caret, a picked suggestion.

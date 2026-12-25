@@ -37,6 +37,7 @@ impl Position {
         if let Some(revision) = self.revision {
             return Ok(revision);
         }
+        // Reads all of the draft: one that cannot be read now must not be written over unseen.
         let revision = queue
             .read_draft(channel)
             .await?
@@ -66,7 +67,8 @@ impl ComposerDraft {
     }
 
     /// Reads the durable draft and adopts its revision. Call this again to resolve a stale
-    /// revision after another editor has changed the stored draft.
+    /// revision after another editor has changed the stored draft. A file that is gone comes
+    /// back as [`OutgoingService::draft`] says; the rest of the draft is there.
     /// # Errors
     /// Returns account, attachment or storage failures.
     pub async fn load(&self) -> Result<Option<Draft>, OutgoingError> {

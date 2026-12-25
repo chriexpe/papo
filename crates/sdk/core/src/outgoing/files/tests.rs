@@ -71,6 +71,40 @@ fn staged_file_is_immutable_verified_and_never_borrowed_from_another_account() {
 }
 
 #[test]
+fn a_file_is_held_only_while_it_has_the_bytes_it_was_staged_with() {
+    let root = tempfile::tempdir().unwrap();
+    let account = account(1);
+    let held = |refs: &[Reference]| still_held(root.path(), account, refs, || false).unwrap();
+    let staged: Vec<Reference> = [[1_u8, 2], [3, 4], [5, 6], [7, 8]]
+        .iter()
+        .map(|bytes| stage_bytes(root.path(), account, bytes).unwrap())
+        .collect();
+    assert_eq!(held(&staged), [true; 4]);
+    let directory = DataRoot::new(root.path()).outgoing_files(account);
+    let path = |index: usize| directory.join(digest_hex(&staged[index].digest));
+    fs::remove_file(path(1)).unwrap();
+    fs::write(path(2), [5]).unwrap();
+    fs::write(path(3), [8, 7]).unwrap();
+    assert_eq!(held(&staged), [true, false, false, false]);
+    fs::remove_dir_all(&directory).unwrap();
+    assert_eq!(held(&staged), [false; 4]);
+}
+
+/// The caller drops what is not held, so only proof may say so.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_does_not_say_its_files_are_gone() {
+    let root = tempfile::tempdir().unwrap();
+    let account = account(1);
+    let reference = stage_bytes(root.path(), account, &[1, 2]).unwrap();
+    let outgoing = root.path().join("outgoing");
+    fs::rename(&outgoing, root.path().join("moved")).unwrap();
+    fs::write(&outgoing, []).unwrap();
+    assert!(still_held(root.path(), account, &[reference], || false).is_err());
+    assert!(still_held(root.path(), account, &[reference], || true).is_err());
+}
+
+#[test]
 fn streamed_staging_enforces_exact_100_mib_limit_and_cleans_up_partials() {
     let root = tempfile::tempdir().unwrap();
     let acct = account(7);

@@ -63,7 +63,7 @@ extension [DraftAttachment] {
     /// Whether one message can take them all, apart from those that will not come.
     @MainActor
     var fitOneMessage: Bool {
-        let coming = filter { if case .failed = $0.state { false } else { true } }
+        let coming = filter { !$0.isFailed }
         return coming.fitting().files.count == coming.count
     }
 }

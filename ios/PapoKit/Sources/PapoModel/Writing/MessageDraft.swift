@@ -25,7 +25,7 @@ public struct MessageDraft: Sendable {
     @MainActor
     init(_ stored: FfiOutgoingMessage, text: FfiDecodedMentions) {
         self.text = DraftText(text)
-        attachments = stored.attachments.compactMap(DraftAttachment.init(stored:))
+        attachments = stored.attachments.map(DraftAttachment.init(stored:))
         if case .remote(let messageId) = stored.replyTo {
             reply = Reply(messageId: messageId, notifiesAuthor: stored.notifyReply)
         }

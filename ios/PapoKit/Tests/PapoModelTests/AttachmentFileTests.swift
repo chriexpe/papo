@@ -6,12 +6,6 @@ import Testing
 
 @MainActor
 @Suite struct AttachmentFileTests {
-    init() {
-        // The server runs in this process and goes on writing to a connection that was dropped.
-        // On Linux that ends a program that does not ignore the signal, as Rust's own do.
-        signal(SIGPIPE, SIG_IGN)
-    }
-
     /// Lends a folder that `attachmentFile` makes its own in.
     private func withFolder(_ body: @MainActor (URL) async throws -> Void) async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

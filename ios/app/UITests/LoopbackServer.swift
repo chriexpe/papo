@@ -8,6 +8,10 @@ import PapoFFI
 final class LoopbackServer: Sendable {
     static let username = "boundary-proof"
     static let password = "Aabcdefghijklmnop!"
+    /// What the person is called whom `introducePeople` introduces.
+    static let introduced = "Lia Moreau"
+    /// How the first message begins that `receiveDirectMessages` leaves in the first of the list.
+    static let firstDirectMessage = "Message 1000001:"
 
     let address: String
     /// How the newest message of its first channel begins.
@@ -36,6 +40,29 @@ final class LoopbackServer: Sendable {
         _ = try await proof.setDirectConversations(server: .primary, members: [1, 2])
         _ = try await proof.publishDirectMessages(server: .primary, member: 2, count: 1)
         _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 3)
+    }
+
+    /// Gives some of the others a presence, and the first of those who write directly a profile with
+    /// everything in it. The newest message of the first channel begins with that person's name.
+    func introducePeople() async throws {
+        try await proof.setRoles(server: .primary, names: ["Night kitchen", "Bakers"])
+        try await proof.setMemberProfile(
+            server: .primary, member: 1,
+            profile: FfiProofProfile(
+                nickname: Self.introduced, description: "Bread first, then everything else.",
+                roles: [0, 1], hasBanner: true))
+        for (member, presence, status) in [
+            (1, .away, "Back at four"), (2, .available, nil), (3, .busy, nil),
+        ] as [(UInt32, FfiPresenceMark, String?)] {
+            try await proof.setPresence(
+                server: .primary, member: member, presence: presence, statusMessage: status)
+        }
+        guard let newest = try proof.messageIds(server: .primary, channel: 0).last else { return }
+        // The proof numbers its people from here on.
+        let person = "40000000-0000-4000-8000-000000000001"
+        try await proof.editMessage(
+            server: .primary, id: newest,
+            content: "@mention(<@\(person)>) has the oven until four.")
     }
 
     func shutDown() throws {

@@ -69,13 +69,14 @@ import Testing
 
     /// The row is there in the moment the person chooses it, before the window was asked.
     @Test(.timeLimit(.minutes(1)))
-    func aRowTellsOfItselfWhatTheWindowKnowsOfItsMessage() async throws {
+    func aLoadedMessageIsKnownAtOnceAsItIsWhenLookedUp() async throws {
         try await withConversation { _, _, window, _ in
             let row = try #require(window.newestMessage)
             guard case .known(let author, let avatar, let snippet) = await window.original(row.id),
-                case .known(let ownAuthor, let ownAvatar, let ownSnippet) = row.asOriginal
+                case .known(let ownAuthor, let ownAvatar, let ownSnippet) = window.loadedOriginal(row.id)
             else { throw NeverHappened(line: #line) }
             #expect(ownAuthor == author && ownAvatar == avatar && ownSnippet == snippet)
+            #expect(window.loadedOriginal("0b6f5f8e-2a3c-4d1e-9f00-1234567890ab") == nil)
         }
     }
 

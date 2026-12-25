@@ -165,6 +165,11 @@ public final class ConversationWindow {
         MessageRow.Reply.Original(try? window.original(messageId: messageId))
     }
 
+    /// The same at once, for a message whose row is loaded. Nil for any other.
+    public func loadedOriginal(_ messageId: String) -> MessageRow.Reply.Original? {
+        timeline.image?.rows.lazy.compactMap(\.message).first { $0.id == messageId }?.asOriginal
+    }
+
     /// Forgets what the reader skipped, as they asked. It counts as read then.
     public func clearCatchUp() async throws {
         try await window.clearCatchUp()

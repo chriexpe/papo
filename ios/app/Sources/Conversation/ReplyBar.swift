@@ -14,7 +14,7 @@ struct ReplyBar: View {
 
     @Environment(AppModel.self) private var model
     /// Nil until it was looked up.
-    @State private var original: MessageRow.Reply.Original?
+    @State private var found: MessageRow.Reply.Original?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -34,12 +34,18 @@ struct ReplyBar: View {
             }
         }
         .task(id: SubjectLookup(window)) {
-            guard let window, let found = await composer.original(in: window) else { return }
-            original = found
-            if case .deleted = found {
+            guard let window, let original = await composer.original(in: window)
+            else { return }
+            found = original
+            if case .deleted = original {
                 model.outcomes.report(String(localized: "Original message deleted"))
             }
         }
+    }
+
+    /// Whoever just chose to answer a message has it on the screen, so it is named without a wait.
+    private var original: MessageRow.Reply.Original? {
+        found ?? window?.loadedOriginal(reply.messageId)
     }
 
     private var words: String {

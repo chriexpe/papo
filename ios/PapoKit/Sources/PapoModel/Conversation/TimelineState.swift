@@ -17,6 +17,11 @@ public struct TimelineImage: Sendable {
 
     /// Counts the images of one window, so that two can be told apart.
     public let revision: Int
+
+    /// Whether it has nothing to show: no row, or only the one that says a page is loading.
+    var isEmpty: Bool {
+        rows.allSatisfy { row in if case .loading = row.id { true } else { false } }
+    }
 }
 
 /// The newest image of one window. Make a fresh one for every window.

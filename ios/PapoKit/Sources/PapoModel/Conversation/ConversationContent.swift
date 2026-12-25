@@ -7,7 +7,7 @@ public enum ConversationContent: Equatable, Sendable {
     case messages
     /// Nobody wrote here yet.
     case empty
-    /// It never showed since it was opened, and there is no connection.
+    /// There is no connection, and nothing to show without one.
     case unreachable
     /// It did not open for a reason that may pass.
     case failed

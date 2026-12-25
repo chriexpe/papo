@@ -12,9 +12,16 @@ struct PlaceScreen<Title: View, Content: View>: View {
             LazyVStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, 8)
         }
-        .safeAreaBar(edge: .top) { TopPill { title } }
-        .screenColour(.papoSidebar)
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .placeBar { title }
+    }
+}
+
+extension View {
+    /// The top pill of a place, for the list that scrolls under it.
+    func placeBar(@ViewBuilder title: () -> some View) -> some View {
+        safeAreaBar(edge: .top) { TopPill(content: title) }
+            .screenColour(.papoSidebar)
+            .toolbarVisibility(.hidden, for: .navigationBar)
     }
 }
 

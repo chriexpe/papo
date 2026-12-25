@@ -37,7 +37,7 @@ struct ChatsScreen: View {
                 Reconnecting { try? model.client.reconnectAccount(account: account) }
             }
         case .channels(let server, let account):
-            PlaceScreen {
+            PlaceList {
                 ServerTitle(face: model.face(of: server), sheet: $sheet)
             } content: {
                 Channels(account: account)

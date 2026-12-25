@@ -366,6 +366,46 @@
         }
       }
     },
+    "1 hour" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 hora"
+          }
+        }
+      }
+    },
+    "15 minutes" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15 minutos"
+          }
+        }
+      }
+    },
+    "24 hours" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 horas"
+          }
+        }
+      }
+    },
+    "8 hours" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8 horas"
+          }
+        }
+      }
+    },
     "8+ characters, an uppercase letter and a symbol" : {
       "localizations" : {
         "pt-BR" : {
@@ -606,6 +646,17 @@
         }
       }
     },
+    "Always" : {
+      "comment" : "How long a channel stays muted: until the person ends it",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sempre"
+          }
+        }
+      }
+    },
     "Animals and nature" : {
       "localizations" : {
         "pt-BR" : {
@@ -778,6 +829,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voltar"
+          }
+        }
+      }
+    },
+    "Back on %@ at %@" : {
+      "comment" : "When a channel’s mute ends: a day, such as Nov 21, and a time",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volta em %1$@ às %2$@"
+          }
+        }
+      }
+    },
+    "Back on at %@" : {
+      "comment" : "When a channel’s mute ends: a time of today",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volta às %@"
+          }
+        }
+      }
+    },
+    "Back on tomorrow at %@" : {
+      "comment" : "When a channel’s mute ends: a time",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volta amanhã às %@"
           }
         }
       }
@@ -1305,6 +1389,16 @@
         }
       }
     },
+    "Couldn’t mute the channel." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para silenciar o canal."
+          }
+        }
+      }
+    },
     "Couldn’t open conversation" : {
       "localizations" : {
         "pt-BR" : {
@@ -1533,6 +1627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para desbloquear."
+          }
+        }
+      }
+    },
+    "Couldn’t unmute the channel." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para reativar o canal."
           }
         }
       }
@@ -2370,6 +2474,49 @@
         }
       }
     },
+    "Mute" : {
+      "comment" : "Swiping a channel: asks for how long",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar"
+          }
+        }
+      }
+    },
+    "Mute channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar canal"
+          }
+        }
+      }
+    },
+    "Mute for" : {
+      "comment" : "Followed by how long: 15 minutes, 1 hour, …",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar por"
+          }
+        }
+      }
+    },
+    "Muted" : {
+      "comment" : "For VoiceOver: a channel",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciado"
+          }
+        }
+      }
+    },
     "Name your server" : {
       "localizations" : {
         "pt-BR" : {
@@ -3031,6 +3178,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reações"
+          }
+        }
+      }
+    },
+    "Read" : {
+      "comment" : "Swiping a channel: marks it as read",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lido"
           }
         }
       }
@@ -3739,6 +3897,17 @@
         }
       }
     },
+    "Stays muted until you turn it back on" : {
+      "comment" : "A channel",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fica silenciado até você reativar"
+          }
+        }
+      }
+    },
     "Suggestions" : {
       "comment" : "The list over the message field while an @ or a : is typed, for VoiceOver",
       "localizations" : {
@@ -4060,6 +4229,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desbloqueando…"
+          }
+        }
+      }
+    },
+    "Unmute" : {
+      "comment" : "Swiping a muted channel",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reativar"
+          }
+        }
+      }
+    },
+    "Unmute channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reativar canal"
           }
         }
       }

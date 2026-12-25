@@ -16,6 +16,9 @@ extension Color {
     static let papoReply = Color(dark: 0x112929, light: 0xD8FAFA)
     /// Something went wrong or is about to be lost; also behind white text.
     static let papoDanger = Color(dark: 0xD02D31, light: 0xD02D31)
+    /// The buttons behind a row that is swiped, on which iOS writes in white.
+    static let papoSwipedRead = Color(dark: 0x1270D9, light: 0x1270D9)
+    static let papoSwipedMute = Color(dark: 0x6A6F77, light: 0x6A6F77)
     /// Text on a button that is filled with the tint.
     static let papoOnTint = Color(dark: 0x000000, light: 0xFFFFFF)
 

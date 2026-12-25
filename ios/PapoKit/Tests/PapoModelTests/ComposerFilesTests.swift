@@ -268,6 +268,39 @@ import Testing
         }
     }
 
+    /// Nobody needs to be asked about it then, which can fail.
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageThatWasNeverHandedOverIsNotSaidToBeUnsettled() async throws {
+        try await withProofServer { proof, session in
+            let composer = try proof.composer(session)
+            composer.attach(name: "photo") { throw Lost() }
+            let sent = SentDraft(
+                draft: composer.draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab",
+                sequence: 1)
+            try await eventually { composer.draft.attachments.isEmpty }
+            try await proof.client().shutDown()
+            #expect(await composer.admit(sent) == .notAdmitted)
+        }
+    }
+
+    /// The SDK copies two files at a time. Sending took places for files that are still fetched.
+    @Test(.timeLimit(.minutes(1)))
+    func filesTakenOutOfARefusedMessageHoldUpNoOther() async throws {
+        try await withComposer { _, _, composer in
+            let gate = Gate()
+            composer.editText { $0.edit(to: String(repeating: "a", count: 9000)) }
+            composer.attach("1", "2", behind: gate)
+            composer.send()
+            await composer.saveNow()
+            #expect(composer.problem == .notQueued)
+            for file in composer.draft.attachments { composer.remove(file) }
+            composer.attach("quick.jpg")
+            try await eventually { composer.hasItsFiles }
+            #expect(composer.fileNames == ["quick.jpg"])
+            await gate.open()
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func aHeldMessageComesBackOnlyWithRoomForAllItsFiles() async throws {
         try await withComposer { proof, session, composer in

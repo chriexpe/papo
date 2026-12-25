@@ -181,10 +181,12 @@ public final class Composer {
     /// Hands `sent` to the outbox and says whether it is in there. Nil when that cannot be told
     /// now, which never allows sending it again.
     func admit(_ sent: SentDraft) async -> FfiAdmissionOutcome? {
+        // One of its files will not come, so the outbox never hears of the message.
+        guard let message = try? sent.draft.message(in: session) else { return .notAdmitted }
         do {
             try await drafts.send(
-                sequence: sent.sequence, localId: sent.localId,
-                message: try sent.draft.message(in: session), atUs: .unixMicrosecondsNow)
+                sequence: sent.sequence, localId: sent.localId, message: message,
+                atUs: .unixMicrosecondsNow)
             return .admitted
         } catch FfiComposerError.Rejected(disposition: .notAdmitted, reason: _) {
             return .notAdmitted

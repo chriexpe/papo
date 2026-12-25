@@ -74,6 +74,8 @@ public final class DraftAttachment: Identifiable {
     /// Stops the copying. For a file that no message has.
     func cancel() {
         copying?.cancel()
+        // A message that was refused opened it, and fetching the file may not stop at once.
+        input?.cancel()
     }
 
     /// Opened no earlier than needed: it takes one of the few places the SDK has for copying, and

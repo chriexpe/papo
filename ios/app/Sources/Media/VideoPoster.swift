@@ -38,7 +38,7 @@ extension StreamedAsset {
     /// Away from the main actor, because a generator must stay with whoever made it.
     @concurrent
     private nonisolated static func firstPicture(
-        of asset: AVAsset, maxPixels: Int
+        of asset: AVURLAsset, maxPixels: Int
     ) async throws -> UIImage {
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true

@@ -15,6 +15,11 @@ final class Launch {
 
     private(set) var state = State.opening
 
+    /// Nil until the client is open.
+    var model: AppModel? {
+        if case .open(let model) = state { model } else { nil }
+    }
+
     /// Does nothing once it is open: one profile takes one client.
     func open() async {
         if case .open = state { return }
@@ -27,7 +32,12 @@ final class Launch {
             let client = try await FfiClient.opened { [config] in
                 try FfiClient.open(config: config, store: KeychainStore())
             }
-            state = .open(AppModel(client: client))
+            let model = AppModel(client: client)
+            state = .open(model)
+            // For as long as the app runs, and in no view's task: a file or a video that fills the
+            // screen takes every view out of the window, and SwiftUI ends their tasks then. Each open
+            // account would go with that, and the conversation on the page with its account.
+            Task { await model.follow() }
         } catch {
             state = .failed
         }

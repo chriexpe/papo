@@ -5,9 +5,6 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.scenePhase) private var phase
-    /// The app went to the background since it was last in front. Control Center only covers it.
-    @State private var wasAway = false
 
     var body: some View {
         @Bindable var navigation = model.navigation
@@ -20,20 +17,6 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
-        .task { await model.follow() }
-        .onChange(of: phase) { _, phase in
-            switch phase {
-            // A connection may have died while the app was suspended.
-            case .active:
-                model.accounts.reconnectAll()
-                if wasAway { Task { await model.activity.reload() } }
-                wasAway = false
-            case .background:
-                wasAway = true
-                finishWork()
-            default: break
-            }
-        }
     }
 
     @ViewBuilder private func screen(_ place: Place) -> some View {
@@ -56,13 +39,6 @@ struct RootView: View {
             case .servers: model.badges.elsewhere(than: model.shown.server?.id)
             }
         return unread.count.map { Text(verbatim: $0) }
-    }
-
-    private func finishWork() {
-        BackgroundTime.finish {
-            await model.open.saveDrafts()
-            await model.open.finishSending()
-        }
     }
 }
 

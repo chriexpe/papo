@@ -4,6 +4,7 @@ import SwiftUI
 
 @main
 struct PapoApp: App {
+    @Environment(\.scenePhase) private var phase
     @State private var launch = Launch()
 
     var body: some Scene {
@@ -11,5 +12,7 @@ struct PapoApp: App {
             LaunchView(launch: launch)
                 .tint(.papoLink)
         }
+        // Not in a view: none of them is in the window while a file or a video fills the screen.
+        .onChange(of: phase) { _, phase in launch.model?.entered(phase) }
     }
 }

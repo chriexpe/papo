@@ -20,6 +20,9 @@ final class AppModel {
     let sound = SoundPlayer()
     let sharing = FileSharing()
 
+    /// The app went to the background since it was last in front. Control Center only covers it.
+    @ObservationIgnored private var wasAway = false
+
     init(client: FfiClient) {
         self.client = client
         accounts = Accounts(client: client)
@@ -39,7 +42,25 @@ final class AppModel {
         sharing.cancel()
     }
 
-    /// Follows the client for as long as the app shows it.
+    /// The app came to the front, was covered or was left.
+    func entered(_ phase: ScenePhase) {
+        switch phase {
+        // A connection may have died while the app was suspended.
+        case .active:
+            accounts.reconnectAll()
+            if wasAway { Task { await activity.reload() } }
+            wasAway = false
+        case .background:
+            wasAway = true
+            BackgroundTime.finish { [open] in
+                await open.saveDrafts()
+                await open.finishSending()
+            }
+        default: break
+        }
+    }
+
+    /// Follows the client for as long as the app runs.
     func follow() async {
         async let accounts: Void = keepFollowing { try await self.accounts.follow() }
         async let badges: Void = keepFollowing { try await self.badges.follow(self.client) }

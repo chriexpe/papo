@@ -73,12 +73,12 @@ build_app() {
     python3 scripts/papo-ios-strings.py "$out/build" ios/app/Resources/Localizable.xcstrings
 }
 
-# Waits for the app for at most ten minutes, as long as a test may take. Then writes to $1 what every
-# thread of it was doing until it was closed, looking a hundred times a second for at most five
-# minutes. A screen that stands still shows here as one busy or waiting call.
+# Waits for the app for as long as the file $2 is there: a test can fail before it opens the app. Then
+# writes to $1 what every thread of it was doing until it was closed, looking a hundred times a second
+# for at most five minutes. A screen that stands still shows here as one busy or waiting call.
 sample_app() {
     local app
-    for _ in {1..3000}; do
+    while [[ -e $2 ]]; do
         if app=$(pgrep -x Papo); then
             sample "$app" 300 10 -mayDie -file "$1" >/dev/null
             return
@@ -91,16 +91,18 @@ sample_app() {
 # saved nothing yet: the server that another class signed in at is gone.
 run_test_class() {
     local device=$1 look=$2 class=$3 recording sampling status=0
-    local bundle=$out/$look-$class.xcresult
+    local bundle=$out/$look-$class.xcresult testing=$out/testing
     xcrun simctl uninstall "$device" papo.app || true
     xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$look-$class.mp4" &
     recording=$!
-    sample_app "$result/$look-$class.sample.txt" &
+    touch "$testing"
+    sample_app "$result/$look-$class.sample.txt" "$testing" &
     sampling=$!
     rm -rf "$bundle"
     xcodebuild test-without-building "${project[@]}" -resultBundlePath "$bundle" \
         "-only-testing:PapoUITests/$class" \
         -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
+    rm -f "$testing"
     # simctl writes the file's index only when it is interrupted.
     kill -INT "$recording" || status=1
     wait "$recording" || true

@@ -53,13 +53,15 @@ pub(crate) enum Refetch {
     Partial,
 }
 
-/// The last denial of one channel. A backend 403/404 is not explained by any resource the
-/// SDK holds, so only a complete refetch that started after it may clear it. A denial derived
-/// from accepted resources is already part of every later image, so any later evidence may.
+/// The last denial of one channel. A backend 403/404 that no accepted resource explains may
+/// only be cleared by a complete refetch that started after it. A denial that accepted
+/// resources state, first or after such a refusal, is already part of every later image, so
+/// any later evidence may clear it.
 #[derive(Clone, Copy, Debug)]
 struct Denial {
     revision: u64,
-    backend: bool,
+    /// The backend refused, and no accepted resource explains it yet.
+    unexplained: bool,
 }
 
 #[derive(Default)]
@@ -96,7 +98,7 @@ impl Admissions {
     /// Whether `evidence` is fresh enough to clear this channel's last denial.
     pub(super) fn may_grant(&self, channel: Uuid, evidence: Evidence) -> bool {
         self.denied_at.get(&channel).is_none_or(|denial| {
-            denial.revision <= evidence.revision && (evidence.complete || !denial.backend)
+            denial.revision <= evidence.revision && (evidence.complete || !denial.unexplained)
         })
     }
 
@@ -105,15 +107,26 @@ impl Admissions {
         self.channels.insert(channel, Admission::Allowed);
     }
 
-    fn record_denial(&mut self, channel: Uuid, backend: bool) {
+    fn record_denial(&mut self, channel: Uuid, unexplained: bool) {
         self.revision += 1;
         self.denied_at.insert(
             channel,
             Denial {
                 revision: self.revision,
-                backend,
+                unexplained,
             },
         );
+    }
+
+    /// Settles each backend refusal that these decisions share, by denying the channel or no
+    /// longer listing it. Without this a channel that is allowed again would stay sealed until
+    /// the next reconnect. Only for resources that were written: later evidence builds on them.
+    pub(super) fn explain_refusals(&mut self, decisions: &ReadDecisions) {
+        for (id, denial) in &mut self.denied_at {
+            if matches!(decisions.get(*id), None | Some(ReadAccess::Denied)) {
+                denial.unexplained = false;
+            }
+        }
     }
 
     pub(crate) fn allowed(&self) -> BTreeSet<Uuid> {
@@ -230,9 +243,9 @@ impl Admissions {
     /// Mark one channel denied before its durable revoke, for a backend 403/404 or deletion.
     /// Each denial is recorded afresh: only evidence fetched after it may regrant. A gateway
     /// deletion is resource evidence (a later channel list shows any re-creation); a 403/404
-    /// is not, so only a complete refetch may clear it.
+    /// is not until accepted resources explain it.
     pub(super) fn deny(&mut self, channel: Uuid, reason: HistoryClosedReason) {
-        let backend = matches!(
+        let unexplained = matches!(
             reason,
             HistoryClosedReason::Forbidden | HistoryClosedReason::NotFound
         );
@@ -240,7 +253,7 @@ impl Admissions {
             Some(Admission::Denied { reason, .. }) => reason,
             _ => reason,
         };
-        self.record_denial(channel, backend);
+        self.record_denial(channel, unexplained);
         self.channels.insert(
             channel,
             Admission::Denied {

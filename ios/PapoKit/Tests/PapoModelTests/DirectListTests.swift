@@ -94,10 +94,12 @@ import Testing
                     try await eventually { screen.hasDrawn && direct.ids == ids }
                     _ = try await proof.setDirectConversations(server: .primary, members: [])
                     try await proof.disconnectGateway(server: .primary)
+                    // It closes for the new list or for a request that the server refuses, whichever
+                    // comes first.
                     try await eventually {
-                        direct.ids.isEmpty
-                            && visit.content(during: nil, isListed: false)
-                                == .closed(.channelRemoved)
+                        guard case .closed(let reason) = visit.content(during: nil, isListed: true)
+                        else { return false }
+                        return direct.ids.isEmpty && !reason.mayPass
                     }
 
                     _ = try await proof.setDirectConversations(server: .primary, members: [1])

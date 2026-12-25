@@ -52,6 +52,7 @@ fn script_waits_for_its_matching_request_and_is_consumed_once() {
         silent_outgoing: false,
         edits: 0,
         sparse_edit_receipts: false,
+        reactions: crate::reactions::Reactions::default(),
         notification_search: crate::notification_search::NotificationSearch::default(),
         media: crate::encoded_media::Media::default(),
         next_client_id: 0,

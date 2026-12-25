@@ -330,6 +330,9 @@ fn route(
         crate::encoded_media::handle(state, method, path, user_id, media_headers)
     {
         reply
+    } else if let Some(reply) = crate::reactions::handle(state, method, path, query, user_id, body)
+    {
+        reply
     } else if let Some(reply) = crate::message_requests::handle(state, method, path, user_id, body)
     {
         reply

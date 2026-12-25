@@ -124,13 +124,15 @@ import Testing
     }
 
     /// Goes to a message while something covers the others: the search with the keyboard up, or a
-    /// panel. Both go in the same step, before the list has moved.
+    /// panel. Both go in the same step, before the list has moved. It may even tell once more what it
+    /// shows where it still is, now with room for eight rows.
     private func jump(
         to messageId: String, from visit: ConversationVisit, on screen: VisitScreen
     ) {
         visit.isWatched = false
         screen.rowsThatFit = 6
         visit.goToOriginal(messageId)
+        screen.rowsThatFit = 8
         visit.isWatched = true
     }
 
@@ -149,7 +151,7 @@ import Testing
 
                 // Only what shows then is read.
                 screen.scroll(to: .at(.message(new[0])))
-                try await eventually { window.catchUp?.remaining == 14 - 6 }
+                try await eventually { window.catchUp?.remaining == 14 - 8 }
             }
         }
     }

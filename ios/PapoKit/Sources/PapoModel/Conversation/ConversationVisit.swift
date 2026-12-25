@@ -155,14 +155,18 @@ public final class ConversationVisit {
     public var isBehind: Bool { stage?.window.reading?.catchUp != nil }
 
     /// The list of `window` drew `image` and shows these rows of it. `atEnd` says that nothing is
-    /// below them. A list that another one replaced a moment ago is not listened to.
+    /// below them, and `made` is the last move that led it there.
+    ///
+    /// A list that another one replaced a moment ago is not listened to, nor one that has yet to hear
+    /// of the last move: what it shows would count as where the reader scrolled from.
     ///
     /// Call it for every image that is drawn and whenever other rows show, but not while the list is
     /// on its way somewhere: what flies past is not read.
     public func drew(
-        _ image: TimelineImage, _ shown: ShownRows, atEnd: Bool, in window: ConversationWindow
+        _ image: TimelineImage, _ shown: ShownRows, atEnd: Bool, after made: ListMove?,
+        in window: ConversationWindow
     ) {
-        guard window === stage?.window else { return }
+        guard window === stage?.window, made == move else { return }
         drawn = (image, shown)
         isAtNewest = atEnd && window.isLive
         if isAtNewest { sawFirstNew = false }

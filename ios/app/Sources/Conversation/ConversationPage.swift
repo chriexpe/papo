@@ -264,8 +264,8 @@ struct ConversationPage: View {
             target: barrier == nil ? target : nil,
             account: account, actions: actions,
             answers: MessageList.Answers(
-                drew: { image, shown, atEnd in
-                    visit.drew(image, shown, atEnd: atEnd, in: stage.window)
+                drew: { image, shown, atEnd, made in
+                    visit.drew(image, shown, atEnd: atEnd, after: made, in: stage.window)
                 },
                 movedByHand: {
                     visit.movedByHand()

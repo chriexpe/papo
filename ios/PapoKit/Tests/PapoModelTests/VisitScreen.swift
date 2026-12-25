@@ -32,7 +32,8 @@ final class VisitScreen {
     private let visit: ConversationVisit
     private var window: ConversationWindow?
     private var drawnRevision: Int?
-    private var moves = 0
+    /// The last one that it made.
+    private var made: ListMove?
 
     init(_ visit: ConversationVisit) {
         self.visit = visit
@@ -51,10 +52,10 @@ final class VisitScreen {
                 if stage.window !== window {
                     window = stage.window
                     drawnRevision = nil
-                    moves = 0
+                    made = nil
                     place = .at(stage.opening)
-                } else if let move = visit.move, move.number > moves {
-                    moves = move.number
+                } else if let move = visit.move, move != made {
+                    made = move
                     place = .at(move.place)
                 } else if window?.timeline.image?.revision != drawnRevision {
                     draw()
@@ -84,7 +85,8 @@ final class VisitScreen {
         let shown = ShownRows(
             of: places, visible: Double(first)..<Double(first + rowsThatFit), coveredAbove: 0,
             coveredBelow: 0)
-        visit.drew(image, shown, atEnd: first + rowsThatFit >= count, in: window)
+        visit.drew(
+            image, shown, atEnd: first + rowsThatFit >= count, after: made, in: window)
     }
 }
 

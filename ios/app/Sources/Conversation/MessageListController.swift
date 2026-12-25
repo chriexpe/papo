@@ -312,7 +312,7 @@ final class MessageListController: UIViewController {
             revision: content.image.revision, shown: shownRows, atEnd: isAtEnd)
         guard report != reported else { return }
         reported = report
-        answers.drew(content.image, report.shown, report.atEnd)
+        answers.drew(content.image, report.shown, report.atEnd, move)
     }
 
     private var shownRows: ShownRows {

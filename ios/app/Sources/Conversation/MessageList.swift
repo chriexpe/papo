@@ -36,8 +36,9 @@ struct MessageList: UIViewControllerRepresentable {
     /// What the list answers with, for the window it was made for.
     struct Answers {
         /// It drew an image and shows these rows of it, `atEnd` with nothing below them. Comes for
-        /// every image, whenever other rows show, and where a move ends.
-        let drew: (_ image: TimelineImage, _ shown: ShownRows, _ atEnd: Bool) -> Void
+        /// every image, whenever other rows show, and where a move ends. `made` is the last of those.
+        let drew:
+            (_ image: TimelineImage, _ shown: ShownRows, _ atEnd: Bool, _ made: ListMove?) -> Void
         /// The reader started to drag it.
         let movedByHand: () -> Void
         /// The reader tapped it, also on something that answers by itself.

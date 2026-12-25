@@ -60,6 +60,11 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 3)
     }
 
+    /// Makes the account the owner of the server. The app hears of it when it signs in.
+    func makeOwner() async throws {
+        try await proof.makeAccountOwner(server: .primary)
+    }
+
     /// Gives the server an emoji of its own, a GIF. The app hears of it when it signs in.
     func addEmoji(_ gif: Data, named name: String) async throws {
         try await proof.setEmojis(

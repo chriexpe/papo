@@ -30,7 +30,8 @@ struct MessageHeading: View {
             }
             .font(.caption)
             .foregroundStyle(Color.papoMuted)
-            .fixedSize()
+            // Very large, a day with its time is wider than any iPhone.
+            .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: true)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

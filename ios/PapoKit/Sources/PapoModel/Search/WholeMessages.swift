@@ -8,7 +8,13 @@ import PapoFFI
 final class WholeMessages {
     /// Hears of each message once: all of it, or nil when it was given up.
     var tell: ((_ messageId: String, _ message: FfiMessage?) -> Void)?
+    /// Hears that the hits lead nowhere any more, because the connection that they came by is gone.
+    /// They wait for `look` with the hits of another answer.
+    var cutOff: (() -> Void)?
 
+    private let session: FfiSession
+    /// The connection that the hits came by.
+    private var connection: UInt64?
     /// The hits that nobody heard of yet.
     private var missing: [Missing] = []
     /// By the message's ID, how many views show a hit. Two do for a moment when one layout of the
@@ -33,8 +39,13 @@ final class WholeMessages {
         }
     }
 
-    /// `surface` is the one that found them.
-    func look(for hits: [SearchHit], on surface: FfiSearch) {
+    init(_ session: FfiSession) {
+        self.session = session
+    }
+
+    /// `surface` is the one that found them, over `connection`.
+    func look(for hits: [SearchHit], on surface: FfiSearch, over connection: UInt64) {
+        self.connection = connection
         missing += hits.map { Missing($0, on: surface) }
         goOn()
     }
@@ -57,6 +68,11 @@ final class WholeMessages {
     }
 
     private func goOn() {
+        guard nextToRead != nil else { return }
+        guard session.generation() == connection else {
+            cutOff?()
+            return
+        }
         while missing.count(where: \.isBeingRead) < Self.mostAtOnce, let next = nextToRead {
             next.isBeingRead = true
             Task { await read(next) }
@@ -70,15 +86,24 @@ final class WholeMessages {
     }
 
     private func read(_ hit: Missing) async {
-        let update = try? await hit.request?.nextBatch()
+        let update: FfiDetachedMessageUpdate?
+        do {
+            update = try await hit.request?.nextBatch()
+        } catch {
+            // Another turn begins at the same place.
+            update = .pending
+        }
         // Not after it was forgotten.
         guard missing.contains(where: { $0 === hit }) else { return }
         hit.isBeingRead = false
-        hit.turns += 1
-        switch update {
-        case .ready(let message): settle(hit, as: message)
-        case .pending where hit.turns < Self.mostTurns: break
-        case .pending, .unavailable, nil: settle(hit, as: nil)
+        // It says nothing of the message that its connection was lost.
+        if session.generation() == connection {
+            hit.turns += 1
+            switch update {
+            case .ready(let message): settle(hit, as: message)
+            case .pending where hit.turns < Self.mostTurns: break
+            case .pending, .unavailable, nil: settle(hit, as: nil)
+            }
         }
         goOn()
     }

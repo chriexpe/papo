@@ -218,6 +218,31 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func anAnswerThatIsAskedForAgainReachesAsFarAsTheLastOne() async throws {
+        try await withSearch { field in
+            let found = try await field.proof.prepareSearch(
+                server: .primary, channel: 0, count: 250)
+            await field.type("bread")
+            try await field.answered()
+            let first = field.found.hits.count
+            field.found.loadMore()
+            try await eventually { field.found.hits.count > first }
+            let shown = field.found.hits.map(\.id)
+            try #require(shown.count < found.count)
+
+            let connection = field.account.session.generation()
+            try await field.proof.disconnectGateway(server: .primary)
+            try await eventually { field.account.session.generation() != connection }
+            try await field.account.session.online()
+            field.found.loadMore()
+            try await eventually { field.found.paging == .idle && field.found.asking == nil }
+            #expect(field.found.hits.map(\.id) == shown)
+            field.found.loadMore()
+            try await eventually { field.found.hits.count > shown.count }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func theScopeAndTheFiltersCanBeLetGo() async throws {
         try await withSearch { field in
             await field.type("from:@member-00001 bread")

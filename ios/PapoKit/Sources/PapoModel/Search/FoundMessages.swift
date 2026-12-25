@@ -72,7 +72,13 @@ public final class FoundMessages {
     @ObservationIgnored private(set) var asking: Task<Void, Never>?
     @ObservationIgnored private var isPausing = false
     @ObservationIgnored private var turning: Task<Void, Never>?
-    @ObservationIgnored private let wholeMessages = WholeMessages()
+    @ObservationIgnored private let wholeMessages: WholeMessages
+    /// Whether what is missing of the hits can only be found with another answer.
+    @ObservationIgnored private var isCutOff = false
+    /// Whether the server can be asked now. What failed without it is asked for again with it.
+    @ObservationIgnored var isOnline = false {
+        didSet { catchUp() }
+    }
 
     private let session: FfiSession
     private let timeZone: FfiTimeZone
@@ -83,6 +89,11 @@ public final class FoundMessages {
     init(session: FfiSession, timeZone: TimeZone) {
         self.session = session
         self.timeZone = FfiTimeZone(timeZone)
+        wholeMessages = WholeMessages(session)
+        wholeMessages.cutOff = { [weak self] in
+            self?.isCutOff = true
+            self?.catchUp()
+        }
         wholeMessages.tell = { [weak self] id, message in
             guard let index = self?.hits.firstIndex(where: { $0.id == id }) else { return }
             self?.hits[index].settle(as: message)
@@ -115,13 +126,19 @@ public final class FoundMessages {
         ask(question, after: nil)
     }
 
+    private func catchUp() {
+        // What is on its way comes over the new connection.
+        guard isOnline, asking == nil, content == .failed || isCutOff else { return }
+        retry()
+    }
+
     /// Nothing is asked for, and nothing is shown.
     func forget() {
         abandon()
         asked = nil
         answered = nil
         pages = nil
-        wholeMessages.stop()
+        letGoOfWholeMessages()
         hits = []
         count = nil
         content = .nothing
@@ -150,8 +167,13 @@ public final class FoundMessages {
     /// The surface is about to go. What was found stays, for as long as its page is out of sight.
     func leave() {
         pages = nil
-        wholeMessages.stop()
+        letGoOfWholeMessages()
         abandon()
+    }
+
+    private func letGoOfWholeMessages() {
+        wholeMessages.stop()
+        isCutOff = false
     }
 
     private func answer(_ question: Question) async {
@@ -165,14 +187,23 @@ public final class FoundMessages {
                 var pages = Pages(
                     surface: question.surface, results: try first.results(),
                     connection: connection)
-                let batch = try await rows(of: pages.results.snapshot(), in: pages)
-                pages.next = batch.next
+                var batches = [try await rows(of: pages.results.snapshot(), in: pages)]
+                // The same question is asked again behind the person's back, who can be far down in
+                // what it found. The new answer reaches as far as the last one.
+                let reach = question == answered ? hits.count : 0
+                var found = batches[0].items.count
+                while found < reach, let next = batches.last?.next {
+                    let batch = try await page(at: next, in: pages)
+                    found += batch.items.count
+                    batches.append(batch)
+                }
+                pages.next = batches.last?.next
                 self.pages = pages
                 answered = question
                 let last = hits
                 hits = []
-                wholeMessages.stop()
-                add(batch, foundOn: question.surface, after: last)
+                letGoOfWholeMessages()
+                for batch in batches { add(batch, of: pages, after: last) }
                 content = hits.isEmpty ? .noMatches : .hits
                 asking = nil
                 return
@@ -192,29 +223,32 @@ public final class FoundMessages {
     /// `batch`, or the first one after it that has rows: the SDK leaves out what the server found on
     /// the wrong side of midnight.
     private func rows(of batch: FfiSearchBatch, in pages: Pages) async throws -> FfiSearchBatch {
-        var batch = batch
-        while batch.items.isEmpty, let next = batch.next {
-            let page = try await pages.surface.page(cursor: next)
-            try Task.checkCancellation()
-            batch = try pages.results.append(page: page)
-        }
-        return batch
+        guard batch.items.isEmpty, let next = batch.next else { return batch }
+        return try await page(at: next, in: pages)
+    }
+
+    private func page(at cursor: FfiSearchCursor, in pages: Pages) async throws -> FfiSearchBatch {
+        let page = try await pages.surface.page(cursor: cursor)
+        try Task.checkCancellation()
+        return try await rows(of: pages.results.append(page: page), in: pages)
     }
 
     /// What was whole among the hits of the `last` answer stays so, or its files would go and come back.
-    private func add(
-        _ batch: FfiSearchBatch, foundOn surface: FfiSearch, after last: [SearchHit] = []
-    ) {
+    /// Not when it was edited since.
+    private func add(_ batch: FfiSearchBatch, of pages: Pages, after last: [SearchHit] = []) {
         let whole = Dictionary(
             last.lazy.filter { $0.extent == .whole }.map { ($0.id, $0.message) },
             uniquingKeysWith: { first, _ in first })
         var new = batch.items.compactMap(SearchHit.init)
         for index in new.indices {
-            if let message = whole[new[index].id] { new[index].settle(as: message) }
+            guard let message = whole[new[index].id], new[index].says(theSameAs: message)
+            else { continue }
+            new[index].settle(as: message)
         }
         hits += new
         count = hits.isEmpty ? nil : batch.count
-        wholeMessages.look(for: new.filter { $0.extent == .words }, on: surface)
+        wholeMessages.look(
+            for: new.filter { $0.extent == .words }, on: pages.surface, over: pages.connection)
     }
 
     // MARK: Paging
@@ -238,11 +272,9 @@ public final class FoundMessages {
         paging = .loading
         turning = Task {
             do {
-                let page = try await pages.surface.page(cursor: next)
-                try Task.checkCancellation()
-                let batch = try await rows(of: pages.results.append(page: page), in: pages)
+                let batch = try await page(at: next, in: pages)
                 self.pages?.next = batch.next
-                add(batch, foundOn: pages.surface)
+                add(batch, of: pages)
                 paging = .idle
             } catch  where Task.isCancelled {
                 // Something else was asked for.

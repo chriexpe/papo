@@ -42,6 +42,10 @@ public struct SearchHit: Identifiable, Sendable {
         source = hit
     }
 
+    func says(theSameAs other: FfiMessage) -> Bool {
+        message.snapshot().content == other.snapshot().content
+    }
+
     /// Nothing more is to be known after this. Nil when the message was not found.
     mutating func settle(as whole: FfiMessage?) {
         extent = whole == nil ? .onlyWords : .whole

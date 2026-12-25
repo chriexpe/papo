@@ -72,11 +72,12 @@ public final class MessageSearch {
                 defer {
                     self.surface = nil
                     lookingUp?.cancel()
+                    found.isOnline = false
                     found.leave()
                 }
                 look(after: nil)
                 try await PapoModel.follow(session.observeConnection()) { status in
-                    if status.state == .online, found.content == .failed { found.retry() }
+                    found.isOnline = status.state == .online
                 }
             })
     }

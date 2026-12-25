@@ -143,7 +143,23 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func aConnectionThatIsLostLeavesTheWords() async throws {
+    func aResultThatWasEditedSinceShowsItsNewWords() async throws {
+        try await withQuietSearch { field in
+            let messages = try await field.proof.publishMessages(
+                server: .primary, channel: 0, count: 1)
+            try await field.find(messages)
+            field.found.reached(field.found.hits[0])
+            try await eventually { field.extents == [.whole] }
+            try await field.proof.editMessage(
+                server: .primary, id: messages[0], content: "something else")
+            try await field.find(messages)
+            #expect(field.account.message(of: field.found.hits[0]).wireText == "something else")
+            try await eventually { field.extents == [.whole] }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func whatIsMissingWhenTheConnectionIsLostIsFoundOverTheNextOne() async throws {
         try await withQuietSearch { field in
             let messages = try await field.proof.publishMessages(
                 server: .primary, channel: 0, count: 2)
@@ -156,7 +172,28 @@ import Testing
             try await eventually { field.account.session.generation() != connection }
             try await field.account.session.online()
             field.found.reached(field.found.hits[1])
-            try await eventually { field.extents == [.whole, .onlyWords] }
+            try await eventually { field.extents == [.whole, .whole] }
+            #expect(field.found.hits.map(\.id) == messages.reversed())
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func withoutAConnectionTheResultsStayUntilThereIsOneAgain() async throws {
+        try await withQuietSearch { field in
+            let messages = try await field.proof.publishMessages(
+                server: .primary, channel: 0, count: 1)
+            try await field.find(messages)
+            try await field.proof.setGatewayAvailable(server: .primary, available: false)
+            try await field.proof.disconnectGateway(server: .primary)
+            try await eventually { field.account.facts.connection.trouble != nil }
+            _ = try await field.asked()
+            field.found.reached(field.found.hits[0])
+            #expect(field.found.content == .hits && field.extents == [.words])
+            #expect(try await field.asked().isEmpty)
+
+            try await field.proof.setGatewayAvailable(server: .primary, available: true)
+            try? field.account.session.reconnect()
+            try await eventually { field.extents == [.whole] }
         }
     }
 }

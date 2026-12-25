@@ -34,7 +34,11 @@ import XCTest
         let refusals = [app, system].map { $0.buttons["Not Now"] }
         let end = Date.now.addingTimeInterval(30)
         while Date.now < end {
-            if let refusal = refusals.first(where: \.exists) { return refusal.tap() }
+            if let refusal = refusals.first(where: \.exists) {
+                refusal.tap()
+                // A tap is lost while the question is still on its way in.
+                if refusal.waitForNonExistence(timeout: 5) { return }
+            }
             Thread.sleep(forTimeInterval: 0.5)
         }
     }

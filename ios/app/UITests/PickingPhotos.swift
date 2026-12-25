@@ -29,11 +29,12 @@ extension Journey {
         photo(index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    /// The button that takes the picked photos is there with the first one. The picker can miss a tap
-    /// while the panel is still on its way up, and a person would tap once more then.
+    /// Any but the second one. The button that takes the picked photos is there with the first of them.
+    /// The picker can miss a tap while the panel is still on its way up, and iOS can go on giving the
+    /// photos of a whole column the place they had before that. Then another one is tapped.
     func pickFirstPhoto() {
-        for _ in 1...3 where !named("add-photos").exists {
-            pickPhoto(0)
+        for index in [0, 2, 4] where !named("add-photos").exists {
+            pickPhoto(index)
             _ = named("add-photos").waitForExistence(timeout: 10)
         }
     }

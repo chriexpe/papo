@@ -124,6 +124,22 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func whoeverIsBlockedIsListedByNameUntilTheUnblock() async throws {
+        try await withProofServer { proof, session in
+            try await withDirect(proof) { direct in
+                let (account, member) = try await direct.account(of: session)
+                #expect(account.blocks.members.isEmpty)
+                try await direct.list.setBlocked(true, member, by: account)
+                try await eventually {
+                    account.blocks.members.map(\.username) == ["member-00001"]
+                }
+                try await direct.list.setBlocked(false, member, by: account)
+                #expect(account.blocks.members.isEmpty)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aBlockThatTheServerDoesNotTakeChangesNothing() async throws {
         try await withProofServer { proof, session in
             try await withDirect(proof) { direct in

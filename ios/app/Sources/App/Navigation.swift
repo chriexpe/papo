@@ -39,6 +39,12 @@ enum Page: Hashable {
     case conversation(account: FfiAccountId, channelId: String, message: ConversationGoal? = nil)
     /// With the row that the search leads to.
     case settings(SettingsPlace, account: FfiAccountId, sought: Setting? = nil)
+
+    var account: FfiAccountId {
+        switch self {
+        case .conversation(let account, _, _), .settings(_, let account, _): account
+        }
+    }
 }
 
 @Observable
@@ -85,6 +91,11 @@ final class Navigation {
         }
         guard self[pagesOver: place].last != page else { return }
         self[pagesOver: place].append(page)
+    }
+
+    /// Takes the pages of an account that signs out from over every place. The place stays.
+    func close(pagesOf account: FfiAccountId) {
+        pages = pages.mapValues { $0.filter { $0.account != account } }
     }
 
     private func tellSearch() {

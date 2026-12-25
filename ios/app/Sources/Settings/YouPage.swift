@@ -7,6 +7,7 @@ import SwiftUI
 struct YouPage: View {
     let account: OpenAccount
 
+    @Environment(AppModel.self) private var model
     @State private var profile: PersonProfile
     @State private var query = ""
     @FocusState private var isSearching: Bool
@@ -39,7 +40,13 @@ struct YouPage: View {
         .task { await profile.stay() }
     }
 
-    private var places: some View {
+    @ViewBuilder private var places: some View {
+        let server = model.serverName(of: account.id) ?? ""
+        Section(String(localized: "Account on \(server)")) {
+            link(
+                .privacy, line: String(localized: "Blocked people, sessions and password"),
+                icon: "shield")
+        }
         Section("App") {
             link(
                 .conversations, line: String(localized: "What shows while you read"), icon: "chat")

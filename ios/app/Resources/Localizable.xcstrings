@@ -491,6 +491,16 @@
         }
       }
     },
+    "Account on %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta em %@"
+          }
+        }
+      }
+    },
     "Accounts" : {
       "localizations" : {
         "pt-BR" : {
@@ -894,6 +904,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bloquear"
+          }
+        }
+      }
+    },
+    "Blocked people" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas bloqueadas"
+          }
+        }
+      }
+    },
+    "Blocked people, sessions and password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas bloqueadas, sessões e senha"
           }
         }
       }
@@ -3348,6 +3378,16 @@
         }
       }
     },
+    "People you block can’t send you direct messages." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem você bloqueia não manda mensagens diretas para você."
+          }
+        }
+      }
+    },
     "Photo" : {
       "comment" : "Name of a file until its own name is known",
       "localizations" : {
@@ -3483,6 +3523,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prévia abreviada. Abra o original para ler o texto completo."
+          }
+        }
+      }
+    },
+    "Privacy" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidade"
+          }
+        }
+      }
+    },
+    "Privacy and security" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidade e segurança"
           }
         }
       }
@@ -4244,6 +4304,17 @@
         }
       }
     },
+    "Sign-in" : {
+      "comment" : "The section with everything about how the account is signed in",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acesso"
+          }
+        }
+      }
+    },
     "Signing in…" : {
       "localizations" : {
         "pt-BR" : {
@@ -4936,6 +5007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você não pode mandar mensagem para essa pessoa."
+          }
+        }
+      }
+    },
+    "You haven’t blocked anyone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você não bloqueou ninguém."
           }
         }
       }

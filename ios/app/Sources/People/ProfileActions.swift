@@ -15,7 +15,7 @@ struct ProfileActions: View {
 
     @Environment(AppModel.self) private var model
     @State private var opener = ConversationOpener()
-    @State private var blocking = ProfileBlocking()
+    @State private var blocking = PersonBlocking()
     @State private var isCopied = false
 
     private var isYou: Bool { userId == account.id.userId }

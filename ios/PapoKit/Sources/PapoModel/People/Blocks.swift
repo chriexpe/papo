@@ -9,10 +9,16 @@ public import PapoFFI
 @Observable
 public final class Blocks {
     private var people: Set<String> = []
+    /// What the server says of them, in its order.
+    private var listed: [FfiMemberItem] = []
     /// The people whose block is being changed, with whether they will be blocked then.
     private var changing: [String: Bool] = [:]
 
     public init() {}
+
+    /// Everyone who is blocked, in the server's order. Also those who have left the server, whom nothing
+    /// else names any more. Somebody whose block is new is here a moment later.
+    public var members: [FfiMemberItem] { listed.filter { people.contains($0.id) } }
 
     public func contains(_ userId: String) -> Bool { people.contains(userId) }
 
@@ -28,11 +34,11 @@ public final class Blocks {
     /// from the current ones.
     public func follow(_ session: FfiSession) async throws {
         let subscription = session.observeBlocks()
-        var list = subscription.snapshot().items
-        people = Set(list.map(\.id))
+        listed = subscription.snapshot().items
+        people = Set(listed.map(\.id))
         try await PapoModel.follow(subscription) { update in
-            try list.apply(update.diffs.map(\.listEdit))
-            self.people = Set(list.map(\.id))
+            try self.listed.apply(update.diffs.map(\.listEdit))
+            self.people = Set(self.listed.map(\.id))
         }
     }
 

@@ -29,6 +29,8 @@ struct SettingsScreen: View {
     @ViewBuilder private func page(_ account: OpenAccount) -> some View {
         switch place {
         case .you: YouPage(account: account)
+        case .privacy: PrivacySettings(account: account)
+        case .blockedPeople: BlockedPeopleSettings(account: account)
         case .conversations: ConversationSettings()
         }
     }

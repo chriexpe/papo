@@ -15,9 +15,21 @@ final class Launch {
 
     private(set) var state = State.opening
 
+    /// A recovery link that opened the app, until the client is open.
+    private var recoveryLink: String?
+
     /// Nil until the client is open.
     var model: AppModel? {
         if case .open(let model) = state { model } else { nil }
+    }
+
+    /// iOS opens the app with a link of its own kind, which is one that sets a new password.
+    func opened(_ link: URL) {
+        if let model {
+            model.recover(link: link.absoluteString)
+        } else {
+            recoveryLink = link.absoluteString
+        }
     }
 
     /// Does nothing once it is open: one profile takes one client.
@@ -37,6 +49,8 @@ final class Launch {
             }
             let model = AppModel(client: client, searchesGifs: searchesGifs)
             state = .open(model)
+            if let link = recoveryLink { model.recover(link: link) }
+            recoveryLink = nil
             // For as long as the app runs, and in no view's task: a file or a video that fills the
             // screen takes every view out of the window, and SwiftUI ends their tasks then. Each open
             // account would go with that, and the conversation on the page with its account.

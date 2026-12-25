@@ -39,10 +39,14 @@ enum Page: Hashable {
     case conversation(account: FfiAccountId, channelId: String, message: ConversationGoal? = nil)
     /// With the row that the search leads to.
     case settings(SettingsPlace, account: FfiAccountId, sought: Setting? = nil)
+    /// The form for a recovery link. The link is not in here: `AppModel` hands it over.
+    case recovery
 
-    var account: FfiAccountId {
+    /// Whose page it is. Nil for one that needs no account.
+    var account: FfiAccountId? {
         switch self {
         case .conversation(let account, _, _), .settings(_, let account, _): account
+        case .recovery: nil
         }
     }
 }
@@ -91,6 +95,23 @@ final class Navigation {
         }
         guard self[pagesOver: place].last != page else { return }
         self[pagesOver: place].append(page)
+    }
+
+    /// Opens the page over a place of its own, wherever the person is.
+    func open(_ page: Page, over place: Place) {
+        self.place = place
+        open(page)
+    }
+
+    /// Shows a place without the pages over it.
+    func showRoot(of place: Place) {
+        // What the search found goes with them, and the person does not go back to it.
+        if place == resultPlace {
+            resultPlace = nil
+            search.close()
+        }
+        self[pagesOver: place] = []
+        self.place = place
     }
 
     /// Takes the pages of an account that signs out from over every place. The place stays.

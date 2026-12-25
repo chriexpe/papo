@@ -698,6 +698,16 @@
         }
       }
     },
+    "Another server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro servidor"
+          }
+        }
+      }
+    },
     "APP" : {
       "comment" : "Badge after the name of an app that posted a message",
       "localizations" : {
@@ -1069,6 +1079,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conversas"
+          }
+        }
+      }
+    },
+    "Choose a server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um servidor"
+          }
+        }
+      }
+    },
+    "Choose the server that this link is for." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha o servidor deste link."
           }
         }
       }
@@ -2463,6 +2493,16 @@
         }
       }
     },
+    "Invalid or expired link." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link inválido ou expirado."
+          }
+        }
+      }
+    },
     "It’s not clear whether this GIF was sent." : {
       "localizations" : {
         "pt-BR" : {
@@ -3773,6 +3813,16 @@
         }
       }
     },
+    "Recovery link" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link de recuperação"
+          }
+        }
+      }
+    },
     "Refresh sessions" : {
       "localizations" : {
         "pt-BR" : {
@@ -4228,6 +4278,16 @@
         }
       }
     },
+    "Server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor"
+          }
+        }
+      }
+    },
     "Server address" : {
       "localizations" : {
         "pt-BR" : {
@@ -4673,6 +4733,16 @@
         }
       }
     },
+    "The owner of your server can give you a link that sets a new password." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem é dono do servidor pode dar a você um link que define uma senha nova."
+          }
+        }
+      }
+    },
     "The passwords don’t match." : {
       "localizations" : {
         "pt-BR" : {
@@ -4810,6 +4880,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Isso não é um servidor Papo."
+          }
+        }
+      }
+    },
+    "This link is for another server." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esse link é de outro servidor."
           }
         }
       }
@@ -5078,6 +5158,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviando %@, %lld %%"
+          }
+        }
+      }
+    },
+    "Use a recovery link" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar um link de recuperação"
           }
         }
       }

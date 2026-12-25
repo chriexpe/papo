@@ -24,6 +24,8 @@ final class AppModel {
     let provider = ProviderPlayer()
     let sound = SoundPlayer()
     let sharing = FileSharing()
+    /// What the recovery page opens with, until it takes it.
+    var recoveryRequest: RecoveryRequest?
 
     /// The app went to the background since it was last in front. Control Center only covers it.
     @ObservationIgnored private var wasAway = false

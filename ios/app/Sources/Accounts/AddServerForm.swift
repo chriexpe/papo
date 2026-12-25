@@ -54,10 +54,7 @@ private struct AddServerSteps: View {
                         "Server address", text: $adding.typed,
                         prompt: Text(verbatim: "papo.example")
                     )
-                    .textContentType(.URL)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                    .typesAddress()
                     .focused($isTyping)
                     .submitLabel(.go)
                     .onSubmit(connect)
@@ -73,6 +70,10 @@ private struct AddServerSteps: View {
                 action: connect
             )
             .accessibilityIdentifier("connect")
+            if welcomes {
+                LinkButton(name: "Use a recovery link") { model.recover() }
+                    .accessibilityIdentifier("use-recovery-link")
+            }
         }
         // Back from iOS's question about the local network, or from its Settings.
         .onChange(of: phase) {

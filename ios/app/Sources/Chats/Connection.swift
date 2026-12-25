@@ -58,6 +58,8 @@ struct RetryButton: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
+        // Otherwise all of the row that it stands in would do what it does.
+        .buttonStyle(.borderless)
         .foregroundStyle(.tint)
         .accessibilityIdentifier("reconnect")
     }

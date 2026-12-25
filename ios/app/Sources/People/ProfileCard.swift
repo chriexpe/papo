@@ -10,8 +10,8 @@ struct ProfileCard: View {
     /// Nil until it was read. The rest of the card is known before.
     let facts: FfiProfileItem?
     let account: OpenAccount
-    /// Whether a tap leads further, which the card then shows.
-    var isWay = false
+    /// Whether a tap leads to where it is changed, which a pencil then says.
+    var isEditable = false
 
     static let cornerRadius: CGFloat = 18
 
@@ -28,14 +28,14 @@ struct ProfileCard: View {
                         picture
                             .background { rim }
                             .padding(.top, -Self.pictureSide / 2)
-                        wordsAndWay
+                        wordsAndPencil
                     }
                     .padding([.horizontal, .bottom], 14)
                 }
             } else {
                 HStack(spacing: 14) {
                     picture
-                    wordsAndWay
+                    wordsAndPencil
                 }
                 .padding(14)
             }
@@ -65,12 +65,12 @@ struct ProfileCard: View {
             .padding(-3)
     }
 
-    private var wordsAndWay: some View {
+    private var wordsAndPencil: some View {
         HStack(spacing: 8) {
             words
-            if isWay {
+            if isEditable {
                 Spacer(minLength: 0)
-                Image(decorative: "chevron-right").foregroundStyle(Color.papoMuted)
+                Image(decorative: "edit").foregroundStyle(Color.papoMuted)
             }
         }
     }

@@ -60,6 +60,8 @@ struct ProfileTextPanel: View {
             }
         }
         .textInputAutocapitalization(capitals)
+        // A name is no mistake.
+        .autocorrectionDisabled(entry.text == .displayName)
         .focused($isTyping)
         .accessibilityIdentifier("profile-text")
         .padding(.horizontal, 16)

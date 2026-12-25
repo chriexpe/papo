@@ -1034,17 +1034,6 @@
         }
       }
     },
-    "Changes your profile" : {
-      "comment" : "VoiceOver: what a tap on the own profile card leads to",
-      "localizations" : {
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Muda o seu perfil"
-          }
-        }
-      }
-    },
     "Channels" : {
       "localizations" : {
         "pt-BR" : {
@@ -2113,6 +2102,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar"
+          }
+        }
+      }
+    },
+    "Edit your profile" : {
+      "comment" : "VoiceOver: what a tap on the own profile card leads to",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar o seu perfil"
           }
         }
       }

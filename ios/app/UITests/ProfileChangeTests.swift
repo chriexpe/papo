@@ -40,7 +40,10 @@ import XCTest
     }
 
     private func changePhoto() throws {
-        try choosePicture(for: "Photo")
+        profileRow("Photo").tap()
+        try see("where the photo can come from", app.buttons["Photos"])
+        app.buttons["Photos"].tap()
+        try takePicture(for: "Photo")
         let stage = named("crop-area")
         XCTAssertEqual(stage.value as? String, "100%", "the photo just covers its frame")
         stage.pinch(withScale: 2, velocity: 1)
@@ -57,7 +60,9 @@ import XCTest
     }
 
     private func changeBanner() throws {
-        try choosePicture(for: "Banner")
+        // There is nothing to remove yet, and so no menu.
+        profileRow("Banner").tap()
+        try takePicture(for: "Banner")
         savePicture()
         expect("the banner is no longer on its way") { profileRow("Banner").isEnabled }
         keep("profile with a banner")
@@ -91,10 +96,7 @@ import XCTest
             named("save-text").waitForNonExistence(timeout: patience), "the panel closes")
     }
 
-    private func choosePicture(for name: String) throws {
-        profileRow(name).tap()
-        try see("where the picture can come from", app.buttons["Photos"])
-        app.buttons["Photos"].tap()
+    private func takePicture(for name: String) throws {
         takePhoto(until: named("save-picture"))
         try see("“\(name)” behind its frame", named("crop-area"))
     }

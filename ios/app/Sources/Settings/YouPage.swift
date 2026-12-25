@@ -41,10 +41,11 @@ struct YouPage: View {
             model.navigation.open(.settings(.profile, account: account.id))
         } label: {
             ProfileCard(
-                userId: account.id.userId, facts: profile.facts, account: account, isWay: true)
+                userId: account.id.userId, facts: profile.facts, account: account,
+                isEditable: true)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Changes your profile")
+        .accessibilityHint("Edit your profile")
         .accessibilityIdentifier("profile")
     }
 

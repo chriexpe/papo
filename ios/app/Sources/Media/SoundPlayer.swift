@@ -44,6 +44,8 @@ final class SoundPlayer {
         }
         close()
         (self.id, state) = (id, .loading)
+        // Already now, so that what the person plays while the file is on its way calls this one off.
+        PlayingSound.begin(self)
         loading = Task {
             do {
                 let file = try await files.file(of: sound, account: account)
@@ -51,9 +53,9 @@ final class SoundPlayer {
             } catch {
                 if Task.isCancelled { return }
                 close()
-                problems.report(String(localized: "Couldn’t play this sound. Try again.")) {
-                    self.play(sound, of: account, problems: problems)
-                }
+                // Its row still has the button. A Retry up there could start it after its conversation
+                // closed, where nothing stops it.
+                problems.report(String(localized: "Couldn’t play this sound. Try again."))
             }
         }
     }
@@ -100,7 +102,6 @@ final class SoundPlayer {
         (self.file, self.item, self.player) = (file, item, player)
         watch(player, item)
         if let place = places[id] { jump(to: place, in: id) }
-        PlayingSound.begin(self)
         player.play()
     }
 

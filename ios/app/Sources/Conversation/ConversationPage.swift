@@ -1,4 +1,4 @@
-//! One conversation: its messages, with the title over them, the composer below, and the light, the
+//! One conversation: its messages, with the header over them, the composer below, and the light, the
 //! buttons and the pills that lie on them. `ConversationVisit` knows what shows and where to go;
 //! this lays it out.
 
@@ -231,28 +231,10 @@ struct ConversationPage: View {
     }
 
     private var header: some View {
-        VStack(spacing: 0) {
-            TopPill {
-                ConversationTitle(
-                    subject: subject, topicShown: $topicShown,
-                    showPins: content.canBeWrittenIn ? { pins.showPanel() } : nil,
-                    showPeople: { showPeople() }
-                ) { dismiss() }
-            }
-            if let trouble {
-                ConnectionPill(trouble: trouble) {
-                    // Refused only while the SDK is asking already.
-                    try? account.session.reconnect()
-                }
-                .transition(.opacity)
-            }
-        }
-        .animation(.smooth(duration: 0.25), value: trouble == nil)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.height
-        } action: { height in
-            headerHeight = height
-        }
+        ConversationHeader(
+            account: account, subject: subject, topicShown: $topicShown, height: $headerHeight,
+            showPins: content.canBeWrittenIn ? { pins.showPanel() } : nil,
+            showPeople: { showPeople() }, back: { dismiss() })
     }
 
     private var ways: some View {
@@ -382,13 +364,7 @@ struct ConversationPage: View {
     private func tellFailedJourney() {
         guard let journey = visit.failedJourney else { return }
         visit.forgetFailedJourney()
-        let problem =
-            switch journey {
-            case .original: String(localized: "Couldn’t open original message")
-            case .pinned: String(localized: "Couldn’t open the pinned message")
-            case .new, .oldestSkipped: String(localized: "Couldn’t load these messages")
-            }
-        model.outcomes.report(problem)
+        model.outcomes.report(journey.problem)
     }
 }
 

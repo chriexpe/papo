@@ -72,6 +72,7 @@ import Testing
             }
             #expect(poster.lengthSeconds == 754 && poster.picture != nil)
             #expect(poster.size == .shape(widthPx: 1600, heightPx: 900))
+            #expect(poster.player?.snapshot().kind == .video)
         }
     }
 
@@ -85,6 +86,7 @@ import Testing
             }
             #expect(track.title == "Low Tide" && track.artist == "The Breakwaters")
             #expect(track.lengthSeconds == 203 && track.cover != nil)
+            #expect(track.player?.snapshot().kind == .audio)
         }
     }
 

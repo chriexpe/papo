@@ -40,7 +40,8 @@ private struct EndingMedia: ViewModifier {
 
     /// The messages in which something plays.
     private var playing: [String] {
-        [model.sound.messageId, model.video.messageId].compactMap(\.self)
+        [model.sound.messageId, model.video.messageId, model.provider.place?.messageId]
+            .compactMap(\.self)
     }
 
     /// The messages in which something plays, and when to look for them again.
@@ -64,6 +65,7 @@ private struct EndingMedia: ViewModifier {
             // Another one may play by now.
             if id == model.sound.messageId { model.sound.close() }
             if id == model.video.messageId { model.video.close() }
+            if id == model.provider.place?.messageId { model.provider.close() }
         }
     }
 

@@ -133,26 +133,4 @@ import Testing
         #expect(covered(draft) == ["@Sam", "@Ana"])
         #expect(draft.selectionUtf16 == 11..<11)
     }
-
-    @Test func aSelectionOfTheFieldCountsInUtf16() {
-        var draft = draft("a🙂b")
-        let text = draft.text
-        draft.select(text.index(after: text.startIndex)..<text.index(before: text.endIndex))
-        #expect(draft.selectionUtf16 == 1..<3)
-        draft.select(text.endIndex..<text.endIndex)
-        #expect(draft.selectionUtf16 == 4..<4)
-    }
-
-    @Test func aSelectionFromBeforeTheTextChangedMovesNothing() {
-        var draft = draft("a🙂")
-        draft.select(1..<1)
-        let longer = "a🙂 and much more"
-        draft.select(longer.endIndex..<longer.endIndex)
-        #expect(draft.selectionUtf16 == 1..<1)
-        // Between the halves of the emoji here.
-        let other = "abc"
-        let within = other.index(other.startIndex, offsetBy: 2)
-        draft.select(within..<within)
-        #expect(draft.selectionUtf16 == 1..<1)
-    }
 }

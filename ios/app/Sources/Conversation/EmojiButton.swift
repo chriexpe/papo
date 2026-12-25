@@ -5,7 +5,7 @@ import SwiftUI
 
 struct EmojiButton: View {
     let panel: ComposerPanel
-    let isWriting: FocusState<Bool>.Binding
+    let isWriting: Binding<Bool>
     /// Whether the panel has GIFs as well now.
     let offersGifs: Bool
 

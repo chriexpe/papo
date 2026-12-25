@@ -1361,6 +1361,16 @@
         }
       }
     },
+    "Couldn’t load the player." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar o player."
+          }
+        }
+      }
+    },
     "Couldn’t load the whole profile." : {
       "localizations" : {
         "pt-BR" : {

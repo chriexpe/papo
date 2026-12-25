@@ -35,6 +35,8 @@ final class PlayingVideo: NSObject {
     @ObservationIgnored private var page: AVPlayerViewController?
     /// The row's player fills the screen.
     @ObservationIgnored private var hasGrown = false
+    /// It is on its way back from there.
+    @ObservationIgnored private var isShrinking = false
     /// Another player that fills the screen in place of the row's.
     @ObservationIgnored private var wholeScreen: AVPlayerViewController?
     /// It was closed while it filled the screen.
@@ -102,6 +104,14 @@ final class PlayingVideo: NSObject {
 
     /// Whether it fills the screen, also while it comes back from there.
     var isFullScreen: Bool { hasGrown || wholeScreen != nil }
+
+    /// Whether the screen that it fills may turn with the phone. No more once it is on its way back: the
+    /// page under it is upright from the first moment on, and so never laid out anew.
+    var mayTurn: Bool {
+        guard isFullScreen, !isShrinking else { return false }
+        let above = wholeScreen ?? page?.presentedViewController
+        return above?.isBeingDismissed != true
+    }
 
     // MARK: - What the player does
 
@@ -201,7 +211,12 @@ final class PlayingVideo: NSObject {
         self.wholeScreen = wholeScreen
         let place = standingPlace
         page.player = nil
-        parent.present(wholeScreen, animated: true) { self.goBack(to: place) }
+        ScreenTurning.video = self
+        parent.present(wholeScreen, animated: true) {
+            self.goBack(to: place)
+            // For a phone that was held sideways already.
+            ScreenTurning.update()
+        }
         // UIKit tells nobody when the person closes it, so this looks.
         Task {
             var isUnderway = !isStanding
@@ -213,6 +228,7 @@ final class PlayingVideo: NSObject {
             // Another one plays already.
             guard wholeScreen === self.wholeScreen else { return }
             leaveWholeScreen()
+            ScreenTurning.update()
             returnToRow(isUnderway: isUnderway)
         }
     }
@@ -281,9 +297,11 @@ extension PlayingVideo: @preconcurrency AVPlayerViewControllerDelegate {
         willBeginFullScreenPresentationWithAnimationCoordinator coordinator:
             any UIViewControllerTransitionCoordinator
     ) {
-        hasGrown = true
+        (hasGrown, isShrinking) = (true, false)
+        ScreenTurning.video = self
         coordinator.animate(alongsideTransition: nil) { transition in
             if transition.isCancelled { self.hasGrown = false }
+            ScreenTurning.update()
         }
     }
 
@@ -293,7 +311,10 @@ extension PlayingVideo: @preconcurrency AVPlayerViewControllerDelegate {
             any UIViewControllerTransitionCoordinator
     ) {
         let wasUnderway = !isStanding
+        isShrinking = true
         coordinator.animate(alongsideTransition: nil) { transition in
+            self.isShrinking = false
+            defer { ScreenTurning.update() }
             // Not for another one that plays already.
             guard !transition.isCancelled, self.hasGrown else { return }
             self.hasGrown = false

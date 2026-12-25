@@ -1,5 +1,5 @@
-//! What a card shows beside its words: the page's pictures, a clip that plays in the card, or the
-//! picture of a video or track that plays only on its page.
+//! What a card shows beside its words: the page's pictures, a clip, or the picture of a video or track
+//! that plays in its provider's own player.
 
 public import PapoFFI
 
@@ -26,6 +26,8 @@ public enum LinkCardMedia: Sendable {
         /// The player's, whose picture often has another shape.
         public let size: FfiMediaSize
         public let lengthSeconds: Int?
+        /// Nil for a video that plays only on its page.
+        public let player: FfiProviderPlayer?
     }
 
     public struct Track: Sendable {
@@ -33,6 +35,8 @@ public enum LinkCardMedia: Sendable {
         public let title: String?
         public let artist: String?
         public let lengthSeconds: Int?
+        /// Nil for a track that plays only on its page.
+        public let player: FfiProviderPlayer?
     }
 }
 
@@ -63,7 +67,7 @@ extension LinkCardMedia {
             self = .video(
                 Poster(
                     picture: view.picture, size: .shape(of: player?.snapshot().aspect),
-                    lengthSeconds: lengthSeconds))
+                    lengthSeconds: lengthSeconds, player: player))
             return
         case nil: break
         }
@@ -72,11 +76,12 @@ extension LinkCardMedia {
             self = .track(
                 Track(
                     cover: view.picture, title: view.title, artist: view.author,
-                    lengthSeconds: lengthSeconds))
+                    lengthSeconds: lengthSeconds, player: view.track))
         case .video where view.picture != nil:
             self = .video(
                 Poster(
-                    picture: view.picture, size: .shape(of: nil), lengthSeconds: lengthSeconds))
+                    picture: view.picture, size: .shape(of: nil), lengthSeconds: lengthSeconds,
+                    player: nil))
         case .post where view.pictures.count > 1:
             self = .album
         case .post, .communityPost, .video, .article, .generic:

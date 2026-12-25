@@ -35,7 +35,7 @@ extension View {
     /// Goes on the composer at the lower end of `page`. `content` gets what tells the panel that its
     /// search has the keyboard.
     func composerPanel(
-        _ panel: ComposerPanel, on page: GeometryProxy, isWriting: FocusState<Bool>.Binding,
+        _ panel: ComposerPanel, on page: GeometryProxy, isWriting: Binding<Bool>,
         name: LocalizedStringKey,
         @ViewBuilder content: @escaping (_ isSearching: FocusState<Bool>.Binding) -> some View
     ) -> some View {
@@ -51,7 +51,7 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
     let pageHeight: CGFloat
     /// What is below the page, with the keyboard in it.
     let inset: CGFloat
-    let isWriting: FocusState<Bool>.Binding
+    let isWriting: Binding<Bool>
     let name: LocalizedStringKey
     @ViewBuilder let inside: (FocusState<Bool>.Binding) -> Inside
 

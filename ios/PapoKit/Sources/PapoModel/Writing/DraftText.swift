@@ -46,21 +46,6 @@ public struct DraftText: Equatable, Sendable {
         selectionUtf16 = range.clamped(to: 0..<text.utf16.count)
     }
 
-    /// As `select`, with positions of the text that a view holds. Those that this text does not have
-    /// move nothing: a view may tell of a selection before the edit it belongs to.
-    public mutating func select(_ range: Range<String.Index>) {
-        guard let start = offsetUtf16(of: range.lowerBound),
-            let end = offsetUtf16(of: range.upperBound)
-        else { return }
-        select(start..<end)
-    }
-
-    /// Looks for the position. Converting one that belongs to another text can stop the program.
-    private func offsetUtf16(of position: String.Index) -> Int? {
-        if position == text.endIndex { return text.utf16.count }
-        return zip(text.utf16.indices, 0...).first { index, _ in index == position }?.1
-    }
-
     /// Takes what a text view holds after any edit, with the caret after the change.
     ///
     /// The last selection tells which of two equal stretches was edited, so report it first.

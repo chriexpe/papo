@@ -4,6 +4,7 @@ import SwiftUI
 
 @main
 struct PapoApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @Environment(\.scenePhase) private var phase
     @State private var launch = Launch()
 

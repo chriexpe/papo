@@ -1,0 +1,225 @@
+//! What a search found: asking the server, the pages of its answer, and trying again. What is asked
+//! for, and when there is nothing to ask, is `MessageSearch`'s to say.
+
+import Foundation
+public import Observation
+public import PapoFFI
+
+@MainActor
+@Observable
+public final class FoundMessages {
+    public enum Content: Equatable, Sendable {
+        /// Nothing was asked for yet.
+        case nothing
+        /// The first answer is on its way.
+        case searching
+        case hits
+        case noMatches
+        /// The server did not answer, or there is no connection.
+        case failed
+    }
+
+    /// The messages after the ones that are there.
+    public enum Paging: Equatable, Sendable {
+        case idle
+        case loading
+        case failed
+    }
+
+    public private(set) var content = Content.nothing
+    /// The newest first. Those of the last question stay until the next answer is there.
+    public private(set) var hits: [SearchHit] = []
+    /// Nil while there are no hits.
+    public private(set) var count: FfiSearchCount?
+    public private(set) var paging = Paging.idle
+
+    /// Whether the hits answer an earlier question than the one that was asked last.
+    public var isOutdated: Bool { content == .hits && asked != nil && asked != answered }
+
+    /// Two are the same when the same is looked for in the same place.
+    struct Question: Equatable, Sendable {
+        let raw: String
+        let scope: FfiSearchScope
+        let draft: FfiSearchDraft
+        /// The one that `draft` was read on.
+        let surface: FfiSearch
+
+        nonisolated static func == (one: Self, other: Self) -> Bool {
+            one.raw == other.raw && one.scope == other.scope
+        }
+    }
+
+    /// The pages of one answer. The SDK takes the next one only from the surface and over the
+    /// connection that the answer came by.
+    private struct Pages {
+        let surface: FfiSearch
+        let results: FfiSearchResults
+        let connection: UInt64
+        var next: FfiSearchCursor?
+    }
+
+    /// What the server was asked last, or is about to be asked.
+    private var asked: Question?
+    /// What the hits are for.
+    private var answered: Question?
+    /// Nil when the hits are from a surface that is gone.
+    @ObservationIgnored private var pages: Pages?
+    /// Nil while no answer is awaited.
+    @ObservationIgnored private(set) var asking: Task<Void, Never>?
+    @ObservationIgnored private var isPausing = false
+    @ObservationIgnored private var turning: Task<Void, Never>?
+
+    private let session: FfiSession
+    private let timeZone: FfiTimeZone
+
+    /// The next page is asked for when so many of the hits are left to see.
+    private static let ahead = 10
+
+    init(session: FfiSession, timeZone: TimeZone) {
+        self.session = session
+        self.timeZone = FfiTimeZone(timeZone)
+    }
+
+    // MARK: Asking
+
+    /// Asks after `pause`, unless something else is asked before. The same question is not asked
+    /// twice.
+    func ask(_ question: Question, after pause: Duration?) {
+        guard question != asked || (isPausing && pause == nil) else { return }
+        abandon()
+        asked = question
+        if content != .hits && content != .noMatches { content = .searching }
+        isPausing = pause != nil
+        asking = Task {
+            if let pause {
+                guard (try? await Task.sleep(for: pause)) != nil else { return }
+                isPausing = false
+            }
+            await answer(question)
+        }
+    }
+
+    /// Asks once more, as after there was no answer.
+    public func retry() {
+        guard let question = asked else { return }
+        asked = nil
+        ask(question, after: nil)
+    }
+
+    /// Nothing is asked for, and nothing is shown.
+    func forget() {
+        abandon()
+        asked = nil
+        answered = nil
+        pages = nil
+        hits = []
+        count = nil
+        content = .nothing
+    }
+
+    /// Finds nothing without asking the server, which could only say the same.
+    func findNothing() {
+        forget()
+        content = .noMatches
+    }
+
+    /// Lets go of what is on its way. What was found stays.
+    func abandon() {
+        asking?.cancel()
+        asking = nil
+        isPausing = false
+        turning?.cancel()
+        turning = nil
+        paging = .idle
+        // Without their pages the hits have no end, so they are looked for once more.
+        asked = pages == nil ? nil : answered
+        if content == .searching { content = .nothing }
+    }
+
+    /// The surface is about to go. What was found stays, for as long as its page is out of sight.
+    func leave() {
+        pages = nil
+        abandon()
+    }
+
+    private func answer(_ question: Question) async {
+        while !Task.isCancelled {
+            let connection = session.generation()
+            do {
+                let first = try await question.surface.search(
+                    draft: question.draft, timeZone: timeZone)
+                try Task.checkCancellation()
+                var pages = Pages(
+                    surface: question.surface, results: try first.results(),
+                    connection: connection)
+                let batch = try await rows(of: pages.results.snapshot(), in: pages)
+                pages.next = batch.next
+                self.pages = pages
+                answered = question
+                hits = []
+                add(batch)
+                content = hits.isEmpty ? .noMatches : .hits
+                asking = nil
+                return
+            } catch  where Task.isCancelled {
+                return
+            } catch  where session.generation() != connection {
+                // The answer was lost with its connection. Each turn takes yet another one.
+            } catch {
+                forget()
+                asked = question
+                content = .failed
+                return
+            }
+        }
+    }
+
+    /// `batch`, or the first one after it that has rows: the SDK leaves out what the server found on
+    /// the wrong side of midnight.
+    private func rows(of batch: FfiSearchBatch, in pages: Pages) async throws -> FfiSearchBatch {
+        var batch = batch
+        while batch.items.isEmpty, let next = batch.next {
+            let page = try await pages.surface.page(cursor: next)
+            try Task.checkCancellation()
+            batch = try pages.results.append(page: page)
+        }
+        return batch
+    }
+
+    private func add(_ batch: FfiSearchBatch) {
+        hits += batch.items.compactMap(SearchHit.init)
+        count = hits.isEmpty ? nil : batch.count
+    }
+
+    // MARK: Paging
+
+    /// This hit came on the screen.
+    public func reached(_ hit: SearchHit) {
+        guard paging == .idle, hits.suffix(Self.ahead).contains(where: { $0.id == hit.id })
+        else { return }
+        loadMore()
+    }
+
+    /// Gets the next page, also after it failed. Not while other hits are about to come.
+    public func loadMore() {
+        guard asking == nil, paging != .loading, let pages, let next = pages.next else { return }
+        paging = .loading
+        turning = Task {
+            do {
+                let page = try await pages.surface.page(cursor: next)
+                try Task.checkCancellation()
+                let batch = try await rows(of: pages.results.append(page: page), in: pages)
+                self.pages?.next = batch.next
+                add(batch)
+                paging = .idle
+            } catch  where Task.isCancelled {
+                // Something else was asked for.
+            } catch  where session.generation() != pages.connection {
+                // It goes on only from an answer that came over the new connection.
+                retry()
+            } catch {
+                paging = .failed
+            }
+        }
+    }
+}

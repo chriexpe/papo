@@ -6,6 +6,8 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    /// The app went to the background since it was last in front. Control Center only covers it.
+    @State private var wasAway = false
 
     var body: some View {
         @Bindable var navigation = model.navigation
@@ -24,8 +26,11 @@ struct RootView: View {
             // A connection may have died while the app was suspended.
             case .active:
                 model.accounts.reconnectAll()
-                Task { await model.activity.reload() }
-            case .background: finishWork()
+                if wasAway { Task { await model.activity.reload() } }
+                wasAway = false
+            case .background:
+                wasAway = true
+                finishWork()
             default: break
             }
         }

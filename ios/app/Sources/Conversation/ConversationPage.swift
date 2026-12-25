@@ -268,10 +268,6 @@ struct ConversationPage: View {
                 }
             },
             saveVideos: { videos in
-                // The one that plays holds the download that this needs.
-                if videos.contains(where: { model.video.isAbout($0, of: account) }) {
-                    model.video.close()
-                }
                 model.outcomes.confirm(String(localized: "Saving…"))
                 PictureSaving().save(videos, of: account, outcomes: model.outcomes)
             },

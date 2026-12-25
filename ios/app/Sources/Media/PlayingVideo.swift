@@ -66,8 +66,8 @@ final class PlayingVideo: NSObject {
 
     func pause() { player?.pause() }
 
-    /// Ends it and lets go of its download, for which everything else that wants the file waits. Not
-    /// while it fills the screen: the row under it may go then.
+    /// Ends it and lets go of its download, for which every other player of the file waits. Not while
+    /// it fills the screen: the row under it may go then.
     func close() {
         guard id != nil, !isFullScreen else { return }
         if failure == nil { keepPlace() }
@@ -132,7 +132,7 @@ final class PlayingVideo: NSObject {
             failure = mayWorkLater ? .passing : .lasting
             // Other apps get the sound back, also while it still fills the screen.
             player?.pause()
-            // Whoever opens the file instead needs its download.
+            // Nobody reads it any more.
             stream.close()
         }
     }

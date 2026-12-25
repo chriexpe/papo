@@ -5,8 +5,8 @@
 public import Foundation
 public import PapoFFI
 
-/// Close it when nobody watches any more: as long as it is open, it holds a download that everything
-/// else that wants the same file waits for.
+/// Close it when nobody watches any more: as long as it is open, it holds a download that another
+/// reader of the same file waits for. Saving the file waits for nobody.
 public actor MediaReader {
     /// On a slow connection the next one in turn waits for this much at most.
     static let mostBytes: UInt32 = 64 * 1024

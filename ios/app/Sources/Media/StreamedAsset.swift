@@ -32,7 +32,7 @@ final class StreamedAsset: NSObject {
         self.init(MediaReader(.attachment(id: id), of: session), type: type)
     }
 
-    /// Until then its download holds up everything else that wants the same file.
+    /// Until then its download holds up every other player of the same file.
     func close() {
         for answer in answers.values { answer.cancel() }
         answers = [:]

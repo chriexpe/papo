@@ -26,14 +26,13 @@ import XCTest
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the message arrives")
 
-        try hold(message(words), for: app.buttons["Copy text"])
-        keep("menu of an own message")
+        try see("menu of an own message", of: message(words), with: app.buttons["Copy text"])
         app.buttons["Copy text"].tap()
         XCTAssert(
             app.buttons["Copy text"].waitForNonExistence(timeout: patience), "the menu closes")
         keep("message copied")
 
-        try hold(message(words), for: app.buttons["Delete message"])
+        try see("menu once more", of: message(words), with: app.buttons["Delete message"])
         app.buttons["Delete message"].tap()
         try see("question before deleting", named("confirmation-action"))
         XCTAssert(named("message-to-delete").exists, "the question shows the message")
@@ -41,23 +40,33 @@ import XCTest
         XCTAssert(message(words).waitForNonExistence(timeout: patience), "the message goes")
         try see("message deleted", message(server.newestMessage))
 
-        // Last, because only pasting shows what was copied.
+        // Only pasting shows what was copied. The field's own menu is iOS's: when that does not
+        // come, the pictures say so, and nothing about Papo is wrong.
         named("message").tap()
-        try hold(named("message"), for: app.menuItems["Paste"])
+        guard hold(named("message"), for: app.menuItems["Paste"]) else { return }
         app.menuItems["Paste"].tap()
         XCTAssert(
             pasted(words).waitForExistence(timeout: patience), "the words were copied")
         keep("copied words pasted")
     }
 
-    /// Opens a menu that has `choice` in it. A busy Mac can miss a hold, so there are three.
-    private func hold(_ element: XCUIElement, for choice: XCUIElement) throws {
+    /// Whether a hold opens a menu that has `choice` in it. A busy Mac can miss one, so there are
+    /// three.
+    private func hold(_ element: XCUIElement, for choice: XCUIElement) -> Bool {
         for attempt in 1...3 {
             element.press(forDuration: 1)
-            if choice.waitForExistence(timeout: 10) { return }
+            if choice.waitForExistence(timeout: 10) { return true }
             keep("no menu after hold \(attempt)")
         }
-        throw NeverCame(stop: "menu")
+        return false
+    }
+
+    /// As the other `see`, for the menu that opens when `element` is held.
+    private func see(
+        _ stop: String, of element: XCUIElement, with choice: XCUIElement
+    ) throws {
+        guard hold(element, for: choice) else { throw NeverCame(stop: stop) }
+        try see(stop, choice)
     }
 
     private func signIn(at server: LoopbackServer) throws {

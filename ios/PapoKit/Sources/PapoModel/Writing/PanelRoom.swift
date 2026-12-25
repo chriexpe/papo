@@ -46,9 +46,30 @@ public struct PanelRoom: Equatable, Sendable {
     public var lowHeight: CGFloat { usualKeyboard - Self.gap }
 
     /// Of the panel, which reaches over the messages when that is more than `reserved`. `free` is the
-    /// height of the page above the composer.
-    public func height(free: CGFloat) -> CGFloat {
+    /// height of the page above the composer, and `pulled` how far a finger has pulled the panel's
+    /// edge up.
+    public func height(free: CGFloat, pulled: CGFloat = 0) -> CGFloat {
+        guard panel != .closed else { return 0 }
+        let heights = heights(free: free)
+        let resting = panel == .tall ? heights.upperBound : heights.lowerBound
+        return min(max(resting + pulled, heights.lowerBound), heights.upperBound)
+    }
+
+    /// What a finger that pulled the edge up by `pulled` leaves behind. It goes on the way it was
+    /// going, or to the nearer height after a slow pull.
+    public func panel(free: CGFloat, pulled: CGFloat, upwardPerSecond speed: CGFloat) -> Panel {
+        guard panel != .closed else { return .closed }
+        if abs(speed) > 250 { return speed > 0 ? .tall : .low }
+        let heights = heights(free: free)
+        let middle = (heights.lowerBound + heights.upperBound) / 2
+        return height(free: free, pulled: pulled) < middle ? .low : .tall
+    }
+
+    /// Of a low panel and of a tall one.
+    private func heights(free: CGFloat) -> ClosedRange<CGFloat> {
         let low = max(0, reserved - Self.gap)
-        return panel == .tall ? max(low, free * 0.88 - Self.gap) : low
+        let tall = max(low, free * 0.88 - Self.gap)
+        // Under a search the keyboard is where a low panel would be. That comes back once it is gone.
+        return (panel == .tall ? min(lowHeight, tall) : low)...tall
     }
 }

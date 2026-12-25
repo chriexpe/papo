@@ -13,10 +13,16 @@ struct EmojiGrid: View {
     /// Set to the section at the upper edge.
     @Binding var current: EmojiSection?
     let pick: (FfiReactionEmoji) -> Void
+    /// A finger pulled the grid up, or down from its beginning.
+    let pulled: ((_ isUp: Bool) -> Void)?
 
+    /// Where the grid was when a finger began to move it.
+    @State private var pullStart: CGFloat?
     @State private var motion = EmojiMotion()
 
     static let rowHeight: CGFloat = 44
+    /// Less than this is no pull, only an unsteady finger.
+    private static let leastPull: CGFloat = 16
 
     var body: some View {
         ScrollView {
@@ -34,13 +40,26 @@ struct EmojiGrid: View {
         }
         .scrollPosition($position)
         .scrollDismissesKeyboard(.immediately)
-        .onScrollPhaseChange { _, phase in motion.follow(isScrolling: phase != .idle) }
+        .onScrollPhaseChange { before, phase, context in
+            motion.follow(isScrolling: phase != .idle)
+            followPull(from: before, to: phase, at: context.geometry.contentOffset.y)
+        }
         .onScrollGeometryChange(for: EmojiSection?.self) { [rows] geometry in
             rows.section(atRow: Int((geometry.contentOffset.y / Self.rowHeight).rounded(.down)))
         } action: { _, section in
             current = section
         }
         .mask { fadingTop }
+    }
+
+    private func followPull(from before: ScrollPhase, to phase: ScrollPhase, at place: CGFloat) {
+        if phase == .interacting {
+            pullStart = pullStart ?? place
+        } else if before == .interacting, let start = pullStart {
+            pullStart = nil
+            if place > start + Self.leastPull { pulled?(true) }
+            if start <= 0, place < -Self.leastPull { pulled?(false) }
+        }
     }
 
     /// The rows go out under what stands above them. They do so up to the edge of the screen, or of

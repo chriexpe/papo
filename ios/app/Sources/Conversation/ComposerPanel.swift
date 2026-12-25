@@ -23,6 +23,12 @@ final class ComposerPanel {
         guard isOpen else { return }
         withAnimation(Self.motion) { state = .closed }
     }
+
+    /// For what is in it, which a finger can pull at as well as at the panel's edge.
+    func resize(toTall isTall: Bool) {
+        guard isOpen else { return }
+        withAnimation(Self.motion) { state = isTall ? .tall : .low }
+    }
 }
 
 extension View {
@@ -50,6 +56,9 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
     @ViewBuilder let inside: (FocusState<Bool>.Binding) -> Inside
 
     @FocusState private var isSearching: Bool
+    /// How far a finger has pulled the edge up. Nothing again when iOS takes the finger away.
+    @GestureState(resetTransaction: Transaction(animation: ComposerPanel.motion))
+    private var pulled: CGFloat = 0
     /// The least that was below the page, which is what there is without a keyboard.
     @State private var leastInset = CGFloat.infinity
     @State private var composerHeight: CGFloat = 0
@@ -88,10 +97,10 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
             }
         }
         .onChange(of: isSearching) {
-            if isSearching { withAnimation(ComposerPanel.motion) { panel.state = .tall } }
+            if isSearching { panel.resize(toTall: true) }
         }
-        .onChange(of: panel.isOpen) { _, isOpen in
-            if !isOpen { isSearching = false }
+        .onChange(of: panel.isTall) { _, isTall in
+            if !isTall { isSearching = false }
         }
         // The keyboard takes the panel's place, and there is nothing left of the panel then.
         .onChange(of: isWriting.wrappedValue && keyboard > 0) { _, isTyping in
@@ -103,8 +112,9 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
 
     /// Always there, as high as nothing while it is closed: what comes new has no size to grow from.
     private var glass: some View {
-        let height = room.height(free: pageHeight - composerHeight)
-        return ZStack {
+        let height = room.height(free: free, pulled: pulled)
+        return VStack(spacing: 0) {
+            grabber
             if panel.isOpen || isFilled { inside($isSearching) }
         }
         // What is in it does not shrink with it, or it would be empty before it is gone.
@@ -128,6 +138,31 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
+
+    private var free: CGFloat { pageHeight - composerHeight }
+
+    /// VoiceOver does without it: everything can be reached at either height.
+    private var grabber: some View {
+        Capsule()
+            .fill(Color.papoMuted.opacity(0.5))
+            .frame(width: 36, height: 4)
+            .frame(maxWidth: .infinity)
+            .frame(height: 20)
+            // Higher than it looks, under what comes next.
+            .contentShape(.rect.inset(by: -12))
+            .gesture(
+                // On the screen: the grabber itself moves along.
+                DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                    .updating($pulled) { drag, pulled, _ in pulled = -drag.translation.height }
+                    .onEnded { drag in
+                        let next = room.panel(
+                            free: free, pulled: -drag.translation.height,
+                            upwardPerSecond: -drag.velocity.height)
+                        panel.resize(toTall: next == .tall)
+                    }
+            )
+            .accessibilityHidden(true)
+    }
 
     /// With a hardware keyboard none comes to take the panel's place.
     private func closeWithoutKeyboard() async {

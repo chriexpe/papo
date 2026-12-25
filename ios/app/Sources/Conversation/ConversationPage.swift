@@ -175,7 +175,8 @@ struct ConversationPage: View {
                     visit.goToNewest()
                 }
                 .composerPanel(panel, on: page, isWriting: $isWriting, name: "Emoji") {
-                    ComposerEmoji(composer: composer, account: account, isSearching: $0)
+                    ComposerEmoji(
+                        composer: composer, account: account, panel: panel, isSearching: $0)
                 }
             }
         }

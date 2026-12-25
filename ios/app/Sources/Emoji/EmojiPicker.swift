@@ -9,19 +9,23 @@ struct EmojiPicker: View {
     private let account: OpenAccount
     private let isSearchFocused: FocusState<Bool>.Binding
     private let pick: (FfiReactionEmoji) -> Void
+    private let pulled: ((_ isUp: Bool) -> Void)?
 
     @Environment(AppModel.self) private var model
     @State private var shelf: EmojiShelf
     @State private var position = ScrollPosition(edge: .top)
     @State private var current: EmojiSection?
 
+    /// `pulled` hears that a finger has pulled the grid up, or down from its beginning. A sheet of
+    /// Apple's sees that by itself.
     init(
         account: OpenAccount, isSearchFocused: FocusState<Bool>.Binding,
-        pick: @escaping (FfiReactionEmoji) -> Void
+        pick: @escaping (FfiReactionEmoji) -> Void, pulled: ((_ isUp: Bool) -> Void)? = nil
     ) {
         self.account = account
         self.isSearchFocused = isSearchFocused
         self.pick = pick
+        self.pulled = pulled
         _shelf = State(initialValue: EmojiShelf(of: account))
     }
 
@@ -45,7 +49,7 @@ struct EmojiPicker: View {
                 } else {
                     EmojiGrid(
                         rows: rows, account: account, server: server, position: $position,
-                        current: $current, pick: pick)
+                        current: $current, pick: pick, pulled: pulled)
                 }
             }
             // What is found next starts at the top again, and so does everything after a search.

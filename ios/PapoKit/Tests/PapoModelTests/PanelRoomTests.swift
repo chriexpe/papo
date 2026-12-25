@@ -51,6 +51,41 @@ import Testing
         #expect(height(free: 320, keyboard: 0) == 300)
     }
 
+    @Test func thePanelFollowsTheFingerBetweenItsTwoHeights() {
+        func height(_ panel: PanelRoom.Panel, pulled: CGFloat) -> CGFloat {
+            PanelRoom(panel, keyboard: 0, usualKeyboard: 312, forMessage: false)
+                .height(free: 600, pulled: pulled)
+        }
+        #expect(height(.low, pulled: 100) == 400)
+        #expect(height(.low, pulled: 400) == 516)
+        #expect(height(.low, pulled: -100) == 300)
+        #expect(height(.tall, pulled: -100) == 416)
+        #expect(height(.closed, pulled: 100) == 0)
+    }
+
+    @Test func aPanelLetGoOffGoesOnOrToTheNearerHeight() {
+        func panel(
+            from panel: PanelRoom.Panel, pulled: CGFloat, speed: CGFloat = 0
+        ) -> PanelRoom.Panel {
+            PanelRoom(panel, keyboard: 0, usualKeyboard: 312, forMessage: false)
+                .panel(free: 600, pulled: pulled, upwardPerSecond: speed)
+        }
+        // Between 300 and 516.
+        #expect(panel(from: .low, pulled: 100) == .low)
+        #expect(panel(from: .low, pulled: 120) == .tall)
+        #expect(panel(from: .tall, pulled: -120) == .low)
+        #expect(panel(from: .low, pulled: 20, speed: 300) == .tall)
+        #expect(panel(from: .tall, pulled: -20, speed: -300) == .low)
+        #expect(panel(from: .closed, pulled: 200, speed: 300) == .closed)
+    }
+
+    @Test func overASearchesKeyboardAPanelOnlyShrinksWithASwipe() {
+        let room = PanelRoom(.tall, keyboard: 312, usualKeyboard: 312, forMessage: false)
+        #expect(room.height(free: 300, pulled: -200) == 252)
+        #expect(room.panel(free: 300, pulled: -200, upwardPerSecond: 0) == .tall)
+        #expect(room.panel(free: 300, pulled: -200, upwardPerSecond: -300) == .low)
+    }
+
     @Test func aClosedPanelTakesNoRoom() {
         let room = PanelRoom(.closed, keyboard: 0, usualKeyboard: 312, forMessage: false)
         #expect(room.reserved == 0)

@@ -125,7 +125,7 @@ fn source_path(source: &FfiOwnedGifSource) -> String {
     }
 }
 
-fn fixture_gif(variant: u8) -> Vec<u8> {
+pub(super) fn fixture_gif(variant: u8) -> Vec<u8> {
     vec![
         b'G', b'I', b'F', b'8', b'9', b'a', 1, 0, 1, 0, 0x80, 0, 0, variant, 0, 0, 255, 255, 255,
         0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 0x01, 0, 0x3b,

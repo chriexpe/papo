@@ -1,9 +1,44 @@
-//! Owns counted live gateway presence and bounded updates; leaves identity and socket ownership outside.
+//! Owns counted live gateway presence, what tests state in its place and bounded updates; leaves
+//! identity and socket ownership outside.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
+
+use crate::{Error, TestServer};
+
+impl TestServer {
+    /// States what everyone hears about this person from now on, whether or not they are connected,
+    /// and announces it: `status` is `online`, `away`, `busy` or `offline`. Before a sign-in it is
+    /// part of the first `presence_sync`, and it stays through reconnections. As on the backend, the
+    /// announcement carries the nickname that the person has by now.
+    ///
+    /// # Errors
+    /// Returns [`Error::Configuration`] for a status the backend does not have.
+    pub async fn set_presence(
+        &self,
+        user_id: &str,
+        status: &str,
+        status_message: Option<&str>,
+    ) -> Result<(), Error> {
+        if !["online", "away", "busy", "offline"].contains(&status) {
+            return Err(Error::Configuration);
+        }
+        let mut state = self.state.lock().await;
+        let nickname = state
+            .resources
+            .profiles
+            .get(user_id)
+            .and_then(|profile| profile.nickname.as_deref().map(str::to_owned));
+        let stated = Stated {
+            status: status.to_owned(),
+            message: status_message.map(str::to_owned),
+        };
+        state.presence.state(user_id, nickname.as_deref(), stated);
+        Ok(())
+    }
+}
 
 #[derive(Clone)]
 pub(crate) struct Update {
@@ -30,8 +65,16 @@ impl Update {
     }
 }
 
+/// What a test says of someone. It wins over what their connections say.
+#[derive(Clone)]
+struct Stated {
+    status: String,
+    message: Option<String>,
+}
+
 pub(crate) struct Presence {
     connections: BTreeMap<String, usize>,
+    stated: BTreeMap<String, Stated>,
     updates: broadcast::Sender<Update>,
 }
 
@@ -40,6 +83,7 @@ impl Presence {
         let (updates, _) = broadcast::channel(256);
         Self {
             connections: BTreeMap::new(),
+            stated: BTreeMap::new(),
             updates,
         }
     }
@@ -56,7 +100,7 @@ impl Presence {
     ) -> (Value, broadcast::Receiver<Update>) {
         let count = self.connections.entry(user_id.to_owned()).or_default();
         *count += 1;
-        if *count == 1 {
+        if *count == 1 && !self.stated.contains_key(user_id) {
             self.emit(None, update(user_id, "online"));
         }
         let updates = self.updates.subscribe();
@@ -64,14 +108,16 @@ impl Presence {
         for member_id in voice_by_user.keys() {
             users.insert(member_id.as_str());
         }
+        users.extend(self.stated.keys().map(String::as_str));
         let members: Vec<_> = users
             .into_iter()
             .map(|member_id| {
                 let channels = voice_by_user.get(member_id).cloned().unwrap_or_default();
+                let stated = self.stated.get(member_id);
                 json!({
                     "user_id": member_id,
-                    "status": "online",
-                    "status_message": null,
+                    "status": stated.map_or("online", |stated| stated.status.as_str()),
+                    "status_message": stated.and_then(|stated| stated.message.as_deref()),
                     "user_voice": channels,
                 })
             })
@@ -80,6 +126,14 @@ impl Presence {
             json!({"type": "presence_sync", "members": members}),
             updates,
         )
+    }
+
+    fn state(&mut self, user_id: &str, nickname: Option<&str>, stated: Stated) {
+        let mut announced = update(user_id, &stated.status);
+        announced["status_message"] = json!(stated.message);
+        announced["nickname"] = json!(nickname);
+        self.emit(None, announced);
+        self.stated.insert(user_id.to_owned(), stated);
     }
 
     pub(crate) fn user_registered(&self, user_id: &str) {
@@ -120,7 +174,9 @@ impl Presence {
         *count -= 1;
         if *count == 0 {
             self.connections.remove(user_id);
-            self.emit(None, update(user_id, "offline"));
+            if !self.stated.contains_key(user_id) {
+                self.emit(None, update(user_id, "offline"));
+            }
         }
     }
 }
@@ -159,6 +215,56 @@ mod tests {
         ));
         presence.leave("member");
         assert_eq!(updates.try_recv().unwrap().payload["status"], "offline");
+    }
+
+    fn away() -> Stated {
+        Stated {
+            status: "away".into(),
+            message: Some("Back at four".into()),
+        }
+    }
+
+    #[test]
+    fn without_a_statement_only_the_connected_are_told_of() {
+        let mut presence = Presence::new();
+        let (snapshot, _) = presence.join("member");
+        assert_eq!(
+            snapshot,
+            json!({"type": "presence_sync", "members": [{
+                "user_id": "member", "status": "online", "status_message": null, "user_voice": [],
+            }]})
+        );
+    }
+
+    #[test]
+    fn a_statement_is_announced_and_waits_for_those_who_come_later() {
+        let mut presence = Presence::new();
+        let (_, mut updates) = presence.join("reader");
+        presence.state("member", Some("Lia"), away());
+        let announced = updates.try_recv().unwrap().payload;
+        assert_eq!(announced["status"], "away");
+        assert_eq!(announced["status_message"], "Back at four");
+        assert_eq!(announced["nickname"], "Lia");
+        let (snapshot, _) = presence.join("later");
+        let member = &snapshot["members"][1];
+        assert_eq!(member["user_id"], "member");
+        assert_eq!(member["status"], "away");
+        assert_eq!(member["status_message"], "Back at four");
+    }
+
+    #[test]
+    fn a_statement_wins_over_connections() {
+        let mut presence = Presence::new();
+        let (_, mut updates) = presence.join("reader");
+        presence.state("member", Some("Lia"), away());
+        updates.try_recv().unwrap();
+        let (snapshot, _) = presence.join("member");
+        assert_eq!(snapshot["members"][0]["status"], "away");
+        presence.leave("member");
+        assert!(matches!(
+            updates.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
     }
 }
 

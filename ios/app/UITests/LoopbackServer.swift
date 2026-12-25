@@ -13,6 +13,17 @@ final class LoopbackServer: Sendable {
     /// How the first message begins that `receiveDirectMessages` leaves in the first of the list.
     static let firstDirectMessage = "Message 1000001:"
 
+    /// What the notifications say that `notify` leaves.
+    enum Notice {
+        /// Comes last, and only when `notify` is asked for it.
+        static let late = "Supper is on the table"
+        /// Names the account. A message further up in the first channel says the same.
+        static let mention = "The dough has risen"
+        static let direct = "I saved you a slice"
+        /// Was read already.
+        static let read = "Thanks for the recipe"
+    }
+
     let address: String
     /// How the newest message of its first channel begins.
     let newestMessage: String
@@ -63,6 +74,37 @@ final class LoopbackServer: Sendable {
         try await proof.editMessage(
             server: .primary, id: newest,
             content: "@mention(<@\(person)>) has the oven until four.")
+    }
+
+    /// Leaves the account notifications of today and one of long ago, whose channel is gone. The app
+    /// hears of them only when it asks.
+    func notify(alsoLate: Bool = false) async throws {
+        let direct = try await proof.setDirectConversations(server: .primary, members: [1, 2])
+        let channel = proof.channelIds(server: .primary)[0]
+        // The newest page of the channel has it, and its end leaves no room for it.
+        let mention = try proof.messageIds(server: .primary, channel: 0)[60]
+        try await proof.editMessage(
+            server: .primary, id: mention, content: Notice.mention + ", come and see!")
+        let now = Int64(Date.now.timeIntervalSince1970)
+        func notice(
+            _ content: String, in channelId: String, by member: UInt32? = nil, minutesAgo: Int64,
+            of messageId: String? = nil, isRead: Bool = false
+        ) -> FfiProofNotification {
+            FfiProofNotification(
+                channelId: channelId, messageId: messageId, member: member,
+                mentionsAccount: messageId != nil, content: content, isRead: isRead,
+                createdAtUs: (now - minutesAgo * 60) * 1_000_000)
+        }
+        var notices = [
+            notice(Notice.mention, in: channel, by: 3, minutesAgo: 4, of: mention),
+            notice(Notice.direct, in: direct[0], by: 1, minutesAgo: 9),
+            notice(Notice.read, in: direct[1], by: 2, minutesAgo: 12, isRead: true),
+            notice(
+                "", in: "99999999-9999-4999-8999-999999999999", minutesAgo: 9 * 24 * 60,
+                isRead: true),
+        ]
+        if alsoLate { notices.append(notice(Notice.late, in: channel, by: 4, minutesAgo: 1)) }
+        try await proof.setNotifications(server: .primary, notifications: notices)
     }
 
     func shutDown() throws {

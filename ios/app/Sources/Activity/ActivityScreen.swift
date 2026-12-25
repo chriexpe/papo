@@ -76,7 +76,6 @@ private struct FilterPicker: View {
         }
         .pickerStyle(.segmented)
         .padding(.top, 8)
-        .accessibilityIdentifier("activity-filter")
     }
 }
 

@@ -1,11 +1,11 @@
-//! Blocking the person of a profile, or taking it back. What did not go through is said in the profile
-//! while that shows, and in the pill at the top after that.
+//! Blocking a person from the place that shows them, or taking it back. What did not go through is said
+//! there while that place shows, and in the pill at the top after that.
 
 import PapoModel
 import SwiftUI
 
 @Observable
-final class ProfileBlocking {
+final class PersonBlocking {
     /// What can be tried again.
     private(set) var failed: BlockingStep?
 
@@ -15,7 +15,7 @@ final class ProfileBlocking {
 
     func disappear() { isShown = false }
 
-    /// Goes on when the profile closes: the person decided it.
+    /// Goes on when that place closes: it was decided.
     func perform(
         _ step: BlockingStep, on userId: String, by account: OpenAccount, in model: AppModel
     ) {

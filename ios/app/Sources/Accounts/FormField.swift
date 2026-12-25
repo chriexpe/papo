@@ -1,4 +1,4 @@
-//! A text field of the account forms with its name above it, and the one for passwords.
+//! A text field of the account forms with its name above it, and those for addresses and passwords.
 
 import SwiftUI
 
@@ -23,6 +23,16 @@ struct FormField<Input: View>: View {
                 .contentShape(.capsule)
                 .onTapGesture(perform: focus)
         }
+    }
+}
+
+extension View {
+    /// How an address is typed: nothing capitalises it or corrects it.
+    func typesAddress() -> some View {
+        textContentType(.URL)
+            .keyboardType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
     }
 }
 

@@ -2,6 +2,7 @@
 
 import Foundation
 import PapoFFI
+import Testing
 
 @testable import PapoModel
 
@@ -28,15 +29,26 @@ extension Data {
         base64Encoded:
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     )!
+
+    /// `png` with a comment in it.
+    static let commentedPng = Data(
+        base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC3RFWHRDb21tZW50AFJ1YYNP5W0AAAANSURBVHjaY2T4z1APAAOGAYBaNH1rAAAAAElFTkSuQmCC"
+    )!
+
+    /// How a photo in the iPhone's own format begins.
+    static let heicHead =
+        Data([0, 0, 0, 24]) + Data("ftypheic".utf8) + Data([0, 0, 0, 0]) + Data("mif1heic".utf8)
 }
 
 /// Runs `body` with the field of the first channel, and stores its draft in the end.
 @MainActor
 func withComposer(
+    settings: DeviceSettings = DeviceSettings(),
     body: @MainActor (FfiProductionProof, FfiSession, Composer) async throws -> Void
 ) async throws {
     try await withProofServer { proof, session in
-        let composer = try proof.composer(session)
+        let composer = try proof.composer(session, settings: settings)
         await composer.load()
         try await body(proof, session, composer)
         await composer.saveNow()
@@ -47,9 +59,11 @@ extension FfiProductionProof {
     /// Another field of the first channel. It did not read the stored draft yet, and stores only
     /// when told to.
     @MainActor
-    func composer(_ session: FfiSession) throws -> Composer {
+    func composer(
+        _ session: FfiSession, settings: DeviceSettings = DeviceSettings()
+    ) throws -> Composer {
         try Composer(
-            session: session, channelId: channelIds(server: .primary)[0],
+            session: session, channelId: channelIds(server: .primary)[0], settings: settings,
             saveDelay: .seconds(600))
     }
 }
@@ -70,6 +84,36 @@ extension Composer {
                 return PickedFile(name: name, bytes: Data("bytes of \(name)".utf8))
             }
         }
+    }
+
+    /// Attaches one file and waits until the SDK has it.
+    func attached(_ name: String, _ bytes: Data) async throws -> DraftAttachment {
+        attach(name: name) { PickedFile(name: name, bytes: bytes) }
+        try await eventually { self.hasItsFiles }
+        return try #require(draft.attachments.last)
+    }
+
+    /// The files of the message that is sent now, as the server has them. `meanwhile` runs once it is
+    /// on its way.
+    func sentFiles(
+        in session: FfiSession, meanwhile: () async -> Void = {}
+    ) async throws -> [FfiAttachment] {
+        var files: [FfiAttachment] = []
+        try await session.withTimeline(channelId: channelId) { timeline in
+            let state = TimelineState()
+            let following = Task { try await state.follow(timeline, of: session) }
+            try await eventually { !state.messageIds.isEmpty }
+            send()
+            await meanwhile()
+            try await eventually {
+                let row = state.image?.rows.last { $0.message?.isOwn == true }?.message
+                files = row?.attachments ?? []
+                return !files.isEmpty
+            }
+            following.cancel()
+            try await following.value
+        }
+        return files
     }
 
     /// Attaches a file of this size that takes no room on the disk.

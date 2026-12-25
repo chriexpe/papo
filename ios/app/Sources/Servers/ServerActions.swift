@@ -67,6 +67,7 @@ extension AppModel {
     /// Lands on Servers: the server may have nobody signed in any more.
     func signOut(_ account: FfiSavedAccount) {
         navigation.place = .servers
+        navigation.close(pagesOf: account.id)
         Task {
             do throws(LeavingProblem) {
                 try await client.signOut(account.id)

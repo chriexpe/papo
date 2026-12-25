@@ -50,6 +50,10 @@ public final class DraftAttachment: Identifiable {
         original = stored
     }
 
+    /// Whether it is still to be found out if its metadata goes, for which its composer looks into the
+    /// file once it is there.
+    public var isUndecided: Bool { options.isUndecided }
+
     var isFailed: Bool {
         if case .failed = state { true } else { false }
     }
@@ -66,7 +70,9 @@ public final class DraftAttachment: Identifiable {
             do {
                 let file = try await load()
                 if !file.name.isEmpty {
+                    let wasUndecided = isUndecided
                     options = AttachmentOptions(name: file.name.asFileName)
+                    if wasUndecided { options.leaveMetadataOpen() }
                 }
                 let size = UInt64(file.bytes.count)
                 guard size <= attachmentLimitBytes() else {

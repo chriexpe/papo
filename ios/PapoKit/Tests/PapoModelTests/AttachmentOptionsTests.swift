@@ -65,48 +65,18 @@ import Testing
 /// The options on their way through the SDK to the server.
 @MainActor
 @Suite struct ChosenAttachmentOptionsTests {
-    /// Attaches one file and waits until the SDK has it.
-    private func attach(
-        _ name: String, _ bytes: Data, to composer: Composer
-    ) async throws -> DraftAttachment {
-        composer.attach(name: name) { PickedFile(name: name, bytes: bytes) }
-        try await eventually { composer.hasItsFiles }
-        return try #require(composer.draft.attachments.last)
-    }
-
-    /// The files of the message that `composer` sends now, as the server has them.
-    private func sent(
-        from composer: Composer, in session: FfiSession
-    ) async throws -> [FfiAttachment] {
-        var files: [FfiAttachment] = []
-        try await session.withTimeline(channelId: composer.channelId) { timeline in
-            let state = TimelineState()
-            let following = Task { try await state.follow(timeline, of: session) }
-            try await eventually { !state.messageIds.isEmpty }
-            composer.send()
-            try await eventually {
-                let row = state.image?.rows.last { $0.message?.isOwn == true }?.message
-                files = row?.attachments ?? []
-                return !files.isEmpty
-            }
-            following.cancel()
-            try await following.value
-        }
-        return files
-    }
-
     @Test(.timeLimit(.minutes(1)))
     func theNameAndTheSpoilerReachTheServer() async throws {
         try await withComposer { _, session, composer in
-            _ = try await attach("first.png", .png, to: composer)
-            let photo = try await attach("IMG_0042.png", .png, to: composer)
+            _ = try await composer.attached("first.png", .png)
+            let photo = try await composer.attached("IMG_0042.png", .png)
             var options = photo.options
             options.stem = "Bread"
             options.isSpoiler = true
             composer.apply(options, to: photo)
             #expect(composer.fileNames == ["first.png", "Bread.png"])
 
-            let files = try await sent(from: composer, in: session)
+            let files = try await composer.sentFiles(in: session)
             #expect(files.map(\.originalFileName) == ["first.png", "Bread.png"])
             #expect(files.map(\.spoiler) == [false, true])
         }
@@ -120,8 +90,8 @@ import Testing
                 let following = Task { try await state.follow(timeline, of: session) }
                 try await eventually { !state.messageIds.isEmpty }
                 let hold = try await proof.holdSend(server: .primary, channel: 0)
-                _ = try await attach("first.png", .png, to: composer)
-                let photo = try await attach("second.png", .png, to: composer)
+                _ = try await composer.attached("first.png", .png)
+                let photo = try await composer.attached("second.png", .png)
                 var options = photo.options
                 options.isSpoiler = true
                 composer.apply(options, to: photo)
@@ -141,7 +111,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func withoutItsMetadataAPictureGoesUnderTheNameThatWasShown() async throws {
         try await withComposer { _, session, composer in
-            let photo = try await attach("IMG_0042.png", .commentedPng, to: composer)
+            let photo = try await composer.attached("IMG_0042.png", .commentedPng)
             #expect(await composer.canRemoveMetadata(from: photo))
             var options = photo.options
             options.removeMetadata(true)
@@ -149,7 +119,7 @@ import Testing
             let shown = photo.name
             #expect(shown != "IMG_0042.png" && shown.hasSuffix(".png"))
 
-            let files = try await sent(from: composer, in: session)
+            let files = try await composer.sentFiles(in: session)
             #expect(files.map(\.originalFileName) == [shown])
             #expect(files.map(\.sizeBytes) == [Int64(Data.png.count)])
         }
@@ -158,7 +128,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aStoredDraftKeepsTheOptionsAndTheyCanBeChangedAgain() async throws {
         try await withComposer { proof, session, writer in
-            let photo = try await attach("IMG_0042.png", .commentedPng, to: writer)
+            let photo = try await writer.attached("IMG_0042.png", .commentedPng)
             var options = photo.options
             options.isSpoiler = true
             options.removeMetadata(true)
@@ -176,7 +146,7 @@ import Testing
             changed.removeMetadata(false)
             changed.stem = "Bread"
             composer.apply(changed, to: restored)
-            let files = try await sent(from: composer, in: session)
+            let files = try await composer.sentFiles(in: session)
             #expect(files.map(\.originalFileName) == ["Bread.png"])
             #expect(files.map(\.spoiler) == [false])
             #expect(files.map(\.sizeBytes) == [Int64(Data.commentedPng.count)])
@@ -186,9 +156,9 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func whatTheSDKCannotCleanOffersNoRemoval() async throws {
         try await withComposer { _, _, composer in
-            let text = try await attach("notes.txt", Data("flour".utf8), to: composer)
+            let text = try await composer.attached("notes.txt", Data("flour".utf8))
             #expect(await !composer.canRemoveMetadata(from: text))
-            let photo = try await attach("photo.heic", .heicHead, to: composer)
+            let photo = try await composer.attached("photo.heic", .heicHead)
             #expect(await !composer.canRemoveMetadata(from: photo))
         }
     }
@@ -197,7 +167,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aPictureThatCannotBeCleanedAfterAllComesBackAndSaysWhy() async throws {
         try await withComposer { _, session, composer in
-            let photo = try await attach("photo.png", .brokenSidewaysPng, to: composer)
+            let photo = try await composer.attached("photo.png", .brokenSidewaysPng)
             #expect(await composer.canRemoveMetadata(from: photo))
             var options = photo.options
             options.removeMetadata(true)
@@ -211,7 +181,7 @@ import Testing
             options.removeMetadata(false)
             composer.apply(options, to: photo)
             #expect(composer.problem == nil)
-            let files = try await sent(from: composer, in: session)
+            let files = try await composer.sentFiles(in: session)
             #expect(files.map(\.originalFileName) == ["photo.png"])
         }
     }
@@ -219,7 +189,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aFileThatWasTakenOutIsNotChangedAnyMore() async throws {
         try await withComposer { _, _, composer in
-            let photo = try await attach("a.png", .png, to: composer)
+            let photo = try await composer.attached("a.png", .png)
             composer.remove(photo)
             var options = photo.options
             options.stem = "b"
@@ -230,16 +200,6 @@ import Testing
 }
 
 extension Data {
-    /// `png` with a comment in it.
-    fileprivate static let commentedPng = Data(
-        base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC3RFWHRDb21tZW50AFJ1YYNP5W0AAAANSURBVHjaY2T4z1APAAOGAYBaNH1rAAAAAElFTkSuQmCC"
-    )!
-
-    /// How a photo in the iPhone's own format begins.
-    fileprivate static let heicHead =
-        Data([0, 0, 0, 24]) + Data("ftypheic".utf8) + Data([0, 0, 0, 0]) + Data("mif1heic".utf8)
-
     /// A pixel that a camera took on its side, with nothing in it that can be decoded.
     fileprivate static let brokenSidewaysPng = Data(
         base64Encoded:

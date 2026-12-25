@@ -83,13 +83,18 @@ public final class AddingServer {
     }
 
     private func show(_ problem: AddServerProblem, from server: FfiServerAddress) {
-        switch problem {
-        case .notSetUp:
+        if problem == .notSetUp {
             setup = ServerSetup(client: client, typed: server.canonical)
-        case .unreachable where ServerHost(address: server.canonical).isOnLocalNetwork:
-            answer = .localNetwork
-        case .invalidAddress, .unreachable, .notPapo, .failed:
-            answer = .failed(problem)
+        } else {
+            answer = Line(problem, from: server)
         }
+    }
+}
+
+extension AddingServer.Line {
+    /// What to say about the server at an address that could not be added.
+    init(_ problem: AddServerProblem, from server: FfiServerAddress) {
+        let isNear = ServerHost(address: server.canonical).isOnLocalNetwork
+        self = problem == .unreachable && isNear ? .localNetwork : .failed(problem)
     }
 }

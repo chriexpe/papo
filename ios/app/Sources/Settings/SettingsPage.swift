@@ -8,7 +8,6 @@ struct SettingsPage<Content: View>: View {
     /// Sections whose rows are all a `settingsRow`.
     @ViewBuilder let content: Content
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.soughtSetting) private var sought
     @State private var lit: Setting?
 
@@ -17,13 +16,29 @@ struct SettingsPage<Content: View>: View {
             List { content }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
-                .placeBar { title }
+                .placeBar { PageTitle(name: name) }
                 .environment(\.litSetting, lit)
                 .task { await lightSought(in: list) }
         }
     }
 
-    private var title: some View {
+    private func lightSought(in list: ScrollViewProxy) async {
+        // Not once more when the person comes back from a page further inside.
+        guard let sought, lit == nil else { return }
+        list.scrollTo(sought, anchor: .center)
+        lit = sought
+        try? await Task.sleep(for: .seconds(2.2))
+        withAnimation(.smooth) { lit = nil }
+    }
+}
+
+/// What the top pill says on a page: its name after the way back.
+struct PageTitle: View {
+    let name: String
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
         HStack(spacing: 0) {
             IconButton("chevron-left", "Back") { dismiss() }
                 .accessibilityIdentifier("back")
@@ -37,15 +52,6 @@ struct SettingsPage<Content: View>: View {
         }
         .padding(.leading, 5)
         .padding(.trailing, 14)
-    }
-
-    private func lightSought(in list: ScrollViewProxy) async {
-        // Not once more when the person comes back from a page further inside.
-        guard let sought, lit == nil else { return }
-        list.scrollTo(sought, anchor: .center)
-        lit = sought
-        try? await Task.sleep(for: .seconds(2.2))
-        withAnimation(.smooth) { lit = nil }
     }
 }
 

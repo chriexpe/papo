@@ -66,6 +66,48 @@ extension FeedbackLine {
         }
     }
 
+    init(_ problem: PasswordChange.Problem) {
+        switch problem {
+        case .different: self.init(text: "The passwords don’t match.")
+        case .refused: self = .refusedPassword
+        case .tooManyAttempts: self.init(SignIn.Problem.tooManyAttempts)
+        case .noAnswer: self.init(SignIn.Problem.noAnswer)
+        case .unclear: self = .unclearPassword
+        case .failed: self.init(SignIn.Problem.failed)
+        }
+    }
+
+    init(_ problem: Recovery.Problem) {
+        switch problem {
+        case .invalidLink: self = .invalidLink
+        case .noPlace: self.init(text: "Choose the server that this link is for.")
+        case .otherServer: self.init(text: "This link is for another server.")
+        case .address(let line): self.init(line)
+        case .passwordRefused: self = .refusedPassword
+        case .tooManyAttempts: self.init(SignIn.Problem.tooManyAttempts)
+        case .noAnswer: self.init(SignIn.Problem.noAnswer)
+        case .unclear: self = .unclearPassword
+        case .failed: self.init(SignIn.Problem.failed)
+        }
+    }
+
+    init(_ problem: RecoveryOffer.Problem) {
+        switch problem {
+        case .tooManyAttempts: self.init(SignIn.Problem.tooManyAttempts)
+        case .noAnswer: self.init(SignIn.Problem.noAnswer)
+        case .failed: self.init(SignIn.Problem.failed)
+        }
+    }
+
+    static let invalidLink = FeedbackLine(text: "Invalid or expired link.")
+
+    /// Only a server that asks for more than `PasswordRule` says so.
+    private static let refusedPassword = FeedbackLine(
+        text: "The server wants a stronger password.")
+
+    private static let unclearPassword = FeedbackLine(
+        text: "The server didn’t respond. The password may have changed.", tone: .warning)
+
     init(_ notice: SignIn.Notice) {
         let text: LocalizedStringResource =
             switch notice {

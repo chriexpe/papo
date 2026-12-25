@@ -29,10 +29,10 @@ import XCTest
 
     /// iOS asks whether to keep it, inside the app or over it, depending on its version. That can take
     /// a while, and then covers everything until it is answered.
-    private func refuseToSaveThePassword() {
+    func refuseToSaveThePassword(within seconds: TimeInterval = 30) {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let refusals = [app, system].map { $0.buttons["Not Now"] }
-        let end = Date.now.addingTimeInterval(30)
+        let end = Date.now.addingTimeInterval(seconds)
         while Date.now < end {
             if let refusal = refusals.first(where: \.exists) {
                 refusal.tap()

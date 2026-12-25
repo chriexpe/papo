@@ -34,6 +34,7 @@ private struct SignInSteps: View {
     let account: FfiAccountId?
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var signIn: SignIn?
     @State private var entry: AccountEntry
     /// Whether something was sent from here. The keyboard then stays for the next step.
@@ -65,10 +66,21 @@ private struct SignInSteps: View {
             changeServer(signIn)
         case .credentials:
             CredentialsFields(signIn: signIn, entry: $entry, isUnderWay: $isUnderWay)
+            if !entry.isNew { recover(signIn) }
             changeServer(signIn)
         case .connecting, .done:
             ConnectingLine()
         }
+    }
+
+    private func recover(_ signIn: SignIn) -> some View {
+        LinkButton(name: "Use a recovery link") {
+            // The panel that this may be in would lie over the page.
+            dismiss()
+            model.recover(server: server.id)
+        }
+        .disabled(signIn.isBusy)
+        .accessibilityIdentifier("use-recovery-link")
     }
 
     @ViewBuilder private func changeServer(_ signIn: SignIn) -> some View {

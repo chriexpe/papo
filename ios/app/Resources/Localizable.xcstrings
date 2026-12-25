@@ -449,6 +449,16 @@
         }
       }
     },
+    "A link that you made before stops working." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um link que você gerou antes deixa de funcionar."
+          }
+        }
+      }
+    },
     "A little quiet here." : {
       "localizations" : {
         "pt-BR" : {
@@ -491,12 +501,32 @@
         }
       }
     },
+    "Account on %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta em %@"
+          }
+        }
+      }
+    },
     "Accounts" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contas"
+          }
+        }
+      }
+    },
+    "Active sessions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessões ativas"
           }
         }
       }
@@ -674,6 +704,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Animais e natureza"
+          }
+        }
+      }
+    },
+    "Anonymize new attachments" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonimizar novos anexos"
+          }
+        }
+      }
+    },
+    "Another server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro servidor"
           }
         }
       }
@@ -898,6 +948,26 @@
         }
       }
     },
+    "Blocked people" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas bloqueadas"
+          }
+        }
+      }
+    },
+    "Blocked people, sessions and password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas bloqueadas, sessões e senha"
+          }
+        }
+      }
+    },
     "Blocks of skipped messages" : {
       "localizations" : {
         "pt-BR" : {
@@ -992,6 +1062,16 @@
         }
       }
     },
+    "Change password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trocar senha"
+          }
+        }
+      }
+    },
     "Channels" : {
       "localizations" : {
         "pt-BR" : {
@@ -1019,6 +1099,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conversas"
+          }
+        }
+      }
+    },
+    "Choose a server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um servidor"
+          }
+        }
+      }
+    },
+    "Choose the server that this link is for." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha o servidor deste link."
           }
         }
       }
@@ -1362,6 +1462,16 @@
         }
       }
     },
+    "Couldn’t end the session." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para encerrar a sessão."
+          }
+        }
+      }
+    },
     "Couldn’t get the file. Try again." : {
       "localizations" : {
         "pt-BR" : {
@@ -1398,6 +1508,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível carregar o player."
+          }
+        }
+      }
+    },
+    "Couldn’t load the sessions." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para carregar as sessões."
           }
         }
       }
@@ -1785,6 +1905,17 @@
         }
       }
     },
+    "Created %@" : {
+      "comment" : "When a session began: a day and a time",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criada em %@"
+          }
+        }
+      }
+    },
     "Creating account…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1997,6 +2128,37 @@
         }
       }
     },
+    "End session" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar sessão"
+          }
+        }
+      }
+    },
+    "End session …%@" : {
+      "comment" : "%@ is the end of the session’s ID",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar sessão …%@"
+          }
+        }
+      }
+    },
+    "End this session?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar esta sessão?"
+          }
+        }
+      }
+    },
     "Ends @%@’s session on this device." : {
       "comment" : "A username",
       "localizations" : {
@@ -2004,6 +2166,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encerra a sessão de @%@ neste aparelho."
+          }
+        }
+      }
+    },
+    "Expires %@" : {
+      "comment" : "When a session or a link ends: a day and a time",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expira em %@"
           }
         }
       }
@@ -2110,6 +2283,46 @@
         }
       }
     },
+    "Generate a recovery link for @%@?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar um link de recuperação para @%@?"
+          }
+        }
+      }
+    },
+    "Generate link" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar link"
+          }
+        }
+      }
+    },
+    "Generate recovery link" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar link de recuperação"
+          }
+        }
+      }
+    },
+    "Generating…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerando…"
+          }
+        }
+      }
+    },
     "GIF" : {
       "localizations" : {
         "pt-BR" : {
@@ -2158,6 +2371,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GIFs"
+          }
+        }
+      }
+    },
+    "Give this link to @%@ only. It works once." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dê este link só para @%@. Ele funciona uma vez."
           }
         }
       }
@@ -2336,6 +2559,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Endereço inválido."
+          }
+        }
+      }
+    },
+    "Invalid or expired link." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link inválido ou expirado."
           }
         }
       }
@@ -2831,6 +3064,16 @@
         }
       }
     },
+    "New password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senha nova"
+          }
+        }
+      }
+    },
     "New random name" : {
       "localizations" : {
         "pt-BR" : {
@@ -3089,6 +3332,16 @@
         }
       }
     },
+    "Only for @%@ on %@. Your other sessions will be signed out." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vale só para @%1$@ em %2$@. As outras sessões serão encerradas."
+          }
+        }
+      }
+    },
     "Only the picture, under a random name" : {
       "localizations" : {
         "pt-BR" : {
@@ -3317,6 +3570,26 @@
         }
       }
     },
+    "Password changed." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senha alterada."
+          }
+        }
+      }
+    },
+    "Password changed. Sign in again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senha alterada. Entre de novo."
+          }
+        }
+      }
+    },
     "Pause" : {
       "localizations" : {
         "pt-BR" : {
@@ -3348,6 +3621,16 @@
         }
       }
     },
+    "People you block can’t send you direct messages." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem você bloqueia não manda mensagens diretas para você."
+          }
+        }
+      }
+    },
     "Photo" : {
       "comment" : "Name of a file until its own name is known",
       "localizations" : {
@@ -3365,6 +3648,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos e vídeos"
+          }
+        }
+      }
+    },
+    "Pictures, audio and video: only the media, under a random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagens, áudio e vídeo: só a mídia, com um nome aleatório"
           }
         }
       }
@@ -3487,6 +3780,26 @@
         }
       }
     },
+    "Privacy" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidade"
+          }
+        }
+      }
+    },
+    "Privacy and security" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidade e segurança"
+          }
+        }
+      }
+    },
     "Profile" : {
       "localizations" : {
         "pt-BR" : {
@@ -3576,6 +3889,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reconectando…"
+          }
+        }
+      }
+    },
+    "Recovery link" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link de recuperação"
+          }
+        }
+      }
+    },
+    "Recovery link for @%@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link de recuperação para @%@"
+          }
+        }
+      }
+    },
+    "Refresh sessions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar sessões"
           }
         }
       }
@@ -3683,6 +4026,16 @@
         }
       }
     },
+    "Repeat password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetir senha"
+          }
+        }
+      }
+    },
     "Reply" : {
       "comment" : "A message's menu",
       "localizations" : {
@@ -3763,6 +4116,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cargos"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar"
           }
         }
       }
@@ -4005,6 +4368,16 @@
         }
       }
     },
+    "Server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor"
+          }
+        }
+      }
+    },
     "Server address" : {
       "localizations" : {
         "pt-BR" : {
@@ -4066,12 +4439,33 @@
         }
       }
     },
+    "Session ended" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessão encerrada"
+          }
+        }
+      }
+    },
     "Session expired. Sign in again." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sessão expirada. Entre de novo."
+          }
+        }
+      }
+    },
+    "Session …%@" : {
+      "comment" : "%@ is the end of the session’s ID",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessão …%@"
           }
         }
       }
@@ -4244,6 +4638,17 @@
         }
       }
     },
+    "Sign-in" : {
+      "comment" : "The section with everything about how the account is signed in",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acesso"
+          }
+        }
+      }
+    },
     "Signing in…" : {
       "localizations" : {
         "pt-BR" : {
@@ -4301,6 +4706,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comece uma com “Nova mensagem” ou pelo perfil de alguém."
+          }
+        }
+      }
+    },
+    "Stay signed in on this device" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar conectado neste aparelho"
           }
         }
       }
@@ -4388,6 +4803,16 @@
         }
       }
     },
+    "The device that uses it has to sign in again. It may be this iPhone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O aparelho que a usa vai ter que entrar de novo. Pode ser este iPhone."
+          }
+        }
+      }
+    },
     "The GIFs you send appear here." : {
       "localizations" : {
         "pt-BR" : {
@@ -4398,12 +4823,72 @@
         }
       }
     },
+    "The link is ready." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O link está pronto."
+          }
+        }
+      }
+    },
+    "The owner of your server can give you a link that sets a new password." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem é dono do servidor pode dar a você um link que define uma senha nova."
+          }
+        }
+      }
+    },
+    "The passwords don’t match." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As senhas não são iguais."
+          }
+        }
+      }
+    },
     "The server didn’t respond." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "O servidor não respondeu."
+          }
+        }
+      }
+    },
+    "The server didn’t respond. The password may have changed." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não respondeu. A senha pode ter mudado."
+          }
+        }
+      }
+    },
+    "The server doesn’t say which device a session is on, or which one is this iPhone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não diz em que aparelho está cada sessão, nem qual delas é a deste iPhone."
+          }
+        }
+      }
+    },
+    "The server wants a stronger password." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor exige uma senha mais forte."
           }
         }
       }
@@ -4495,6 +4980,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Isso não é um servidor Papo."
+          }
+        }
+      }
+    },
+    "This link is for another server." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esse link é de outro servidor."
           }
         }
       }
@@ -4767,6 +5262,16 @@
         }
       }
     },
+    "Use a recovery link" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar um link de recuperação"
+          }
+        }
+      }
+    },
     "Use http:// or https://." : {
       "localizations" : {
         "pt-BR" : {
@@ -4834,6 +5339,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qual %@?"
+          }
+        }
+      }
+    },
+    "Whoever has the link can set a new password for @%@ on %@." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem tiver o link pode definir uma senha nova para @%1$@ em %2$@."
           }
         }
       }
@@ -4936,6 +5451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você não pode mandar mensagem para essa pessoa."
+          }
+        }
+      }
+    },
+    "You haven’t blocked anyone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você não bloqueou ninguém."
           }
         }
       }

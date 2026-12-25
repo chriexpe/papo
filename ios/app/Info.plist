@@ -3,6 +3,18 @@
 <!-- Only what Xcode has no setting for. It adds the rest from project.yml. -->
 <plist version="1.0">
 <dict>
+	<!-- A link that sets a new password opens the app. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).recovery</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>papo-reset</string>
+			</array>
+		</dict>
+	</array>
 	<key>giphyApiKey</key>
 	<string>$(PAPO_GIPHY_API_KEY)</string>
 </dict>

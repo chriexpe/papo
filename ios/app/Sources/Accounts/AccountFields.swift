@@ -43,7 +43,8 @@ struct AccountFields: View {
     }
 }
 
-private struct PasswordRule: View {
+/// What a new password has to hold, under its field.
+struct PasswordRule: View {
     let isMet: Bool
 
     @ScaledMetric(relativeTo: .footnote) private var checkSize = 16.0

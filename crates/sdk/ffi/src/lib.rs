@@ -141,6 +141,8 @@ pub mod presentation_media;
 #[cfg(feature = "integration-proof")]
 pub mod production_proof;
 #[cfg(feature = "integration-proof")]
+mod production_proof_account;
+#[cfg(feature = "integration-proof")]
 mod production_proof_card_pages;
 #[cfg(feature = "integration-proof")]
 mod production_proof_clock;

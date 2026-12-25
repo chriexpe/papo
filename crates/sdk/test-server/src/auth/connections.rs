@@ -92,9 +92,14 @@ impl Auth {
 
     pub(crate) fn issue_password_reset(&mut self, username: &str) -> Option<String> {
         let user = self.users.get(username)?.id.clone();
+        Some(self.issue_reset(&user))
+    }
+
+    /// A one-use token that sets a new password for the account with this ID.
+    pub(super) fn issue_reset(&mut self, user: &str) -> String {
         let token = self.id();
-        self.resets.insert(token.clone(), user);
-        Some(token)
+        self.resets.insert(token.clone(), user.to_owned());
+        token
     }
 
     pub(super) fn password_reset(&mut self, config: &Config, path: &str, body: &[u8]) -> Reply {
@@ -125,7 +130,7 @@ fn connection_record(id: &str, expires_at: u64) -> serde_json::Value {
     json!({"id": id, "created_at": CREATED_AT, "expires_at": expires_at})
 }
 
-fn valid_password(config: &Config, password: &str) -> bool {
+pub(super) fn valid_password(config: &Config, password: &str) -> bool {
     let chars = password.chars().count();
     (config.min_password_chars..=config.max_password_chars).contains(&chars)
         && password.chars().any(char::is_uppercase)

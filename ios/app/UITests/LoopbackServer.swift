@@ -98,6 +98,20 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishVideo(server: .primary, channel: 0)
     }
 
+    /// Others write this many messages in the first channel. Gives how the newest begins.
+    func receiveMessages(_ count: UInt32) async throws -> String {
+        let messages = try await proof.publishMessages(server: .primary, channel: 0, count: count)
+        return try Self.beginning(ofMessage: messages.last)
+    }
+
+    /// How the message with this ID begins, which ends with the number that the message says.
+    private static func beginning(ofMessage id: String?) throws -> String {
+        guard let number = id.flatMap({ UInt64($0.suffix(12), radix: 16) }) else {
+            throw LoopbackServerError.noNumber
+        }
+        return "Message \(number):"
+    }
+
     /// Another member sends two sounds of twelve seconds in one message, a song as an M4A and one that
     /// Papo recorded, which is Ogg Opus.
     func receiveSounds() async throws {
@@ -202,6 +216,7 @@ final class LoopbackServer: Sendable {
 
 private enum LoopbackServerError: Error {
     case noAddress
+    case noNumber
     case noDoor
 }
 

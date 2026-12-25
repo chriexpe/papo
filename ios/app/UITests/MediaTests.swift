@@ -19,6 +19,7 @@ import XCTest
         try lookThroughTheAlbum()
 
         try await server.receiveVideo()
+        try await leaveTheVideoFurtherUp(from: server)
         try playTheVideo()
         try lookForAFile()
         // Last, because of what iOS asks then.
@@ -58,7 +59,9 @@ import XCTest
         try see("album, the third uncovered", picture(3, in: "message-picture"))
     }
 
-    private func playTheVideo() throws {
+    /// Goes back to it past newer messages. A conversation that opened anew behind the video would be at
+    /// the newest again, and a video down there would not tell.
+    private func leaveTheVideoFurtherUp(from server: LoopbackServer) async throws {
         // It has another identifier before its first picture is there.
         let play = app.buttons
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "video-")).firstMatch
@@ -67,7 +70,36 @@ import XCTest
         XCTAssert(
             named("video-poster").waitForExistence(timeout: patience), "its first picture shows")
         keep("video with its first picture")
-        play.tap()
+
+        let newest = try await server.receiveMessages(8)
+        try see("newer messages", message(newest))
+        scroll(to: play)
+        // A row that was far away has forgotten what was uncovered in it.
+        let cover = app.buttons["Show media"].firstMatch
+        if cover.waitForExistence(timeout: 5) { cover.tap() }
+        try see("video with newer messages below it", picture(3, in: "message-picture"))
+    }
+
+    /// Moves the messages until `element` is a little below the middle. The finger stands still before
+    /// it lets go, so that they stay there.
+    private func scroll(to element: XCUIElement) {
+        let goal = app.frame.height * 0.55
+        for _ in 1...12 {
+            // Not there while its row is too far away.
+            let way = element.exists ? goal - element.frame.midY : 300
+            if abs(way) < 40 { return }
+            let start = app.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: way > 0 ? 0.3 : 0.65))
+            let end = start.withOffset(CGVector(dx: 0, dy: min(max(way, -300), 300)))
+            start.press(
+                forDuration: 0.05, thenDragTo: end, withVelocity: .default,
+                thenHoldForDuration: 0.2)
+        }
+    }
+
+    private func playTheVideo() throws {
+        try see("video to play", named("video-poster"))
+        named("video-poster").tap()
         XCTAssert(named("video-playing").waitForExistence(timeout: patience), "a tap plays it")
         keep("video playing")
         // It is fifteen seconds long, and can stand still for a moment before that.
@@ -81,6 +113,7 @@ import XCTest
     /// from one iOS to the next.
     private func fillTheScreen() {
         let video = named("video-still")
+        let place = video.frame.midY
         let filling = app.buttons
             .matching(NSPredicate(format: "label CONTAINS[c] %@", "full screen")).firstMatch
         if !filling.exists || !filling.isHittable { video.tap() }
@@ -93,18 +126,34 @@ import XCTest
         XCTAssert(
             attach.wait(for: \.isHittable, toEqual: false, timeout: patience),
             "the video fills the screen")
-        let closing = app.buttons
-            .matching(
-                NSPredicate(format: "label CONTAINS[c] %@ OR label ==[c] 'close'", "full screen")
-            ).firstMatch
-        _ = closing.waitForExistence(timeout: 10)
-        keep("video over the whole screen")
-        if closing.exists { closing.tap() } else { app.swipeDown() }
+        leaveTheWholeScreen()
         XCTAssert(
             attach.wait(for: \.isHittable, toEqual: true, timeout: patience),
             "the video goes back into its row")
-        XCTAssert(video.waitForExistence(timeout: patience), "it is still there")
+        expect("the messages are where they were") {
+            video.exists && abs(video.frame.midY - place) < 30
+        }
+        XCTAssert(picture(3, in: "message-picture").exists, "what was uncovered stays so")
         keep("video in its row again")
+    }
+
+    private func leaveTheWholeScreen() {
+        // Not the row's own button, which has the same words.
+        let closing = app.buttons
+            .matching(
+                NSPredicate(
+                    format: "identifier != %@ AND (label CONTAINS[c] %@ OR label ==[c] 'close')",
+                    "video-whole-screen", "full screen")
+            ).firstMatch
+        let isThere = closing.waitForExistence(timeout: 5)
+        keep("video over the whole screen")
+        if !isThere {
+            // The player hides its buttons after a while.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = closing.waitForExistence(timeout: 5)
+            keep("buttons over the whole screen")
+        }
+        if closing.exists { closing.tap() } else { app.swipeDown() }
     }
 
     private func lookForAFile() throws {

@@ -84,11 +84,11 @@ struct FileCardLayout<Control: View>: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: name)
                         .font(.subheadline.weight(.medium))
-                        // The player has one line for it.
-                        .lineLimit(hasRoomOfPlayer ? 1 : nil)
                         .truncationMode(.middle)
                     details.font(.caption).foregroundStyle(Color.papoMuted)
                 }
+                // More would be higher than the player where the text is very large.
+                .lineLimit(hasRoomOfPlayer ? 1 : nil)
                 // Also where there is no button.
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 button

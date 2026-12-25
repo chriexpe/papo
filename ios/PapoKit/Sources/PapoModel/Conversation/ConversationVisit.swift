@@ -64,6 +64,8 @@ public final class ConversationVisit {
     private let channelId: String
     private let config: FfiTimelineConfig
 
+    /// The message that the conversation is opened for. Nil once the reader is there.
+    @ObservationIgnored private var destination: String?
     /// What the list drew last.
     @ObservationIgnored private var drawn: (image: TimelineImage, shown: ShownRows)?
     /// Keeps the shown window open.
@@ -72,17 +74,21 @@ public final class ConversationVisit {
     @ObservationIgnored private var travelling: Task<Void, Never>?
     @ObservationIgnored private var lighting: Task<Void, Never>?
 
+    /// Opens at the message `messageId` first, as from a notification, and lights it. Without one,
+    /// or when this device cannot find it, at the newest message.
     public init(
-        session: FfiSession, channelId: String, config: FfiTimelineConfig = .conversation
+        session: FfiSession, channelId: String, at messageId: String? = nil,
+        config: FfiTimelineConfig = .conversation
     ) {
         self.session = session
         self.channelId = channelId
         self.config = config
+        destination = messageId
     }
 
-    /// Opens the conversation and keeps it open until the task is cancelled: at its newest message
-    /// the first time, and where its reader was when it is called again, as for a page that was out
-    /// of sight and is back.
+    /// Opens the conversation and keeps it open until the task is cancelled: where `init` says the
+    /// first time, and where its reader was when it is called again, as for a page that was out of
+    /// sight and is back.
     public func stay() async {
         reopen(at: isAtNewest ? nil : drawn?.shown.seen.first)
         await keepFollowing {
@@ -105,10 +111,14 @@ public final class ConversationVisit {
         if case .closed = content(during: nil, isListed: true) { retry() }
     }
 
-    /// At this message, or at the newest one without it or when it is gone.
+    /// At this message, or at the newest one without it or when it is gone. A reader who never got
+    /// to the message that they came for is still led to that one.
     private func reopen(at messageId: String?) {
         failure = nil
         stage = nil
+        if let destination {
+            return open(.messageIfFound(destination), at: .message(destination))
+        }
         guard let messageId else { return open(.newest, at: .newest) }
         travel(as: nil) {
             do {
@@ -294,7 +304,7 @@ public final class ConversationVisit {
             async let followed: Void = follow(window)
             for await isReady in Observations({ window.isReady }) where isReady { break }
             try Task.checkCancellation()
-            arrive(in: window, at: opening)
+            arrive(in: window, at: window.has(opening) ? opening : .newest)
             async let counted: Void = countSkipped(in: window)
             _ = await (followed, counted)
         }
@@ -302,7 +312,8 @@ public final class ConversationVisit {
 
     /// The task that travelled here stays, and lets go of the window that was shown until now.
     private func arrive(in window: ConversationWindow, at opening: ListPlace) {
-        let isJump = journey != nil
+        let isJump = journey != nil || destination != nil
+        destination = nil
         staying?.cancel()
         staying = travelling
         travelling = nil
@@ -355,5 +366,10 @@ extension ConversationWindow {
     /// Whether it can take the place of another window without anything missing for a moment.
     fileprivate var isReady: Bool {
         timeline.closedReason != nil || (timeline.image != nil && reading != nil)
+    }
+
+    fileprivate func has(_ place: ListPlace) -> Bool {
+        guard case .message(let messageId) = place else { return true }
+        return timeline.image?.rows.contains { $0.id == .message(messageId) } == true
     }
 }

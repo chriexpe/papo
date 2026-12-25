@@ -79,8 +79,8 @@ private struct PlaceStack<Root: View>: View {
 
     @ViewBuilder private func screen(_ page: Page) -> some View {
         switch page {
-        case .conversation(let account, let channelId):
-            ConversationScreen(account: account, channelId: channelId)
+        case .conversation(let account, let channelId, let message):
+            ConversationScreen(account: account, channelId: channelId, message: message)
         }
     }
 }

@@ -40,12 +40,13 @@ struct ConversationPage: View {
         let id: String
     }
 
-    init(account: OpenAccount, channelId: String) {
+    init(account: OpenAccount, channelId: String, message: String?) {
         self.account = account
         self.channelId = channelId
         composer = try? account.composers.composer(for: channelId)
         _visit = State(
-            initialValue: ConversationVisit(session: account.session, channelId: channelId))
+            initialValue: ConversationVisit(
+                session: account.session, channelId: channelId, at: message))
         _allowances = State(
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
     }

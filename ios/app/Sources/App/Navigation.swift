@@ -26,7 +26,8 @@ enum Place: CaseIterable, Identifiable {
 }
 
 enum Page: Hashable {
-    case conversation(account: FfiAccountId, channelId: String)
+    /// Opens at `message` when this device can find it, else at the newest one.
+    case conversation(account: FfiAccountId, channelId: String, message: String? = nil)
 }
 
 @Observable

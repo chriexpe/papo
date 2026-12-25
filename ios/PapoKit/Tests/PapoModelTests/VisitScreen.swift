@@ -83,10 +83,11 @@ final class VisitScreen {
 /// Visits a conversation on a drawn screen that nothing covers, until `body` returns.
 @MainActor
 func withVisit(
-    _ session: FfiSession, _ channel: String, isWatched: Bool = true,
+    _ session: FfiSession, _ channel: String, at messageId: String? = nil, isWatched: Bool = true,
     body: @MainActor (ConversationVisit, VisitScreen) async throws -> Void
 ) async throws {
-    let visit = ConversationVisit(session: session, channelId: channel, config: .test)
+    let visit = ConversationVisit(
+        session: session, channelId: channel, at: messageId, config: .test)
     visit.isWatched = isWatched
     let staying = Task { await visit.stay() }
     let screen = VisitScreen(visit)

@@ -53,13 +53,9 @@ import XCTest
                 thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
     }
 
-    /// One in Apple's picker, which names its cells differently from one iOS to the next.
+    /// One in Apple's picker. Another journey leaves a video there, which is none.
     private func photo(_ index: Int) -> XCUIElement {
-        app.images
-            .matching(
-                NSPredicate(
-                    format: "identifier == %@ OR label BEGINSWITH 'Photo,'", "PXGGridLayout-Info")
-            )
+        app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo,"))
             .element(boundBy: index)
     }
 

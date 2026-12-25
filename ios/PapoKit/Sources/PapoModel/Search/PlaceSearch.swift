@@ -3,6 +3,7 @@
 //! searches no direct conversations but one at a time. Where its field is and how a result opens is
 //! the screen's.
 
+public import Foundation
 public import Observation
 public import PapoFFI
 
@@ -26,17 +27,23 @@ public final class PlaceSearch {
     private let open: OpenAccounts
     private let direct: DirectList
     private let shown: ShownServer
-    private let language: SearchLanguage
+    /// For the messages of this account.
+    private let searching: (OpenAccount) -> MessageSearch
 
+    /// `timeZone`, `pause` and `now` are those of `MessageSearch`.
     public init(
         accounts: Accounts, open: OpenAccounts, direct: DirectList, shown: ShownServer,
-        language: SearchLanguage
+        language: SearchLanguage, timeZone: TimeZone = .current,
+        pause: Duration = .milliseconds(300), now: @escaping () -> Date = { Date() }
     ) {
         self.accounts = accounts
         self.open = open
         self.direct = direct
         self.shown = shown
-        self.language = language
+        searching = { account in
+            MessageSearch(
+                of: account, language: language, timeZone: timeZone, pause: pause, now: now)
+        }
     }
 
     /// Searches until the task is cancelled, also while something that was found is looked at: its
@@ -121,7 +128,7 @@ public final class PlaceSearch {
     private func search(_ account: OpenAccount?) {
         waiting = SearchText(typing: text.typed)
         self.account = account
-        messages = account.map { MessageSearch(of: $0, language: language) }
+        messages = account.map(searching)
         messages?.write(waiting)
     }
 }

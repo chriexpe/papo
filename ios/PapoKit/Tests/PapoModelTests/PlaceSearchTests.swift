@@ -1,3 +1,4 @@
+import Foundation
 import PapoFFI
 import Testing
 
@@ -40,7 +41,8 @@ private func withPlaces(
             let shown = ShownServer(client: try proof.client(), accounts: direct.accounts)
             let search = PlaceSearch(
                 accounts: direct.accounts, open: direct.open, direct: direct.list, shown: shown,
-                language: .english)
+                language: .english, timeZone: .gmt, pause: .zero,
+                now: { Date(timeIntervalSince1970: 1_798_200_000) })
             let following = Task { await search.follow() }
             _ = try await direct.account(of: session)
             try await eventually {

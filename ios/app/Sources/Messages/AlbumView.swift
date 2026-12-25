@@ -1,4 +1,4 @@
-//! Several pictures of one message, side by side in one room. The last cell counts those that have no
+//! Several pictures of one message or page, side by side in one room. The last cell counts those that have no
 //! cell, and a tap on any of them shows all of them in the viewer.
 
 import PapoFFI
@@ -6,7 +6,7 @@ import PapoModel
 import SwiftUI
 
 struct AlbumView: View {
-    let pictures: [FfiAttachment]
+    let pictures: [MessageMedia]
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
@@ -23,8 +23,8 @@ struct AlbumView: View {
                 }
             } else {
                 ReceivedPicture(
-                    attachment: pictures[cell],
-                    name: pictures[cell].kind.pictureName(at: cell, of: pictures.count), box: box,
+                    picture: pictures[cell],
+                    name: pictures[cell].name(at: cell, of: pictures.count), box: box,
                     covers: covers, account: account
                 ) { image, place in
                     open(cell, image, place)
@@ -44,7 +44,7 @@ struct AlbumView: View {
 
 /// The cell that counts the pictures without one, over a picture of its own.
 private struct AlbumRest: View {
-    let picture: FfiAttachment
+    let picture: MessageMedia
     let more: Int
     let box: PictureBox
     let covers: PictureCovers
@@ -60,7 +60,7 @@ private struct AlbumRest: View {
         } label: {
             ZStack {
                 // A covered one is uncovered in the viewer: there is no room for the question here.
-                if !covers.hide(picture) {
+                if covers.covered(picture) == nil {
                     LoadedPicture(
                         requests: account.requests(for: picture, in: box, scale: scale),
                         account: account

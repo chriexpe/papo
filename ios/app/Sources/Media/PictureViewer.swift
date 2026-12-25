@@ -1,4 +1,4 @@
-//! The pictures of one message over the whole screen: a swipe goes to the next one, and a pull down,
+//! The pictures of one message or page over the whole screen: a swipe goes to the next one, and a pull down,
 //! a tap beside the picture or the cross closes it. A picture comes from where its row draws it and
 //! goes back there. What a finger does to a picture is `ZoomingPicture`'s.
 
@@ -9,7 +9,7 @@ import SwiftUI
 struct PictureViewer: View {
     /// What a tap in a row shows.
     struct Showing {
-        let pictures: [FfiAttachment]
+        let pictures: [MessageMedia]
         /// The place in `pictures` of the one to begin with.
         let first: Int
         /// That one as the row draws it. Nil where the row does not.
@@ -61,7 +61,7 @@ struct PictureViewer: View {
     }
 
     /// The one to see.
-    private var picture: FfiAttachment { showing.pictures[current ?? showing.first] }
+    private var picture: MessageMedia { showing.pictures[current ?? showing.first] }
 
     private var motion: Animation { .smooth(duration: 0.25) }
 
@@ -75,7 +75,7 @@ struct PictureViewer: View {
                     let picture = showing.pictures[index]
                     ViewerPage(
                         picture: picture,
-                        name: picture.kind.pictureName(at: index, of: showing.pictures.count),
+                        name: picture.name(at: index, of: showing.pictures.count),
                         isCurrent: index == current,
                         preview: index == showing.first ? showing.preview : nil,
                         account: showing.account, covers: showing.covers, room: screen,
@@ -129,8 +129,8 @@ struct PictureViewer: View {
     private var marks: some View {
         VStack(alignment: .leading, spacing: 0) {
             ViewerButtons(
-                picture: picture, isCovered: showing.covers.hide(picture), account: showing.account,
-                close: leave
+                picture: picture, isCovered: showing.covers.covered(picture) != nil,
+                account: showing.account, close: leave
             )
             .frame(maxWidth: .infinity, alignment: .trailing)
             Spacer(minLength: 0)
@@ -141,10 +141,12 @@ struct PictureViewer: View {
 
     private var caption: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: picture.fileName)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(2)
-                .truncationMode(.middle)
+            if let caption = picture.caption {
+                Text(verbatim: caption)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+            }
             if showing.pictures.count > 1 {
                 Text("\((current ?? showing.first) + 1) of \(showing.pictures.count)")
                     .font(.caption)

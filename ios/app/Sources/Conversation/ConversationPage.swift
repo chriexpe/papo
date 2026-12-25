@@ -299,7 +299,8 @@ struct ConversationPage: View {
             },
             saveVideos: { videos in
                 model.outcomes.confirm(String(localized: "Saving…"))
-                PictureSaving().save(videos, of: account, outcomes: model.outcomes)
+                PictureSaving().save(
+                    videos.map(MessageMedia.file), of: account, outcomes: model.outcomes)
             },
             share: { model.sharing.share($0, of: account, outcomes: model.outcomes) },
             sendAgain: { operation in

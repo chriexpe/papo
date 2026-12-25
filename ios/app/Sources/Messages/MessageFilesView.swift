@@ -11,7 +11,9 @@ struct MessageFilesView: View {
         let arrangement = row.arrangement
         if !arrangement.album.isEmpty {
             if row.unsentAttachments.isEmpty {
-                AlbumView(pictures: arrangement.album.map { row.attachments[$0] }, account: account)
+                AlbumView(
+                    pictures: arrangement.album.map { .file(row.attachments[$0]) }, account: account
+                )
             } else {
                 UnsentAlbumView(places: arrangement.album, message: row, account: account)
             }

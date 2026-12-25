@@ -29,7 +29,7 @@ struct FileCard: View {
 
     private var openButton: some View {
         Button {
-            opening.open(attachment, of: account, problems: model.outcomes)
+            opening.open(.file(attachment), of: account, problems: model.outcomes)
         } label: {
             Text("Open")
                 .font(.subheadline.weight(.semibold))

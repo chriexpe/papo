@@ -82,7 +82,7 @@ struct VideoAttachment: View {
                 ProgressView()
             } else {
                 PictureNote(icon: "file", words: "Couldn’t play this video", button: "Open") {
-                    opening.open(attachment, of: account, problems: model.outcomes)
+                    opening.open(.file(attachment), of: account, problems: model.outcomes)
                 }
             }
         }

@@ -5,7 +5,7 @@ import PapoModel
 import SwiftUI
 
 struct ViewerButtons: View {
-    let picture: FfiAttachment
+    let picture: MessageMedia
     /// Nothing is done with a picture that the person has not seen.
     let isCovered: Bool
     let account: OpenAccount
@@ -40,7 +40,7 @@ struct ViewerButtons: View {
         .frame(minHeight: 54)
         .glassEffect(.regular, in: .capsule)
         // Its sheet would come up over a picture that nobody shared.
-        .onChange(of: picture.id) { sharing.cancel() }
+        .onChange(of: picture.original) { sharing.cancel() }
         .onDisappear { sharing.cancel() }
     }
 }

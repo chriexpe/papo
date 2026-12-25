@@ -1,12 +1,12 @@
-//! Getting an attachment from the server and handing it to a page of Apple's: Quick Look, or the one
-//! that shares it.
+//! Getting a file or picture of a message from the server and handing it to a page of Apple's: Quick
+//! Look, or the one that shares it.
 
 import PapoFFI
 import PapoModel
 import QuickLook
 import SwiftUI
 
-/// One attachment's way there. A row that goes away calls it off, so that nothing opens over a
+/// The way there of one of them. A row that goes away calls it off, so that nothing opens over a
 /// place where nobody asked for it.
 @Observable
 final class FileOpening {
@@ -17,21 +17,20 @@ final class FileOpening {
     /// Does nothing while the file is on its way. A problem goes to `problems`, because telling it
     /// in the row would change the row's height. `show` has to remove the file in the end.
     func open(
-        _ attachment: FfiAttachment, of account: OpenAccount, problems: Outcomes,
+        _ media: MessageMedia, of account: OpenAccount, problems: Outcomes,
         in show: @escaping @MainActor (AttachmentFile) -> Void = FilePreview.show
     ) {
-        guard let id = attachment.id, loading == nil else { return }
+        guard media.original != nil, loading == nil else { return }
         loading = Task {
             do {
-                let file = try await account.session.attachmentFile(
-                    id: id, name: attachment.originalFileName ?? "", in: .temporaryDirectory)
+                let file = try await account.session.file(of: media, in: .temporaryDirectory)
                 // Called off while the finished file was on its way here.
                 if Task.isCancelled { return file.remove() }
                 show(file)
             } catch {
                 if Task.isCancelled { return }
                 problems.report(String(localized: "Couldn’t open this file. Try again.")) {
-                    self.open(attachment, of: account, problems: problems, in: show)
+                    self.open(media, of: account, problems: problems, in: show)
                 }
             }
             if !Task.isCancelled { loading = nil }

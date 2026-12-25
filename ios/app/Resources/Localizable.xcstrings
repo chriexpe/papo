@@ -171,6 +171,17 @@
         }
       }
     },
+    "%lld ms to %@" : {
+      "comment" : "How long the server with this name takes to answer",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ms até %@"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "comment" : "A picture among those of its message, or a server among all in the list",
       "localizations" : {
@@ -1022,6 +1033,16 @@
         }
       }
     },
+    "Cache" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache"
+          }
+        }
+      }
+    },
     "Camera" : {
       "comment" : "In the menu of the button that attaches files: takes a photo.",
       "localizations" : {
@@ -1105,6 +1126,16 @@
         }
       }
     },
+    "Clear" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar"
+          }
+        }
+      }
+    },
     "Clear catch-up block" : {
       "comment" : "Button: forgets the messages the reader skipped. They count as read then.",
       "localizations" : {
@@ -1126,12 +1157,32 @@
         }
       }
     },
+    "Clear media cache" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar cache de mídia"
+          }
+        }
+      }
+    },
     "Clear search" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limpar busca"
+          }
+        }
+      }
+    },
+    "Clear the cache?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar o cache?"
           }
         }
       }
@@ -1197,6 +1248,16 @@
         }
       }
     },
+    "Connected" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado"
+          }
+        }
+      }
+    },
     "Connected to %@" : {
       "comment" : "After signing in. The value is the server's name.",
       "localizations" : {
@@ -1224,6 +1285,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Connection" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexão"
+          }
+        }
+      }
+    },
+    "Connection, cache, version" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexão, cache, versão"
           }
         }
       }
@@ -1408,6 +1489,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para mudar o favorito."
+          }
+        }
+      }
+    },
+    "Couldn’t clear the media cache." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para limpar o cache de mídia."
           }
         }
       }
@@ -1966,6 +2057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descrição ao abrir o canal"
+          }
+        }
+      }
+    },
+    "Diagnostics" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico"
           }
         }
       }
@@ -2792,12 +2893,32 @@
         }
       }
     },
+    "Media cache" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache de mídia"
+          }
+        }
+      }
+    },
     "Media unavailable" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mídia indisponível"
+          }
+        }
+      }
+    },
+    "Media will download again" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As mídias serão baixadas de novo"
           }
         }
       }
@@ -3872,6 +3993,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recentes"
+          }
+        }
+      }
+    },
+    "Reconnect" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconectar"
           }
         }
       }
@@ -5139,6 +5270,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuário"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão"
           }
         }
       }

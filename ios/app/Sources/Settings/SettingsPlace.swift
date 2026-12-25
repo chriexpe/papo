@@ -3,7 +3,7 @@
 import Foundation
 
 enum SettingsPlace: Hashable {
-    case you, conversations, general, trustedDomains
+    case you, conversations, general, trustedDomains, diagnostics
 
     var name: String {
         switch self {
@@ -11,6 +11,7 @@ enum SettingsPlace: Hashable {
         case .conversations: String(localized: "Conversations")
         case .general: String(localized: "General")
         case .trustedDomains: String(localized: "Trusted domains")
+        case .diagnostics: String(localized: "Diagnostics")
         }
     }
 }
@@ -21,6 +22,7 @@ enum Setting: Hashable, CaseIterable {
     case showsHourglass, showsDescription
     case animatesPictures, videoSpace, cardLinks
     case language, confirmsLinks, trustedDomains
+    case connection, reconnect, mediaCache, clearMediaCache, version
 
     var place: SettingsPlace {
         switch self {
@@ -28,6 +30,7 @@ enum Setting: Hashable, CaseIterable {
             .animatesPictures, .videoSpace, .cardLinks:
             .conversations
         case .language, .confirmsLinks, .trustedDomains: .general
+        case .connection, .reconnect, .mediaCache, .clearMediaCache, .version: .diagnostics
         }
     }
 
@@ -43,6 +46,11 @@ enum Setting: Hashable, CaseIterable {
         case .language: String(localized: "Language")
         case .confirmsLinks: String(localized: "Confirm external links")
         case .trustedDomains: SettingsPlace.trustedDomains.name
+        case .connection: String(localized: "Connection")
+        case .reconnect: String(localized: "Reconnect")
+        case .mediaCache: String(localized: "Media cache")
+        case .clearMediaCache: String(localized: "Clear media cache")
+        case .version: String(localized: "Version")
         }
     }
 
@@ -57,7 +65,10 @@ enum Setting: Hashable, CaseIterable {
             String(localized: "Space for videos you’ve watched. Bigger videos still play.")
         case .language: String(localized: "Opens iPhone’s Settings")
         case .confirmsLinks: String(localized: "Ask before opening a site")
-        case .mentionsWhenReplying, .cardLinks, .trustedDomains: nil
+        case .clearMediaCache: String(localized: "Media will download again")
+        case .mentionsWhenReplying, .cardLinks, .trustedDomains, .connection, .reconnect,
+            .mediaCache, .version:
+            nil
         }
     }
 }

@@ -19,6 +19,8 @@ result=$out/result
 library_dir=$PWD/target/$rust_target/debug
 library=$library_dir/libpapo_ffi.a
 bindgen=target/debug/papo-sdk-bindgen
+# The release version, which the settings show.
+version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
 
 # The tests run the SDK's loopback server, so this library holds it; the app itself never starts it.
 # No GStreamer yet: this version has no calls.
@@ -74,7 +76,8 @@ sys.exit("no iPhone Simulator is installed")' "$1"
 
 project_arguments() {
     project=(-project ios/app/Papo.xcodeproj -scheme Papo -destination "id=$1"
-        -derivedDataPath "$out/build" "PAPO_SDK_LIBRARY_DIR=$library_dir")
+        -derivedDataPath "$out/build" "PAPO_SDK_LIBRARY_DIR=$library_dir"
+        "MARKETING_VERSION=$version")
 }
 
 build_app() {

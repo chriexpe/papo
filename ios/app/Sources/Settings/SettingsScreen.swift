@@ -32,6 +32,7 @@ struct SettingsScreen: View {
         case .conversations: ConversationSettings(account: account)
         case .general: GeneralSettings(account: account.id)
         case .trustedDomains: TrustedDomains()
+        case .diagnostics: DiagnosticsPage(account: account, client: model.client)
         }
     }
 }

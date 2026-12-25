@@ -44,6 +44,8 @@ struct YouPage: View {
             link(
                 .conversations, line: String(localized: "Writing, reading, media"), icon: "chat")
             link(.general, line: String(localized: "Language, links"), icon: "gear")
+            link(
+                .diagnostics, line: String(localized: "Connection, cache, version"), icon: "pulse")
         }
     }
 

@@ -22,7 +22,9 @@ struct ComposerBar: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .bottom, spacing: 0) {
                 TextField(
-                    text: $field.text, selection: $field.selection, prompt: Text(verbatim: prompt),
+                    text: $field.text, selection: $field.selection,
+                    // The system's grey is too faint on glass with messages under it.
+                    prompt: Text(verbatim: prompt).foregroundStyle(Color.papoMuted),
                     axis: .vertical
                 ) {
                     Text(verbatim: prompt)

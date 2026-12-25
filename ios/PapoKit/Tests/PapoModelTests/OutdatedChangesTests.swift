@@ -15,9 +15,7 @@ import Testing
     }
 
     private func outdated(_ operations: [FfiOperation]) -> [String] {
-        FfiOutgoingSnapshot(
-            account: nil, version: 1, operations: operations, uploadProgress: nil, fault: nil
-        ).outdatedChanges.map(\.id)
+        operations.outdatedChanges.map(\.id)
     }
 
     private func edit(_ messageId: String) -> FfiOperationKind {

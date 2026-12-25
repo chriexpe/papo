@@ -81,6 +81,9 @@ struct ConversationPage: View {
             .onChange(of: listed, initial: true) {
                 if let listed { subject = listed }
             }
+            .onChange(of: listed == nil) { _, isGone in
+                if !isGone { visit.listedAgain() }
+            }
             .onChange(of: phase == .active && !isObscured, initial: true) { _, isWatched in
                 visit.isWatched = isWatched
             }

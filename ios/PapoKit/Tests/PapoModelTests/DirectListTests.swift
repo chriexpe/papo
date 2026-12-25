@@ -84,6 +84,31 @@ import Testing
         }
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func aConversationThatComesBackOpensOnThePageThatSaidItWasGone() async throws {
+        try await withProofServer { proof, session in
+            let ids = try await proof.setDirectConversations(server: .primary, members: [1])
+            _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 2)
+            try await withDirect(proof) { direct in
+                try await withVisit(session, ids[0]) { visit, screen in
+                    try await eventually { screen.hasDrawn && direct.ids == ids }
+                    _ = try await proof.setDirectConversations(server: .primary, members: [])
+                    try await proof.disconnectGateway(server: .primary)
+                    try await eventually {
+                        direct.ids.isEmpty
+                            && visit.content(during: nil, isListed: false)
+                                == .closed(.channelRemoved)
+                    }
+
+                    _ = try await proof.setDirectConversations(server: .primary, members: [1])
+                    try await eventually { direct.ids == ids }
+                    visit.listedAgain()
+                    try await eventually { visit.content(during: nil, isListed: true) == .messages }
+                }
+            }
+        }
+    }
+
     // MARK: What stands in its place
 
     @Test(.timeLimit(.minutes(1)))

@@ -99,6 +99,12 @@ public final class ConversationVisit {
         reopen(at: nil)
     }
 
+    /// Call it when the conversation is listed again after it was not. A direct one that somebody
+    /// closed comes back with the next message.
+    public func listedAgain() {
+        if case .closed = content(during: nil, isListed: true) { retry() }
+    }
+
     /// At this message, or at the newest one without it or when it is gone.
     private func reopen(at messageId: String?) {
         failure = nil

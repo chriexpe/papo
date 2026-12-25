@@ -31,6 +31,7 @@ struct ConversationPage: View {
     @State private var deleting: MessageRow?
     /// The message that what is written is about.
     @State private var target: String?
+    @State private var people: PeopleShown?
     @FocusState private var isWriting: Bool
 
     /// A message that may have arrived, while the person decides whether to send it again.
@@ -87,6 +88,7 @@ struct ConversationPage: View {
                 ) { sendAgain(message.id, accepting: .mayDuplicate) }
             }
             .messageDeletion($deleting, in: channelId, of: account)
+            .peoplePanel($people)
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
             .onChange(of: listed, initial: true) {
@@ -199,7 +201,11 @@ struct ConversationPage: View {
     private var header: some View {
         VStack(spacing: 0) {
             TopPill {
-                ConversationTitle(subject: subject, topicShown: $topicShown) { dismiss() }
+                ConversationTitle(subject: subject, topicShown: $topicShown) {
+                    showPeople()
+                } back: {
+                    dismiss()
+                }
             }
             if let trouble {
                 ConnectionPill(trouble: trouble) {
@@ -283,6 +289,11 @@ struct ConversationPage: View {
                 visit.stage?.window.showsLoading(direction) ?? true
             },
             retryGap: { gap in visit.stage?.window.retry(gap) })
+    }
+
+    private func showPeople() {
+        people = PeopleShown(
+            account: account, talkingTo: model.direct[account.id, channelId]?.userId)
     }
 
     /// Gives the field the focus. `subject` is what is written about from now on. VoiceOver would not

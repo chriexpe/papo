@@ -220,6 +220,17 @@
         }
       }
     },
+    "About" : {
+      "comment" : "In a profile: what someone wrote about themselves",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre"
+          }
+        }
+      }
+    },
     "Access expired. Enter the password again." : {
       "localizations" : {
         "pt-BR" : {
@@ -405,12 +416,45 @@
         }
       }
     },
+    "Available" : {
+      "comment" : "Someone’s presence",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponível"
+          }
+        }
+      }
+    },
+    "Away" : {
+      "comment" : "Someone’s presence",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausente"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voltar"
+          }
+        }
+      }
+    },
+    "Busy" : {
+      "comment" : "Someone’s presence",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocupado"
           }
         }
       }
@@ -483,6 +527,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fechar"
+          }
+        }
+      }
+    },
+    "Community members" : {
+      "comment" : "The button that shows everyone on the server",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membros da comunidade"
           }
         }
       }
@@ -568,6 +623,16 @@
         }
       }
     },
+    "Copied username" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuário copiado"
+          }
+        }
+      }
+    },
     "Copy as Markdown" : {
       "comment" : "A message's menu: copies the text as it was written",
       "localizations" : {
@@ -627,6 +692,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar texto"
+          }
+        }
+      }
+    },
+    "Copy username" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar usuário"
           }
         }
       }
@@ -694,6 +769,16 @@
         }
       }
     },
+    "Couldn’t load the whole profile." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para carregar o perfil inteiro."
+          }
+        }
+      }
+    },
     "Couldn’t load these messages" : {
       "localizations" : {
         "pt-BR" : {
@@ -731,6 +816,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível abrir a mensagem original"
+          }
+        }
+      }
+    },
+    "Couldn’t open the conversation." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para abrir a conversa."
           }
         }
       }
@@ -1241,6 +1336,17 @@
         }
       }
     },
+    "Member since %@" : {
+      "comment" : "In a profile. A date.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membro desde %@"
+          }
+        }
+      }
+    },
     "Mention %@" : {
       "comment" : "VoiceOver, for the @ switch of a reply: whether it notifies this person",
       "localizations" : {
@@ -1281,6 +1387,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensagem em %@"
+          }
+        }
+      }
+    },
+    "Message @%@" : {
+      "comment" : "In a profile: opens the direct conversation. The person’s username.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem para @%@"
           }
         }
       }
@@ -1445,6 +1562,28 @@
         }
       }
     },
+    "Offline" : {
+      "comment" : "Someone’s presence",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        }
+      }
+    },
+    "Offline · %lld" : {
+      "comment" : "Above the people who are not there. How many they are.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline · %lld"
+          }
+        }
+      }
+    },
     "Offline · saved messages are available" : {
       "localizations" : {
         "pt-BR" : {
@@ -1462,6 +1601,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ligado"
+          }
+        }
+      }
+    },
+    "Online · %lld" : {
+      "comment" : "Above the people who are there. How many they are.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Online · %lld"
           }
         }
       }
@@ -1567,6 +1717,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Senha"
+          }
+        }
+      }
+    },
+    "People in %@" : {
+      "comment" : "The server’s name.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas em %@"
           }
         }
       }
@@ -1723,6 +1884,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar novamente"
+          }
+        }
+      }
+    },
+    "Roles" : {
+      "comment" : "In a profile",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargos"
           }
         }
       }
@@ -2347,6 +2519,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você já adicionou %@."
+          }
+        }
+      }
+    },
+    "You can’t message them." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você não pode mandar mensagem para essa pessoa."
           }
         }
       }

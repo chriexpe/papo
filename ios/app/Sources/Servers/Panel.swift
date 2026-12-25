@@ -1,14 +1,18 @@
-//! Apple's half-height sheet with its close button, for a form that belongs to the screen under it.
+//! Apple's half-height sheet with its close button, for what belongs to the screen under it.
 
 import SwiftUI
 
 struct Panel<Content: View>: View {
-    let title: LocalizedStringKey
+    let title: Text
     @ViewBuilder let content: Content
 
     @Environment(\.dismiss) private var dismiss
 
     init(title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(title: Text(title), content: content)
+    }
+
+    init(title: Text, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
     }
@@ -20,13 +24,22 @@ struct Panel<Content: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .close) { dismiss() }
-                            .tint(.primary)
-                            .accessibilityIdentifier("panel-close")
+                        PanelCloseButton { dismiss() }
                     }
                 }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+}
+
+/// Also for a page further inside a panel, which has the way back where the first page has this.
+struct PanelCloseButton: View {
+    let close: () -> Void
+
+    var body: some View {
+        Button(role: .close, action: close)
+            .tint(.primary)
+            .accessibilityIdentifier("panel-close")
     }
 }

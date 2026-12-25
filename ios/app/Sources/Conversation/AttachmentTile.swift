@@ -10,6 +10,8 @@ struct AttachmentTile: View {
     let composer: Composer
 
     @Environment(\.displayScale) private var scale
+    /// Grows with the text, since the name and the size have one line each.
+    @ScaledMetric(relativeTo: .caption) private var textWidth = drawnWidth
     @State private var face = Face.waiting
 
     private enum Face {
@@ -19,17 +21,21 @@ struct AttachmentTile: View {
         case icon
     }
 
-    private static let faceSize = CGSize(width: 104, height: 72)
+    /// Up to the usual text size. A tile gets no more than twice as wide.
+    private static let drawnWidth: CGFloat = 104
+
+    private var width: CGFloat { min(max(textWidth, Self.drawnWidth), 2 * Self.drawnWidth) }
+
     /// The longer side of an upright photo that is as wide as the tile.
-    private static let pictureSide: CGFloat = 160
+    private var pictureSide: CGFloat { width * 1.5 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             drawnFace
-                .frame(width: Self.faceSize.width, height: Self.faceSize.height)
+                .frame(width: width, height: 72)
             words
         }
-        .frame(width: Self.faceSize.width)
+        .frame(width: width)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("attachment")
         .background(Color.papoTile)
@@ -38,7 +44,7 @@ struct AttachmentTile: View {
         .task(id: isThere) {
             guard isThere else { return }
             let picture = await Pictures.decode(
-                composer.pictureData(of: file), maxPixels: Int(Self.pictureSide * scale))
+                composer.pictureData(of: file), maxPixels: Int(pictureSide * scale))
             face = picture.map(Face.picture) ?? .icon
         }
     }

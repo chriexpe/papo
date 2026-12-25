@@ -2311,16 +2311,6 @@
         }
       }
     },
-    "Message actions" : {
-      "localizations" : {
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ações da mensagem"
-          }
-        }
-      }
-    },
     "Message to a person" : {
       "comment" : "In the empty field. The person’s name.",
       "localizations" : {

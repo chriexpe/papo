@@ -5,6 +5,9 @@
 import XCTest
 
 @MainActor final class ReactionsAndPinsTests: Journey {
+    /// Where the newest message is held. On a wide iPhone the middle of it is a link.
+    private static let words = CGVector(dx: 0.1, dy: 0.15)
+
     /// Needs a device on which the app has saved nothing yet.
     func testAMessageIsReactedToAndPinnedAndAnOlderPinIsFound() async throws {
         let server = try LoopbackServer()
@@ -38,9 +41,7 @@ import XCTest
     /// What the menu failed to do ends nothing: the rest of the journey does not need it.
     private func reactAndTakeItBack(on message: XCUIElement) {
         let choice = named("👍")
-        // On a wide iPhone the middle of these words is a link.
-        let beginning = CGVector(dx: 0.1, dy: 0.15)
-        guard hold(message, at: beginning, for: choice) else {
+        guard hold(message, at: Self.words, for: choice) else {
             return XCTFail("the menu has reactions")
         }
         keep("menu of a hold")
@@ -106,21 +107,8 @@ import XCTest
         XCTAssertLessThanOrEqual(end, top, "the newest message ends above the line")
     }
 
-    /// Pins in the menu behind the three dots, which another part of iOS draws than the one of a hold.
-    /// The newest message came long after the others and so has dots of its own, the lowest ones.
     private func pinNewest(_ message: XCUIElement) throws {
-        let choice = app.buttons["Pin"]
-        let dots = app.descendants(matching: .any).matching(identifier: "message-actions")
-            .allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }
-        dots?.tap()
-        if choice.waitForExistence(timeout: 10) {
-            keep("menu behind the three dots")
-            choice.tap()
-        } else {
-            keep("no menu behind the three dots")
-            XCTFail("the three dots open the menu")
-            try choose("Pin", in: "menu of a hold instead", of: message)
-        }
+        try choose("Pin", in: "menu of the message to pin", of: message, at: Self.words)
         // The news of it lies over the title for a moment, and over the button of the pins.
         _ = named("outcome").waitForExistence(timeout: 10)
         keep("message pinned")

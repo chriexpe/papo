@@ -847,6 +847,16 @@
         }
       }
     },
+    "Couldn’t save this image. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar esta imagem. Tente novamente."
+          }
+        }
+      }
+    },
     "Couldn’t save your edit." : {
       "localizations" : {
         "pt-BR" : {
@@ -1625,6 +1635,17 @@
         }
       }
     },
+    "Papo can’t add to your photos." : {
+      "comment" : "The person refused it. A button beside it opens iOS’s Settings",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo não pode adicionar às suas fotos."
+          }
+        }
+      }
+    },
     "Papo couldn’t open its data on this device." : {
       "localizations" : {
         "pt-BR" : {
@@ -1811,6 +1832,28 @@
         }
       }
     },
+    "Save to Photos" : {
+      "comment" : "iOS’s Photos app",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar em Fotos"
+          }
+        }
+      }
+    },
+    "Saved to Photos" : {
+      "comment" : "iOS’s Photos app",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo em Fotos"
+          }
+        }
+      }
+    },
     "Saving…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1939,6 +1982,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sessão expirada. Entre de novo."
+          }
+        }
+      }
+    },
+    "Share" : {
+      "comment" : "Opens iOS’s sheet that hands a picture to somebody else",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar"
           }
         }
       }

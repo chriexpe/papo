@@ -60,12 +60,8 @@ struct FeedbackLineView: View {
             LinkButton(name: "Open") { open(serverId) }
                 .accessibilityIdentifier("open-server")
         case .openSettings:
-            LinkButton(name: "Open Settings") {
-                if let settings = URL(string: UIApplication.openSettingsURLString) {
-                    openURL(settings)
-                }
-            }
-            .accessibilityIdentifier("open-settings")
+            LinkButton(name: "Open Settings") { openURL.openSettings() }
+                .accessibilityIdentifier("open-settings")
         case nil:
             EmptyView()
         }

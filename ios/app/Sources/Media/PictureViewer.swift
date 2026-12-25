@@ -50,6 +50,8 @@ struct PictureViewer: View {
             .ignoresSafeArea()
             marks.opacity(isOpen && drag == PictureDrag() ? 1 : 0)
         }
+        // The app's own one lies under the viewer.
+        .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
         // Nothing can be meant for what is about to go.
         .allowsHitTesting(isOpen)
         .accessibilityAction(.escape, leave)
@@ -57,6 +59,9 @@ struct PictureViewer: View {
         .environment(model)
         .onAppear { withAnimation(motion) { isOpen = true } }
     }
+
+    /// The one to see.
+    private var picture: FfiAttachment { showing.pictures[current ?? showing.first] }
 
     private var motion: Animation { .smooth(duration: 0.25) }
 
@@ -123,13 +128,10 @@ struct PictureViewer: View {
 
     private var marks: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                IconButton("x", "Close", action: leave)
-                    .accessibilityIdentifier("viewer-close")
-            }
-            .padding(.horizontal, 5)
-            .frame(minHeight: 54)
-            .glassEffect(.regular, in: .capsule)
+            ViewerButtons(
+                picture: picture, isCovered: showing.covers.hide(picture), account: showing.account,
+                close: leave
+            )
             .frame(maxWidth: .infinity, alignment: .trailing)
             Spacer(minLength: 0)
             caption
@@ -138,14 +140,13 @@ struct PictureViewer: View {
     }
 
     private var caption: some View {
-        let index = current ?? showing.first
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: showing.pictures[index].fileName)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: picture.fileName)
                 .font(.subheadline.weight(.medium))
                 .lineLimit(2)
                 .truncationMode(.middle)
             if showing.pictures.count > 1 {
-                Text("\(index + 1) of \(showing.pictures.count)")
+                Text("\((current ?? showing.first) + 1) of \(showing.pictures.count)")
                     .font(.caption)
                     .monospacedDigit()
             }

@@ -50,6 +50,10 @@ final class PlayingVideo: NSObject {
 
     /// Plays this one, where it was left, and ends the one before. Also tries a failed one again.
     func play(_ video: PlayableVideo, in messageId: String?, from session: FfiSession) {
+        // Whoever starts one sees its row, so that no other fills the screen any more. `fillScreen`
+        // may not have noticed yet.
+        leaveWholeScreen()
+        hasGrown = false
         close()
         let stream = StreamedAsset(video, from: session)
         let item = AVPlayerItem(asset: stream.asset)
@@ -198,11 +202,18 @@ final class PlayingVideo: NSObject {
                 if !wholeScreen.isBeingDismissed { isUnderway = !isStanding }
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            wholeScreen.player = nil
-            self.wholeScreen = nil
-            page.player = player
+            // Another one plays already.
+            guard wholeScreen === self.wholeScreen else { return }
+            leaveWholeScreen()
             returnToRow(of: page, isUnderway: isUnderway)
         }
+    }
+
+    /// The row's player shows the video again.
+    private func leaveWholeScreen() {
+        wholeScreen?.player = nil
+        wholeScreen = nil
+        page?.player = player
     }
 
     /// The video is back from the whole screen.
@@ -260,7 +271,8 @@ extension PlayingVideo: @preconcurrency AVPlayerViewControllerDelegate {
     ) {
         let wasUnderway = !isStanding
         coordinator.animate(alongsideTransition: nil) { transition in
-            guard !transition.isCancelled else { return }
+            // Not for another one that plays already.
+            guard !transition.isCancelled, self.hasGrown else { return }
             self.hasGrown = false
             // iOS stops it on the way back.
             self.returnToRow(of: playerViewController, isUnderway: wasUnderway)

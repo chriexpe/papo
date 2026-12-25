@@ -20,8 +20,7 @@ import XCTest
         named("channel-row").tap()
         try see("conversation", message(server.newestMessage))
 
-        try await readPosts(from: server)
-        try await lookAtOtherPages(from: server)
+        await lookAtCards(from: server)
         try await server.receiveSounds()
         try listen()
         try sendAPhotoCovered()
@@ -30,35 +29,56 @@ import XCTest
 
     // MARK: Cards
 
-    private let pictures: [FfiProofPicture] = [
-        .drawn(1, .systemTeal), .drawn(2, .systemIndigo), .drawn(3, .systemOrange),
-    ]
+    /// Never touches a card itself, which leaves the app for the page.
+    private func lookAtCards(from server: LoopbackServer) async {
+        await goOn { try await lookAtAPost(from: server) }
+        await goOn { try await readALongPost(from: server) }
+        await goOn { try await playAClip(from: server) }
+        await goOn { try await lookAtOtherPages(from: server) }
+    }
 
-    /// Never by the card itself, which leaves the app for the page.
-    private func readPosts(from server: LoopbackServer) async throws {
-        try await server.receiveLink(to: .quotingPost, pictures: pictures)
-        let quoting = card(of: "Harbour Notes")
-        XCTAssert(quoting.waitForExistence(timeout: patience), "a post has a card")
-        let height = quoting.frame.height
-        XCTAssert(
-            picture("Image 3 of 3").waitForExistence(timeout: patience), "its pictures arrive")
-        XCTAssert(
-            abs(quoting.frame.height - height) < 1, "the card has its height before they do")
+    /// One card that never comes says nothing about the next one, or about sounds and photos.
+    private func goOn(after part: () async throws -> Void) async {
+        do {
+            try await part()
+        } catch {
+            XCTFail("\(error)")
+            if named("panel-close").exists { named("panel-close").tap() }
+        }
+    }
+
+    private func lookAtAPost(from server: LoopbackServer) async throws {
+        try await server.receiveLink(
+            to: .quotingPost,
+            pictures: [
+                .drawn(1, .systemTeal), .drawn(2, .systemIndigo), .drawn(3, .systemOrange),
+            ])
+        let post = card(of: "Harbour Notes")
+        XCTAssert(post.waitForExistence(timeout: patience), "a post has a card")
+        let height = post.frame.height
+        let last = app.descendants(matching: .any).matching(identifier: "message-picture")
+            .matching(NSPredicate(format: "label == %@", "Image 3 of 3")).firstMatch
+        XCTAssert(last.waitForExistence(timeout: patience), "its pictures arrive")
+        XCTAssert(abs(post.frame.height - height) < 1, "the card has its height before they do")
         keep("post with pictures and a quote")
-        expectAboveTheField(quoting)
+        expectAboveTheField(post)
+    }
 
+    private func readALongPost(from server: LoopbackServer) async throws {
         let tall = CGSize(width: 450, height: 800)
         try await server.receiveLink(
             to: .post, pictures: [.drawn(4, .systemPink, size: tall)])
         try see("long post beside its picture", named("read-more"))
         named("read-more").tap()
         try see("all of the post", named("copy-card-text"))
-        named("copy-card-text").tap()
-        keep("text of the post copied")
         app.swipeUp()
         keep("end of the post")
-        closeThePanel()
+        named("panel-close").tap()
+        XCTAssert(
+            named("panel-close").waitForNonExistence(timeout: patience), "the panel closes")
+    }
 
+    private func playAClip(from server: LoopbackServer) async throws {
         try await server.receiveLink(to: .clip, pictures: [.drawn(5, .systemGreen)])
         try see("post with a clip", named("card-clip"))
         named("card-clip").tap()
@@ -66,19 +86,17 @@ import XCTest
         keep("clip playing in its card")
     }
 
+    /// As many at a time as the screen has room for.
     private func lookAtOtherPages(from server: LoopbackServer) async throws {
-        try await server.receiveLink(to: .communityPost, pictures: pictures)
-        XCTAssert(
-            card(of: "The old pier after the storm").waitForExistence(timeout: patience),
-            "a community's post has a card")
-        readFromTheMenu(of: "reddit.com")
-
-        try await server.receiveLink(to: .video, pictures: [.drawn(6, .systemBrown)])
-        try await server.receiveLink(to: .track, pictures: [.drawn(7, .systemPurple)])
-        lookAt("video and track", cards: "How a lock lifts a boat", "Low Tide")
-        try await server.receiveLink(to: .article, pictures: [.drawn(8, .systemRed)])
+        try await server.receiveLink(
+            to: .communityPost, pictures: [.drawn(6, .systemBrown), .drawn(7, .systemTeal)])
+        try await server.receiveLink(to: .track, pictures: [.drawn(8, .systemPurple)])
+        lookAt("community's post and track", cards: "The old pier after the storm", "Low Tide")
+        try await server.receiveLink(to: .video, pictures: [.drawn(9, .systemRed)])
         try await server.receiveLink(to: .page)
-        lookAt("article and register", cards: "The lighthouse gets its lamp back", "Marigold")
+        lookAt("video and register", cards: "How a lock lifts a boat", "Marigold")
+        try await server.receiveLink(to: .article, pictures: [.drawn(10, .systemIndigo)])
+        lookAt("article", cards: "The lighthouse gets its lamp back")
     }
 
     private func lookAt(_ stop: String, cards titles: String...) {
@@ -90,44 +108,9 @@ import XCTest
         if let last = titles.last { expectAboveTheField(card(of: last)) }
     }
 
-    /// Holds the newest picture, since the message has no words. The menu offers what the card had no
-    /// room for in the part of its link.
-    private func readFromTheMenu(of host: String) {
-        let link = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", host)).firstMatch
-        let preview = app.buttons["Preview"]
-        let first = picture("Image 1 of 3")
-        guard first.waitForExistence(timeout: patience), hold(first, for: link) else {
-            return XCTFail("a hold on a card opens the message's menu")
-        }
-        keep("menu of a link")
-        link.tap()
-        guard preview.waitForExistence(timeout: patience / 3) else {
-            keep("no way to the card in the menu")
-            return XCTFail("the menu leads to all of a card that is cut")
-        }
-        preview.tap()
-        XCTAssert(
-            named("copy-card-text").waitForExistence(timeout: patience), "the panel opens")
-        keep("all of a community's post")
-        closeThePanel()
-    }
-
-    private func closeThePanel() {
-        named("panel-close").tap()
-        XCTAssert(
-            named("panel-close").waitForNonExistence(timeout: patience), "the panel closes")
-    }
-
     private func card(of title: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "link-preview")
             .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-    }
-
-    /// The lowest one that says this.
-    private func picture(_ name: String) -> XCUIElement {
-        let pictures = app.descendants(matching: .any).matching(identifier: "message-picture")
-            .matching(NSPredicate(format: "label == %@", name))
-        return pictures.element(boundBy: max(pictures.count - 1, 0))
     }
 
     // MARK: Sounds

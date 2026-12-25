@@ -123,6 +123,10 @@ import Testing
             let largest = try #require(card.tile(within: 1000))
             #expect(largest.width <= 180 && largest.height <= 320)
         }
+        // Side by side they are no tile.
+        try await withCard(.post, pictures: [tall, tall]) { _, row in
+            #expect(row.previews.first?.card?.hasTile == false)
+        }
     }
 
     // MARK: - Reading all of it

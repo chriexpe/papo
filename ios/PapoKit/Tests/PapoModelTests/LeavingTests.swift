@@ -116,7 +116,7 @@ import Testing
             let leaving = Task {
                 try? await proof.client().signOut(account)
             }
-            try await answer.waitStarted()
+            try await answer.started()
             try await proof.client().shutDown()
             answer.release()
             await leaving.value

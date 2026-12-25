@@ -83,6 +83,24 @@ extension FfiProductionProof {
     }
 }
 
+extension FfiProofHold {
+    /// Waits until the server holds the request, and fails instead of hanging when none comes:
+    /// the time limit of a test does not end the generated wait.
+    @MainActor
+    func started(within limit: Duration = .seconds(10), line: Int = #line) async throws {
+        let givingUp = Task {
+            try await Task.sleep(for: limit)
+            release()
+        }
+        defer { givingUp.cancel() }
+        do {
+            try await waitStarted()
+        } catch FfiError.Cancelled {
+            throw NeverHappened(line: line)
+        }
+    }
+}
+
 extension FfiSession {
     /// Lends one raw SDK window to `body`, for what a whole conversation would hide.
     @MainActor
@@ -107,10 +125,10 @@ extension FfiTimelineConfig {
 func eventually(
     within limit: Duration = .seconds(10),
     line: Int = #line,
-    _ condition: @MainActor () throws -> Bool
+    _ condition: @MainActor () async throws -> Bool
 ) async throws {
     let deadline = ContinuousClock.now + limit
-    while try !condition() {
+    while try await !condition() {
         guard ContinuousClock.now < deadline else { throw NeverHappened(line: line) }
         try await Task.sleep(for: .milliseconds(5))
     }

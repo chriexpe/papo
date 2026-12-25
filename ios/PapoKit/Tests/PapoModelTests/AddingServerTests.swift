@@ -58,9 +58,10 @@ import Testing
     func anAnswerIsNotShownForAnAddressTypedSince() async throws {
         try await withAdding { adding, saved in
             adding.typed = "http://127.0.0.1:9"
-            let connecting = Task { await adding.connect(saved: saved) }
-            // Without a pause: a refused connection is answered at once.
-            while !adding.isBusy { await Task.yield() }
+            // Runs at once until it waits for the answer, which cannot be taken in before this test
+            // waits as well.
+            let connecting = Task.immediate { await adding.connect(saved: saved) }
+            #expect(adding.isBusy)
             adding.typed = "https://papo.example"
             #expect(await connecting.value == nil)
             #expect(adding.line(isEditing: true) == nil)

@@ -24,7 +24,7 @@ import Testing
                 for file in files { composer.attach(name: file.name) { file } }
                 try await eventually { composer.hasItsFiles }
                 composer.send()
-                try await hold.waitStarted()
+                try await hold.started()
                 @MainActor func unsent() -> MessageRow? {
                     state.image?.rows.last { $0.message?.sendState != nil }?.message
                 }

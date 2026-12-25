@@ -29,7 +29,7 @@ import XCTest
 
     // MARK: Cards
 
-    /// Never touches a card itself, which leaves the app for the page.
+    /// Never touches a card itself, which asks whether to leave the app for the page.
     private func lookAtCards(from server: LoopbackServer) async {
         await goOn { try await lookAtAPost(from: server) }
         await goOn { try await readALongPost(from: server) }

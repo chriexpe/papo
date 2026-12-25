@@ -1,0 +1,158 @@
+//! A person decides how Papo writes, reads and leads out, and sees that each of it counts: a link asks
+//! first until its host is trusted, the return key sends, and a conversation opens where it was left.
+//! Never touches "Open" on a link nor the language, which both leave the app.
+
+import PapoFFI
+import XCTest
+
+@MainActor final class PreferencesTests: Journey {
+    /// Needs a device on which the app has saved nothing yet.
+    func testPreferencesCount() async throws {
+        let server = try LoopbackServer()
+        defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
+
+        app.launch()
+        try signIn(at: server)
+        try see("channels", named("channel-row"))
+        try await server.receiveLink(to: .page)
+        named("channel-row").tap()
+        try askAboutALink()
+        named("back").tap()
+
+        try see("your picture in the pill", named("you"))
+        named("you").tap()
+        try trustADomain()
+        try reconnectAndClear()
+        try chooseHowToWriteAndRead()
+        named("back").tap()
+
+        try see("channels again", named("channel-row"))
+        named("channel-row").tap()
+        try sendWithTheReturnKey()
+        try comeBackToAPlace()
+    }
+
+    private func askAboutALink() throws {
+        let card = named("link-preview")
+        XCTAssert(card.waitForExistence(timeout: patience), "the link has a card")
+        keep("card of a link")
+        // Its button lies behind the words, where XCTest may not call it touchable.
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        // To look at: the sheet is as high as what it holds, and the host stands out.
+        try see("question about a link", named("confirmation-action"))
+        let trusts = app.switches["Always open links from register.example"]
+        XCTAssert(trusts.exists, "its host can be trusted")
+        named("confirmation-cancel").tap()
+        XCTAssert(
+            named("confirmation-cancel").waitForNonExistence(timeout: patience),
+            "the question closes")
+    }
+
+    private func trustADomain() throws {
+        try see("you", row("settings-place", saying: "General"))
+        row("settings-place", saying: "General").tap()
+        let confirms = app.switches["Confirm external links, Ask before opening a site"]
+        try see("general", confirms)
+        XCTAssertEqual(confirms.value as? String, "1", "links ask at first")
+        named("trusted-domains").tap()
+        try see("no trusted domains", named("add-domain"))
+        named("add-domain").tap()
+        write("harbour\n", in: named("domain"))
+        try see("a word is no domain", named("feedback"))
+        write(".example\n", in: named("domain"))
+        try see("trusted domain", named("remove-domain"))
+        XCTAssertEqual(named("remove-domain").label, "Remove harbour.example")
+        named("remove-domain").tap()
+        XCTAssert(
+            named("remove-domain").waitForNonExistence(timeout: patience), "it is off the list")
+        named("back").tap()
+        try see("general again", confirms)
+        named("back").tap()
+    }
+
+    private func reconnectAndClear() throws {
+        try see("you again", row("settings-place", saying: "Diagnostics"))
+        row("settings-place", saying: "Diagnostics").tap()
+        try see("diagnostics", row("connection", saying: "Connected"))
+        named("reconnect-now").tap()
+        keep("reconnecting")
+        XCTAssert(
+            row("connection", saying: "Connected").waitForExistence(timeout: patience),
+            "it is connected again")
+        named("clear-media-cache").tap()
+        try see("question about the cache", named("confirmation-action"))
+        named("confirmation-action").tap()
+        XCTAssert(
+            named("confirmation-action").waitForNonExistence(timeout: patience),
+            "the question closes")
+        XCTAssertFalse(named("feedback").waitForExistence(timeout: 3), "it could be cleared")
+        keep("cleared cache")
+        named("back").tap()
+    }
+
+    private func chooseHowToWriteAndRead() throws {
+        try see("you once more", row("settings-place", saying: "Conversations"))
+        row("settings-place", saying: "Conversations").tap()
+        let sends = app.switches["Enter to send, The keyboard’s return key sends"]
+        try see("conversations", sends)
+        turn(sends, to: "1")
+        turn(app.switches["Open at the newest message, Off, you return where you left"], to: "0")
+        app.swipeUp()
+        keep("media")
+        showLinksInOneLine()
+        named("back").tap()
+        XCTAssert(row("settings-place", saying: "General").waitForExistence(timeout: patience))
+    }
+
+    /// The journey goes on without it.
+    private func showLinksInOneLine() {
+        let links = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Links that have a card")
+        ).firstMatch
+        guard links.waitForExistence(timeout: 10) else {
+            return XCTFail("the choice is a button in its row")
+        }
+        links.tap()
+        let oneLine = app.buttons["One line"]
+        guard oneLine.waitForExistence(timeout: 10) else {
+            return XCTFail("its menu has the choices")
+        }
+        keep("choices for links")
+        oneLine.tap()
+        keep("links in one line")
+    }
+
+    private func sendWithTheReturnKey() throws {
+        XCTAssert(named("link-preview").waitForExistence(timeout: patience), "the card shows")
+        keep("a link in one line over its card")
+        write("Sent by the return key", in: named("message"))
+        keep("return key that sends")
+        app.typeText("\n")
+        try see("sent message", message("Sent by the return key"))
+    }
+
+    private func comeBackToAPlace() throws {
+        for _ in 1...3 { app.swipeDown() }
+        try see("further up", named("way-down"))
+        // It may still roll.
+        Thread.sleep(forTimeInterval: 2)
+        // The first one can lie under the title.
+        let shown = app.descendants(matching: .any).matching(identifier: "message-text")
+            .allElementsBoundByIndex.first { $0.frame.minY > 150 }
+        let words = try XCTUnwrap(shown?.label, "a message shows")
+        let height = try XCTUnwrap(shown?.frame.minY)
+        named("back").tap()
+        try see("channels at last", named("channel-row"))
+        named("channel-row").tap()
+        try see("the place that was left", message(words))
+        XCTAssert(named("way-down").waitForExistence(timeout: patience), "it is not at the end")
+        let moved = message(words).frame.minY - height
+        XCTAssertLessThan(abs(moved), 2, "the message is just as far down")
+    }
+
+    /// The middle of its row is its name, which turns nothing.
+    private func turn(_ control: XCUIElement, to value: String) {
+        control.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expect("\(control.label) is \(value)") { control.value as? String == value }
+    }
+}

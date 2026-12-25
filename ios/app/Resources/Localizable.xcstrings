@@ -381,6 +381,26 @@
         }
       }
     },
+    "Cancel editing" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar edição"
+          }
+        }
+      }
+    },
+    "Cancel reply" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar resposta"
+          }
+        }
+      }
+    },
     "Chats" : {
       "localizations" : {
         "pt-BR" : {
@@ -493,12 +513,45 @@
         }
       }
     },
+    "Copy as Markdown" : {
+      "comment" : "A message's menu: copies the text as it was written",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar como Markdown"
+          }
+        }
+      }
+    },
     "Copy code" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar código"
+          }
+        }
+      }
+    },
+    "Copy ID" : {
+      "comment" : "A message's menu: copies the server's ID of the message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar ID"
+          }
+        }
+      }
+    },
+    "Copy link" : {
+      "comment" : "A message's menu, for a link in its text",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar link"
           }
         }
       }
@@ -565,6 +618,16 @@
         }
       }
     },
+    "Couldn’t delete the message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para apagar a mensagem."
+          }
+        }
+      }
+    },
     "Couldn’t load these messages" : {
       "localizations" : {
         "pt-BR" : {
@@ -616,6 +679,16 @@
         }
       }
     },
+    "Couldn’t open this link." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para abrir este link."
+          }
+        }
+      }
+    },
     "Couldn’t remove the server." : {
       "localizations" : {
         "pt-BR" : {
@@ -642,6 +715,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para guardar a senha neste aparelho."
+          }
+        }
+      }
+    },
+    "Couldn’t save your edit." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar sua edição."
           }
         }
       }
@@ -706,6 +789,49 @@
         }
       }
     },
+    "Delete" : {
+      "comment" : "The button that deletes a message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar"
+          }
+        }
+      }
+    },
+    "Delete message" : {
+      "comment" : "A message's menu",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar mensagem"
+          }
+        }
+      }
+    },
+    "Delete this message?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar esta mensagem?"
+          }
+        }
+      }
+    },
+    "Deleting" : {
+      "comment" : "VoiceOver, for a message that is being deleted",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagando"
+          }
+        }
+      }
+    },
     "Delivery unconfirmed · tap to retry" : {
       "localizations" : {
         "pt-BR" : {
@@ -748,12 +874,44 @@
         }
       }
     },
+    "Discard edit" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar edição"
+          }
+        }
+      }
+    },
     "Discard unsent message" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descartar mensagem não enviada"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "comment" : "Under a message that could not be deleted: leaves it as it is",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispensar"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "comment" : "A message's menu",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
           }
         }
       }
@@ -765,6 +923,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "editada"
+          }
+        }
+      }
+    },
+    "Editing message" : {
+      "comment" : "Over the field",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editando mensagem"
           }
         }
       }
@@ -996,6 +1165,28 @@
         }
       }
     },
+    "Mention %@" : {
+      "comment" : "VoiceOver, for the @ switch of a reply: whether it notifies this person",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mencionar %@"
+          }
+        }
+      }
+    },
+    "Message" : {
+      "comment" : "In the empty field, while a message is edited",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem"
+          }
+        }
+      }
+    },
     "Message #%@" : {
       "comment" : "In the empty field. The channel’s name.",
       "localizations" : {
@@ -1167,12 +1358,34 @@
         }
       }
     },
+    "Off" : {
+      "comment" : "VoiceOver, for a switch",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligado"
+          }
+        }
+      }
+    },
     "Offline · saved messages are available" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Offline · mensagens salvas disponíveis"
+          }
+        }
+      }
+    },
+    "On" : {
+      "comment" : "VoiceOver, for a switch",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligado"
           }
         }
       }
@@ -1195,6 +1408,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir %@"
+          }
+        }
+      }
+    },
+    "Open link" : {
+      "comment" : "A message's menu, for a link in its text",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir link"
           }
         }
       }
@@ -1226,6 +1450,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrindo mensagem original…"
+          }
+        }
+      }
+    },
+    "Opens the original message" : {
+      "comment" : "VoiceOver, what a tap does",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre a mensagem original"
           }
         }
       }
@@ -1321,12 +1556,45 @@
         }
       }
     },
+    "Reply" : {
+      "comment" : "A message's menu",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responder"
+          }
+        }
+      }
+    },
+    "Reply to %@: %@" : {
+      "comment" : "Over the field. Whom the reply answers, and what they wrote.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resposta a %@: %@"
+          }
+        }
+      }
+    },
     "Reply to an earlier message" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resposta a uma mensagem anterior"
+          }
+        }
+      }
+    },
+    "Replying to yourself: %@" : {
+      "comment" : "Over the field. What the person wrote before.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respondendo a você mesmo: %@"
           }
         }
       }
@@ -1347,6 +1615,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar novamente"
+          }
+        }
+      }
+    },
+    "Save edit" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar edição"
+          }
+        }
+      }
+    },
+    "Saving…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvando…"
           }
         }
       }
@@ -1706,6 +1994,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta mensagem pode já ter chegado. Enviá-la de novo pode publicá-la duas vezes."
+          }
+        }
+      }
+    },
+    "This message was deleted." : {
+      "comment" : "Under the field, when the message being edited is gone",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta mensagem foi apagada."
+          }
+        }
+      }
+    },
+    "This removes the message for everyone. You can’t undo it." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mensagem some para todos. Não dá para desfazer."
           }
         }
       }

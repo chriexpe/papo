@@ -20,6 +20,9 @@ public struct DraftText: Equatable, Sendable {
         select(text.utf16.count..<text.utf16.count)
     }
 
+    /// Whether it says anything.
+    var hasContent: Bool { text.contains { !$0.isWhitespace } }
+
     /// The text as sent and stored, where a mention names a person's ID.
     public var wireText: String {
         // Refused only when a mention does not fit the text. The words then go as plain text.

@@ -1,6 +1,6 @@
 //! Message row/menu facts consume original SDK payloads and committed outgoing state together.
 use crate::{
-    capabilities::FfiChannelCapabilitiesState,
+    capabilities::{FfiChannelCapabilities, FfiChannelCapabilitiesState},
     content::{FfiContent, FfiMentionTarget},
     error::FfiError,
     identity::parse_uuid,
@@ -163,6 +163,33 @@ impl FfiSession {
         })
     }
 }
+#[uniffi::export]
+impl FfiMessage {
+    /// Answers at once what the account `user_id` may do with this message, by the same shared rule
+    /// as [`FfiSession::message_presentation`]. For a menu that opens in the moment it is asked for:
+    /// the caller already holds what the answer depends on, and asks again when that changes.
+    ///
+    /// `deleting` says that the message's row carries a deletion that has not failed, `pinned` is
+    /// `None` while the channel's pins are not known, and `capabilities` are the channel's as last
+    /// observed, or `None` while they are unavailable. Reads no session state.
+    ///
+    /// # Errors
+    /// Returns `FfiError::InvalidInput` if `user_id` is not a UUID.
+    pub fn actions(
+        &self,
+        user_id: &str,
+        deleting: bool,
+        pinned: Option<bool>,
+        capabilities: Option<FfiChannelCapabilities>,
+    ) -> Result<FfiMessageActions, FfiError> {
+        let user = parse_uuid(user_id)?;
+        if deleting {
+            return Ok(ui::MessageActions::default().into());
+        }
+        let capabilities = capabilities.map(Into::into);
+        Ok(ui::message_actions(&self.inner, None, pinned, user, capabilities).into())
+    }
+}
 /// One privacy-aware shared snippet part.
 #[derive(Clone, uniffi::Enum)]
 pub enum FfiSnippetPart {
@@ -262,3 +289,6 @@ impl FfiContent {
         ui::emoji_used(&self.inner)
     }
 }
+
+#[cfg(test)]
+mod tests;

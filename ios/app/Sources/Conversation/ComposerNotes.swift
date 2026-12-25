@@ -9,10 +9,10 @@ struct ComposerNotes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let problem = composer.problem {
+            if let problem {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(decorative: "warning").imageScale(.small)
-                    Text(verbatim: problem.words).accessibilityIdentifier("composer-problem")
+                    Text(verbatim: problem).accessibilityIdentifier("composer-problem")
                 }
                 .font(.subheadline)
                 .foregroundStyle(Color.papoDangerText)
@@ -20,15 +20,22 @@ struct ComposerNotes: View {
                 .padding(.trailing, 14)
                 .padding(.bottom, 8)
             }
-            if composer.heldCount > 0 { held }
+            if composer.heldCount > 0, composer.edit == nil { held }
         }
         // It stands beside the field, where the focus stays.
-        .onChange(of: composer.problem) {
-            guard let problem = composer.problem else { return }
-            var words = AttributedString(problem.words)
+        .onChange(of: problem) {
+            guard let problem else { return }
+            var words = AttributedString(problem)
             words.accessibilitySpeechAnnouncementPriority = .high
             AccessibilityNotification.Announcement(words).post()
         }
+    }
+
+    /// Of the edit, while there is one: the field shows nothing of the draft then.
+    private var problem: String? {
+        guard let edit = composer.edit else { return composer.problem?.words }
+        if edit.isGone { return String(localized: "This message was deleted.") }
+        return edit.isRefused ? String(localized: "Couldn’t save your edit.") : nil
     }
 
     private var held: some View {

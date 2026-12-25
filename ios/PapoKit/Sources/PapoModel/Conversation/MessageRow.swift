@@ -4,7 +4,7 @@
 public import Foundation
 public import PapoFFI
 
-public struct MessageRow: Sendable {
+public struct MessageRow: Identifiable, Sendable {
     /// The server's ID, or the local one of a message the server does not have.
     public let id: String
     public let author: FfiAuthorIdentity
@@ -19,6 +19,8 @@ public struct MessageRow: Sendable {
     /// The text without the links that a card stands for.
     public private(set) var text = MessageText([])
     public private(set) var previews: [LinkPreview] = []
+    /// The links in `blocks`, those that a card stands for among them.
+    public private(set) var links: [MessageLink] = []
     /// Whether to leave the text out, because what it links to is shown instead.
     public let hidesText: Bool
     public let attachments: [FfiAttachment]
@@ -91,6 +93,7 @@ extension MessageRow {
         blocks = content.blocks()
         text = MessageText(content.blocks(besideCardsOf: message) ?? blocks)
         previews = message.previews()
+        links = blocks.links
         hidesText = view.hidesText
         attachments = view.attachments ?? []
         embeds = view.embeds ?? []
@@ -123,6 +126,7 @@ extension MessageRow {
         text = MessageText(
             operation.message.flatMap(content.blocks(besideCardsOf:)) ?? blocks)
         previews = operation.message?.previews() ?? []
+        links = blocks.links
         hidesText = view?.hidesText ?? false
         attachments = view?.attachments ?? []
         embeds = view?.embeds ?? []
@@ -137,6 +141,13 @@ extension MessageRow {
         pending = operation
         message = operation.message
         writer = .account(userId)
+    }
+
+    /// What the message says, on one line and without what its spoilers hide, or what it is when it
+    /// says nothing. An edit that is still on its way counts already, as in the row. Reads the whole
+    /// text again, so it is not for every row. Nil when only this device has the message.
+    public var snippet: FfiSnippet? {
+        message.map { $0.snippet(content: parseMessageContent(source: wireText)) }
     }
 
     /// Whether this message goes on in the group of `previous`, the message right above it, and so
@@ -162,19 +173,21 @@ extension MessageRow.Reply {
     fileprivate init?(to messageId: String?, _ original: FfiReplyOriginal?) {
         guard let messageId, !messageId.isEmpty else { return nil }
         self.messageId = messageId
-        self.original =
-            switch original {
-            case .held(_, let message, let content):
-                .known(message.snapshot(), message.snippet(content: content))
-            case .deleted: .deleted
-            case .local, .unknown, nil: .unknown
-            }
+        self.original = Original(original)
     }
 }
 
 extension MessageRow.Reply.Original {
-    fileprivate static func known(_ view: FfiMessageView, _ snippet: FfiSnippet) -> Self {
-        .known(author: view.author, avatar: view.avatar, snippet: snippet)
+    init(_ original: FfiReplyOriginal?) {
+        switch original {
+        case .held(_, let message, let content):
+            let view = message.snapshot()
+            self = .known(
+                author: view.author, avatar: view.avatar, snippet: message.snippet(content: content)
+            )
+        case .deleted: self = .deleted
+        case .local, .unknown, nil: self = .unknown
+        }
     }
 }
 

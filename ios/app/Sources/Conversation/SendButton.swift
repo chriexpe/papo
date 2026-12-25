@@ -16,7 +16,7 @@ struct SendButton: View {
         ZStack {
             if shows {
                 Button(action: action) {
-                    face.frame(width: 48, height: 48).contentShape(.circle)
+                    SendingFace(icon: "arrow-up", isBusy: isSending)
                 }
                 .buttonStyle(.plain)
                 .disabled(!isReady)
@@ -28,19 +28,27 @@ struct SendButton: View {
         .animation(.spring(response: 0.257, dampingFraction: 0.55), value: shows)
     }
 
-    private var face: some View {
-        ZStack {
-            Circle().fill(.tint).frame(width: 40, height: 40)
-            if isSending {
-                ProgressView().controlSize(.small).tint(.papoOnTint)
-            } else {
-                Image("arrow-up").foregroundStyle(Color.papoOnTint)
-            }
-        }
-    }
-
     private var arrival: AnyTransition {
         let fade = AnyTransition.opacity.animation(.easeOut(duration: 0.12))
         return reducesMotion ? fade : .scale(scale: 0.6).combined(with: fade)
+    }
+}
+
+/// A filled circle with an icon in it, or with a spinner in its place.
+struct SendingFace: View {
+    let icon: String
+    let isBusy: Bool
+
+    var body: some View {
+        ZStack {
+            Circle().fill(.tint).frame(width: 40, height: 40)
+            if isBusy {
+                ProgressView().controlSize(.small).tint(.papoOnTint)
+            } else {
+                Image(icon).foregroundStyle(Color.papoOnTint)
+            }
+        }
+        .frame(width: 48, height: 48)
+        .contentShape(.circle)
     }
 }

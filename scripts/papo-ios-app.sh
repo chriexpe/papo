@@ -87,8 +87,34 @@ sample_app() {
     done
 }
 
+# Runs the tests of one class ($3) on a device ($1) in one look ($2). They start from an app that has
+# saved nothing yet: the server that another class signed in at is gone.
+run_test_class() {
+    local device=$1 look=$2 class=$3 recording sampling status=0
+    local bundle=$out/$look-$class.xcresult
+    xcrun simctl uninstall "$device" papo.app || true
+    xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$look-$class.mp4" &
+    recording=$!
+    sample_app "$result/$look-$class.sample.txt" &
+    sampling=$!
+    rm -rf "$bundle"
+    xcodebuild test-without-building "${project[@]}" -resultBundlePath "$bundle" \
+        "-only-testing:PapoUITests/$class" \
+        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
+    # simctl writes the file's index only when it is interrupted.
+    kill -INT "$recording" || status=1
+    wait "$recording" || true
+    # It is sampled for as long as it runs, which can be longer than its test.
+    xcrun simctl terminate "$device" papo.app || true
+    wait "$sampling" || true
+    # What there is of these is wanted most after a failure.
+    xcrun xcresulttool export attachments --path "$bundle" \
+        --output-path "$result/$look/$class" || status=1
+    return "$status"
+}
+
 run_tests() {
-    local device recording sampling look journey run status=0
+    local device look tests status=0
     device=$(find_iphone)
     project_arguments "$device"
     rm -rf "$result"
@@ -102,26 +128,9 @@ run_tests() {
     touch "$out/started"
     for look in light dark; do
         xcrun simctl ui "$device" appearance "$look"
-        for journey in ios/app/UITests/*Tests.swift; do
-            journey=$(basename "$journey" .swift)
-            run=$look-$journey
-            # Each journey starts from an app that has saved nothing yet.
-            xcrun simctl uninstall "$device" papo.app || true
-            xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$run.mp4" &
-            recording=$!
-            sample_app "$result/$run.sample.txt" &
-            sampling=$!
-            rm -rf "$out/$run.xcresult"
-            xcodebuild test-without-building "${project[@]}" -resultBundlePath "$out/$run.xcresult" \
-                -only-testing:"PapoUITests/$journey" \
-                -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
-            # simctl writes the file's index only when it is interrupted.
-            kill -INT "$recording" || status=1
-            wait "$recording" || true
-            wait "$sampling" || true
-            # What there is of these is wanted most after a failure.
-            xcrun xcresulttool export attachments --path "$out/$run.xcresult" \
-                --output-path "$result/$run" || status=1
+        mkdir -p "$result/$look"
+        for tests in ios/app/UITests/*Tests.swift; do
+            run_test_class "$device" "$look" "$(basename "$tests" .swift)" || status=1
         done
     done
     # Of every process: the keyboard, for one, is not the app's own, and a test can fail on its end.

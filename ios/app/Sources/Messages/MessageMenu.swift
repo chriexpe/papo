@@ -1,63 +1,85 @@
 //! What can be done with a message: what opens when it is held, behind the ⋯ beside its author's name
-//! and the line that says it was not sent, and for VoiceOver.
+//! and the line that says it was not sent, and for VoiceOver. PapoKit says which entries there are;
+//! this names them and carries them out.
 
-import PapoFFI
 import PapoModel
 import SwiftUI
 
 struct MessageMenu {
     let row: MessageRow
     let names: MentionNames
+    let account: OpenAccount
     let actions: MessageActions
+    let groups: [[MessageMenuEntry]]
 
-    enum Choice {
-        case retry, copyText, discard
-
-        var name: String {
-            switch self {
-            case .retry: String(localized: "Retry")
-            case .copyText: String(localized: "Copy text")
-            case .discard: String(localized: "Discard")
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .retry: "rotate"
-            case .copyText: "copy"
-            case .discard: "trash"
-            }
-        }
+    init(row: MessageRow, names: MentionNames, account: OpenAccount, actions: MessageActions) {
+        self.row = row
+        self.names = names
+        self.account = account
+        self.actions = actions
+        groups = row.menu(allowed: actions.allowed(row))
     }
 
-    /// The message itself, once it did not go. `pending` may also be an edit or a deletion.
-    private var unsent: FfiOperation? {
-        row.sendState?.needsDecision == true ? row.pending : nil
-    }
-
-    /// What leaves the message as it is.
-    var choices: [Choice] {
-        var choices: [Choice] = []
-        if unsent?.resending != nil { choices.append(.retry) }
-        if !row.blocks.isEmpty { choices.append(.copyText) }
-        return choices
-    }
-
-    /// What destroys it, apart from the others.
-    var removal: Choice? { unsent == nil ? nil : .discard }
-
-    var isEmpty: Bool { choices.isEmpty && removal == nil }
-
-    func take(_ choice: Choice) {
-        switch choice {
+    func take(_ offer: MessageOffer) {
+        switch offer {
         case .retry:
-            if let unsent { actions.sendAgain(unsent) }
+            if let unsent = row.pending { actions.sendAgain(unsent) }
+        case .reply:
+            actions.reply(row)
+        case .edit:
+            actions.edit(row)
         case .copyText:
-            UIPasteboard.general.string = MessageText.copied(row.blocks, names)
+            copy(MessageText.copied(row.blocks, names))
+        case .openLink(let url):
+            actions.openLink(url)
+        case .copyLink(let url):
+            copy(url.absoluteString)
+        case .copyMarkdown:
+            copy(row.markdown(in: account.session))
+        case .copyId:
+            copy(row.id)
         case .discard:
-            if let unsent { actions.discard(unsent) }
+            if let unsent = row.pending { actions.discard(unsent) }
+        case .delete:
+            actions.delete(row)
         }
     }
+
+    private func copy(_ text: String) {
+        UIPasteboard.general.string = text
+    }
+}
+
+extension MessageOffer {
+    fileprivate var name: String {
+        switch self {
+        case .retry: String(localized: "Retry")
+        case .reply: String(localized: "Reply")
+        case .edit: String(localized: "Edit")
+        case .copyText: String(localized: "Copy text")
+        case .openLink: String(localized: "Open link")
+        case .copyLink: String(localized: "Copy link")
+        case .copyMarkdown: String(localized: "Copy as Markdown")
+        case .copyId: String(localized: "Copy ID")
+        case .discard: String(localized: "Discard")
+        case .delete: String(localized: "Delete message")
+        }
+    }
+
+    fileprivate var icon: String {
+        switch self {
+        case .retry: "rotate"
+        case .reply: "reply"
+        case .edit: "edit"
+        case .copyText, .copyLink: "copy"
+        case .openLink: "external"
+        case .copyMarkdown: "markdown"
+        case .copyId: "id"
+        case .discard, .delete: "trash"
+        }
+    }
+
+    fileprivate var isDestructive: Bool { self == .discard || self == .delete }
 }
 
 /// The ⋯ in the heading of a group. A message that goes on in the group is held instead.
@@ -72,6 +94,7 @@ struct MessageMenuButton: View {
                 .foregroundStyle(Color.papoMuted)
                 .contentShape(.rect.inset(by: -12))
         }
+        .menuOrder(.fixed)
         .accessibilityLabel("Message actions")
         .accessibilityIdentifier("message-actions")
     }
@@ -82,21 +105,57 @@ struct MessageMenuItems: View {
     let menu: MessageMenu
 
     var body: some View {
-        ForEach(menu.choices, id: \.self) { choice in
-            Button {
-                menu.take(choice)
-            } label: {
-                Label(choice.name, image: choice.icon)
+        ForEach(menu.groups, id: \.self) { group in
+            Section {
+                ForEach(group, id: \.self) { entry in item(entry) }
             }
         }
-        if let removal = menu.removal {
-            Section {
-                Button(role: .destructive) {
-                    menu.take(removal)
-                } label: {
-                    Label(removal.name, image: removal.icon)
+    }
+
+    @ViewBuilder private func item(_ entry: MessageMenuEntry) -> some View {
+        switch entry {
+        case .offer(let offer):
+            button(offer)
+        case .link(let link):
+            Menu {
+                ForEach(link.offers, id: \.self) { offer in button(offer) }
+            } label: {
+                Label(link.name, image: "link")
+            }
+        }
+    }
+
+    private func button(_ offer: MessageOffer) -> some View {
+        Button(role: offer.isDestructive ? .destructive : nil) {
+            menu.take(offer)
+        } label: {
+            Label(offer.name, image: offer.icon)
+        }
+    }
+}
+
+/// For VoiceOver, whose list of actions has no menus in it: an action of a link says which one.
+struct MessageSpokenActions: View {
+    let menu: MessageMenu
+
+    var body: some View {
+        ForEach(menu.groups.flatMap(\.self), id: \.self) { entry in
+            switch entry {
+            case .offer(let offer):
+                button(offer, name: offer.name)
+            case .link(let link):
+                ForEach(link.offers, id: \.self) { offer in
+                    button(offer, name: "\(offer.name), \(link.name)")
                 }
             }
+        }
+    }
+
+    private func button(_ offer: MessageOffer, name: String) -> some View {
+        Button {
+            menu.take(offer)
+        } label: {
+            Text(verbatim: name)
         }
     }
 }
@@ -109,21 +168,30 @@ extension UIMenu {
         guard let message = row.message else { return nil }
         let names = account.people.names(
             of: message.text.mentioned, nobody: String(localized: "@unknown"))
-        let menu = MessageMenu(row: message, names: names, actions: actions)
-        guard !menu.isEmpty else { return nil }
-        let choices = menu.choices.map { menu.action($0, attributes: []) }
-        let removal = menu.removal.map { menu.action($0, attributes: .destructive) }
-        let apart = removal.map { UIMenu(options: .displayInline, children: [$0]) }
-        return UIMenu(children: choices + (apart.map { [$0] } ?? []))
+        let menu = MessageMenu(row: message, names: names, account: account, actions: actions)
+        guard !menu.groups.isEmpty else { return nil }
+        return UIMenu(
+            children: menu.groups.map { group in
+                UIMenu(options: .displayInline, children: group.map(menu.element))
+            })
     }
 }
 
 extension MessageMenu {
-    fileprivate func action(
-        _ choice: Choice, attributes: UIMenuElement.Attributes
-    ) -> UIAction {
+    fileprivate func element(_ entry: MessageMenuEntry) -> UIMenuElement {
+        switch entry {
+        case .offer(let offer):
+            action(offer)
+        case .link(let link):
+            UIMenu(
+                title: link.name, image: UIImage(named: "link"), children: link.offers.map(action))
+        }
+    }
+
+    private func action(_ offer: MessageOffer) -> UIAction {
         UIAction(
-            title: choice.name, image: UIImage(named: choice.icon), attributes: attributes
-        ) { _ in take(choice) }
+            title: offer.name, image: UIImage(named: offer.icon),
+            attributes: offer.isDestructive ? .destructive : []
+        ) { _ in take(offer) }
     }
 }

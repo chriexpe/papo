@@ -55,6 +55,8 @@ struct MessageList: UIViewControllerRepresentable {
     let covered: Covered
     /// The message that a jump landed on.
     let lit: String?
+    /// The message that what is written is about, lit for as long as it is.
+    let target: String?
     let account: OpenAccount
     let actions: MessageActions
     let answers: Answers
@@ -73,16 +75,18 @@ struct MessageList: UIViewControllerRepresentable {
 
     func updateUIViewController(_ list: MessageListController, context: Context) {
         light.messageId = lit
+        light.targetId = target
         list.covered = covered
         list.show(content)
         list.move = move
     }
 }
 
-/// The message that a jump landed on. Its row looks here by itself: the light changes no height, so
-/// the list has nothing to do.
+/// The message that a jump landed on, and the one that what is written is about. Their rows look here
+/// by themselves: the light changes no height, so the list has nothing to do.
 @Observable final class JumpLight {
     fileprivate(set) var messageId: String?
+    fileprivate(set) var targetId: String?
 }
 
 /// A row as the list's cells hold it. They inherit nothing from the page around them.
@@ -105,7 +109,8 @@ struct MessageListRow: View {
 
     /// Over the message, which has a ground of its own.
     private var lightOverIt: some View {
-        let isOn = row.row.message.map { $0.id == light.messageId } ?? false
+        let isOn =
+            row.row.message.map { $0.id == light.messageId || $0.id == light.targetId } ?? false
         return RoundedRectangle(cornerRadius: 18, style: .continuous)
             .fill(Color.papoLink.opacity(isOn ? 0.12 : 0))
             .padding(.horizontal, 4)

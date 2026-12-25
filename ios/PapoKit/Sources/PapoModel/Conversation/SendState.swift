@@ -8,9 +8,17 @@ public enum SendState: Equatable, Sendable {
     case refused
     /// It may have arrived: nobody answered.
     case unconfirmed
+
+    /// Whether it waits for the person to do something about it.
+    public var needsDecision: Bool { self == .refused || self == .unconfirmed }
 }
 
 extension MessageRow {
+    /// Whether the row is this device's own message and not yet the server's, which may have it.
+    var isUnsent: Bool {
+        if case .message? = pending?.kind { true } else { false }
+    }
+
     /// Nil for a message that the server has, also while an edit or its deletion is on its way.
     public var sendState: SendState? {
         guard let pending, case .message = pending.kind else { return nil }

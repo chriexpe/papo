@@ -1,6 +1,6 @@
 //! Writing in one conversation: the draft on screen, storing it, and handing it to the outbox.
 //! The SDK owns the stored draft, the outbox and every retry. This owns what the field shows and
-//! the messages the outbox did not take.
+//! the messages the outbox did not take. Editing a message that was sent is in `MessageEdit.swift`.
 
 import Foundation
 import Observation
@@ -27,11 +27,13 @@ public final class Composer {
     public private(set) var problem: Problem?
     /// Whether a message is on its way into the outbox. One goes at a time, so none overtakes.
     public private(set) var isSending = false
+    /// The message being edited, which the field shows instead of the draft.
+    public internal(set) var edit: MessageEdit?
     /// Messages kept out of the field, oldest first: the outbox did not take them while newer
     /// writing was there, or may have them after all.
     private(set) var held: [SentDraft] = []
 
-    @ObservationIgnored private let session: FfiSession
+    @ObservationIgnored let session: FfiSession
     @ObservationIgnored private let drafts: FfiComposer
     @ObservationIgnored private let saveDelay: Duration
 
@@ -44,6 +46,7 @@ public final class Composer {
     @ObservationIgnored private var isRestoring = false
     @ObservationIgnored private var autosave: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
+    @ObservationIgnored var saving: Task<Void, Never>?
     @ObservationIgnored private var typingReported: ContinuousClock.Instant?
 
     init(session: FfiSession, channelId: String, saveDelay: Duration = .milliseconds(400)) throws {
@@ -84,6 +87,7 @@ public final class Composer {
 
     /// Changes the text: what the field holds now, a new caret, a picked suggestion.
     public func editText(_ edit: (inout DraftText) -> Void) {
+        if self.edit != nil { return editEdit(edit) }
         var text = draft.text
         edit(&text)
         let isNewText = !text.text.utf16.elementsEqual(draft.text.text.utf16)
@@ -225,6 +229,7 @@ public final class Composer {
     /// screen or the app goes away.
     public func saveNow() async {
         await sending?.value
+        await saving?.value
         autosave?.cancel()
         if hasUnsavedChanges { try? await store() }
     }

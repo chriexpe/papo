@@ -20,6 +20,9 @@ public final class ConversationWindow {
     /// Where the messages the reader skipped are from what is on screen; nil when none are left.
     public private(set) var catchUp: CatchUpMarks?
 
+    /// The account's changes of messages that failed, for `dropChangesOfDeletedMessages`.
+    var failedChanges: [FfiOperation] = []
+
     /// Whether new messages arrive in this window. One opened further back does not reach them.
     public let isLive: Bool
 
@@ -28,7 +31,7 @@ public final class ConversationWindow {
     public let anchor: FfiReadingPosition?
 
     @ObservationIgnored private let window: FfiTimeline
-    @ObservationIgnored private let session: FfiSession
+    @ObservationIgnored let session: FfiSession
     @ObservationIgnored private var paging: HistoryPaging
     @ObservationIgnored private var reports = ReadingReports()
     /// What the screen drew last, and the messages of it that count as seen.
@@ -65,6 +68,11 @@ public final class ConversationWindow {
             }
             group.addTask {
                 try await self.followConnection()
+                return false
+            }
+            group.addTask {
+                // The conversation can be read without this.
+                try? await self.dropChangesOfDeletedMessages()
                 return false
             }
             // The window ends with its rows, which also say why.
@@ -148,6 +156,13 @@ public final class ConversationWindow {
                 return .messageId(id)
             }
         )
+    }
+
+    /// What this device knows of a message of the conversation, also of one that is in no window.
+    /// Away from the main thread: it may look through all the history there is.
+    @concurrent
+    public func original(_ messageId: String) async -> MessageRow.Reply.Original {
+        MessageRow.Reply.Original(try? window.original(messageId: messageId))
     }
 
     /// Forgets what the reader skipped, as they asked. It counts as read then.

@@ -14,10 +14,12 @@ struct ConversationPage: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     @State private var visit: ConversationVisit
+    @State private var allowances: MessageAllowances
     /// The channel or person as last listed: they keep their name on screen after they are gone.
     @State private var subject: ConversationSubject?
     @State private var topicShown = false
@@ -25,6 +27,11 @@ struct ConversationPage: View {
     /// Something was presented over the page.
     @State private var isObscured = false
     @State private var unconfirmed: Unconfirmed?
+    /// While the person decides whether to delete it.
+    @State private var deleting: MessageRow?
+    /// The message that what is written is about.
+    @State private var target: String?
+    @FocusState private var isWriting: Bool
 
     /// A message that may have arrived, while the person decides whether to send it again.
     private struct Unconfirmed: Identifiable {
@@ -38,6 +45,8 @@ struct ConversationPage: View {
         composer = try? account.composers.composer(for: channelId)
         _visit = State(
             initialValue: ConversationVisit(session: account.session, channelId: channelId))
+        _allowances = State(
+            initialValue: MessageAllowances(session: account.session, channelId: channelId))
     }
 
     private var listed: ConversationSubject? {
@@ -77,7 +86,9 @@ struct ConversationPage: View {
                     action: "Send it again"
                 ) { sendAgain(message.id, accepting: .mayDuplicate) }
             }
+            .messageDeletion($deleting, in: channelId, of: account)
             .task { await visit.stay() }
+            .task { await model.keepFollowing { try await allowances.follow() } }
             .onChange(of: listed, initial: true) {
                 if let listed { subject = listed }
             }
@@ -129,7 +140,14 @@ struct ConversationPage: View {
     private func foot(_ content: ConversationContent) -> some View {
         VStack(spacing: 0) {
             if let composer, content.canBeWrittenIn {
-                ComposerBar(composer: composer, prompt: subject?.prompt ?? "") {
+                ComposerBar(
+                    composer: composer, prompt: subject?.prompt ?? "", isWriting: $isWriting,
+                    target: $target
+                ) {
+                    ComposerSubject(
+                        composer: composer, account: account, window: visit.stage?.window,
+                        openOriginal: actions.openOriginal)
+                } sent: {
                     visit.goToNewest()
                 }
             }
@@ -158,7 +176,8 @@ struct ConversationPage: View {
         MessageList(
             content: MessageList.Content(image: image, newLine: visit.newLine),
             opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
-            covered: covered, lit: visit.lit, account: account, actions: actions,
+            covered: covered, lit: visit.lit, target: target, account: account,
+            actions: actions,
             answers: MessageList.Answers(
                 drew: { image, shown, atEnd in
                     visit.drew(image, shown, atEnd: atEnd, in: stage.window)
@@ -226,7 +245,22 @@ struct ConversationPage: View {
 
     private var actions: MessageActions {
         MessageActions(
+            allowed: allowances.actions,
+            reply: { message in
+                composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
+                isWriting = true
+            },
+            edit: { message in
+                composer?.startEditing(message)
+                isWriting = true
+            },
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
+            openLink: { url in
+                openURL(url) { isOpened in
+                    guard !isOpened else { return }
+                    model.outcomes.report(String(localized: "Couldn’t open this link."))
+                }
+            },
             sendAgain: { operation in
                 switch operation.resending {
                 case .safe: sendAgain(operation.id, accepting: .safe)
@@ -236,6 +270,8 @@ struct ConversationPage: View {
                 }
             },
             discard: { operation in discard(operation.id) },
+            delete: { message in deleting = message },
+            changeAgain: { operation in changeAgain(operation.id) },
             gapNotice: { [visit, account] gap in
                 let isOnline = account.facts.connection == .online
                 return visit.stage?.window.notice(at: gap, isOnline: isOnline) ?? .none
@@ -260,6 +296,16 @@ struct ConversationPage: View {
         Task {
             do {
                 try await account.session.discardUnsent(localId: localId)
+            } catch {
+                model.outcomes.report(String(localized: "Something went wrong."))
+            }
+        }
+    }
+
+    private func changeAgain(_ localId: String) {
+        Task {
+            do {
+                try await account.session.changeAgain(localId: localId)
             } catch {
                 model.outcomes.report(String(localized: "Something went wrong."))
             }

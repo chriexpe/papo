@@ -8,7 +8,9 @@ struct MessageRowView: View {
     let row: MessageRow
     let continuesGroup: Bool
     let account: OpenAccount
-    let actions: MessageActions
+    /// Nil where the message shows by itself: without what can be done with it, what became of it,
+    /// and what others made of it.
+    let actions: MessageActions?
 
     private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
@@ -16,6 +18,10 @@ struct MessageRowView: View {
         let author = account.people.author(of: row)
         let names = account.people.names(
             of: row.text.mentioned, nobody: String(localized: "@unknown"))
+        let menu = actions.map {
+            MessageMenu(row: row, names: names, account: account, actions: $0)
+        }
+        let highlight = actions == nil ? nil : row.highlight
         HStack(alignment: .top, spacing: 12) {
             if continuesGroup {
                 Color.clear.frame(width: 44, height: 1)
@@ -23,29 +29,31 @@ struct MessageRowView: View {
                 Tile(name: author.shownName, size: 44, picture: author.picture, account: account)
             }
             VStack(alignment: .leading, spacing: 4) {
-                if !continuesGroup { heading(author, menu(names)) }
+                if !continuesGroup { heading(author, menu) }
                 parts(names)
+                if let menu { aftermath(menu) }
             }
         }
+        .modifier(GoingAway(isGoing: row.deletion == .underWay))
         .padding(.horizontal, 12)
-        .padding(.vertical, row.highlight == nil ? 1 : 6)
-        .accessibilityActions { MessageMenuItems(menu: menu(names)) }
+        .padding(.vertical, highlight == nil ? 1 : 6)
+        .accessibilityActions { if let menu { MessageSpokenActions(menu: menu) } }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(row.highlight?.colour ?? .clear, in: shape)
+        .background(highlight?.colour ?? .clear, in: shape)
         .padding(.horizontal, 4)
-        .padding(.top, continuesGroup ? 0 : 14)
+        .padding(.top, continuesGroup || actions == nil ? 0 : 14)
     }
 
-    private func heading(_ author: MessageAuthor, _ menu: MessageMenu) -> some View {
+    private func heading(_ author: MessageAuthor, _ menu: MessageMenu?) -> some View {
         HStack(spacing: 8) {
             MessageHeading(author: author, sentAt: row.sentAt, isEdited: row.isEdited)
-            if !menu.isEmpty { MessageMenuButton(menu: menu) }
+            if let menu, !menu.groups.isEmpty { MessageMenuButton(menu: menu) }
         }
     }
 
     @ViewBuilder private func parts(_ names: MentionNames) -> some View {
         if let reply = row.reply {
-            ReplyBox(reply: reply, people: account.people, open: actions.openOriginal)
+            ReplyBox(reply: reply, people: account.people, open: actions?.openOriginal)
         }
         if !row.hidesText, !row.text.blocks.isEmpty {
             MessageTextView(text: row.text, names: names, account: account)
@@ -60,18 +68,35 @@ struct MessageRowView: View {
         ForEach(row.previews) { preview in
             LinkPreviewView(preview: preview, account: account)
         }
+    }
+
+    @ViewBuilder private func aftermath(_ menu: MessageMenu) -> some View {
         if !row.reactions.isEmpty {
             ReactionChips(reactions: row.reactions, account: account)
         }
         if let state = row.sendState {
             SendStateLine(state: state, resending: row.pending?.resending) {
-                MessageMenuItems(menu: menu(names))
+                MessageMenuItems(menu: menu)
+            }
+        }
+        if let change = row.pending {
+            if row.deletion == .failed {
+                changeFailed(
+                    change, "Couldn’t delete the message.", dismissal: "Dismiss", menu.actions)
+            } else if row.edit == .failed {
+                changeFailed(
+                    change, "Couldn’t save your edit.", dismissal: "Discard edit", menu.actions)
             }
         }
     }
 
-    private func menu(_ names: MentionNames) -> MessageMenu {
-        MessageMenu(row: row, names: names, actions: actions)
+    private func changeFailed(
+        _ change: FfiOperation, _ problem: LocalizedStringKey, dismissal: LocalizedStringKey,
+        _ actions: MessageActions
+    ) -> some View {
+        ChangeFailedLine(
+            problem: problem, tryAgain: { actions.changeAgain(change) },
+            dismissal: dismissal, dismiss: { actions.discard(change) })
     }
 }
 

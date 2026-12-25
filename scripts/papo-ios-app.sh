@@ -7,8 +7,8 @@
 #   bindings write those bindings into PapoKit
 #   app      generate the Xcode project, build the app and its tests, and compare the app's texts with
 #            its string catalog
-#   test     run the tests in light and dark; leaves recordings, attachments and crash reports in
-#            target/ios-app/result
+#   test     run the tests in light and dark; leaves recordings, attachments, crash reports and what
+#            the app spent its time on in target/ios-app/result
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -73,8 +73,22 @@ build_app() {
     python3 scripts/papo-ios-strings.py "$out/build" ios/app/Resources/Localizable.xcstrings
 }
 
+# Waits for the app for at most ten minutes, as long as a test may take. Then writes to $1 what every
+# thread of it was doing until it was closed, looking a hundred times a second for at most five
+# minutes. A screen that stands still shows here as one busy or waiting call.
+sample_app() {
+    local app
+    for _ in {1..3000}; do
+        if app=$(pgrep -x Papo); then
+            sample "$app" 300 10 -mayDie -file "$1" >/dev/null
+            return
+        fi
+        sleep 0.2
+    done
+}
+
 run_tests() {
-    local device recording look status=0
+    local device recording sampling look status=0
     device=$(find_iphone)
     project_arguments "$device"
     rm -rf "$result"
@@ -92,12 +106,15 @@ run_tests() {
         xcrun simctl uninstall "$device" papo.app || true
         xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$look.mp4" &
         recording=$!
+        sample_app "$result/$look.sample.txt" &
+        sampling=$!
         rm -rf "$out/$look.xcresult"
         xcodebuild test-without-building "${project[@]}" -resultBundlePath "$out/$look.xcresult" \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
         # simctl writes the file's index only when it is interrupted.
         kill -INT "$recording" || status=1
         wait "$recording" || true
+        wait "$sampling" || true
         # What there is of these is wanted most after a failure.
         xcrun xcresulttool export attachments --path "$out/$look.xcresult" \
             --output-path "$result/$look" || status=1

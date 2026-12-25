@@ -68,11 +68,15 @@ import XCTest
         XCTAssert(named("outcome").waitForNonExistence(timeout: patience), "the news goes away")
     }
 
-    /// iOS may ask whether to keep it, inside the app or over it, depending on its version.
+    /// iOS asks whether to keep it, inside the app or over it, depending on its version. That can take
+    /// a while, and then covers everything until it is answered.
     private func refuseToSaveThePassword() {
-        for asking in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let refusal = asking.buttons["Not Now"]
-            if refusal.waitForExistence(timeout: 5) { refusal.tap() }
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let refusals = [app, system].map { $0.buttons["Not Now"] }
+        let end = Date.now.addingTimeInterval(30)
+        while Date.now < end {
+            if let refusal = refusals.first(where: \.exists) { return refusal.tap() }
+            Thread.sleep(forTimeInterval: 0.5)
         }
     }
 

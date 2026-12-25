@@ -10,8 +10,10 @@ import Testing
     /// Sends `files` in one message, which the server holds until `body` releases it.
     private func withUpload(
         _ files: [PickedFile],
-        body: @MainActor (FfiSession, FfiProofHold, _ unsent: () -> MessageRow?) async throws ->
-            Void
+        body:
+            @MainActor (
+                FfiSession, FfiProofHold, _ unsent: @MainActor () -> MessageRow?
+            ) async throws -> Void
     ) async throws {
         try await withComposer { proof, session, composer in
             try await session.withTimeline(channelId: composer.channelId) { timeline in
@@ -94,6 +96,22 @@ import Testing
             try await eventually { outbox[file: 1, of: id] == nil }
             following.cancel()
             try await following.value
+        }
+    }
+
+    /// The app may be left at that very moment.
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageThatWasJustSentIsKnownWithoutFollowing() async throws {
+        let photo = PickedFile(name: "photo.png", bytes: .png)
+        try await withUpload([photo]) { session, hold, unsent in
+            let outbox = Outbox()
+            #expect(!outbox.hasWork)
+            try await outbox.catchUp(with: session)
+            #expect(outbox.hasWork)
+            hold.release()
+            try await eventually { unsent() == nil }
+            try await outbox.catchUp(with: session)
+            #expect(!outbox.hasWork)
         }
     }
 

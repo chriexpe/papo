@@ -11,7 +11,8 @@ public final class Outbox {
     private(set) var hasWork = false
 
     private var upload: FfiUploadProgress?
-    @ObservationIgnored private var operations: [FfiOperation] = []
+    /// The SDK's number of what is shown here.
+    @ObservationIgnored private var version: UInt64 = 0
 
     /// How far one file of a message is. Nil while the message waits for its turn, and once it is
     /// over.
@@ -24,20 +25,35 @@ public final class Outbox {
 
     /// Follows it until the session closes or the task is cancelled.
     func follow(_ session: FfiSession) async throws {
-        defer { show([], upload: nil) }
+        defer {
+            hasWork = false
+            upload = nil
+            version = 0
+        }
         let changes = try await session.outgoing().observeChanges()
         let snapshot = try changes.snapshot()
-        show(snapshot.operations, upload: snapshot.uploadProgress)
+        show(snapshot)
+        var operations = snapshot.operations
         try await PapoModel.follow(changes) { update in
-            var operations = self.operations
             try operations.apply(update.diffs.map(\.listEdit))
-            self.show(operations, upload: update.uploadProgress)
+            self.show(operations, upload: update.uploadProgress, version: update.version)
         }
     }
 
+    /// Learns of a message that the SDK took just now. Following tells of it a moment later.
+    func catchUp(with session: FfiSession) async throws {
+        show(try await session.outgoing().observeChanges().snapshot())
+    }
+
+    private func show(_ snapshot: FfiOutgoingSnapshot) {
+        show(snapshot.operations, upload: snapshot.uploadProgress, version: snapshot.version)
+    }
+
     /// Changes only what is new: every row with an upload looks again otherwise.
-    private func show(_ operations: [FfiOperation], upload: FfiUploadProgress?) {
-        self.operations = operations
+    private func show(_ operations: [FfiOperation], upload: FfiUploadProgress?, version: UInt64) {
+        // One of the two ways to learn of it can be behind the other.
+        guard version >= self.version else { return }
+        self.version = version
         let hasWork = operations.contains(where: \.isUnderway)
         if self.hasWork != hasWork { self.hasWork = hasWork }
         if self.upload != upload { self.upload = upload }

@@ -37,6 +37,13 @@ public final class OpenAccount: Identifiable {
         _ = await (facts, channels, people, pictures, emojis, outbox)
     }
 
+    fileprivate var isSending: Bool {
+        switch facts.connection {
+        case .online, .connecting: outbox.hasWork
+        case .backoff, .offline, .unsupported: false
+        }
+    }
+
     /// Starts again from the current state when following fails: a list that stopped changing would
     /// look right and be wrong.
     private func keepFollowing(_ follow: @MainActor () async throws -> Void) async {
@@ -73,6 +80,13 @@ public final class OpenAccounts {
         for account in byId.values {
             await account.composers.saveNow()
         }
+    }
+
+    /// Returns once no message waits any more that could be sent now, or when the task is cancelled.
+    public func finishSending() async {
+        for account in byId.values { try? await account.outbox.catchUp(with: account.session) }
+        let sending = Observations { self.byId.values.contains(where: \.isSending) }
+        for await isSending in sending where !isSending { return }
     }
 
     private func show(_ sessions: [FfiAccountId: FfiSession]) {

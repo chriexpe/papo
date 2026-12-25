@@ -22,7 +22,7 @@ struct RootView: View {
             switch phase {
             // A connection may have died while the app was suspended.
             case .active: model.accounts.reconnectAll()
-            case .background: saveDrafts()
+            case .background: finishWork()
             default: break
             }
         }
@@ -44,12 +44,10 @@ struct RootView: View {
         }
     }
 
-    /// iOS suspends the app within seconds unless it asks for the time to finish.
-    private func saveDrafts() {
-        let time = UIApplication.shared.beginBackgroundTask()
-        Task {
+    private func finishWork() {
+        BackgroundTime.finish {
             await model.open.saveDrafts()
-            UIApplication.shared.endBackgroundTask(time)
+            await model.open.finishSending()
         }
     }
 }

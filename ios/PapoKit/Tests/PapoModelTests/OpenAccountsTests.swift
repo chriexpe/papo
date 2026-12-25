@@ -31,6 +31,45 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func messagesAreWaitedForUntilAllAreSentOrTheTimeIsOver() async throws {
+        try await withProofServer { proof, session in
+            let accounts = Accounts(client: try proof.client())
+            let open = OpenAccounts()
+            let following = Task { try await accounts.follow() }
+            let opening = Task { await open.follow(accounts) }
+            let id = session.account()
+            try await eventually { open[id]?.facts.connection == .online }
+            // Nothing is to be sent yet.
+            await open.finishSending()
+
+            let hold = try await proof.holdSend(server: .primary, channel: 0)
+            let composer = try proof.composer(session)
+            for name in ["a.jpg", "b.jpg"] {
+                composer.attach(name)
+                composer.send()
+                await composer.saveNow()
+            }
+            // At once, as when the app is left. The second message may still be without its file.
+            let finishing = Task { await open.finishSending() }
+            try await hold.waitStarted()
+            let outOfTime = Task { await open.finishSending() }
+            outOfTime.cancel()
+            await outOfTime.value
+            #expect(open[id]?.outbox.hasWork == true)
+            hold.release()
+            await finishing.value
+            #expect(open[id]?.outbox.hasWork == false)
+            let sent = try await proof.requestCounts(server: .primary).outgoingRequests
+            #expect(sent == 2)
+
+            opening.cancel()
+            await opening.value
+            following.cancel()
+            try await following.value
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func nothingStaysOpenOnceFollowingEnds() async throws {
         try await withProofServer { proof, session in
             let accounts = Accounts(client: try proof.client())

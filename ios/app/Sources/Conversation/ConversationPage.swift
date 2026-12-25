@@ -84,7 +84,7 @@ struct ConversationPage: View {
             .shaded(by: search)
             .overlay(alignment: .top) { header }
             .screenColour(.papoContent)
-            .askingToSendTwice($unconfirmed) { sendAgain($0, accepting: .mayDuplicate) }
+            .askingToSendTwice($unconfirmed) { unsent.sendAgain($0, accepting: .mayDuplicate) }
             .messageDeletion($deleting, in: channelId, of: account)
             .messageReactions(
                 reactions, in: channelId, of: account, window: visit.stage?.window,
@@ -181,7 +181,8 @@ struct ConversationPage: View {
             } else if let composer, content.canBeWrittenIn {
                 ComposerBar(
                     composer: composer, prompt: subject?.prompt ?? "", typing: typing,
-                    isWriting: $isWriting, target: $target, panel: panel
+                    typingMovesMessages: typingMovesMessages, isWriting: $isWriting,
+                    target: $target, panel: panel
                 ) {
                     ComposerSubject(
                         composer: composer, account: account, window: visit.stage?.window,
@@ -207,6 +208,10 @@ struct ConversationPage: View {
         return account.typing.line(
             in: channelId, among: account.people, nobody: String(localized: "Someone"))
     }
+
+    /// Not under a reader who is somewhere else in the conversation. What takes the pill's place needs
+    /// its room back in any case.
+    private var typingMovesMessages: Bool { visit.isAtNewest || panel.isOpen || isSuggesting }
 
     private var marks: CatchUpMarks? { visit.stage?.window.catchUp }
 
@@ -299,6 +304,10 @@ struct ConversationPage: View {
                 account: account.id, channelId: hit.channelId, message: .found(hit.place)))
     }
 
+    private var unsent: UnsentMessages {
+        UnsentMessages(account: account, outcomes: model.outcomes)
+    }
+
     private var actions: MessageActions {
         MessageActions(
             allowed: { [allowances, pins, standing, person = subject?.person] message in
@@ -330,13 +339,13 @@ struct ConversationPage: View {
             share: { model.sharing.share($0, of: account, outcomes: model.outcomes) },
             sendAgain: { operation in
                 switch operation.resending {
-                case .safe: sendAgain(operation.id, accepting: .safe)
+                case .safe: unsent.sendAgain(operation.id, accepting: .safe)
                 case .mayDuplicate: unconfirmed = UnconfirmedMessage(id: operation.id)
                 // It went, or could not go any more, while its menu was open.
                 case nil: break
                 }
             },
-            discard: { operation in discard(operation.id) },
+            discard: { operation in unsent.discard(operation.id) },
             delete: { message in deleting = message },
             setPinned: { isPinned, message in
                 pins.setPinned(isPinned, message, telling: model.outcomes)
@@ -344,7 +353,7 @@ struct ConversationPage: View {
             reactions: reactions.actions(
                 of: account, with: subject?.person, allowances: allowances, standing: standing,
                 outcomes: model.outcomes),
-            changeAgain: { operation in changeAgain(operation.id) },
+            changeAgain: { operation in unsent.changeAgain(operation.id) },
             gapNotice: { [visit, account] gap in
                 let isOnline = account.facts.connection == .online
                 return visit.stage?.window.notice(at: gap, isOnline: isOnline) ?? .none
@@ -365,24 +374,6 @@ struct ConversationPage: View {
     private func startWriting(saying subject: String?) {
         isWriting = true
         if let subject { speak(subject) }
-    }
-
-    private func sendAgain(_ localId: String, accepting: FfiOperation.Resending) {
-        model.outcomes.attempt(orReport: String(localized: "Could not queue message")) {
-            try await account.session.sendAgain(localId: localId, accepting: accepting)
-        }
-    }
-
-    private func discard(_ localId: String) {
-        model.outcomes.attempt(orReport: String(localized: "Something went wrong.")) {
-            try await account.session.discardUnsent(localId: localId)
-        }
-    }
-
-    private func changeAgain(_ localId: String) {
-        model.outcomes.attempt(orReport: String(localized: "Something went wrong.")) {
-            try await account.session.changeAgain(localId: localId)
-        }
     }
 
     private func tellFailedJourney() {

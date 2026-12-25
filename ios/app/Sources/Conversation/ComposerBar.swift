@@ -11,6 +11,8 @@ struct ComposerBar<Subject: View>: View {
     let prompt: String
     /// Who else is typing.
     let typing: TypingLine?
+    /// Whether the messages may move for the pill that says so.
+    let typingMovesMessages: Bool
     let isWriting: FocusState<Bool>.Binding
     /// Set to the message that what is written is about, for the list to light it.
     @Binding var target: String?
@@ -64,7 +66,7 @@ struct ComposerBar<Subject: View>: View {
             ComposerNotes(composer: composer)
         }
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
-        .typingPill(typing)
+        .typingPill(typing, movesMessages: typingMovesMessages)
         .attachButton(for: composer)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

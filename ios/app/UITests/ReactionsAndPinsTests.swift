@@ -94,8 +94,16 @@ import XCTest
         }
         keep("somebody types")
         XCTAssert(hasSeenIt, "the line says that somebody types")
+        expectAbove(line, reaction("🎉, 3, including you"))
         try await server.setTyping(false)
         XCTAssert(line.waitForNonExistence(timeout: patience), "the line goes")
+    }
+
+    /// The messages move up for the line. When it has gone already, the picture has to tell.
+    private func expectAbove(_ line: XCUIElement, _ lowest: XCUIElement) {
+        let end = lowest.frame.maxY
+        guard let top = try? line.snapshot().frame.minY else { return }
+        XCTAssertLessThanOrEqual(end, top, "the newest message ends above the line")
     }
 
     /// Pins in the menu behind the three dots, which another part of iOS draws than the one of a hold.

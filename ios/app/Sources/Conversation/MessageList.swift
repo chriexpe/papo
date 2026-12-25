@@ -29,6 +29,8 @@ struct MessageList: UIViewControllerRepresentable {
         var bottom: CGFloat = 0
         /// Below the title row, by what unfolds there. The rows do not make room for that.
         var unfolded: CGFloat = 0
+        /// Above the composer, by what is offered over the field. Nor do they for that.
+        var offered: CGFloat = 0
     }
 
     /// What the list answers with, for the window it was made for.

@@ -40,6 +40,7 @@ struct ConversationPage: View {
     @FocusState private var isWriting: Bool
     @State private var panel = ComposerPanel()
     @State private var suggestions: Suggestions?
+    @State private var suggestionsHeight: CGFloat = 0
 
     init(account: OpenAccount, channelId: String, message: ConversationGoal?) {
         self.account = account
@@ -139,7 +140,13 @@ struct ConversationPage: View {
                         if let composer, let suggestions {
                             SuggestionPanel(
                                 suggestions: suggestions, composer: composer, account: account,
-                                isWriting: isWriting && content.canBeWrittenIn)
+                                isWriting: isWriting && content.canBeWrittenIn
+                            )
+                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                proxy.size.height
+                            } action: { height in
+                                suggestionsHeight = height
+                            }
                         }
                     }
                     // Over the messages, which come with the composer, as does a tall panel.
@@ -222,7 +229,8 @@ struct ConversationPage: View {
                     stage, image,
                     covered: MessageList.Covered(
                         top: titleEnd - top, bottom: behind,
-                        unfolded: max(0, headerHeight - ConversationTitle.room)))
+                        unfolded: max(0, headerHeight - ConversationTitle.room),
+                        offered: isSuggesting ? suggestionsHeight : 0))
             }
             .id(ObjectIdentifier(stage.window))
         }

@@ -323,7 +323,7 @@ final class MessageListController: UIViewController {
             }
         return ShownRows(
             of: places, visible: visible.minY..<max(visible.minY, visible.maxY),
-            covered: covered.unfolded)
+            coveredAbove: covered.unfolded, coveredBelow: covered.offered)
     }
 
     private func index(of messageId: String) -> Int? {

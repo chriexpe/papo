@@ -82,7 +82,8 @@ final class VisitScreen {
             RowPlace(index: index, id: row.id, top: Double(index), bottom: Double(index + 1))
         }
         let shown = ShownRows(
-            of: places, visible: Double(first)..<Double(first + rowsThatFit), covered: 0)
+            of: places, visible: Double(first)..<Double(first + rowsThatFit), coveredAbove: 0,
+            coveredBelow: 0)
         visit.drew(image, shown, atEnd: first + rowsThatFit >= count, in: window)
     }
 }

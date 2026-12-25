@@ -34,26 +34,30 @@ public struct ShownRows: Equatable, Sendable {
     }
 
     /// `places` go from top to bottom and hold at least the rows that show. `visible` is counted as
-    /// they are. `covered` is how much of its upper end something lies over: rows under that are on
-    /// screen and cannot be read.
-    public init(of places: [RowPlace], visible: Range<Double>, covered: Double) {
-        let readable = min(visible.lowerBound + covered, visible.upperBound)..<visible.upperBound
+    /// they are. `above` and `below` are how much of its upper and lower end something lies over: rows
+    /// under that are on screen and cannot be read.
+    public init(
+        of places: [RowPlace], visible: Range<Double>, coveredAbove above: Double,
+        coveredBelow below: Double
+    ) {
+        let end = max(visible.upperBound - below, visible.lowerBound)
+        let readable = min(visible.lowerBound + above, end)..<end
         var first: Int?
-        var end = 0
+        var afterLast = 0
         var seen: [String] = []
         for place in places
         where place.bottom > visible.lowerBound && place.top < visible.upperBound
             && place.bottom > place.top
         {
             first = first ?? place.index
-            end = place.index + 1
+            afterLast = place.index + 1
             if case .message(let messageId) = place.id,
                 Self.canBeRead(place.top..<place.bottom, in: readable)
             {
                 seen.append(messageId)
             }
         }
-        self.init(rows: (first ?? end)..<end, seen: seen)
+        self.init(rows: (first ?? afterLast)..<afterLast, seen: seen)
     }
 
     /// Most of the message shows, or it is so long that what shows of it fills half the screen.

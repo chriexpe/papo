@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use papo_api::wire::UserProfile;
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
@@ -35,7 +36,9 @@ impl TestServer {
             status: status.to_owned(),
             message: status_message.map(str::to_owned),
         };
-        state.presence.state(user_id, nickname.as_deref(), stated);
+        state
+            .presence
+            .state(user_id, nickname.as_deref(), None, stated);
         Ok(())
     }
 }
@@ -128,9 +131,37 @@ impl Presence {
         )
     }
 
-    fn state(&mut self, user_id: &str, nickname: Option<&str>, stated: Stated) {
+    /// States what everyone hears of someone who changed their own profile. Without a `status` it is
+    /// the one they had, which nobody stated for someone who is merely there.
+    pub(crate) fn profile_changed(&mut self, profile: &UserProfile, status: Option<&str>) {
+        let Some(user_id) = profile.id.as_deref() else {
+            return;
+        };
+        let stated = Stated {
+            status: status
+                .or_else(|| Some(self.stated.get(user_id)?.status.as_str()))
+                .unwrap_or("online")
+                .to_owned(),
+            message: profile.status_message.as_deref().map(str::to_owned),
+        };
+        self.state(
+            user_id,
+            profile.nickname.as_deref(),
+            profile.typing.as_deref(),
+            stated,
+        );
+    }
+
+    fn state(
+        &mut self,
+        user_id: &str,
+        nickname: Option<&str>,
+        typing: Option<&str>,
+        stated: Stated,
+    ) {
         let mut announced = update(user_id, &stated.status);
         announced["status_message"] = json!(stated.message);
+        announced["typing"] = json!(typing);
         announced["nickname"] = json!(nickname);
         self.emit(None, announced);
         self.stated.insert(user_id.to_owned(), stated);
@@ -240,7 +271,7 @@ mod tests {
     fn a_statement_is_announced_and_waits_for_those_who_come_later() {
         let mut presence = Presence::new();
         let (_, mut updates) = presence.join("reader");
-        presence.state("member", Some("Lia"), away());
+        presence.state("member", Some("Lia"), None, away());
         let announced = updates.try_recv().unwrap().payload;
         assert_eq!(announced["status"], "away");
         assert_eq!(announced["status_message"], "Back at four");
@@ -256,7 +287,7 @@ mod tests {
     fn a_statement_wins_over_connections() {
         let mut presence = Presence::new();
         let (_, mut updates) = presence.join("reader");
-        presence.state("member", Some("Lia"), away());
+        presence.state("member", Some("Lia"), None, away());
         updates.try_recv().unwrap();
         let (snapshot, _) = presence.join("member");
         assert_eq!(snapshot["members"][0]["status"], "away");

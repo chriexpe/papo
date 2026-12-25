@@ -26,6 +26,8 @@ pub(crate) struct Operations {
     scripts: VecDeque<ScriptedResponse>,
     requests: Vec<(String, String, String, Value)>,
     pub(crate) settings: BTreeMap<String, Value>,
+    /// Whether everyone hears of a profile that its person changed.
+    pub(crate) announces_profiles: bool,
     next_id: u64,
 }
 

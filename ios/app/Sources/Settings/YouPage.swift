@@ -89,6 +89,8 @@ struct YouPage: View {
                 query = ""
             } label: {
                 label
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
         } else {

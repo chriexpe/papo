@@ -12,7 +12,7 @@ final class PicturePicking {
     fileprivate var showsFiles = false
     fileprivate var photo: PhotosPickerItem?
     fileprivate var editing: PictureEditing?
-    @ObservationIgnored fileprivate let camera = CameraCapture()
+    fileprivate let camera = CameraCapture()
     /// What the open one is for.
     @ObservationIgnored private var picture = ProfilePicture.photo
 

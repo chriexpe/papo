@@ -26,11 +26,11 @@ struct ProfileSettings: View {
                 ProfileCard(userId: account.id.userId, facts: profile.facts, account: account)
                     .bareRow()
             } footer: {
-                if profile.hasFailed {
+                if isMissing {
                     FeedbackLineView(
                         line: FeedbackLine(
                             text: "Couldn’t load the whole profile.", action: .tryAgain),
-                        tryAgain: profile.retry)
+                        tryAgain: readAgain)
                 }
             }
             Section {
@@ -51,6 +51,21 @@ struct ProfileSettings: View {
             ProfileTextPanel(entry: entry(of: text), account: account) { save(text, $0) }
         }
         .picksPictures(with: picking, for: account) { saving.save($0, of: account, in: model) }
+    }
+
+    /// Without a connection, too, the rows of the texts wait for what they say now.
+    private var isMissing: Bool {
+        profile.hasFailed
+            || profile.facts == nil && account.facts.connection.trouble == .offline
+    }
+
+    private func readAgain() {
+        if account.facts.connection.trouble == nil {
+            profile.retry()
+        } else {
+            // It is read as soon as there is a connection.
+            try? account.session.reconnect()
+        }
     }
 
     private func row(_ picture: ProfilePicture) -> some View {

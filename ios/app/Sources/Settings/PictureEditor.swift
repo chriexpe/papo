@@ -71,6 +71,7 @@ private struct CropControls: View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 IconButton("rotate", "Rotate") { crop.turn() }
+                    .accessibilityValue(Text(verbatim: "\(90 * Int(crop.quarterTurns))°"))
                     .accessibilityIdentifier("rotate-picture")
                 Slider(value: zoom, in: PictureCrop.zooms) { Text("Zoom") }
                     .accessibilityValue(Text(verbatim: crop.zoomInWords))

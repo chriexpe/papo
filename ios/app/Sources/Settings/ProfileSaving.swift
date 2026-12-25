@@ -50,9 +50,10 @@ extension AppModel {
     }
 
     fileprivate func report(_ change: ProfileChange, of account: OpenAccount) {
-        outcomes.report(String(localized: change.problem)) {
+        outcomes.report(String(localized: change.problem)) { [weak account] in
+            // It may have been signed out since, which nothing needs to be said about.
+            guard let account else { return }
             Task {
-                // It may have been signed out since, which nothing needs to be said about.
                 guard await !self.carryOut(change, of: account) else { return }
                 self.report(change, of: account)
             }

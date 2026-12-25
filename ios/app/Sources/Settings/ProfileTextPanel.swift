@@ -59,6 +59,7 @@ struct ProfileTextPanel: View {
                 input(axis: .horizontal).submitLabel(.done).onSubmit(apply)
             }
         }
+        .textInputAutocapitalization(capitals)
         .focused($isTyping)
         .accessibilityIdentifier("profile-text")
         .padding(.horizontal, 16)
@@ -73,6 +74,15 @@ struct ProfileTextPanel: View {
     private func input(axis: Axis) -> some View {
         TextField(text: $entry.typed, prompt: Text(verbatim: prompt), axis: axis) {
             Text(verbatim: entry.text.setting.name)
+        }
+    }
+
+    private var capitals: TextInputAutocapitalization {
+        switch entry.text {
+        case .displayName: .words
+        case .statusMessage, .about: .sentences
+        // It goes on after the name.
+        case .typingPhrase: .never
         }
     }
 

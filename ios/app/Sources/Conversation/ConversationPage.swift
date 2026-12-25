@@ -36,6 +36,7 @@ struct ConversationPage: View {
     @State private var people: PeopleShown?
     @FocusState private var isWriting: Bool
     @State private var panel = ComposerPanel()
+    @State private var suggestions: Suggestions?
 
     init(account: OpenAccount, channelId: String, message: String?) {
         self.account = account
@@ -47,6 +48,7 @@ struct ConversationPage: View {
         _allowances = State(
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
         _pins = State(initialValue: ConversationPins(of: account, channelId: channelId))
+        _suggestions = State(initialValue: composer.map { Suggestions(for: $0, of: account) })
     }
 
     private var listed: ConversationSubject? {
@@ -117,7 +119,18 @@ struct ConversationPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
                         // A pin can be on its way before there are messages.
-                        if content == .messages || visit.journey != nil, !panel.isTall { ways }
+                        if content == .messages || visit.journey != nil, !panel.isTall,
+                            !isSuggesting
+                        {
+                            ways
+                        }
+                    }
+                    .overlay(alignment: .bottom) {
+                        if let composer, let suggestions {
+                            SuggestionPanel(
+                                suggestions: suggestions, composer: composer, account: account,
+                                isWriting: isWriting && content.canBeWrittenIn)
+                        }
                     }
                     // Over the messages, which come with the composer, as does a tall panel.
                     .zIndex(panel.isTall ? 0 : 1)
@@ -168,9 +181,12 @@ struct ConversationPage: View {
         .frame(maxWidth: .infinity, minHeight: 1)
     }
 
+    /// Whether something is offered over the field, where the ways and who types are otherwise.
+    private var isSuggesting: Bool { suggestions?.offered.isEmpty == false }
+
     /// Not during a jump, whose pill is in the same place, nor under a panel, which is there too.
     private var typing: TypingLine? {
-        guard visit.journey == nil, !panel.isOpen else { return nil }
+        guard visit.journey == nil, !panel.isOpen, !isSuggesting else { return nil }
         return account.typing.line(
             in: channelId, among: account.people, nobody: String(localized: "Someone"))
     }

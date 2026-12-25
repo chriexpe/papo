@@ -35,15 +35,13 @@ public final class CustomEmojis {
     /// The server's emoji and those that every device has whose name fits, in English or in
     /// Portuguese, the best ones first.
     func search(_ query: String, limit: UInt32) -> [FfiReactionEmoji] {
-        let found =
-            catalog?.search(query: query, limit: limit)
+        find(query, limit: limit).map(\.emoji)
+    }
+
+    /// As `search`, with what else is known of each.
+    func find(_ query: String, limit: UInt32) -> [FfiEmojiSuggestion] {
+        catalog?.search(query: query, limit: limit)
             ?? searchUnicodeEmoji(query: query, limit: limit)
-        return found.map { suggestion in
-            switch suggestion {
-            case .custom(let emoji): .custom(emojiId: emoji.id)
-            case .unicode(let emoji): .unicode(glyph: emoji.glyph)
-            }
-        }
     }
 
     /// Follows the session's emoji until it ends or the task is cancelled. When the server cannot
@@ -59,3 +57,20 @@ public final class CustomEmojis {
 }
 
 extension FfiEmojiCatalogSubscription: SdkSubscription {}
+
+extension FfiEmojiSuggestion {
+    var emoji: FfiReactionEmoji {
+        switch self {
+        case .custom(let emoji): .custom(emojiId: emoji.id)
+        case .unicode(let emoji): .unicode(glyph: emoji.glyph)
+        }
+    }
+
+    /// What it is called between two colons.
+    var name: String {
+        switch self {
+        case .custom(let emoji): emoji.name
+        case .unicode(let emoji): emoji.code
+        }
+    }
+}

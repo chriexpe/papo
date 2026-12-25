@@ -82,11 +82,19 @@ struct ComposerBar<Subject: View>: View {
     }
 
     /// The text changed without the field: it was stored earlier, sent, or came back, an edit started
-    /// or ended, or an emoji was picked.
+    /// or ended, an emoji was picked, or a suggestion taken.
     private func show(_ written: String) {
         guard !written.utf16.elementsEqual(field.text.utf16) else { return }
-        // Without a selection the caret goes to the end. The old one may lie past the text.
-        field = Field(text: written)
+        // Not the old selection, which may lie past the text.
+        field = Field(text: written, selection: caret(in: written))
+    }
+
+    /// Where the person goes on writing, behind what was put in the middle of the text. Nil leaves the
+    /// caret at the end.
+    private func caret(in written: String) -> TextSelection? {
+        let caret = composer.text.selectionUtf16.upperBound
+        guard isWriting.wrappedValue, caret < written.utf16.count else { return nil }
+        return TextSelection(insertionPoint: String.Index(utf16Offset: caret, in: written))
     }
 
     private func take(_ before: Field) {

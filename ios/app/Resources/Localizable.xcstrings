@@ -222,6 +222,47 @@
         }
       }
     },
+    "%lld suggestions" : {
+      "comment" : "VoiceOver says how many people or emoji are offered over the message field",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suggestion"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suggestions"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sugestão"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sugestões"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld unread messages" : {
       "comment" : "VoiceOver, for the number on a direct conversation",
       "localizations" : {
@@ -2149,6 +2190,17 @@
         }
       }
     },
+    "Notify everyone in this channel" : {
+      "comment" : "Under @everyone, among those who can be mentioned",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificar todos neste canal"
+          }
+        }
+      }
+    },
     "Objects" : {
       "localizations" : {
         "pt-BR" : {
@@ -2821,6 +2873,17 @@
         }
       }
     },
+    "Server emoji" : {
+      "comment" : "Under the name of an emoji that only this server has",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emoji do servidor"
+          }
+        }
+      }
+    },
     "Server name" : {
       "localizations" : {
         "pt-BR" : {
@@ -3014,6 +3077,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spoiler"
+          }
+        }
+      }
+    },
+    "Suggestions" : {
+      "comment" : "The list over the message field while an @ or a : is typed, for VoiceOver",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugestões"
           }
         }
       }

@@ -7,6 +7,7 @@ import SwiftUI
 struct EmojiCell: View {
     let emoji: FfiReactionEmoji
     let account: OpenAccount
+    let motion: EmojiMotion
     let pick: () -> Void
 
     var body: some View {
@@ -22,7 +23,8 @@ struct EmojiCell: View {
     @ViewBuilder private var picture: some View {
         switch emoji {
         case .unicode(let glyph): Text(verbatim: glyph).font(.system(size: 26))
-        case .custom(let id): EmojiPicture(emojiId: id, side: 30, account: account)
+        case .custom(let id):
+            MovingEmoji(emojiId: id, side: 30, account: account, motion: motion)
         }
     }
 }

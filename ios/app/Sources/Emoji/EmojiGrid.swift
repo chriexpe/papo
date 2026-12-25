@@ -14,6 +14,8 @@ struct EmojiGrid: View {
     @Binding var current: EmojiSection?
     let pick: (FfiReactionEmoji) -> Void
 
+    @State private var motion = EmojiMotion()
+
     static let rowHeight: CGFloat = 44
 
     var body: some View {
@@ -22,7 +24,7 @@ struct EmojiGrid: View {
                 ForEach(rows.rows) { row in
                     EmojiGridRow(
                         row: row, heading: row.section.name(on: server), account: account,
-                        pick: pick
+                        motion: motion, pick: pick
                     )
                     .frame(height: Self.rowHeight)
                 }
@@ -32,6 +34,7 @@ struct EmojiGrid: View {
         }
         .scrollPosition($position)
         .scrollDismissesKeyboard(.immediately)
+        .onScrollPhaseChange { _, phase in motion.follow(isScrolling: phase != .idle) }
         .onScrollGeometryChange(for: EmojiSection?.self) { [rows] geometry in
             rows.section(atRow: Int((geometry.contentOffset.y / Self.rowHeight).rounded(.down)))
         } action: { _, section in
@@ -56,6 +59,7 @@ private struct EmojiGridRow: View {
     let row: EmojiRows.Row
     let heading: String?
     let account: OpenAccount
+    let motion: EmojiMotion
     let pick: (FfiReactionEmoji) -> Void
 
     var body: some View {
@@ -73,7 +77,7 @@ private struct EmojiGridRow: View {
         } else {
             HStack(spacing: 0) {
                 ForEach(row.emoji, id: \.self) { emoji in
-                    EmojiCell(emoji: emoji, account: account) { pick(emoji) }
+                    EmojiCell(emoji: emoji, account: account, motion: motion) { pick(emoji) }
                 }
                 // The last row keeps its emoji under those above them.
                 ForEach(row.emoji.count..<EmojiRows.columns, id: \.self) { _ in Color.clear }

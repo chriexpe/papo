@@ -24,6 +24,15 @@ import Testing
         #expect(badge(.exact(count: 1), hasUnread: nil).hasUnread)
     }
 
+    @Test func togetherOnlyTheMentionsThatAreKnownDecideWhetherThereMayBeMore() {
+        let known = badge(.exact(count: 3))
+        let unknown = badge(.atLeast(count: 0), hasUnread: true)
+        #expect(UnreadBadge.total(of: [known, unknown]).count == "3")
+        #expect(UnreadBadge.total(of: [unknown]).hasUnread)
+        #expect(UnreadBadge.total(of: [known, badge(.atLeast(count: 2))]).count == "5+")
+        #expect(UnreadBadge.total(of: []) == .none)
+    }
+
     private func badge(_ mentions: FfiUnreadCount, hasUnread: Bool? = false) -> UnreadBadge {
         UnreadBadge(mentions: mentions, hasUnread: hasUnread)
     }

@@ -20,9 +20,9 @@ import XCTest
         try see("photo panel", named("panel-close"))
         XCTAssert(photo(0).waitForExistence(timeout: patience), "the picker shows photos")
         pullUpPanel()
-        try see("photos to pick from", photo(0))
-        photo(0).tap()
-        photo(1).tap()
+        keep("photos to pick from")
+        touch(photo(0))
+        touch(photo(1))
         try see("two photos picked", named("add-photos"))
         named("add-photos").tap()
         try see("two photos in the message", tile(1))
@@ -61,6 +61,11 @@ import XCTest
                     format: "identifier == %@ OR label BEGINSWITH 'Photo,'", "PXGGridLayout-Info")
             )
             .element(boundBy: index)
+    }
+
+    /// iOS 26 can call the photos untouchable although nothing covers them: another process draws them.
+    private func touch(_ photo: XCUIElement) {
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     /// A file of the message being written.

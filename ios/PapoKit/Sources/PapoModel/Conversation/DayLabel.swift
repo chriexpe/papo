@@ -21,7 +21,8 @@ public enum DayLabel: Equatable, Sendable {
 
     private static let secondsPerDay = 86_400.0
 
-    private static func day(of moment: Date, _ calendar: Calendar) -> Int64 {
+    /// The day of `moment` in the time zone of `calendar`.
+    static func day(of moment: Date, _ calendar: Calendar) -> Int64 {
         let there = Double(calendar.timeZone.secondsFromGMT(for: moment))
         return Int64(((moment.timeIntervalSince1970 + there) / secondsPerDay).rounded(.down))
     }

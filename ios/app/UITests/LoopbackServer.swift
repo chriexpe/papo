@@ -107,8 +107,16 @@ final class LoopbackServer: Sendable {
 
     /// Others write this many messages in the first channel. Gives how the newest begins.
     func receiveMessages(_ count: UInt32) async throws -> String {
+        try await receiveSeveral(count).newest
+    }
+
+    /// As `receiveMessages`, and gives how the oldest of them begins too.
+    func receiveSeveral(_ count: UInt32) async throws -> (oldest: String, newest: String) {
         let messages = try await proof.publishMessages(server: .primary, channel: 0, count: count)
-        return try Self.beginning(ofMessage: messages.last)
+        return (
+            try Self.beginning(ofMessage: messages.first),
+            try Self.beginning(ofMessage: messages.last)
+        )
     }
 
     /// How the message with this ID begins, which ends with the number that the message says.

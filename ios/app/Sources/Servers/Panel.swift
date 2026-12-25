@@ -1,19 +1,29 @@
-//! Apple's half-height sheet with its close button, for what belongs to the screen under it.
+//! Apple's sheet with its close button, half as high as the screen unless it needs more, for what
+//! belongs to the screen under it.
 
 import SwiftUI
 
 struct Panel<Content: View>: View {
     let title: Text
+    /// The heights it can have. It opens at the lowest of them.
+    let detents: Set<PresentationDetent>
     @ViewBuilder let content: Content
 
     @Environment(\.dismiss) private var dismiss
 
-    init(title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
-        self.init(title: Text(title), content: content)
+    init(
+        title: LocalizedStringKey, detents: Set<PresentationDetent> = [.medium, .large],
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(title: Text(title), detents: detents, content: content)
     }
 
-    init(title: Text, @ViewBuilder content: () -> Content) {
+    init(
+        title: Text, detents: Set<PresentationDetent> = [.medium, .large],
+        @ViewBuilder content: () -> Content
+    ) {
         self.title = title
+        self.detents = detents
         self.content = content()
     }
 
@@ -28,7 +38,7 @@ struct Panel<Content: View>: View {
                     }
                 }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
     }
 }

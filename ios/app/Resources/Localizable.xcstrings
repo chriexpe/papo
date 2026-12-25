@@ -1440,6 +1440,16 @@
         }
       }
     },
+    "Find someone" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procurar alguém"
+          }
+        }
+      }
+    },
     "GIF" : {
       "localizations" : {
         "pt-BR" : {
@@ -1979,6 +1989,16 @@
         }
       }
     },
+    "No one found" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguém encontrado"
+          }
+        }
+      }
+    },
     "No pinned messages yet" : {
       "localizations" : {
         "pt-BR" : {
@@ -2258,6 +2278,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Senha"
+          }
+        }
+      }
+    },
+    "People" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas"
           }
         }
       }
@@ -2885,6 +2915,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spoiler"
+          }
+        }
+      }
+    },
+    "Start one with “New message”, or from someone’s profile." : {
+      "comment" : "Under “No direct messages yet”",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comece uma com “Nova mensagem” ou pelo perfil de alguém."
           }
         }
       }

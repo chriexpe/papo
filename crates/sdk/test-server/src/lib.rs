@@ -33,7 +33,8 @@
 //! /channels/{id}/messages/{id}/pin` change the pins, for everyone who may read the channel.
 //! [`TestServer::set_channel_readable`] scripts an authorization result, not a role/DM
 //! permission engine. Existing raw event controls deliberately bypass that filtering.
-//! It is not a JWT implementation, expiring-session simulator or voice server.
+//! It is not a JWT implementation, expiring-session simulator or voice server: [`TestServer::take_over_voice_media`]
+//! lets a test answer calls with media of its own.
 //! Cookies are opaque deterministic capabilities and keep the backend's Secure attributes;
 //! plain-HTTP test clients must explicitly forward them. Nothing is logged.
 
@@ -79,6 +80,8 @@ mod sound;
 mod typing;
 mod video;
 mod voice;
+mod voice_media;
+mod voice_occupants;
 mod voice_ws;
 mod voice_ws_slots;
 mod webhooks;
@@ -95,6 +98,7 @@ pub use server_setup::SetupRequestCounts;
 pub use sound::{SOUND_M4A, SOUND_OGG};
 pub use video::{VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
 pub use voice::{RecordedVoiceCommand, VoiceFault};
+pub use voice_media::{VoiceCaller, VoiceMediaEvent};
 
 /// Sanitized failures; no input, credential, address or event payload is retained.
 #[derive(Debug, thiserror::Error)]

@@ -40,8 +40,8 @@ const REQUIRED: &[&str] = &[
 
 #[cfg(target_os = "ios")]
 macro_rules! plugins {
-    ($($register:ident),+ $(,)?) => {
-        unsafe extern "C" { $(fn $register();)+ }
+    ($($(#[$when:meta])? $register:ident),+ $(,)?) => {
+        unsafe extern "C" { $($(#[$when])? fn $register();)+ }
 
         /// Starts `GStreamer` and registers the plugins; false when it can't start or one of
         /// [`REQUIRED`] is missing afterwards.
@@ -51,7 +51,7 @@ macro_rules! plugins {
                 return false;
             }
             // SAFETY: The matching GStreamer 1.0 iOS archive is linked into this image.
-            unsafe { $($register();)+ }
+            unsafe { $($(#[$when])? $register();)+ }
             let mut complete = true;
             for name in REQUIRED {
                 if gstreamer::ElementFactory::find(name).is_none() {
@@ -87,6 +87,9 @@ plugins!(
     gst_plugin_typefindfunctions_register,
     gst_plugin_videoconvertscale_register,
     gst_plugin_videorate_register,
+    // The pictures of the other side in the app's tests.
+    #[cfg(feature = "integration-proof")]
+    gst_plugin_videotestsrc_register,
     gst_plugin_volume_register,
     gst_plugin_vpx_register,
     gst_plugin_webrtc_register,

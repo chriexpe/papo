@@ -16,7 +16,15 @@ crate-type = ["rlib"]
 [features]
 default = []
 # Only a library for the Simulator, where the app's tests run, enables the loopback SDK fixture and the synthetic call.
-integration-proof = ["papo-ffi/integration-proof", "dep:tokio"]
+integration-proof = [
+    "papo-ffi/integration-proof",
+    "dep:gstreamer-sdp",
+    "dep:gstreamer-webrtc",
+    "dep:papo-test-server",
+    "tokio/macros",
+    "tokio/rt-multi-thread",
+    "tokio/time",
+]
 
 [dependencies]
 papo-ffi = { path = "../ffi" }
@@ -24,11 +32,26 @@ papo-sdk = { path = "../core" }
 papo-call = { path = "../../papo-call" }
 gstreamer = "0.24"
 uniffi = "=0.32.2"
-# Runs the synthetic call's engine and its deadline; the version papo-call already builds.
-tokio = { version = "1", features = ["rt-multi-thread", "time"], optional = true }
+# The other side of the loopback server's calls: a `webrtcbin` and its SDP, as papo-call has them.
+gstreamer-sdp = { version = "0.24", optional = true }
+gstreamer-webrtc = { version = "0.24", features = ["v1_20"], optional = true }
+papo-test-server = { path = "../test-server", optional = true }
+# Says when a picture's place was let go; the version papo-call already builds. The tests' calls
+# also run on it.
+tokio = { version = "1", features = ["sync"] }
+
+[dev-dependencies]
+papo-api = { path = "../api" }
+papo-call = { path = "../../papo-call", features = ["test-support"] }
+papo-sdk = { path = "../core", features = ["test-support"] }
+tempfile = "3"
 
 [[test]]
 name = "call_proof"
+required-features = ["integration-proof"]
+
+[[test]]
+name = "answered_call"
 required-features = ["integration-proof"]
 
 # The workspace's lints without its ban on unsafe code: this crate is the C boundary.

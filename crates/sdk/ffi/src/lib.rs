@@ -192,6 +192,8 @@ mod production_proof_sounds;
 mod production_proof_typing;
 #[cfg(feature = "integration-proof")]
 mod production_proof_video;
+#[cfg(feature = "integration-proof")]
+mod production_proof_voice;
 pub mod provisioning;
 pub mod provisioning_records;
 pub mod reaction_records;

@@ -3,19 +3,28 @@
 //! crosses through the generated bindings. The C declarations are in
 //! `ios/app/Native/papo_sdk_ios.h`.
 #[cfg(feature = "integration-proof")]
+mod answering_side;
+#[cfg(feature = "integration-proof")]
 mod call_proof;
 mod devices;
+mod picture;
 mod plugins;
 
 #[cfg(feature = "integration-proof")]
+pub use answering_side::answer_calls;
+#[cfg(feature = "integration-proof")]
 pub use call_proof::papo_ios_call_proof;
 
-use papo_ffi::FfiNativeServices;
+#[cfg(feature = "integration-proof")]
+use papo_ffi::production_proof::{FfiProductionProof, FfiProofServer};
+use papo_ffi::{FfiNativeServices, calls::FfiCall};
+use papo_sdk::{VideoKind, VideoTarget};
 use std::{
-    panic::catch_unwind,
+    ffi::{CStr, c_char},
+    panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, OnceLock},
 };
-use uniffi::FfiConverterArc;
+use uniffi::{FfiConverterArc, Handle};
 
 // Required by UniFFI when a final library links its component as an rlib. Metadata and every
 // generated entrypoint come from the same linked component as the handle conversion below.
@@ -50,4 +59,63 @@ pub extern "C" fn papo_ios_native_services() -> u64 {
         <FfiNativeServices as FfiConverterArc<papo_ffi::UniFfiTag>>::lower(services).as_raw()
     })
     .unwrap_or(0)
+}
+
+/// Returns an owned `FfiVideoDestination` handle, which the generated Swift converter lifts exactly
+/// once, for the camera or the screen of `user` in `call`; 0 when `user` is no UUID. It takes over
+/// `call`, an owned `FfiCall` handle from the generated converter, and `screen`, which is released
+/// before the destination's release returns, or before this returns 0.
+///
+/// # Safety
+/// `user` points to a C string, and the functions of `screen` may be called on any thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn papo_ios_call_picture(
+    call: u64,
+    user: *const c_char,
+    is_screen: bool,
+    screen: picture::Screen,
+) -> u64 {
+    catch_unwind(AssertUnwindSafe(|| {
+        let handle = Handle::from_raw_unchecked(call);
+        let call = <FfiCall as FfiConverterArc<papo_ffi::UniFfiTag>>::try_lift(handle).ok()?;
+        // SAFETY: The caller's contract.
+        let user = unsafe { CStr::from_ptr(user) };
+        let target = VideoTarget {
+            participant: user.to_str().ok()?.parse().ok()?,
+            kind: if is_screen {
+                VideoKind::Screen
+            } else {
+                VideoKind::Camera
+            },
+        };
+        let destination = picture::for_call(&call, target, screen);
+        Some(
+            <papo_ffi::call_native::FfiVideoDestination as FfiConverterArc<papo_ffi::UniFfiTag>>::lower(
+                destination,
+            )
+            .as_raw(),
+        )
+    }))
+    .ok()
+    .flatten()
+    .unwrap_or(0)
+}
+
+/// Has this image's media answer the calls of the proof's primary server until it shuts down.
+/// `proof` is an owned `FfiProductionProof` handle from the generated Swift converter, which this
+/// takes over; no other number may be passed. False when media is unavailable or the proof closed.
+#[cfg(feature = "integration-proof")]
+#[unsafe(no_mangle)]
+pub extern "C" fn papo_ios_answer_calls(proof: u64) -> bool {
+    catch_unwind(AssertUnwindSafe(|| {
+        let handle = Handle::from_raw_unchecked(proof);
+        let proof = <FfiProductionProof as FfiConverterArc<papo_ffi::UniFfiTag>>::try_lift(handle);
+        papo_ios_initialize()
+            && proof.is_ok_and(|proof| {
+                proof
+                    .answer_calls_with(FfiProofServer::Primary, answer_calls)
+                    .is_ok()
+            })
+    }))
+    .unwrap_or(false)
 }

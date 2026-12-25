@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use crate::{
     server::State,
     voice::{RecordedVoiceCommand, VoiceFault, VoicePeer},
+    voice_media::{VoiceCaller, VoiceMediaEvent, hand_over_candidate, text},
     voice_ws_slots::{handle_subscribe, handle_unsubscribe},
 };
 
@@ -73,8 +74,13 @@ pub(crate) fn handle_ws(
         "voice_join" => handle_join(state, user_id, client_id, channel_id).into(),
         "voice_leave" => handle_leave(state, user_id, client_id, channel_id).into(),
         "voice_offer" => handle_offer(state, user_id, client_id, channel_id, event).into(),
-        "voice_answer" | "voice_ice_candidate" => {
-            handle_owner_only(state, user_id, client_id, channel_id).into()
+        "voice_answer" => handle_owner_only(state, user_id, client_id, channel_id).into(),
+        "voice_ice_candidate" => {
+            let refused = handle_owner_only(state, user_id, client_id, channel_id);
+            if refused.is_none() {
+                hand_over_candidate(state, user_id, channel_id, event);
+            }
+            refused.into()
         }
         "voice_mute" => handle_mute(state, user_id, client_id, channel_id, event).into(),
         "voice_camera" => handle_camera(state, user_id, client_id, channel_id, event).into(),
@@ -136,6 +142,7 @@ fn handle_join(
             muted: true,
             camera_on: false,
             screen_sharing: false,
+            audio_revision: 0,
             routes_revision: 0,
             video_slots: vec![None; 6],
         },
@@ -238,16 +245,23 @@ fn handle_offer(
     {
         return Some(json!({"type": "error", "message": "evento inválido"}));
     }
-    let Some(peer_id) = state
+    let Some(peer) = state
         .voice
         .rooms
         .get(channel_id)
         .and_then(|room| room.peers.get(user_id))
         .filter(|peer| peer.client_id == client_id)
-        .map(|peer| peer.peer_id.clone())
     else {
         return Some(voice_error("voice-not-found"));
     };
+    let peer_id = peer.peer_id.clone();
+    let offer = VoiceMediaEvent::Offer {
+        caller: VoiceCaller::new(channel_id, peer),
+        sdp: text(event, "sdp"),
+    };
+    if state.voice.hand_over(offer) {
+        return None;
+    }
     if state
         .voice
         .take_fault(|f| matches!(f, VoiceFault::DropNextVoiceAnswer))

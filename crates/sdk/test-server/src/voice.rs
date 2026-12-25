@@ -4,12 +4,14 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use papo_api::{gateway::KnownEvent, wire::ICEServer};
 use serde_json::{Value, json};
+use tokio::sync::mpsc;
 
 use crate::{
     TestServer,
     presence::Presence,
     response::{Reply, problem},
     server::State,
+    voice_media::{VoiceCaller, VoiceMediaEvent},
 };
 
 /// Scriptable voice fault injected into `TestServer` for deterministic loopback testing.
@@ -49,6 +51,7 @@ pub(crate) struct VoicePeer {
     pub(crate) muted: bool,
     pub(crate) camera_on: bool,
     pub(crate) screen_sharing: bool,
+    pub(crate) audio_revision: u64,
     pub(crate) routes_revision: u64,
     /// Slot index -> `(publisher_id, kind, assignment_id)`.
     pub(crate) video_slots: Vec<Option<(String, String, u64)>>,
@@ -69,6 +72,8 @@ pub(crate) struct VoiceState {
     pub(crate) faults: VecDeque<VoiceFault>,
     pub(crate) delayed_leaves: Vec<Value>,
     pub(crate) recorded: Vec<RecordedVoiceCommand>,
+    /// The test's media, once it takes the calls over.
+    pub(crate) media: Option<mpsc::UnboundedSender<VoiceMediaEvent>>,
 }
 
 impl Default for VoiceState {
@@ -85,6 +90,7 @@ impl Default for VoiceState {
             faults: VecDeque::new(),
             delayed_leaves: Vec::new(),
             recorded: Vec::new(),
+            media: None,
         }
     }
 }
@@ -136,7 +142,7 @@ impl VoiceState {
     }
 
     pub(crate) fn remove_peer(&mut self, presence: &Presence, channel_id: &str, user_id: &str) {
-        let (departed_peer_id, room_empty) = {
+        let (departed, room_empty) = {
             let Some(room) = self.rooms.get_mut(channel_id) else {
                 return;
             };
@@ -144,7 +150,7 @@ impl VoiceState {
                 return;
             };
             room.active_speakers.retain(|speaker| speaker != user_id);
-            (departed.peer_id, room.peers.is_empty())
+            (departed, room.peers.is_empty())
         };
         if room_empty {
             self.rooms.remove(channel_id);
@@ -153,7 +159,10 @@ impl VoiceState {
             "type": "voice_leave",
             "channel_id": channel_id,
             "user_id": user_id,
-            "peer_id": departed_peer_id,
+            "peer_id": departed.peer_id,
+        });
+        self.hand_over(VoiceMediaEvent::Left {
+            caller: VoiceCaller::new(channel_id, &departed),
         });
         if self
             .take_fault(|f| matches!(f, VoiceFault::DelayNextVoiceLeave))
@@ -207,33 +216,6 @@ impl TestServer {
     /// Sets the `video_codec` announced in `voice_joined` (`"vp8"`, `"vp9"`, `"h264"`).
     pub async fn set_voice_video_codec(&self, codec: &str) {
         self.state.lock().await.voice.video_codec = codec.to_owned();
-    }
-
-    /// Seeds a remote occupant in a voice channel (visible in `presence_sync.user_voice` and `voice_joined`).
-    pub async fn seed_voice_occupant(
-        &self,
-        channel_id: &str,
-        user_id: &str,
-        muted: bool,
-        camera_on: bool,
-        screen_sharing: bool,
-    ) {
-        let mut state = self.state.lock().await;
-        let peer_id = state.voice.next_peer_id();
-        let room = state.voice.rooms.entry(channel_id.to_owned()).or_default();
-        room.peers.insert(
-            user_id.to_owned(),
-            VoicePeer {
-                peer_id,
-                user_id: user_id.to_owned(),
-                client_id: format!("seeded-{user_id}"),
-                muted,
-                camera_on,
-                screen_sharing,
-                routes_revision: 0,
-                video_slots: vec![None; 6],
-            },
-        );
     }
 
     /// Queues a deterministic voice fault for subsequent voice gateway commands.
@@ -332,22 +314,6 @@ impl TestServer {
             ..papo_api::wire::UserProfile::default()
         })
         .await
-    }
-
-    /// Broadcasts `active_speaker_update` for `channel_id` to connected sockets.
-    pub async fn emit_active_speakers(&self, channel_id: &str, user_ids: &[&str]) {
-        let mut state = self.state.lock().await;
-        if let Some(room) = state.voice.rooms.get_mut(channel_id) {
-            room.active_speakers = user_ids.iter().map(|id| (*id).to_owned()).collect();
-        }
-        state.presence.emit(
-            None,
-            json!({
-                "type": "active_speaker_update",
-                "channel_id": channel_id,
-                "user_ids": user_ids,
-            }),
-        );
     }
 
     /// Emits a typed gateway event (e.g. stale `peer_id` answer/routes/error or speakers) to sockets.

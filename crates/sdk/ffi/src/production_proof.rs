@@ -7,7 +7,7 @@ use std::{
 
 use papo_sdk_ui::sdk;
 use papo_test_server::{Config, TestServer};
-use tokio::runtime::Runtime;
+use tokio::{runtime::Runtime, task::JoinHandle};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use crate::{
@@ -107,29 +107,43 @@ impl FfiProductionProof {
         F: FnOnce(Arc<TestServer>) -> Fut + Send + 'static,
         Fut: Future<Output = Result<T, FfiError>> + Send + 'static,
     {
-        let task = {
-            let owner = self
-                .owner
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            let owner = owner.as_ref().ok_or(FfiError::Closed)?;
-            if self.cancelled.is_cancelled() {
-                return Err(FfiError::Closed);
-            }
-            let server = owner.servers[server.index()].clone();
-            let cancelled = self.cancelled.clone();
-            self.tracker.spawn_on(
-                async move {
-                    tokio::select! {
-                        biased;
-                        () = cancelled.cancelled() => Err(FfiError::Closed),
-                        result = work(server) => result,
-                    }
-                },
-                owner.runtime.handle(),
-            )
-        };
-        task.await.map_err(|_| FfiError::Executor)?
+        self.beside_server(server, work)?
+            .await
+            .map_err(|_| FfiError::Executor)?
+    }
+
+    /// Starts `work` with the server; it ends by itself or with [`FfiError::Closed`] when the
+    /// fixture shuts down.
+    pub(super) fn beside_server<T, F, Fut>(
+        &self,
+        server: FfiProofServer,
+        work: F,
+    ) -> Result<JoinHandle<Result<T, FfiError>>, FfiError>
+    where
+        T: Send + 'static,
+        F: FnOnce(Arc<TestServer>) -> Fut + Send + 'static,
+        Fut: Future<Output = Result<T, FfiError>> + Send + 'static,
+    {
+        let owner = self
+            .owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let owner = owner.as_ref().ok_or(FfiError::Closed)?;
+        if self.cancelled.is_cancelled() {
+            return Err(FfiError::Closed);
+        }
+        let server = owner.servers[server.index()].clone();
+        let cancelled = self.cancelled.clone();
+        Ok(self.tracker.spawn_on(
+            async move {
+                tokio::select! {
+                    biased;
+                    () = cancelled.cancelled() => Err(FfiError::Closed),
+                    result = work(server) => result,
+                }
+            },
+            owner.runtime.handle(),
+        ))
     }
 
     pub(super) fn make_hold(

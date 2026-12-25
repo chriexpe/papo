@@ -257,6 +257,7 @@ import Testing
                 visit.goToOldestSkipped()
                 try await eventually { screen.place == .at(.message(new[0])) }
                 #expect(visit.lit == new[0] && visit.isBehind && visit.journey == nil)
+                #expect(visit.newLine == new[0], "the first window did not go back that far")
                 #expect(visit.failedJourney == nil && !screen.wasEverEmpty)
             }
         }

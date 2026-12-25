@@ -6,6 +6,8 @@ struct NewMessagesLine: Equatable {
     private(set) var messageId: String?
 
     private var hasOpened = false
+    /// Whether something was skipped on an earlier visit already. Nil until that is known.
+    private var wasBehind: Bool?
 
     /// The line once these rows show, with the mark that they have.
     ///
@@ -17,6 +19,19 @@ struct NewMessagesLine: Equatable {
         if messageId == nil, !hasOpened || !seesNewest {
             line.messageId = rows.firstUnread
         }
+        return line
+    }
+
+    /// The same line, or one above the oldest skipped message when it stands nowhere yet. More can wait
+    /// than the first rows hold: the mark is not among those, and is gone before the others come.
+    ///
+    /// The first call is for the window that opens the visit, before anything in it counts as read.
+    /// `isBehind` says then whether messages are left from an earlier visit, which are not new.
+    func orAbove(skipped messageId: String?, isBehind: Bool) -> NewMessagesLine {
+        var line = self
+        let wasBehind = self.wasBehind ?? isBehind
+        line.wasBehind = wasBehind
+        if !wasBehind { line.messageId = self.messageId ?? messageId }
         return line
     }
 }

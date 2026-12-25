@@ -71,6 +71,14 @@ import Testing
         #expect(seen(from: 1760) == ["next"])
     }
 
+    @Test func theBeginningOfALongMessageUnderTheSuggestionsIsNotTheMessage() {
+        let rows = Self.places([(.message("before"), 100), (.message("arrived"), 300)])
+        #expect(shown(rows, from: 50, to: 400).seen == ["arrived"])
+        #expect(
+            shown(rows, from: 50, to: 400, coveredBelow: 216).seen.isEmpty,
+            "84 of it show, which is most of what is free but little of the message")
+    }
+
     @Test func theRowsThatShowAreEnough() {
         let some = shown(Array(rows[2..<5]), from: 130, to: 310)
         #expect(some == shown(from: 130, to: 310))

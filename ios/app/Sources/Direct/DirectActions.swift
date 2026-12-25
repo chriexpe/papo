@@ -50,7 +50,9 @@ extension AppModel {
     }
 
     func report(_ step: BlockingStep, on userId: String, by account: OpenAccount) {
-        outcomes.report(String(localized: step.problem)) {
+        outcomes.report(String(localized: step.problem)) { [id = account.id] in
+            // It may have been signed out since, and in again with a session of its own.
+            guard let account = self.open[id] else { return }
             self.perform(step, on: userId, by: account)
         }
     }

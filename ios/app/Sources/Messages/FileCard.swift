@@ -9,6 +9,8 @@ struct FileCard: View {
     let attachment: FfiAttachment
     let account: OpenAccount
     var identifier = "message-file"
+    /// Whether it may still turn into the player of a sound.
+    var hasRoomOfPlayer = false
 
     @Environment(AppModel.self) private var model
     @State private var opening = FileOpening()
@@ -18,7 +20,8 @@ struct FileCard: View {
             name: attachment.fileName,
             kind: attachment.hiddenUntilRevealed
                 ? attachment.coverWords : attachment.kind.cardWords,
-            size: attachment.sizeBytes.map { Text($0, format: .byteCount(style: .file)) }
+            size: attachment.sizeBytes.map { Text($0, format: .byteCount(style: .file)) },
+            hasRoomOfPlayer: hasRoomOfPlayer
         ) {
             openButton
         }
@@ -69,20 +72,29 @@ struct FileCardLayout<Control: View>: View {
     let size: Text?
     /// How much of it went up, from 0 to 1, as a line along the lower edge. Nil draws none.
     var share: Double?
+    /// Whether it is as high as the player of a sound, which it may turn into.
+    var hasRoomOfPlayer = false
     @ViewBuilder let button: Control
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(decorative: "file").foregroundStyle(Color.papoMuted)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: name).font(.subheadline.weight(.medium))
-                details.font(.caption).foregroundStyle(Color.papoMuted)
+        ZStack {
+            if hasRoomOfPlayer { SoundRoom(name: name) }
+            HStack(spacing: 12) {
+                Image(decorative: "file").foregroundStyle(Color.papoMuted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: name)
+                        .font(.subheadline.weight(.medium))
+                        // The player has one line for it.
+                        .lineLimit(hasRoomOfPlayer ? 1 : nil)
+                        .truncationMode(.middle)
+                    details.font(.caption).foregroundStyle(Color.papoMuted)
+                }
+                // Also where there is no button.
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                button
             }
-            // Also where there is no button.
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            button
+            .padding(12)
         }
-        .padding(12)
         .background(Color.papoTile)
         .overlay(alignment: .bottomLeading) {
             if let share {

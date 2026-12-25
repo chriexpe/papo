@@ -10,7 +10,8 @@ struct SoundCard: View {
     let lengthSeconds: Double
     let account: OpenAccount
 
-    static let height: CGFloat = 104
+    fileprivate static let leastHeight: CGFloat = 104
+    fileprivate static let waveformHeight: CGFloat = 48
 
     @Environment(AppModel.self) private var model
     @Environment(\.messageId) private var messageId
@@ -32,7 +33,7 @@ struct SoundCard: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: Self.height)
+        .frame(maxWidth: .infinity, minHeight: Self.leastHeight)
         .background(Color.papoTile, in: .rect(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Audio, \(sound.fileName)")
@@ -82,6 +83,25 @@ struct SoundCard: View {
     }
 }
 
+/// The room of a sound's player, for what covers it or stands there first: the list keeps its place by
+/// the last row on the screen, so a row that grows would push away those that are read above it.
+struct SoundRoom: View {
+    let name: String
+
+    var body: some View {
+        // Line for line as in the player, and so as high in every size of text.
+        VStack(spacing: 2) {
+            Text(verbatim: name).font(.subheadline.weight(.medium)).lineLimit(1)
+            Color.clear.frame(height: SoundCard.waveformHeight)
+            Text(verbatim: "0:00").font(.caption)
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: SoundCard.leastHeight)
+        .hidden()
+        .accessibilityHidden(true)
+    }
+}
+
 /// What moves while the sound plays.
 private struct SoundTrack: View {
     let id: AttachmentID
@@ -95,7 +115,7 @@ private struct SoundTrack: View {
     var body: some View {
         VStack(spacing: 2) {
             WaveformView(waveform: waveform, share: shown.share)
-                .frame(height: 48)
+                .frame(height: SoundCard.waveformHeight)
                 .overlay {
                     ShareSlider { share, isLast in
                         finger = isLast ? nil : share.map(shown.moved(toShare:))

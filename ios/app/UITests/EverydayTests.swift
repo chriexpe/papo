@@ -1,13 +1,14 @@
 //! Someone who keeps their conversations in order: they mark a channel as read without opening it,
-//! look up who reacted, write to a person whom they find by name, and block people.
+//! look up who reacted, find an earlier message again, write to a person whom they find by name, and
+//! block people.
 
 import XCTest
 
-@MainActor final class NewMessageAndBlockingTests: Journey {
+@MainActor final class EverydayTests: Journey {
     private let lia = LoopbackServer.introduced
 
     /// Needs a device on which the app has saved nothing yet.
-    func testSomebodyIsWrittenToAndBlocked() async throws {
+    func testAMessageIsFoundAndSomebodyIsWrittenToAndBlocked() async throws {
         let server = try LoopbackServer()
         defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
         let reacted = try await server.receiveMessage(reactedWith: "🎉")
@@ -18,6 +19,7 @@ import XCTest
         try signIn(at: server)
         try await markAChannelAsRead(at: server)
         try lookUpWhoReacted(to: message(reacted))
+        try await findAnEarlierMessage(at: server)
 
         app.tabBars.firstMatch.buttons["Direct"].tap()
         try see("direct conversations", row("direct-row", saying: lia))
@@ -57,6 +59,37 @@ import XCTest
         closePanel()
         named("back").tap()
         try see("channels again", named("channel-row"))
+    }
+
+    private func findAnEarlierMessage(at server: LoopbackServer) async throws {
+        let beginning = try await server.leaveSomethingToFind()
+        named("channel-row").tap()
+        try see("conversation to search", named("open-search"))
+        named("open-search").tap()
+        try see("filters of a search", named("search-filter"))
+        let field = named("search-field")
+        write("bold from:member-0", in: field)
+        let author = row("search-choice", saying: LoopbackServer.author)
+        try see("people to search for", author)
+        author.tap()
+
+        let found = row("search-result", saying: beginning)
+        try see("what was found, over the keyboard", found)
+        app.typeText("\n")
+        XCTAssert(
+            app.keyboards.firstMatch.waitForNonExistence(timeout: patience),
+            "the Search key makes room for the results")
+        keep("what was found")
+        let asked = try await server.lastSearch()
+        XCTAssertEqual(asked?.text, "bold", "the words are those that were written")
+        XCTAssertNotNil(asked?.author, "the filter is not one of the words")
+
+        found.tap()
+        XCTAssert(field.waitForNonExistence(timeout: patience), "the search closes")
+        try see("message that was found", message(beginning))
+        XCTAssert(named("way-down").exists, "it is further up than the newest")
+        named("back").tap()
+        try see("channels after the search", named("channel-row"))
     }
 
     private func blockFromTheList() throws {

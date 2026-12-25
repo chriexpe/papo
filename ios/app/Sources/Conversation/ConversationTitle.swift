@@ -55,7 +55,7 @@ struct ConversationTitle: View {
             NameRoom(least: leastName) { title }
             if let showSearch {
                 IconButton("search", "Search", action: showSearch)
-                    .accessibilityIdentifier("search")
+                    .accessibilityIdentifier("open-search")
             }
             buttons()
         }

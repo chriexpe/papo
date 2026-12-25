@@ -70,8 +70,10 @@ import Testing
             composer.editText { $0.edit(to: "ask " + $0.text) }
             let sent = composer.text.wireText
             try await save(composer)
-            try await eventually { window.message(own.id)?.pending == nil }
-            #expect(window.message(own.id)?.message?.snapshot().content == sent)
+            try await eventually {
+                guard let row = window.message(own.id) else { return false }
+                return row.pending == nil && row.wireText == sent
+            }
             #expect(window.message(own.id)?.text.mentioned == [userId])
         }
     }
@@ -136,6 +138,41 @@ import Testing
             composer.cancelEditing()
             #expect(composer.text.text.isEmpty)
             #expect(composer.target == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func whatIsWrittenWhileAnEditIsSavedStaysInTheField() async throws {
+        try await withConversation { _, _, window, composer in
+            let own = try await window.arrival(of: "one", from: composer)
+            composer.startEditing(own)
+            composer.editText { $0.edit(to: "one two") }
+            composer.saveEdit()
+            composer.editText { $0.edit(to: "one two three") }
+            try await eventually { composer.edit?.isSaving == false }
+            #expect(composer.text.text == "one two three")
+            try await save(composer)
+            try await eventually {
+                guard let row = window.message(own.id) else { return false }
+                return row.pending == nil && row.wireText == "one two three"
+            }
+        }
+    }
+
+    /// The first edit may fail after the second one was opened, and leave the old text.
+    @Test(.timeLimit(.minutes(1)))
+    func theTextOfAnEditThatIsOnItsWayIsSavedAgain() async throws {
+        try await withConversation { proof, session, window, composer in
+            let own = try await window.arrival(of: "old", from: composer)
+            try await proof.setGatewayAvailable(server: .primary, available: false)
+            try await proof.disconnectGateway(server: .primary)
+            try await session.edit(messageId: own.id, channelId: composer.channelId, text: "new")
+            try await eventually { window.message(own.id)?.edit == .underWay }
+
+            composer.startEditing(try #require(window.message(own.id)))
+            #expect(composer.text.text == "new")
+            try await save(composer)
+            #expect(try await session.outbox().operations.count { !$0.kind.isMessage } == 2)
         }
     }
 

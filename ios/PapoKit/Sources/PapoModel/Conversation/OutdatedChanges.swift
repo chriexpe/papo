@@ -1,10 +1,12 @@
 //! Changes of messages that failed and that no row can tell of any more. They would hold back
 //! everything that is sent in their conversation afterwards, and nobody could see why.
 
+import Observation
 import PapoFFI
 
 extension FfiSession {
-    /// Forgets such changes as they come up, until the session ends or the task is cancelled.
+    /// Forgets those that the outbox shows to be outdated, as they come up, until the session ends
+    /// or the task is cancelled.
     func dropOutdatedChanges() async throws {
         try await PapoModel.follow(outgoing().observe()) { outbox in
             for change in outbox.outdatedChanges {
@@ -15,18 +17,43 @@ extension FfiSession {
     }
 }
 
+extension ConversationWindow {
+    /// Forgets those whose message is gone, which only the history of the conversation knows. It may
+    /// go before or after the change failed. An unanswered deletion may even be why it is gone.
+    func dropChangesOfDeletedMessages() async throws {
+        async let followed: Void = PapoModel.follow(session.outgoing().observe()) { outbox in
+            let failed = outbox.failedChanges
+            // Every row that changes looks for their messages again.
+            if failed.map(\.id) != self.failedChanges.map(\.id) { self.failedChanges = failed }
+        }
+        for await (_, failed) in Observations({
+            (self.timeline.image?.revision, self.failedChanges)
+        }) {
+            for change in failed {
+                guard let messageId = change.changedMessage,
+                    case .deleted = await original(messageId)
+                else { continue }
+                try? await session.discardUnsent(localId: change.id)
+            }
+        }
+        try await followed
+    }
+}
+
 extension FfiOutgoingSnapshot {
     var outdatedChanges: [FfiOperation] {
-        operations.enumerated().filter { index, change in
-            guard let messageId = change.changedMessage,
-                change.state == .failed || change.state == .unknown
-            else { return false }
+        failedChanges.filter { change in
             // Its row shows only the newest change, which also says what the person wants now.
-            let isReplaced = operations[(index + 1)...].contains {
-                $0.changedMessage == messageId
-            }
+            let isReplaced =
+                operations.last { $0.changedMessage == change.changedMessage }?.id != change.id
             return isReplaced || change.isEditOfNothing
-        }.map(\.element)
+        }
+    }
+
+    fileprivate var failedChanges: [FfiOperation] {
+        operations.filter { change in
+            change.changedMessage != nil && (change.state == .failed || change.state == .unknown)
+        }
     }
 }
 

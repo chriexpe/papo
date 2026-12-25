@@ -52,6 +52,29 @@ import Testing
             ]) == ["1"])
     }
 
+    /// The window drops the change by itself.
+    @Test(.timeLimit(.minutes(1)))
+    func aFailedChangeGoesWithItsMessage() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await session.withDrawnConversation(channel) { window, _ in
+                let refused = try #require(window.timeline.messageIds.last)
+                try await session.edit(messageId: refused, channelId: channel, text: "not mine")
+                try await eventually { window.message(refused)?.edit == .failed }
+                let composer = try Composer(session: session, channelId: channel)
+                composer.editText { $0.edit(to: "next") }
+                composer.send()
+                try await eventually { window.newestMessage?.sendState == .queued }
+
+                #expect(try await proof.deleteMessage(server: .primary, id: refused))
+                try await eventually {
+                    window.newestMessage.map { $0.isOwn && $0.pending == nil } ?? false
+                }
+                await composer.saveNow()
+            }
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func whatIsSentAfterwardsIsNotHeldBack() async throws {
         try await withProofServer { proof, session in

@@ -6,8 +6,8 @@ public import PapoFFI
 public struct MessageEdit: Sendable {
     public let messageId: String
     fileprivate(set) var text: DraftText
-    /// The text that is saved already, or on its way. Nil after an edit that failed.
-    fileprivate let saved: String?
+    /// The text that needs no saving. Nil when an earlier edit is not settled: it may fail yet.
+    fileprivate var saved: String?
     /// Whether something is left of the message without its text.
     fileprivate let canBeEmptied: Bool
     /// Whether it is on its way into the outbox. The field holds it until it is in there.
@@ -31,7 +31,7 @@ extension Composer {
         let text = DraftText(written)
         edit = MessageEdit(
             messageId: message.id, text: text,
-            saved: message.edit == .failed ? nil : text.wireText,
+            saved: message.edit == nil ? text.wireText : nil,
             canBeEmptied: !message.attachments.isEmpty)
     }
 
@@ -41,8 +41,8 @@ extension Composer {
         edit = nil
     }
 
-    /// Hands the edit to the outbox, which sends it once online, and ends it. One that the outbox
-    /// does not take stays in the field.
+    /// Hands the edit to the outbox, which sends it once online, and ends it. It stays in the field
+    /// when the outbox does not take it, or when more was written meanwhile.
     public func saveEdit() {
         guard let edit, edit.canBeSaved else { return }
         let text = edit.text.wireText
@@ -53,11 +53,12 @@ extension Composer {
             do {
                 try await session.edit(
                     messageId: edit.messageId, channelId: channelId, text: text)
-                self.edit = nil
+                self.edit?.saved = text
             } catch {
-                self.edit?.isSaving = false
                 self.edit?.isRefused = true
             }
+            self.edit?.isSaving = false
+            if let now = self.edit?.text, now.wireText == self.edit?.saved { cancelEditing() }
         }
     }
 

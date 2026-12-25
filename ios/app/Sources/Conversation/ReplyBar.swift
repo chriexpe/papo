@@ -1,5 +1,5 @@
 //! Which message is being answered, and whether its author is notified. A tap on it goes to that
-//! message.
+//! message. The reply ends when that one is deleted: the server would refuse it.
 
 import PapoFFI
 import PapoModel
@@ -11,6 +11,8 @@ struct ReplyBar: View {
     let window: ConversationWindow?
     let notify: (_ notifies: Bool) -> Void
     let open: () -> Void
+    /// The message is gone.
+    let end: () -> Void
 
     /// Nil until it was looked up.
     @State private var original: MessageRow.Reply.Original?
@@ -23,15 +25,10 @@ struct ReplyBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            let line = SubjectLine(icon: "reply", words: words)
-            if case .deleted = original {
-                line
-            } else {
-                Button(action: open) { line }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Opens the original message")
-                    .accessibilityIdentifier("reply-bar")
-            }
+            Button(action: open) { SubjectLine(icon: "reply", words: words) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the original message")
+                .accessibilityIdentifier("reply-bar")
             if let notifies = reply.notifiesAuthor, let author, !isOwn {
                 MentionSwitch(name: author.shownName, isOn: notifies) { notify(!notifies) }
             }
@@ -44,6 +41,7 @@ struct ReplyBar: View {
             guard let found = await window?.original(reply.messageId), !Task.isCancelled else {
                 return
             }
+            if case .deleted = found { return end() }
             original = found
         }
     }

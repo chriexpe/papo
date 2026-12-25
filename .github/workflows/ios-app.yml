@@ -32,7 +32,7 @@ jobs:
           - xcode: Xcode_27.2
             runner: xcode-27
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
     steps:

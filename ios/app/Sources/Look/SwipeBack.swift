@@ -4,7 +4,8 @@
 
 import SwiftUI
 
-/// Goes behind the first screen of the stack, which lives as long as the stack does.
+/// Goes behind every screen of the stack. The one that came last takes over: a stack that opens with a
+/// page over its first screen, as from the search, never showed that one.
 struct SwipeBack: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Controller { Controller() }
 

@@ -80,8 +80,9 @@ import XCTest
     private func searchFromAnotherTab(at server: LoopbackServer) async throws {
         try await server.receiveDirectMessages()
         let beginning = try await server.leaveSomethingToFind()
-        app.tabBars.firstMatch.buttons["Direct"].tap()
-        try see("direct conversations", named("direct-row"))
+        // Not Direct: the way back from there has to work before anybody saw its first screen.
+        app.tabBars.firstMatch.buttons["Activity"].tap()
+        try see("activity", app.buttons["Mentions"])
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
         try see("search of all places", field)
@@ -103,27 +104,29 @@ import XCTest
 
         found.tap()
         try see("message that was found", message(beginning))
-        try goBackToTheSearch(field, after: "a message")
+        named("back").tap()
+        try expectTheSearch(field, after: "a message")
         person.tap()
         try see("conversation with the person that was found", named("message"))
-        try goBackToTheSearch(field, after: "a person")
+        swipe(app, from: 0.3, to: 0.95)
+        try expectTheSearch(field, after: "a person")
         try leaveTheSearch()
     }
 
-    private func goBackToTheSearch(_ field: XCUIElement, after result: String) throws {
-        named("back").tap()
+    private func expectTheSearch(_ field: XCUIElement, after result: String) throws {
         try see("search again after " + result, row("found-person", saying: "member-00001"))
         XCTAssertEqual(field.value as? String, "0001", "the words are still there")
     }
 
     /// Apple says neither what the way out is called nor whether it is there without the keyboard. The
-    /// tab that showed before leads out as well.
+    /// tab that showed before leads out as well, and which one iOS takes for that is not said either.
     private func leaveTheSearch() throws {
+        let tabs = app.tabBars.firstMatch.buttons
         let ways = [
-            app.buttons["Close"], app.buttons["Cancel"], app.tabBars.firstMatch.buttons["Direct"],
+            app.buttons["Close"], app.buttons["Cancel"], tabs["Direct"], tabs["Activity"],
         ]
         ways.first { $0.exists && $0.isHittable }?.tap()
-        try see("tabs after the search", app.tabBars.firstMatch.buttons["Servers"])
+        try see("tabs after the search", tabs["Servers"])
     }
 
     private func addServer(at address: String) throws {
@@ -160,11 +163,12 @@ import XCTest
             .matching(NSPredicate(format: "NOT label CONTAINS %@", address)).firstMatch
     }
 
-    /// Drags a row sideways between two parts of its width, slowly enough that only the way counts.
-    private func swipe(_ row: XCUIElement, from start: CGFloat, to end: CGFloat) {
-        row.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5)).press(
+    /// Drags a finger sideways over an element, between two parts of its width, slowly enough that only
+    /// the way counts.
+    private func swipe(_ element: XCUIElement, from start: CGFloat, to end: CGFloat) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5)).press(
             forDuration: 0.05,
-            thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5)),
+            thenDragTo: element.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5)),
             withVelocity: .slow, thenHoldForDuration: 0.1)
     }
 

@@ -87,7 +87,9 @@ private struct PlaceStack<Root: View>: View {
                 .toolbarVisibility(
                     navigation[pagesOver: place].isEmpty ? .visible : .hidden, for: .tabBar
                 )
-                .navigationDestination(for: Page.self) { page in screen(page) }
+                .navigationDestination(for: Page.self) { page in
+                    screen(page).background(SwipeBack())
+                }
         }
     }
 

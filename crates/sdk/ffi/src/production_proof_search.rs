@@ -8,7 +8,7 @@ use crate::{
     error::FfiError,
     production_proof::{FfiProductionProof, FfiProofServer},
     production_proof_hold::FfiProofHold,
-    production_proof_seed::failure,
+    production_proof_seed::{failure, publish_all},
 };
 
 /// What one search asked the loopback server for. The server answers with the scripted rows
@@ -50,20 +50,7 @@ impl FfiProductionProof {
         let user = session.inner.account().user();
         let channel_id = self.seed(server).channel(channel)?;
         let messages = self.seed(server).publish(channel, count)?;
-        let rows = messages
-            .iter()
-            .map(|message| sdk::SearchResult {
-                r#type: Some("message".into()),
-                id: message.id.clone(),
-                content: message.content.clone(),
-                channel_id: message.channel_id.clone(),
-                channel_name: Some(format!("boundary-channel-{channel:04}")),
-                author_id: message.author_id.clone(),
-                author_username: Some("member-00000".into()),
-                created_at: message.created_at.clone(),
-                ..sdk::SearchResult::default()
-            })
-            .collect();
+        let rows = found(channel, &messages);
         let ids = messages
             .iter()
             .map(|message| message.id.clone().ok_or(FfiError::InvalidInput))
@@ -78,6 +65,35 @@ impl FfiProductionProof {
                 .await
                 .map_err(failure)?;
             Ok(ids)
+        })
+        .await
+    }
+
+    /// As [`Self::prepare_search`], but the account hears of each message as it is written. An SDK
+    /// that knows a conversation up to its newest message goes only to messages that it heard of.
+    /// Works before the first login too.
+    ///
+    /// # Errors
+    /// Returns invalid channel/count, fixture closure or task failure, or refusal of the typed
+    /// history/search seed by the existing loopback server.
+    pub async fn publish_found_messages(
+        &self,
+        server: FfiProofServer,
+        channel: u32,
+        count: u32,
+    ) -> Result<Vec<String>, FfiError> {
+        let user = self
+            .registered_user(server)
+            .parse()
+            .map_err(|_| FfiError::InvalidInput)?;
+        let messages = self.seed(server).publish(channel, count)?;
+        let rows = found(channel, &messages);
+        self.with_server(server, move |server| async move {
+            server
+                .set_search_results(user, rows)
+                .await
+                .map_err(failure)?;
+            publish_all(server, messages).await
         })
         .await
     }
@@ -171,6 +187,24 @@ impl FfiProductionProof {
     }
 }
 
+/// How a search tells of these messages of the channel.
+fn found(channel: u32, messages: &[sdk::Message]) -> Vec<sdk::SearchResult> {
+    messages
+        .iter()
+        .map(|message| sdk::SearchResult {
+            r#type: Some("message".into()),
+            id: message.id.clone(),
+            content: message.content.clone(),
+            channel_id: message.channel_id.clone(),
+            channel_name: Some(format!("boundary-channel-{channel:04}")),
+            author_id: message.author_id.clone(),
+            author_username: Some("member-00000".into()),
+            created_at: message.created_at.clone(),
+            ..sdk::SearchResult::default()
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -250,6 +284,9 @@ mod tests {
             let (found, released) = tokio::join!(search(&surface, "bread"), released);
             released?;
             assert_eq!(found?, 2);
+
+            proof.publish_found_messages(server, 1, 3).await?;
+            assert_eq!(search(&surface, "butter").await?, 3);
             Ok(())
         });
         proof.shutdown()?;

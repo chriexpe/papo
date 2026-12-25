@@ -156,7 +156,7 @@ struct ConversationPage: View {
     @ViewBuilder private func notice(_ content: ConversationContent) -> some View {
         // When the two cannot write to each other, the bar in the field's place says so.
         let isBarred = standing.barrier(with: subject?.person) != nil
-        if content == .messages || (isBarred && !content.canBeWrittenIn) {
+        if content == .messages || isBarred && (content == .empty || !content.canBeWrittenIn) {
             Color.clear.allowsHitTesting(false)
         } else {
             ConversationNotice(content: content, subject: subject) { visit.retry() }

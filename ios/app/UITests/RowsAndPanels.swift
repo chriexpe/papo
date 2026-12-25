@@ -12,6 +12,15 @@ extension Journey {
         }.firstMatch
     }
 
+    /// The first one of this kind that VoiceOver calls exactly `label`.
+    func named(_ identifier: String, labelled label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier)
+            .matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// The one under a message that VoiceOver calls this.
+    func reaction(_ name: String) -> XCUIElement { named("reaction", labelled: name) }
+
     /// Touches a place that has no element of its own, in points from the upper left corner of
     /// `element`.
     func tap(_ element: XCUIElement, right: CGFloat, down: CGFloat) {

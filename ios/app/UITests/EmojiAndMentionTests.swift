@@ -5,9 +5,6 @@
 import XCTest
 
 @MainActor final class EmojiAndMentionTests: Journey {
-    /// The beginning of a message's words. On a wide iPhone their middle is a link.
-    private static let beginning = CGVector(dx: 0.1, dy: 0.15)
-
     /// Needs a device on which the app has saved nothing yet.
     func testAMessageIsAnsweredWithEmojiAndAMention() async throws {
         let server = try LoopbackServer()
@@ -43,7 +40,8 @@ import XCTest
 
     private func react(to message: XCUIElement) throws {
         let more = named("More emoji")
-        XCTAssert(hold(message, at: Self.beginning, for: more), "the menu leads to every emoji")
+        XCTAssert(
+            hold(message, at: Self.beginningOfWords, for: more), "the menu leads to every emoji")
         try see("menu of a hold", more)
         more.tap()
         try see("every emoji for a reaction", emoji("jump"))
@@ -116,26 +114,12 @@ import XCTest
         expect(what + ", and the messages stay") { abs(element.frame.maxY - place) <= 2 }
     }
 
-    /// Waits for what takes a moment, as a motion does.
-    private func expect(_ what: String, _ isSo: () -> Bool) {
-        let end = Date.now.addingTimeInterval(20)
-        while !isSo(), Date.now < end { Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssert(isSo(), what)
-    }
-
     /// The first one that VoiceOver calls this. One can be in two sections.
     private func emoji(_ name: String) -> XCUIElement { named("emoji-cell", labelled: name) }
 
     private func section(_ name: String) -> XCUIElement { named("emoji-section", labelled: name) }
 
     private func suggestion(_ name: String) -> XCUIElement { named("suggestion", labelled: name) }
-
-    private func reaction(_ name: String) -> XCUIElement { named("reaction", labelled: name) }
-
-    private func named(_ identifier: String, labelled label: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier)
-            .matching(NSPredicate(format: "label == %@", label)).firstMatch
-    }
 
     /// A GIF of a ball that jumps, in four images.
     private static let ball = """

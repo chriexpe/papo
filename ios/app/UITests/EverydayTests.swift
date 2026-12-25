@@ -49,9 +49,8 @@ import XCTest
         named("channel-row").tap()
         try see("message with reactions", message)
         let choice = app.buttons["View reactions"]
-        // The middle of these words can be a link.
-        let beginning = CGVector(dx: 0.1, dy: 0.15)
-        XCTAssert(hold(message, at: beginning, for: choice), "the menu has the reactions")
+        XCTAssert(
+            hold(message, at: Self.beginningOfWords, for: choice), "the menu has the reactions")
         choice.tap()
         let person = row("reactor", saying: lia)
         try see("who reacted", person)

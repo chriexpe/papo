@@ -83,6 +83,13 @@ import XCTest
             .matching(NSPredicate(format: "label BEGINSWITH %@", beginning)).firstMatch
     }
 
+    /// Waits for what no element's own waiting covers, such as a motion.
+    func expect(_ what: String, within seconds: TimeInterval = 20, _ isSo: () -> Bool) {
+        let end = Date.now.addingTimeInterval(seconds)
+        while !isSo(), Date.now < end { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssert(isSo(), what)
+    }
+
     /// Checks that the newest message, of which `part` is the lowest part, ends right above the field.
     /// iOS finds one behind the field touchable as well.
     func expectAboveTheField(_ part: XCUIElement) {

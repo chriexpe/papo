@@ -38,9 +38,7 @@ import XCTest
     /// What the menu failed to do ends nothing: the rest of the journey does not need it.
     private func reactAndTakeItBack(on message: XCUIElement) {
         let choice = named("👍")
-        // On a wide iPhone the middle of these words is a link.
-        let beginning = CGVector(dx: 0.1, dy: 0.15)
-        guard hold(message, at: beginning, for: choice) else {
+        guard hold(message, at: Self.beginningOfWords, for: choice) else {
             return XCTFail("the menu has reactions")
         }
         keep("menu of a hold")
@@ -127,17 +125,9 @@ import XCTest
         XCTAssert(named("outcome").waitForNonExistence(timeout: patience), "the news goes away")
     }
 
-    /// The one under a message that VoiceOver calls this.
-    private func reaction(_ name: String) -> XCUIElement { named("reaction", labelled: name) }
-
     /// The card of a message in the panel, by how the message begins.
     private func pinned(_ beginning: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "pinned-message")
             .matching(NSPredicate(format: "label CONTAINS %@", beginning)).firstMatch
-    }
-
-    private func named(_ identifier: String, labelled label: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier)
-            .matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 }

@@ -1,5 +1,5 @@
 //! One notification in Activity's list: who wrote what, where and when. A tap opens its conversation
-//! at the message.
+//! at the message; holding a new one marks it as read without opening it.
 
 import PapoFFI
 import PapoModel
@@ -24,7 +24,20 @@ struct ActivityRow: View {
         .buttonStyle(.plain)
         .disabled(place == .gone)
         .accessibilityIdentifier("activity-row")
+        .contentShape(.contextMenuPreview, shape)
+        .contextMenu { markAsRead }
+        .accessibilityActions { markAsRead }
         .padding(.bottom, 2)
+    }
+
+    @ViewBuilder private var markAsRead: some View {
+        if !row.isRead {
+            Button {
+                model.markRead(row)
+            } label: {
+                Label("Mark notification as read", image: "check")
+            }
+        }
     }
 
     /// Whose server it is needs saying only when there is another one.

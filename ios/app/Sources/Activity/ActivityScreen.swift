@@ -1,15 +1,19 @@
 //! Activity: the notifications of every account, in one list. Nothing tells the app of a new one, so
-//! the list is read again whenever it opens and when the app comes back.
+//! the list is read again whenever it opens, when the app comes back, and when it is pulled down.
 
 import PapoModel
 import SwiftUI
 
 struct ActivityScreen: View {
     @Environment(AppModel.self) private var model
+    @State private var filter = ActivityFilter.all
 
     var body: some View {
         PlaceScreen {
-            PlaceName("Activity")
+            HStack(spacing: 0) {
+                PlaceName("Activity")
+                MarkAllReadButton().padding(.trailing, 5)
+            }
         } content: {
             if let trouble = model.activity.trouble {
                 // Every start connects first.
@@ -17,10 +21,12 @@ struct ActivityScreen: View {
                     ConnectionBanner(trouble: trouble) { model.accounts.reconnectAll() }
                 }
             }
-            let content = model.activity.content(.all)
+            FilterPicker(filter: $filter)
+            let content = model.activity.content(filter)
             list(content)
             OlderActivity().id(content.count)
         }
+        .refreshable { await model.refreshActivity() }
         .task { await model.activity.reload() }
     }
 
@@ -52,6 +58,52 @@ struct ActivityScreen: View {
                 }
                 ForEach(day.rows) { row in ActivityRow(row: row) }
             }
+        }
+    }
+}
+
+/// Which notifications show. The others stay loaded and count on the tab.
+private struct FilterPicker: View {
+    @Binding var filter: ActivityFilter
+
+    var body: some View {
+        Picker(selection: $filter) {
+            Text("All").tag(ActivityFilter.all)
+            Text("Mentions").tag(ActivityFilter.mentions)
+            Text("Direct").tag(ActivityFilter.direct)
+        } label: {
+            Text("Notifications to show")
+        }
+        .pickerStyle(.segmented)
+        .padding(.top, 8)
+        .accessibilityIdentifier("activity-filter")
+    }
+}
+
+private struct MarkAllReadButton: View {
+    @Environment(AppModel.self) private var model
+    @State private var isMarking = false
+
+    var body: some View {
+        let hasUnread = model.activity.badge.hasUnread
+        if isMarking {
+            ProgressView()
+                .controlSize(.small)
+                .frame(width: 44, height: 44)
+                .accessibilityLabel("Mark all as read")
+        } else {
+            IconButton("check-all", "Mark all as read") {
+                isMarking = true
+                Task {
+                    await model.markActivityRead()
+                    isMarking = false
+                }
+            }
+            .foregroundStyle(hasUnread ? Color.primary : .papoMuted)
+            .disabled(!hasUnread)
+            // Nobody can mark those that the app does not know of.
+            .accessibilityHint("Marks the notifications that are loaded so far.")
+            .accessibilityIdentifier("mark-all-read")
         }
     }
 }

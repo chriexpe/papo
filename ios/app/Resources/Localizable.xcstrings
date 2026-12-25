@@ -314,6 +314,17 @@
         }
       }
     },
+    "All" : {
+      "comment" : "In Activity: every notification, beside Mentions and Direct.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo"
+          }
+        }
+      }
+    },
     "All quiet for now" : {
       "localizations" : {
         "pt-BR" : {
@@ -826,6 +837,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível carregar estas mensagens"
+          }
+        }
+      }
+    },
+    "Couldn’t mark it as read." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para marcar como lida."
           }
         }
       }
@@ -1409,6 +1430,27 @@
         }
       }
     },
+    "Mark notification as read" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar notificação como lida"
+          }
+        }
+      }
+    },
+    "Marks the notifications that are loaded so far." : {
+      "comment" : "What VoiceOver says of the button that marks all as read.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca as notificações carregadas até agora."
+          }
+        }
+      }
+    },
     "Media unavailable" : {
       "localizations" : {
         "pt-BR" : {
@@ -1437,6 +1479,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mencionar %@"
+          }
+        }
+      }
+    },
+    "Mentions" : {
+      "comment" : "In Activity: notifications whose message names the person.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menções"
           }
         }
       }
@@ -1651,6 +1704,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "As notificações dos servidores em que você entrou aparecerão aqui."
+          }
+        }
+      }
+    },
+    "Notifications to show" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificações a mostrar"
           }
         }
       }

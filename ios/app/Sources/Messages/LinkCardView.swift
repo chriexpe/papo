@@ -80,7 +80,10 @@ struct LinkCardView: View {
         case .more:
             more.piece(.more)
         case .media:
-            CardMediaView(card: card, page: preview.page, account: account).piece(.media)
+            CardMediaView(
+                card: card, previewId: preview.id, page: preview.page, account: account
+            )
+            .piece(.media)
         case .published:
             if let moment = card.publishedAt { CardMoment(moment: moment).words(.published) }
         case .footer:

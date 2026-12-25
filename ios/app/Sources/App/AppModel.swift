@@ -18,6 +18,7 @@ final class AppModel {
     let navigation: Navigation
     let pictures = Pictures()
     let video = PlayingVideo()
+    let provider = ProviderPlayer()
     let sound = SoundPlayer()
     let sharing = FileSharing()
 
@@ -41,6 +42,7 @@ final class AppModel {
     /// What was started in a conversation ends with it. `EndingMedia` says when.
     func closeMedia() {
         video.close()
+        provider.close()
         sound.close()
         sound.files.removeAll()
         sharing.cancel()
@@ -56,6 +58,7 @@ final class AppModel {
             wasAway = false
         case .background:
             wasAway = true
+            provider.pause()
             BackgroundTime.finish { [open] in
                 await open.saveDrafts()
                 await open.finishSending()

@@ -13,8 +13,8 @@ public final class DraftAttachment: Identifiable {
         case copying
         /// The SDK has all of it.
         case ready(FfiStagedAttachment)
-        /// It will not come. Without a problem, nobody needs to be told: it was taken out, or its
-        /// account signed out.
+        /// It will not come. Without a problem, nobody needs to be told: it was taken out or left to
+        /// the outbox, or its account signed out.
         case failed(AttachmentProblem?)
     }
 
@@ -77,6 +77,12 @@ public final class DraftAttachment: Identifiable {
         copying?.cancel()
         // A message that was refused opened it, and fetching the file may not stop at once.
         input?.cancel()
+    }
+
+    /// Leaves the file to the outbox, for one that nothing here shows any more. It goes on being
+    /// copied for the messages that have it, and the SDK ends that with the last of them.
+    func leaveToOutbox() {
+        input?.pending().release()
     }
 
     /// Opened no earlier than needed: it takes one of the few places the SDK has for copying, and

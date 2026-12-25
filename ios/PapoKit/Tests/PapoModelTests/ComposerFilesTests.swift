@@ -118,6 +118,23 @@ import Testing
         }
     }
 
+    /// The SDK copies two files at a time. Sending took places for files that are still fetched.
+    @Test(.timeLimit(.minutes(1)))
+    func filesOfADiscardedMessageHoldUpNoOther() async throws {
+        try await withComposer { _, session, composer in
+            let gate = Gate()
+            composer.attach("1", "2", behind: gate)
+            composer.send()
+            await composer.saveNow()
+            let waiting = try await row(in: session, composer.channelId) { $0.pending != nil }
+            try await session.discardUnsent(localId: waiting.id)
+
+            composer.attach("quick.jpg")
+            try await eventually { composer.hasItsFiles }
+            await gate.open()
+        }
+    }
+
     // MARK: Drafts
 
     @Test(.timeLimit(.minutes(1)))
@@ -298,6 +315,24 @@ import Testing
             composer.attach("quick.jpg")
             try await eventually { composer.hasItsFiles }
             #expect(composer.fileNames == ["quick.jpg"])
+            await gate.open()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func filesOfAForgottenMessageHoldUpNoOther() async throws {
+        try await withComposer { _, _, composer in
+            let gate = Gate()
+            composer.editText { $0.edit(to: String(repeating: "a", count: 9000)) }
+            composer.attach("1", "2", behind: gate)
+            composer.send()
+            composer.editText { $0.edit(to: "newer") }
+            await composer.saveNow()
+            #expect(composer.heldCount == 1)
+            composer.discardHeld()
+
+            composer.attach("quick.jpg")
+            try await eventually { composer.hasItsFiles }
             await gate.open()
         }
     }

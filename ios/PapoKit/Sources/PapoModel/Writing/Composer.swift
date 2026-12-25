@@ -208,7 +208,7 @@ public final class Composer {
     func settle(_ sent: SentDraft, _ outcome: FfiAdmissionOutcome?) {
         switch outcome {
         case .admitted:
-            return
+            sent.leaveToOutbox()
         case .notAdmitted where sequence == sent.sequence:
             problem = .notQueued
             draft = sent.draft
@@ -271,7 +271,8 @@ public final class Composer {
     /// Forgets the held messages.
     public func discardHeld() {
         guard !isRestoring, !held.isEmpty else { return }
-        // Their files are still copied: the outbox may have one of the messages after all.
+        // It may have one of them after all.
+        for sent in held { sent.leaveToOutbox() }
         held.removeAll()
         problem = nil
     }
@@ -282,7 +283,9 @@ public final class Composer {
         var returning: [SentDraft] = []
         for sent in held {
             switch try await session.outgoing().reconcileAdmission(localId: sent.localId) {
-            case .admitted: held.removeAll { $0.localId == sent.localId }
+            case .admitted:
+                sent.leaveToOutbox()
+                held.removeAll { $0.localId == sent.localId }
             case .notAdmitted: returning.append(sent)
             }
         }
@@ -352,4 +355,10 @@ struct SentDraft: Sendable {
     let localId: String
     /// The change that emptied the field.
     let sequence: UInt64
+
+    /// For a message that does not come back into the field.
+    @MainActor
+    func leaveToOutbox() {
+        for file in draft.attachments { file.leaveToOutbox() }
+    }
 }

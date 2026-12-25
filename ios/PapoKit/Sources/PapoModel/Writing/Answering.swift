@@ -1,7 +1,7 @@
 //! Answering a message: which one, and whether its author is told. Both are part of the draft, so
 //! they are stored with it and come back with it.
 
-public import PapoFFI
+import PapoFFI
 
 extension Composer {
     /// The message that what the field shows is about.

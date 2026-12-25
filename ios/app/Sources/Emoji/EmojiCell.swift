@@ -11,6 +11,14 @@ struct EmojiCell: View {
     let pick: () -> Void
 
     var body: some View {
+        if case .custom(let id) = emoji, let known = account.emojis[id] {
+            button.modifier(ServerEmojiMenu(emoji: known, account: account, motion: motion))
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
         Button(action: pick) {
             picture.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
         }

@@ -408,6 +408,26 @@
         }
       }
     },
+    "Add to favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar aos favoritos"
+          }
+        }
+      }
+    },
+    "Added to favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionado aos favoritos"
+          }
+        }
+      }
+    },
     "All" : {
       "comment" : "In Activity: every notification, beside Mentions and Direct.",
       "localizations" : {
@@ -843,6 +863,16 @@
         }
       }
     },
+    "Copy name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar nome"
+          }
+        }
+      }
+    },
     "Copy server address" : {
       "localizations" : {
         "pt-BR" : {
@@ -890,6 +920,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para adicionar %lld arquivos."
+          }
+        }
+      }
+    },
+    "Couldn’t change the favorite." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para mudar o favorito."
           }
         }
       }
@@ -1415,6 +1455,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encerra a sessão de @%@ neste aparelho."
+          }
+        }
+      }
+    },
+    "Favorite emoji stay in your quick reactions." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emojis favoritos ficam nas suas reações rápidas."
+          }
+        }
+      }
+    },
+    "Favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoritos"
           }
         }
       }
@@ -2450,6 +2510,16 @@
         }
       }
     },
+    "Remove from favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover dos favoritos"
+          }
+        }
+      }
+    },
     "Remove my reaction" : {
       "localizations" : {
         "pt-BR" : {
@@ -2497,6 +2567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tirar sua reação %@"
+          }
+        }
+      }
+    },
+    "Removed from favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removido dos favoritos"
           }
         }
       }

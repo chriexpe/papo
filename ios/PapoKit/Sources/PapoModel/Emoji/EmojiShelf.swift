@@ -1,4 +1,4 @@
-//! What a panel of all emoji shows: the ones this account uses most, the server's own, those that
+//! What a panel of all emoji shows: the ones this account has at hand, the server's own, those that
 //! every device has, and what a search finds among them. Which are used most, how a search ranks and
 //! the table of emoji are the SDK's.
 
@@ -14,8 +14,10 @@ public final class EmojiShelf {
     public var query = ""
 
     @ObservationIgnored private let emojis: CustomEmojis
-    /// As they were when the panel opened: one that is picked in it moves nothing under the finger.
+    /// As they were when the panel opened: one that is picked or chosen in it moves nothing under the
+    /// finger.
     @ObservationIgnored private let mostUsed: [FfiReactionEmoji]
+    @ObservationIgnored private let favorites: [FfiReactionEmoji]
 
     /// More than anybody looks through.
     private static let mostFound: UInt32 = 240
@@ -23,6 +25,7 @@ public final class EmojiShelf {
     public init(of account: OpenAccount) {
         emojis = account.emojis
         mostUsed = account.quickReactions.mostUsed
+        favorites = account.quickReactions.favorites
     }
 
     public var isSearching: Bool { !sought.isEmpty }
@@ -37,6 +40,7 @@ public final class EmojiShelf {
             return rows
         }
         rows.append(mostUsed, as: .mostUsed)
+        rows.append(favorites, as: .favorites)
         rows.append(emojis.all.map { .custom(emojiId: $0.id) }, as: .server)
         for (category, emoji) in Self.byCategory { rows.append(emoji, as: .category(category)) }
         return rows

@@ -43,6 +43,22 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aFavoriteChosenInAPanelHasItsSectionInTheNextOne() async throws {
+        try await withAccount(emoji: ["cat", "dog"]) { account in
+            let open = EmojiShelf(of: account)
+            let dog = account.emojis.all[1]
+            try await account.session.favoriteSticker(
+                emojiId: dog.id, name: dog.name, favorite: true)
+            try await eventually { !account.quickReactions.favorites.isEmpty }
+            #expect(open.rows.sections.first == .server)
+
+            let next = EmojiShelf(of: account)
+            #expect(next.rows.sections.prefix(2) == [.favorites, .server])
+            #expect(next.rows.rows[1].emoji == [.custom(emojiId: dog.id)])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aSearchFindsTheServersEmojiFirstAndKnowsBothLanguages() async throws {
         try await withAccount(emoji: ["gatinho", "dog"]) { account in
             let shelf = EmojiShelf(of: account)

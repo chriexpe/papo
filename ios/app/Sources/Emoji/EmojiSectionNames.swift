@@ -9,6 +9,7 @@ extension EmojiSection {
     func name(on server: ServerFace) -> String? {
         switch self {
         case .mostUsed: String(localized: "Frequently used")
+        case .favorites: String(localized: "Favorites")
         case .server: server.name
         case .category(let category): category.name
         case .found: nil
@@ -19,6 +20,7 @@ extension EmojiSection {
     var icon: String? {
         switch self {
         case .mostUsed: "clock"
+        case .favorites: "star"
         case .server, .found: nil
         case .category(let category): category.icon
         }

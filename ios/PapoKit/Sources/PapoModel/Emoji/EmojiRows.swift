@@ -7,6 +7,8 @@ public import PapoFFI
 public enum EmojiSection: Hashable, Sendable {
     /// What the account uses most.
     case mostUsed
+    /// Those of the server's own that the account chose.
+    case favorites
     /// The server's own.
     case server
     case category(FfiEmojiCategory)

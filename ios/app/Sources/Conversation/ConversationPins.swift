@@ -17,14 +17,13 @@ final class ConversationPins {
         panelIsShown = true
     }
 
-    /// Nothing when it is so already, as when somebody else was quicker than the open menu.
+    /// Says nothing when it is so already, as when somebody else was quicker than the open menu.
     func setPinned(_ isPinned: Bool, _ message: MessageRow, telling outcomes: Outcomes) {
-        guard messages.holds(message.id) == !isPinned else { return }
         Task {
             do {
-                try await messages.setPinned(isPinned, message.id)
+                let isDone = try await messages.setPinned(isPinned, message.id)
                 // The message looks as before. In the panel its card goes, which says enough.
-                guard !panelIsShown else { return }
+                guard isDone, !panelIsShown else { return }
                 outcomes.confirm(
                     isPinned ? String(localized: "Pinned") : String(localized: "Unpinned"))
             } catch {
@@ -65,7 +64,11 @@ private struct PinnedMessagesPanel: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var pins = pins
         content
-            .task { await model.keepFollowing { try await pins.messages.follow() } }
+            // One that is gone would only be asked for again and again. It can come back.
+            .task(id: isGone) {
+                guard !isGone else { return }
+                await model.keepFollowing { try await pins.messages.follow() }
+            }
             .sheet(isPresented: $pins.panelIsShown) {
                 PinsPanel(
                     pins: pins.messages, place: subject?.place ?? "", account: account,

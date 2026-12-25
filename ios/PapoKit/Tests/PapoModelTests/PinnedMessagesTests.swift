@@ -91,10 +91,12 @@ import Testing
             try await hold.started()
             #expect(board.pins.holds(id) == nil && board.offered(id) == nil)
             // Nothing: it would undo what is about to happen.
-            try await board.pins.setPinned(false, id)
+            #expect(try await !board.pins.setPinned(false, id))
             hold.release()
-            try await pinning.value
+            #expect(try await pinning.value)
             #expect(board.offered(id) == .unpin)
+            // As when somebody else was quicker than an open menu.
+            #expect(try await !board.pins.setPinned(true, id))
         }
     }
 
@@ -102,8 +104,9 @@ import Testing
     func aRefusedChangeIsToldAndLeavesThePinsAsTheyAre() async throws {
         try await withPins { board, held in
             try await board.pins.setPinned(true, held[0])
+            #expect(try await board.proof.deleteMessage(server: .primary, id: held[1]))
             await #expect(throws: (any Error).self) {
-                try await board.pins.setPinned(false, held[1])
+                try await board.pins.setPinned(true, held[1])
             }
             #expect(board.ids == [held[0]] && board.pins.holds(held[1]) == false)
         }
@@ -133,11 +136,13 @@ import Testing
             try await eventually { board.ids == nil }
             await board.pins.refresh()
             #expect(board.pins.hasFailed)
+            // Chosen in a menu that was open already. The server can still be asked.
+            #expect(try await board.pins.setPinned(false, held[0]))
 
             try await board.proof.setPinned(server: .primary, messageId: held[1], isPinned: true)
             try await board.proof.setGatewayAvailable(server: .primary, available: true)
             try board.session.reconnect()
-            try await eventually { board.ids == [held[1], held[0]] }
+            try await eventually { board.ids == [held[1]] }
             #expect(!board.pins.hasFailed)
         }
     }

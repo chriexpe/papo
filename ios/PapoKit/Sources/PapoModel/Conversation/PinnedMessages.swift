@@ -91,10 +91,13 @@ public final class PinnedMessages {
         hasFailed = pinned == nil
     }
 
-    /// Pins this message, or takes its pin away. Does nothing while an earlier change of it is on its
-    /// way. Throws when the server did not take it, or did not answer.
-    public func setPinned(_ isPinned: Bool, _ messageId: String) async throws {
-        guard changing.insert(messageId).inserted else { return }
+    /// Pins this message, or takes its pin away. Gives false, and asks nobody, when it is so already
+    /// or while an earlier change of it is on its way. Throws when the server did not take it, or did
+    /// not answer.
+    @discardableResult
+    public func setPinned(_ isPinned: Bool, _ messageId: String) async throws -> Bool {
+        let isSoAlready = pinned?.contains { $0.id == messageId } == isPinned
+        guard !isSoAlready, changing.insert(messageId).inserted else { return false }
         defer { changing.remove(messageId) }
         let operations = account.session.operations()
         if isPinned {
@@ -104,6 +107,7 @@ public final class PinnedMessages {
         }
         // The SDK read them again already. Otherwise the old state would be back for a moment.
         if let list { try? await show(list) }
+        return true
     }
 
     private func take(_ state: FfiPinsState) async {

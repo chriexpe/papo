@@ -309,59 +309,14 @@ struct ConversationPage: View {
     }
 
     private var actions: MessageActions {
-        MessageActions(
-            allowed: { [allowances, pins, standing, person = subject?.person] message in
-                guard standing.barrier(with: person) == nil else { return nil }
-                return allowances.actions(for: message, pinned: pins.messages.holds(message.id))
-            },
-            reply: { message in
-                composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
-                startWriting(saying: message.asOriginal?.wordsWhenAnswered(by: account))
-            },
-            edit: { message in
-                composer?.startEditing(message)
-                startWriting(saying: String(localized: "Editing message"))
-            },
-            openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
-            openPerson: showPeople,
-            openLink: { url in
-                openURL(url) { isOpened in
-                    guard !isOpened else { return }
-                    model.outcomes.report(String(localized: "Couldn’t open this link."))
-                }
-            },
-            cards: cards,
-            saveVideos: { videos in
-                model.outcomes.confirm(String(localized: "Saving…"))
-                PictureSaving().save(
-                    videos.map(MessageMedia.file), of: account, outcomes: model.outcomes)
-            },
-            share: { model.sharing.share($0, of: account, outcomes: model.outcomes) },
-            sendAgain: { operation in
-                switch operation.resending {
-                case .safe: unsent.sendAgain(operation.id, accepting: .safe)
-                case .mayDuplicate: unconfirmed = UnconfirmedMessage(id: operation.id)
-                // It went, or could not go any more, while its menu was open.
-                case nil: break
-                }
-            },
-            discard: { operation in unsent.discard(operation.id) },
-            delete: { message in deleting = message },
-            setPinned: { isPinned, message in
-                pins.setPinned(isPinned, message, telling: model.outcomes)
-            },
-            reactions: reactions.actions(
-                of: account, with: subject?.person, allowances: allowances, standing: standing,
-                outcomes: model.outcomes),
-            changeAgain: { operation in unsent.changeAgain(operation.id) },
-            gapNotice: { [visit, account] gap in
-                let isOnline = account.facts.connection == .online
-                return visit.stage?.window.notice(at: gap, isOnline: isOnline) ?? .none
-            },
-            showsLoading: { [visit] direction in
-                visit.stage?.window.showsLoading(direction) ?? true
-            },
-            retryGap: { gap in visit.stage?.window.retry(gap) })
+        ConversationActions(
+            account: account, person: subject?.person, composer: composer, visit: visit,
+            allowances: allowances, standing: standing, pins: pins, reactions: reactions,
+            cards: cards, model: model,
+            page: ConversationActions.Page(
+                go: go, showPerson: showPeople, startWriting: startWriting,
+                delete: { deleting = $0 }, sendTwice: { unconfirmed = $0 }, openURL: openURL)
+        ).ofMessages
     }
 
     /// Without somebody, everyone on the server.

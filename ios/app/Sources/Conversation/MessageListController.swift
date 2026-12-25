@@ -38,14 +38,12 @@ final class MessageListController: UIViewController {
     private var isPlaced = false
     /// The page has come in. Until then the list belongs at its opening place, whatever changes.
     private var hasArrived = false
-    /// A finger moves the list. Its momentum does not count.
-    private var isDragged = false
-    private var isMenuOpen = false
 
     private var isLookDue = false
     private var reported: Report?
     private lazy var cover = CoverWatch(of: self, changed: answers.obscured)
     private var taps: TapWatch?
+    private let touches: MessageListTouches
     private let swipes: SwipeToReply
 
     /// Where the list was sent last.
@@ -79,6 +77,7 @@ final class MessageListController: UIViewController {
         self.followsNewest = followsNewest
         self.move = move
         self.answers = answers
+        touches = MessageListTouches(on: drawn, menu: answers.menu)
         self.swipes = swipes
         list = MessageCollection(layout: layout)
         super.init(nibName: nil, bundle: nil)
@@ -96,10 +95,15 @@ final class MessageListController: UIViewController {
         // A short conversation stands on the composer.
         layout.keepContentAtBottomOfVisibleArea = true
         drawn.resized = { [weak self] in self?.lookSoon() }
-        list.delegate = self
+        list.delegate = touches
         list.didLayOut = { [weak self] in self?.lookSoon() }
         view.addSubview(list)
         taps = TapWatch(on: list, tapped: answers.tapped)
+        touches.dragBegan = { [weak self] in
+            self?.endsAtEnd = false
+            self?.answers.movedByHand()
+        }
+        touches.dragEnded = { [weak self] in self?.lookSoon() }
         swipes.start(on: list, of: self, messageAt: drawn.message(at:))
         registerForTraitChanges([
             UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self,
@@ -180,7 +184,7 @@ final class MessageListController: UIViewController {
     }
 
     /// Whether new messages push the others up, instead of staying below what shows.
-    private var isFollowing: Bool { isAtEnd && followsNewest && !isMenuOpen }
+    private var isFollowing: Bool { isAtEnd && followsNewest && !touches.isMenuOpen }
 
     // MARK: - What comes next
 
@@ -191,7 +195,7 @@ final class MessageListController: UIViewController {
     }
 
     private func advance() {
-        guard isPlaced, changesUnderWay == 0, !isDragged else { return }
+        guard isPlaced, changesUnderWay == 0, !touches.isDragging else { return }
         if let next = nextContent {
             nextContent = nil
             draw(next)
@@ -327,64 +331,4 @@ final class MessageListController: UIViewController {
     }
 
     private func path(at index: Int) -> IndexPath { IndexPath(item: index, section: 0) }
-}
-
-extension MessageListController: UICollectionViewDelegate {
-    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        isDragged = true
-        endsAtEnd = false
-        answers.movedByHand()
-    }
-
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        isDragged = false
-        lookSoon()
-    }
-
-    /// UIKit's own hold menu: with SwiftUI's, the list would not know that one is open. A reaction
-    /// under the message has a hold of its own.
-    func collectionView(
-        _ collectionView: UICollectionView, contextMenuConfigurationForItemsAt paths: [IndexPath],
-        point: CGPoint
-    ) -> UIContextMenuConfiguration? {
-        guard let path = paths.first, rows.indices.contains(path.item),
-            let cell = collectionView.cellForItem(at: path),
-            !cell.answersHold(at: collectionView.convert(point, to: cell)),
-            let menu = answers.menu(rows[path.item].row)
-        else { return nil }
-        let configuration = UIContextMenuConfiguration(actionProvider: { _ in menu })
-        configuration.preferredMenuElementOrder = .fixed
-        return configuration
-    }
-
-    func collectionView(
-        _ collectionView: UICollectionView,
-        contextMenuConfiguration menu: UIContextMenuConfiguration,
-        highlightPreviewForItemAt indexPath: IndexPath
-    ) -> UITargetedPreview? {
-        (collectionView.cellForItem(at: indexPath) as? MessageCell)?.lifted
-    }
-
-    func collectionView(
-        _ collectionView: UICollectionView,
-        contextMenuConfiguration menu: UIContextMenuConfiguration,
-        dismissalPreviewForItemAt indexPath: IndexPath
-    ) -> UITargetedPreview? {
-        (collectionView.cellForItem(at: indexPath) as? MessageCell)?.lifted
-    }
-
-    func collectionView(
-        _ collectionView: UICollectionView, willDisplayContextMenu menu: UIContextMenuConfiguration,
-        animator: (any UIContextMenuInteractionAnimating)?
-    ) {
-        isMenuOpen = true
-    }
-
-    func collectionView(
-        _ collectionView: UICollectionView,
-        willEndContextMenuInteraction menu: UIContextMenuConfiguration,
-        animator: (any UIContextMenuInteractionAnimating)?
-    ) {
-        isMenuOpen = false
-    }
 }

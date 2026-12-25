@@ -62,6 +62,16 @@ public final class ConversationWindow {
         !isLive && history.newer == .exhausted
     }
 
+    /// Whether it can take the place of another window without anything missing for a moment.
+    var isReady: Bool {
+        timeline.closedReason != nil || (timeline.image != nil && reading != nil)
+    }
+
+    func has(_ place: ListPlace) -> Bool {
+        guard case .message(let messageId) = place else { return true }
+        return timeline.image?.rows.contains { $0.id == .message(messageId) } == true
+    }
+
     /// Follows the window until it ends or the task is cancelled. Throws what the SDK threw.
     public func follow() async throws {
         try await withThrowingTaskGroup(of: Bool.self) { group in

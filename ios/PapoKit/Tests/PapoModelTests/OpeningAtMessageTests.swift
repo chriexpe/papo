@@ -13,7 +13,7 @@ import Testing
             let channel = proof.channelIds(server: .primary)[0]
             // The newest page has the last 20 of 80, and the list shows the last ten of those at first.
             let message = try proof.messageIds(server: .primary, channel: 0)[62]
-            try await withVisit(session, channel, at: message) { visit, screen in
+            try await withVisit(session, channel, at: .ifHere(message)) { visit, screen in
                 try await eventually { screen.hasDrawn }
                 #expect(visit.stage?.opening == .message(message))
                 #expect(visit.lit == message && !visit.isAtNewest)
@@ -34,7 +34,7 @@ import Testing
                 screen.scroll(to: .oldest)
                 try await eventually { window.timeline.messageIds.first == all.first }
             }
-            try await withVisit(session, channel, at: all[5]) { visit, screen in
+            try await withVisit(session, channel, at: .ifHere(all[5])) { visit, screen in
                 try await eventually { screen.place == .at(.message(all[5])) }
                 #expect(visit.lit == all[5])
                 #expect(visit.stage?.window.isLive == false)
@@ -47,7 +47,7 @@ import Testing
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
             let unknown = "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab"
-            try await withVisit(session, channel, at: unknown) { visit, screen in
+            try await withVisit(session, channel, at: .ifHere(unknown)) { visit, screen in
                 try await eventually { screen.hasDrawn }
                 #expect(visit.stage?.opening == .newest)
                 #expect(visit.isAtNewest && visit.lit == nil && visit.failedJourney == nil)
@@ -72,7 +72,7 @@ import Testing
             try await proof.disconnectGateway(server: .primary)
             try await eventually { session.generation() != before }
             let missed = try await proof.publishMessages(server: .primary, channel: 0, count: 18)
-            try await withVisit(session, channel, at: missed[2]) { visit, screen in
+            try await withVisit(session, channel, at: .ifHere(missed[2])) { visit, screen in
                 try await eventually { screen.hasDrawn }
                 #expect(visit.stage?.opening == .newest && visit.lit == nil)
                 try await body(visit, screen, missed[2]) {
@@ -121,7 +121,7 @@ import Testing
             try await eventually { (try? client.session(account: account)) != nil }
             let session = try client.session(account: account)
             let visit = ConversationVisit(
-                session: session, channelId: channel, at: message, config: .test)
+                session: session, channelId: channel, at: .ifHere(message), config: .test)
 
             let first = Task { await visit.stay() }
             try await Task.sleep(for: .milliseconds(100))
@@ -145,7 +145,7 @@ import Testing
             let channel = proof.channelIds(server: .primary)[0]
             let message = try proof.messageIds(server: .primary, channel: 0)[62]
             let visit = ConversationVisit(
-                session: session, channelId: channel, at: message, config: .test)
+                session: session, channelId: channel, at: .ifHere(message), config: .test)
             let screen = VisitScreen(visit)
             let drawing = Task { await screen.run() }
             defer { drawing.cancel() }

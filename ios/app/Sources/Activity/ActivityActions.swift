@@ -13,7 +13,8 @@ extension AppModel {
         if !row.isRead { Task { try? await activity.markRead(row) } }
         navigation.open(
             .conversation(
-                account: row.account, channelId: row.channelId, message: row.messageId))
+                account: row.account, channelId: row.channelId,
+                message: .ifHere(row.messageId)))
     }
 
     func markRead(_ row: InboxRow) {

@@ -1,6 +1,7 @@
 //! Where the user is: the place under the tab bar, and the pages pushed over each place.
 
 import PapoFFI
+import PapoModel
 import SwiftUI
 
 enum Place: CaseIterable, Identifiable {
@@ -28,8 +29,8 @@ enum Place: CaseIterable, Identifiable {
 }
 
 enum Page: Hashable {
-    /// Opens at `message` when this device can find it, else at the newest one.
-    case conversation(account: FfiAccountId, channelId: String, message: String? = nil)
+    /// Opens at `message`, or at the newest one without it or when it is not found.
+    case conversation(account: FfiAccountId, channelId: String, message: ConversationGoal? = nil)
 }
 
 @Observable

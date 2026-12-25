@@ -1037,6 +1037,16 @@
         }
       }
     },
+    "Couldn’t open the message" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível abrir a mensagem"
+          }
+        }
+      }
+    },
     "Couldn’t open the pinned message" : {
       "localizations" : {
         "pt-BR" : {
@@ -2195,6 +2205,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir a mensagem original: %@"
+          }
+        }
+      }
+    },
+    "Opening message…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrindo mensagem…"
           }
         }
       }

@@ -43,7 +43,7 @@ struct ConversationPage: View {
         let id: String
     }
 
-    init(account: OpenAccount, channelId: String, message: String?) {
+    init(account: OpenAccount, channelId: String, message: ConversationGoal?) {
         self.account = account
         self.channelId = channelId
         composer = try? account.composers.composer(for: channelId)

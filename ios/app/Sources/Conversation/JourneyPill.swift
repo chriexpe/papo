@@ -30,6 +30,7 @@ struct JourneyPill: View {
         case .new: "Loading messages"
         case .original: "Opening original message…"
         case .pinned: "Opening pinned message…"
+        case .found: "Opening message…"
         case .oldestSkipped: "Loading earlier unread messages…"
         }
     }
@@ -41,6 +42,7 @@ extension ConversationVisit.Journey {
         switch self {
         case .original: String(localized: "Couldn’t open original message")
         case .pinned: String(localized: "Couldn’t open the pinned message")
+        case .found: String(localized: "Couldn’t open the message")
         case .new, .oldestSkipped: String(localized: "Couldn’t load these messages")
         }
     }

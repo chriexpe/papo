@@ -299,6 +299,16 @@
         }
       }
     },
+    "Cancel editing" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar edição"
+          }
+        }
+      }
+    },
     "Cancel reply" : {
       "localizations" : {
         "pt-BR" : {
@@ -627,6 +637,16 @@
         }
       }
     },
+    "Couldn’t save your edit." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar sua edição."
+          }
+        }
+      }
+    },
     "Couldn’t sign out." : {
       "localizations" : {
         "pt-BR" : {
@@ -750,6 +770,16 @@
         }
       }
     },
+    "Discard edit" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar edição"
+          }
+        }
+      }
+    },
     "Discard unsent message" : {
       "localizations" : {
         "pt-BR" : {
@@ -771,6 +801,17 @@
         }
       }
     },
+    "Edit" : {
+      "comment" : "A message's menu",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
+          }
+        }
+      }
+    },
     "edited" : {
       "comment" : "Beside a message's time",
       "localizations" : {
@@ -778,6 +819,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "editada"
+          }
+        }
+      }
+    },
+    "Editing message" : {
+      "comment" : "Over the field",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editando mensagem"
           }
         }
       }
@@ -1005,6 +1057,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mencionar %@"
+          }
+        }
+      }
+    },
+    "Message" : {
+      "comment" : "In the empty field, while a message is edited",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem"
           }
         }
       }
@@ -1410,6 +1473,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar novamente"
+          }
+        }
+      }
+    },
+    "Save edit" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar edição"
+          }
+        }
+      }
+    },
+    "Saving…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvando…"
           }
         }
       }

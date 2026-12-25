@@ -1,41 +1,11 @@
-//! Over the field while a message is being answered: which one, whether its author is notified, and
-//! the way out. A tap on it goes to that message.
+//! Which message is being answered, and whether its author is notified. A tap on it goes to that
+//! message.
 
 import PapoFFI
 import PapoModel
 import SwiftUI
 
 struct ReplyBar: View {
-    let composer: Composer
-    let account: OpenAccount
-    /// Knows the message that is answered. Nil while the conversation opens.
-    let window: ConversationWindow?
-    let open: (_ messageId: String) -> Void
-
-    var body: some View {
-        if let reply = composer.draft.reply {
-            HStack(spacing: 4) {
-                ReplyLine(
-                    reply: reply, account: account, window: window,
-                    notify: { notifies in
-                        composer.reply(
-                            to: .init(messageId: reply.messageId, notifiesAuthor: notifies))
-                    },
-                    open: { open(reply.messageId) }
-                )
-                // Another message starts with nothing known of it.
-                .id(reply.messageId)
-                IconButton("x", "Cancel reply") { composer.reply(to: nil) }
-                    .foregroundStyle(Color.papoMuted)
-                    .accessibilityIdentifier("cancel-reply")
-            }
-            .padding(.leading, 16)
-            .padding(.trailing, 6)
-        }
-    }
-}
-
-private struct ReplyLine: View {
     let reply: MessageDraft.Reply
     let account: OpenAccount
     let window: ConversationWindow?
@@ -44,7 +14,6 @@ private struct ReplyLine: View {
 
     /// Nil until it was looked up.
     @State private var original: MessageRow.Reply.Original?
-    @ScaledMetric(relativeTo: .subheadline) private var iconSide: CGFloat = 16
 
     /// When to look the message up again: it can be edited, deleted or loaded meanwhile.
     private struct Lookup: Equatable {
@@ -54,10 +23,11 @@ private struct ReplyLine: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            let line = SubjectLine(icon: "reply", words: words)
             if case .deleted = original {
                 line
             } else {
-                Button(action: open) { line.contentShape(.rect) }
+                Button(action: open) { line }
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens the original message")
                     .accessibilityIdentifier("reply-bar")
@@ -76,18 +46,6 @@ private struct ReplyLine: View {
             }
             original = found
         }
-    }
-
-    private var line: some View {
-        HStack(spacing: 8) {
-            Image(decorative: "reply").resizable().frame(width: iconSide, height: iconSide)
-                .foregroundStyle(Color.papoLink)
-            Text(verbatim: words)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.papoMuted)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 
     private var words: String {

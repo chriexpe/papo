@@ -36,7 +36,7 @@ import Testing
                 try await eventually { window.newestMessage?.sendState == .queued }
 
                 let first = try #require(window.message(id)?.pending)
-                try await session.deleteAgain(localId: first.id)
+                try await session.changeAgain(localId: first.id)
                 try await eventually {
                     guard let again = window.message(id), let pending = again.pending else {
                         return false

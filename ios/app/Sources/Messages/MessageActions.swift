@@ -11,6 +11,9 @@ struct MessageActions {
     /// Starts to answer a message.
     let reply: (_ message: MessageRow) -> Void
 
+    /// Puts an own message into the field to edit it.
+    let edit: (_ message: MessageRow) -> Void
+
     /// Goes to the message that the row answers, by its server ID.
     let openOriginal: (_ messageId: String) -> Void
 
@@ -21,14 +24,14 @@ struct MessageActions {
     /// then appear twice, whoever gets this does.
     let sendAgain: (_ operation: FfiOperation) -> Void
 
-    /// Forgets on this device what did not go: an unsent message, or a deletion that failed.
+    /// Forgets on this device what did not go: an unsent message, or a change that failed.
     let discard: (_ operation: FfiOperation) -> Void
 
     /// Asks whether to delete a message for everyone, and deletes it on a yes.
     let delete: (_ message: MessageRow) -> Void
 
-    /// Tries a deletion that failed again.
-    let deleteAgain: (_ operation: FfiOperation) -> Void
+    /// Tries an edit or a deletion that failed again.
+    let changeAgain: (_ operation: FfiOperation) -> Void
 
     /// Loads the messages missing at this place again.
     let retryGap: (_ gap: FfiHistoryGap) -> Void

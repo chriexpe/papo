@@ -34,7 +34,8 @@ public final class OpenAccount: Identifiable {
         async let pictures: Void = keepFollowing { try await self.pictureChanges.follow(session) }
         async let emojis: Void = keepFollowing { try await self.emojis.follow(session) }
         async let replies: Void = keepFollowing { try await self.replyDefault.follow(session) }
-        _ = await (facts, channels, people, pictures, emojis, replies)
+        async let changes: Void = keepFollowing { try await session.dropOutdatedChanges() }
+        _ = await (facts, channels, people, pictures, emojis, replies, changes)
     }
 
     /// Starts again from the current state when following fails: a list that stopped changing would

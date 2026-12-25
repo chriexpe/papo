@@ -9,6 +9,7 @@ public enum MessageOffer: Hashable, Sendable {
     /// Sends an unsent message again.
     case retry
     case reply
+    case edit
     case copyText
     case openLink(URL)
     case copyLink(URL)
@@ -55,7 +56,8 @@ extension MessageRow {
         // A deletion that failed is tried again under the message. Another one would wait for it.
         let canBeDeleted = allowed?.allowsDeleting == true && deletion == nil
         return [
-            (allowed?.reply == true ? [.offer(.reply)] : []) + copyingText,
+            (allowed?.reply == true ? [.offer(.reply)] : [])
+                + (allowed?.edit == true ? [.offer(.edit)] : []) + copyingText,
             links.map(MessageMenuEntry.link) + copyingMarkdown + [.offer(.copyId)],
             canBeDeleted ? [.offer(.delete)] : [],
         ]

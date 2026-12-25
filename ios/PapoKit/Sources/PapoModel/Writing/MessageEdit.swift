@@ -1,0 +1,72 @@
+//! Editing a message that was sent. Its text takes the field in place of the draft, which stays as
+//! it was, is stored as ever, and is back in the field when the edit ends.
+
+public import PapoFFI
+
+public struct MessageEdit: Sendable {
+    public let messageId: String
+    fileprivate(set) var text: DraftText
+    /// The text that is saved already, or on its way. Nil after an edit that failed.
+    fileprivate let saved: String?
+    /// Whether something is left of the message without its text.
+    fileprivate let canBeEmptied: Bool
+    /// Whether it is on its way into the outbox. The field holds it until it is in there.
+    public fileprivate(set) var isSaving = false
+    /// Whether the outbox did not take it, until its text changes.
+    public fileprivate(set) var isRefused = false
+
+    public var canBeSaved: Bool { !isSaving && (canBeEmptied || text.hasContent) }
+}
+
+extension Composer {
+    /// What the field shows: the edit, or else the draft.
+    public var text: DraftText { edit?.text ?? draft.text }
+
+    /// Puts a message's text into the field, with an edit of it that is still on its way or failed.
+    /// Replaces another edit. Does nothing while one is being saved.
+    public func startEditing(_ message: MessageRow) {
+        guard edit?.messageId != message.id, edit?.isSaving != true,
+            let written = try? session.decodeComposerMentions(wire: message.wireText)
+        else { return }
+        let text = DraftText(written)
+        edit = MessageEdit(
+            messageId: message.id, text: text,
+            saved: message.edit == .failed ? nil : text.wireText,
+            canBeEmptied: !message.attachments.isEmpty)
+    }
+
+    /// Ends the edit without saving it. Does nothing while it is being saved.
+    public func cancelEditing() {
+        guard edit?.isSaving == false else { return }
+        edit = nil
+    }
+
+    /// Hands the edit to the outbox, which sends it once online, and ends it. One that the outbox
+    /// does not take stays in the field.
+    public func saveEdit() {
+        guard let edit, edit.canBeSaved else { return }
+        let text = edit.text.wireText
+        guard text != edit.saved else { return cancelEditing() }
+        self.edit?.isSaving = true
+        self.edit?.isRefused = false
+        saving = Task {
+            do {
+                try await session.edit(
+                    messageId: edit.messageId, channelId: channelId, text: text)
+                self.edit = nil
+            } catch {
+                self.edit?.isSaving = false
+                self.edit?.isRefused = true
+            }
+        }
+    }
+
+    /// Changes the text of the edit, as `editText` does for the draft. Others do not see typing.
+    func editEdit(_ change: (inout DraftText) -> Void) {
+        guard let before = edit?.text else { return }
+        var text = before
+        change(&text)
+        edit?.text = text
+        if text.text != before.text { edit?.isRefused = false }
+    }
+}

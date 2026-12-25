@@ -26,6 +26,8 @@ struct MessageMenu {
             if let unsent = row.pending { actions.sendAgain(unsent) }
         case .reply:
             actions.reply(row)
+        case .edit:
+            actions.edit(row)
         case .copyText:
             copy(MessageText.copied(row.blocks, names))
         case .openLink(let url):
@@ -53,6 +55,7 @@ extension MessageOffer {
         switch self {
         case .retry: String(localized: "Retry")
         case .reply: String(localized: "Reply")
+        case .edit: String(localized: "Edit")
         case .copyText: String(localized: "Copy text")
         case .openLink: String(localized: "Open link")
         case .copyLink: String(localized: "Copy link")
@@ -67,6 +70,7 @@ extension MessageOffer {
         switch self {
         case .retry: "rotate"
         case .reply: "reply"
+        case .edit: "edit"
         case .copyText, .copyLink: "copy"
         case .openLink: "external"
         case .copyMarkdown: "markdown"

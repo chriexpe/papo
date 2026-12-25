@@ -79,13 +79,24 @@ struct MessageRowView: View {
                 MessageMenuItems(menu: menu)
             }
         }
-        if row.deletion == .failed, let deletion = row.pending {
-            DeletionFailedLine {
-                menu.actions.deleteAgain(deletion)
-            } dismiss: {
-                menu.actions.discard(deletion)
+        if let change = row.pending {
+            if row.deletion == .failed {
+                changeFailed(
+                    change, "Couldn’t delete the message.", dismissal: "Dismiss", menu.actions)
+            } else if row.edit == .failed {
+                changeFailed(
+                    change, "Couldn’t save your edit.", dismissal: "Discard edit", menu.actions)
             }
         }
+    }
+
+    private func changeFailed(
+        _ change: FfiOperation, _ problem: LocalizedStringKey, dismissal: LocalizedStringKey,
+        _ actions: MessageActions
+    ) -> some View {
+        ChangeFailedLine(
+            problem: problem, tryAgain: { actions.changeAgain(change) },
+            dismissal: dismissal, dismiss: { actions.discard(change) })
     }
 }
 

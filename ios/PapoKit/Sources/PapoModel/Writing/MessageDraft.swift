@@ -28,9 +28,7 @@ public struct MessageDraft: Sendable {
     }
 
     /// Whether there is anything to send.
-    public var hasContent: Bool {
-        text.text.contains { !$0.isWhitespace }
-    }
+    public var hasContent: Bool { text.hasContent }
 
     var message: FfiOutgoingMessage {
         let content = text.wireText

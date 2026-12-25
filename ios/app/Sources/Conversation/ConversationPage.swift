@@ -137,9 +137,9 @@ struct ConversationPage: View {
                 ComposerBar(
                     composer: composer, prompt: prompt, isWriting: $isWriting, target: $target
                 ) {
-                    ReplyBar(
+                    ComposerSubject(
                         composer: composer, account: account, window: visit.stage?.window,
-                        open: actions.openOriginal)
+                        openOriginal: actions.openOriginal)
                 } sent: {
                     visit.goToNewest()
                 }
@@ -250,6 +250,10 @@ struct ConversationPage: View {
                 composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
                 isWriting = true
             },
+            edit: { message in
+                composer?.startEditing(message)
+                isWriting = true
+            },
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
             openLink: { url in
                 openURL(url) { isOpened in
@@ -267,7 +271,7 @@ struct ConversationPage: View {
             },
             discard: { operation in discard(operation.id) },
             delete: { message in deleting = message },
-            deleteAgain: { operation in deleteAgain(operation.id) },
+            changeAgain: { operation in changeAgain(operation.id) },
             retryGap: { gap in visit.stage?.window.retry(gap) })
     }
 
@@ -291,10 +295,10 @@ struct ConversationPage: View {
         }
     }
 
-    private func deleteAgain(_ localId: String) {
+    private func changeAgain(_ localId: String) {
         Task {
             do {
-                try await account.session.deleteAgain(localId: localId)
+                try await account.session.changeAgain(localId: localId)
             } catch {
                 model.outcomes.report(String(localized: "Something went wrong."))
             }

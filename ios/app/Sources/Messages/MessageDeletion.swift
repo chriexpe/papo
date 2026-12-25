@@ -36,6 +36,8 @@ private struct MessageDeletion: ViewModifier {
     }
 
     private func delete(_ message: MessageRow) {
+        let composer = try? account.composers.composer(for: channelId)
+        if composer?.edit?.messageId == message.id { composer?.cancelEditing() }
         Task {
             do {
                 try await account.session.delete(messageId: message.id, channelId: channelId)

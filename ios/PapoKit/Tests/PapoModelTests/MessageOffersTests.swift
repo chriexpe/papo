@@ -28,9 +28,9 @@ import Testing
         #expect(row("").menu(allowed: nil) == [[.offer(.copyId)]])
     }
 
-    @Test func replyingComesFirstAndDeletingLastWhereTheyAreAllowed() {
-        let all = row("hello").menu(allowed: .only(reply: true, delete: .author))
-        #expect(all.first == [.offer(.reply), .offer(.copyText)])
+    @Test func replyingAndEditingComeFirstAndDeletingLastWhereTheyAreAllowed() {
+        let all = row("hello").menu(allowed: .only(reply: true, edit: true, delete: .author))
+        #expect(all.first == [.offer(.reply), .offer(.edit), .offer(.copyText)])
         #expect(all.last == [.offer(.delete)])
         #expect(row("").menu(allowed: .only(reply: true)).first == [.offer(.reply)])
         #expect(row("hello").menu(allowed: .only(delete: .moderator)).last == [.offer(.delete)])
@@ -113,9 +113,9 @@ import Testing
 
 extension FfiMessageActions {
     fileprivate static func only(
-        reply: Bool = false, delete: FfiDeleteAs? = nil
+        reply: Bool = false, edit: Bool = false, delete: FfiDeleteAs? = nil
     ) -> FfiMessageActions {
         FfiMessageActions(
-            reply: reply, edit: false, react: false, viewReactions: false, pin: nil, delete: delete)
+            reply: reply, edit: edit, react: false, viewReactions: false, pin: nil, delete: delete)
     }
 }

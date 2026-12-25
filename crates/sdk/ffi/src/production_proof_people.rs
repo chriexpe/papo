@@ -197,7 +197,11 @@ impl FfiProductionProof {
 const PROFILES: &str = "/users/profile_batch";
 
 impl FfiProductionProof {
-    fn member_id(&self, server: FfiProofServer, member: u32) -> Result<String, FfiError> {
+    pub(super) fn member_id(
+        &self,
+        server: FfiProofServer,
+        member: u32,
+    ) -> Result<String, FfiError> {
         self.seed(server)
             .member(member)?
             .id

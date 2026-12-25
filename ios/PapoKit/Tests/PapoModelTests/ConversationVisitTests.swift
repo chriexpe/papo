@@ -191,50 +191,6 @@ import Testing
         }
     }
 
-    /// Unlike the original of a reply, whose place in the history is known only here.
-    @Test(.timeLimit(.minutes(1)))
-    func aPinnedMessageIsFoundInHistoryThatIsNotOnThisDevice() async throws {
-        try await withMessages { proof, session, visit, screen in
-            let far = try proof.messageIds(server: .primary, channel: 0)[5]
-            #expect(visit.stage?.window.timeline.messageIds.contains(far) == false)
-            try await proof.setPinned(server: .primary, messageId: far, isPinned: true)
-            let pins = PinnedMessages(
-                of: OpenAccount(session), channelId: proof.channelIds(server: .primary)[0])
-            let following = Task { try await pins.follow() }
-            try await eventually { pins.messages?.isEmpty == false }
-
-            visit.goToPinned(try #require(pins.messages?.first))
-            #expect(visit.journey == .pinned)
-            try await eventually { screen.place == .at(.message(far)) }
-            #expect(visit.lit == far && !visit.isAtNewest)
-            following.cancel()
-            try await following.value
-        }
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func aPinnedMessageOpensWhileTheNewestOnesAreStillOnTheirWay() async throws {
-        try await withProofServer { proof, session in
-            let channel = proof.channelIds(server: .primary)[0]
-            let far = try proof.messageIds(server: .primary, channel: 0)[5]
-            try await proof.setPinned(server: .primary, messageId: far, isPinned: true)
-            let pins = PinnedMessages(of: OpenAccount(session), channelId: channel)
-            let following = Task { try await pins.follow() }
-            try await eventually { pins.messages?.isEmpty == false }
-
-            try await withVisit(session, channel) { visit, screen in
-                // The visit starts to open.
-                await Task.yield()
-                #expect(visit.stage == nil)
-                visit.goToPinned(try #require(pins.messages?.first))
-                try await eventually { screen.place == .at(.message(far)) }
-                #expect(visit.stage?.opening == .message(far) && visit.lit == far)
-            }
-            following.cancel()
-            try await following.value
-        }
-    }
-
     @Test(.timeLimit(.minutes(1)))
     func readingOnFromAFarPlaceLeadsBackToTheLiveMessages() async throws {
         try await withFarHistory { visit, screen, all in

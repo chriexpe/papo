@@ -1,5 +1,5 @@
 //! What everything inside a message's row can know of the message without being handed it. A cell of
-//! the list inherits nothing from the page, so `MessageRowView` says it itself.
+//! the list inherits nothing from the page, so the list's row and `MessageRowView` say it themselves.
 
 import PapoFFI
 import SwiftUI

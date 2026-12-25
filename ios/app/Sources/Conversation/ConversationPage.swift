@@ -214,7 +214,10 @@ struct ConversationPage: View {
                 } sent: {
                     visit.goToNewest()
                 }
-                .composerPanel(panel, on: page, isWriting: $isWriting, name: "Emoji and GIFs") {
+                .composerPanel(
+                    panel, on: page, isWriting: $isWriting,
+                    name: composer.edit == nil ? "Emoji and GIFs" : "Emoji"
+                ) {
                     ComposerPicker(
                         composer: composer, account: account, panel: panel, isSearching: $0,
                         sent: { visit.goToNewest() })

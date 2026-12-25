@@ -19,7 +19,9 @@ struct MovingGif: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var isSeen = false
 
-    private var canMove: Bool { list != nil && playsImages && !reducesMotion }
+    private var canMove: Bool {
+        list != nil && playsImages && !reducesMotion && !gif.isTooLargeToMove
+    }
 
     private var motion: ImageMotion {
         guard let list, canMove, isSeen else { return .still }

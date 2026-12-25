@@ -102,9 +102,12 @@ final class WritingView: UITextView {
         UIPasteboard.general.string = shown.written(in: caret)
     }
 
+    /// UIKit takes the text away, so that it says so and it can be undone.
     override func cut(_ sender: Any?) {
-        copy(sender)
-        deleteBackward()
+        guard !caret.isEmpty else { return }
+        let words = shown.written(in: caret)
+        super.cut(sender)
+        UIPasteboard.general.string = words
     }
 
     // MARK: - VoiceOver

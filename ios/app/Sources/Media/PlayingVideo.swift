@@ -109,8 +109,11 @@ final class PlayingVideo: NSObject {
     /// page under it is upright from the first moment on, and so never laid out anew.
     var mayTurn: Bool {
         guard isFullScreen, !isShrinking else { return false }
-        let above = wholeScreen ?? page?.presentedViewController
-        return above?.isBeingDismissed != true
+        if let wholeScreen {
+            // It is noticed a moment later that this one is gone.
+            return wholeScreen.presentingViewController != nil && !wholeScreen.isBeingDismissed
+        }
+        return page?.presentedViewController?.isBeingDismissed != true
     }
 
     // MARK: - What the player does

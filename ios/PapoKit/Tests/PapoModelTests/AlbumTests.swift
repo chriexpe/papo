@@ -6,34 +6,10 @@ import Testing
 
 @MainActor
 @Suite struct AlbumTests {
-    /// Sends these pictures to an open conversation and gives the message's row.
-    private func withRow(
-        of pictures: [FfiProofPicture],
-        body: @MainActor (FfiSession, MessageRow) async throws -> Void
-    ) async throws {
-        try await withProofServer { proof, session in
-            let channel = proof.channelIds(server: .primary)[0]
-            try await session.withTimeline(channelId: channel) { timeline in
-                let state = TimelineState()
-                let following = Task { try await state.follow(timeline, of: session) }
-                try await eventually { !state.messageIds.isEmpty }
-                let id = try await proof.publishPictures(
-                    server: .primary, channel: 0, pictures: pictures)
-                @MainActor func row() -> MessageRow? {
-                    state.image?.rows.lazy.compactMap(\.message).first { $0.id == id }
-                }
-                try await eventually { row() != nil }
-                try await body(session, #require(row()))
-                following.cancel()
-                try await following.value
-            }
-        }
-    }
-
     @Test(.timeLimit(.minutes(1)))
     func thePicturesOfAMessageMakeOneAlbumAndCanBeLoaded() async throws {
         let pictures: [FfiProofPicture] = [.test("beach.png"), .test("tower.png", width: 600)]
-        try await withRow(of: pictures) { session, row in
+        try await withPictures(pictures) { _, session, row in
             #expect(row.arrangement.album == [0, 1])
             #expect(row.attachments.map(\.originalFileName) == ["beach.png", "tower.png"])
             #expect(
@@ -52,7 +28,7 @@ import Testing
             .test("ending.png", spoiler: true), .test("twist.png", spoiler: true),
             .test("cast.gif", mimeType: "image/gif"),
         ]
-        try await withRow(of: pictures) { _, row in
+        try await withPictures(pictures) { _, _, row in
             let covers = PictureCovers()
             #expect(row.attachments.map(covers.hide) == [true, true, false])
             covers.lift(row.attachments[1])

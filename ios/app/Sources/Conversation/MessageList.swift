@@ -65,13 +65,16 @@ struct MessageList: UIViewControllerRepresentable {
 
     @Environment(AppModel.self) private var model
     @State private var light = JumpLight()
+    @State private var swiped = SwipedMessage()
 
     func makeUIViewController(context: Context) -> MessageListController {
         MessageListController(
-            content, opening: opening, followsNewest: followsNewest, move: move, answers: answers
-        ) { [account, actions, light, model] row in
+            content, opening: opening, followsNewest: followsNewest, move: move, answers: answers,
+            swipes: SwipeToReply(moving: swiped, actions: actions)
+        ) { [account, actions, light, swiped, model] row in
             MessageListRow(
-                row: row, account: account, actions: actions, light: light, model: model)
+                row: row, account: account, actions: actions, light: light, swiped: swiped,
+                model: model)
         }
     }
 
@@ -101,14 +104,19 @@ struct MessageListRow: View {
     /// the words, which fill the row.
     static func shapeInsets(continuesGroup: Bool) -> EdgeInsets {
         let past: CGFloat = 5
-        let gap = continuesGroup ? 0 : MessageRowView.gapAboveGroup
-        return EdgeInsets(top: gap - past, leading: margin, bottom: -past, trailing: margin)
+        return EdgeInsets(
+            top: gapAbove(continuesGroup) - past, leading: margin, bottom: -past, trailing: margin)
+    }
+
+    private static func gapAbove(_ continuesGroup: Bool) -> CGFloat {
+        continuesGroup ? 0 : MessageRowView.gapAboveGroup
     }
 
     let row: ListRow
     let account: OpenAccount
     let actions: MessageActions
     let light: JumpLight
+    let swiped: SwipedMessage
     let model: AppModel
 
     var body: some View {
@@ -116,6 +124,9 @@ struct MessageListRow: View {
             row: row.row, continuesGroup: row.continuesGroup, account: account, actions: actions
         )
         .overlay { lightOverIt }
+        .swipedToReply(
+            row.row.message?.id, gapAbove: Self.gapAbove(row.continuesGroup), by: swiped
+        )
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(model)
     }

@@ -46,6 +46,7 @@ final class MessageListController: UIViewController {
     private var reported: Report?
     private lazy var cover = CoverWatch(of: self, changed: answers.obscured)
     private var taps: TapWatch?
+    private let swipes: SwipeToReply
 
     /// Where the list was sent last.
     var move: ListMove? {
@@ -69,7 +70,7 @@ final class MessageListController: UIViewController {
 
     init(
         _ content: MessageList.Content, opening: ListPlace, followsNewest: Bool,
-        move: ListMove?, answers: MessageList.Answers,
+        move: ListMove?, answers: MessageList.Answers, swipes: SwipeToReply,
         makeRow: @escaping (ListRow) -> MessageListRow
     ) {
         self.content = content
@@ -78,6 +79,7 @@ final class MessageListController: UIViewController {
         self.followsNewest = followsNewest
         self.move = move
         self.answers = answers
+        self.swipes = swipes
         list = MessageCollection(layout: layout)
         super.init(nibName: nil, bundle: nil)
     }
@@ -98,6 +100,7 @@ final class MessageListController: UIViewController {
         list.didLayOut = { [weak self] in self?.lookSoon() }
         view.addSubview(list)
         taps = TapWatch(on: list, tapped: answers.tapped)
+        swipes.start(on: list, of: self, messageAt: drawn.message(at:))
         registerForTraitChanges([
             UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self,
         ]) { (self: Self, _: UITraitCollection) in

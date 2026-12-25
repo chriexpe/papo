@@ -88,9 +88,12 @@ private struct MessageReactions: ViewModifier {
         window?.timeline.image?.rows.lazy.compactMap(\.message).first { $0.id == message.id }
     }
 
-    /// Whether the message that the panel is about is gone, or its last reaction.
+    /// Whether the message that the panel is about is gone, or its last reaction, or the whole
+    /// conversation.
     private var nobodyIsLeft: Bool {
-        guard let shown = reactions.shown, window?.timeline.image != nil else { return false }
+        guard let shown = reactions.shown, let timeline = window?.timeline else { return false }
+        guard timeline.closedReason == nil else { return true }
+        guard timeline.image != nil else { return false }
         return current(shown.message)?.reactions.isEmpty ?? true
     }
 }

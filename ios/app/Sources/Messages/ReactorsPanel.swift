@@ -43,8 +43,9 @@ struct ReactorsPanel: View {
                 }
             }
         }
-        // Again once there is a connection: nobody is saved here.
+        // Again once there is a connection: nobody is saved here. Those who show stay without one.
         .task(id: Reading(reactions: row.reactions, isOnline: isOnline)) {
+            guard isOnline || reactors.people.isEmpty else { return }
             await reactors.load(row)
         }
     }
@@ -57,14 +58,18 @@ struct ReactorsPanel: View {
     private var isOnline: Bool { account.facts.connection == .online }
 
     private var chips: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(row.reactions, id: \.emoji) { reaction in chip(reaction) }
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(row.reactions, id: \.emoji) { reaction in chip(reaction) }
+                }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            // The one that was held can be past the edge.
+            .onAppear { reader.scrollTo(reactors.emoji) }
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 
     private func chip(_ reaction: MessageRow.Reaction) -> some View {

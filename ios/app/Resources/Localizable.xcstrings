@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ is over the %@ limit." : {
+      "comment" : "A file's name, then a size such as 100 MB",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ passa do limite de %2$@."
+          }
+        }
+      }
+    },
     "%@ leaves this phone. Your account and messages stay on the server." : {
       "comment" : "A server’s name",
       "localizations" : {
@@ -173,6 +184,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contas"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "comment" : "Puts the picked photos into the message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar"
+          }
+        }
+      }
+    },
+    "Add a message" : {
+      "comment" : "In the empty field when the message has files",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar uma mensagem"
           }
         }
       }
@@ -530,6 +563,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível abrir este arquivo. Tente novamente."
+          }
+        }
+      }
+    },
+    "Couldn’t read %@." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para ler %@."
           }
         }
       }
@@ -1118,6 +1161,27 @@
         }
       }
     },
+    "Photo" : {
+      "comment" : "Name of a file until its own name is known",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        }
+      }
+    },
+    "Photos and videos" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos e vídeos"
+          }
+        }
+      }
+    },
     "Queued · saved on this device" : {
       "localizations" : {
         "pt-BR" : {
@@ -1145,6 +1209,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remover"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "comment" : "Takes a file out of the message being written",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover %@"
           }
         }
       }
@@ -1505,6 +1580,26 @@
         }
       }
     },
+    "There isn’t enough attachment storage for this file." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há espaço suficiente para armazenar este anexo."
+          }
+        }
+      }
+    },
+    "These files are over %@ together." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esses arquivos passam de %@ juntos."
+          }
+        }
+      }
+    },
     "This account is banned from the server." : {
       "localizations" : {
         "pt-BR" : {
@@ -1643,6 +1738,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não lidas"
+          }
+        }
+      }
+    },
+    "Up to %lld files per message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até %lld arquivos por mensagem."
           }
         }
       }

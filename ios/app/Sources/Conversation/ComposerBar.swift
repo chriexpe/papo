@@ -1,4 +1,5 @@
-//! The field a message is written in, on glass, with what went wrong with the last one below it.
+//! The field a message is written in, on glass, with its files above it, what went wrong with the
+//! last one below it, and the button that attaches files beside it.
 //! What is written, stored and sent is `Composer`'s; this keeps the field and the draft the same.
 
 import PapoModel
@@ -20,14 +21,15 @@ struct ComposerBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if !composer.draft.attachments.isEmpty { AttachmentTray(composer: composer) }
             HStack(alignment: .bottom, spacing: 0) {
                 TextField(
                     text: $field.text, selection: $field.selection,
                     // The system's grey is too faint on glass with messages under it.
-                    prompt: Text(verbatim: prompt).foregroundStyle(Color.papoMuted),
+                    prompt: Text(verbatim: hint).foregroundStyle(Color.papoMuted),
                     axis: .vertical
                 ) {
-                    Text(verbatim: prompt)
+                    Text(verbatim: hint)
                 }
                 .lineLimit(1...6)
                 .padding(.vertical, 13)
@@ -42,10 +44,16 @@ struct ComposerBar: View {
             ComposerNotes(composer: composer)
         }
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
+        .attachButton(for: composer)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .onChange(of: composer.draft.text.text, initial: true) { _, written in show(written) }
         .onChange(of: field) { before, _ in take(before) }
+    }
+
+    /// With files in it, a message needs no words.
+    private var hint: String {
+        composer.draft.attachments.isEmpty ? prompt : String(localized: "Add a message")
     }
 
     /// The draft changed without the field: it was stored earlier, sent, or came back.

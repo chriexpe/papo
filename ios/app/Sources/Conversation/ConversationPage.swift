@@ -264,6 +264,7 @@ struct ConversationPage: View {
                 startWriting(saying: String(localized: "Editing message"))
             },
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
+            openPerson: showPeople,
             openLink: { url in
                 openURL(url) { isOpened in
                     guard !isOpened else { return }
@@ -291,9 +292,11 @@ struct ConversationPage: View {
             retryGap: { gap in visit.stage?.window.retry(gap) })
     }
 
-    private func showPeople() {
+    /// Without somebody, everyone on the server.
+    private func showPeople(_ person: String? = nil) {
         people = PeopleShown(
-            account: account, talkingTo: model.direct[account.id, channelId]?.userId)
+            account: account, person: person,
+            talkingTo: model.direct[account.id, channelId]?.userId)
     }
 
     /// Gives the field the focus. `subject` is what is written about from now on. VoiceOver would not

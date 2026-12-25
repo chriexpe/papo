@@ -5,17 +5,24 @@ import PapoModel
 import SwiftUI
 
 extension AttributedString {
-    /// `hidden` are the spoilers that nobody revealed yet.
-    init(_ runs: [MessageText.Run], names: MentionNames, hiding hidden: Set<Int>) {
+    /// `hidden` are the spoilers that nobody revealed yet. With `leadsToPeople` the names of people
+    /// whom the server knows are links, for whoever listens as `peopleInText` does.
+    init(
+        _ runs: [MessageText.Run], names: MentionNames, hiding hidden: Set<Int>,
+        leadsToPeople: Bool = false
+    ) {
         self.init()
         for run in runs {
             append(
                 AttributedString(
-                    run, names: names, isHidden: run.spoiler.map(hidden.contains) ?? false))
+                    run, names: names, isHidden: run.spoiler.map(hidden.contains) ?? false,
+                    leadsToPeople: leadsToPeople))
         }
     }
 
-    private init(_ run: MessageText.Run, names: MentionNames, isHidden: Bool) {
+    private init(
+        _ run: MessageText.Run, names: MentionNames, isHidden: Bool, leadsToPeople: Bool
+    ) {
         self.init(run.words(names))
         self.inlinePresentationIntent = run.intent
         if isHidden {
@@ -27,8 +34,11 @@ extension AttributedString {
         switch run.content {
         case .code:
             self.backgroundColor = Color.papoTile
-        case .person:
+        case .person(let id):
             self.foregroundColor = Color.papoLink
+            if run.link == nil, leadsToPeople, names.knows(id) {
+                self.link = PersonLink.url(to: id)
+            }
         case .everyone:
             self.foregroundColor = Color.papoLink
             self.backgroundColor = Color.papoLink.opacity(0.12)

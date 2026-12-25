@@ -7,6 +7,8 @@ struct MessageHeading: View {
     let author: MessageAuthor
     let sentAt: Date?
     let isEdited: Bool
+    /// Nil where the name leads nowhere.
+    var openPerson: ((_ userId: String) -> Void)?
 
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -18,10 +20,7 @@ struct MessageHeading: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         layout {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: author.shownName)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(author.colour.map(Color.init(chosen:)) ?? .primary)
-                    .lineLimit(1)
+                name
                 if author.isApp { AppBadge() }
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -34,6 +33,24 @@ struct MessageHeading: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("author")
+    }
+
+    @ViewBuilder private var name: some View {
+        let name = Text(verbatim: author.shownName)
+            .fontWeight(.semibold)
+            .foregroundStyle(author.colour.map(Color.init(chosen:)) ?? .primary)
+            .lineLimit(1)
+        if let openPerson, let person = author.personId {
+            Button {
+                openPerson(person)
+            } label: {
+                name.contentShape(.rect.inset(by: -8))
+            }
+            .buttonStyle(.plain)
+        } else {
+            name
+        }
     }
 }
 

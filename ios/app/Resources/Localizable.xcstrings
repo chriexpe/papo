@@ -2472,6 +2472,17 @@
         }
       }
     },
+    "View profile" : {
+      "comment" : "Said by VoiceOver",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver perfil"
+          }
+        }
+      }
+    },
     "Voice channel" : {
       "localizations" : {
         "pt-BR" : {

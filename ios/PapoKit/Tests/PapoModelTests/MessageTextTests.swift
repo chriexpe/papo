@@ -25,6 +25,11 @@ import Testing
             style: FfiTextStyle(bold: false, italic: false, strikethrough: false))
     }
 
+    @Test func onlySomeoneWithANameIsKnown() {
+        #expect(names.knows("ana") && names["ana"] == "@Ana")
+        #expect(!names.knows("bo") && names["bo"] == "@unknown")
+    }
+
     @Test func runsKeepTheirStyleAndWhereTheyLead() throws {
         let runs = paragraph(text("plain **bold** `code` [a link](https://papo.example/a)"))
         #expect(runs.first { $0.isBold }?.content == .text("bold"))

@@ -6,6 +6,7 @@ import SwiftUI
 
 struct DirectScreen: View {
     @Environment(AppModel.self) private var model
+    @State private var people: PeopleShown?
 
     var body: some View {
         PlaceScreen {
@@ -28,9 +29,12 @@ struct DirectScreen: View {
             case .empty:
                 Notice("No direct messages yet", icon: "chat").padding(.top, 48)
             case .conversations(let conversations):
-                ForEach(conversations, id: \.place) { DirectRow(conversation: $0) }
+                ForEach(conversations, id: \.place) { conversation in
+                    DirectRow(conversation: conversation) { people = $0 }
+                }
             }
         }
+        .peoplePanel($people)
     }
 
     private var trouble: ConnectionTrouble? {

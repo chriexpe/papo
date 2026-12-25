@@ -7,13 +7,17 @@ struct MessageTextView: View {
     let text: MessageText
     let names: MentionNames
     let account: OpenAccount
+    /// Whether a tap on a person's name is listened to, by `peopleInText`.
+    var leadsToPeople = false
 
     @State private var revealed: Set<Int> = []
 
     var body: some View {
         MessageBlocks(
             blocks: text.blocks,
-            style: MessageTextStyle(names: names, account: account, isLarge: text.isLargeEmoji),
+            style: MessageTextStyle(
+                names: names, account: account, isLarge: text.isLargeEmoji,
+                leadsToPeople: leadsToPeople),
             revealed: $revealed
         )
         // An edited message may hide something else.
@@ -27,6 +31,7 @@ struct MessageTextStyle {
     let account: OpenAccount
     /// Whether its emoji show large.
     let isLarge: Bool
+    var leadsToPeople = false
 }
 
 /// Quotes and list items have blocks of their own, which is why this is a type that can hold itself.

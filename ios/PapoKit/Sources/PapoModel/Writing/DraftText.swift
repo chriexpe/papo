@@ -73,15 +73,18 @@ public struct DraftText: Equatable, Sendable {
         take(newText, replacing: replaced)
     }
 
+    /// Puts `words` where the caret is, or in place of what is selected, and the caret after them, as
+    /// typing them would.
+    public mutating func put(_ words: String) {
+        put(words, replacing: selectionUtf16)
+    }
+
     /// Puts `token` in place of `range` with exactly one space after it.
     public mutating func insert(_ token: String, replacing range: Range<Int>) {
         let units = Array(text.utf16)
         let range = range.clamped(to: 0..<units.count)
         let spaces = units[range.upperBound...].prefix { $0 == 0x20 || $0 == 0x09 }.count
-        let replaced = range.lowerBound..<(range.upperBound + spaces)
-        let start = String.Index(utf16Offset: replaced.lowerBound, in: text)
-        let end = String.Index(utf16Offset: replaced.upperBound, in: text)
-        take(text.replacingCharacters(in: start..<end, with: token + " "), replacing: replaced)
+        put(token + " ", replacing: range.lowerBound..<(range.upperBound + spaces))
     }
 
     /// As `insert`, with a mention of a person.
@@ -109,6 +112,12 @@ public struct DraftText: Equatable, Sendable {
         text = earlier.text + "\n" + text
         mentions = earlier.mentions + mentions.map { $0.moved(by: moved) }
         select(text.utf16.count..<text.utf16.count)
+    }
+
+    private mutating func put(_ words: String, replacing range: Range<Int>) {
+        let start = String.Index(utf16Offset: range.lowerBound, in: text)
+        let end = String.Index(utf16Offset: range.upperBound, in: text)
+        take(text.replacingCharacters(in: start..<end, with: words), replacing: range)
     }
 
     /// Adopts `newText`, which differs from the text only where it replaced `replaced`.

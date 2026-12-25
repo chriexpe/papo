@@ -13,8 +13,9 @@ struct HungAbove<List: View>: View {
     /// is behind the bar.
     @ViewBuilder let list: (_ top: CGFloat, _ behind: CGFloat) -> List
 
-    /// More than the highest bar, which is one with files in it, and the edge of the screen below.
-    private let behind: CGFloat = 420
+    /// More than the highest bar, which is one with files in it and a panel over it, and the edge of
+    /// the screen below.
+    private let behind: CGFloat = 700
 
     var body: some View {
         GeometryReader { bar in

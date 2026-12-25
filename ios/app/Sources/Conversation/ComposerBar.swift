@@ -14,6 +14,8 @@ struct ComposerBar<Subject: View>: View {
     let isWriting: FocusState<Bool>.Binding
     /// Set to the message that what is written is about, for the list to light it.
     @Binding var target: String?
+    /// The panel over this, with every emoji.
+    let panel: ComposerPanel
     /// What stands over the field.
     @ViewBuilder let subject: Subject
     /// A message went off.
@@ -45,6 +47,7 @@ struct ComposerBar<Subject: View>: View {
                 .focused(isWriting)
                 .padding(.vertical, 13)
                 .accessibilityIdentifier("message")
+                EmojiButton(panel: panel, isWriting: isWriting)
                 if let edit = composer.edit {
                     SaveButton(isReady: edit.canBeSaved, isSaving: edit.isSaving) {
                         composer.saveEdit()
@@ -68,6 +71,8 @@ struct ComposerBar<Subject: View>: View {
         .onChange(of: composer.text.text, initial: true) { _, written in show(written) }
         .onChange(of: composer.target, initial: true) { _, messageId in target = messageId }
         .onChange(of: field) { before, _ in take(before) }
+        // The tap that gave the field the focus may have moved the caret before that.
+        .onChange(of: isWriting.wrappedValue) { composer.editText(takeCaret) }
     }
 
     /// An edit does not need to say where its message is, and with files a message needs no words.
@@ -76,8 +81,8 @@ struct ComposerBar<Subject: View>: View {
         return composer.draft.attachments.isEmpty ? prompt : String(localized: "Add a message")
     }
 
-    /// The text changed without the field: it was stored earlier, sent, or came back, or an edit
-    /// started or ended.
+    /// The text changed without the field: it was stored earlier, sent, or came back, an edit started
+    /// or ended, or an emoji was picked.
     private func show(_ written: String) {
         guard !written.utf16.elementsEqual(field.text.utf16) else { return }
         // Without a selection the caret goes to the end. The old one may lie past the text.
@@ -88,10 +93,15 @@ struct ComposerBar<Subject: View>: View {
         composer.editText { draft in
             draft.edit(to: field.text)
             // One that did not change with the text is still about the text before.
-            guard field.selection != before.selection,
-                case .selection(let range) = field.selection?.indices
-            else { return }
-            draft.select(range)
+            if field.selection != before.selection { takeCaret(&draft) }
         }
+    }
+
+    /// Only from a field that has the focus. While it has none the draft alone knows the caret, and
+    /// one emoji after another goes in there.
+    private func takeCaret(_ draft: inout DraftText) {
+        guard isWriting.wrappedValue, case .selection(let range) = field.selection?.indices
+        else { return }
+        draft.select(range)
     }
 }

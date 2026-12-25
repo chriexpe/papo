@@ -38,6 +38,8 @@ struct MessageList: UIViewControllerRepresentable {
         let drew: (_ image: TimelineImage, _ shown: ShownRows, _ atEnd: Bool) -> Void
         /// The reader started to drag it.
         let movedByHand: () -> Void
+        /// The reader tapped it, also on something that answers by itself.
+        let tapped: () -> Void
         /// Something was presented over it, such as a sheet or a file, or went away again. Told
         /// once before anything else.
         let obscured: (_ isObscured: Bool) -> Void

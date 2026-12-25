@@ -32,9 +32,32 @@ import Testing
                 #expect(emoji.name == "cat")
                 #expect(try await !session.pictureData(emoji.source).isEmpty)
                 #expect(emojis["nothing"] == nil)
+                #expect(emojis.written(.custom(emojiId: named)) == ":cat:")
+                #expect(emojis.written(.custom(emojiId: "nothing")) == nil)
+                #expect(emojis.written(.unicode(glyph: "🦀")) == "🦀")
                 #expect(MessageText(emojis.parse(":cat:").blocks()).isLargeEmoji)
                 reading.cancel()
                 try await reading.value
+            }
+            following.cancel()
+            try await following.value
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anEmojiNeedsNoSpaceAroundItsName() async throws {
+        try await withProofServer { _, session in
+            let emojis = CustomEmojis()
+            let following = Task { try await emojis.follow(session) }
+            try await session.createEmoji("cat")
+            try await eventually { !emojis.all.isEmpty }
+            let id = emojis.all[0].id
+            for text in ["ab:cat:cd", ":cat::cat:", "10:30:cat:", "🇧🇷:cat:🦀"] {
+                guard
+                    case .paragraph(let runs)? = MessageText(emojis.parse(text).blocks()).blocks
+                        .first
+                else { throw NeverHappened(line: #line) }
+                #expect(!runs.emoji.isEmpty && runs.emoji.allSatisfy { $0 == id }, "\(text)")
             }
             following.cancel()
             try await following.value

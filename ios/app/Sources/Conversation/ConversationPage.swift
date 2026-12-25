@@ -35,6 +35,7 @@ struct ConversationPage: View {
     @State private var target: String?
     @State private var people: PeopleShown?
     @FocusState private var isWriting: Bool
+    @State private var panel = ComposerPanel()
 
     /// A message that may have arrived, while the person decides whether to send it again.
     private struct Unconfirmed: Identifiable {
@@ -110,15 +111,16 @@ struct ConversationPage: View {
             .onChange(of: listed == nil) { _, isGone in
                 if !isGone { visit.listedAgain() }
             }
-            .onChange(of: phase == .active && !isObscured, initial: true) { _, isWatched in
-                visit.isWatched = isWatched
-            }
+            .onChange(of: isWatched, initial: true) { visit.isWatched = isWatched }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
             .onDisappear {
                 model.video.close()
                 Task { await composer?.saveNow() }
             }
     }
+
+    /// Whether the reader can see messages arrive.
+    private var isWatched: Bool { phase == .active && !isObscured && !panel.isTall }
 
     // MARK: Layers
 
@@ -130,11 +132,11 @@ struct ConversationPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
                         // A pin can be on its way before there are messages.
-                        if content == .messages || visit.journey != nil { ways }
+                        if content == .messages || visit.journey != nil, !panel.isTall { ways }
                     }
-                    // Over the messages, which come with the composer.
-                    .zIndex(1)
-                foot(content)
+                    // Over the messages, which come with the composer, as does a tall panel.
+                    .zIndex(panel.isTall ? 0 : 1)
+                foot(content, on: page)
                     .background { Halo(edge: .bottom, strength: marks?.below ?? 0) }
                     .background {
                         if content == .messages { BottomFade(colour: .papoContent) }
@@ -159,12 +161,12 @@ struct ConversationPage: View {
     }
 
     /// Also there when nothing can be written, because the messages hang on it.
-    private func foot(_ content: ConversationContent) -> some View {
+    private func foot(_ content: ConversationContent, on page: GeometryProxy) -> some View {
         VStack(spacing: 0) {
             if let composer, content.canBeWrittenIn {
                 ComposerBar(
                     composer: composer, prompt: subject?.prompt ?? "", typing: typing,
-                    isWriting: $isWriting, target: $target
+                    isWriting: $isWriting, target: $target, panel: panel
                 ) {
                     ComposerSubject(
                         composer: composer, account: account, window: visit.stage?.window,
@@ -172,14 +174,17 @@ struct ConversationPage: View {
                 } sent: {
                     visit.goToNewest()
                 }
+                .composerPanel(panel, on: page, isWriting: $isWriting, name: "Emoji") {
+                    ComposerEmoji(composer: composer, account: account, isSearching: $0)
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 1)
     }
 
-    /// Not during a jump, whose pill is in the same place.
+    /// Not during a jump, whose pill is in the same place, nor under a panel, which is there too.
     private var typing: TypingLine? {
-        guard visit.journey == nil else { return nil }
+        guard visit.journey == nil, !panel.isOpen else { return nil }
         return account.typing.line(
             in: channelId, among: account.people, nobody: String(localized: "Someone"))
     }
@@ -211,7 +216,11 @@ struct ConversationPage: View {
                 drew: { image, shown, atEnd in
                     visit.drew(image, shown, atEnd: atEnd, in: stage.window)
                 },
-                movedByHand: visit.movedByHand,
+                movedByHand: {
+                    visit.movedByHand()
+                    panel.close()
+                },
+                tapped: panel.close,
                 obscured: { isObscured in
                     self.isObscured = isObscured
                     // At once: what the list draws next is under a sheet already.

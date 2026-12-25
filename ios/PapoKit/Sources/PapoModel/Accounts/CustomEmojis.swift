@@ -18,6 +18,14 @@ public final class CustomEmojis {
     /// Nil when the server has no such emoji, or the SDK does not know them yet.
     public subscript(id: String) -> FfiCustomEmoji? { byId[id] }
 
+    /// How a text names an emoji. Nil for one that the server does not have any more.
+    public func written(_ emoji: FfiReactionEmoji) -> String? {
+        switch emoji {
+        case .unicode(let glyph): glyph
+        case .custom(let id): self[id].map { ":\($0.name):" }
+        }
+    }
+
     /// A message's text as written, with the names that mean one of these emoji found in it. For a
     /// message that comes without its parsed text.
     func parse(_ text: String) -> FfiContent {

@@ -45,6 +45,7 @@ final class MessageListController: UIViewController {
     private var isLookDue = false
     private var reported: Report?
     private lazy var cover = CoverWatch(of: self, changed: answers.obscured)
+    private var taps: TapWatch?
 
     /// Where the list was sent last.
     var move: ListMove? {
@@ -96,6 +97,7 @@ final class MessageListController: UIViewController {
         list.delegate = self
         list.didLayOut = { [weak self] in self?.lookSoon() }
         view.addSubview(list)
+        taps = TapWatch(on: list, tapped: answers.tapped)
         registerForTraitChanges([
             UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self,
         ]) { (self: Self, _: UITraitCollection) in

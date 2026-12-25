@@ -22,6 +22,8 @@ mod expressions;
 mod fixture;
 #[path = "outgoing_cases/lifecycle.rs"]
 mod lifecycle;
+#[path = "outgoing_cases/lost_draft_files.rs"]
+mod lost_draft_files;
 #[path = "outgoing_cases/preparing.rs"]
 mod preparing;
 #[path = "outgoing_cases/profile_budget.rs"]

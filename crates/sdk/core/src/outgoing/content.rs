@@ -29,8 +29,8 @@ pub use staged::StagedAttachment;
 
 /// Payload state of an [`OutgoingAttachment`].
 ///
-/// Committed operations and loaded drafts carry [`Self::Staged`] references (or [`Self::Released`]
-/// after `Sent`) instead of materializing whole-file byte vectors in memory.
+/// Committed operations and loaded drafts carry [`Self::Staged`] references instead of
+/// materializing whole-file byte vectors in memory, or [`Self::Released`] without a file.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum OutgoingAttachmentContent {
@@ -45,7 +45,8 @@ pub enum OutgoingAttachmentContent {
     /// Only an enqueue takes it (the message waits as Preparing); a draft refuses it.
     #[serde(skip)]
     Pending(super::PendingAttachment),
-    /// Metadata retained on a confirmed `Sent` receipt after its staged blob was released.
+    /// Metadata without a file: on a confirmed `Sent` receipt after its staged blob was released,
+    /// and in a loaded draft whose staged file is gone or damaged. Cannot be saved or sent.
     #[default]
     Released,
 }
@@ -208,7 +209,7 @@ impl OutgoingAttachment {
         std::mem::take(&mut self.edit)
     }
 
-    /// Payload state (inline caller bytes, staged blob reference, or released after `Sent`).
+    /// Payload state (inline caller bytes, staged blob reference, or released).
     #[must_use]
     pub const fn content(&self) -> &OutgoingAttachmentContent {
         &self.content
@@ -237,7 +238,7 @@ impl OutgoingAttachment {
         }
     }
 
-    /// True after a confirmed `Sent` receipt released the staged blob reference.
+    /// True without a file ([`OutgoingAttachmentContent::Released`]).
     #[must_use]
     pub const fn is_released(&self) -> bool {
         matches!(self.content, OutgoingAttachmentContent::Released)

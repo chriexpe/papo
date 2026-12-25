@@ -75,24 +75,69 @@ pub(in crate::outgoing) fn verify(
     #[cfg(unix)]
     super::harden_account_directories(root, &directory)?;
     for reference in refs {
-        if cancelled() {
-            return Err(crate::ClientError::Closed.into());
+        verify_file(&directory, *reference, &mut cancelled)?;
+    }
+    Ok(())
+}
+
+/// Says of each file, in order, whether staging still holds the bytes it was staged with. One
+/// that is absent or holds other bytes can never be sent. A read that fails says nothing of the
+/// file and stays an error, so a passing fault never costs a draft its files.
+pub(in crate::outgoing) fn still_held(
+    root: &Path,
+    account: AccountId,
+    refs: &[Reference],
+    mut cancelled: impl FnMut() -> bool,
+) -> Result<Vec<bool>, OutgoingError> {
+    if refs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let directory = DataRoot::new(root).outgoing_files(account);
+    #[cfg(unix)]
+    match super::harden_account_directories(root, &directory) {
+        Err(StorageError::Io(error)) if error.kind() == ErrorKind::NotFound => {
+            return Ok(vec![false; refs.len()]);
         }
-        // An oversized editable source (a draft's) is checked by its length and permissions:
-        // hashing a gigabyte at every load would stall it, and it is never uploaded as it is;
-        // what is sent is its prepared result, verified then.
-        if reference.size_bytes > MAX_FILE_BYTES {
-            open_validated_file(&directory, *reference, MAX_SOURCE_BYTES)?;
-            continue;
-        }
-        let mut source = open_validated_file(&directory, *reference, MAX_FILE_BYTES)?;
-        let Some((digest, size_bytes)) = hash_file(&mut source, MAX_FILE_BYTES, &mut cancelled)?
-        else {
-            return Err(crate::ClientError::Closed.into());
-        };
-        if size_bytes != reference.size_bytes || digest != reference.digest {
-            return Err(StorageError::InvalidState.into());
-        }
+        hardened => hardened?,
+    }
+    refs.iter()
+        .map(
+            |reference| match verify_file(&directory, *reference, &mut cancelled) {
+                Ok(()) => Ok(true),
+                Err(OutgoingError::Storage(StorageError::InvalidState)) => Ok(false),
+                Err(OutgoingError::Storage(StorageError::Io(error)))
+                    if error.kind() == ErrorKind::NotFound =>
+                {
+                    Ok(false)
+                }
+                Err(error) => Err(error),
+            },
+        )
+        .collect()
+}
+
+/// `InvalidState` when the file does not hold the bytes `reference` was staged with.
+fn verify_file(
+    directory: &Path,
+    reference: Reference,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<(), OutgoingError> {
+    if cancelled() {
+        return Err(crate::ClientError::Closed.into());
+    }
+    // An oversized editable source (a draft's) is checked by its length and permissions:
+    // hashing a gigabyte at every load would stall it, and it is never uploaded as it is;
+    // what is sent is its prepared result, verified then.
+    if reference.size_bytes > MAX_FILE_BYTES {
+        open_validated_file(directory, reference, MAX_SOURCE_BYTES)?;
+        return Ok(());
+    }
+    let mut source = open_validated_file(directory, reference, MAX_FILE_BYTES)?;
+    let Some((digest, size_bytes)) = hash_file(&mut source, MAX_FILE_BYTES, cancelled)? else {
+        return Err(crate::ClientError::Closed.into());
+    };
+    if size_bytes != reference.size_bytes || digest != reference.digest {
+        return Err(StorageError::InvalidState.into());
     }
     Ok(())
 }

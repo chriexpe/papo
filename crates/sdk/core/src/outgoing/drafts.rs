@@ -46,6 +46,7 @@ impl OutgoingService {
     /// The draft remains until Sent; a subsequent edited revision is never cleared by this send.
     /// # Errors
     /// Returns stale draft, invalid payload/dependency, duplicate ID, budget or durable failures.
+    /// A draft that lost a file is invalid: it is never sent without it.
     pub async fn enqueue_draft(
         &self,
         channel: Uuid,
@@ -59,6 +60,9 @@ impl OutgoingService {
     /// Restores this account/channel's durable draft, including immutable attachments.
     /// Returned staged attachments remain pinned while a clone is held, even if a newer
     /// autosave replaces the durable draft before this captured composition is sent.
+    /// An attachment whose staged file is gone or damaged comes back
+    /// [`super::OutgoingAttachmentContent::Released`], with its name, so the caller can say so.
+    /// It has to be left out of the next save or send, which refuse it.
     /// # Errors
     /// Returns account lifecycle or durable state failures.
     pub async fn draft(&self, channel: Uuid) -> Result<Option<Draft>, OutgoingError> {
@@ -76,7 +80,8 @@ impl OutgoingService {
             .draft_load(self.session.clone(), channel)
             .await?;
         if let Some(draft) = draft.as_mut() {
-            for attachment in &mut draft.body.message.attachments {
+            let attachments = &mut draft.body.message.attachments;
+            for attachment in attachments.iter_mut().filter(|file| !file.is_released()) {
                 *attachment = self.retain_attachment(attachment).await?;
             }
         }
@@ -132,6 +137,27 @@ impl OutgoingService {
 }
 
 impl Registry {
+    /// The stored draft's revision, zero without one. Never looks at the draft's files, so
+    /// writing over a draft does not depend on them.
+    pub(super) async fn draft_revision(
+        &self,
+        session: Session,
+        channel: Uuid,
+    ) -> Result<u64, OutgoingError> {
+        let lease = Arc::clone(&self.lease);
+        let revision = self
+            .readers
+            .query(self.path.clone(), move |tx| {
+                let _lease = lease;
+                Ok(visible(tx, &session)
+                    .and_then(|()| current_revision(tx, session.account(), channel)))
+            })
+            .await
+            .map_err(OutgoingError::from)??;
+        u64::try_from(revision).map_err(|_| OutgoingError::InvalidData)
+    }
+
+    /// Reads the stored draft. An attachment whose staged file is gone or damaged is released.
     pub(super) async fn draft_load(
         &self,
         session: Session,
@@ -139,7 +165,7 @@ impl Registry {
     ) -> Result<Option<Draft>, OutgoingError> {
         let lease = Arc::clone(&self.lease);
         let reader_session = session.clone();
-        let (draft, refs) = self
+        let (mut draft, refs) = self
             .readers
             .query(self.path.clone(), move |tx| {
                 let _lease = lease;
@@ -147,7 +173,14 @@ impl Registry {
             })
             .await
             .map_err(OutgoingError::from)??;
-        self.verify_staged_files(&session, refs).await?;
+        let held = self.staged_files_held(&session, refs).await?;
+        if let Some(draft) = &mut draft {
+            for (attachment, held) in draft.body.message.attachments.iter_mut().zip(held) {
+                if !held {
+                    attachment.release();
+                }
+            }
+        }
         Ok(draft)
     }
 

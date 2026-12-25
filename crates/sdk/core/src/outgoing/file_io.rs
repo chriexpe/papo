@@ -7,7 +7,10 @@ use super::{
     stream::OpenedAttachment,
 };
 use crate::{Registry, Session};
-use std::io::{Cursor, Read};
+use std::{
+    io::{Cursor, Read},
+    path::Path,
+};
 
 impl Registry {
     pub(super) async fn outgoing_collect(&self, session: Session) -> Result<(), OutgoingError> {
@@ -271,20 +274,12 @@ impl Registry {
         if staged.account() != session.account() {
             return Err(OutgoingError::NotFound);
         }
-        let token = session.inner.tasks.token();
-        if session.is_closed() {
-            return Err(ClientError::Closed.into());
-        }
-        let root = data_root(self)?;
-        let account = session.account();
         let reference = Reference {
             digest: *staged.digest(),
             size_bytes: staged.size_bytes(),
         };
-        let lease = self.lease.clone();
-        tokio::task::spawn_blocking(move || {
-            let (_token, _lease) = (token, lease);
-            files::open_source(&root, account, reference).map_err(|error| match error {
+        self.read_staging(session, move |root, session| {
+            files::open_source(root, session.account(), reference).map_err(|error| match error {
                 crate::StorageError::Io(io) if io.kind() == std::io::ErrorKind::NotFound => {
                     OutgoingError::NotFound
                 }
@@ -292,11 +287,9 @@ impl Registry {
             })
         })
         .await
-        .map_err(|_| OutgoingError::InvalidData)?
     }
 
-    /// Streams SHA-256 verification of staged files outside any SQLite read transaction,
-    /// tracked on `session.inner.tasks` so account removal drains open file handles first.
+    /// Streams SHA-256 verification of staged files. One that fails it fails them all.
     pub(super) async fn verify_staged_files(
         &self,
         session: &Session,
@@ -305,24 +298,28 @@ impl Registry {
         if refs.is_empty() {
             return Ok(());
         }
-        let token = session.inner.tasks.token();
-        if session.is_closed() {
-            return Err(ClientError::Closed.into());
-        }
-        let root = data_root(self)?;
-        let session = session.clone();
-        let account = session.account();
-        let lease = self.lease.clone();
-        tokio::task::spawn_blocking(move || {
-            let (_token, _lease) = (token, lease);
-            files::verify(&root, account, &refs, || session.is_closed())
+        self.read_staging(session, move |root, session| {
+            files::verify(root, session.account(), &refs, || session.is_closed())
         })
         .await
-        .map_err(|_| OutgoingError::InvalidData)?
     }
 
-    /// Opens validated staged files owned by `session` before committing `Sending`,
-    /// tracked on `session.inner.tasks` so account removal cannot race open handles.
+    /// Whether each staged file is still there with its bytes, in order ([`files::still_held`]).
+    pub(super) async fn staged_files_held(
+        &self,
+        session: &Session,
+        refs: Vec<Reference>,
+    ) -> Result<Vec<bool>, OutgoingError> {
+        if refs.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.read_staging(session, move |root, session| {
+            files::still_held(root, session.account(), &refs, || session.is_closed())
+        })
+        .await
+    }
+
+    /// Opens validated staged files owned by `session` before committing `Sending`.
     pub(super) async fn open_upload_files(
         &self,
         session: &Session,
@@ -331,22 +328,10 @@ impl Registry {
         if items.is_empty() {
             return Ok(Vec::new());
         }
-        let token = session.inner.tasks.token();
-        if session.is_closed() {
-            return Err(ClientError::Closed.into());
-        }
-        let root = data_root(self)?;
-        let session = session.clone();
-        let account = session.account();
-        let lease = self.lease.clone();
-        tokio::task::spawn_blocking(move || {
-            let (_token, _lease) = (token, lease);
-            if session.is_closed() {
-                return Err(OutgoingError::Session(ClientError::Closed));
-            }
+        self.read_staging(session, move |root, session| {
             let mut opened = Vec::with_capacity(items.len());
             for (filename, reference) in items {
-                let file = files::open_for_upload(&root, account, reference)?;
+                let file = files::open_for_upload(root, session.account(), reference)?;
                 opened.push(OpenedAttachment {
                     filename,
                     reference,
@@ -354,6 +339,30 @@ impl Registry {
                 });
             }
             Ok(opened)
+        })
+        .await
+    }
+
+    /// Runs `read` with the data root on a blocking worker, outside any SQLite read transaction,
+    /// tracked on `session.inner.tasks` so account removal drains open file handles first.
+    async fn read_staging<T: Send + 'static>(
+        &self,
+        session: &Session,
+        read: impl FnOnce(&Path, &Session) -> Result<T, OutgoingError> + Send + 'static,
+    ) -> Result<T, OutgoingError> {
+        let token = session.inner.tasks.token();
+        if session.is_closed() {
+            return Err(ClientError::Closed.into());
+        }
+        let root = data_root(self)?;
+        let session = session.clone();
+        let lease = self.lease.clone();
+        tokio::task::spawn_blocking(move || {
+            let (_token, _lease) = (token, lease);
+            if session.is_closed() {
+                return Err(ClientError::Closed.into());
+            }
+            read(&root, &session)
         })
         .await
         .map_err(|_| OutgoingError::InvalidData)?

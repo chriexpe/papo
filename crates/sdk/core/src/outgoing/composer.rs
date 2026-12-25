@@ -37,10 +37,9 @@ impl Position {
         if let Some(revision) = self.revision {
             return Ok(revision);
         }
-        let revision = queue
-            .read_draft(channel)
-            .await?
-            .map_or(0, |draft| draft.revision);
+        let session = &queue.session;
+        let registry = &session.client.inner.registry;
+        let revision = registry.draft_revision(session.clone(), channel).await?;
         self.revision = Some(revision);
         Ok(revision)
     }
@@ -66,7 +65,8 @@ impl ComposerDraft {
     }
 
     /// Reads the durable draft and adopts its revision. Call this again to resolve a stale
-    /// revision after another editor has changed the stored draft.
+    /// revision after another editor has changed the stored draft. A file that is gone comes
+    /// back as [`OutgoingService::draft`] says; the rest of the draft is there.
     /// # Errors
     /// Returns account, attachment or storage failures.
     pub async fn load(&self) -> Result<Option<Draft>, OutgoingError> {

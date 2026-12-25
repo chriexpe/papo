@@ -37,18 +37,42 @@ extension View {
 private struct PlaceSearchField: ViewModifier {
     let search: PlaceSearch
 
+    @State private var isOpen = false
+    @FocusState private var isFocused: Bool
+    /// From when the app opens the field until iOS has put the caret into it.
+    @State private var isReopening = false
+
     func body(content: Content) -> some View {
         content
             // For every other field in the app, which are all inside.
             .textInputAutocapitalization(nil)
             .autocorrectionDisabled(false)
-            .searchable(text: typed, tokens: filters, prompt: "Search") { filter in
+            .searchable(
+                text: typed, tokens: filters, isPresented: $isOpen, prompt: "Search"
+            ) { filter in
                 Text(verbatim: search.account.map { filter.words(in: $0) } ?? "")
             }
+            .searchFocused($isFocused)
             // Either would change what a filter means while it is typed.
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .onSubmit(of: .search) { search.messages?.submit() }
+            .onChange(of: search.isShowing) { reopenOnTheWayBack() }
+            .onChange(of: isFocused) { keepTheKeyboardAway() }
+    }
+
+    /// iOS opens the field only when the person chooses the tab. When the app goes back to it from
+    /// something that was found, a closed field would be at the top of the screen, over the title.
+    private func reopenOnTheWayBack() {
+        isReopening = search.isShowing && !search.text.isEmpty
+        if isReopening { isOpen = true }
+    }
+
+    /// With the field iOS opens the keyboard, which would cover what the person comes back to.
+    private func keepTheKeyboardAway() {
+        guard isReopening, isFocused else { return }
+        isReopening = false
+        isFocused = false
     }
 
     // Apple's field tells nobody where its caret is. It is taken to be at the end, so that a filter is

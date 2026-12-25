@@ -1,6 +1,6 @@
-//! What can be done with a message: what opens when it is held, behind the ⋯ beside its author's name
-//! and the line that says it was not sent, and for VoiceOver. PapoKit says which entries there are;
-//! this names them and carries them out.
+//! What can be done with a message: what opens when it is held and behind the line that says it was
+//! not sent, and for VoiceOver. PapoKit says which entries there are; this names them and carries them
+//! out.
 
 import PapoModel
 import SwiftUI
@@ -10,7 +10,7 @@ struct MessageMenu {
     let names: MentionNames
     let account: OpenAccount
     let actions: MessageActions
-    /// The first row, `ReactionPalette`, is not among them.
+    /// The first row, `palette`, is not among them.
     let groups: [[MessageMenuEntry]]
     let mayReact: Bool
 
@@ -126,30 +126,11 @@ extension MessageOffer {
     fileprivate var isDestructive: Bool { self == .discard || self == .delete }
 }
 
-/// The ⋯ in the heading of a group. A message that goes on in the group is held instead.
-struct MessageMenuButton: View {
-    let menu: MessageMenu
-
-    var body: some View {
-        Menu {
-            MessageMenuItems(menu: menu).tint(.primary)
-        } label: {
-            Image("more")
-                .foregroundStyle(Color.papoMuted)
-                .contentShape(.rect.inset(by: -12))
-        }
-        .menuOrder(.fixed)
-        .accessibilityLabel("Message actions")
-        .accessibilityIdentifier("message-actions")
-    }
-}
-
-/// For SwiftUI's menus.
+/// For SwiftUI's menus: of an unsent message, a pinned one and a found one. No one reacts from there.
 struct MessageMenuItems: View {
     let menu: MessageMenu
 
     var body: some View {
-        ReactionPalette(menu: menu)
         ForEach(menu.groups, id: \.self) { group in
             Section {
                 ForEach(group, id: \.self) { entry in item(entry) }

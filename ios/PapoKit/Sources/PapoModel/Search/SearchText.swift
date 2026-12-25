@@ -6,7 +6,7 @@ public import PapoFFI
 
 /// A filter that says exactly what it means, such as "from: Lia". It stands apart from the words, as
 /// one of Apple's search tokens.
-public struct SettledFilter: Hashable, Sendable {
+public struct SettledFilter: Hashable, Identifiable, Sendable {
     public enum Value: Hashable, Sendable {
         case person(String)
         case channel(String)
@@ -15,6 +15,9 @@ public struct SettledFilter: Hashable, Sendable {
 
     public let keyword: FfiSearchKeyword
     public let value: Value
+
+    /// No search has the same filter twice.
+    public var id: Self { self }
 
     /// By its ID, so that it goes on meaning the same whatever people are called. A date is the day
     /// that it was when it was settled: "yesterday" is another one tomorrow.
@@ -62,15 +65,18 @@ public struct SearchText: Equatable, Sendable {
         self.caret = caret
     }
 
-    /// Typed to its end.
-    init(filters: [SettledFilter] = [], typing typed: String) {
+    /// Typed to its end, which is where the caret is taken to be when nothing says where it is.
+    public init(filters: [SettledFilter] = [], typing typed: String) {
         self.init(filters: filters, typed: typed, caret: typed.utf16.count)
     }
 
     public var isEmpty: Bool { filters.isEmpty && typed.allSatisfy(\.isWhitespace) }
 
-    /// As the SDK reads it.
-    var raw: String { settledRaw + typed }
+    /// As the SDK reads it, which knows only straight quotes. The keyboard writes curly ones, as long
+    /// as those, and not every field can keep it from that.
+    var raw: String {
+        settledRaw + String(typed.map { $0 == "\u{201C}" || $0 == "\u{201D}" ? "\"" : $0 })
+    }
 
     /// Where `typed` begins in `raw`, in UTF-16.
     var typedStart: Int { settledRaw.utf16.count }

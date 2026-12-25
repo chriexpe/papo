@@ -104,7 +104,7 @@ private struct CandidateRow: View {
         let colour = account?.people[person.userId]?.nameColour
         Button(action: open) {
             Row(
-                name: person.name, line: line,
+                name: person.name, line: model.handle(of: person.username, on: person.account),
                 colour: colour.map(Color.init(chosen:)) ?? .primary
             ) {
                 Tile(
@@ -116,13 +116,6 @@ private struct CandidateRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("candidate")
-    }
-
-    /// Whose server it is needs saying only when there is another one.
-    private var line: String {
-        let server = model.hasSeveralServers ? model.serverName(of: person.account) : nil
-        return [person.username.map { "@\($0)" }, server].compactMap(\.self)
-            .joined(separator: " · ")
     }
 }
 

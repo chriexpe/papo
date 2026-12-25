@@ -11,6 +11,9 @@ struct ServerRow: View {
     @Binding var sheet: ServerSheet?
 
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
     var body: some View {
         HStack(spacing: 0) {
@@ -27,19 +30,29 @@ struct ServerRow: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(isShown ? .isSelected : [])
             .accessibilityIdentifier("server-row")
+            .accessibilityActions {
+                ForEach(model.steps(of: face.server), id: \.self) { step in
+                    Button(step.name) { move(step) }
+                }
+            }
             MenuButton(
                 name: String(localized: "\(face.name), this server’s options"),
-                identifier: "server-more", menu: { .server(face, in: model) { sheet = $0 } }
+                identifier: "server-more",
+                menu: { .server(face, in: model, move: move) { sheet = $0 } }
             ) {
                 Image("more").frame(width: 44, height: 44)
             }
             .padding(.trailing, 12)
         }
-        .background(
-            isShown ? Color.papoSelected : .papoContent,
-            in: .rect(cornerRadius: 18, style: .continuous)
-        )
+        .background(isShown ? Color.papoSelected : .papoContent, in: Self.shape)
+        .contentShape(.dragPreview, Self.shape)
         .padding(.bottom, 2)
+    }
+
+    private func move(_ step: ServerStep) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+            model.move(face.server, step)
+        }
     }
 }
 

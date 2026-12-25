@@ -1,6 +1,5 @@
-//! The first row of a message's menu: the account's most used reactions, those that are there already
-//! marked, and the way to every other emoji. For SwiftUI's menus, for the one that UIKit opens on a
-//! hold, and for VoiceOver.
+//! The first row of the menu that a held message opens: the account's most used reactions, those that
+//! are there already marked, and the way to every other emoji. And the same for VoiceOver.
 
 import PapoFFI
 import PapoModel
@@ -34,41 +33,6 @@ extension MessageMenu {
                 title: String(localized: "More emoji"), image: UIImage(named: "smile-wink-plus")
             ) { _ in chooseReaction() })
         return UIMenu(options: [.displayInline, .displayAsPalette], children: reactions)
-    }
-}
-
-/// For SwiftUI's menus.
-struct ReactionPalette: View {
-    let menu: MessageMenu
-
-    var body: some View {
-        if menu.mayReact {
-            ControlGroup {
-                ForEach(menu.quickReactions) { quick in
-                    Toggle(
-                        isOn: Binding {
-                            menu.isOwn(quick)
-                        } set: { _ in
-                            menu.toggle(quick)
-                        }
-                    ) {
-                        Label {
-                            Text(verbatim: quick.name)
-                        } icon: {
-                            Image(uiImage: quick.picture)
-                        }
-                    }
-                }
-                Button {
-                    menu.chooseReaction()
-                } label: {
-                    Label("More emoji", image: "smile-wink-plus")
-                }
-            }
-            .controlGroupStyle(.palette)
-            // A palette would stay open, as for choosing several.
-            .menuActionDismissBehavior(.enabled)
-        }
     }
 }
 

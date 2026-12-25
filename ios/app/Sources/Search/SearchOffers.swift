@@ -9,6 +9,9 @@ struct SearchOffers: View {
     let offer: SearchOffer
     let search: MessageSearch
     let account: OpenAccount
+    /// Under a field that lies over something else, which should stay in sight. What does not fit
+    /// scrolls.
+    var limit: CGFloat = 216
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -21,7 +24,7 @@ struct SearchOffers: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("search-which")
             }
-            AtMost(height: 216) {
+            AtMost(height: limit) {
                 ViewThatFits(in: .vertical) {
                     rows
                     // The keyboard stays: what is chosen here is a part of what is written.

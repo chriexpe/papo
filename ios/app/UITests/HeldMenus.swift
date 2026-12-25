@@ -23,11 +23,13 @@ extension Journey {
         return false
     }
 
-    /// Chooses `name` in the menu of `message`, and keeps how the menu looked. Without it the journey
-    /// ends here.
-    func choose(_ name: String, in stop: String, of message: XCUIElement) throws {
+    /// Chooses `name` in the menu of `message`, held as `hold` does, and keeps how the menu looked.
+    /// Without it the journey ends here.
+    func choose(
+        _ name: String, in stop: String, of message: XCUIElement, at place: CGVector? = nil
+    ) throws {
         let choice = app.buttons[name]
-        XCTAssert(hold(message, for: choice), "\(stop) opens")
+        XCTAssert(hold(message, at: place, for: choice), "\(stop) opens")
         try see(stop, choice)
         choice.tap()
         XCTAssert(choice.waitForNonExistence(timeout: patience), "\(stop) closes")

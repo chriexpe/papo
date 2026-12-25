@@ -1,6 +1,6 @@
-//! What can be done with a message, in the groups and the order that its menu has. The menu on a
-//! hold, the one behind ⋯ and VoiceOver all offer the same. What the person may not do is left out.
-//! Names, icons and carrying it out are the screen's.
+//! What can be done with a message, in the groups and the order that its menu has. The menu on a hold
+//! and VoiceOver offer the same. What the person may not do is left out. Names, icons and carrying it
+//! out are the screen's.
 
 public import Foundation
 public import PapoFFI

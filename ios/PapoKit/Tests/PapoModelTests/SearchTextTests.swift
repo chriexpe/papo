@@ -24,6 +24,13 @@ import Testing
         #expect(text.raw == "from:lia bread " && text.typedStart == 9)
     }
 
+    @Test func theQuotesOfTheKeyboardAreReadAsStraightOnes() {
+        let text = SearchText(filters: [lia], typing: "in:“bread room” crust")
+        #expect(text.raw == "from:lia in:\"bread room\" crust")
+        // So a place in one is the same place in the other.
+        #expect(text.raw.utf16.count == text.typedStart + text.typed.utf16.count)
+    }
+
     @Test func aFilterTakesThePlaceOfOneItCannotStandBeside() {
         func filters(_ added: SettledFilter, to filters: [SettledFilter]) -> [SettledFilter] {
             var text = SearchText(filters: filters)

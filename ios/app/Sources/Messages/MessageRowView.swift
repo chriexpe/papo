@@ -36,7 +36,11 @@ struct MessageRowView: View {
                     .leading(to: author.personId, open: actions?.openPerson)
             }
             VStack(alignment: .leading, spacing: 4) {
-                if !continuesGroup { heading(author, menu) }
+                if !continuesGroup {
+                    MessageHeading(
+                        author: author, sentAt: row.sentAt, isEdited: row.isEdited,
+                        showsDay: showsDay, openPerson: actions?.openPerson)
+                }
                 parts(names)
                 if let menu { aftermath(menu) }
             }
@@ -51,15 +55,6 @@ struct MessageRowView: View {
         .background(highlight?.colour ?? .clear, in: shape)
         .padding(.horizontal, 4)
         .padding(.top, continuesGroup || actions == nil ? 0 : Self.gapAboveGroup)
-    }
-
-    private func heading(_ author: MessageAuthor, _ menu: MessageMenu?) -> some View {
-        HStack(spacing: 8) {
-            MessageHeading(
-                author: author, sentAt: row.sentAt, isEdited: row.isEdited, showsDay: showsDay,
-                openPerson: actions?.openPerson)
-            if let menu, !menu.groups.isEmpty { MessageMenuButton(menu: menu) }
-        }
     }
 
     @ViewBuilder private func parts(_ names: MentionNames) -> some View {

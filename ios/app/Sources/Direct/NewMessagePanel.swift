@@ -35,7 +35,7 @@ struct NewMessagePanel: View {
                         .padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .mask { fade }
+                .fadingTop(height: 16)
             }
             .padding(.horizontal, 14)
             .padding(.top, 4)
@@ -61,15 +61,6 @@ struct NewMessagePanel: View {
         .contentShape(.capsule)
         // The text itself is lower than a finger needs.
         .onTapGesture { isSearching = true }
-    }
-
-    /// The rows go under the field. iOS would cut them off at its edge.
-    private var fade: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: 16)
-            Color.black.ignoresSafeArea(edges: .bottom)
-        }
     }
 
     @ViewBuilder private var found: some View {

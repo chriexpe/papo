@@ -49,7 +49,7 @@ struct EmojiGrid: View {
         } action: { _, section in
             current = section
         }
-        .mask { fadingTop }
+        .fadingTop(height: 10)
     }
 
     private func followPull(from before: ScrollPhase, to phase: ScrollPhase, at place: CGFloat) {
@@ -60,17 +60,6 @@ struct EmojiGrid: View {
             if place > start + Self.leastPull { pulled?(true) }
             if start <= 0, place < -Self.leastPull { pulled?(false) }
         }
-    }
-
-    /// The rows go out under what stands above them. They do so up to the edge of the screen, or of
-    /// the keyboard, below.
-    private var fadingTop: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: 10)
-            Color.black
-        }
-        .ignoresSafeArea(edges: .bottom)
     }
 }
 

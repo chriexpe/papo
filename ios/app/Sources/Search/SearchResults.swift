@@ -69,7 +69,7 @@ struct SearchResults: View {
             LazyVStack(spacing: 8) { cards }.padding(room)
         }
         .scrollDismissesKeyboard(.immediately)
-        .mask { fade }
+        .fadingTop(height: 8)
         // A list takes all the height that it is given, and these may need less.
         if found.hits.count <= 5 {
             ViewThatFits(in: .vertical) {
@@ -94,15 +94,6 @@ struct SearchResults: View {
             ProgressView().accessibilityLabel("Loading messages").frame(minHeight: 44)
         case .failed:
             RetryButton { found.loadMore() }
-        }
-    }
-
-    /// The cards go under the line above them. iOS would cut them off at its edge.
-    private var fade: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: 8)
-            Color.black
         }
     }
 

@@ -56,7 +56,7 @@ private struct PlaceSearchField: ViewModifier {
 
     private var typed: Binding<String> {
         Binding {
-            search.text.typed
+            search.fieldText.typed
         } set: { typed in
             search.write(SearchText(filters: search.text.filters, typing: typed))
         }
@@ -64,7 +64,7 @@ private struct PlaceSearchField: ViewModifier {
 
     private var filters: Binding<[SettledFilter]> {
         Binding {
-            search.text.filters
+            search.fieldText.filters
         } set: { filters in
             search.write(SearchText(filters: filters, typing: search.text.typed))
         }

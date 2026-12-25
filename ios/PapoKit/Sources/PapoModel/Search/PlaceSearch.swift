@@ -20,8 +20,8 @@ public final class PlaceSearch {
 
     /// What stands in the field while there is no search for messages.
     private var waiting = SearchText()
-    /// Whether the person sees the search.
-    @ObservationIgnored private var isShowing = false
+    /// Whether the person sees the search, and not something that was found.
+    public private(set) var isShowing = false
 
     private let accounts: Accounts
     private let open: OpenAccounts
@@ -58,8 +58,12 @@ public final class PlaceSearch {
 
     public var text: SearchText { messages?.text ?? waiting }
 
-    /// The field has this in it now. Not counted while the search does not show: iOS empties the
-    /// field when it puts it away, and nobody asked for that who only looks at a result.
+    /// What the field is to have in it. iOS empties the field when it puts the search away, so it has
+    /// nothing meanwhile, and on the way back it is given the text like a new one.
+    public var fieldText: SearchText { isShowing ? text : SearchText() }
+
+    /// The field has this in it now. Not counted while the search does not show: nobody asked for the
+    /// emptying who only looks at a result.
     public func write(_ text: SearchText) {
         guard isShowing else { return }
         set(text)

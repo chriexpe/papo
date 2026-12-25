@@ -142,8 +142,9 @@ private func withPlaces(
             places.search.leaveForResult()
             // iOS empties the field of a search that it puts away.
             places.search.write(SearchText(typing: ""))
+            #expect(places.search.text == text && places.search.fieldText.isEmpty)
             places.search.show()
-            #expect(places.search.text == text && text.filters.count == 1)
+            #expect(places.search.fieldText == text && text.filters.count == 1)
             #expect(places.search.messages?.found.hits.count == 2)
             #expect(try await places.asked() == ["0001"])
 

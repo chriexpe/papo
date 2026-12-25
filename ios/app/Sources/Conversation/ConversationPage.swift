@@ -115,7 +115,7 @@ struct ConversationPage: View {
             }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
             .onDisappear {
-                model.video.close()
+                model.closeMedia()
                 Task { await composer?.saveNow() }
             }
     }

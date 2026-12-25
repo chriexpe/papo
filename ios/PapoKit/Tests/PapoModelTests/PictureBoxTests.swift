@@ -91,7 +91,8 @@ import Testing
         #expect(attachment().showing == .picture)
         #expect(attachment(kind: .gif).showing == .picture)
         #expect(attachment(kind: .video).showing == .video)
-        #expect(attachment(kind: .audio).showing == .file)
+        #expect(attachment(kind: .audio).showing == .sound)
+        #expect(attachment(kind: .file).showing == .file)
         #expect(attachment(moderation: .blocked).showing == .blocked)
         #expect(attachment(moderation: .pending).showing == .picture)
     }

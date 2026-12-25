@@ -532,6 +532,17 @@
         }
       }
     },
+    "Audio, %@" : {
+      "comment" : "VoiceOver: a sound in a message, by its file name",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Áudio, %@"
+          }
+        }
+      }
+    },
     "Available" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -1043,6 +1054,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para fixar a mensagem."
+          }
+        }
+      }
+    },
+    "Couldn’t play this sound. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível reproduzir este áudio. Tente novamente."
           }
         }
       }
@@ -2211,6 +2232,16 @@
         }
       }
     },
+    "Pause" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
+          }
+        }
+      }
+    },
     "People in %@" : {
       "comment" : "The server’s name.",
       "localizations" : {
@@ -2275,6 +2306,16 @@
         }
       }
     },
+    "Play" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduzir"
+          }
+        }
+      }
+    },
     "Play video" : {
       "comment" : "VoiceOver: the button on a video's first picture.",
       "localizations" : {
@@ -2293,6 +2334,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A reprodução falhou. Toque para tentar novamente."
+          }
+        }
+      }
+    },
+    "Position" : {
+      "comment" : "VoiceOver: where a sound stands",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posição"
           }
         }
       }

@@ -44,7 +44,9 @@ import Testing
                 try await eventually { screen.hasDrawn }
                 visit.goToFound(hit.place)
                 try await eventually { screen.place == .at(.message(hit.id)) }
-                #expect(visit.lit == hit.id && !visit.isAtNewest)
+                #expect(visit.lit == hit.id)
+                // The newer ones may still be on their way, one after the other.
+                try await eventually { !visit.isAtNewest }
             }
         }
     }

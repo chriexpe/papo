@@ -449,6 +449,16 @@
         }
       }
     },
+    "A link that you made before stops working." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um link que você gerou antes deixa de funcionar."
+          }
+        }
+      }
+    },
     "A little quiet here." : {
       "localizations" : {
         "pt-BR" : {
@@ -2263,6 +2273,46 @@
         }
       }
     },
+    "Generate a recovery link for @%@?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar um link de recuperação para @%@?"
+          }
+        }
+      }
+    },
+    "Generate link" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar link"
+          }
+        }
+      }
+    },
+    "Generate recovery link" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerar link de recuperação"
+          }
+        }
+      }
+    },
+    "Generating…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerando…"
+          }
+        }
+      }
+    },
     "GIF" : {
       "localizations" : {
         "pt-BR" : {
@@ -2311,6 +2361,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GIFs"
+          }
+        }
+      }
+    },
+    "Give this link to @%@ only. It works once." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dê este link só para @%@. Ele funciona uma vez."
           }
         }
       }
@@ -3823,6 +3883,16 @@
         }
       }
     },
+    "Recovery link for @%@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link de recuperação para @%@"
+          }
+        }
+      }
+    },
     "Refresh sessions" : {
       "localizations" : {
         "pt-BR" : {
@@ -4733,6 +4803,16 @@
         }
       }
     },
+    "The link is ready." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O link está pronto."
+          }
+        }
+      }
+    },
     "The owner of your server can give you a link that sets a new password." : {
       "localizations" : {
         "pt-BR" : {
@@ -5239,6 +5319,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qual %@?"
+          }
+        }
+      }
+    },
+    "Whoever has the link can set a new password for @%@ on %@." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem tiver o link pode definir uma senha nova para @%1$@ em %2$@."
           }
         }
       }

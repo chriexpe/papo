@@ -1,5 +1,6 @@
-//! What a profile offers: writing to the person, their username for someone else, and blocking them.
-//! What went wrong is said here: the pill that says such things elsewhere lies under the panel.
+//! What a profile offers: writing to the person, their username for someone else, a recovery link from
+//! the owner of the server, and blocking them. What went wrong is said here: the pill that says such
+//! things elsewhere lies under the panel.
 
 import PapoFFI
 import PapoModel
@@ -44,7 +45,10 @@ struct ProfileActions: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("copy-username")
             .blockRow(isFirst: !canTalk, isLast: isYou)
-            if !isYou { block.blockRow(isFirst: false) }
+            if !isYou {
+                RecoveryOfferRow(account: account, userId: userId, username: username, close: close)
+                block.blockRow(isFirst: false)
+            }
             if let problem = opener.problem {
                 line(problem, tryAgain: talk)
             }
@@ -114,7 +118,8 @@ struct ProfileActions: View {
     }
 }
 
-private struct ActionRow<End: View>: View {
+/// One thing that a profile offers, on the ground of a `blockRow`.
+struct ActionRow<End: View>: View {
     let icon: String
     let name: Text
     @ViewBuilder let end: End

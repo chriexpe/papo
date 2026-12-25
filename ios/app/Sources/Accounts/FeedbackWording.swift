@@ -91,6 +91,14 @@ extension FeedbackLine {
         }
     }
 
+    init(_ problem: RecoveryOffer.Problem) {
+        switch problem {
+        case .tooManyAttempts: self.init(SignIn.Problem.tooManyAttempts)
+        case .noAnswer: self.init(SignIn.Problem.noAnswer)
+        case .failed: self.init(SignIn.Problem.failed)
+        }
+    }
+
     static let invalidLink = FeedbackLine(text: "Invalid or expired link.")
 
     /// Only a server that asks for more than `PasswordRule` says so.

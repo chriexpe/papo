@@ -283,3 +283,10 @@ pub fn attachment_room_bytes(held_bytes: u64) -> u64 {
 pub fn attachment_limit_bytes() -> u64 {
     sdk::MAX_ATTACHMENT_BYTES
 }
+
+/// The most files one message may carry.
+#[uniffi::export]
+#[must_use]
+pub fn message_attachment_limit() -> u32 {
+    u32::try_from(sdk::MAX_ATTACHMENTS_PER_MESSAGE).unwrap_or(u32::MAX)
+}

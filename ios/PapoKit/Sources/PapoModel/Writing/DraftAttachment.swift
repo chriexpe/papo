@@ -1,0 +1,132 @@
+//! One file of a message that is being written: its way into the SDK, and what its tile shows.
+//! Which files a message can take is `AttachmentLimits`'.
+
+import Observation
+public import PapoFFI
+
+@MainActor
+@Observable
+public final class DraftAttachment: Identifiable {
+    public enum State: Sendable {
+        /// On its way into the SDK. The message can be sent before it is there.
+        case copying
+        /// The SDK has all of it.
+        case ready(FfiStagedAttachment)
+        /// It will not come. Without a problem, nobody needs to be told: it was taken out, or its
+        /// account signed out.
+        case failed(AttachmentProblem?)
+    }
+
+    public private(set) var name: String
+    /// Nil until the file was fetched.
+    public private(set) var sizeBytes: UInt64?
+    public private(set) var state = State.copying
+
+    /// What an earlier draft stored of it. Kept as it is, with whatever else the SDK knows of it.
+    @ObservationIgnored private var original: FfiOutgoingAttachment?
+    @ObservationIgnored private var input: FfiAttachmentInput?
+    @ObservationIgnored private var copying: Task<Void, Never>?
+
+    /// A new file, for which `copy` is called next. `name` must not be empty.
+    init(name: String) {
+        self.name = name.asFileName
+    }
+
+    /// A file of a stored draft. Nil when the SDK no longer has it.
+    init?(stored: FfiOutgoingAttachment) {
+        guard case .snapshot(let snapshot) = stored.payload, let file = try? snapshot.staged()
+        else { return nil }
+        name = stored.filename
+        sizeBytes = try? file.sizeBytes()
+        state = .ready(file)
+        original = stored
+    }
+
+    // MARK: Into the SDK
+
+    /// Fetches the file with `load` and copies it. This goes on when the message is sent
+    /// meanwhile. `changed` runs once its size is known, and at the end.
+    func copy(
+        in session: FfiSession, load: @escaping @Sendable () async throws -> PickedFile,
+        changed: @escaping @MainActor (DraftAttachment) -> Void
+    ) {
+        copying = Task {
+            do {
+                let file = try await load()
+                if !file.name.isEmpty { name = file.name.asFileName }
+                let size = UInt64(file.bytes.count)
+                guard size <= attachmentLimitBytes() else {
+                    throw AttachmentProblem.tooLarge(name: name)
+                }
+                sizeBytes = size
+                changed(self)
+                try Task.checkCancellation()
+                state = .ready(try await opened(in: session).copy(file.bytes))
+            } catch {
+                // A message that was sent with it must not wait for it any longer.
+                input?.cancel()
+                state = .failed(problem(for: error))
+            }
+            changed(self)
+        }
+    }
+
+    /// Stops the copying. For a file that no message has.
+    func cancel() {
+        copying?.cancel()
+    }
+
+    /// Opened no earlier than needed: it takes one of the few places the SDK has for copying, and
+    /// a photo library can take minutes to fetch a film.
+    private func opened(in session: FfiSession) throws -> FfiAttachmentInput {
+        if let input { return input }
+        let input = try session.beginAttachmentInput()
+        self.input = input
+        return input
+    }
+
+    private func problem(for error: any Error) -> AttachmentProblem? {
+        switch error {
+        case let problem as AttachmentProblem: problem
+        case is CancellationError, FfiStagingError.Cancelled, FfiStagingError.Boundary,
+            FfiOutgoingError.Session, FfiOutgoingError.Boundary:
+            nil
+        case FfiStagingError.TooLarge: .tooLarge(name: name)
+        case FfiStagingError.Budget, FfiStagingError.Storage: .noRoom
+        default: .unreadable(name: name)
+        }
+    }
+
+    // MARK: Out of the draft
+
+    /// What a stored draft holds of it: nothing until the SDK has all of it.
+    var stored: FfiOutgoingAttachment? {
+        guard case .ready(let file) = state else { return nil }
+        return original ?? outgoing(.staged(file: file))
+    }
+
+    /// What a message holds of it, which the SDK sends once the file is there. Throws for a file
+    /// that will not come: its message would wait for ever.
+    func outgoing(in session: FfiSession) throws -> FfiOutgoingAttachment {
+        switch state {
+        case .ready(let file): original ?? outgoing(.staged(file: file))
+        case .copying: outgoing(.pending(file: try opened(in: session).pending()))
+        case .failed(let problem): throw problem ?? .unreadable(name: name)
+        }
+    }
+
+    private func outgoing(_ payload: FfiAttachmentPayload) -> FfiOutgoingAttachment {
+        FfiOutgoingAttachment(
+            filename: name, payload: payload, edit: defaultAttachmentEdit(), spoiler: false)
+    }
+}
+
+extension String {
+    /// Without the characters that the SDK refuses in a file's name, along with the whole message.
+    fileprivate var asFileName: String {
+        let refused = "/\\\r\n\0".unicodeScalars
+        var name = String.UnicodeScalarView()
+        name.append(contentsOf: unicodeScalars.map { refused.contains($0) ? "_" : $0 })
+        return String(name)
+    }
+}

@@ -1,0 +1,75 @@
+import Testing
+
+@testable import PapoModel
+
+@MainActor
+@Suite struct AttachmentLimitsTests {
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageTakesTenFiles() async throws {
+        try await withComposer { _, _, composer in
+            #expect(composer.attachmentRoom == 10)
+            for number in 1...10 { composer.attach("\(number)") }
+            #expect(composer.attachmentRoom == 0)
+            #expect(composer.attachmentProblem == nil)
+            composer.attach("one too many")
+            #expect(composer.attachmentProblem == .tooMany)
+            #expect(composer.draft.attachments.count == 10)
+            composer.editText { $0.edit(to: "look") }
+            #expect(composer.attachmentProblem == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func storedFilesGoBeforeNewOnesWhenNotAllFit() async throws {
+        try await withComposer { proof, session, writer in
+            writer.attach("1", "2", "3", "4", "5", "6")
+            try await eventually { writer.hasItsFiles }
+            await writer.saveNow()
+
+            let composer = try proof.composer(session)
+            composer.attach("7", "8", "9", "10", "11")
+            await composer.load()
+            #expect(composer.attachmentProblem == .tooMany)
+            try await eventually { composer.hasItsFiles }
+            #expect(composer.fileNames == (1...10).map(String.init))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFileOverTheLimitIsLeftOut() async throws {
+        try await withComposer { _, _, composer in
+            composer.attach("a.jpg")
+            composer.attach(megabytes: 101)
+            try await eventually { composer.attachmentProblem != nil }
+            #expect(composer.attachmentProblem == .tooLarge(name: "101.mov"))
+            #expect(composer.fileNames == ["a.jpg"])
+        }
+    }
+
+    /// Sizes count from when they are known, so this does not wait until so much is copied.
+    @Test(.timeLimit(.minutes(1)))
+    func filesOverTheLimitTogetherAreLeftOut() async throws {
+        try await withComposer { _, _, composer in
+            composer.attach(megabytes: 60)
+            try await eventually { composer.fileNames == ["60.mov"] }
+            composer.attach(megabytes: 41)
+            try await eventually { composer.attachmentProblem != nil }
+            #expect(composer.attachmentProblem == .tooLargeTogether)
+            #expect(composer.fileNames == ["60.mov"])
+            composer.attach(megabytes: 40)
+            try await eventually { composer.fileNames == ["60.mov", "40.mov"] }
+            #expect(composer.attachmentProblem == nil)
+            for file in composer.draft.attachments { composer.remove(file) }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aNameThatTheSdkRefusesIsMadeUsable() async throws {
+        try await withComposer { _, session, composer in
+            composer.attach("a/b\\c\r\n.jpg", "")
+            try await eventually { composer.hasItsFiles }
+            await composer.saveNow()
+            #expect(try await session.storedFileNames(composer) == ["a_b_c__.jpg", "photo"])
+        }
+    }
+}

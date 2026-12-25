@@ -199,8 +199,9 @@ final class PlayingVideo: NSObject {
         let wholeScreen = makePlayer(for: player)
         wholeScreen.modalPresentationStyle = .fullScreen
         self.wholeScreen = wholeScreen
+        let place = standingPlace
         page.player = nil
-        parent.present(wholeScreen, animated: true)
+        parent.present(wholeScreen, animated: true) { self.goBack(to: place) }
         // UIKit tells nobody when the person closes it, so this looks.
         Task {
             var isUnderway = !isStanding
@@ -218,9 +219,21 @@ final class PlayingVideo: NSObject {
 
     /// The row's player shows the video again.
     private func leaveWholeScreen() {
+        let place = standingPlace
         wholeScreen?.player = nil
         wholeScreen = nil
         page?.player = player
+        goBack(to: place)
+    }
+
+    /// Nil while the video plays.
+    private var standingPlace: CMTime? { isStanding ? player?.currentTime() : nil }
+
+    /// iOS takes a video that stands still back to its last whole picture, which can be seconds before,
+    /// when another player gets it.
+    private func goBack(to place: CMTime?) {
+        guard let place, isStanding else { return }
+        player?.seek(to: place, toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     /// The video is back from the whole screen.

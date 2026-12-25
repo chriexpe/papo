@@ -69,7 +69,7 @@ private struct SearchShade: ViewModifier {
                     .onTapGesture { search.close() }
                     .accessibilityHidden(true)
             }
-            .task { await model.keepFollowing { try await search.messages.follow() } }
+            .pageTask { await model.keepFollowing { try await search.messages.follow() } }
     }
 }
 

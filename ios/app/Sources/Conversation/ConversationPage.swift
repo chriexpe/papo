@@ -103,9 +103,11 @@ struct ConversationPage: View {
             }
             .peoplePanel($people)
             .readsCards(cards, of: account)
-            .task { await visit.stay() }
-            .task { await model.keepFollowing { try await allowances.follow() } }
-            .task(id: subject?.person) { await standing.follow(subject?.person, in: model.direct) }
+            .pageTask { await visit.stay() }
+            .pageTask { await model.keepFollowing { try await allowances.follow() } }
+            .pageTask(id: subject?.person) {
+                await standing.follow(subject?.person, in: model.direct)
+            }
             .onChange(of: listed, initial: true) {
                 if let listed { subject = listed }
             }

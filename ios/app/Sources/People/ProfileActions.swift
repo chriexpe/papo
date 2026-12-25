@@ -15,7 +15,8 @@ struct ProfileActions: View {
 
     @Environment(AppModel.self) private var model
     @State private var opener = ConversationOpener()
-    @State private var blockProblem: FeedbackLine?
+    /// The change of the block that did not go through: true for blocking, false for the way back.
+    @State private var failedBlock: Bool?
     @State private var isCopied = false
 
     private var isYou: Bool { userId == account.id.userId }
@@ -48,8 +49,12 @@ struct ProfileActions: View {
             if let problem = opener.problem {
                 line(problem, tryAgain: talk)
             }
-            if let blockProblem {
-                line(blockProblem, tryAgain: changeBlock)
+            // The server may have taken it all the same, and told so later.
+            if let failedBlock, failedBlock != isBlocked {
+                let problem = FeedbackLine(
+                    text: failedBlock ? "Couldn’t block them." : "Couldn’t unblock them.",
+                    action: .tryAgain)
+                line(problem) { setBlocked(failedBlock) }
             }
         }
         .onDisappear { opener.cancel() }
@@ -62,7 +67,9 @@ struct ProfileActions: View {
     /// Acts at once: it can be taken back in the same place.
     private var block: some View {
         let isChanging = account.blocks.isChanging(userId)
-        return Button(action: changeBlock) {
+        return Button {
+            setBlocked(!isBlocked)
+        } label: {
             ActionRow(
                 icon: "block",
                 name: isBlocked
@@ -87,16 +94,13 @@ struct ProfileActions: View {
     }
 
     /// Goes on when the panel closes: the person decided it.
-    private func changeBlock() {
-        let blocks = !isBlocked
-        blockProblem = nil
+    private func setBlocked(_ blocks: Bool) {
+        failedBlock = nil
         Task {
             do {
                 try await model.direct.setBlocked(blocks, userId, by: account)
             } catch {
-                blockProblem = FeedbackLine(
-                    text: blocks ? "Couldn’t block them." : "Couldn’t unblock them.",
-                    action: .tryAgain)
+                failedBlock = blocks
             }
         }
     }

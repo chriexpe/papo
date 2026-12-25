@@ -29,6 +29,15 @@ extension Journey {
         photo(index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    /// The button that takes the picked photos is there with the first one. The picker can miss a tap
+    /// while the panel is still on its way up, and a person would tap once more then.
+    func pickFirstPhoto() {
+        for _ in 1...3 where !named("add-photos").exists {
+            pickPhoto(0)
+            _ = named("add-photos").waitForExistence(timeout: 10)
+        }
+    }
+
     /// A file of the message being written.
     func tile(_ index: Int) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "attachment").element(boundBy: index)

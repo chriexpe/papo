@@ -17,7 +17,7 @@ import XCTest
         try see("conversation", message(server.newestMessage))
 
         try openPhotoPanel()
-        pickPhoto(0)
+        pickFirstPhoto()
         pickPhoto(1)
         try see("two photos picked", named("add-photos"))
         named("add-photos").tap()

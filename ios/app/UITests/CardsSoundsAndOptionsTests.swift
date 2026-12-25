@@ -227,7 +227,7 @@ import XCTest
 
     private func sendAPhotoCovered() throws {
         try openPhotoPanel()
-        pickPhoto(0)
+        pickFirstPhoto()
         try see("photo picked", named("add-photos"))
         named("add-photos").tap()
         try see("photo in the message", tile(0))

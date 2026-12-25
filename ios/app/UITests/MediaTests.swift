@@ -36,12 +36,12 @@ import XCTest
         XCTAssert(caption("2 of 6").waitForExistence(timeout: patience), "it says which it is")
         let whole = picture(2, in: "viewer-picture").frame.width
         app.doubleTap()
-        expect("a double tap enlarges") {
+        expect("a double tap enlarges", within: patience) {
             picture(2, in: "viewer-picture").frame.width > whole * 1.5
         }
         keep("enlarged by a double tap")
         app.doubleTap()
-        expect("another one makes it whole") {
+        expect("another one makes it whole", within: patience) {
             picture(2, in: "viewer-picture").frame.width < whole * 1.1
         }
 
@@ -103,7 +103,9 @@ import XCTest
         XCTAssert(named("video-playing").waitForExistence(timeout: patience), "a tap plays it")
         keep("video playing")
         // It is fifteen seconds long, and can stand still for a moment before that.
-        expect("it stops at its end") { !named("video-playing").waitForExistence(timeout: 2) }
+        expect("it stops at its end", within: patience) {
+            !named("video-playing").waitForExistence(timeout: 2)
+        }
         XCTAssert(named("video-still").exists, "it stays in its row")
         keep("video at its end")
         fillTheScreen()
@@ -130,7 +132,7 @@ import XCTest
         XCTAssert(
             attach.wait(for: \.isHittable, toEqual: true, timeout: patience),
             "the video goes back into its row")
-        expect("the messages are where they were") {
+        expect("the messages are where they were", within: patience) {
             video.exists && abs(video.frame.midY - place) < 30
         }
         XCTAssert(picture(3, in: "message-picture").exists, "what was uncovered stays so")
@@ -224,13 +226,6 @@ import XCTest
     private func caption(_ end: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "viewer-caption")
             .matching(NSPredicate(format: "label ENDSWITH %@", end)).firstMatch
-    }
-
-    /// Waits for something that no element's own waiting covers.
-    private func expect(_ what: String, _ isSo: () -> Bool) {
-        let end = Date.now.addingTimeInterval(patience)
-        while !isSo(), Date.now < end { Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssert(isSo(), what)
     }
 
     /// Six in different colours and shapes, each with its number, drawn here. The third is a spoiler.

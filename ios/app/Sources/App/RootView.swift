@@ -74,6 +74,8 @@ private struct PlaceStack<Root: View>: View {
         switch page {
         case .conversation(let account, let channelId, let message):
             ConversationScreen(account: account, channelId: channelId, message: message)
+        case .settings(let place, let account, let sought):
+            SettingsScreen(place: place, account: account, sought: sought)
         }
     }
 }

@@ -16,6 +16,7 @@ final class AppModel {
     let shown: ShownServer
     let badges = ServerBadges()
     let outcomes = Outcomes()
+    let settings = DeviceSettings()
     let search: PlaceSearch
     let navigation: Navigation
     let pictures = Pictures()

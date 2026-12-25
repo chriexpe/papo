@@ -1,4 +1,5 @@
-//! The server that shows, as the title of Chats and Servers. A tap opens what can be done with it.
+//! The server that shows, as the title of Chats and Servers. A tap opens what can be done with it. At
+//! its end is the picture of whoever is signed in there.
 
 import SwiftUI
 
@@ -10,6 +11,14 @@ struct ServerTitle: View {
 
     var body: some View {
         let known = [face.name, face.people].compactMap(\.self).joined(separator: ", ")
+        HStack(spacing: 0) {
+            options(known)
+            if let account = face.account { OwnPicture(account: account) }
+        }
+        .padding(.trailing, face.account == nil ? 9 : 5)
+    }
+
+    private func options(_ known: String) -> some View {
         MenuButton(
             name: String(localized: "\(known), this server’s options"),
             identifier: "server-options", past: .bottom,
@@ -32,6 +41,6 @@ struct ServerTitle: View {
             }
             .frame(minHeight: 44)
         }
-        .padding(.horizontal, 9)
+        .padding(.leading, 9)
     }
 }

@@ -296,9 +296,12 @@ struct ConversationPage: View {
 
     private var ways: some View {
         VStack(alignment: .trailing, spacing: 8) {
+            let hasHourglass = model.settings.showsHourglass
+            // At the newest message it only clears what the hourglass would lead back to.
+            let wayDown = visit.wayDown == .clearsCatchUp && !hasHourglass ? nil : visit.wayDown
             CatchUpButtons(
-                isBehind: visit.isBehind, share: visit.skippedShare, marks: marks,
-                wayDown: visit.wayDown
+                isBehind: visit.isBehind && hasHourglass, share: visit.skippedShare, marks: marks,
+                wayDown: wayDown
             ) {
                 go { visit.goToOldestSkipped() }
             } goDown: {

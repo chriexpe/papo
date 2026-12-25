@@ -689,6 +689,17 @@
         }
       }
     },
+    "App" : {
+      "comment" : "The settings of the app, beside those of an account",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicativo"
+          }
+        }
+      }
+    },
     "Apply" : {
       "localizations" : {
         "pt-BR" : {
@@ -883,6 +894,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bloquear"
+          }
+        }
+      }
+    },
+    "Blocks of skipped messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocos de mensagens puladas"
           }
         }
       }
@@ -1131,6 +1152,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conversa indisponível"
+          }
+        }
+      }
+    },
+    "Conversations" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversas"
           }
         }
       }
@@ -2289,6 +2320,16 @@
         }
       }
     },
+    "In the conversation" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na conversa"
+          }
+        }
+      }
+    },
     "Invalid address." : {
       "localizations" : {
         "pt-BR" : {
@@ -2867,6 +2908,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma mensagem fixada ainda"
+          }
+        }
+      }
+    },
+    "No settings found" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum ajuste encontrado"
           }
         }
       }
@@ -3874,6 +3925,16 @@
         }
       }
     },
+    "Search settings" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar nos ajustes"
+          }
+        }
+      }
+    },
     "Searching" : {
       "localizations" : {
         "pt-BR" : {
@@ -4675,6 +4736,16 @@
         }
       }
     },
+    "Unread hourglass" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ampulheta de não lidas"
+          }
+        }
+      }
+    },
     "Up to %lld files per message." : {
       "localizations" : {
         "pt-BR" : {
@@ -4746,6 +4817,16 @@
         }
       }
     },
+    "What shows while you read" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que aparece durante a leitura"
+          }
+        }
+      }
+    },
     "Which %@?" : {
       "comment" : "Several people or channels have this name",
       "localizations" : {
@@ -4798,7 +4879,7 @@
       }
     },
     "You" : {
-      "comment" : "The account’s own line in a list of people",
+      "comment" : "The account’s own line in a list of people, and the page with its settings",
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
@@ -4815,6 +4896,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você já adicionou %@."
+          }
+        }
+      }
+    },
+    "You and settings" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você e ajustes"
           }
         }
       }

@@ -1,0 +1,91 @@
+//! The frame of a page of settings: Apple's grouped list under Papo's pill, and the light on the row
+//! that the search led to.
+
+import SwiftUI
+
+struct SettingsPage<Content: View>: View {
+    let name: String
+    /// Sections whose rows are all a `settingsRow`.
+    @ViewBuilder let content: Content
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.soughtSetting) private var sought
+    @State private var lit: Setting?
+
+    var body: some View {
+        ScrollViewReader { list in
+            List { content }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .placeBar { title }
+                .environment(\.litSetting, lit)
+                .task { await lightSought(in: list) }
+        }
+    }
+
+    private var title: some View {
+        HStack(spacing: 0) {
+            IconButton("chevron-left", "Back") { dismiss() }
+                .accessibilityIdentifier("back")
+            Text(verbatim: name)
+                .font(.headline)
+                .lineLimit(1)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("settings-title")
+        }
+        .padding(.leading, 5)
+        .padding(.trailing, 14)
+    }
+
+    private func lightSought(in list: ScrollViewProxy) async {
+        // Not once more when the person comes back from a page further inside.
+        guard let sought, lit == nil else { return }
+        list.scrollTo(sought, anchor: .center)
+        lit = sought
+        try? await Task.sleep(for: .seconds(2.2))
+        withAnimation(.smooth) { lit = nil }
+    }
+}
+
+extension View {
+    /// How a row of a `SettingsPage` looks. `setting` is what the search finds it by.
+    @ViewBuilder func settingsRow(_ setting: Setting? = nil) -> some View {
+        if let setting {
+            id(setting).listRowBackground(SettingsGround(setting: setting))
+        } else {
+            listRowBackground(Color.papoRow)
+        }
+    }
+}
+
+private struct SettingsGround: View {
+    let setting: Setting
+
+    @Environment(\.litSetting) private var lit
+
+    var body: some View { lit == setting ? Color.papoSelected : Color.papoRow }
+}
+
+private nonisolated struct SoughtSettingKey: EnvironmentKey {
+    static let defaultValue: Setting? = nil
+}
+
+private nonisolated struct LitSettingKey: EnvironmentKey {
+    static let defaultValue: Setting? = nil
+}
+
+extension EnvironmentValues {
+    /// The row that the search leads to, for the page that it is on.
+    nonisolated var soughtSetting: Setting? {
+        get { self[SoughtSettingKey.self] }
+        set { self[SoughtSettingKey.self] = newValue }
+    }
+
+    /// The row that is lit now.
+    fileprivate nonisolated var litSetting: Setting? {
+        get { self[LitSettingKey.self] }
+        set { self[LitSettingKey.self] = newValue }
+    }
+}

@@ -37,6 +37,8 @@ enum Place: Identifiable {
 enum Page: Hashable {
     /// Opens at `message`, or at the newest one without it or when it is not found.
     case conversation(account: FfiAccountId, channelId: String, message: ConversationGoal? = nil)
+    /// With the row that the search leads to.
+    case settings(SettingsPlace, account: FfiAccountId, sought: Setting? = nil)
 }
 
 @Observable

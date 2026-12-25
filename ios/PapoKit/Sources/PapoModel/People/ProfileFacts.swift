@@ -9,12 +9,7 @@ extension FfiProfileItem {
     public var about: String? { description?.statement }
 
     /// When the account was made. Nil when the server does not say, or in a way nobody can read.
-    public var joined: Date? {
-        // The parser takes no more than three digits of a second's parts, and the server writes six.
-        memberSince.flatMap { text in
-            try? Date(text.replacing(/\.\d+/, with: ""), strategy: .iso8601)
-        }
-    }
+    public var joined: Date? { memberSince.flatMap(Date.init(served:)) }
 }
 
 extension FfiListedMember {

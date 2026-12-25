@@ -31,6 +31,7 @@ struct SettingsScreen: View {
         case .you: YouPage(account: account)
         case .privacy: PrivacySettings(account: account)
         case .blockedPeople: BlockedPeopleSettings(account: account)
+        case .sessions: SessionSettings(account: account)
         case .conversations: ConversationSettings()
         }
     }

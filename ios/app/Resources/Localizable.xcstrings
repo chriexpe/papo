@@ -511,6 +511,16 @@
         }
       }
     },
+    "Active sessions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessões ativas"
+          }
+        }
+      }
+    },
     "Activities" : {
       "localizations" : {
         "pt-BR" : {
@@ -1022,6 +1032,16 @@
         }
       }
     },
+    "Change password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trocar senha"
+          }
+        }
+      }
+    },
     "Channels" : {
       "localizations" : {
         "pt-BR" : {
@@ -1392,6 +1412,16 @@
         }
       }
     },
+    "Couldn’t end the session." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para encerrar a sessão."
+          }
+        }
+      }
+    },
     "Couldn’t get the file. Try again." : {
       "localizations" : {
         "pt-BR" : {
@@ -1428,6 +1458,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível carregar o player."
+          }
+        }
+      }
+    },
+    "Couldn’t load the sessions." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para carregar as sessões."
           }
         }
       }
@@ -1815,6 +1855,17 @@
         }
       }
     },
+    "Created %@" : {
+      "comment" : "When a session began: a day and a time",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criada em %@"
+          }
+        }
+      }
+    },
     "Creating account…" : {
       "localizations" : {
         "pt-BR" : {
@@ -2027,6 +2078,37 @@
         }
       }
     },
+    "End session" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar sessão"
+          }
+        }
+      }
+    },
+    "End session …%@" : {
+      "comment" : "%@ is the end of the session’s ID",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar sessão …%@"
+          }
+        }
+      }
+    },
+    "End this session?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar esta sessão?"
+          }
+        }
+      }
+    },
     "Ends @%@’s session on this device." : {
       "comment" : "A username",
       "localizations" : {
@@ -2034,6 +2116,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encerra a sessão de @%@ neste aparelho."
+          }
+        }
+      }
+    },
+    "Expires %@" : {
+      "comment" : "When a session or a link ends: a day and a time",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expira em %@"
           }
         }
       }
@@ -2861,6 +2954,16 @@
         }
       }
     },
+    "New password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senha nova"
+          }
+        }
+      }
+    },
     "New random name" : {
       "localizations" : {
         "pt-BR" : {
@@ -3119,6 +3222,16 @@
         }
       }
     },
+    "Only for @%@ on %@. Your other sessions will be signed out." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vale só para @%1$@ em %2$@. As outras sessões serão encerradas."
+          }
+        }
+      }
+    },
     "Only the picture, under a random name" : {
       "localizations" : {
         "pt-BR" : {
@@ -3343,6 +3456,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Senha"
+          }
+        }
+      }
+    },
+    "Password changed." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senha alterada."
+          }
+        }
+      }
+    },
+    "Password changed. Sign in again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senha alterada. Entre de novo."
           }
         }
       }
@@ -3640,6 +3773,16 @@
         }
       }
     },
+    "Refresh sessions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar sessões"
+          }
+        }
+      }
+    },
     "Remove" : {
       "comment" : "The button that removes a server from this device",
       "localizations" : {
@@ -3743,6 +3886,16 @@
         }
       }
     },
+    "Repeat password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetir senha"
+          }
+        }
+      }
+    },
     "Reply" : {
       "comment" : "A message's menu",
       "localizations" : {
@@ -3823,6 +3976,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cargos"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar"
           }
         }
       }
@@ -4126,12 +4289,33 @@
         }
       }
     },
+    "Session ended" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessão encerrada"
+          }
+        }
+      }
+    },
     "Session expired. Sign in again." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sessão expirada. Entre de novo."
+          }
+        }
+      }
+    },
+    "Session …%@" : {
+      "comment" : "%@ is the end of the session’s ID",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessão …%@"
           }
         }
       }
@@ -4376,6 +4560,16 @@
         }
       }
     },
+    "Stay signed in on this device" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar conectado neste aparelho"
+          }
+        }
+      }
+    },
     "Stays muted until you turn it back on" : {
       "comment" : "A channel",
       "localizations" : {
@@ -4459,6 +4653,16 @@
         }
       }
     },
+    "The device that uses it has to sign in again. It may be this iPhone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O aparelho que a usa vai ter que entrar de novo. Pode ser este iPhone."
+          }
+        }
+      }
+    },
     "The GIFs you send appear here." : {
       "localizations" : {
         "pt-BR" : {
@@ -4469,12 +4673,52 @@
         }
       }
     },
+    "The passwords don’t match." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As senhas não são iguais."
+          }
+        }
+      }
+    },
     "The server didn’t respond." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "O servidor não respondeu."
+          }
+        }
+      }
+    },
+    "The server didn’t respond. The password may have changed." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não respondeu. A senha pode ter mudado."
+          }
+        }
+      }
+    },
+    "The server doesn’t say which device a session is on, or which one is this iPhone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não diz em que aparelho está cada sessão, nem qual delas é a deste iPhone."
+          }
+        }
+      }
+    },
+    "The server wants a stronger password." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor exige uma senha mais forte."
           }
         }
       }

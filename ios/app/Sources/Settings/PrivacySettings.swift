@@ -9,6 +9,7 @@ struct PrivacySettings: View {
 
     @Environment(AppModel.self) private var model
     @State private var sheet: ServerSheet?
+    @State private var isChangingPassword = false
 
     var body: some View {
         SettingsPage(name: SettingsPlace.privacy.name) {
@@ -16,11 +17,20 @@ struct PrivacySettings: View {
                 link(.blockedPeople, to: .blockedPeople, line: blockedPeople)
             }
             Section("Sign-in") {
-                if let saved { signOut(saved) }
+                link(.sessions, to: .sessions, line: nil)
+                if let saved {
+                    changePassword
+                    signOut(saved)
+                }
             }
         }
         .serverSheet($sheet)
+        .sheet(isPresented: $isChangingPassword) {
+            PasswordPanel(account: account, username: saved?.username ?? "", server: server)
+        }
     }
+
+    private var server: String { model.serverName(of: account.id) ?? "" }
 
     private var saved: FfiSavedAccount? {
         model.accounts.accounts.first { $0.id == account.id }
@@ -39,18 +49,25 @@ struct PrivacySettings: View {
         .accessibilityIdentifier("settings-place")
     }
 
+    private var changePassword: some View {
+        Button {
+            isChangingPassword = true
+        } label: {
+            SettingsLabel(.changePassword).foregroundStyle(.primary)
+        }
+        .settingsRow(.changePassword)
+        .accessibilityIdentifier("change-password")
+    }
+
     private func signOut(_ saved: FfiSavedAccount) -> some View {
         Button {
-            sheet = .signOut(saved, serverName: model.serverName(of: account.id) ?? "")
+            sheet = .signOut(saved, serverName: server)
         } label: {
             SettingsLabel(
                 Setting.signOut.name, line: model.handle(of: saved.username, on: account.id)
             )
             .foregroundStyle(Color.papoDangerText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
         .settingsRow(.signOut)
         .accessibilityIdentifier("sign-out")
     }

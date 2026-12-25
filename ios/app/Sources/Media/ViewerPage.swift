@@ -115,15 +115,17 @@ struct ViewerPage: View {
 }
 
 extension FfiAttachment {
-    /// What VoiceOver calls the picture, which is at this place among those of its message.
+    var fileName: String { originalFileName ?? String(localized: "Unnamed") }
+}
+
+extension FfiAttachmentKind {
+    /// What VoiceOver calls the picture at this place among those of its message.
     func pictureName(at index: Int = 0, of count: Int = 1) -> String {
         if count == 1 {
-            return kind == .gif ? String(localized: "GIF") : String(localized: "Image")
+            return self == .gif ? String(localized: "GIF") : String(localized: "Image")
         }
-        return kind == .gif
+        return self == .gif
             ? String(localized: "GIF \(index + 1) of \(count)")
             : String(localized: "Image \(index + 1) of \(count)")
     }
-
-    var fileName: String { originalFileName ?? String(localized: "Unnamed") }
 }

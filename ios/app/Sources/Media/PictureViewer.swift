@@ -70,7 +70,7 @@ struct PictureViewer: View {
                     let picture = showing.pictures[index]
                     ViewerPage(
                         picture: picture,
-                        name: picture.pictureName(at: index, of: showing.pictures.count),
+                        name: picture.kind.pictureName(at: index, of: showing.pictures.count),
                         isCurrent: index == current,
                         preview: index == showing.first ? showing.preview : nil,
                         account: showing.account, covers: showing.covers, room: screen,

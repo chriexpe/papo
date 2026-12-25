@@ -61,9 +61,12 @@ public struct AlbumBox: Equatable, Sendable {
         more = Int(album.more)
     }
 
+    /// Whether this cell counts the pictures without one.
+    public func counts(in cell: Int) -> Bool { more > 0 && cell == cells.count - 1 }
+
     /// Which picture of the album a tap on a cell shows: its own, and on the cell that counts the rest
     /// the first of those.
     public func picture(tapped cell: Int) -> Int {
-        more > 0 && cell == cells.count - 1 ? cell + 1 : cell
+        counts(in: cell) ? cell + 1 : cell
     }
 }

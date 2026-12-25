@@ -16,7 +16,7 @@ struct AttachmentPicture: View {
     var body: some View {
         PictureRoom(size: attachment.mediaSize) { box in
             ReceivedPicture(
-                attachment: attachment, name: attachment.pictureName(), box: box,
+                attachment: attachment, name: attachment.kind.pictureName(), box: box,
                 covers: covers, account: account
             ) { image, place in
                 PictureViewer.show(

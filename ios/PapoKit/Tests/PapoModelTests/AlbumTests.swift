@@ -99,8 +99,10 @@ import Testing
 
     @Test func theLastCellLeadsToTheFirstPictureWithoutOne() throws {
         let four = try #require(AlbumBox(count: 4, columnWidth: 300))
-        #expect(four.more == 0 && four.picture(tapped: 3) == 3)
+        #expect(!four.counts(in: 3) && four.picture(tapped: 3) == 3)
         let six = try #require(AlbumBox(count: 6, columnWidth: 300))
-        #expect(six.more == 2 && six.picture(tapped: 3) == 4 && six.picture(tapped: 2) == 2)
+        #expect(
+            six.more == 2 && six.counts(in: 3) && six.picture(tapped: 3) == 4
+                && six.picture(tapped: 2) == 2)
     }
 }

@@ -73,6 +73,21 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aListedConversationThatTheServerHidIsReopened() async throws {
+        try await withProofServer { proof, session in
+            _ = try await proof.setDirectConversations(server: .primary, members: [1])
+            try await withList(proof, session) { list, member in
+                try await eventually { !list.conversations.isEmpty }
+                // Tells nobody.
+                _ = try await proof.setDirectConversations(server: .primary, members: [])
+                _ = try await list.reopen(with: member, from: session, within: .seconds(10))
+                _ = try await session.operations().refreshMetadata(scope: .social)
+                #expect(list.conversations.map(\.userId) == [member])
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aRefusalIsNotAFailure() async throws {
         try await withProofServer { proof, session in
             try await withList(proof, session) { list, member in

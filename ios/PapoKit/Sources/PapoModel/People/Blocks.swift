@@ -38,10 +38,11 @@ public final class Blocks {
 
     /// Blocks this person, or takes the block back. What the server took is followed by
     /// `afterwards`, with which the change ends. Does nothing when it is so already or while an
-    /// earlier change is on its way. Throws when the server did not take it, or did not answer.
+    /// earlier change is on its way. Throws when the server did not take it, or did not answer, and
+    /// what `afterwards` throws.
     func set(
         _ isBlocked: Bool, _ userId: String, by session: FfiSession,
-        afterwards: () async -> Void
+        afterwards: () async throws -> Void
     ) async throws {
         guard contains(userId) != isBlocked, !isChanging(userId) else { return }
         changing[userId] = isBlocked
@@ -56,6 +57,6 @@ public final class Blocks {
             people.remove(userId)
             await session.readAgain(.social, after: result.refresh)
         }
-        await afterwards()
+        try await afterwards()
     }
 }

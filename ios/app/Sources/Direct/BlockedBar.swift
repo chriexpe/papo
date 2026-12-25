@@ -40,7 +40,7 @@ struct BlockedBar: View {
         if account.blocks.isChanging(person) {
             ProgressView().frame(width: 44, height: 44)
         } else {
-            LinkButton(name: "Unblock") { model.setBlocked(false, person, by: account) }
+            LinkButton(name: "Unblock") { model.perform(.unblock, on: person, by: account) }
                 .accessibilityLabel("Unblock \(name)")
                 .accessibilityIdentifier("unblock")
         }

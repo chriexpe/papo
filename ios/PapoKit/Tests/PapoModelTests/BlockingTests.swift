@@ -100,6 +100,30 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func anUnblockSaysWhenTheConversationDoesNotComeBack() async throws {
+        try await withProofServer { proof, session in
+            _ = try await proof.setDirectConversations(server: .primary, members: [1])
+            try await withDirect(proof) { direct in
+                let (account, member) = try await direct.account(of: session)
+                let deaf = DirectList()
+                let listening = Task { await deaf.follow(direct.accounts) }
+                try await eventually { !deaf.conversations.isEmpty }
+                try await deaf.setBlocked(true, member, by: account)
+                _ = try await proof.setDirectConversations(server: .primary, members: [])
+                try await eventually { deaf.conversations.isEmpty }
+                // From here on it hears of nothing that is listed.
+                listening.cancel()
+                await listening.value
+                await #expect(throws: OpeningDirectFailure.failed) {
+                    try await deaf.setBlocked(
+                        false, member, by: account, within: .milliseconds(50))
+                }
+                #expect(!account.blocks.contains(member) && !account.blocks.isChanging(member))
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aBlockThatTheServerDoesNotTakeChangesNothing() async throws {
         try await withProofServer { proof, session in
             try await withDirect(proof) { direct in

@@ -51,7 +51,7 @@ struct DirectRow: View {
                 Label("Profile", image: "user")
             }
             Button {
-                model.setBlocked(true, conversation.userId, by: account)
+                model.perform(.block, on: conversation.userId, by: account)
             } label: {
                 Label("Block", image: "block")
             }

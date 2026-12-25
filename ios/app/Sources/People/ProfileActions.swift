@@ -15,8 +15,7 @@ struct ProfileActions: View {
 
     @Environment(AppModel.self) private var model
     @State private var opener = ConversationOpener()
-    /// The change of the block that did not go through: true for blocking, false for the way back.
-    @State private var failedBlock: Bool?
+    @State private var blocking = ProfileBlocking()
     @State private var isCopied = false
 
     private var isYou: Bool { userId == account.id.userId }
@@ -49,15 +48,15 @@ struct ProfileActions: View {
             if let problem = opener.problem {
                 line(problem, tryAgain: talk)
             }
-            // The server may have taken it all the same, and told so later.
-            if let failedBlock, failedBlock != isBlocked {
-                let problem = FeedbackLine(
-                    text: failedBlock ? "Couldn’t block them." : "Couldn’t unblock them.",
-                    action: .tryAgain)
-                line(problem) { setBlocked(failedBlock) }
+            if let failed = blocking.failed, !isSettled(failed) {
+                line(FeedbackLine(text: failed.problem, action: .tryAgain)) { perform(failed) }
             }
         }
-        .onDisappear { opener.cancel() }
+        .onAppear { blocking.appear() }
+        .onDisappear {
+            opener.cancel()
+            blocking.disappear()
+        }
         .task(id: isCopied) {
             guard isCopied, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
             isCopied = false
@@ -68,7 +67,7 @@ struct ProfileActions: View {
     private var block: some View {
         let isChanging = account.blocks.isChanging(userId)
         return Button {
-            setBlocked(!isBlocked)
+            perform(isBlocked ? .unblock : .block)
         } label: {
             ActionRow(
                 icon: "block",
@@ -93,15 +92,18 @@ struct ProfileActions: View {
         opener.open(with: userId, of: account, in: model, close: close)
     }
 
-    /// Goes on when the panel closes: the person decided it.
-    private func setBlocked(_ blocks: Bool) {
-        failedBlock = nil
-        Task {
-            do {
-                try await model.direct.setBlocked(blocks, userId, by: account)
-            } catch {
-                failedBlock = blocks
-            }
+    private func perform(_ step: BlockingStep) {
+        // Nobody wants to land in the conversation with whom they just blocked.
+        opener.cancel()
+        blocking.perform(step, on: userId, by: account, in: model)
+    }
+
+    /// Whether it is so by now. The server may have taken what it did not answer, and tell so later.
+    private func isSettled(_ step: BlockingStep) -> Bool {
+        switch step {
+        case .block: isBlocked
+        case .unblock: !isBlocked
+        case .reopen: false
         }
     }
 

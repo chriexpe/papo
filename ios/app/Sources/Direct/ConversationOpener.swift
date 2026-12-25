@@ -24,7 +24,6 @@ final class ConversationOpener {
         close: @escaping () -> Void
     ) {
         cancel()
-        problem = nil
         person = Person(account: account.id, userId: userId)
         opening = Task {
             do {
@@ -48,9 +47,11 @@ final class ConversationOpener {
         return FeedbackLine(text: "Couldn’t open the conversation.", action: .tryAgain)
     }
 
-    /// For a page that goes: whoever went on does not want to land in the conversation.
+    /// For whoever went on and does not want to land in the conversation any more. Also forgets what
+    /// went wrong before.
     func cancel() {
         opening?.cancel()
         person = nil
+        problem = nil
     }
 }

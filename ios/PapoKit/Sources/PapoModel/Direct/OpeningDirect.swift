@@ -21,7 +21,15 @@ extension DirectList {
         let account = session.account()
         let known = conversations.first { $0.userId == userId && $0.account == account }
         if let known { return known.channelId }
+        return try await reopen(with: userId, from: session, within: limit)
+    }
 
+    /// Like `open`, but asks the server also when the conversation is listed. The server can have
+    /// hidden it since.
+    func reopen(
+        with userId: String, from session: FfiSession, within limit: Duration
+    ) async throws -> String {
+        let account = session.account()
         let channelId = try await Self.request(userId, from: session)
         try Task.checkCancellation()
         guard await isListed(channelId, of: account, within: limit) else {

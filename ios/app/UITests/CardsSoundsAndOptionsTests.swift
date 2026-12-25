@@ -116,6 +116,13 @@ import XCTest
     // MARK: Sounds
 
     private func listen() throws {
+        let sound = app.descendants(matching: .any)
+            .matching(
+                NSPredicate(
+                    format: "identifier == %@ OR identifier == %@", "sound-asking", "sound-player")
+            ).firstMatch
+        XCTAssert(sound.waitForExistence(timeout: patience), "the sounds arrive")
+        let height = sound.frame.height
         XCTAssert(
             named("sound-player").waitForExistence(timeout: patience), "a sound can be played")
         XCTAssert(
@@ -123,6 +130,9 @@ import XCTest
             "iOS answers for each sound")
         // Every iPhone plays an M4A. What it does with Ogg Opus is for the pictures to tell.
         XCTAssert(player(of: song).exists, "the M4A can be played")
+        XCTAssert(
+            abs(player(of: song).frame.height - height) < 1,
+            "it was as high before iOS answered")
         let takesRecording = player(of: recording).exists
         if takesRecording {
             keep("sounds, Ogg Opus has a player")

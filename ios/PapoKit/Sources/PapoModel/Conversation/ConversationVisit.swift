@@ -233,8 +233,13 @@ public final class ConversationVisit {
         }
     }
 
-    /// Stays where the reader is.
+    /// Stays where the reader is, which is at the newest message when nothing shows yet.
     public func cancelJourney() {
+        stopTravelling()
+        if stage == nil { open(.newest, at: .newest) }
+    }
+
+    private func stopTravelling() {
         travelling?.cancel()
         travelling = nil
         journey = nil
@@ -285,7 +290,7 @@ public final class ConversationVisit {
     private func travel(
         as journey: Journey?, _ body: @escaping @MainActor () async throws -> Void
     ) {
-        cancelJourney()
+        stopTravelling()
         failedJourney = nil
         self.journey = journey
         travelling = Task {
@@ -331,10 +336,15 @@ public final class ConversationVisit {
     /// Without a journey nobody waits for it: the conversation is opening, or the reader came to the
     /// newest message on foot and is asked nothing.
     private func gaveUp(_ error: any Error) {
+        let failed = journey
         travelling = nil
-        failedJourney = journey
         journey = nil
-        if stage == nil { failure = error }
+        if stage == nil {
+            // One message that cannot be shown does not keep the conversation from opening.
+            if failed == nil { failure = error } else { open(.newest, at: .newest) }
+        }
+        // Last, since setting out again forgets it.
+        failedJourney = failed
     }
 
     private func follow(_ window: ConversationWindow) async {

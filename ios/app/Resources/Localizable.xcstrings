@@ -966,6 +966,16 @@
         }
       }
     },
+    "Couldn’t mark the channel as read." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para marcar o canal como lido."
+          }
+        }
+      }
+    },
     "Couldn’t mark them as read." : {
       "localizations" : {
         "pt-BR" : {
@@ -1707,6 +1717,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marcar tudo como lido"
+          }
+        }
+      }
+    },
+    "Mark as read" : {
+      "comment" : "A channel",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar como lido"
           }
         }
       }

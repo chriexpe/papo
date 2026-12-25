@@ -71,6 +71,19 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func markingTheChannelAsReadForgetsWhatWasSkipped() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            _ = try await arriveUnseen(40, proof, session, channel)
+            try await OpenAccount(session).markRead(channelId: channel)
+            try await session.withDrawnConversation(channel, at: .newest) { window, _ in
+                try await eventually { window.reading != nil }
+                #expect(window.reading?.catchUp == nil)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func whatWasSkippedGetsLessAsItIsRead() async throws {
         try await withSkipped(18) { window, screen, new in
             try await eventually { window.catchUp?.remaining == 8 }

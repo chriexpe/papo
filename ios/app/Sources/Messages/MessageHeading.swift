@@ -25,7 +25,9 @@ struct MessageHeading: View {
                 if author.isApp { AppBadge() }
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let sentAt { Text(sentAt, format: showsDay ? .messageDay : .messageTime) }
+                if let sentAt, showsTime {
+                    Text(sentAt, format: showsDay ? .messageDay : .messageTime)
+                }
                 if isEdited { Text("edited") }
             }
             .font(.caption)
@@ -45,10 +47,13 @@ struct MessageHeading: View {
         [
             author.shownName,
             author.isApp ? String(localized: "APP") : nil,
-            sentAt?.formatted(showsDay ? .messageDay : .messageTime),
+            showsTime ? sentAt?.formatted(showsDay ? .messageDay : .messageTime) : nil,
             isEdited ? String(localized: "edited") : nil,
         ].compactMap(\.self).joined(separator: ", ")
     }
+
+    /// Where the day is said, the message is away from the conversation that would show when it was.
+    private var showsTime: Bool { showsDay || Look.drawn.messages.showsTimes }
 
     private var opensPerson: (() -> Void)? {
         guard let openPerson, let person = author.personId else { return nil }
@@ -76,7 +81,7 @@ struct EditedLine: View {
     var body: some View {
         HStack(spacing: 4) {
             Text("edited")
-            if let sentAt {
+            if let sentAt, Look.drawn.messages.showsTimes {
                 Text(verbatim: "·").accessibilityHidden(true)
                 Text(sentAt, format: .messageTime)
             }

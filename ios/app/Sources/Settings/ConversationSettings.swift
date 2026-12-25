@@ -20,6 +20,10 @@ struct ConversationSettings: View {
             Section("In the conversation") {
                 Toggle(isOn: $settings.opensAtNewest) { SettingsLabel(.opensAtNewest) }
                     .settingsRow(.opensAtNewest)
+                Toggle(isOn: $settings.messages.showsTimes) { SettingsLabel(.showsTimes) }
+                    .settingsRow(.showsTimes)
+                Toggle(isOn: $settings.messages.showsAvatars) { SettingsLabel(.showsAvatars) }
+                    .settingsRow(.showsAvatars)
                 Toggle(isOn: $settings.showsHourglass) { SettingsLabel(.showsHourglass) }
                     .settingsRow(.showsHourglass)
                 Toggle(isOn: $settings.showsDescription) { SettingsLabel(.showsDescription) }

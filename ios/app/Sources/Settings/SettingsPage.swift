@@ -10,6 +10,8 @@ struct SettingsPage<Content: View>: View {
 
     @Environment(\.soughtSetting) private var sought
     @State private var lit: Setting?
+    /// Not once more when the person comes back from a page further inside.
+    @State private var wasLit = false
 
     var body: some View {
         ScrollViewReader { list in
@@ -23,8 +25,8 @@ struct SettingsPage<Content: View>: View {
     }
 
     private func lightSought(in list: ScrollViewProxy) async {
-        // Not once more when the person comes back from a page further inside.
-        guard let sought, lit == nil else { return }
+        guard let sought, !wasLit else { return }
+        wasLit = true
         list.scrollTo(sought, anchor: .center)
         lit = sought
         try? await Task.sleep(for: .seconds(2.2))

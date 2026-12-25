@@ -5,10 +5,8 @@ import PapoModel
 import SwiftUI
 
 struct MessageRowView: View {
-    /// Between the messages of two people, in the row of the lower one.
-    static let gapAboveGroup: CGFloat = 14
-
     let row: MessageRow
+    /// Whether it follows a message of the same person, whose name then stands for both.
     let continuesGroup: Bool
     let account: OpenAccount
     /// Nil where the message shows by itself: without what can be done with it, what became of it,
@@ -20,8 +18,6 @@ struct MessageRowView: View {
 
     @Environment(AppModel.self) private var model
 
-    private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-
     var body: some View {
         let author = account.people.author(of: row)
         let names = account.people.names(
@@ -29,34 +25,25 @@ struct MessageRowView: View {
         let menu = actions.map {
             MessageMenu(row: row, names: names, account: account, actions: $0)
         }
-        let highlight = actions == nil ? nil : row.highlight
-        HStack(alignment: .top, spacing: 12) {
-            if continuesGroup {
-                Color.clear.frame(width: 44, height: 1)
-            } else {
-                Tile(name: author.shownName, size: 44, picture: author.picture, account: account)
-                    .leading(to: author.personId, open: actions?.openPerson)
+        MessageRowShape(
+            continuesGroup: continuesGroup, highlight: actions == nil ? nil : row.highlight,
+            isAlone: actions == nil
+        ) {
+            Tile(name: author.shownName, size: 44, picture: author.picture, account: account)
+                .leading(to: author.personId, open: actions?.openPerson)
+        } words: {
+            if !continuesGroup {
+                MessageHeading(
+                    author: author, sentAt: row.sentAt, isEdited: row.isEdited,
+                    showsDay: showsDay, openPerson: actions?.openPerson)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                if !continuesGroup {
-                    MessageHeading(
-                        author: author, sentAt: row.sentAt, isEdited: row.isEdited,
-                        showsDay: showsDay, openPerson: actions?.openPerson)
-                }
-                parts(names)
-                if let menu { aftermath(menu) }
-            }
+            parts(names)
+            if let menu { aftermath(menu) }
         }
         .modifier(GoingAway(isGoing: row.deletion == .underWay))
-        .padding(.horizontal, 12)
-        .padding(.vertical, highlight == nil ? 1 : 6)
         .accessibilityActions { if let menu { MessageSpokenActions(menu: menu) } }
         .peopleInText(open: actions?.openPerson) { model.openLink($0, of: account.id) }
         .environment(\.messageId, row.lastingId)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(highlight?.colour ?? .clear, in: shape)
-        .padding(.horizontal, 4)
-        .padding(.top, continuesGroup || actions == nil ? 0 : Self.gapAboveGroup)
     }
 
     @ViewBuilder private func parts(_ names: MentionNames) -> some View {
@@ -109,14 +96,4 @@ struct MessageRowView: View {
 
 extension MessageAuthor {
     var shownName: String { name ?? String(localized: "Someone") }
-}
-
-extension MessageRow.Highlight {
-    fileprivate var colour: Color {
-        switch self {
-        case .mention: .papoMention
-        case .everyone: .papoEveryone
-        case .reply: .papoReply
-        }
-    }
 }

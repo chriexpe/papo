@@ -19,6 +19,14 @@ public final class DeviceSettings {
     /// Whether the messages that a jump to the newest skipped are kept in mind and led back to.
     public var showsHourglass: Bool { didSet { keep(showsHourglass, as: .showsHourglass) } }
 
+    public var appearance: Appearance { didSet { keep(appearance.stored, as: .appearance) } }
+
+    public var messages: MessageLook { didSet { keep(messages.stored, as: .messages) } }
+
+    /// How many steps larger than the iPhone's own text Papo's is, or smaller when negative.
+    public var textSizeSteps: Int { didSet { keep(textSizeSteps, as: .textSizeSteps) } }
+    public static let mostTextSizeSteps = 3
+
     /// Whether pictures, sounds and films go without their metadata, and under a random name, unless
     /// the person decides otherwise for one of them. It counts for a file when it is attached.
     public var anonymizesAttachments: Bool {
@@ -50,6 +58,9 @@ public final class DeviceSettings {
         case animatesPictures = "settings.animatesPictures"
         case videoSpace = "settings.videoSpaceMegabytes"
         case cardLinks = "settings.cardLinks"
+        case appearance = "settings.appearance"
+        case messages = "settings.messages"
+        case textSizeSteps = "settings.textSizeSteps"
     }
 
     @ObservationIgnored private let store: UserDefaults
@@ -65,6 +76,10 @@ public final class DeviceSettings {
         videoSpace =
             store.choice(Key.videoSpace.rawValue).flatMap(VideoSpace.init(megabytes:)) ?? .half
         cardLinks = store.choice(Key.cardLinks.rawValue).flatMap(CardLinks.init) ?? .inCard
+        appearance = Appearance(stored: store.choice(Key.appearance.rawValue) ?? [:])
+        messages = MessageLook(stored: store.choice(Key.messages.rawValue) ?? [:])
+        let most = Self.mostTextSizeSteps
+        textSizeSteps = min(max(store.choice(Key.textSizeSteps.rawValue) ?? 0, -most), most)
     }
 
     private func keep(_ value: Any, as key: Key) {

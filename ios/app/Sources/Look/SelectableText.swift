@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SelectableText: UIViewRepresentable {
     let words: AttributedString
+    var link = Color.papoLink
     let open: (_ link: URL) -> Void
 
     func makeCoordinator() -> LinksInText { LinksInText() }
@@ -19,12 +20,12 @@ struct SelectableText: UIViewRepresentable {
         view.textContainerInset = .zero
         view.textContainer.lineFragmentPadding = 0
         view.adjustsFontForContentSizeCategory = true
-        view.linkTextAttributes = [.foregroundColor: UIColor(Color.papoLink)]
         return view
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.open = open
+        view.linkTextAttributes = [.foregroundColor: UIColor(link)]
         let text = NSMutableAttributedString(attributedString: NSAttributedString(words))
         // Setting it again would end a selection.
         guard view.text != text.string else { return }

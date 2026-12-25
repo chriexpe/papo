@@ -12,25 +12,24 @@ final class MessageCell: UICollectionViewCell {
     private var wantedHeight: CGFloat?
     /// The height of the row alone, which ends where the cell does.
     private var rowHeight: CGFloat = 0
-    private var shapeInsets = EdgeInsets()
+    private var shapeInsets: () -> EdgeInsets = { EdgeInsets() }
 
     /// A hosted row adds the part of the bars that it lies under to its own height. The list goes
     /// on behind both bars, so its rows must not hear of them.
     override var safeAreaInsets: UIEdgeInsets { .zero }
 
-    /// `shapeInsets` say where the shape lies in which the row is lifted. `showsNewLine` puts the
+    /// `shapeInsets` say where the shape lies in which the row is lifted, when it is. `showsNewLine` puts the
     /// "New messages" line above the row. `resized` is called when the two have another height than
     /// before, also the first time.
     func show(
-        _ row: some View, id: some Hashable, shapeInsets: EdgeInsets, showsNewLine: Bool,
-        resized: @escaping () -> Void
+        _ row: some View, id: some Hashable, shapeInsets: @escaping () -> EdgeInsets,
+        showsNewLine: Bool, resized: @escaping () -> Void
     ) {
         wantedHeight = nil
         self.shapeInsets = shapeInsets
         contentConfiguration = UIHostingConfiguration {
             VStack(spacing: 0) {
-                // The cells do not inherit the app's tint.
-                if showsNewLine { NewMessagesDivider().tint(.papoLink) }
+                if showsNewLine { NewMessagesDivider() }
                 row.onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height
                 } action: { [weak self] height in
@@ -57,6 +56,7 @@ final class MessageCell: UICollectionViewCell {
     /// where nothing can be lifted.
     var lifted: UITargetedPreview? {
         guard window != nil else { return nil }
+        let shapeInsets = shapeInsets()
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = UIColor(Color.papoContent)
         parameters.visiblePath = UIBezierPath(

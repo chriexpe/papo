@@ -16,7 +16,7 @@ final class AppModel {
     let shown: ShownServer
     let badges = ServerBadges()
     let outcomes = Outcomes()
-    let settings = DeviceSettings()
+    let settings: DeviceSettings
     let links = LinkTrust()
     let search: PlaceSearch
     let navigation: Navigation
@@ -31,8 +31,9 @@ final class AppModel {
     /// The app went to the background since it was last in front. Control Center only covers it.
     @ObservationIgnored private var wasAway = false
 
-    init(client: FfiClient, searchesGifs: Bool) {
+    init(client: FfiClient, settings: DeviceSettings, searchesGifs: Bool) {
         self.client = client
+        self.settings = settings
         self.searchesGifs = searchesGifs
         accounts = Accounts(client: client)
         open = OpenAccounts(settings: settings)

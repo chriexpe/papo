@@ -16,7 +16,7 @@ struct PictureEditor: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // The same in both looks: it is about the picture.
-                .screenColour(Color(dark: 0x0B0C0E, light: 0x0B0C0E))
+                .background { Color.black.ignoresSafeArea() }
                 .navigationTitle(Text(verbatim: editing.picture.setting.name))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

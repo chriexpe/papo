@@ -29,6 +29,11 @@ impl From<[u8; 3]> for FfiRgb {
         }
     }
 }
+impl From<FfiRgb> for [u8; 3] {
+    fn from(value: FfiRgb) -> Self {
+        [value.red, value.green, value.blue]
+    }
+}
 
 /// Backend role label in its original summary order.
 #[derive(Clone, uniffi::Record)]

@@ -41,6 +41,7 @@ final class FieldEditor: NSObject {
         let view = WritingView()
         view.delegate = self
         self.view = view
+        looks = nil
         dressed = nil
         return view
     }
@@ -51,10 +52,13 @@ final class FieldEditor: NSObject {
     func show(
         _ shown: ShownText, of composer: Composer, in looks: Looks, isWriting: Binding<Bool>
     ) {
+        let looksNew = self.looks != looks
         self.composer = composer
         self.looks = looks
         self.isWriting = isWriting
         guard let view else { return }
+        // SwiftUI's tint does not reach it.
+        if looksNew { view.tintColor = looks.fonts.tint }
         view.makeRoom(forLinesOf: looks.fonts.plain)
 
         let replaced = TextChange(from: view.shown.written, to: shown.written)

@@ -58,6 +58,8 @@ struct YouPage: View {
         }
         Section("App") {
             link(
+                .appearance, line: String(localized: "Theme, colours and spacing"), icon: "palette")
+            link(
                 .conversations, line: String(localized: "Writing, reading, media"), icon: "chat")
             link(.general, line: String(localized: "Language, links"), icon: "gear")
             link(

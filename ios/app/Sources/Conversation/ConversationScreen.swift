@@ -23,7 +23,7 @@ struct ConversationScreen: View {
                 )
                 .id(ObjectIdentifier(account))
             } else {
-                WithoutAccount(account: account, ground: .papoContent)
+                WithoutAccount(account: account, ground: .content)
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)

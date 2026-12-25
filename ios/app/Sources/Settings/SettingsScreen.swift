@@ -20,7 +20,7 @@ struct SettingsScreen: View {
                     .environment(\.soughtSetting, sought)
                     .id(ObjectIdentifier(account))
             } else {
-                WithoutAccount(account: account, ground: .papoSidebar)
+                WithoutAccount(account: account, ground: .sidebar)
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -37,6 +37,9 @@ struct SettingsScreen: View {
         case .general: GeneralSettings(account: account.id)
         case .trustedDomains: TrustedDomains()
         case .diagnostics: DiagnosticsPage(account: account, client: model.client)
+        case .appearance: AppearanceSettings(account: account.id)
+        case .background: BackgroundSettings()
+        case .highlights: HighlightSettings()
         }
     }
 }

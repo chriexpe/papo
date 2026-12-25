@@ -37,6 +37,25 @@ import Testing
         }
     }
 
+    @Test func theLayoutOfMessagesOutlivesTheApp() throws {
+        try withStore { store in
+            var chosen = MessageLook()
+            chosen.spacing = .extraCompact
+            chosen.groupsMessages = false
+            chosen.showsTimes = false
+            DeviceSettings(store: store).messages = chosen
+            #expect(DeviceSettings(store: store).messages == chosen)
+        }
+    }
+
+    @Test func textIsNeverMoreStepsAwayThanCanBeChosen() throws {
+        try withStore { store in
+            #expect(DeviceSettings(store: store).textSizeSteps == 0)
+            store.set(9, forKey: "settings.textSizeSteps")
+            #expect(DeviceSettings(store: store).textSizeSteps == 3)
+        }
+    }
+
     @Test func somethingElseUnderTheNameIsNoChoice() throws {
         try withStore { store in
             store.set("no", forKey: "settings.showsHourglass")

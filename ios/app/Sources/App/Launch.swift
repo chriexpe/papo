@@ -13,10 +13,16 @@ final class Launch {
         case failed
     }
 
+    let settings = DeviceSettings()
     private(set) var state = State.opening
 
     /// A recovery link that opened the app, until the client is open.
     private var recoveryLink: String?
+
+    init() {
+        Look.drawn.draw(settings.appearance)
+        Look.drawn.draw(settings.messages)
+    }
 
     /// Nil until the client is open.
     var model: AppModel? {
@@ -47,7 +53,8 @@ final class Launch {
             let client = try await FfiClient.opened { [config] in
                 try FfiClient.open(config: config, store: KeychainStore())
             }
-            let model = AppModel(client: client, searchesGifs: searchesGifs)
+            let model = AppModel(
+                client: client, settings: settings, searchesGifs: searchesGifs)
             state = .open(model)
             if let link = recoveryLink { model.recover(link: link) }
             recoveryLink = nil
@@ -81,16 +88,26 @@ struct LaunchView: View {
         ZStack {
             switch launch.state {
             case .opening:
-                Color.papoSidebar.ignoresSafeArea()
+                ScreenGround.sidebar.ignoresSafeArea()
             case .open(let model):
                 RootView().environment(model)
             case .failed:
                 Notice("Papo couldn’t open its data on this device.") {
                     Button("Retry") { Task { await launch.open() } }
                 }
-                .screenColour(.papoSidebar)
+                .screenGround(.sidebar)
             }
         }
+        .tint(.papoLink)
+        .preferredColorScheme(Look.drawn.scheme)
+        .onChange(of: launch.settings.appearance) { _, chosen in Look.drawn.draw(chosen) }
+        .onChange(of: launch.settings.messages) { _, chosen in Look.drawn.draw(chosen) }
+        .onChange(of: launch.settings.textSizeSteps, initial: true) { _, steps in
+            TextSize.apply(steps: steps)
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)
+        ) { _ in TextSize.apply(steps: launch.settings.textSizeSteps) }
         .task { await launch.open() }
     }
 }

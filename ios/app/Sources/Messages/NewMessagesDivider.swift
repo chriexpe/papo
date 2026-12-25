@@ -2,16 +2,17 @@
 
 import SwiftUI
 
+/// In the list's cells, which do not inherit the app's tint.
 struct NewMessagesDivider: View {
     var body: some View {
         HStack(spacing: 10) {
             line
             Text("New messages")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.tint)
+                .foregroundStyle(Color.papoLink)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 2)
-                .background(.tint.opacity(0.14), in: .capsule)
+                .background(Color.papoLink.opacity(0.14), in: .capsule)
                 .fixedSize()
             line
         }
@@ -23,6 +24,6 @@ struct NewMessagesDivider: View {
     }
 
     private var line: some View {
-        Rectangle().fill(.tint.opacity(0.45)).frame(height: 1)
+        Rectangle().fill(Color.papoLink.opacity(0.45)).frame(height: 1)
     }
 }

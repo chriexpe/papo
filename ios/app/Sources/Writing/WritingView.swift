@@ -17,8 +17,6 @@ final class WritingView: UITextView {
     init() {
         super.init(frame: .zero, textContainer: nil)
         backgroundColor = .clear
-        // SwiftUI's tint does not reach it.
-        tintColor = UIColor(Color.papoLink)
         textContainer.lineFragmentPadding = 0
         contentInsetAdjustmentBehavior = .never
         // Else a tap on the clock would scroll neither it nor the messages.

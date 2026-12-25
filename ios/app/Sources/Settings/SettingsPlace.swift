@@ -4,6 +4,7 @@ import Foundation
 
 enum SettingsPlace: Hashable {
     case you, profile, privacy, blockedPeople, sessions
+    case appearance, background, highlights
     case conversations, general, trustedDomains, diagnostics
 
     var name: String {
@@ -13,6 +14,9 @@ enum SettingsPlace: Hashable {
         case .privacy: String(localized: "Privacy and security")
         case .blockedPeople: String(localized: "Blocked people")
         case .sessions: String(localized: "Active sessions")
+        case .appearance: String(localized: "Appearance")
+        case .background: String(localized: "Background colour")
+        case .highlights: String(localized: "Message highlights")
         case .conversations: String(localized: "Conversations")
         case .general: String(localized: "General")
         case .trustedDomains: String(localized: "Trusted domains")
@@ -25,8 +29,9 @@ enum SettingsPlace: Hashable {
 enum Setting: Hashable, CaseIterable {
     case presence, photo, banner, displayName, statusMessage, about, typingPhrase
     case blockedPeople, anonymizesAttachments, sessions, changePassword, signOut
+    case theme, accent, background, highlights, messageSpacing, groupsMessages, textSize
     case sendsOnReturn, mentionsWhenReplying
-    case opensAtNewest, showsHourglass, showsDescription
+    case opensAtNewest, showsTimes, showsAvatars, showsHourglass, showsDescription
     case animatesPictures, videoSpace, cardLinks
     case language, confirmsLinks, trustedDomains
     case connection, reconnect, mediaCache, clearMediaCache, version
@@ -36,8 +41,10 @@ enum Setting: Hashable, CaseIterable {
         case .presence: .you
         case .photo, .banner, .displayName, .statusMessage, .about, .typingPhrase: .profile
         case .blockedPeople, .anonymizesAttachments, .sessions, .changePassword, .signOut: .privacy
-        case .sendsOnReturn, .mentionsWhenReplying, .opensAtNewest, .showsHourglass,
-            .showsDescription, .animatesPictures, .videoSpace, .cardLinks:
+        case .theme, .accent, .background, .highlights, .messageSpacing, .groupsMessages, .textSize:
+            .appearance
+        case .sendsOnReturn, .mentionsWhenReplying, .opensAtNewest, .showsTimes, .showsAvatars,
+            .showsHourglass, .showsDescription, .animatesPictures, .videoSpace, .cardLinks:
             .conversations
         case .language, .confirmsLinks, .trustedDomains: .general
         case .connection, .reconnect, .mediaCache, .clearMediaCache, .version: .diagnostics
@@ -58,9 +65,18 @@ enum Setting: Hashable, CaseIterable {
         case .sessions: SettingsPlace.sessions.name
         case .changePassword: String(localized: "Change password")
         case .signOut: String(localized: "Sign out")
+        case .theme: String(localized: "Theme")
+        case .accent: String(localized: "Accent")
+        case .background: SettingsPlace.background.name
+        case .highlights: SettingsPlace.highlights.name
+        case .messageSpacing: String(localized: "Message spacing")
+        case .groupsMessages: String(localized: "Group consecutive messages")
+        case .textSize: String(localized: "Text size")
         case .sendsOnReturn: String(localized: "Enter to send")
         case .mentionsWhenReplying: String(localized: "Mention when replying")
         case .opensAtNewest: String(localized: "Open at the newest message")
+        case .showsTimes: String(localized: "Show times")
+        case .showsAvatars: String(localized: "Show avatars")
         case .showsHourglass: String(localized: "Unread hourglass")
         case .showsDescription: String(localized: "Description when opening a channel")
         case .animatesPictures: String(localized: "Animate GIFs and emoji")
@@ -85,6 +101,7 @@ enum Setting: Hashable, CaseIterable {
         case .banner: String(localized: "The wide picture at the top of your profile")
         case .anonymizesAttachments:
             String(localized: "Pictures, audio and video: only the media, under a random name")
+        case .highlights: String(localized: "Colours of mentions and replies")
         case .sendsOnReturn: String(localized: "The keyboard’s return key sends")
         case .opensAtNewest: String(localized: "Off, you return where you left")
         case .showsHourglass: String(localized: "Blocks of skipped messages")
@@ -96,8 +113,9 @@ enum Setting: Hashable, CaseIterable {
         case .confirmsLinks: String(localized: "Ask before opening a site")
         case .clearMediaCache: String(localized: "Media will download again")
         case .displayName, .statusMessage, .about, .typingPhrase, .blockedPeople, .sessions,
-            .changePassword, .signOut, .mentionsWhenReplying, .cardLinks, .trustedDomains,
-            .connection, .reconnect, .mediaCache, .version:
+            .changePassword, .signOut, .theme, .accent, .background, .messageSpacing,
+            .groupsMessages, .textSize, .mentionsWhenReplying, .showsTimes, .showsAvatars,
+            .cardLinks, .trustedDomains, .connection, .reconnect, .mediaCache, .version:
             nil
         }
     }

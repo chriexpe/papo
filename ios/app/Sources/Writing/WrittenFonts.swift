@@ -7,11 +7,16 @@ struct WrittenFonts: Equatable {
     let textSize: DynamicTypeSize
     /// Of words without any look.
     let plain: UIFont
+    private let colours: LookColours
 
-    init(_ textSize: DynamicTypeSize) {
+    init(_ textSize: DynamicTypeSize, in colours: LookColours) {
         self.textSize = textSize
+        self.colours = colours
         plain = Self.font(.body, textSize)
     }
+
+    /// The caret, and what is selected.
+    var tint: UIColor { UIColor(colours.link) }
 
     var plainAttributes: [NSAttributedString.Key: Any] { attributes(of: WrittenLook.Style()) }
 
@@ -38,7 +43,7 @@ struct WrittenFonts: Equatable {
         var attributes: [NSAttributedString.Key: Any] = [
             .font: font(of: style), .foregroundColor: colour(of: style),
         ]
-        if style.isCode { attributes[.backgroundColor] = UIColor(Color.papoTile) }
+        if style.isCode { attributes[.backgroundColor] = UIColor(colours.tile) }
         if style.isStruckThrough {
             attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
         }
@@ -46,8 +51,8 @@ struct WrittenFonts: Equatable {
     }
 
     private func colour(of style: WrittenLook.Style) -> UIColor {
-        if style.isLink || style.isMention { return UIColor(Color.papoLink) }
-        return style.isQuoted ? UIColor(Color.papoMuted) : .label
+        if style.isLink || style.isMention { return UIColor(colours.link) }
+        return style.isQuoted ? UIColor(colours.muted) : .label
     }
 
     private func font(of style: WrittenLook.Style) -> UIFont {

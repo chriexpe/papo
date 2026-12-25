@@ -22,13 +22,13 @@ struct ChatsScreen: View {
     @ViewBuilder private var content: some View {
         switch model.shown.content(open: model.open, standing: standing) {
         case .loading:
-            Color.clear.screenColour(.papoSidebar)
+            Color.clear.screenGround(.sidebar)
         case .noServer:
             AddServerForm(welcomes: true) { model.shown.show($0) }
-                .screenColour(.papoSidebar)
+                .screenGround(.sidebar)
         case .signIn(let server, let account):
             SignInForm(server: server, account: account)
-                .screenColour(.papoSidebar)
+                .screenGround(.sidebar)
         case .connecting(let server, let account):
             PlaceScreen {
                 ServerTitle(face: model.face(of: server), sheet: $sheet)

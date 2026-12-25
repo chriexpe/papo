@@ -20,7 +20,7 @@ extension View {
     /// The top pill of a place, for the list that scrolls under it.
     func placeBar(@ViewBuilder title: () -> some View) -> some View {
         safeAreaBar(edge: .top) { TopPill(content: title) }
-            .screenColour(.papoSidebar)
+            .screenGround(.sidebar)
             .toolbarVisibility(.hidden, for: .navigationBar)
     }
 }

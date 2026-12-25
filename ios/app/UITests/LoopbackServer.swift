@@ -52,6 +52,21 @@ final class LoopbackServer: Sendable {
         return "Message 1000000:"
     }
 
+    /// Lets the account pin messages. Somebody pinned one of the first in the first channel already.
+    /// Gives how that one begins.
+    func keepPins() async throws -> String {
+        let early = 4
+        try await proof.letAccountPin(server: .primary)
+        let messages = try proof.messageIds(server: .primary, channel: 0)
+        try await proof.setPinned(server: .primary, messageId: messages[early], isPinned: true)
+        return "Message \(early):"
+    }
+
+    /// Somebody begins to type in the first channel, or stops.
+    func setTyping(_ isTyping: Bool) async throws {
+        try await proof.setTyping(server: .primary, channel: 0, member: 1, isTyping: isTyping)
+    }
+
     func shutDown() throws {
         try proof.shutdown()
     }

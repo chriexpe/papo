@@ -64,7 +64,8 @@ public final class FoundMessages {
     private var asked: Question?
     /// What the hits are for.
     private var answered: Question?
-    /// Nil when the hits are from a surface that is gone.
+    /// Nil when the hits are from a surface that is gone, or when something else was asked since: the
+    /// SDK goes on only with the answer to its last question.
     @ObservationIgnored private var pages: Pages?
     /// Nil while no answer is awaited.
     @ObservationIgnored private(set) var asking: Task<Void, Never>?
@@ -135,7 +136,8 @@ public final class FoundMessages {
         paging = .idle
         // Without their pages the hits have no end, so they are looked for once more.
         asked = pages == nil ? nil : answered
-        if content == .searching { content = .nothing }
+        // Nor is anything left of a failure to try again.
+        if content == .searching || content == .failed { content = .nothing }
     }
 
     /// The surface is about to go. What was found stays, for as long as its page is out of sight.
@@ -147,6 +149,7 @@ public final class FoundMessages {
     private func answer(_ question: Question) async {
         while !Task.isCancelled {
             let connection = session.generation()
+            pages = nil
             do {
                 let first = try await question.surface.search(
                     draft: question.draft, timeZone: timeZone)

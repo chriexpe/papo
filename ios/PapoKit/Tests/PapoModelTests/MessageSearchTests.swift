@@ -136,6 +136,52 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func hitsWhosePagesANewerSearchEndedAreLookedForAgain() async throws {
+        try await withSearch { field in
+            let found = try await field.proof.prepareSearch(
+                server: .primary, channel: 0, count: 120)
+            await field.type("bread")
+            try await field.answered()
+            let first = field.found.hits.count
+            #expect(first < found.count)
+
+            // The SDK goes on only with the search that was sent last, and this one is given up.
+            let hold = try await field.proof.holdNextSearch(server: .primary)
+            await field.type("breads")
+            try await hold.started()
+            await field.type("bread \"and")
+            hold.release()
+            #expect(field.found.content == .hits && !field.found.isOutdated)
+            field.found.loadMore()
+            #expect(field.found.paging == .idle)
+
+            _ = try await field.asked()
+            await field.type("bread")
+            try await field.answered()
+            #expect(try await field.asked().map(\.text) == ["bread"])
+            field.found.loadMore()
+            try await eventually { field.found.paging != .loading }
+            #expect(field.found.paging == .idle && field.found.hits.count > first)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFailureGoesWithTheQuestionThatFailed() async throws {
+        try await withSearch { field in
+            try await field.proof.failNextSearch(server: .primary)
+            await field.type("bread")
+            try await field.answered()
+            #expect(field.found.content == .failed)
+            // Nothing is asked for now that could be tried again.
+            await field.type("bread \"and")
+            #expect(field.found.content == .nothing)
+            await field.type("bread")
+            try await field.answered()
+            #expect(field.found.content == .noMatches)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aConnectionThatComesBackBringsTheAnswerByItself() async throws {
         try await withSearch { field in
             _ = try await field.proof.prepareSearch(server: .primary, channel: 0, count: 120)

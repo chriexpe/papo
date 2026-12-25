@@ -12,6 +12,14 @@ public enum SearchOffer: Equatable, Sendable {
     /// until one of them is chosen.
     case which(name: String, [Choice], of: FfiSearchKeyword)
 
+    /// The filter that the choices are for. Nil when a filter is what is chosen.
+    var keyword: FfiSearchKeyword? {
+        switch self {
+        case .values(_, let keyword), .which(_, _, let keyword): keyword
+        case .filters: nil
+        }
+    }
+
     public struct Choice: Hashable, Sendable {
         public let value: SettledFilter.Value
         /// Of a person or channel, or the word for a date, such as "yesterday". Nil for somebody

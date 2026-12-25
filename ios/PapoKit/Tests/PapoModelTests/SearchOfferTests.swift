@@ -54,6 +54,26 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aPersonIsNotTakenForAChannelWhileTheNextOfferIsLookedUp() async throws {
+        try await withSearch { field in
+            await field.type("from:member")
+            guard case .values(let people, .from) = field.search.offer else {
+                Issue.record("nobody is offered")
+                return
+            }
+            field.search.write(SearchText(typing: "in:boundary"))
+            // They are still on the screen.
+            field.search.choose(people[0])
+            #expect(field.search.text == SearchText(typing: "in:boundary"))
+            await field.search.lookingUp?.value
+            guard case .values(_, .in) = field.search.offer else {
+                Issue.record("no channel is offered")
+                return
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aFinishedFilterIsSettledByTheSpaceAfterIt() async throws {
         try await withSearch(language: .portuguese) { field in
             await field.type("de:@member-00001")

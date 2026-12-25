@@ -95,7 +95,8 @@ public final class MessageSearch {
     }
 
     public func choose(_ choice: SearchOffer.Choice) {
-        guard let open else { return }
+        // The last offer stays for a moment, and may be for a filter of another kind.
+        guard let open, offer?.keyword == open.filter.keyword else { return }
         settle(open.filter, as: choice.value)
         look(after: nil)
     }

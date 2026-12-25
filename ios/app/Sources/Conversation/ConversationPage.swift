@@ -30,6 +30,7 @@ struct ConversationPage: View {
     /// While the person decides whether to delete it.
     @State private var deleting: MessageRow?
     @State private var reactions = ConversationReactions()
+    @State private var pins: ConversationPins
     /// The message that what is written is about.
     @State private var target: String?
     @FocusState private var isWriting: Bool
@@ -48,6 +49,7 @@ struct ConversationPage: View {
             initialValue: ConversationVisit(session: account.session, channelId: channelId))
         _allowances = State(
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
+        _pins = State(initialValue: ConversationPins(of: account, channelId: channelId))
     }
 
     private var listed: ConversationSubject? {
@@ -92,6 +94,11 @@ struct ConversationPage: View {
                 reactions, in: channelId, of: account, window: visit.stage?.window,
                 actions: actions.reactions
             )
+            .pinnedMessages(
+                pins, in: subject, isGone: !content.canBeWrittenIn, of: account, actions: actions
+            ) { message in
+                go { visit.goToPinned(message) }
+            }
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
             .onChange(of: listed, initial: true) {
@@ -204,7 +211,10 @@ struct ConversationPage: View {
     private var header: some View {
         VStack(spacing: 0) {
             TopPill {
-                ConversationTitle(subject: subject, topicShown: $topicShown) { dismiss() }
+                ConversationTitle(
+                    subject: subject, topicShown: $topicShown,
+                    showPins: content.canBeWrittenIn ? { pins.showPanel() } : nil
+                ) { dismiss() }
             }
             if let trouble {
                 ConnectionPill(trouble: trouble) {
@@ -253,7 +263,9 @@ struct ConversationPage: View {
 
     private var actions: MessageActions {
         MessageActions(
-            allowed: allowances.actions,
+            allowed: { [allowances, pins] message in
+                allowances.actions(for: message, pinned: pins.messages.holds(message.id))
+            },
             reply: { message in
                 composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
                 startWriting(saying: message.asOriginal?.wordsWhenAnswered(by: account))
@@ -279,6 +291,9 @@ struct ConversationPage: View {
             },
             discard: { operation in discard(operation.id) },
             delete: { message in deleting = message },
+            setPinned: { isPinned, message in
+                pins.setPinned(isPinned, message, telling: model.outcomes)
+            },
             reactions: reactions.actions(
                 of: account, allowances: allowances, outcomes: model.outcomes),
             changeAgain: { operation in changeAgain(operation.id) },
@@ -335,6 +350,7 @@ struct ConversationPage: View {
         let problem =
             switch journey {
             case .original: String(localized: "Couldn’t open original message")
+            case .pinned: String(localized: "Couldn’t open the pinned message")
             case .new, .oldestSkipped: String(localized: "Couldn’t load these messages")
             }
         model.outcomes.report(problem)

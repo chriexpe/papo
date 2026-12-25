@@ -37,6 +37,22 @@ import Testing
         #expect(row("hello").menu(allowed: .only()) == row("hello").menu(allowed: nil))
     }
 
+    @Test func pinningStandsBeforeCopyingAndTurnsIntoUnpinning() {
+        let menu = row("hello").menu(allowed: .only(edit: true, pin: .pin))
+        #expect(menu.first == [.offer(.edit), .offer(.pin), .offer(.copyText)])
+        #expect(row("").menu(allowed: .only(pin: .unpin)).first == [.offer(.unpin)])
+        #expect(row("hello").menu(allowed: .only(pin: .unsupported)).first == [.offer(.copyText)])
+    }
+
+    @Test func amongPinsAMessageCanBeUnpinnedAndCopied() {
+        let allowed = FfiMessageActions.only(
+            reply: true, edit: true, viewReactions: true, pin: .unpin, delete: .author)
+        #expect(
+            row("hello").menu(allowed: allowed.amongPins) == [
+                [.offer(.unpin), .offer(.copyText)], [.offer(.copyMarkdown), .offer(.copyId)],
+            ])
+    }
+
     @Test func whoReactedIsOfferedAfterEverythingToCopy() {
         let menu = row("").menu(allowed: .only(viewReactions: true))
         #expect(menu == [[.offer(.copyId), .offer(.viewReactions)]])
@@ -119,10 +135,10 @@ import Testing
 extension FfiMessageActions {
     fileprivate static func only(
         reply: Bool = false, edit: Bool = false, viewReactions: Bool = false,
-        delete: FfiDeleteAs? = nil
+        pin: FfiPinChange? = nil, delete: FfiDeleteAs? = nil
     ) -> FfiMessageActions {
         FfiMessageActions(
-            reply: reply, edit: edit, react: false, viewReactions: viewReactions, pin: nil,
+            reply: reply, edit: edit, react: false, viewReactions: viewReactions, pin: pin,
             delete: delete)
     }
 }

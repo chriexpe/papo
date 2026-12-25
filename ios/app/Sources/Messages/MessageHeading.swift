@@ -7,6 +7,7 @@ struct MessageHeading: View {
     let author: MessageAuthor
     let sentAt: Date?
     let isEdited: Bool
+    var showsDay = false
 
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -25,7 +26,7 @@ struct MessageHeading: View {
                 if author.isApp { AppBadge() }
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let sentAt { Text(sentAt, format: .messageTime) }
+                if let sentAt { Text(sentAt, format: showsDay ? .messageDay : .messageTime) }
                 if isEdited { Text("edited") }
             }
             .font(.caption)
@@ -70,4 +71,9 @@ private struct AppBadge: View {
 extension FormatStyle where Self == Date.FormatStyle {
     /// As the device writes the time of day, with 12 or 24 hours.
     fileprivate static var messageTime: Date.FormatStyle { .dateTime.hour().minute() }
+
+    /// With the day before it.
+    static var messageDay: Date.FormatStyle {
+        .dateTime.day().month(.abbreviated).year().hour().minute()
+    }
 }

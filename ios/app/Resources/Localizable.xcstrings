@@ -704,6 +704,16 @@
         }
       }
     },
+    "Couldn’t load the pinned messages." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para carregar as mensagens fixadas."
+          }
+        }
+      }
+    },
     "Couldn’t load these messages" : {
       "localizations" : {
         "pt-BR" : {
@@ -755,6 +765,16 @@
         }
       }
     },
+    "Couldn’t open the pinned message" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível abrir a mensagem fixada"
+          }
+        }
+      }
+    },
     "Couldn’t open this file. Try again." : {
       "localizations" : {
         "pt-BR" : {
@@ -771,6 +791,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para abrir este link."
+          }
+        }
+      }
+    },
+    "Couldn’t pin the message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para fixar a mensagem."
           }
         }
       }
@@ -851,6 +881,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para trocar de conta."
+          }
+        }
+      }
+    },
+    "Couldn’t unpin the message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para desafixar a mensagem."
           }
         }
       }
@@ -1095,6 +1135,17 @@
         }
       }
     },
+    "Goes to the message in the conversation" : {
+      "comment" : "VoiceOver hint of a pinned message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vai para a mensagem na conversa"
+          }
+        }
+      }
+    },
     "Good conversations\nstart here." : {
       "comment" : "The line break is meant: two short lines, in the middle of the page",
       "localizations" : {
@@ -1179,6 +1230,16 @@
         }
       }
     },
+    "Important messages can be pinned here for everyone in this conversation." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagens importantes podem ser fixadas aqui para todos nesta conversa."
+          }
+        }
+      }
+    },
     "Invalid address." : {
       "localizations" : {
         "pt-BR" : {
@@ -1257,6 +1318,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando mensagens"
+          }
+        }
+      }
+    },
+    "Loading pinned messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando mensagens fixadas"
           }
         }
       }
@@ -1433,6 +1504,16 @@
         }
       }
     },
+    "No pinned messages yet" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma mensagem fixada ainda"
+          }
+        }
+      }
+    },
     "No “#” in the address." : {
       "localizations" : {
         "pt-BR" : {
@@ -1580,6 +1661,16 @@
         }
       }
     },
+    "Opening pinned message…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrindo mensagem fixada…"
+          }
+        }
+      }
+    },
     "Opens the original message" : {
       "comment" : "VoiceOver, what a tap does",
       "localizations" : {
@@ -1638,6 +1729,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos e vídeos"
+          }
+        }
+      }
+    },
+    "Pin" : {
+      "comment" : "In a message's menu: pins it for everyone in the conversation",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixar"
+          }
+        }
+      }
+    },
+    "Pinned" : {
+      "comment" : "Said for a moment after a message was pinned",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem fixada"
+          }
+        }
+      }
+    },
+    "Pinned messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagens fixadas"
           }
         }
       }
@@ -2337,6 +2460,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem nome"
+          }
+        }
+      }
+    },
+    "Unpin" : {
+      "comment" : "In the menu of a pinned message: takes its pin away for everyone",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desafixar"
+          }
+        }
+      }
+    },
+    "Unpinned" : {
+      "comment" : "Said for a moment after a message's pin was taken away",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem desafixada"
           }
         }
       }

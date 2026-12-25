@@ -15,6 +15,7 @@ public final class ConversationVisit {
         case new
         /// The message that a reply answers.
         case original
+        case pinned
         case oldestSkipped
     }
 
@@ -204,6 +205,13 @@ public final class ConversationVisit {
     /// Goes to the message that a reply answers.
     public func goToOriginal(_ messageId: String) {
         go(to: messageId, orOpen: .messageId(messageId), as: .original)
+    }
+
+    /// Goes to a message that `PinnedMessages` has, however far back it is.
+    public func goToPinned(_ message: MessageRow) {
+        guard let createdAt = message.message?.snapshot().createdAt else { return }
+        let cursor = FfiHistoryCursor(createdAt: createdAt, id: message.id)
+        go(to: message.id, orOpen: .message(cursor), as: .pinned)
     }
 
     /// Goes to the oldest message the reader skipped, and loads the history before it if need be.

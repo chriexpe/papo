@@ -14,12 +14,16 @@ struct MessageMenu {
     let groups: [[MessageMenuEntry]]
     let mayReact: Bool
 
-    init(row: MessageRow, names: MentionNames, account: OpenAccount, actions: MessageActions) {
+    /// `isAmongPins` is for the panel of pinned messages, where less can be done with one.
+    init(
+        row: MessageRow, names: MentionNames, account: OpenAccount, actions: MessageActions,
+        isAmongPins: Bool = false
+    ) {
         self.row = row
         self.names = names
         self.account = account
         self.actions = actions
-        let allowed = actions.allowed(row)
+        let allowed = isAmongPins ? actions.allowed(row)?.amongPins : actions.allowed(row)
         groups = row.menu(allowed: allowed)
         mayReact = allowed?.react == true
     }
@@ -32,6 +36,10 @@ struct MessageMenu {
             actions.reply(row)
         case .edit:
             actions.edit(row)
+        case .pin:
+            actions.setPinned(true, row)
+        case .unpin:
+            actions.setPinned(false, row)
         case .copyText:
             copy(MessageText.copied(row.blocks, names))
         case .openLink(let url):
@@ -62,6 +70,8 @@ extension MessageOffer {
         case .retry: String(localized: "Retry")
         case .reply: String(localized: "Reply")
         case .edit: String(localized: "Edit")
+        case .pin: String(localized: "Pin")
+        case .unpin: String(localized: "Unpin")
         case .copyText: String(localized: "Copy text")
         case .openLink: String(localized: "Open link")
         case .copyLink: String(localized: "Copy link")
@@ -78,6 +88,7 @@ extension MessageOffer {
         case .retry: "rotate"
         case .reply: "reply"
         case .edit: "edit"
+        case .pin, .unpin: "pin"
         case .copyText, .copyLink: "copy"
         case .openLink: "external"
         case .copyMarkdown: "markdown"

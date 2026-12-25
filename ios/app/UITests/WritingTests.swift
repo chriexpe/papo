@@ -1,5 +1,6 @@
 //! A person writes a message whose words look in the field as they will once they are sent: bold, a
-//! link, somebody's name and an emoji of the server's. They send it, and then add to it.
+//! link, somebody's name and an emoji of the server's. They send it, and then add to it. Another text
+//! they cut, take back and paste.
 
 import XCTest
 
@@ -31,6 +32,7 @@ import XCTest
         keep("message arrived")
 
         try add(", hot", to: sent, saying: text)
+        cutTakeBackAndPaste()
     }
 
     private func write() throws {
@@ -72,6 +74,26 @@ import XCTest
         XCTAssert(named("save-edit").waitForNonExistence(timeout: patience), "the edit ends")
         XCTAssertFalse(named("change-failed").exists, "the server takes the edit")
         keep("message edited")
+    }
+
+    /// The emoji is a picture in the field, and its name wherever the text goes from there. The keys are
+    /// those of a keyboard that is connected, so this comes last: the one on the screen can go away.
+    private func cutTakeBackAndPaste() {
+        let text = "Tea :jump: at five"
+        write(text, in: named("message"))
+        keep("text to cut")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey("x", modifierFlags: .command)
+        expectWritten("")
+        app.typeKey("z", modifierFlags: .command)
+        expectWritten(text)
+        keep("cut taken back")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey("x", modifierFlags: .command)
+        expectWritten("")
+        app.typeKey("v", modifierFlags: .command)
+        expectWritten(text)
+        keep("text pasted")
     }
 
     private func expectWritten(_ text: String) {

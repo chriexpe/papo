@@ -44,6 +44,7 @@ struct ReceivedPicture: View {
     let open: (_ image: UIImage, _ place: ScreenPlace.Mark) -> Void
 
     @Environment(\.displayScale) private var scale
+    @Environment(\.starredMessage) private var message
     @State private var place = ScreenPlace.Mark()
 
     var body: some View {
@@ -73,6 +74,11 @@ struct ReceivedPicture: View {
             .buttonStyle(.plain)
             .accessibilityLabel(name)
             .accessibilityIdentifier("message-picture")
+            .overlay(alignment: .topTrailing) {
+                if let gif = message?.keepableGif(in: picture) {
+                    GifStar(gif: gif, room: box.size, account: account)
+                }
+            }
         case .failed(let retry):
             PictureNote(
                 icon: "image-off", words: "Image unavailable", button: "Retry", action: retry)

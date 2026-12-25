@@ -137,6 +137,7 @@ struct MessageListRow: View {
         )
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.listMotion, motion)
+        .environment(\.starredMessage, row.row.message?.message)
         .environment(model)
     }
 

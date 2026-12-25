@@ -1603,6 +1603,17 @@
         }
       }
     },
+    "Couldn’t save this GIF." : {
+      "comment" : "It was to become a favorite.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para guardar este GIF."
+          }
+        }
+      }
+    },
     "Couldn’t save this image. Try again." : {
       "localizations" : {
         "pt-BR" : {
@@ -4177,6 +4188,16 @@
         }
       }
     },
+    "This GIF can’t be kept as a favorite." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não dá para guardar este GIF nos favoritos."
+          }
+        }
+      }
+    },
     "This isn’t a Papo server." : {
       "localizations" : {
         "pt-BR" : {
@@ -4614,6 +4635,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suas mensagens diretas aparecerão aqui."
+          }
+        }
+      }
+    },
+    "Your favorites are full. Remove one to add another." : {
+      "comment" : "The person tapped the star on a GIF.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seus favoritos estão cheios. Remova um para adicionar outro."
           }
         }
       }

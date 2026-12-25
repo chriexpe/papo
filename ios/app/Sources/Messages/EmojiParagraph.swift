@@ -100,7 +100,7 @@ extension OpenAccount {
 
 extension UIImage {
     /// The picture in the middle of a square, in its own colours.
-    fileprivate func fitted(_ side: CGFloat) -> UIImage {
+    func fitted(_ side: CGFloat) -> UIImage {
         let factor = side / max(size.width, size.height, 1)
         let drawn = CGSize(width: size.width * factor, height: size.height * factor)
         let corner = CGPoint(x: (side - drawn.width) / 2, y: (side - drawn.height) / 2)

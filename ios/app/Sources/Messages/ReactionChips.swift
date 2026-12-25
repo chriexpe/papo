@@ -64,6 +64,14 @@ extension FfiReactionEmoji {
         case .custom(let id): account.emojis[id]?.name ?? String(localized: "Emoji")
         }
     }
+
+    /// What reacting with it is called, or taking an own reaction back.
+    func nameOfToggling(isOwn: Bool, for account: OpenAccount) -> String {
+        let name = name(for: account)
+        return isOwn
+            ? String(localized: "Remove your \(name) reaction")
+            : String(localized: "React with \(name)")
+    }
 }
 
 /// One of the server's emoji by itself. Its square is there before the picture.

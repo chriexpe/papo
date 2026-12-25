@@ -30,6 +30,8 @@ struct MessageActions {
     /// Asks whether to delete a message for everyone, and deletes it on a yes.
     let delete: (_ message: MessageRow) -> Void
 
+    let reactions: ReactionActions
+
     /// Tries an edit or a deletion that failed again.
     let changeAgain: (_ operation: FfiOperation) -> Void
 

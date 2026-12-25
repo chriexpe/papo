@@ -29,6 +29,7 @@ struct ConversationPage: View {
     @State private var unconfirmed: Unconfirmed?
     /// While the person decides whether to delete it.
     @State private var deleting: MessageRow?
+    @State private var reactions = ConversationReactions()
     /// The message that what is written is about.
     @State private var target: String?
     @FocusState private var isWriting: Bool
@@ -87,6 +88,7 @@ struct ConversationPage: View {
                 ) { sendAgain(message.id, accepting: .mayDuplicate) }
             }
             .messageDeletion($deleting, in: channelId, of: account)
+            .messageReactions(reactions, in: channelId, of: account)
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
             .onChange(of: listed, initial: true) {
@@ -274,6 +276,7 @@ struct ConversationPage: View {
             },
             discard: { operation in discard(operation.id) },
             delete: { message in deleting = message },
+            reactions: reactions.actions(of: account, outcomes: model.outcomes),
             changeAgain: { operation in changeAgain(operation.id) },
             gapNotice: { [visit, account] gap in
                 let isOnline = account.facts.connection == .online

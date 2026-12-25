@@ -10,14 +10,18 @@ struct MessageMenu {
     let names: MentionNames
     let account: OpenAccount
     let actions: MessageActions
+    /// The first row, `ReactionPalette`, is not among them.
     let groups: [[MessageMenuEntry]]
+    let mayReact: Bool
 
     init(row: MessageRow, names: MentionNames, account: OpenAccount, actions: MessageActions) {
         self.row = row
         self.names = names
         self.account = account
         self.actions = actions
-        groups = row.menu(allowed: actions.allowed(row))
+        let allowed = actions.allowed(row)
+        groups = row.menu(allowed: allowed)
+        mayReact = allowed?.react == true
     }
 
     func take(_ offer: MessageOffer) {
@@ -105,6 +109,7 @@ struct MessageMenuItems: View {
     let menu: MessageMenu
 
     var body: some View {
+        ReactionPalette(menu: menu)
         ForEach(menu.groups, id: \.self) { group in
             Section {
                 ForEach(group, id: \.self) { entry in item(entry) }
@@ -149,6 +154,8 @@ struct MessageSpokenActions: View {
                 }
             }
         }
+        // Last, which is the first on the way back: the others would be five steps further off.
+        ReactionSpokenActions(menu: menu)
     }
 
     private func button(_ offer: MessageOffer, name: String) -> some View {
@@ -170,10 +177,11 @@ extension UIMenu {
             of: message.text.mentioned, nobody: String(localized: "@unknown"))
         let menu = MessageMenu(row: message, names: names, account: account, actions: actions)
         guard !menu.groups.isEmpty else { return nil }
-        return UIMenu(
-            children: menu.groups.map { group in
-                UIMenu(options: .displayInline, children: group.map(menu.element))
-            })
+        var parts = menu.groups.map { group in
+            UIMenu(options: .displayInline, children: group.map(menu.element))
+        }
+        if let palette = menu.palette { parts.insert(palette, at: 0) }
+        return UIMenu(children: parts)
     }
 }
 

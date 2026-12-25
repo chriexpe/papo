@@ -755,6 +755,16 @@
         }
       }
     },
+    "Couldn’t react to the message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para reagir à mensagem."
+          }
+        }
+      }
+    },
     "Couldn’t read %@." : {
       "localizations" : {
         "pt-BR" : {
@@ -1602,6 +1612,17 @@
         }
       }
     },
+    "React with %@" : {
+      "comment" : "For VoiceOver: %@ is an emoji, or the name of one of the server’s",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reagir com %@"
+          }
+        }
+      }
+    },
     "Reconnecting…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1660,6 +1681,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tire o usuário e a senha do endereço."
+          }
+        }
+      }
+    },
+    "Remove your %@ reaction" : {
+      "comment" : "For VoiceOver: %@ is an emoji, or the name of one of the server’s",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar sua reação %@"
           }
         }
       }

@@ -919,6 +919,17 @@
         }
       }
     },
+    "Banner" : {
+      "comment" : "The wide picture of a profile",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banner"
+          }
+        }
+      }
+    },
     "Block" : {
       "localizations" : {
         "pt-BR" : {
@@ -1595,6 +1606,16 @@
         }
       }
     },
+    "Couldn’t open this picture." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para abrir esta imagem."
+          }
+        }
+      }
+    },
     "Couldn’t pin the message." : {
       "localizations" : {
         "pt-BR" : {
@@ -1927,6 +1948,17 @@
         }
       }
     },
+    "Crop area" : {
+      "comment" : "VoiceOver: the picture behind the frame that cuts it",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Área de corte"
+          }
+        }
+      }
+    },
     "Delete" : {
       "comment" : "The button that deletes a message",
       "localizations" : {
@@ -2060,6 +2092,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nome de exibição"
+          }
+        }
+      }
+    },
+    "Drag to position. Pinch or use the slider to zoom." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arraste para posicionar. Amplie com dois dedos ou com a barra."
           }
         }
       }
@@ -2889,6 +2931,26 @@
         }
       }
     },
+    "Move left" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para a esquerda"
+          }
+        }
+      }
+    },
+    "Move right" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para a direita"
+          }
+        }
+      }
+    },
     "Move up" : {
       "comment" : "A server in the list",
       "localizations" : {
@@ -3388,6 +3450,16 @@
         }
       }
     },
+    "Opening the picture…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrindo a imagem…"
+          }
+        }
+      }
+    },
     "Opens the attachment’s options" : {
       "localizations" : {
         "pt-BR" : {
@@ -3446,6 +3518,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Papo não pode adicionar às suas fotos."
+          }
+        }
+      }
+    },
+    "Papo can’t read this picture. Choose another one." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo não consegue ler esta imagem. Escolha outra."
           }
         }
       }
@@ -3519,6 +3601,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Foto"
+          }
+        }
+      }
+    },
+    "Photos" : {
+      "comment" : "Apple's app",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos"
           }
         }
       }
@@ -3777,6 +3870,16 @@
         }
       }
     },
+    "Remove banner" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover banner"
+          }
+        }
+      }
+    },
     "Remove from favorites" : {
       "localizations" : {
         "pt-BR" : {
@@ -3938,6 +4041,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cargos"
+          }
+        }
+      }
+    },
+    "Rotate" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Girar"
           }
         }
       }
@@ -4594,12 +4707,33 @@
         }
       }
     },
+    "The actions move the picture." : {
+      "comment" : "VoiceOver, about its list of actions",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As ações movem a imagem."
+          }
+        }
+      }
+    },
     "The GIFs you send appear here." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os GIFs que você envia aparecem aqui."
+          }
+        }
+      }
+    },
+    "The picture beside your name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A imagem ao lado do seu nome"
           }
         }
       }
@@ -4620,6 +4754,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O começo de uma boa conversa."
+          }
+        }
+      }
+    },
+    "The wide picture at the top of your profile" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A imagem larga no topo do seu perfil"
           }
         }
       }
@@ -4722,6 +4866,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta mensagem foi apagada."
+          }
+        }
+      }
+    },
+    "This picture is too large." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta imagem é grande demais."
           }
         }
       }
@@ -5225,6 +5379,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seus canais de texto aparecerão aqui."
+          }
+        }
+      }
+    },
+    "Zoom" : {
+      "comment" : "How much a picture is enlarged",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom"
           }
         }
       }

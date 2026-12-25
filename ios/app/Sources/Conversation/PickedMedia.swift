@@ -1,4 +1,4 @@
-//! Photos and videos from Apple's picker, on their way into the message being written.
+//! Photos and videos on their way from Apple's picker, into the message being written or elsewhere.
 
 import CoreTransferable
 import PapoModel
@@ -10,17 +10,20 @@ extension Composer {
     /// Attaches them in this order. One that is only in iCloud can take minutes to arrive.
     func attach(_ picked: [PhotosPickerItem]) {
         for item in picked {
-            attach(name: item.provisionalName) {
-                guard let media = try await item.loadTransferable(type: PickedMedia.self) else {
-                    throw CocoaError(.fileReadUnknown)
-                }
-                return media.file
-            }
+            attach(name: item.provisionalName) { try await item.file() }
         }
     }
 }
 
 extension PhotosPickerItem {
+    /// One that is only in iCloud can take minutes to arrive.
+    func file() async throws -> PickedFile {
+        guard let media = try await loadTransferable(type: PickedMedia.self) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        return media.file
+    }
+
     /// What the file is called until it arrives and tells its own name. The ending says what kind
     /// of file it is.
     fileprivate var provisionalName: String {

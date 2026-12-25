@@ -1,4 +1,4 @@
-//! Apple's camera over the whole screen, for one photo that goes into the message being written.
+//! Apple's camera over the whole screen, for one photo.
 
 import AVFoundation
 import PapoModel
@@ -11,16 +11,22 @@ final class CameraCapture: NSObject {
     static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     var isOpen = false
-    @ObservationIgnored private var composer: Composer?
+    @ObservationIgnored private var taken: ((UIImage) -> Void)?
 
-    /// iOS asks the person once whether Papo may use the camera. After a no only its Settings help.
-    func open(for composer: Composer, outcomes: Outcomes) async {
+    /// Hands the photo to `taken` if the person takes one. iOS asks them once whether Papo may use the
+    /// camera. After a no only its Settings help.
+    func open(outcomes: Outcomes, taken: @escaping (UIImage) -> Void) async {
         guard await AVCaptureDevice.requestAccess(for: .video) else {
             outcomes.reportRefusal(String(localized: "Papo can’t use the camera."))
             return
         }
-        self.composer = composer
+        self.taken = taken
         isOpen = true
+    }
+
+    private func close() {
+        taken = nil
+        isOpen = false
     }
 }
 
@@ -29,11 +35,11 @@ extension CameraCapture: UIImagePickerControllerDelegate, UINavigationController
         _ picker: UIImagePickerController,
         didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
     ) {
-        if let photo = info[.originalImage] as? UIImage { composer?.attach(photo) }
-        isOpen = false
+        if let photo = info[.originalImage] as? UIImage { taken?(photo) }
+        close()
     }
 
-    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { isOpen = false }
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { close() }
 }
 
 extension View {
@@ -58,15 +64,15 @@ private struct CameraPage: UIViewControllerRepresentable {
     func updateUIViewController(_ camera: UIImagePickerController, context: Context) {}
 }
 
-extension Composer {
-    /// Nobody named the photo, and it says nothing of where or with what it was taken.
-    fileprivate func attach(_ photo: UIImage) {
-        let name = String(localized: "Photo") + ".jpg"
-        attach(name: name) {
-            guard let bytes = photo.jpegData(compressionQuality: 0.9) else {
-                throw CocoaError(.fileWriteUnknown)
-            }
-            return PickedFile(name: name, bytes: bytes)
+extension PickedFile {
+    /// Nobody named a photo that was just taken.
+    nonisolated static var photoName: String { String(localized: "Photo") + ".jpg" }
+
+    /// The file says nothing of where or with what the photo was taken.
+    nonisolated init(taken photo: UIImage) throws {
+        guard let bytes = photo.jpegData(compressionQuality: 0.9) else {
+            throw CocoaError(.fileWriteUnknown)
         }
+        self.init(name: Self.photoName, bytes: bytes)
     }
 }

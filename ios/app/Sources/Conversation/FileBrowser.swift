@@ -1,4 +1,4 @@
-//! Apple's file browser, and what is chosen there on its way into the message being written.
+//! Apple's file browser for the message being written, and the way of a chosen file into Papo.
 
 import PapoModel
 import SwiftUI
@@ -22,7 +22,7 @@ extension View {
 extension PickedFile {
     /// Copies a file that is not Papo's: the browser lets the app at it, and whoever keeps it may have
     /// to fetch it first.
-    fileprivate nonisolated init(lentAt place: URL) async throws {
+    nonisolated init(lentAt place: URL) async throws {
         let isLocked = place.startAccessingSecurityScopedResource()
         defer {
             if isLocked { place.stopAccessingSecurityScopedResource() }

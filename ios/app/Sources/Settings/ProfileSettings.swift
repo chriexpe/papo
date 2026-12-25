@@ -10,6 +10,7 @@ struct ProfileSettings: View {
     @Environment(AppModel.self) private var model
     @State private var profile: PersonProfile
     @State private var saving = ProfileSaving()
+    @State private var picking = PicturePicking()
     /// The text whose panel is open.
     @State private var written: ProfileText?
 
@@ -33,6 +34,10 @@ struct ProfileSettings: View {
                 }
             }
             Section {
+                row(.photo)
+                row(.banner)
+            }
+            Section {
                 row(.displayName)
                 row(.statusMessage)
                 row(.about)
@@ -45,6 +50,15 @@ struct ProfileSettings: View {
         .sheet(item: $written) { text in
             ProfileTextPanel(entry: entry(of: text), account: account) { save(text, $0) }
         }
+        .picksPictures(with: picking, for: account) { saving.save($0, of: account, in: model) }
+    }
+
+    private func row(_ picture: ProfilePicture) -> some View {
+        ProfilePictureRow(
+            picture: picture, profile: profile.facts, saving: saving, picking: picking,
+            account: account
+        )
+        .settingsRow(picture.setting)
     }
 
     // MARK: - The texts

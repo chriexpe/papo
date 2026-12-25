@@ -13,10 +13,12 @@ struct ProfileCard: View {
     /// Whether a tap leads further, which the card then shows.
     var isWay = false
 
+    static let cornerRadius: CGFloat = 18
+
     private static let pictureSide: CGFloat = 64
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         Group {
             if let banner = facts?.bannerMedia {
                 VStack(alignment: .leading, spacing: 0) {
@@ -57,7 +59,8 @@ struct ProfileCard: View {
 
     /// Keeps the picture apart from a banner of the same colours.
     private var rim: some View {
-        RoundedRectangle(cornerRadius: Self.pictureSide * 0.32 + 3, style: .continuous)
+        let radius = Tile.cornerRadius(ofSize: Self.pictureSide) + 3
+        return RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(Color.papoRow)
             .padding(-3)
     }

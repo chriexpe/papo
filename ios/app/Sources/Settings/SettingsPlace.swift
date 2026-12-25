@@ -17,13 +17,14 @@ enum SettingsPlace: Hashable {
 /// One row of a page. Each is on its page as `settingsRow`, which the search needs to find it.
 enum Setting: Hashable, CaseIterable {
     case presence
+    case photo, banner
     case displayName, statusMessage, about, typingPhrase
     case showsHourglass
 
     var place: SettingsPlace {
         switch self {
         case .presence: .you
-        case .displayName, .statusMessage, .about, .typingPhrase: .profile
+        case .photo, .banner, .displayName, .statusMessage, .about, .typingPhrase: .profile
         case .showsHourglass: .conversations
         }
     }
@@ -31,6 +32,8 @@ enum Setting: Hashable, CaseIterable {
     var name: String {
         switch self {
         case .presence: String(localized: "Presence")
+        case .photo: String(localized: "Photo")
+        case .banner: String(localized: "Banner")
         case .displayName: String(localized: "Display name")
         case .statusMessage: String(localized: "Status message")
         case .about: String(localized: "About you")
@@ -43,6 +46,8 @@ enum Setting: Hashable, CaseIterable {
     var line: String? {
         switch self {
         case .presence: String(localized: "Available, away or busy")
+        case .photo: String(localized: "The picture beside your name")
+        case .banner: String(localized: "The wide picture at the top of your profile")
         case .displayName, .statusMessage, .about, .typingPhrase: nil
         case .showsHourglass: String(localized: "Blocks of skipped messages")
         }

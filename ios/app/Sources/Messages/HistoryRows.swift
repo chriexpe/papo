@@ -1,6 +1,7 @@
 //! What stands where messages are not there: they are on their way, they are missing, or this
 //! version cannot show them.
 
+import PapoModel
 import SwiftUI
 
 struct LoadingRow: View {
@@ -11,14 +12,28 @@ struct LoadingRow: View {
     }
 }
 
-/// The row cannot tell a page that failed from one that nobody asked for yet, so it only says that
-/// messages are missing.
+/// Messages between two others that are not here yet. They load by themselves as the reader comes
+/// near. Loading and failing are equally high, so that nothing moves when one turns into the other.
 struct HistoryGapRow: View {
+    let notice: HistoryProgress.GapNotice
     let retry: () -> Void
 
     var body: some View {
+        switch notice {
+        case .none:
+            Color.clear.frame(height: 0).accessibilityHidden(true)
+        case .loading:
+            failure.hidden().overlay {
+                ProgressView().accessibilityLabel("Loading messages")
+            }
+        case .failed:
+            failure
+        }
+    }
+
+    private var failure: some View {
         VStack(spacing: 0) {
-            Text("Some messages are missing here.")
+            Text("Couldn’t load these messages")
                 .font(.subheadline)
                 .foregroundStyle(Color.papoMuted)
                 .multilineTextAlignment(.center)

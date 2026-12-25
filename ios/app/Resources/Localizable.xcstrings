@@ -1415,16 +1415,6 @@
         }
       }
     },
-    "Some messages are missing here." : {
-      "localizations" : {
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faltam algumas mensagens aqui."
-          }
-        }
-      }
-    },
     "Someone" : {
       "localizations" : {
         "pt-BR" : {

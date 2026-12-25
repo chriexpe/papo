@@ -70,8 +70,14 @@ import Testing
                 try await Task.sleep(for: .milliseconds(200))
                 // Asking for it draws rows with and without its loading row, hundreds a second if
                 // each drawing asked again.
-                let images = try #require(window.timeline.image).revision
-                #expect(images < 20)
+                let image = try #require(window.timeline.image)
+                #expect(image.revision < 20)
+                // Newer messages may be missing, which is no hole in what the reader sees.
+                let gaps = image.rows.compactMap { row in
+                    if case .gap(let gap) = row.id { gap } else { nil }
+                }
+                #expect(gaps.map { window.notice(at: $0, isOnline: false) } == [.none])
+                #expect(!window.showsLoading(.newer))
             }
         }
     }

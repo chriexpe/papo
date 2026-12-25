@@ -115,6 +115,29 @@ import Testing
         }
     }
 
+    @Test func aGapLoadsUntilItFailsAndStaysQuietAtTheNewestEnd() {
+        var paging = HistoryPaging(isLive: true)
+        let missing = gap("a", .newer)
+        func notice(atNewest: Bool, online: Bool = true) -> HistoryProgress.GapNotice {
+            paging.progress.notice(at: missing, isAtNewest: atNewest, isOnline: online)
+        }
+        #expect(notice(atNewest: false) == .loading)
+        #expect(notice(atNewest: true) == .none)
+
+        // What it brings without a connection.
+        paging.answered(.gap(missing), .page(hasMore: false))
+        #expect(notice(atNewest: false, online: false) == .failed)
+        #expect(notice(atNewest: true, online: false) == .none)
+
+        paging.retryAll()
+        #expect(notice(atNewest: false) == .loading)
+
+        paging.answered(.gap(missing), .failed)
+        #expect(notice(atNewest: false) == .failed)
+        #expect(notice(atNewest: true) == .failed)
+        #expect(notice(atNewest: true, online: false) == .none)
+    }
+
     @Test func nothingIsAskedForBeforeRowsShow() {
         var paging = HistoryPaging(isLive: false)
         #expect(paging.due(rows: messages(0..<5), visible: 0..<0) == [])

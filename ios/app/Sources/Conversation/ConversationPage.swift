@@ -235,6 +235,13 @@ struct ConversationPage: View {
                 }
             },
             discard: { operation in discard(operation.id) },
+            gapNotice: { [visit, account] gap in
+                let isOnline = account.facts.connection == .online
+                return visit.stage?.window.notice(at: gap, isOnline: isOnline) ?? .none
+            },
+            showsLoading: { [visit] direction in
+                visit.stage?.window.showsLoading(direction) ?? true
+            },
             retryGap: { gap in visit.stage?.window.retry(gap) })
     }
 

@@ -29,6 +29,25 @@ public struct HistoryProgress: Equatable, Sendable {
     /// Gaps whose fill failed. They wait for the connection to be back, or for `retry`.
     public fileprivate(set) var failedGaps: Set<FfiHistoryGap> = []
 
+    /// Gaps that a page came back for and that are there all the same, as the one at the newest end
+    /// while there is no connection. Asking again brings the same, until there is one.
+    fileprivate(set) var unmovedGaps: Set<FfiHistoryGap> = []
+
+    /// What stands in place of the messages that are missing at a gap.
+    public enum GapNotice: Equatable, Sendable {
+        case loading
+        case failed
+        /// Nothing at all.
+        case none
+    }
+
+    /// `isAtNewest` says that no message comes after the gap. What is missing there is only newer
+    /// than what is saved here: it arrives by itself, and without a connection the page says so.
+    func notice(at gap: FfiHistoryGap, isAtNewest: Bool, isOnline: Bool) -> GapNotice {
+        if isAtNewest { return isOnline && failedGaps.contains(gap) ? .failed : .none }
+        return failedGaps.contains(gap) || unmovedGaps.contains(gap) ? .failed : .loading
+    }
+
     fileprivate subscript(direction: FfiTimelineDirection) -> Edge {
         get { direction == .older ? older : newer }
         set { if direction == .older { older = newValue } else { newer = newValue } }
@@ -53,10 +72,6 @@ struct HistoryPaging: Sendable {
     private(set) var progress: HistoryProgress
 
     private var filling: FfiHistoryGap?
-
-    /// Gaps that a page came back for and that are there all the same, as the one at the newest end
-    /// while there is no connection. Asking again brings the same, until there is one.
-    private var unmovedGaps: Set<FfiHistoryGap> = []
 
     /// The outermost visible message each way when history was last asked for.
     private var outermost: [FfiTimelineDirection: TimelineRowID] = [:]
@@ -111,7 +126,7 @@ struct HistoryPaging: Sendable {
             filling = nil
             switch answer {
             // A gap that got smaller is another one: it starts at another message.
-            case .page: unmovedGaps.insert(gap)
+            case .page: progress.unmovedGaps.insert(gap)
             case .stale: break
             case .failed: progress.failedGaps.insert(gap)
             }
@@ -121,7 +136,7 @@ struct HistoryPaging: Sendable {
     /// Lets a gap that failed, or stayed as it was, fill itself again once it is near.
     mutating func retry(_ gap: FfiHistoryGap) {
         progress.failedGaps.remove(gap)
-        unmovedGaps.remove(gap)
+        progress.unmovedGaps.remove(gap)
     }
 
     /// Lets a failed page load again while the reader is near that end.
@@ -135,7 +150,7 @@ struct HistoryPaging: Sendable {
         retry(.older)
         retry(.newer)
         progress.failedGaps = []
-        unmovedGaps = []
+        progress.unmovedGaps = []
     }
 
     private func canPage(_ direction: FfiTimelineDirection) -> Bool {
@@ -163,7 +178,7 @@ struct HistoryPaging: Sendable {
         return rows[near.clamped(to: rows.startIndex..<rows.endIndex)].lazy
             .compactMap { row in if case .gap(let gap) = row { gap } else { nil } }
             .first { gap in
-                !progress.failedGaps.contains(gap) && !unmovedGaps.contains(gap)
+                !progress.failedGaps.contains(gap) && !progress.unmovedGaps.contains(gap)
                     && !isBusy(gap.direction, rows)
             }
     }

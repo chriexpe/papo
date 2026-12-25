@@ -155,6 +155,23 @@ public final class ConversationWindow {
         try await window.clearCatchUp()
     }
 
+    /// What stands at a gap in the rows this window has now.
+    public func notice(at gap: FfiHistoryGap, isOnline: Bool) -> HistoryProgress.GapNotice {
+        let newest = timeline.image?.rows.last { row in
+            switch row.id {
+            case .message, .gap: true
+            default: false
+            }
+        }
+        return history.notice(at: gap, isAtNewest: newest?.id == .gap(gap), isOnline: isOnline)
+    }
+
+    /// Whether the row of a page that is loading should be seen. A live window loads newer messages
+    /// only to fill a gap, which has a notice of its own.
+    public func showsLoading(_ direction: FfiTimelineDirection) -> Bool {
+        direction == .older || !isLive
+    }
+
     /// Fills a gap that failed, at once when it is near the visible rows.
     public func retry(_ gap: FfiHistoryGap) {
         paging.retry(gap)

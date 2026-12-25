@@ -25,12 +25,17 @@ fn direct_mention_beyond_preview_counts_while_visible_and_reading_clears_it() ->
             vec![message(1, channel(), AUTHOR.parse()?, "anchor"), direct],
         )
         .await?;
-        let unread = count(&mut changes, channel(), UnreadCount::Exact(1)).await?;
-        assert_eq!(unread.has_unread, Some(true));
+        // The two settle apart, so each wait is for an image that holds both.
+        let unread = badge(&mut changes, channel(), |value| {
+            value.mention_count == UnreadCount::Exact(1) && value.has_unread == Some(true)
+        })
+        .await?;
         assert!(!unread.direct_message);
         read_through(&session, channel(), message_id(2)).await?;
-        let read = count(&mut changes, channel(), UnreadCount::Exact(0)).await?;
-        assert_eq!(read.has_unread, Some(false));
+        badge(&mut changes, channel(), |value| {
+            value.mention_count == UnreadCount::Exact(0) && value.has_unread == Some(false)
+        })
+        .await?;
         Ok::<_, Box<dyn std::error::Error>>(())
     })??;
     f.finish()

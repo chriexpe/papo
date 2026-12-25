@@ -204,15 +204,20 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aConversationOpensAlthoughItsConnectionIsReplacedMeanwhile() async throws {
         try await withProofServer { proof, session in
-            let channel = proof.channelIds(server: .primary)[1]
-            let firstPage = try await proof.holdHistory(server: .primary, channel: 1)
+            // The SDK loads the first two channels by itself, as they have unread messages. This
+            // one has none, so its first page is asked for by whoever opens it.
+            let channel = proof.channelIds(server: .primary)[2]
+            let firstPage = try await proof.holdHistory(server: .primary, channel: 2)
             let connection = session.generation()
+            var isOpen = false
             let opening = Task {
                 try await session.withConversation(channelId: channel, config: .test) { window in
-                    window.isLive
+                    isOpen = true
+                    return window.isLive
                 }
             }
-            try await firstPage.waitStarted()
+            try await firstPage.started()
+            #expect(!isOpen)
             try await proof.disconnectGateway(server: .primary)
             try await eventually { session.generation() != connection }
             firstPage.release()

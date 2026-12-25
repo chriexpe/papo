@@ -61,6 +61,11 @@ public final class ShownServer {
         }
     }
 
+    /// Keeps showing the same server when the servers change places: without a choice it is the first.
+    public func stay() {
+        if let server { show(server.id) }
+    }
+
     /// Waits until the last choice is kept.
     func saved() async {
         await saving?.value

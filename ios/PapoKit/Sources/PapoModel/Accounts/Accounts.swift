@@ -1,5 +1,6 @@
 //! The servers and accounts saved on this device, and each account's current session.
-//! Order, restoration and removal are the SDK's; this holds what it published.
+//! Order, restoration and removal are the SDK's; this holds what it published. Only an order that the
+//! person just asked for shows before the SDK has stored it.
 
 public import Observation
 public import PapoFFI
@@ -9,7 +10,9 @@ public import PapoFFI
 @Observable
 public final class Accounts {
     /// Saved servers, in the order the user gave them.
-    public private(set) var servers: [FfiSavedServer] = []
+    public var servers: [FfiSavedServer] { serverOrder.servers }
+
+    private let serverOrder = ServerOrder()
 
     /// Saved accounts of every server, signed in or not.
     public private(set) var accounts: [FfiSavedAccount] = []
@@ -53,6 +56,14 @@ public final class Accounts {
         }
     }
 
+    /// Puts the servers in the order of these IDs. They show in it when this returns, and as they were
+    /// again when it cannot be stored, which the task throws. It ends without an error when another
+    /// order came after this one. A server that came or went meanwhile is no failure.
+    @discardableResult
+    public func arrangeServers(_ serverIds: [String]) -> Task<Void, any Error> {
+        serverOrder.arrange(serverIds, in: client)
+    }
+
     private func follow(_ saved: FfiServerListSubscription) async throws {
         try await PapoModel.follow(saved) { update in try self.apply(update) }
     }
@@ -62,7 +73,7 @@ public final class Accounts {
     }
 
     private func show(_ snapshot: FfiServerListSnapshot) {
-        servers = snapshot.servers
+        serverOrder.show(snapshot.servers)
         accounts = snapshot.accounts
         removals = snapshot.removals
         isLoaded = true
@@ -70,13 +81,13 @@ public final class Accounts {
     }
 
     private func apply(_ update: FfiServerListUpdate) throws {
-        var newServers = servers
+        var newServers = serverOrder.saved
         var newAccounts = accounts
         var newRemovals = removals
         try newServers.apply(update.servers.map(\.listEdit))
         try newAccounts.apply(update.accounts.map(\.listEdit))
         try newRemovals.apply(update.removals.map(\.listEdit))
-        servers = newServers
+        serverOrder.show(newServers)
         accounts = newAccounts
         removals = newRemovals
         refreshSessions()

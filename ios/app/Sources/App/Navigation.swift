@@ -1,11 +1,15 @@
-//! Where the user is: the place under the tab bar, and the pages pushed over each place.
+//! Where the user is: the place under the tab bar, and the pages pushed over each place. The search is
+//! a place without pages: what it finds opens where it belongs, and going back leads to the search.
 
 import PapoFFI
 import PapoModel
 import SwiftUI
 
-enum Place: CaseIterable, Identifiable {
-    case chats, direct, activity, servers
+enum Place: Identifiable {
+    case chats, direct, activity, servers, search
+
+    /// Those that share the tab bar. The search has a button of its own beside it.
+    static let listed: [Place] = [.chats, .direct, .activity, .servers]
 
     var id: Self { self }
 
@@ -15,6 +19,7 @@ enum Place: CaseIterable, Identifiable {
         case .direct: "Direct"
         case .activity: "Activity"
         case .servers: "Servers"
+        case .search: "Search"
         }
     }
 
@@ -24,6 +29,7 @@ enum Place: CaseIterable, Identifiable {
         case .direct: "chat"
         case .activity: "bell"
         case .servers: "stack"
+        case .search: "search"
         }
     }
 }
@@ -35,19 +41,50 @@ enum Page: Hashable {
 
 @Observable
 final class Navigation {
-    var place = Place.chats
+    var place = Place.chats {
+        didSet { if place != oldValue { tellSearch() } }
+    }
     private var pages: [Place: [Page]] = [:]
+    /// Over which place there is something that the search found.
+    @ObservationIgnored private var resultPlace: Place?
+    private let search: PlaceSearch
+
+    init(search: PlaceSearch) { self.search = search }
 
     /// The pages pushed over a place, the newest last.
     subscript(pagesOver place: Place) -> [Page] {
         get { pages[place, default: []] }
-        set { pages[place] = newValue }
+        set {
+            pages[place] = newValue
+            if newValue.isEmpty, place == resultPlace { self.place = .search }
+        }
     }
 
     /// Does nothing for the page that is on top: a second tap on the way there would put it there
     /// twice.
-    func open(_ page: Page) {
+    ///
+    /// From the search the page opens over `home`. Over the search itself, whose tab bar holds its
+    /// field, a page that hides the bar is reported to leave the field at the top of the screen.
+    func open(_ page: Page, home: Place = .chats) {
+        guard place != .search else {
+            resultPlace = home
+            self[pagesOver: home] = [page]
+            place = home
+            return
+        }
         guard self[pagesOver: place].last != page else { return }
         self[pagesOver: place].append(page)
+    }
+
+    private func tellSearch() {
+        if place == .search {
+            resultPlace = nil
+            search.show()
+        } else if place == resultPlace {
+            search.leaveForResult()
+        } else {
+            resultPlace = nil
+            search.close()
+        }
     }
 }

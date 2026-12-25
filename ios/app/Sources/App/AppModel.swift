@@ -14,7 +14,8 @@ final class AppModel {
     let shown: ShownServer
     let badges = ServerBadges()
     let outcomes = Outcomes()
-    let navigation = Navigation()
+    let search: PlaceSearch
+    let navigation: Navigation
     let pictures = Pictures()
     let video = PlayingVideo()
     let sound = SoundPlayer()
@@ -24,6 +25,9 @@ final class AppModel {
         self.client = client
         accounts = Accounts(client: client)
         shown = ShownServer(client: client, accounts: accounts)
+        search = PlaceSearch(
+            accounts: accounts, open: open, direct: direct, shown: shown, language: .shown)
+        navigation = Navigation(search: search)
     }
 
     /// The account that Chats shows; nil while it restores and when it has to sign in.
@@ -46,9 +50,10 @@ final class AppModel {
         async let open: Void = open.follow(self.accounts)
         async let direct: Void = direct.follow(self.accounts)
         async let shown: Void = shown.restore()
+        async let search: Void = search.follow()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
-        _ = await (accounts, badges, open, direct, shown, leaving)
+        _ = await (accounts, badges, open, direct, shown, search, leaving)
     }
 
     /// Starts again from what is known then when following fails.

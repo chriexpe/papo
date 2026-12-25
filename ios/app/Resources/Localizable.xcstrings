@@ -636,6 +636,17 @@
         }
       }
     },
+    "All your direct conversations." : {
+      "comment" : "What the search looks through while there is no server to search.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas as suas conversas diretas."
+          }
+        }
+      }
+    },
     "Already have an account? Sign in" : {
       "localizations" : {
         "pt-BR" : {
@@ -956,6 +967,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancelar envio"
+          }
+        }
+      }
+    },
+    "Channels" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canais"
+          }
+        }
+      }
+    },
+    "Channels, people and messages in %@, and all your direct conversations." : {
+      "comment" : "What the search looks through. The name of a server.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canais, pessoas e mensagens em %@, e todas as suas conversas diretas."
           }
         }
       }
@@ -2442,6 +2474,17 @@
         }
       }
     },
+    "Messages in %@" : {
+      "comment" : "Heading over the messages that a search found. The name of a server.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagens em %@"
+          }
+        }
+      }
+    },
     "Messages will appear when the server is reachable." : {
       "localizations" : {
         "pt-BR" : {
@@ -2711,6 +2754,16 @@
         }
       }
     },
+    "Nothing here matches that." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada aqui corresponde a isso."
+          }
+        }
+      }
+    },
     "Notifications from your signed-in servers will appear here." : {
       "localizations" : {
         "pt-BR" : {
@@ -2951,6 +3004,16 @@
         }
       }
     },
+    "Opens the conversation" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre a conversa"
+          }
+        }
+      }
+    },
     "Opens the original message" : {
       "comment" : "VoiceOver, what a tap does",
       "localizations" : {
@@ -2958,6 +3021,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre a mensagem original"
+          }
+        }
+      }
+    },
+    "Opens the profile" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre o perfil"
           }
         }
       }
@@ -3810,6 +3883,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar mídia"
+          }
+        }
+      }
+    },
+    "Show more" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar mais"
+          }
+        }
+      }
+    },
+    "Show more, %@" : {
+      "comment" : "Read by VoiceOver. A heading, such as Channels.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar mais, %@"
           }
         }
       }

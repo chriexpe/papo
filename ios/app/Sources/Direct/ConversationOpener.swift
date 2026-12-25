@@ -30,7 +30,8 @@ final class ConversationOpener {
                 let channelId = try await model.direct.open(with: userId, from: account.session)
                 try Task.checkCancellation()
                 close()
-                model.navigation.open(.conversation(account: account.id, channelId: channelId))
+                model.navigation.open(
+                    .conversation(account: account.id, channelId: channelId), home: .direct)
             } catch {
                 // The person went on, or chose somebody else.
                 guard !Task.isCancelled else { return }

@@ -12,13 +12,19 @@ struct RootView: View {
     var body: some View {
         @Bindable var navigation = model.navigation
         TabView(selection: $navigation.place) {
-            ForEach(Place.allCases) { place in
+            ForEach(Place.listed) { place in
                 Tab(place.name, image: place.icon, value: place) {
                     PlaceStack(place: place) { screen(place) }
                 }
                 .badge(badge(place))
             }
+            Tab(Place.search.name, image: Place.search.icon, value: Place.search, role: .search) {
+                screen(.search)
+            }
         }
+        // With this the search is a round button beside the others, and its field opens over the
+        // keyboard. Without it iOS 27 puts the search among the others, with the field at the top.
+        .tabViewSearchActivation(.searchTabSelection)
         .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
         .task { await model.follow() }
         .onChange(of: phase) { _, phase in
@@ -42,6 +48,7 @@ struct RootView: View {
         case .direct: DirectScreen()
         case .activity: ActivityScreen()
         case .servers: ServersScreen()
+        case .search: SearchTab()
         }
     }
 
@@ -50,7 +57,7 @@ struct RootView: View {
     private func badge(_ place: Place) -> Text? {
         let unread: UnreadBadge =
             switch place {
-            case .chats: .none
+            case .chats, .search: .none
             case .direct: model.direct.badge(open: model.open)
             case .activity: model.activity.badge
             case .servers: model.badges.elsewhere(than: model.shown.server?.id)

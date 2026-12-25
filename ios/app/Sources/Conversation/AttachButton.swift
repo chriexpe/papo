@@ -1,5 +1,5 @@
-//! The button beside the field that puts photos and videos into the message, and opens the panel
-//! they are picked in.
+//! The button beside the field that puts files into the message. A tap opens the panel in which photos
+//! and videos are picked. Holding it offers the other places too, in a menu above the composer.
 
 import PapoModel
 import SwiftUI
@@ -7,21 +7,58 @@ import SwiftUI
 struct AttachButton: View {
     let composer: Composer
 
+    @Environment(AppModel.self) private var model
     @State private var isPicking = false
+    @State private var isBrowsing = false
 
     var body: some View {
-        Button {
-            isPicking = composer.beginAttaching()
-        } label: {
-            Image("image").frame(width: 48, height: 48).contentShape(.circle)
+        MenuButton(
+            name: String(localized: "Photos and videos"),
+            hint: String(localized: "Hold for more places to pick from."), identifier: "attach",
+            past: .top, menu: places, tap: pickPhotos
+        ) {
+            Image("image")
+                .frame(width: 48, height: 48)
+                .overlay(alignment: .bottomTrailing) { HoldMark().padding(9) }
+                .glassEffect(.regular, in: .circle)
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel("Photos and videos")
-        .accessibilityIdentifier("attach")
         .sheet(isPresented: $isPicking) {
             PhotoPanel(composer: composer)
         }
+        .fileBrowser(isPresented: $isBrowsing, for: composer)
+    }
+
+    private func places() -> UIMenu {
+        let file = UIAction(
+            title: String(localized: "File"), image: UIImage(named: "file")
+        ) { _ in isBrowsing = composer.beginAttaching() }
+        let camera = UIAction(
+            title: String(localized: "Camera"), image: UIImage(named: "camera")
+        ) { _ in takePhoto() }
+        let photos = UIAction(
+            title: String(localized: "Photos and videos"), image: UIImage(named: "image")
+        ) { _ in pickPhotos() }
+        let hasCamera = CameraCapture.isAvailable
+        return UIMenu(children: hasCamera ? [file, camera, photos] : [file, photos])
+    }
+
+    private func pickPhotos() { isPicking = composer.beginAttaching() }
+
+    private func takePhoto() {
+        guard composer.beginAttaching() else { return }
+        Task { await CameraCapture.open(for: composer, outcomes: model.outcomes) }
+    }
+}
+
+/// The small corner that says that there is more to a button when it is held.
+private struct HoldMark: View {
+    var body: some View {
+        Path { path in
+            path.addLines([CGPoint(x: 6, y: 0), CGPoint(x: 6, y: 6), CGPoint(x: 0, y: 6)])
+            path.closeSubpath()
+        }
+        .fill(Color.papoMuted)
+        .frame(width: 6, height: 6)
     }
 }
 
@@ -32,5 +69,6 @@ extension View {
             if composer.edit == nil { AttachButton(composer: composer) }
             self
         }
+        .menusOpenPastThis()
     }
 }

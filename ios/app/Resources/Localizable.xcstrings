@@ -467,6 +467,17 @@
         }
       }
     },
+    "Camera" : {
+      "comment" : "In the menu of the button that attaches files: takes a photo.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câmera"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "pt-BR" : {
@@ -1108,6 +1119,17 @@
         }
       }
     },
+    "File" : {
+      "comment" : "In the menu of the button that attaches files: opens Apple's file browser.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo"
+          }
+        }
+      }
+    },
     "GIF" : {
       "localizations" : {
         "pt-BR" : {
@@ -1209,6 +1231,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocultar senha"
+          }
+        }
+      }
+    },
+    "Hold for more places to pick from." : {
+      "comment" : "VoiceOver: a hint for the button that picks photos and videos. Its menu has files and the camera.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure para ver outras opções."
           }
         }
       }
@@ -1653,6 +1686,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Papo não pode adicionar às suas fotos."
+          }
+        }
+      }
+    },
+    "Papo can’t use the camera." : {
+      "comment" : "After the person did not let Papo use the camera. A button beside it opens iOS's Settings.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo não pode usar a câmera."
           }
         }
       }

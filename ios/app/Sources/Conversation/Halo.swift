@@ -11,9 +11,9 @@ struct Halo: View {
     var body: some View {
         LinearGradient(
             stops: [
-                .init(color: .accentColor.opacity(0.4), location: 0),
-                .init(color: .accentColor.opacity(0.22), location: 0.3),
-                .init(color: .accentColor.opacity(0.06), location: 0.7),
+                .init(color: .papoLink.opacity(0.4), location: 0),
+                .init(color: .papoLink.opacity(0.22), location: 0.3),
+                .init(color: .papoLink.opacity(0.06), location: 0.7),
                 .init(color: .clear, location: 1),
             ],
             startPoint: edge == .top ? .top : .bottom,

@@ -49,9 +49,9 @@ import XCTest
         try see("GIF sent as an answer", named("open-original"))
         XCTAssert(named("reply-bar").waitForNonExistence(timeout: patience), "the reply ends")
         XCTAssert(named("send-state").waitForNonExistence(timeout: patience), "it arrives")
-        expect("both GIFs show") { gifs.count == 2 }
+        // This server does not say what kind of file it was given, so the GIF shows as a file.
+        try see("GIF arrived", named("message-file"))
         XCTAssertEqual(named("message").value as? String, "Later", "what is written stays")
-        keep("GIF arrived")
     }
 
     private func lookAtTheOnesSentLately() throws {

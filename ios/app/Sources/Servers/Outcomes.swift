@@ -12,6 +12,8 @@ final class Outcomes {
         /// A problem stays until it is closed. Anything else goes by itself.
         let isProblem: Bool
         var remedy: Remedy?
+        /// What it says something of, where a newer change can make it out of date.
+        var subject: AnyHashable?
     }
 
     /// What the person can do about a problem.
@@ -27,8 +29,18 @@ final class Outcomes {
         tell(Outcome(text: text, isProblem: false))
     }
 
-    func report(_ problem: String, retry: (() -> Void)? = nil) {
-        tell(Outcome(text: problem, isProblem: true, remedy: retry.map(Remedy.retry)))
+    func report(
+        _ problem: String, about subject: AnyHashable? = nil, retry: (() -> Void)? = nil
+    ) {
+        tell(
+            Outcome(
+                text: problem, isProblem: true, remedy: retry.map(Remedy.retry), subject: subject))
+    }
+
+    /// Takes back what was said about this. Someone who asks for something newer no longer wants the
+    /// earlier one tried again.
+    func withdraw(about subject: AnyHashable) {
+        if current?.subject == subject { current = nil }
     }
 
     /// Carries out what something that closes asked for, and says `problem` when it fails.

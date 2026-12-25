@@ -21,6 +21,9 @@ extension UIViewController {
         return all
     }
 
+    /// Closes everything that was presented over them, for a page that nobody would see otherwise.
+    static func closeAllOverPages() { pages?.dismiss(animated: true) }
+
     /// Whether something was presented over them, also while it comes in or goes away.
     static var coversPages: Bool { pages?.presentedViewController != nil }
 

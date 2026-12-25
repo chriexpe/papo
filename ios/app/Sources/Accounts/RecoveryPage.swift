@@ -32,7 +32,6 @@ private struct RecoveryForm: View {
     let recovery: Recovery
 
     @Environment(AppModel.self) private var model
-    @Environment(\.scenePhase) private var phase
     /// Whoever leaves the form while the password is on its way hears of it in the pill.
     @State private var isShown = false
     @FocusState private var focus: Recovery.Field?
@@ -69,8 +68,7 @@ private struct RecoveryForm: View {
                     .focused($focus, equals: .link)
                     .submitLabel(.next)
                     .onSubmit { focus = recovery.incomplete ?? .password }
-                    // iOS keeps a picture of the app for its switcher.
-                    .opacity(phase == .active ? 1 : 0)
+                    .hiddenInAppSwitcher()
                     .accessibilityIdentifier("recovery-link")
             }
             if let linkProblem {

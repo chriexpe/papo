@@ -32,6 +32,7 @@ final class Launch {
     /// iOS opens the app with a link of its own kind, which is one that sets a new password.
     func opened(_ link: URL) {
         if let model {
+            UIViewController.closeAllOverPages()
             model.recover(link: link.absoluteString)
         } else {
             recoveryLink = link.absoluteString
@@ -99,8 +100,10 @@ struct LaunchView: View {
             }
         }
         .tint(.papoLink)
-        .preferredColorScheme(Look.drawn.scheme)
         .onChange(of: launch.settings.appearance) { _, chosen in Look.drawn.draw(chosen) }
+        .onChange(of: launch.settings.appearance.theme?.isDark, initial: true) { _, isDark in
+            LightOrDark.apply(isDark: isDark)
+        }
         .onChange(of: launch.settings.messages) { _, chosen in Look.drawn.draw(chosen) }
         .onChange(of: launch.settings.textSizeSteps, initial: true) { _, steps in
             TextSize.apply(steps: steps)

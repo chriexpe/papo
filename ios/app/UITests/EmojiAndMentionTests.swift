@@ -58,7 +58,9 @@ import XCTest
         named("emoji").tap()
         XCTAssert(
             app.keyboards.firstMatch.waitForNonExistence(timeout: patience), "the keyboard goes")
-        try see("every emoji over the field", emoji("jump"))
+        // The one that was just reacted with comes first, which leaves no room for others on a small
+        // screen.
+        try see("every emoji over the field", emoji("🦀"))
         section("Food and drink").tap()
         try see("food", emoji("🍇"))
         emoji("🍇").tap()

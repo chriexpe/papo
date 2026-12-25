@@ -12,8 +12,6 @@ final class Look {
     static let drawn = Look()
 
     private(set) var colours: LookColours
-    /// Light or dark where a theme is chosen, nil where the iPhone decides.
-    private(set) var scheme: ColorScheme?
     private(set) var messages = MessageLook()
 
     private init() {
@@ -22,7 +20,6 @@ final class Look {
 
     func draw(_ appearance: Appearance) {
         colours = LookColours(appearance)
-        scheme = appearance.theme.map { $0.isDark ? .dark : .light }
     }
 
     func draw(_ messages: MessageLook) {

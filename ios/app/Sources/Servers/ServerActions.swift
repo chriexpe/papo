@@ -80,6 +80,9 @@ extension AppModel {
     }
 
     func remove(_ server: FfiSavedServer) {
+        for account in accounts.accounts where account.id.serverId == server.id {
+            navigation.close(pagesOf: account.id)
+        }
         Task {
             do throws(LeavingProblem) {
                 try await client.removeSaved(serverId: server.id)

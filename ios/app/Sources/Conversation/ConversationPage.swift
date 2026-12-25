@@ -32,6 +32,7 @@ struct ConversationPage: View {
     @State private var deleting: MessageRow?
     @State private var reactions = ConversationReactions()
     @State private var pins: ConversationPins
+    @State private var search: ConversationSearch
     /// The message that what is written is about.
     @State private var target: String?
     @State private var people: PeopleShown?
@@ -54,6 +55,7 @@ struct ConversationPage: View {
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
         _standing = State(initialValue: DirectStanding(of: account, channelId: channelId))
         _pins = State(initialValue: ConversationPins(of: account, channelId: channelId))
+        _search = State(initialValue: ConversationSearch(of: account, channelId: channelId))
     }
 
     private var listed: ConversationSubject? {
@@ -67,6 +69,7 @@ struct ConversationPage: View {
     private var isListComplete: Bool { account.channels.isLoaded && account.badges.isComplete }
 
     private var trouble: ConnectionTrouble? { account.facts.connection.trouble }
+    private var isWatched: Bool { phase == .active && !isObscured && !search.isOpen }
 
     private var content: ConversationContent {
         visit.content(during: trouble, isListed: listed != nil || !isListComplete)
@@ -81,6 +84,7 @@ struct ConversationPage: View {
             .safeAreaBar(edge: .top, spacing: 0) {
                 Color.clear.frame(height: ConversationTitle.room)
             }
+            .shaded(by: search)
             .overlay(alignment: .top) { header }
             .screenColour(.papoContent)
             .sheet(item: $unconfirmed) { message in
@@ -113,9 +117,7 @@ struct ConversationPage: View {
             .onChange(of: listed == nil) { _, isGone in
                 if !isGone { visit.listedAgain() }
             }
-            .onChange(of: phase == .active && !isObscured, initial: true) { _, isWatched in
-                visit.isWatched = isWatched
-            }
+            .onChange(of: isWatched, initial: true) { visit.isWatched = isWatched }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
             .onDisappear {
                 model.video.close()
@@ -232,9 +234,10 @@ struct ConversationPage: View {
 
     private var header: some View {
         ConversationHeader(
-            account: account, subject: subject, topicShown: $topicShown, height: $headerHeight,
-            showPins: content.canBeWrittenIn ? { pins.showPanel() } : nil,
-            showPeople: { showPeople() }, back: { dismiss() })
+            account: account, subject: subject, search: search, actions: actions,
+            topicShown: $topicShown, height: $headerHeight, isGone: !content.canBeWrittenIn,
+            showPins: { pins.showPanel() }, showPeople: { showPeople() }, openHit: open,
+            back: { dismiss() })
     }
 
     private var ways: some View {
@@ -264,6 +267,18 @@ struct ConversationPage: View {
     private func go(_ travel: () -> Void) {
         withAnimation(reducesMotion ? .smooth : .bouncy(duration: 0.45)) { topicShown = false }
         travel()
+    }
+
+    /// The search stays open under the page of another conversation, for the next hit.
+    private func open(_ hit: SearchHit) {
+        guard hit.channelId != channelId else {
+            search.close()
+            return go { visit.goToFound(hit.place) }
+        }
+        search.endWriting()
+        model.navigation.open(
+            .conversation(
+                account: account.id, channelId: hit.channelId, message: .found(hit.place)))
     }
 
     private var actions: MessageActions {

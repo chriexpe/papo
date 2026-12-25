@@ -8,6 +8,8 @@ public struct SearchHit: Identifiable, Sendable {
     public let channelId: String
     /// As the server called it when it answered. Nil for a direct conversation.
     public let channelName: String?
+    /// The username of its author, who may have left the server.
+    public let authorName: String?
     /// Where in its conversation it is, however far back.
     public let place: FfiHistoryCursor
 
@@ -21,6 +23,7 @@ public struct SearchHit: Identifiable, Sendable {
         self.id = id
         channelId = found.channelId
         channelName = found.channelName
+        authorName = found.authorUsername
         place = FfiHistoryCursor(createdAt: createdAt, id: id)
         self.message = found.message
     }

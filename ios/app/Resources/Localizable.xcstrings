@@ -222,6 +222,46 @@
         }
       }
     },
+    "%lld results" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld result"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld results"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld resultado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld resultados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld unread messages" : {
       "comment" : "VoiceOver, for the number on a direct conversation",
       "localizations" : {
@@ -263,6 +303,17 @@
         }
       }
     },
+    "%lld+ results" : {
+      "comment" : "At least so many",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+ resultados"
+          }
+        }
+      }
+    },
     "8+ characters, an uppercase letter and a symbol" : {
       "localizations" : {
         "pt-BR" : {
@@ -284,12 +335,45 @@
         }
       }
     },
+    "a channel" : {
+      "comment" : "What comes after in: in a search",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um canal"
+          }
+        }
+      }
+    },
+    "a date: yesterday, 2d, 11/21, nov" : {
+      "comment" : "What comes after before: in a search. The month comes first in English, and the day in Portuguese",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uma data: ontem, 2d, 21/11, nov"
+          }
+        }
+      }
+    },
     "A little quiet here." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Está um pouco quieto por aqui."
+          }
+        }
+      }
+    },
+    "a person" : {
+      "comment" : "What comes after from: in a search",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uma pessoa"
           }
         }
       }
@@ -405,6 +489,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tudo"
+          }
+        }
+      }
+    },
+    "All of %@" : {
+      "comment" : "A year",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo o ano de %@"
           }
         }
       }
@@ -658,6 +753,16 @@
         }
       }
     },
+    "Clear filters" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar filtros"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "pt-BR" : {
@@ -695,6 +800,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conectar a outro servidor"
+          }
+        }
+      }
+    },
+    "Connect to search messages across this server." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecte-se para buscar mensagens neste servidor."
           }
         }
       }
@@ -1174,6 +1289,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para salvar sua edição."
+          }
+        }
+      }
+    },
+    "Couldn’t search messages. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível buscar mensagens. Tente de novo."
           }
         }
       }
@@ -1938,6 +2063,17 @@
         }
       }
     },
+    "More" : {
+      "comment" : "Opens the buttons that the title has no room for",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais"
+          }
+        }
+      }
+    },
     "Name your server" : {
       "localizations" : {
         "pt-BR" : {
@@ -1995,6 +2131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma mensagem direta ainda"
+          }
+        }
+      }
+    },
+    "No matching messages." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma mensagem encontrada."
           }
         }
       }
@@ -2692,6 +2838,68 @@
         }
       }
     },
+    "Search" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar"
+          }
+        }
+      }
+    },
+    "Search #%@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar em #%@"
+          }
+        }
+      }
+    },
+    "Search %@" : {
+      "comment" : "The name of a server",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar em %@"
+          }
+        }
+      }
+    },
+    "Search @%@" : {
+      "comment" : "The name of a person: the messages in the conversation with them",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar em @%@"
+          }
+        }
+      }
+    },
+    "Search in" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar em"
+          }
+        }
+      }
+    },
+    "Searching" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando"
+          }
+        }
+      }
+    },
     "Send" : {
       "localizations" : {
         "pt-BR" : {
@@ -3030,6 +3238,16 @@
         }
       }
     },
+    "This channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este canal"
+          }
+        }
+      }
+    },
     "This channel no longer exists." : {
       "localizations" : {
         "pt-BR" : {
@@ -3061,6 +3279,16 @@
         }
       }
     },
+    "This message has no text." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta mensagem não tem texto."
+          }
+        }
+      }
+    },
     "This message may already have arrived. Sending it again could post it twice." : {
       "localizations" : {
         "pt-BR" : {
@@ -3088,6 +3316,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A mensagem some para todos. Não dá para desfazer."
+          }
+        }
+      }
+    },
+    "This server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor"
           }
         }
       }
@@ -3303,6 +3541,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Canal de voz"
+          }
+        }
+      }
+    },
+    "Which %@?" : {
+      "comment" : "Several people or channels have this name",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qual %@?"
           }
         }
       }

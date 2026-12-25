@@ -33,8 +33,10 @@ public final class FoundMessages {
     public private(set) var count: FfiSearchCount?
     public private(set) var paging = Paging.idle
 
-    /// Whether the hits answer an earlier question than the one that was asked last.
-    public var isOutdated: Bool { content == .hits && asked != nil && asked != answered }
+    /// Whether the answer to the last question is still to come.
+    public var isAsking: Bool { content != .failed && asked != nil && asked != answered }
+    /// Whether the hits answer an earlier question than that.
+    public var isOutdated: Bool { content == .hits && isAsking }
 
     /// Two are the same when the same is looked for in the same place.
     struct Question: Equatable, Sendable {

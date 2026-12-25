@@ -10,25 +10,29 @@ struct ConversationTitle: View {
     /// Nil until the account's channels and direct conversations are known.
     let subject: ConversationSubject?
     @Binding var topicShown: Bool
-    /// Nil for a conversation that is gone.
+    /// Nil for a conversation that is gone, as is `showPins`.
+    let showSearch: (() -> Void)?
     let showPins: (() -> Void)?
     let showPeople: () -> Void
     let back: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    /// What a longer name has at least, before buttons give way to it.
+    @ScaledMetric(relativeTo: .headline) private var leastName: CGFloat = 120
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                IconButton("chevron-left", "Back", action: back)
-                    .accessibilityIdentifier("back")
-                title
-                if let showPins {
-                    IconButton("pin", "Pinned messages", action: showPins)
-                        .accessibilityIdentifier("pins")
+            // On the narrowest iPhone and in large text, four buttons leave the name no room.
+            ViewThatFits(in: .horizontal) {
+                row {
+                    if let showPins {
+                        IconButton("pin", "Pinned messages", action: showPins)
+                            .accessibilityIdentifier("pins")
+                    }
+                    IconButton("members", "Community members", action: showPeople)
+                        .accessibilityIdentifier("people")
                 }
-                IconButton("members", "Community members", action: showPeople)
-                    .accessibilityIdentifier("people")
+                row { more }
             }
             .padding(.horizontal, 5)
             .frame(minHeight: 54)
@@ -42,6 +46,43 @@ struct ConversationTitle: View {
                 .transition(.blurReplace)
             }
         }
+    }
+
+    private func row(@ViewBuilder buttons: () -> some View) -> some View {
+        HStack(spacing: 0) {
+            IconButton("chevron-left", "Back", action: back)
+                .accessibilityIdentifier("back")
+            NameRoom(least: leastName) { title }
+            if let showSearch {
+                IconButton("search", "Search", action: showSearch)
+                    .accessibilityIdentifier("search")
+            }
+            buttons()
+        }
+    }
+
+    /// The buttons that gave way.
+    private var more: some View {
+        MenuButton(
+            name: String(localized: "More"), identifier: "more", past: .bottom, menu: moreMenu
+        ) {
+            Image(decorative: "more").frame(width: 44, height: 44)
+        }
+    }
+
+    private func moreMenu() -> UIMenu {
+        var entries = [
+            UIAction(
+                title: String(localized: "Community members"), image: UIImage(named: "members")
+            ) { _ in showPeople() }
+        ]
+        if let showPins {
+            let pins = UIAction(
+                title: String(localized: "Pinned messages"), image: UIImage(named: "pin")
+            ) { _ in showPins() }
+            entries.insert(pins, at: 0)
+        }
+        return UIMenu(children: entries)
     }
 
     private var title: some View {
@@ -90,16 +131,20 @@ struct ConversationTitle: View {
     }
 }
 
-/// As high as its one view, up to a limit. A frame with a greatest height is always that high.
-private nonisolated struct AtMost: Layout {
-    let height: CGFloat
+/// Gives the name of the conversation the room that is left. Ideally that is what it needs, or
+/// `least` of it.
+private nonisolated struct NameRoom: Layout {
+    let least: CGFloat
 
     func sizeThatFits(
         proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) -> CGSize {
-        let limited = ProposedViewSize(
-            width: proposal.width, height: min(proposal.height ?? height, height))
-        return subviews.first?.sizeThatFits(limited) ?? .zero
+        guard let name = subviews.first else { return .zero }
+        guard let width = proposal.width else {
+            let ideal = name.sizeThatFits(.unspecified)
+            return CGSize(width: min(ideal.width, least), height: ideal.height)
+        }
+        return name.sizeThatFits(ProposedViewSize(width: width, height: proposal.height))
     }
 
     func placeSubviews(

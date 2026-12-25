@@ -42,6 +42,8 @@ private struct WrittenField: UIViewRepresentable {
 
     func updateUIView(_ field: FilterField, context: Context) {
         field.placeholder = prompt
+        // SwiftUI's tint does not reach it.
+        field.tintColor = UIColor(link)
         field.tokenBackgroundColor = UIColor(link.opacity(0.24))
         field.show(text) { [account] filter in filter.words(in: account) }
     }

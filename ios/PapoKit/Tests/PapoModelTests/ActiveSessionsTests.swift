@@ -84,6 +84,28 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aListThatIsAskedForDuringAnotherReadingIsReadOnceMore() async throws {
+        try await withTwoSessions { proof, _, sessions, _ in
+            let answer = try await proof.holdAccountStep(server: .primary, step: .readSessions)
+            let first = Task { await sessions.read() }
+            try await answer.started()
+            // Its page may have closed, which ends the reading for nobody else.
+            first.cancel()
+            var hasAsked = false
+            let second = Task {
+                hasAsked = true
+                await sessions.read()
+            }
+            try await eventually { hasAsked }
+            // Shows whose answer counts.
+            try await proof.failNextAccountStep(server: .primary, step: .readSessions, status: 500)
+            answer.release()
+            await second.value
+            #expect(sessions.problem == .notRead && !sessions.isReading)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aListThatCannotBeReadKeepsWhatWasThere() async throws {
         try await withProofServer { proof, session in
             let sessions = ActiveSessions(session: session)

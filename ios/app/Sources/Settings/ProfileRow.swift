@@ -19,10 +19,13 @@ struct ProfileRow<Control: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             control.disabled(account.ownProfile.isChanging(part))
             if let failed = saving.failure(of: part),
-                !failed.isSettled(account.ownProfile, profile)
+                !failed.change.isSettled(account.ownProfile, profile)
             {
-                FeedbackLineView(line: FeedbackLine(text: failed.problem, action: .tryAgain)) {
-                    saving.save(failed, of: account, in: model)
+                FeedbackLineView(
+                    line: FeedbackLine(
+                        text: failed.problem, action: failed.mayTryAgain ? .tryAgain : nil)
+                ) {
+                    saving.save(failed.change, of: account, in: model)
                 }
                 // Without it a tap anywhere on the row of a list would try again.
                 .buttonStyle(.borderless)

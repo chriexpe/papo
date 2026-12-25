@@ -30,7 +30,12 @@ struct SelectableText: UIViewRepresentable {
         // Setting it again would end a selection.
         guard view.text != text.string else { return }
         text.addAttributes(
-            [.font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.label],
+            [
+                // Of the size that the person chose in Papo, which only the view knows.
+                .font: UIFont.preferredFont(
+                    forTextStyle: .body, compatibleWith: view.traitCollection),
+                .foregroundColor: UIColor.label,
+            ],
             range: NSRange(location: 0, length: text.length))
         view.attributedText = text
     }

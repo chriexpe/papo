@@ -36,6 +36,9 @@ public final class ActiveSessions {
     /// The sessions that are being ended.
     private var ending: Set<String> = []
     @ObservationIgnored private let auth: FfiAuth
+    /// The reading that goes on, and whether somebody asked for one since it last began.
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    @ObservationIgnored private var isAskedFor = false
 
     public init(session: FfiSession) {
         auth = session.auth()
@@ -43,20 +46,35 @@ public final class ActiveSessions {
 
     public func isEnding(_ id: String) -> Bool { ending.contains(id) }
 
-    /// Reads all of them again. Does nothing while they are being read.
+    /// Reads all of them again, and returns once an answer is there that was asked for after this call.
+    /// It goes on when the caller is cancelled: another one may wait for the same answer.
     public func read() async {
-        guard !isReading else { return }
-        isReading = true
-        defer { isReading = false }
+        isAskedFor = true
+        if reading == nil {
+            isReading = true
+            reading = Task {
+                while isAskedFor { await readOnce() }
+                reading = nil
+                isReading = false
+            }
+        }
+        await reading?.value
+    }
+
+    /// An answer is dropped when somebody asked again meanwhile: it may only say that there was no
+    /// connection yet.
+    private func readOnce() async {
+        isAskedFor = false
         problem = nil
         do {
             guard let devices = try await auth.connectedDevices().devices else {
                 throw FfiError.NotFound
             }
+            if isAskedFor { return }
             sessions = devices.compactMap(Session.init)
                 .sorted { ($0.start ?? .distantPast) > ($1.start ?? .distantPast) }
         } catch {
-            problem = .notRead
+            if !isAskedFor { problem = .notRead }
         }
     }
 

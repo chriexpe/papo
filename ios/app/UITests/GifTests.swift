@@ -33,7 +33,14 @@ import XCTest
         let star = named("gif-star", labelled: "Add to favorites")
         try see("star of the GIF", star)
         let before = gifs.firstMatch.screenshot().pngRepresentation
-        expect("the GIF moves") { gifs.firstMatch.screenshot().pngRepresentation != before }
+        // Its images come round every 0.8 seconds, and looks that are as far apart would all meet the
+        // same one.
+        var pause: TimeInterval = 0
+        expect("the GIF moves") {
+            pause += 0.1
+            Thread.sleep(forTimeInterval: pause)
+            return gifs.firstMatch.screenshot().pngRepresentation != before
+        }
         star.tap()
         XCTAssert(favorite.waitForExistence(timeout: patience), "the star is on")
         XCTAssertFalse(named("viewer-close").exists, "the picture did not take the tap")
@@ -49,9 +56,9 @@ import XCTest
         try see("GIF sent as an answer", named("open-original"))
         XCTAssert(named("reply-bar").waitForNonExistence(timeout: patience), "the reply ends")
         XCTAssert(named("send-state").waitForNonExistence(timeout: patience), "it arrives")
-        expect("both GIFs show") { gifs.count == 2 }
+        // This server does not say what kind of file it was given, so the GIF shows as a file.
+        try see("GIF arrived", named("message-file"))
         XCTAssertEqual(named("message").value as? String, "Later", "what is written stays")
-        keep("GIF arrived")
     }
 
     private func lookAtTheOnesSentLately() throws {

@@ -112,12 +112,17 @@ import XCTest
         try see("conversation with the person that was found", named("message"))
         swipe(app, from: 0.3, to: 0.95)
         try expectTheSearch(field, after: "a person")
+        field.tap()
+        XCTAssert(
+            app.keyboards.firstMatch.waitForExistence(timeout: patience), "the search goes on")
         try leaveTheSearch()
     }
 
     private func expectTheSearch(_ field: XCUIElement, after result: String) throws {
         try see("search again after " + result, row("found-person", saying: "member-00001"))
         XCTAssertEqual(field.value as? String, "0001", "the words are still there")
+        expect("the field is where it was") { field.frame.minY > app.frame.height / 3 }
+        expect("the keyboard covers nothing") { !app.keyboards.firstMatch.exists }
     }
 
     /// Apple says neither what the way out is called nor whether it is there without the keyboard. The

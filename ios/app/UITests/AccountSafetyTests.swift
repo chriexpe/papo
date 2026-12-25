@@ -112,8 +112,12 @@ import XCTest
     }
 
     /// The link is made up, so the server refuses it. It says nothing of its server, which the person
-    /// has to choose.
+    /// has to choose. The panel that is open closes, or the page would lie under it.
     private func tryALinkThatDoesNotWork(on server: LoopbackServer) throws {
+        app.tabBars.firstMatch.buttons["Servers"].tap()
+        try see("servers before the link", named("add-server"))
+        named("add-server").tap()
+        try see("panel before the link", named("server-address"))
         app.open(try XCTUnwrap(URL(string: "papo-reset://passwordchange/nobody-made-this")))
         let choice = named("recovery-server")
         try see("link that was opened", choice)

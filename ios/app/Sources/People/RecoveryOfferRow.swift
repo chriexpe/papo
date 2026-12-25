@@ -51,7 +51,6 @@ private struct RecoveryOfferPage: View {
     let server: String
     let close: () -> Void
 
-    @Environment(\.scenePhase) private var phase
     @State private var isCopied = false
 
     var body: some View {
@@ -86,8 +85,7 @@ private struct RecoveryOfferPage: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: link.address)
                 .font(.footnote.monospaced())
-                // iOS keeps a picture of the app for its switcher.
-                .opacity(phase == .active ? 1 : 0)
+                .hiddenInAppSwitcher()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .background(Color.papoTile, in: .rect(cornerRadius: 18, style: .continuous))

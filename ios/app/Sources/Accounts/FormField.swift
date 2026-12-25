@@ -54,6 +54,7 @@ struct PasswordField<Value: Hashable>: View {
             Group {
                 if isShown {
                     TextField(name, text: $text, prompt: Text(verbatim: ""))
+                        .hiddenInAppSwitcher()
                 } else {
                     SecureField(name, text: $text, prompt: Text(verbatim: ""))
                 }

@@ -60,10 +60,7 @@ private struct DomainPanel: View {
                         isTyping = true
                     } input: {
                         TextField("Domain", text: $typed, prompt: Text("example.org"))
-                            .textContentType(.URL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .typesAddress()
                             .focused($isTyping)
                             .submitLabel(.done)
                             .onSubmit(add)

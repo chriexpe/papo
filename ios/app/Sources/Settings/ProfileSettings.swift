@@ -110,7 +110,7 @@ struct ProfileSettings: View {
 
     /// What did not go through is there again, to be saved as it is or after another look.
     private func entry(of text: ProfileText) -> ProfileTextEntry {
-        if case .text(_, let words) = saving.failure(of: .text(text)) {
+        if case .text(_, let words) = saving.failure(of: .text(text))?.change {
             return ProfileTextEntry(text, words: words)
         }
         return ProfileTextEntry(text, words: text.words(in: profile.facts))

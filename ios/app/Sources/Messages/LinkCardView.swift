@@ -124,7 +124,7 @@ extension View {
     /// Something to read, which lets taps through to what lies behind it. What the card's own name says
     /// is not spoken again.
     fileprivate func words(_ part: LinkCard.Part, isSpoken: Bool = true) -> some View {
-        allowsHitTesting(false).accessibilityHidden(!isSpoken).piece(part)
+        allowsHitTesting(false).accessibilityHidden(true, isEnabled: !isSpoken).piece(part)
     }
 }
 

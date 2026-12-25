@@ -54,7 +54,7 @@ struct CardClip: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Play video")
         .accessibilityIdentifier("card-clip")
-        .accessibilityHidden(!isWaiting)
+        .accessibilityHidden(true, isEnabled: !isWaiting)
     }
 
     /// The page may still play it, in its own way.

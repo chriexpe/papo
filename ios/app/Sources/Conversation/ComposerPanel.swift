@@ -135,7 +135,7 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
         .accessibilityAction(.escape) { panel.close() }
-        .accessibilityHidden(!panel.isOpen)
+        .accessibilityHidden(true, isEnabled: !panel.isOpen)
         .opacity(panel.isOpen || isFilled ? 1 : 0)
         .padding(.horizontal, 12)
         // The composer leaves the other half.

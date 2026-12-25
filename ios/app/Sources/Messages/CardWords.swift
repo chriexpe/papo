@@ -189,7 +189,7 @@ struct CardFields: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityHidden(field == nil)
+        .accessibilityHidden(true, isEnabled: field == nil)
     }
 }
 

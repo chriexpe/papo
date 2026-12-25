@@ -36,7 +36,7 @@ struct SuggestionPanel: View {
             .allowsHitTesting(isOpen)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Suggestions")
-            .accessibilityHidden(!isOpen)
+            .accessibilityHidden(true, isEnabled: !isOpen)
             .padding(.horizontal, 12)
             // The composer leaves the rest of the gap.
             .padding(.bottom, 2)

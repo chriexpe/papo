@@ -56,7 +56,9 @@ private struct SearchShade: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHidden(search.isOpen)
+            // Never `accessibilityHidden(false)`: that brings back what is hidden inside, such as the
+            // halos, for VoiceOver to find and for tests to call in the way.
+            .accessibilityHidden(true, isEnabled: search.isOpen)
             .overlay {
                 Color.black.opacity(search.isOpen ? 0.45 : 0)
                     .onGeometryChange(for: CGFloat.self) { proxy in

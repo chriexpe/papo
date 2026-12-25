@@ -93,7 +93,7 @@ private struct VideoPoster: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Play video")
         .accessibilityIdentifier(poster == nil ? "video-room" : "video-poster")
-        .accessibilityHidden(!isWaiting)
+        .accessibilityHidden(true, isEnabled: !isWaiting)
         // Not beside the player, which would wait for this download. Again once there is a connection.
         .task(id: isWaiting && account.facts.connection == .online) {
             guard isWaiting, poster == nil, let request,

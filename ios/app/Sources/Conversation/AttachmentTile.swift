@@ -52,7 +52,8 @@ struct AttachmentTile: View {
             Text(verbatim: file.name).font(.caption).truncationMode(.middle)
             HStack(spacing: 4) {
                 // Keeps its line while the size is unknown, so that the field does not grow once more.
-                Text(verbatim: file.size ?? " ").accessibilityHidden(file.size == nil)
+                Text(verbatim: file.size ?? " ")
+                    .accessibilityHidden(true, isEnabled: file.size == nil)
                 if file.options.isSpoiler { mark("eye-off", "Spoiler") }
                 if file.options.removesMetadata { mark("shield", "Without metadata") }
             }

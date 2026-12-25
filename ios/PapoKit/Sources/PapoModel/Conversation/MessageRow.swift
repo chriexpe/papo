@@ -40,8 +40,8 @@ public struct MessageRow: Identifiable, Sendable {
     let writer: Writer?
 
     public struct Reaction: Hashable, Sendable {
-        public let emojiId: String?
-        public let unicode: String?
+        public let emoji: FfiReactionEmoji
+        /// As the server counted, always above zero.
         public let count: Int64
         public let isOwn: Bool
     }
@@ -99,13 +99,7 @@ extension MessageRow {
         hidesText = view.hidesText
         attachments = view.attachments ?? []
         embeds = view.embeds ?? []
-        reactions = (view.reactions ?? []).map { total in
-            Reaction(
-                emojiId: total.emojiId, unicode: total.unicode, count: total.count ?? 0,
-                isOwn: own.contains {
-                    $0.emojiId == total.emojiId && $0.unicode == total.unicode
-                })
-        }
+        reactions = (view.reactions ?? []).compactMap { Reaction($0, own: own) }
         self.reply = Reply(to: view.replyTo, reply)
         highlight = attention.flatMap(Highlight.init)
         self.pending = pending

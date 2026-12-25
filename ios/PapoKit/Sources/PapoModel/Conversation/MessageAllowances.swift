@@ -37,6 +37,11 @@ public final class MessageAllowances {
         if known != capabilities { capabilities = known }
     }
 
+    /// Whether the account may take back this reaction, when it is its own, or else join it.
+    public func mayToggle(_ reaction: MessageRow.Reaction) -> Bool {
+        (reaction.isOwn ? capabilities?.removeReaction : capabilities?.addReaction) ?? false
+    }
+
     /// Nil for a message that the server does not have. While the permissions are not known, only
     /// deleting an own message is allowed.
     public func actions(for row: MessageRow) -> FfiMessageActions? {

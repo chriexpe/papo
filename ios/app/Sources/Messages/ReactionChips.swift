@@ -42,20 +42,27 @@ private struct ReactionChip: View {
     }
 
     @ViewBuilder private var emoji: some View {
-        if let unicode = reaction.unicode {
-            Text(verbatim: unicode).font(.title3)
-        } else if let id = reaction.emojiId {
-            EmojiPicture(emojiId: id, side: pictureSide, account: account)
+        switch reaction.emoji {
+        case .unicode(let glyph): Text(verbatim: glyph).font(.title3)
+        case .custom(let id): EmojiPicture(emojiId: id, side: pictureSide, account: account)
         }
     }
 
     private var spoken: Text {
-        let name =
-            reaction.unicode ?? reaction.emojiId.flatMap { account.emojis[$0]?.name }
-            ?? String(localized: "Emoji")
+        let name = reaction.emoji.name(for: account)
         return reaction.isOwn
             ? Text("\(name), \(reaction.count), including you")
             : Text(verbatim: "\(name), \(reaction.count)")
+    }
+}
+
+extension FfiReactionEmoji {
+    /// VoiceOver knows the names of those that every device has.
+    func name(for account: OpenAccount) -> String {
+        switch self {
+        case .unicode(let glyph): glyph
+        case .custom(let id): account.emojis[id]?.name ?? String(localized: "Emoji")
+        }
     }
 }
 

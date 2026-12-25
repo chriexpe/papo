@@ -39,7 +39,9 @@ extension MessageListRows: UICollectionViewDataSource, ChatLayoutDelegate {
             withReuseIdentifier: MessageCell.reuseIdentifier, for: indexPath)
         let row = all[indexPath.item]
         (cell as? MessageCell)?.show(
-            makeRow(row), id: row.row.id, showsNewLine: row.showsNewLine
+            makeRow(row), id: row.row.id,
+            shapeInsets: MessageListRow.shapeInsets(continuesGroup: row.continuesGroup),
+            showsNewLine: row.showsNewLine
         ) { [weak self] in
             self?.resized()
         }

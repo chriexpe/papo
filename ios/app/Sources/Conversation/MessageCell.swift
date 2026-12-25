@@ -12,17 +12,21 @@ final class MessageCell: UICollectionViewCell {
     private var wantedHeight: CGFloat?
     /// The height of the row alone, which ends where the cell does.
     private var rowHeight: CGFloat = 0
+    private var shapeInsets = EdgeInsets()
 
     /// A hosted row adds the part of the bars that it lies under to its own height. The list goes
     /// on behind both bars, so its rows must not hear of them.
     override var safeAreaInsets: UIEdgeInsets { .zero }
 
-    /// `showsNewLine` puts the "New messages" line above the row. `resized` is called when the two
-    /// have another height than before, also the first time.
+    /// `shapeInsets` say where the shape lies in which the row is lifted. `showsNewLine` puts the
+    /// "New messages" line above the row. `resized` is called when the two have another height than
+    /// before, also the first time.
     func show(
-        _ row: some View, id: some Hashable, showsNewLine: Bool, resized: @escaping () -> Void
+        _ row: some View, id: some Hashable, shapeInsets: EdgeInsets, showsNewLine: Bool,
+        resized: @escaping () -> Void
     ) {
         wantedHeight = nil
+        self.shapeInsets = shapeInsets
         contentConfiguration = UIHostingConfiguration {
             VStack(spacing: 0) {
                 // The cells do not inherit the app's tint.
@@ -57,8 +61,10 @@ final class MessageCell: UICollectionViewCell {
         parameters.backgroundColor = UIColor(Color.papoContent)
         parameters.visiblePath = UIBezierPath(
             roundedRect: CGRect(
-                x: 0, y: bounds.height - rowHeight, width: bounds.width, height: rowHeight
-            ).insetBy(dx: MessageListRow.margin, dy: 0),
+                x: shapeInsets.leading,
+                y: bounds.height - rowHeight + shapeInsets.top,
+                width: bounds.width - shapeInsets.leading - shapeInsets.trailing,
+                height: rowHeight - shapeInsets.top - shapeInsets.bottom),
             cornerRadius: MessageListRow.cornerRadius)
         return UITargetedPreview(view: contentView, parameters: parameters)
     }

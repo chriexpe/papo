@@ -92,8 +92,16 @@ struct MessageList: UIViewControllerRepresentable {
 /// A row as the list's cells hold it. They inherit nothing from the page around them.
 struct MessageListRow: View {
     /// Of the shape that a row has when it stands out from the others.
-    static let margin: CGFloat = 4
+    private static let margin: CGFloat = 4
     static let cornerRadius: CGFloat = 18
+
+    /// Where that shape lies in the row. It leaves out the gap above a group, and goes a little past
+    /// the words, which fill the row.
+    static func shapeInsets(continuesGroup: Bool) -> EdgeInsets {
+        let past: CGFloat = 5
+        let gap = continuesGroup ? 0 : MessageRowView.gapAboveGroup
+        return EdgeInsets(top: gap - past, leading: margin, bottom: -past, trailing: margin)
+    }
 
     let row: ListRow
     let account: OpenAccount
@@ -116,7 +124,7 @@ struct MessageListRow: View {
             row.row.message.map { $0.id == light.messageId || $0.id == light.targetId } ?? false
         return RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
             .fill(Color.papoLink.opacity(isOn ? 0.12 : 0))
-            .padding(.horizontal, Self.margin)
+            .padding(Self.shapeInsets(continuesGroup: row.continuesGroup))
             .animation(.easeOut(duration: 0.3), value: isOn)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

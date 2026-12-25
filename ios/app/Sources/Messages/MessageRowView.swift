@@ -5,6 +5,9 @@ import PapoModel
 import SwiftUI
 
 struct MessageRowView: View {
+    /// Between the messages of two people, in the row of the lower one.
+    static let gapAboveGroup: CGFloat = 14
+
     let row: MessageRow
     let continuesGroup: Bool
     let account: OpenAccount
@@ -46,7 +49,7 @@ struct MessageRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(highlight?.colour ?? .clear, in: shape)
         .padding(.horizontal, 4)
-        .padding(.top, continuesGroup || actions == nil ? 0 : 14)
+        .padding(.top, continuesGroup || actions == nil ? 0 : Self.gapAboveGroup)
     }
 
     private func heading(_ author: MessageAuthor, _ menu: MessageMenu?) -> some View {

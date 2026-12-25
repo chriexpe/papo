@@ -18,7 +18,7 @@ final class PlayingVideo: NSObject {
     }
 
     /// Which one it is. Nil while there is none.
-    private(set) var id: AttachmentID?
+    private(set) var video: PlayableVideo?
     /// Why it stopped for good. It waits to be played again or closed then.
     private(set) var failure: Failure?
     /// False while it stands still, by whomever.
@@ -36,24 +36,22 @@ final class PlayingVideo: NSObject {
     @ObservationIgnored private var goesOn = false
     @ObservationIgnored private var leaving: Task<Void, Never>?
     /// Where those that were left before their end go on, for as long as the app runs.
-    @ObservationIgnored private var places: [AttachmentID: CMTime] = [:]
+    @ObservationIgnored private var places: [PlayableVideo: CMTime] = [:]
 
     /// Whether it is this one, playing or not.
-    func isAbout(_ video: FfiAttachment, of account: OpenAccount) -> Bool {
-        id != nil && id == AttachmentID(video, of: account)
+    func isAbout(_ video: PlayableVideo?) -> Bool {
+        video != nil && video == self.video
     }
 
     /// Plays this one, where it was left, and ends the one before. Also tries a failed one again.
-    func play(_ video: FfiAttachment, of account: OpenAccount) {
-        guard let id = AttachmentID(video, of: account) else { return }
+    func play(_ video: PlayableVideo, from session: FfiSession) {
         close()
-        let stream = StreamedAsset(
-            id.attachment, type: video.videoType, of: account.session)
+        let stream = StreamedAsset(video, from: session)
         let item = AVPlayerItem(asset: stream.asset)
         let player = AVPlayer(playerItem: item)
-        (self.id, self.stream, self.item, self.player) = (id, stream, item, player)
+        (self.video, self.stream, self.item, self.player) = (video, stream, item, player)
         watch(player, item)
-        if let place = places[id] { player.seek(to: place) }
+        if let place = places[video] { player.seek(to: place) }
         PlayingSound.begin(self)
         player.play()
     }
@@ -61,7 +59,7 @@ final class PlayingVideo: NSObject {
     /// Ends it and lets go of its download, for which every other player of the file waits. Not while
     /// it fills the screen: the row under it may go then.
     func close() {
-        guard id != nil, !isFullScreen else { return }
+        guard video != nil, !isFullScreen else { return }
         if failure == nil { keepPlace() }
         player?.pause()
         page?.player = nil
@@ -69,7 +67,7 @@ final class PlayingVideo: NSObject {
         stream?.close()
         leaving?.cancel()
         breakWatch.map(NotificationCenter.default.removeObserver)
-        (id, failure, isPlaying, goesOn) = (nil, nil, false, false)
+        (video, failure, isPlaying, goesOn) = (nil, nil, false, false)
         (player, item, stream, page) = (nil, nil, nil, nil)
         (watches, breakWatch) = ([], nil)
         PlayingSound.end(self)
@@ -77,12 +75,12 @@ final class PlayingVideo: NSObject {
 
     /// Remembers where to go on, which is nowhere at the start and at the end.
     private func keepPlace() {
-        guard let id, let player, let item else { return }
+        guard let video, let player, let item else { return }
         let place = player.currentTime()
         let hasBegun = place.isNumeric && place > .zero
         // One that ended before it could begin still goes on where it was left before.
         guard hasBegun || item.status == .readyToPlay else { return }
-        places[id] = hasBegun && place < item.duration ? place : nil
+        places[video] = hasBegun && place < item.duration ? place : nil
     }
 
     // MARK: - What the player does

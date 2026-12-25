@@ -1,7 +1,6 @@
 //! A video that someone attached. A tap plays it in its place, with Apple's buttons, one of which
 //! fills the screen.
 
-import AVFoundation
 import PapoFFI
 import PapoModel
 import SwiftUI
@@ -29,8 +28,10 @@ struct VideoAttachment: View {
     }
 
     @ViewBuilder private var video: some View {
-        let isMine = playsVideos && model.video.isAbout(attachment, of: account)
-        if !isPlayable || (isMine && model.video.failure == .lasting) {
+        let isMine = playsVideos && model.video.isAbout(playable)
+        if !PlayableVideo.mayPlay(attachment.mimeType)
+            || (isMine && model.video.failure == .lasting)
+        {
             wayOut
         } else if isMine, model.video.failure == .passing {
             retry
@@ -44,14 +45,11 @@ struct VideoAttachment: View {
         }
     }
 
-    /// False for a kind of video that iOS knows it cannot play. A file that the server found no kind
-    /// for is tried.
-    private var isPlayable: Bool {
-        guard let type = attachment.mimeType, type.hasPrefix("video/") else { return true }
-        return AVURLAsset.isPlayableExtendedMIMEType(type)
-    }
+    private var playable: PlayableVideo? { PlayableVideo(attachment, of: account) }
 
-    private func play() { model.video.play(attachment, of: account) }
+    private func play() {
+        if let playable { model.video.play(playable, from: account.session) }
+    }
 
     private var screen: some View {
         VideoScreen(video: model.video)
@@ -125,9 +123,10 @@ private struct VideoPoster: View {
         .accessibilityHidden(!isWaiting)
         // Not beside the player, which would wait for this download. Again once there is a connection.
         .task(id: isWaiting && account.facts.connection == .online) {
-            guard isWaiting, poster == nil, let request else { return }
-            poster = await model.pictures.poster(
-                request, of: attachment, from: account.session)
+            guard isWaiting, poster == nil, let request,
+                let video = PlayableVideo(attachment, of: account)
+            else { return }
+            poster = await model.pictures.poster(request, of: video, from: account.session)
         }
     }
 

@@ -44,6 +44,15 @@ final class Navigation {
         set { pages[place] = newValue }
     }
 
+    /// Where the last page is. Whatever is presented over the app changes nothing here, and every way
+    /// from one page to another does.
+    var position: Position { Position(place: place, depth: self[pagesOver: place].count) }
+
+    struct Position: Equatable {
+        let place: Place
+        let depth: Int
+    }
+
     /// Does nothing for the page that is on top: a second tap on the way there would put it there
     /// twice.
     func open(_ page: Page) {

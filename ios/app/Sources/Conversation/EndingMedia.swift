@@ -19,15 +19,28 @@ private struct EndingMedia: ViewModifier {
 
     @Environment(AppModel.self) private var model
     @State private var absence = Absence()
+    /// Where the page is, which is where the person was when it first showed.
+    @State private var position: Navigation.Position?
+    /// What played already when the page came into sight below another one, which it belongs to.
+    @State private var playingAbove: [String] = []
 
     func body(content: Content) -> some View {
         content
             .onChange(of: isOpen) { _, isOpen in
-                if !isOpen { model.closeMedia() }
+                // Below another page nothing of this one plays any more.
+                if !isOpen, isLastPage { model.closeMedia() }
             }
             .task(id: lookup) { await endWithMessage() }
-            .onAppear { absence.end() }
-            .onDisappear { leave() }
+            .onAppear(perform: enter)
+            .onDisappear(perform: leave)
+    }
+
+    /// Whether no other page took this one's place, whatever lies over both.
+    private var isLastPage: Bool { position == model.navigation.position }
+
+    /// The messages in which something plays.
+    private var playing: [String] {
+        [model.sound.messageId, model.video.messageId].compactMap(\.self)
     }
 
     /// The messages in which something plays, and when to look for them again.
@@ -38,7 +51,7 @@ private struct EndingMedia: ViewModifier {
 
     /// Nil while nothing plays.
     private var lookup: Lookup? {
-        let messageIds = [model.sound.messageId, model.video.messageId].compactMap(\.self)
+        let messageIds = playing
         guard !messageIds.isEmpty else { return nil }
         return Lookup(messageIds: messageIds, window: SubjectLookup(window))
     }
@@ -54,8 +67,18 @@ private struct EndingMedia: ViewModifier {
         }
     }
 
+    private func enter() {
+        absence.end()
+        let own = position ?? model.navigation.position
+        position = own
+        playingAbove = own == model.navigation.position ? [] : playing
+    }
+
     private func leave() {
-        guard model.isCovered else { return model.closeMedia() }
+        // The page was seen only while somebody began to swipe back to it, and thought better of it.
+        if !isLastPage, !playing.isEmpty, playing == playingAbove { return }
+        // A panel can still be closing over the conversation that was opened from it.
+        guard isLastPage, model.isCovered else { return model.closeMedia() }
         // Nobody can reach its button now.
         model.sound.pause()
         absence.begin(in: model)

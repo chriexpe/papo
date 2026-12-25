@@ -129,7 +129,8 @@ struct ConversationPage: View {
                 notice(content)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
-                        if content == .messages { ways }
+                        // A pin can be on its way before there are messages.
+                        if content == .messages || visit.journey != nil { ways }
                     }
                     // Over the messages, which come with the composer.
                     .zIndex(1)

@@ -18,7 +18,9 @@ struct UnsentAttachmentView: View {
         if file.isPicture || file.isVideo {
             PictureRoom(size: file.size) { box in
                 ZStack {
-                    if file.isVideo {
+                    if file.isSpoiler {
+                        UnsentCover()
+                    } else if file.isVideo {
                         UnsentVideo(
                             file: file, index: index, localId: message.id, box: box,
                             account: account)
@@ -35,7 +37,8 @@ struct UnsentAttachmentView: View {
             }
         } else {
             FileCardLayout(
-                name: file.name, kind: file.kind.cardWords, size: size(progress),
+                name: file.name, kind: file.isSpoiler ? "Spoiler" : file.kind.cardWords,
+                size: size(progress),
                 share: message.isUnderway ? progress?.fraction : nil
             ) {
                 if message.isUnderway {
@@ -67,6 +70,21 @@ extension MessageRow {
 
 extension UInt64 {
     fileprivate var fileSize: String { Int64(clamping: self).formatted(.byteCount(style: .file)) }
+}
+
+/// In the room of a picture that comes back covered. The middle belongs to the ring of the upload.
+struct UnsentCover: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(decorative: "eye-off").resizable().frame(width: 16, height: 16)
+            Text("Spoiler").font(.caption)
+        }
+        .foregroundStyle(Color.papoMuted)
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("unsent-spoiler")
+    }
 }
 
 /// The picture from this device. The server's copy takes the same room when it comes.

@@ -1,0 +1,122 @@
+//! What a person decides about a file before it is sent: its name, whether others see it covered, and
+//! whether what it tells besides the picture or the sound goes. A value to try things out on: the file
+//! changes only when its composer applies it.
+
+import Foundation
+public import PapoFFI
+
+public struct AttachmentOptions: Equatable, Sendable {
+    /// The name without its ending, as it is typed.
+    public var stem: String
+    /// With its dot, or empty for a file without one. What the file is goes by it, so nobody types it.
+    public private(set) var ending: String
+    /// Whether others see it only once they ask for it.
+    public var isSpoiler = false
+    /// Whether the place, the camera and all else that is not the picture or the sound stays here. The
+    /// name goes too, since it can tell as much: the SDK sends such a file under a random one.
+    public private(set) var removesMetadata = false
+    /// What the file was called before its metadata was to go.
+    private var nameWithMetadata: String?
+
+    init(name: String) {
+        (stem, ending) = Self.parts(of: name)
+    }
+
+    init(_ stored: FfiOutgoingAttachment) {
+        self.init(name: stored.filename)
+        isSpoiler = stored.spoiler
+        removesMetadata = stored.edit.anonymize != .off
+    }
+
+    public var name: String { stem + ending }
+
+    /// Whether the file can be called so.
+    public var hasName: Bool { stem.contains { !$0.isWhitespace } }
+
+    /// Gives it a random name. Without one from the SDK, which happens only when the device has no
+    /// randomness left, it stays as it is.
+    public mutating func drawName(_ draw: (String) throws -> String = randomAttachmentName) {
+        guard let drawn = try? draw(name) else { return }
+        (stem, ending) = Self.parts(of: drawn)
+    }
+
+    /// Switches between the file as it is and only its picture or sound. The name that it had comes
+    /// back with the rest.
+    public mutating func removeMetadata(
+        _ removes: Bool, _ draw: (String) throws -> String = randomAttachmentName
+    ) {
+        guard removes != removesMetadata else { return }
+        removesMetadata = removes
+        if removes {
+            nameWithMetadata = name
+            drawName(draw)
+        } else if let nameWithMetadata {
+            (stem, ending) = Self.parts(of: nameWithMetadata)
+            self.nameWithMetadata = nil
+        }
+    }
+
+    /// `edit` with these options in it.
+    func applied(to edit: FfiAttachmentEdit) -> FfiAttachmentEdit {
+        var edit = edit
+        edit.anonymize = removesMetadata ? .required : .off
+        // The name that is shown is the one that goes.
+        edit.randomNameChosen = removesMetadata
+        return edit
+    }
+
+    /// As the SDK takes it: a name without the characters that it refuses, along with the whole message.
+    var forSending: AttachmentOptions {
+        var options = self
+        options.stem = stem.trimmingCharacters(in: .whitespaces).asFileName
+        return options
+    }
+
+    private static func parts(of name: String) -> (stem: String, ending: String) {
+        let parts = NSString(string: name)
+        guard !parts.pathExtension.isEmpty else { return (name, "") }
+        return (parts.deletingPathExtension, "." + parts.pathExtension)
+    }
+}
+
+extension Composer {
+    /// Changes what goes with the message, for a file that is there and is called something.
+    public func apply(_ options: AttachmentOptions, to file: DraftAttachment) {
+        guard options.hasName, options != file.options,
+            draft.attachments.contains(where: { $0 === file })
+        else { return }
+        file.options = options.forSending
+        edited()
+    }
+
+    /// Whether the SDK can take everything but the picture or the sound out of this file. It looks
+    /// through all of it, so a file for which this says no is one that it would refuse to send.
+    public func canRemoveMetadata(from file: DraftAttachment) async -> Bool {
+        guard case .ready(let staged) = file.state else { return false }
+        return switch try? await session.inspectAttachment(source: staged) {
+        case .image, .media: true
+        case .other, .unrecognized, nil: false
+        }
+    }
+}
+
+extension FfiOutgoingError {
+    /// Whether a file could not be sent without its metadata, the only change that Papo makes to one
+    /// here.
+    var isAboutMetadata: Bool {
+        switch self {
+        case .Image, .Media: true
+        default: false
+        }
+    }
+}
+
+extension String {
+    /// Without the characters that the SDK refuses in a file's name.
+    var asFileName: String {
+        let refused = "/\\\r\n\0".unicodeScalars
+        var name = String.UnicodeScalarView()
+        name.append(contentsOf: unicodeScalars.map { refused.contains($0) ? "_" : $0 })
+        return String(name)
+    }
+}

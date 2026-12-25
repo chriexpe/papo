@@ -14,9 +14,15 @@ struct UnsentAlbumView: View {
     var body: some View {
         AlbumRoom(count: places.count) { cell, album, box in
             let file = message.unsentAttachments[places[cell]]
-            let picture = UnsentPicture(
-                file: file, name: file.kind.pictureName(at: cell, of: places.count),
-                index: places[cell], localId: message.id, box: box, account: account)
+            let picture = ZStack {
+                if file.isSpoiler {
+                    UnsentCover()
+                } else {
+                    UnsentPicture(
+                        file: file, name: file.kind.pictureName(at: cell, of: places.count),
+                        index: places[cell], localId: message.id, box: box, account: account)
+                }
+            }
             if album.counts(in: cell) {
                 picture.overlay { rest(from: cell, more: album.more) }
             } else {

@@ -440,6 +440,16 @@
         }
       }
     },
+    "Apply" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar"
+          }
+        }
+      }
+    },
     "At least %lld mentions" : {
       "comment" : "For VoiceOver",
       "localizations" : {
@@ -522,6 +532,16 @@
         }
       }
     },
+    "Attachment options" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opções do anexo"
+          }
+        }
+      }
+    },
     "Audio" : {
       "localizations" : {
         "pt-BR" : {
@@ -571,6 +591,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voltar"
+          }
+        }
+      }
+    },
+    "Blurred until someone reveals it" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desfocado até alguém revelar"
           }
         }
       }
@@ -1109,6 +1139,16 @@
         }
       }
     },
+    "Couldn’t remove the metadata of a file. Turn that off in its options, or take it out." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível remover os metadados de um arquivo. Desative isso nas opções dele ou retire o arquivo."
+          }
+        }
+      }
+    },
     "Couldn’t remove the server." : {
       "localizations" : {
         "pt-BR" : {
@@ -1427,6 +1467,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arquivo"
+          }
+        }
+      }
+    },
+    "File name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do arquivo"
           }
         }
       }
@@ -1939,6 +1989,16 @@
         }
       }
     },
+    "New random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro nome aleatório"
+          }
+        }
+      }
+    },
     "No channel description yet." : {
       "localizations" : {
         "pt-BR" : {
@@ -2105,6 +2165,36 @@
         }
       }
     },
+    "Only the picture, under a random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só a imagem, com um nome aleatório"
+          }
+        }
+      }
+    },
+    "Only the sound, under a random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só o som, com um nome aleatório"
+          }
+        }
+      }
+    },
+    "Only the video, under a random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só o vídeo, com um nome aleatório"
+          }
+        }
+      }
+    },
     "Open" : {
       "comment" : "Opens a server that was added before",
       "localizations" : {
@@ -2175,6 +2265,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrindo mensagem fixada…"
+          }
+        }
+      }
+    },
+    "Opens the attachment’s options" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre as opções do anexo"
           }
         }
       }
@@ -2429,6 +2529,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remover %@"
+          }
+        }
+      }
+    },
+    "Remove metadata" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover metadados"
           }
         }
       }
@@ -3285,6 +3395,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Canal de voz"
+          }
+        }
+      }
+    },
+    "Without metadata" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem metadados"
           }
         }
       }

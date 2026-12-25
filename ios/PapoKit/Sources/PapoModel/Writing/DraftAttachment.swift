@@ -18,24 +18,28 @@ public final class DraftAttachment: Identifiable {
         case failed(AttachmentProblem?)
     }
 
-    public private(set) var name: String
+    /// What the person decided about it. `Composer.apply` changes it.
+    public internal(set) var options: AttachmentOptions
     /// Nil until the file was fetched.
     public private(set) var sizeBytes: UInt64?
     public private(set) var state = State.copying
 
-    /// What an earlier draft stored of it. Kept as it is, with whatever else the SDK knows of it.
+    public var name: String { options.name }
+
+    /// What an earlier draft stored of it. All but the options is kept as it is, with whatever else
+    /// the SDK knows of it.
     @ObservationIgnored private var original: FfiOutgoingAttachment?
     @ObservationIgnored private var input: FfiAttachmentInput?
     @ObservationIgnored private var copying: Task<Void, Never>?
 
     /// A new file, for which `copy` is called next. `name` must not be empty.
     init(name: String) {
-        self.name = name.asFileName
+        options = AttachmentOptions(name: name.asFileName)
     }
 
     /// A file of a stored draft. It has failed when the SDK no longer has it.
     init(stored: FfiOutgoingAttachment) {
-        name = stored.filename
+        options = AttachmentOptions(stored)
         guard case .snapshot(let snapshot) = stored.payload, let file = try? snapshot.staged()
         else {
             state = .failed(.unreadable(name: stored.filename))
@@ -61,7 +65,9 @@ public final class DraftAttachment: Identifiable {
         copying = Task {
             do {
                 let file = try await load()
-                if !file.name.isEmpty { name = file.name.asFileName }
+                if !file.name.isEmpty {
+                    options = AttachmentOptions(name: file.name.asFileName)
+                }
                 let size = UInt64(file.bytes.count)
                 guard size <= attachmentLimitBytes() else {
                     throw AttachmentProblem.tooLarge(name: name)
@@ -125,14 +131,14 @@ public final class DraftAttachment: Identifiable {
     /// What a stored draft holds of it: nothing until the SDK has all of it.
     var stored: FfiOutgoingAttachment? {
         guard case .ready(let file) = state else { return nil }
-        return original ?? outgoing(.staged(file: file))
+        return outgoing(original?.payload ?? .staged(file: file))
     }
 
     /// What a message holds of it, which the SDK sends once the file is there. Throws for a file
     /// that will not come: its message would wait for ever.
     func outgoing(in session: FfiSession) throws -> FfiOutgoingAttachment {
         switch state {
-        case .ready(let file): original ?? outgoing(.staged(file: file))
+        case .ready(let file): outgoing(original?.payload ?? .staged(file: file))
         case .copying: outgoing(.pending(file: try opened(in: session).pending()))
         case .failed(let problem): throw problem ?? .unreadable(name: name)
         }
@@ -140,7 +146,9 @@ public final class DraftAttachment: Identifiable {
 
     private func outgoing(_ payload: FfiAttachmentPayload) -> FfiOutgoingAttachment {
         FfiOutgoingAttachment(
-            filename: name, payload: payload, edit: defaultAttachmentEdit(), spoiler: false)
+            filename: name, payload: payload,
+            edit: options.applied(to: original?.edit ?? defaultAttachmentEdit()),
+            spoiler: options.isSpoiler)
     }
 }
 
@@ -153,15 +161,5 @@ extension Composer {
         case .image, .gif: try? await session.pictureData(staged)
         case .video, .audio, .file: nil
         }
-    }
-}
-
-extension String {
-    /// Without the characters that the SDK refuses in a file's name, along with the whole message.
-    fileprivate var asFileName: String {
-        let refused = "/\\\r\n\0".unicodeScalars
-        var name = String.UnicodeScalarView()
-        name.append(contentsOf: unicodeScalars.map { refused.contains($0) ? "_" : $0 })
-        return String(name)
     }
 }

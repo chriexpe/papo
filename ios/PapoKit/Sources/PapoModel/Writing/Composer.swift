@@ -17,6 +17,8 @@ public final class Composer {
         /// Whether the message entered the outbox cannot be told now. It is held, never in the
         /// field, where it could be sent twice. `restoreHeld` finds out.
         case unsettled
+        /// As `notQueued`, because a file cannot be sent without its metadata.
+        case metadataStays
         /// The held messages could not go back in front of what is written now.
         case notRestored
     }
@@ -46,6 +48,8 @@ public final class Composer {
     /// Whether the stored draft was read. Until then nothing may be stored over it.
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isRestoring = false
+    /// Why the outbox did not take the last message. One goes at a time.
+    @ObservationIgnored private var refusal = Problem.notQueued
     @ObservationIgnored private var autosave: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored var saving: Task<Void, Never>?
@@ -195,6 +199,7 @@ public final class Composer {
     /// Hands `sent` to the outbox and says whether it is in there. Nil when that cannot be told
     /// now, which never allows sending it again.
     func admit(_ sent: SentDraft) async -> FfiAdmissionOutcome? {
+        refusal = .notQueued
         // One of its files will not come, so the outbox never hears of the message.
         guard let message = try? sent.draft.message(in: session) else { return .notAdmitted }
         do {
@@ -205,6 +210,9 @@ public final class Composer {
         } catch FfiComposerError.Rejected(disposition: .notAdmitted, reason: _) {
             return .notAdmitted
         } catch {
+            if case FfiComposerError.Rejected(_, let reason) = error, reason.isAboutMetadata {
+                refusal = .metadataStays
+            }
             return try? await session.outgoing().reconcileAdmission(localId: sent.localId)
         }
     }
@@ -215,11 +223,11 @@ public final class Composer {
         case .admitted:
             sent.leaveToOutbox()
         case .notAdmitted where sequence == sent.sequence:
-            problem = .notQueued
+            problem = refusal
             draft = sent.draft
             checkAttachments()
         case .notAdmitted:
-            problem = .notQueued
+            problem = refusal
             held.append(sent)
         case nil:
             problem = .unsettled
@@ -309,7 +317,7 @@ public final class Composer {
     }
 
     /// The person changed the message, so what went wrong with sending it is no longer about it.
-    private func edited() {
+    func edited() {
         problem = nil
         changed()
     }

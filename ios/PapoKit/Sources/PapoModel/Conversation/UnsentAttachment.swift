@@ -12,6 +12,8 @@ public struct UnsentAttachment: Equatable, Sendable {
     public let size: FfiMediaSize
     /// Nil until the SDK has all of it.
     public let sizeBytes: UInt64?
+    /// Whether everybody will see it covered at first, the one who sent it too.
+    public internal(set) var isSpoiler = false
 
     /// Whether it is drawn, and not named.
     public var isPicture: Bool { kind == .image || kind == .gif }
@@ -40,12 +42,15 @@ actor UnsentFiles {
         var files: [UnsentAttachment] = []
         var hasAll = true
         for (index, file) in message.attachments.enumerated() {
+            var unsent: UnsentAttachment
             if let held = await session.unsentFile(index, of: operation.id) {
-                files.append(await session.unsentAttachment(held, named: file.filename))
+                unsent = await session.unsentAttachment(held, named: file.filename)
             } else {
                 hasAll = false
-                files.append(UnsentAttachment(named: file.filename))
+                unsent = UnsentAttachment(named: file.filename)
             }
+            unsent.isSpoiler = file.spoiler
+            files.append(unsent)
         }
         if hasAll { known[operation.id] = files }
         return files

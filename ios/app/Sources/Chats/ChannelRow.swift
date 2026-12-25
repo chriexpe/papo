@@ -53,10 +53,7 @@ struct ChannelRow: View {
             name: channel.name ?? String(localized: "Unnamed"), line: channel.topic ?? "",
             unread: hasUnread && !isMuted, colour: .primary.opacity(isMuted ? 0.55 : 1)
         ) {
-            icon
-                .foregroundStyle(Color.papoMuted)
-                .frame(width: 44, height: 44)
-                .background(Color.papoTile, in: .rect(cornerRadius: 14, style: .continuous))
+            ChannelIcon(kind: channel.kind)
         } mark: {
             if isMuted {
                 Image("bell-off", label: Text("Muted"))
@@ -66,14 +63,6 @@ struct ChannelRow: View {
             } else {
                 UnreadMark(badge: channel.badge)
             }
-        }
-    }
-
-    @ViewBuilder private var icon: some View {
-        if channel.kind == .voice {
-            Image("speaker", label: Text("Voice channel"))
-        } else {
-            Image(decorative: "hash")
         }
     }
 
@@ -93,4 +82,20 @@ struct ChannelRow: View {
     private func markAsRead() { model.markRead(channel, of: account.id) }
 
     private func unmute() { model.unmute(channel, of: account.id) }
+}
+
+struct ChannelIcon: View {
+    let kind: FfiChannelKind
+
+    var body: some View {
+        image
+            .foregroundStyle(Color.papoMuted)
+            .frame(width: 44, height: 44)
+            .background(Color.papoTile, in: .rect(cornerRadius: 14, style: .continuous))
+    }
+
+    private var image: Image {
+        kind == .voice
+            ? Image("speaker", label: Text("Voice channel")) : Image(decorative: "hash")
+    }
 }

@@ -324,18 +324,9 @@ struct ConversationPage: View {
             },
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
             openPerson: showPeople,
-            openLink: { url in
-                openURL(url) { isOpened in
-                    guard !isOpened else { return }
-                    model.outcomes.report(String(localized: "Couldn’t open this link."))
-                }
-            },
+            openLink: { url in model.openLink(url, with: openURL) },
             cards: cards,
-            saveVideos: { videos in
-                model.outcomes.confirm(String(localized: "Saving…"))
-                PictureSaving().save(
-                    videos.map(MessageMedia.file), of: account, outcomes: model.outcomes)
-            },
+            saveVideos: { videos in model.saveVideos(videos, of: account) },
             share: { model.sharing.share($0, of: account, outcomes: model.outcomes) },
             sendAgain: { operation in
                 switch operation.resending {

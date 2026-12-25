@@ -53,4 +53,11 @@ extension AppModel {
 
     /// Whether a list of every account has to say which server something is on.
     var hasSeveralServers: Bool { accounts.servers.count > 1 }
+
+    /// What tells somebody apart from others of the same name. Whose server it is needs saying only
+    /// when there is another one.
+    func handle(of username: String?, on account: FfiAccountId) -> String {
+        let server = hasSeveralServers ? serverName(of: account) : nil
+        return [username.map { "@\($0)" }, server].compactMap(\.self).joined(separator: " · ")
+    }
 }

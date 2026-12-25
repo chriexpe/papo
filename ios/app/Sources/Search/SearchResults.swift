@@ -1,5 +1,5 @@
-//! What a search found, under its field: how many messages, where it looked, and the messages. Or
-//! why there are none.
+//! What a search from a conversation found, under its field: how many messages, where it looked, and
+//! the messages. Or why there are none.
 
 import PapoFFI
 import PapoModel
@@ -27,27 +27,16 @@ struct SearchResults: View {
                 hits
                     .opacity(found.isOutdated ? 0.5 : 1)
                     .animation(.smooth(duration: 0.25), value: found.isOutdated)
-            case .noMatches:
-                SearchNotice(words: outcome ?? "") {
-                    if !search.text.filters.isEmpty {
-                        LinkButton(name: "Clear filters") { search.clearFilters() }
-                            .accessibilityIdentifier("search-clear-filters")
-                    }
-                }
-            case .failed:
-                SearchNotice(words: outcome ?? "") {
-                    LinkButton(name: "Retry", action: retry)
-                        .accessibilityIdentifier("search-retry")
-                }
+            case .noMatches, .failed:
+                NoMessagesFound(search: search, account: account)
             }
         }
         .onChange(of: found.isAsking ? nil : found.content) { _, answer in
-            if answer != nil, let outcome { speak(outcome) }
+            guard answer != nil else { return }
+            if let outcome = found.outcome(during: account.facts.connection.trouble) {
+                speak(outcome)
+            }
         }
-    }
-
-    private var outcome: String? {
-        found.outcome(during: account.facts.connection.trouble)
     }
 
     private var line: some View {
@@ -66,14 +55,14 @@ struct SearchResults: View {
 
     @ViewBuilder private var hits: some View {
         let list = ScrollView {
-            LazyVStack(spacing: 8) { cards }.padding(room)
+            LazyVStack(spacing: FoundCards.gap) { cards }.padding(room)
         }
         .scrollDismissesKeyboard(.immediately)
         .mask { fade }
         // A list takes all the height that it is given, and these may need less.
         if found.hits.count <= 5 {
             ViewThatFits(in: .vertical) {
-                VStack(spacing: 8) { cards }.padding(room)
+                VStack(spacing: FoundCards.gap) { cards }.padding(room)
                 list
             }
         } else {
@@ -83,18 +72,8 @@ struct SearchResults: View {
 
     private let room = EdgeInsets(top: 4, leading: 10, bottom: 12, trailing: 10)
 
-    @ViewBuilder private var cards: some View {
-        ForEach(found.hits) { hit in
-            ResultCard(hit: hit, account: account, actions: actions) { open(hit) }
-                .onAppear { found.reached(hit) }
-        }
-        switch found.paging {
-        case .idle: EmptyView()
-        case .loading:
-            ProgressView().accessibilityLabel("Loading messages").frame(minHeight: 44)
-        case .failed:
-            RetryButton { found.loadMore() }
-        }
+    private var cards: some View {
+        FoundCards(found: found, account: account, actions: actions, open: open)
     }
 
     /// The cards go under the line above them. iOS would cut them off at its edge.
@@ -104,12 +83,6 @@ struct SearchResults: View {
                 .frame(height: 8)
             Color.black
         }
-    }
-
-    private func retry() {
-        // It asks by itself as soon as there is a connection.
-        if account.facts.connection.trouble != nil { try? account.session.reconnect() }
-        found.retry()
     }
 }
 
@@ -148,25 +121,5 @@ private struct SearchScopeMenu: View {
         } set: { scope in
             search.look(in: scope)
         }
-    }
-}
-
-/// `Notice` fills a screen. This is one line, with what can be done about it.
-private struct SearchNotice<Action: View>: View {
-    let words: String
-    @ViewBuilder let action: Action
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Text(verbatim: words)
-                .foregroundStyle(Color.papoMuted)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("search-notice")
-            action
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 8)
-        .padding(.bottom, 20)
-        .frame(maxWidth: .infinity)
     }
 }

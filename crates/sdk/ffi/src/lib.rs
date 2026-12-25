@@ -149,6 +149,8 @@ mod production_proof_direct;
 #[cfg(feature = "integration-proof")]
 mod production_proof_embed_authoring;
 #[cfg(feature = "integration-proof")]
+mod production_proof_emojis;
+#[cfg(feature = "integration-proof")]
 mod production_proof_hold;
 #[cfg(feature = "integration-proof")]
 mod production_proof_inbox;

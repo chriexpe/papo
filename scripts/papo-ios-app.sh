@@ -119,7 +119,8 @@ run_tests() {
         xcrun xcresulttool export attachments --path "$out/$look.xcresult" \
             --output-path "$result/$look" || status=1
     done
-    find "$HOME/Library/Logs/DiagnosticReports" -name 'Papo*' -newer "$out/started" \
+    # Of every process: the keyboard, for one, is not the app's own, and a test can fail on its end.
+    find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -newer "$out/started" \
         -exec cp {} "$result/crashes/" \; || true
     return "$status"
 }

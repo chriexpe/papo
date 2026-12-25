@@ -99,6 +99,14 @@ import Testing
             let following = Task { try await allowances.follow() }
             try await eventually { allowances.mayToggle(.init(thumb, 1)) }
             #expect(allowances.mayToggle(.init(thumb, 1, isOwn: true)))
+
+            // Chosen in a menu that was open already when the connection was lost.
+            try await conversation.proof.setGatewayAvailable(server: .primary, available: false)
+            try await conversation.proof.disconnectGateway(server: .primary)
+            try await eventually { !allowances.mayToggle(.init(thumb, 1)) }
+            await #expect(throws: ReactionNotAllowed.self) {
+                try await conversation.toggle(thumb)
+            }
             following.cancel()
             try await following.value
         }

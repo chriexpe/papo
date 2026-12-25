@@ -19,7 +19,7 @@ struct ReactionControl: UIViewRepresentable {
         area.accessibilityLabel = name
         area.accessibilityHint = hint
         area.accessibilityTraits = traits
-        area.tap = tap
+        area.tap = hint == nil ? nil : tap
         area.hold = hold
         area.press = press
     }

@@ -22,10 +22,13 @@ extension MessageRow.Reaction {
     }
 }
 
+/// The account may not react there, or that is not known at the moment, as without a connection.
+public struct ReactionNotAllowed: Error {}
+
 extension FfiSession {
     /// Adds a reaction to a message, or takes it back when it is the account's already. Does nothing
-    /// while an earlier change of the same one waits for the server, and where the account may not.
-    /// Throws when the outbox did not take it; asking again is safe.
+    /// while an earlier change of the same one waits for the server. Throws `ReactionNotAllowed`, or
+    /// what kept the outbox from taking it; asking again is safe.
     public func toggleReaction(_ emoji: FfiReactionEmoji, on row: MessageRow) async throws {
         guard !row.isUnsent, let message = row.message,
             let channelId = message.snapshot().channelId
@@ -33,7 +36,8 @@ extension FfiSession {
         // Read now, since the row may have been drawn before the last change arrived.
         let shown = try await messagePresentation(message: message, pinned: nil)
         let chip = shown.reactions.first { $0.emoji == emoji }
-        guard chip?.canToggle ?? shown.actions.react else { return }
+        guard chip?.waiting != true else { return }
+        guard chip?.canToggle ?? shown.actions.react else { throw ReactionNotAllowed() }
         _ = try await reactions().set(
             intent: FfiReactionIntent(
                 channelId: channelId, message: .remote(id: row.id), emoji: emoji,

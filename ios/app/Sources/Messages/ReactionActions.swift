@@ -12,7 +12,7 @@ struct ReactionActions {
     /// Whether the account may take part in a reaction that is there, or leave it.
     let mayToggle: (_ reaction: MessageRow.Reaction) -> Bool
 
-    /// Adds the account's reaction, or takes it back. Does nothing where that is not allowed.
+    /// Adds the account's reaction, or takes it back, and tells when that does not go.
     let toggle: (_ emoji: FfiReactionEmoji, _ message: MessageRow) -> Void
 
     /// Shows who reacted with this emoji, or with the first one there is.

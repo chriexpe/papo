@@ -41,8 +41,8 @@ struct SearchResults: View {
                 }
             }
         }
-        .onChange(of: found.isAsking) { _, isAsking in
-            if !isAsking, let outcome { speak(outcome) }
+        .onChange(of: found.isAsking ? nil : found.content) { _, answer in
+            if answer != nil, let outcome { speak(outcome) }
         }
     }
 

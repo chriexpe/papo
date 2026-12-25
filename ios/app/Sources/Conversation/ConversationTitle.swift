@@ -32,7 +32,9 @@ struct ConversationTitle: View {
                     IconButton("members", "Community members", action: showPeople)
                         .accessibilityIdentifier("people")
                 }
-                row { more }
+                if let showPins {
+                    row { more(showPins: showPins) }
+                }
             }
             .padding(.horizontal, 5)
             .frame(minHeight: 54)
@@ -62,27 +64,19 @@ struct ConversationTitle: View {
     }
 
     /// The buttons that gave way.
-    private var more: some View {
+    private func more(showPins: @escaping () -> Void) -> some View {
         MenuButton(
-            name: String(localized: "More"), identifier: "more", past: .bottom, menu: moreMenu
-        ) {
-            Image(decorative: "more").frame(width: 44, height: 44)
-        }
-    }
-
-    private func moreMenu() -> UIMenu {
-        var entries = [
-            UIAction(
-                title: String(localized: "Community members"), image: UIImage(named: "members")
-            ) { _ in showPeople() }
-        ]
-        if let showPins {
-            let pins = UIAction(
-                title: String(localized: "Pinned messages"), image: UIImage(named: "pin")
-            ) { _ in showPins() }
-            entries.insert(pins, at: 0)
-        }
-        return UIMenu(children: entries)
+            name: String(localized: "More"), identifier: "more", past: .bottom,
+            menu: {
+                let pins = UIAction(
+                    title: String(localized: "Pinned messages"), image: UIImage(named: "pin"),
+                    handler: { _ in showPins() })
+                let people = UIAction(
+                    title: String(localized: "Community members"),
+                    image: UIImage(named: "members"), handler: { _ in showPeople() })
+                return UIMenu(children: [pins, people])
+            },
+            label: { Image(decorative: "more").frame(width: 44, height: 44) })
     }
 
     private var title: some View {

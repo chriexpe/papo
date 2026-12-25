@@ -11,14 +11,16 @@ struct SearchField: UIViewRepresentable {
     /// In the empty field.
     let prompt: String
 
+    func makeCoordinator() -> Coordinator { Coordinator(search: search) }
+
     func makeUIView(context: Context) -> FilterField {
         let field = FilterField()
-        field.wrote = { [search] text in search.write(text) }
-        field.submitted = { [search] in
-            let isChoosing = search.offer != nil
-            search.submit()
-            return !isChoosing
+        field.delegate = context.coordinator
+        // Also when a token is deleted, which changes no text.
+        let changed = UIAction { [coordinator = context.coordinator, weak field] _ in
+            if let field { coordinator.tell(field) }
         }
+        field.addAction(changed, for: .editingChanged)
         return field
     }
 
@@ -35,14 +37,38 @@ struct SearchField: UIViewRepresentable {
             width: proposal.replacingUnspecifiedDimensions().width,
             height: max(44, uiView.intrinsicContentSize.height))
     }
+
+    /// Tells the search what the person does in the field. The field is not its own delegate: it asks
+    /// that one what it does not know itself, and would never stop asking.
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        private let search: MessageSearch
+
+        init(search: MessageSearch) { self.search = search }
+
+        func tell(_ field: UITextField) {
+            guard let text = (field as? FilterField)?.written else { return }
+            search.write(text)
+        }
+
+        func textFieldDidChangeSelection(_ textField: UITextField) { tell(textField) }
+
+        /// The Search key takes what is offered, or ends the writing.
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            let isChoosing = search.offer != nil
+            search.submit()
+            if !isChoosing { textField.resignFirstResponder() }
+            return false
+        }
+
+        /// The filters go with the words.
+        func textFieldShouldClear(_ textField: UITextField) -> Bool {
+            search.write(SearchText(typed: "", caret: 0))
+            return false
+        }
+    }
 }
 
-final class FilterField: UISearchTextField, UITextFieldDelegate {
-    /// The person wrote this, or moved the caret.
-    var wrote: ((SearchText) -> Void)?
-    /// The person pressed the keyboard's Search key. Says whether that ends the writing.
-    var submitted: (() -> Bool)?
-
+final class FilterField: UISearchTextField {
     private var hasBegun = false
     /// While the text is set and not written.
     private var isBeingSet = false
@@ -67,9 +93,6 @@ final class FilterField: UISearchTextField, UITextFieldDelegate {
         smartDashesType = .no
         inlinePredictionType = .no
         accessibilityIdentifier = "search-field"
-        delegate = self
-        // Also when a token is deleted, which changes no text.
-        addAction(UIAction { [weak self] _ in self?.tell() }, for: .editingChanged)
     }
 
     @available(*, unavailable)
@@ -84,26 +107,13 @@ final class FilterField: UISearchTextField, UITextFieldDelegate {
         becomeFirstResponder()
     }
 
-    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        if submitted?() == true { resignFirstResponder() }
-        return false
+    /// Nil while that is not for the person to say: the text is being set, or is still being put
+    /// together, as in Chinese or Japanese.
+    var written: SearchText? {
+        isBeingSet || markedTextRange != nil ? nil : shown
     }
 
-    /// The filters go with the words.
-    func textFieldShouldClear(_ textField: UITextField) -> Bool {
-        wrote?(SearchText(filters: [], typed: "", caret: 0))
-        return false
-    }
-
-    func textFieldDidChangeSelection(_ textField: UITextField) { tell() }
-
-    private func tell() {
-        // What is marked is still being put together, as in Chinese or Japanese.
-        guard !isBeingSet, markedTextRange == nil else { return }
-        wrote?(written)
-    }
-
-    private var written: SearchText {
+    private var shown: SearchText {
         SearchText(
             filters: tokens.compactMap { $0.representedObject as? SettledFilter },
             typed: self.text(in: textualRange) ?? "", caret: caret)
@@ -116,10 +126,11 @@ final class FilterField: UISearchTextField, UITextFieldDelegate {
         return caret >= 0 ? caret : nil
     }
 
-    /// `words` says how a filter is shown.
+    /// `words` says how a filter is shown. What is still being put together is left alone.
     func show(_ text: SearchText, words: (SettledFilter) -> String) {
-        let written = written
-        guard text.filters != written.filters || text.typed != written.typed else { return }
+        let shown = shown
+        guard markedTextRange == nil, text.filters != shown.filters || text.typed != shown.typed
+        else { return }
         isBeingSet = true
         defer { isBeingSet = false }
         self.text = text.typed

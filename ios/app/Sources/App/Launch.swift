@@ -51,7 +51,11 @@ final class Launch {
                 Bundle.main.object(forInfoDictionaryKey: "giphyApiKey") as? String)
             let searchesGifs = config.giphyApiKey != nil
             let client = try await FfiClient.opened { [config] in
-                try FfiClient.open(config: config, store: KeychainStore())
+                guard let services = FfiNativeServices.linked() else {
+                    return try FfiClient.open(config: config, store: KeychainStore())
+                }
+                return try FfiClient.openWithNative(
+                    config: config, store: KeychainStore(), services: services)
             }
             let model = AppModel(
                 client: client, settings: settings, searchesGifs: searchesGifs)

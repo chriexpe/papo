@@ -21,10 +21,22 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     TARGETED_DEVICE_FAMILY: "1"
     GENERATE_INFOPLIST_FILE: "YES"
-    # The script names the folder of the SDK's static library, which PapoKit's bindings call.
+    # The script names the folders of two static libraries: the SDK with its calls, which PapoKit's
+    # bindings call, and GStreamer, which the calls run on.
     PAPO_SDK_LIBRARY_DIR: ""
-    LIBRARY_SEARCH_PATHS: $(PAPO_SDK_LIBRARY_DIR)
-    OTHER_LDFLAGS: -lpapo_ffi
+    PAPO_GSTREAMER_DIR: ""
+    LIBRARY_SEARCH_PATHS: $(PAPO_SDK_LIBRARY_DIR) $(PAPO_GSTREAMER_DIR)
+    # What the two need of iOS. AssetsLibrary is retired, but GStreamer's applemedia plugin still
+    # refers to it.
+    OTHER_LDFLAGS: >-
+      -lpapo_sdk_ios -lGStreamer
+      -framework AVFAudio -framework AVFoundation -framework AssetsLibrary -framework AudioToolbox
+      -framework CoreAudio -framework CoreGraphics -framework CoreMedia -framework CoreVideo
+      -framework IOSurface -framework Metal -framework OpenGLES -framework QuartzCore
+      -framework Security -framework SystemConfiguration -framework VideoToolbox
+      -lbz2 -lc++ -liconv -lresolv -lz
+    # The SDK's own C declarations.
+    SWIFT_INCLUDE_PATHS: $(SRCROOT)/Native
 targets:
   Papo:
     type: application

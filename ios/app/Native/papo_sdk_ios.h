@@ -14,5 +14,5 @@ uint64_t papo_ios_native_services(void);
 
 /// Runs the call engine on synthetic devices, blocking the thread for a minute at most.
 /// 0 on success; 1 media unavailable, 2 not started, 3 no microphone, offer or ICE candidate,
-/// 4 not released.
+/// 4 not released. Only in a library that holds the loopback server, as the app's tests have.
 int32_t papo_ios_call_proof(void);

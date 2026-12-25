@@ -9,11 +9,11 @@ pub struct IosDevices;
 
 impl MediaDevices for IosDevices {
     fn microphone(&self) -> Option<Element> {
-        ElementFactory::make("osxaudiosrc").build().ok()
+        audio_device("osxaudiosrc")
     }
 
     fn speaker(&self) -> Option<Element> {
-        ElementFactory::make("osxaudiosink").build().ok()
+        audio_device("osxaudiosink")
     }
 
     fn camera(&self, facing: CameraFacing) -> Option<Element> {
@@ -28,4 +28,15 @@ impl MediaDevices for IosDevices {
         }
         Some(camera)
     }
+}
+
+/// The element sets up the app's one audio session when it opens, unless it is told not to: it would
+/// undo the category and the route that Swift chose for the call.
+fn audio_device(element: &str) -> Option<Element> {
+    let device = ElementFactory::make(element).build().ok()?;
+    // Only the iOS build of the element has the property.
+    if device.has_property("configure-session") {
+        device.set_property("configure-session", false);
+    }
+    Some(device)
 }

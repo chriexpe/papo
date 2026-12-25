@@ -9,13 +9,13 @@ description = "One iOS image for the typed SDK bindings and native media ownersh
 
 [lib]
 name = "papo_sdk_ios"
-# `scripts/papo-ios-proof.sh` asks for the static library that the app links; with all its
+# `scripts/papo-ios-app.sh` asks for the static library that the app links; with all its
 # dependencies inside, it is too large to build on every host check.
 crate-type = ["rlib"]
 
 [features]
 default = []
-# Only the Simulator proof app enables the loopback SDK fixture and the synthetic call.
+# Only a library for the Simulator, where the app's tests run, enables the loopback SDK fixture and the synthetic call.
 integration-proof = ["papo-ffi/integration-proof", "dep:tokio"]
 
 [dependencies]

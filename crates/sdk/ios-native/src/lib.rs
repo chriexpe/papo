@@ -1,7 +1,7 @@
 //! Final iOS native image: generated `UniFFI` symbols, the SDK and `GStreamer` live together.
 //! It registers the linked plugins and hands Swift the SDK's native services; everything else
 //! crosses through the generated bindings. The C declarations are in
-//! `ios/proof/Native/papo_sdk_ios.h`.
+//! `ios/app/Native/papo_sdk_ios.h`.
 #[cfg(feature = "integration-proof")]
 mod call_proof;
 mod devices;

@@ -62,9 +62,12 @@ struct MovingEmoji: View {
 
     private func move() async {
         if file == nil, let source = account.emojis[emojiId]?.source {
-            file = try? await account.session.pictureData(source)
+            let loaded = try? await account.session.pictureData(source)
+            // It comes all the same when the row has gone meanwhile, which would then keep it.
+            guard !Task.isCancelled else { return }
+            file = loaded
         }
-        guard let file, !Task.isCancelled else { return }
+        guard let file else { return }
         for await frame in Pictures.frames(of: file, from: latest?.number ?? 0) { latest = frame }
     }
 }

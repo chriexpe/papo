@@ -21,6 +21,8 @@ final class ConversationSearch {
 
     /// What is written and found stays for the next time, until the page goes.
     func close() {
+        // Somebody may be writing on a page over this one.
+        guard isOpen else { return }
         endWriting()
         withAnimation(Self.growing) { isOpen = false }
     }

@@ -55,6 +55,21 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func anEditGoesOnBehindItsTextAndTheDraftWhereItWasLeft() async throws {
+        try await withConversation { _, _, window, composer in
+            let own = try await window.arrival(of: "tea", from: composer)
+            composer.editText {
+                $0.edit(to: "something else")
+                $0.select(4..<4)
+            }
+            composer.startEditing(own)
+            #expect(composer.text.selectionUtf16 == 3..<3)
+            composer.cancelEditing()
+            #expect(composer.text.selectionUtf16 == 4..<4)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aMentionStaysAMention() async throws {
         try await withConversation { _, session, window, composer in
             let person = try #require(

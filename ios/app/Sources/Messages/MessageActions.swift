@@ -8,6 +8,9 @@ struct MessageActions {
     /// What the account may do with a message. Nil for one that the server does not have.
     let allowed: (_ message: MessageRow) -> FfiMessageActions?
 
+    /// Starts to answer a message.
+    let reply: (_ message: MessageRow) -> Void
+
     /// Goes to the message that the row answers, by its server ID.
     let openOriginal: (_ messageId: String) -> Void
 

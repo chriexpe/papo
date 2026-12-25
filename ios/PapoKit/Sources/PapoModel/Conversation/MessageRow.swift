@@ -176,19 +176,21 @@ extension MessageRow.Reply {
     fileprivate init?(to messageId: String?, _ original: FfiReplyOriginal?) {
         guard let messageId, !messageId.isEmpty else { return nil }
         self.messageId = messageId
-        self.original =
-            switch original {
-            case .held(_, let message, let content):
-                .known(message.snapshot(), message.snippet(content: content))
-            case .deleted: .deleted
-            case .local, .unknown, nil: .unknown
-            }
+        self.original = Original(original)
     }
 }
 
 extension MessageRow.Reply.Original {
-    fileprivate static func known(_ view: FfiMessageView, _ snippet: FfiSnippet) -> Self {
-        .known(author: view.author, avatar: view.avatar, snippet: snippet)
+    init(_ original: FfiReplyOriginal?) {
+        switch original {
+        case .held(_, let message, let content):
+            let view = message.snapshot()
+            self = .known(
+                author: view.author, avatar: view.avatar, snippet: message.snippet(content: content)
+            )
+        case .deleted: self = .deleted
+        case .local, .unknown, nil: self = .unknown
+        }
     }
 }
 

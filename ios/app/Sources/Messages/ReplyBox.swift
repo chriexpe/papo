@@ -20,7 +20,7 @@ struct ReplyBox: View {
                 box.contentShape(.rect.inset(by: -4))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open the original message: \(words)")
+            .accessibilityLabel("Open the original message: \(reply.original.words(among: people))")
             .accessibilityIdentifier("open-original")
         } else {
             box
@@ -31,16 +31,18 @@ struct ReplyBox: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(decorative: "reply").resizable().frame(width: iconSide, height: iconSide)
                 .alignmentGuide(.firstTextBaseline) { $0.height * 0.8 }
-            Text(verbatim: words).lineLimit(2)
+            Text(verbatim: reply.original.words(among: people)).lineLimit(2)
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
         .padding(8)
         .background(Color.papoTile.opacity(0.6), in: .rect(cornerRadius: 8, style: .continuous))
     }
+}
 
-    private var words: String {
-        switch reply.original {
+extension MessageRow.Reply.Original {
+    func words(among people: People) -> String {
+        switch self {
         case .known(_, _, let snippet): snippet.words(among: people) ?? Self.unknown
         case .deleted: String(localized: "Original message deleted")
         case .unknown: Self.unknown

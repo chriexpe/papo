@@ -150,6 +150,13 @@ public final class ConversationWindow {
         )
     }
 
+    /// What this device knows of a message of the conversation, also of one that is in no window.
+    /// Away from the main thread: it may look through all the history there is.
+    @concurrent
+    public func original(_ messageId: String) async -> MessageRow.Reply.Original {
+        MessageRow.Reply.Original(try? window.original(messageId: messageId))
+    }
+
     /// Forgets what the reader skipped, as they asked. It counts as read then.
     public func clearCatchUp() async throws {
         try await window.clearCatchUp()

@@ -299,6 +299,16 @@
         }
       }
     },
+    "Cancel reply" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar resposta"
+          }
+        }
+      }
+    },
     "Chats" : {
       "localizations" : {
         "pt-BR" : {
@@ -988,6 +998,17 @@
         }
       }
     },
+    "Mention %@" : {
+      "comment" : "VoiceOver, for the @ switch of a reply: whether it notifies this person",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mencionar %@"
+          }
+        }
+      }
+    },
     "Message #%@" : {
       "comment" : "In the empty field. The channel’s name.",
       "localizations" : {
@@ -1132,12 +1153,34 @@
         }
       }
     },
+    "Off" : {
+      "comment" : "VoiceOver, for a switch",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligado"
+          }
+        }
+      }
+    },
     "Offline · saved messages are available" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Offline · mensagens salvas disponíveis"
+          }
+        }
+      }
+    },
+    "On" : {
+      "comment" : "VoiceOver, for a switch",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligado"
           }
         }
       }
@@ -1202,6 +1245,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrindo mensagem original…"
+          }
+        }
+      }
+    },
+    "Opens the original message" : {
+      "comment" : "VoiceOver, what a tap does",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre a mensagem original"
           }
         }
       }
@@ -1297,12 +1351,45 @@
         }
       }
     },
+    "Reply" : {
+      "comment" : "A message's menu",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responder"
+          }
+        }
+      }
+    },
+    "Reply to %@: %@" : {
+      "comment" : "Over the field. Whom the reply answers, and what they wrote.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resposta a %@: %@"
+          }
+        }
+      }
+    },
     "Reply to an earlier message" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resposta a uma mensagem anterior"
+          }
+        }
+      }
+    },
+    "Replying to yourself: %@" : {
+      "comment" : "Over the field. What the person wrote before.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respondendo a você mesmo: %@"
           }
         }
       }

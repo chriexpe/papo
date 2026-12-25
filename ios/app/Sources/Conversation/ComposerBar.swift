@@ -4,10 +4,15 @@
 import PapoModel
 import SwiftUI
 
-struct ComposerBar: View {
+struct ComposerBar<Subject: View>: View {
     let composer: Composer
     /// What the empty field says, in the person's language.
     let prompt: String
+    let isWriting: FocusState<Bool>.Binding
+    /// Set to the message that what is written is about, for the list to light it.
+    @Binding var target: String?
+    /// What stands over the field.
+    @ViewBuilder let subject: Subject
     /// A message went off.
     let sent: () -> Void
 
@@ -20,6 +25,7 @@ struct ComposerBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            subject
             HStack(alignment: .bottom, spacing: 0) {
                 TextField(
                     text: $field.text, selection: $field.selection,
@@ -30,6 +36,7 @@ struct ComposerBar: View {
                     Text(verbatim: prompt)
                 }
                 .lineLimit(1...6)
+                .focused(isWriting)
                 .padding(.vertical, 13)
                 .accessibilityIdentifier("message")
                 SendButton(isReady: composer.canSend, isSending: composer.isSending) {
@@ -45,6 +52,7 @@ struct ComposerBar: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .onChange(of: composer.draft.text.text, initial: true) { _, written in show(written) }
+        .onChange(of: composer.target, initial: true) { _, messageId in target = messageId }
         .onChange(of: field) { before, _ in take(before) }
     }
 

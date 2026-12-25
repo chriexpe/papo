@@ -29,6 +29,9 @@ struct ConversationPage: View {
     @State private var unconfirmed: Unconfirmed?
     /// While the person decides whether to delete it.
     @State private var deleting: MessageRow?
+    /// The message that what is written is about.
+    @State private var target: String?
+    @FocusState private var isWriting: Bool
 
     /// A message that may have arrived, while the person decides whether to send it again.
     private struct Unconfirmed: Identifiable {
@@ -131,7 +134,15 @@ struct ConversationPage: View {
     private func foot(_ content: ConversationContent) -> some View {
         VStack(spacing: 0) {
             if let composer, content.canBeWrittenIn {
-                ComposerBar(composer: composer, prompt: prompt) { visit.goToNewest() }
+                ComposerBar(
+                    composer: composer, prompt: prompt, isWriting: $isWriting, target: $target
+                ) {
+                    ReplyBar(
+                        composer: composer, account: account, window: visit.stage?.window,
+                        open: actions.openOriginal)
+                } sent: {
+                    visit.goToNewest()
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 1)
@@ -158,7 +169,8 @@ struct ConversationPage: View {
         MessageList(
             content: MessageList.Content(image: image, newLine: visit.newLine),
             opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
-            covered: covered, lit: visit.lit, account: account, actions: actions,
+            covered: covered, lit: visit.lit, target: target, account: account,
+            actions: actions,
             answers: MessageList.Answers(
                 drew: { image, shown, atEnd in
                     visit.drew(image, shown, atEnd: atEnd, in: stage.window)
@@ -234,6 +246,10 @@ struct ConversationPage: View {
     private var actions: MessageActions {
         MessageActions(
             allowed: allowances.actions,
+            reply: { message in
+                composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
+                isWriting = true
+            },
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
             openLink: { url in
                 openURL(url) { isOpened in

@@ -28,11 +28,13 @@ import Testing
         #expect(row("").menu(allowed: nil) == [[.offer(.copyId)]])
     }
 
-    @Test func deletingComesLastWhereItIsAllowed() {
-        #expect(row("hello").menu(allowed: .deleting(.author)).last == [.offer(.delete)])
-        #expect(row("hello").menu(allowed: .deleting(.moderator)).last == [.offer(.delete)])
-        let nothingAllowed = row("hello").menu(allowed: .deleting(nil))
-        #expect(nothingAllowed == row("hello").menu(allowed: nil))
+    @Test func replyingComesFirstAndDeletingLastWhereTheyAreAllowed() {
+        let all = row("hello").menu(allowed: .only(reply: true, delete: .author))
+        #expect(all.first == [.offer(.reply), .offer(.copyText)])
+        #expect(all.last == [.offer(.delete)])
+        #expect(row("").menu(allowed: .only(reply: true)).first == [.offer(.reply)])
+        #expect(row("hello").menu(allowed: .only(delete: .moderator)).last == [.offer(.delete)])
+        #expect(row("hello").menu(allowed: .only()) == row("hello").menu(allowed: nil))
     }
 
     /// The line under it offers to try again. A second deletion would wait behind the first.
@@ -41,7 +43,7 @@ import Testing
             id: "2", channelId: "3", kind: .delete(target: .remote(id: "1")), state: .failed,
             attempts: 1, dependsOn: nil, failure: nil, messageId: nil, historyProjected: false,
             message: nil, createdAtUs: 0)
-        let menu = row("hello", pending: failed).menu(allowed: .deleting(.author))
+        let menu = row("hello", pending: failed).menu(allowed: .only(delete: .author))
         #expect(!menu.contains([.offer(.delete)]))
     }
 
@@ -110,8 +112,10 @@ import Testing
 }
 
 extension FfiMessageActions {
-    fileprivate static func deleting(_ delete: FfiDeleteAs?) -> FfiMessageActions {
+    fileprivate static func only(
+        reply: Bool = false, delete: FfiDeleteAs? = nil
+    ) -> FfiMessageActions {
         FfiMessageActions(
-            reply: false, edit: false, react: false, viewReactions: false, pin: nil, delete: delete)
+            reply: reply, edit: false, react: false, viewReactions: false, pin: nil, delete: delete)
     }
 }

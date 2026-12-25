@@ -15,8 +15,12 @@ public struct MessageAuthor: Equatable, Sendable {
 
 extension People {
     public func author(of message: MessageRow) -> MessageAuthor {
-        let picture = message.avatar.flatMap(\.picture)
-        return switch message.author {
+        author(message.author, avatar: message.avatar)
+    }
+
+    public func author(_ identity: FfiAuthorIdentity, avatar: FfiAvatarOwner?) -> MessageAuthor {
+        let picture = avatar.flatMap(\.picture)
+        return switch identity {
         case .person(let id):
             MessageAuthor(
                 name: name(of: id), colour: self[id]?.nameColour, picture: picture, isApp: false)

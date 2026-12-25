@@ -16,6 +16,7 @@ public final class OpenAccount: Identifiable {
     public let people = People()
     public let pictureChanges = PictureChanges()
     public let emojis = CustomEmojis()
+    public let replyDefault = ReplyDefault()
     public let composers: Composers
 
     init(_ session: FfiSession) {
@@ -32,7 +33,8 @@ public final class OpenAccount: Identifiable {
         async let people: Void = keepFollowing { try await self.people.follow(session) }
         async let pictures: Void = keepFollowing { try await self.pictureChanges.follow(session) }
         async let emojis: Void = keepFollowing { try await self.emojis.follow(session) }
-        _ = await (facts, channels, people, pictures, emojis)
+        async let replies: Void = keepFollowing { try await self.replyDefault.follow(session) }
+        _ = await (facts, channels, people, pictures, emojis, replies)
     }
 
     /// Starts again from the current state when following fails: a list that stopped changing would

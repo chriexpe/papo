@@ -174,6 +174,8 @@ mod production_proof_seed;
 #[cfg(feature = "integration-proof")]
 mod production_proof_services;
 #[cfg(feature = "integration-proof")]
+mod production_proof_sounds;
+#[cfg(feature = "integration-proof")]
 mod production_proof_typing;
 #[cfg(feature = "integration-proof")]
 mod production_proof_video;

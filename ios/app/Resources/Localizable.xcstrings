@@ -917,6 +917,16 @@
         }
       }
     },
+    "Couldn’t get the file. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível obter o arquivo. Tente novamente."
+          }
+        }
+      }
+    },
     "Couldn’t load notifications" : {
       "localizations" : {
         "pt-BR" : {
@@ -2349,6 +2359,17 @@
         }
       }
     },
+    "Preparing…" : {
+      "comment" : "A file is on its way to Apple's sheet for sharing",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando…"
+          }
+        }
+      }
+    },
     "Queued · saved on this device" : {
       "localizations" : {
         "pt-BR" : {
@@ -2740,6 +2761,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compartilhar"
+          }
+        }
+      }
+    },
+    "Share audio file" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar arquivo de áudio"
+          }
+        }
+      }
+    },
+    "Share audio files" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar arquivos de áudio"
+          }
+        }
+      }
+    },
+    "Share video" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar vídeo"
+          }
+        }
+      }
+    },
+    "Share videos" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar vídeos"
           }
         }
       }

@@ -48,6 +48,8 @@ struct MessageMenu {
             copy(url.absoluteString)
         case .saveVideos(let videos):
             actions.saveVideos(videos)
+        case .shareVideos(let files), .shareSounds(let files):
+            actions.share(files)
         case .copyMarkdown:
             copy(row.markdown(in: account.session))
         case .copyId:
@@ -79,6 +81,12 @@ extension MessageOffer {
         case .copyLink: String(localized: "Copy link")
         case .saveVideos(let videos):
             videos.count == 1 ? String(localized: "Save video") : String(localized: "Save videos")
+        case .shareVideos(let videos):
+            videos.count == 1
+                ? String(localized: "Share video") : String(localized: "Share videos")
+        case .shareSounds(let sounds):
+            sounds.count == 1
+                ? String(localized: "Share audio file") : String(localized: "Share audio files")
         case .copyMarkdown: String(localized: "Copy as Markdown")
         case .copyId: String(localized: "Copy ID")
         case .viewReactions: String(localized: "View reactions")
@@ -87,7 +95,10 @@ extension MessageOffer {
         }
     }
 
-    fileprivate var icon: String {
+    /// Apple's own where Papo has none.
+    fileprivate var image: UIImage? { UIImage(named: icon) ?? UIImage(systemName: icon) }
+
+    private var icon: String {
         switch self {
         case .retry: "rotate"
         case .reply: "reply"
@@ -96,6 +107,7 @@ extension MessageOffer {
         case .copyText, .copyLink: "copy"
         case .openLink: "external"
         case .saveVideos: "download"
+        case .shareVideos, .shareSounds: "square.and.arrow.up"
         case .copyMarkdown: "markdown"
         case .copyId: "id"
         case .viewReactions: "smile"
@@ -154,7 +166,11 @@ struct MessageMenuItems: View {
         Button(role: offer.isDestructive ? .destructive : nil) {
             menu.take(offer)
         } label: {
-            Label(offer.name, image: offer.icon)
+            Label {
+                Text(verbatim: offer.name)
+            } icon: {
+                offer.image.map(Image.init(uiImage:))
+            }
         }
     }
 }
@@ -218,7 +234,7 @@ extension MessageMenu {
 
     private func action(_ offer: MessageOffer) -> UIAction {
         UIAction(
-            title: offer.name, image: UIImage(named: offer.icon),
+            title: offer.name, image: offer.image,
             attributes: offer.isDestructive ? .destructive : []
         ) { _ in take(offer) }
     }

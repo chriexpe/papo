@@ -301,6 +301,7 @@ struct ConversationPage: View {
                 model.outcomes.confirm(String(localized: "Saving…"))
                 PictureSaving().save(videos, of: account, outcomes: model.outcomes)
             },
+            share: { model.sharing.share($0, of: account, outcomes: model.outcomes) },
             sendAgain: { operation in
                 switch operation.resending {
                 case .safe: sendAgain(operation.id, accepting: .safe)

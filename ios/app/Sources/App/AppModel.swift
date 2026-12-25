@@ -18,6 +18,7 @@ final class AppModel {
     let pictures = Pictures()
     let video = PlayingVideo()
     let sound = SoundPlayer()
+    let sharing = FileSharing()
 
     init(client: FfiClient) {
         self.client = client
@@ -35,6 +36,7 @@ final class AppModel {
         video.close()
         sound.close()
         sound.files.removeAll()
+        sharing.cancel()
     }
 
     /// Follows the client for as long as the app shows it.

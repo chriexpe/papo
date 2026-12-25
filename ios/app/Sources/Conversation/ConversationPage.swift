@@ -118,6 +118,9 @@ struct ConversationPage: View {
                 foot(content)
                     .background { Halo(edge: .bottom, strength: marks?.below ?? 0) }
                     .background {
+                        if content == .messages { BottomFade(colour: .papoContent) }
+                    }
+                    .background {
                         if content == .messages {
                             messages(
                                 titleEnd: bars.top,

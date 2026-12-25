@@ -1,4 +1,4 @@
-//! Papo's top pill in Apple's glass, and the fade behind the clock above it.
+//! Papo's top pill in Apple's glass.
 
 import SwiftUI
 
@@ -16,28 +16,5 @@ struct TopPill<Content: View>: View {
             .menusOpenPastThis()
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
-    }
-}
-
-/// What scrolls past a pill that lies over a list fades behind the clock. iOS does this only for a
-/// pill that is inside a safe area bar.
-struct TopFade: View {
-    let colour: Color
-
-    var body: some View {
-        LinearGradient(
-            stops: [
-                .init(color: colour.opacity(0.82), location: 0),
-                .init(color: colour.opacity(0.8), location: 0.55),
-                .init(color: colour.opacity(0), location: 1),
-            ],
-            startPoint: .top, endPoint: .bottom
-        )
-        // Down to the bottom of the title row.
-        .frame(height: 118)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }

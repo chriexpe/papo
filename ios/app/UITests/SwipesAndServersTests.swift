@@ -97,6 +97,8 @@ import XCTest
         write(address, in: named("server-address"))
         named("connect").tap()
         try see("nobody signed in at the other server", named("username"))
+        // Unless a keyboard lies over it.
+        try see("way back to the servers", servers)
         servers.tap()
         try see("two servers", named("add-server"))
     }

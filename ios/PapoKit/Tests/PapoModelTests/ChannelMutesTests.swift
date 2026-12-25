@@ -6,6 +6,9 @@ import Testing
 
 @MainActor
 @Suite(.serialized) struct ChannelMutesTests {
+    /// Any moment will do where the mute has no end or is refused.
+    private let someMoment = Date(timeIntervalSince1970: 1_767_225_600)
+
     /// Opens the account of a server whose third channel got a message that nobody saw.
     private func withUnreadChannel(
         body: @MainActor (OpenAccount, FfiProductionProof, _ channel: String) async throws -> Void
@@ -26,7 +29,7 @@ import Testing
     func aChannelIsMutedUntilItIsUnmuted() async throws {
         try await withUnreadChannel { account, proof, channel in
             #expect(account.mutes[channel] == nil)
-            try await account.mute(channelId: channel, for: .always, from: .now)
+            try await account.mute(channelId: channel, for: .always, from: someMoment)
             try await eventually { account.mutes[channel] == .always }
             #expect(account.mutes[proof.channelIds(server: .primary)[0]] == nil)
 
@@ -38,7 +41,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aMutedChannelCanStillBeMarkedAsRead() async throws {
         try await withUnreadChannel { account, _, channel in
-            try await account.mute(channelId: channel, for: .always, from: .now)
+            try await account.mute(channelId: channel, for: .always, from: someMoment)
             try await eventually { account.mutes[channel] != nil }
             #expect(account.isUnread(channel))
             try await account.markRead(channelId: channel)
@@ -82,7 +85,7 @@ import Testing
         _ proof: FfiProductionProof, _ channel: String
     ) async throws -> FfiAccountId {
         let account = OpenAccount(try await proof.login(server: .primary))
-        try await account.mute(channelId: channel, for: .always, from: .now)
+        try await account.mute(channelId: channel, for: .always, from: someMoment)
         try await proof.client().shutDown()
         return account.id
     }
@@ -108,7 +111,7 @@ import Testing
         try await withUnreadChannel { account, proof, channel in
             try await proof.client().shutDown()
             await #expect(throws: (any Error).self) {
-                try await account.mute(channelId: channel, for: .hour, from: .now)
+                try await account.mute(channelId: channel, for: .hour, from: someMoment)
             }
         }
     }

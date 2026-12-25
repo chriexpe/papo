@@ -44,11 +44,11 @@ final class LoopbackServer: Sendable {
             config: FfiProofConfig(messagesPerChannel: messages, members: 8, channels: 3),
             store: NoSecrets())
         let saved = try proof.client().observeServers().snapshot().servers
-        guard let port = saved.first.flatMap({ URLComponents(string: $0.address)?.port }) else {
-            throw LoopbackServerError.noAddress
-        }
+        guard let port = saved.first.flatMap({ URLComponents(string: $0.address)?.port }),
+            let other = saved.dropFirst().first
+        else { throw LoopbackServerError.noAddress }
         address = "http://127.0.0.1:\(try Door.open(to: UInt16(port)))"
-        otherAddress = saved[1].address
+        otherAddress = other.address
         newestMessage = "Message \(messages - 1):"
     }
 

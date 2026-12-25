@@ -28,15 +28,16 @@ actor MemorySecretStore: FfiSecretStore {
     }
 }
 
-/// Starts a fresh server with a little seeded history, runs `body`, and shuts it all down.
+/// Starts a fresh server with a little seeded history, runs `body`, and shuts it all down. The SDK
+/// keeps its files in `directory`, which is gone afterwards.
 @MainActor
 func withProof(
     messages: UInt32 = 80,
     secrets: any FfiSecretStore = MemorySecretStore(),
+    directory: URL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("papo-kit-\(UUID().uuidString)"),
     body: @MainActor (FfiProductionProof) async throws -> Void
 ) async throws {
-    let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent("papo-kit-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
 

@@ -33,14 +33,21 @@ public final class DraftAttachment: Identifiable {
         self.name = name.asFileName
     }
 
-    /// A file of a stored draft. Nil when the SDK no longer has it.
-    init?(stored: FfiOutgoingAttachment) {
-        guard case .snapshot(let snapshot) = stored.payload, let file = try? snapshot.staged()
-        else { return nil }
+    /// A file of a stored draft. It has failed when the SDK no longer has it.
+    init(stored: FfiOutgoingAttachment) {
         name = stored.filename
+        guard case .snapshot(let snapshot) = stored.payload, let file = try? snapshot.staged()
+        else {
+            state = .failed(.unreadable(name: stored.filename))
+            return
+        }
         sizeBytes = try? file.sizeBytes()
         state = .ready(file)
         original = stored
+    }
+
+    var isFailed: Bool {
+        if case .failed = state { true } else { false }
     }
 
     // MARK: Into the SDK

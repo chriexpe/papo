@@ -5,7 +5,6 @@
 import PapoFFI
 import PapoModel
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct UnsentAttachmentView: View {
     let file: UnsentAttachment
@@ -124,10 +123,8 @@ private struct UnsentVideo: View {
         .accessibilityIdentifier("unsent-video")
         .task(id: localId) {
             guard let video = await account.session.unsentVideo(index, of: localId) else { return }
-            let ending = URL(filePath: file.name).pathExtension
-            image = await StreamedAsset(
-                video, type: UTType(filenameExtension: ending, conformingTo: .movie)
-            ).firstPicture(maxPixels: box.longerSide(of: file.size, scale: scale))
+            image = await StreamedAsset(video, type: .video(fileName: file.name))
+                .firstPicture(maxPixels: box.longerSide(of: file.size, scale: scale))
         }
     }
 }

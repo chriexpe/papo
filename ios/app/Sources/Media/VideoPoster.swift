@@ -16,7 +16,7 @@ extension Pictures {
         // A row that flies past is not worth a download.
         try? await Task.sleep(for: .milliseconds(200))
         guard let id = video.id, !Task.isCancelled else { return nil }
-        let stream = StreamedAsset(id, mimeType: video.mimeType, of: session)
+        let stream = StreamedAsset(id, type: video.videoType, of: session)
         let poster = await stream.firstPicture(maxPixels: request.maxPixels)
         if let poster { keep(poster, for: request) }
         return poster

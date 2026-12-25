@@ -54,7 +54,7 @@ final class PlayingVideo: NSObject {
         guard let id = ID(video, of: account) else { return }
         close()
         let stream = StreamedAsset(
-            id.attachment, mimeType: video.mimeType, of: account.session)
+            id.attachment, type: video.videoType, of: account.session)
         let item = AVPlayerItem(asset: stream.asset)
         let player = AVPlayer(playerItem: item)
         (self.id, self.stream, self.item, self.player) = (id, stream, item, player)
@@ -69,26 +69,28 @@ final class PlayingVideo: NSObject {
     /// Ends it and lets go of its download, for which everything else that wants the file waits. Not
     /// while it fills the screen: the row under it may go then.
     func close() {
-        guard let id, !isFullScreen else { return }
-        if failure == nil { places[id] = place }
+        guard id != nil, !isFullScreen else { return }
+        if failure == nil { keepPlace() }
         player?.pause()
         page?.player = nil
         page?.leaveParent()
         stream?.close()
         leaving?.cancel()
         breakWatch.map(NotificationCenter.default.removeObserver)
-        (self.id, failure, isPlaying, goesOn) = (nil, nil, false, false)
+        (id, failure, isPlaying, goesOn) = (nil, nil, false, false)
         (player, item, stream, page) = (nil, nil, nil, nil)
         (watches, breakWatch) = ([], nil)
         fallSilent()
     }
 
-    /// Where to go on. Nil at the start and at the end.
-    private var place: CMTime? {
-        guard let player, let item else { return nil }
+    /// Remembers where to go on, which is nowhere at the start and at the end.
+    private func keepPlace() {
+        guard let id, let player, let item else { return }
         let place = player.currentTime()
-        let isUnderway = place.isNumeric && place > .zero && place < item.duration
-        return isUnderway ? place : nil
+        let hasBegun = place.isNumeric && place > .zero
+        // One that ended before it could begin still goes on where it was left before.
+        guard hasBegun || item.status == .readyToPlay else { return }
+        places[id] = hasBegun && place < item.duration ? place : nil
     }
 
     // MARK: - What the player does
@@ -122,8 +124,8 @@ final class PlayingVideo: NSObject {
     private var isStanding: Bool { player?.timeControlStatus == .paused }
 
     private func fail() {
-        guard failure == nil, let id, let stream else { return }
-        places[id] = place
+        guard failure == nil, let stream else { return }
+        keepPlace()
         Task {
             let mayWorkLater = await stream.reader.mayWorkLater
             guard stream === self.stream else { return }
@@ -219,6 +221,8 @@ extension PlayingVideo: @preconcurrency AVPlayerViewControllerDelegate {
         coordinator.animate(alongsideTransition: nil) { transition in
             guard !transition.isCancelled else { return }
             self.isFullScreen = false
+            // Its row says already that it failed, and has no place for it.
+            guard self.failure == nil else { return }
             if playerViewController.viewIfLoaded?.window == nil {
                 // Its row went in the meantime.
                 self.close()

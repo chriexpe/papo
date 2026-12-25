@@ -196,9 +196,9 @@ private actor BreakingFile {
         await #expect(throws: FfiMediaError.Unavailable) { try await reader.bytes(from: 0) }
         #expect(await file.timesOpened == 2)
         #expect(await reader.mayWorkLater)
-        // Trying again later is a new chance.
+        // A player asks for other places too, but fails for the one that it missed.
         #expect(try await reader.bytes(from: 0, to: 10) == expected(0..<10))
-        #expect(await !reader.mayWorkLater)
+        #expect(await reader.mayWorkLater)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -212,8 +212,16 @@ private actor BreakingFile {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aFileOfUnknownLengthWillNotWorkLaterEither() async throws {
+        let reader = MediaReader { WaitingFile(totalBytes: nil) }
+
+        await #expect(throws: (any Error).self) { try await reader.lengthBytes() }
+        #expect(await !reader.mayWorkLater)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func closingEndsAReadThatWaits() async throws {
-        let file = WaitingFile()
+        let file = WaitingFile(totalBytes: 1_000)
         let reader = MediaReader { file }
         let first = Task { try await reader.bytes(from: 0) }
         let second = Task { try await reader.bytes(from: 100) }
@@ -246,12 +254,17 @@ private actor BreakingFile {
 
 /// Never answers, until it is released.
 private final class WaitingFile: MediaBytes, @unchecked Sendable {
+    private let length: UInt64?
     private let lock = NSLock()
     private var waiting: CheckedContinuation<Data, any Error>?
 
+    init(totalBytes: UInt64?) {
+        length = totalBytes
+    }
+
     var isWaiting: Bool { lock.withLock { waiting != nil } }
 
-    func totalBytes() -> UInt64? { 1_000 }
+    func totalBytes() -> UInt64? { length }
 
     func read(offsetBytes: UInt64, lengthBytes: UInt32) async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in

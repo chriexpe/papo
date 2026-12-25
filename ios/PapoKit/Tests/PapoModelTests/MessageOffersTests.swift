@@ -33,14 +33,18 @@ import Testing
 
     /// Photos takes no WebM, and pictures are saved from their viewer.
     @Test func videosAreSavedTogetherWherePhotosTakesThem() {
-        func file(_ mimeType: String, _ kind: FfiAttachmentKind) -> FfiAttachment {
+        func file(
+            _ mimeType: String, _ kind: FfiAttachmentKind, name: String? = nil
+        ) -> FfiAttachment {
             FfiAttachment(
-                id: "1", mimeType: mimeType, originalFileName: nil, sizeBytes: nil, width: nil,
+                id: "1", mimeType: mimeType, originalFileName: name, sizeBytes: nil, width: nil,
                 height: nil, thumbnailId: nil, thumbnailWidth: nil, thumbnailHeight: nil,
                 createdAt: nil, moderationStatus: nil, spoiler: nil, kind: kind,
                 mediaSize: .unknown, moderation: .clean, hiddenUntilRevealed: false)
         }
-        let films = [file("video/mp4", .video), file("video/quicktime", .video)]
+        let films = [
+            file("video/mp4", .video), file("application/octet-stream", .video, name: "Film.MOV"),
+        ]
         let others = [file("video/webm", .video), file("image/png", .image)]
         #expect(
             row("", attachments: [films[0], others[0], others[1], films[1]]).menu(allowed: nil)

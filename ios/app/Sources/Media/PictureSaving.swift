@@ -53,9 +53,10 @@ final class PictureSaving {
     private nonisolated static func add(
         _ file: URL, isVideo: Bool, mimeType: String?
     ) async throws {
-        let type = mimeType.flatMap {
-            UTType(mimeType: $0, conformingTo: isVideo ? .movie : .image)
-        }
+        let type =
+            mimeType
+            .flatMap { UTType(mimeType: $0, conformingTo: isVideo ? .movie : .image) }
+            .flatMap { $0.isDynamic ? nil : $0 }
         // Belongs to no actor, because Photos calls the block on a queue of its own.
         try await PHPhotoLibrary.shared().performChanges {
             let options = PHAssetResourceCreationOptions()

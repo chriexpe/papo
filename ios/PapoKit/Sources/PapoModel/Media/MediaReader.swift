@@ -11,9 +11,10 @@ public actor MediaReader {
     /// On a slow connection the next one in turn waits for this much at most.
     static let mostBytes: UInt32 = 64 * 1024
 
-    /// Whether the last read failed, and for a reason that may pass, as a lost connection does. A
-    /// player that fails without that never plays the file: the server refuses it for good, or its
-    /// bytes came and are of no kind that the player knows.
+    /// Whether a read failed for a reason that may pass, as a lost connection does. A player that
+    /// fails without that never plays the file: the server refuses it for good, or its bytes came
+    /// and are of no kind that the player knows. Later reads do not change it, because a player asks
+    /// for several places at once and fails for the one that it missed.
     public private(set) var mayWorkLater = false
 
     private let open: @Sendable () async throws -> any MediaBytes
@@ -35,7 +36,7 @@ public actor MediaReader {
     /// not say.
     public func lengthBytes() async throws -> UInt64 {
         try await inTurn { file in
-            guard let length = try file.totalBytes() else { throw FfiMediaError.InvalidData }
+            guard let length = try file.totalBytes() else { throw UnknownLength() }
             return length
         }
     }
@@ -91,17 +92,19 @@ public actor MediaReader {
     ) async throws -> Value {
         let wasOpen = file != nil
         do {
-            let value = try await work(opened())
-            mayWorkLater = false
-            return value
+            return try await work(opened())
         } catch {
             if isClosed { throw CancellationError() }
-            mayWorkLater = (error as? FfiMediaError)?.isPermanent() != true
+            let mayPass =
+                !(error is UnknownLength) && (error as? FfiMediaError)?.isPermanent() != true
             file?.release()
             file = nil
             // The SDK gives up a download whose connection broke, as it does while a video stands
             // still for long or the app is away. A new one goes on at the same place.
-            guard wasOpen, mayWorkLater else { throw error }
+            guard wasOpen, mayPass else {
+                mayWorkLater = mayPass
+                throw error
+            }
         }
         return try await perform(work)
     }
@@ -118,6 +121,9 @@ public actor MediaReader {
         return new
     }
 }
+
+/// The server never says how long this file is.
+private struct UnknownLength: Error {}
 
 /// What `MediaReader` reads: the SDK's stream, or a stand-in for it.
 protocol MediaBytes: Sendable {

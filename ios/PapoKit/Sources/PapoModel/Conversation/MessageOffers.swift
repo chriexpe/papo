@@ -70,9 +70,16 @@ extension MessageRow {
 }
 
 extension FfiAttachment {
-    /// Whether it is a video of a kind that Apple's Photos takes. A picture is saved from its viewer.
+    /// Whether it is a video of a kind that Apple's Photos takes, by its name where the server found
+    /// no kind for it. A picture is saved from its viewer.
     fileprivate var fitsInPhotos: Bool {
-        showing == .video && ["video/mp4", "video/quicktime", "video/x-m4v"].contains(mimeType)
+        guard showing == .video else { return false }
+        if let mimeType, mimeType.hasPrefix("video/") {
+            return ["mp4", "quicktime", "x-m4v", "3gpp", "3gpp2"]
+                .contains(mimeType.dropFirst("video/".count))
+        }
+        let ending = NSString(string: originalFileName ?? "").pathExtension.lowercased()
+        return ["mp4", "mov", "m4v", "3gp", "3g2"].contains(ending)
     }
 }
 

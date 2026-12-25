@@ -19,20 +19,17 @@ final class StreamedAsset: NSObject {
     /// What the player waits for at this moment.
     private var answers: [ObjectIdentifier: Task<Void, Never>] = [:]
 
-    /// Without a `type` it is taken for the usual one.
-    init(_ reader: MediaReader, type: UTType?) {
+    init(_ reader: MediaReader, type: UTType) {
         self.reader = reader
-        self.type = type ?? .mpeg4Movie
+        self.type = type
         asset = AVURLAsset(url: Self.address)
         super.init()
         asset.resourceLoader.setDelegate(self, queue: .main)
     }
 
     /// A video of a message that the server has.
-    convenience init(_ id: String, mimeType: String?, of session: FfiSession) {
-        self.init(
-            MediaReader(.attachment(id: id), of: session),
-            type: mimeType.flatMap { UTType(mimeType: $0, conformingTo: .movie) })
+    convenience init(_ id: String, type: UTType, of session: FfiSession) {
+        self.init(MediaReader(.attachment(id: id), of: session), type: type)
     }
 
     /// Until then its download holds up everything else that wants the same file.
@@ -83,4 +80,21 @@ extension StreamedAsset: @preconcurrency AVAssetResourceLoaderDelegate {
     ) {
         answers.removeValue(forKey: ObjectIdentifier(request))?.cancel()
     }
+}
+
+extension UTType {
+    /// What kind of video a file is: what the server calls it, or else what its name says. iOS makes up
+    /// a type for whatever it does not know, which no player takes, so that becomes the usual one.
+    static func video(mimeType: String? = nil, fileName: String) -> UTType {
+        let ending = NSString(string: fileName).pathExtension
+        let types = [
+            mimeType.flatMap { UTType(mimeType: $0, conformingTo: .movie) },
+            UTType(filenameExtension: ending, conformingTo: .movie),
+        ]
+        return types.lazy.compactMap(\.self).first { !$0.isDynamic } ?? .mpeg4Movie
+    }
+}
+
+extension FfiAttachment {
+    var videoType: UTType { .video(mimeType: mimeType, fileName: originalFileName ?? "") }
 }

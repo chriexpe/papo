@@ -117,8 +117,10 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
     private var glass: some View {
         let height = room.height(free: free, pulled: pulled)
         return VStack(spacing: 0) {
-            grabber
-            if panel.isOpen || isFilled { inside($isSearching) }
+            if panel.isOpen || isFilled {
+                grabber
+                inside($isSearching)
+            }
         }
         // What is in it does not shrink with it, or it would be empty before it is gone.
         .frame(height: max(height, room.lowHeight), alignment: .top)
@@ -128,6 +130,8 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
         .glassEffect(.regular, in: shape)
         // Or a tap between two buttons would go to the messages behind it.
         .contentShape(shape)
+        // Closed, it would still take touches meant for the lowest message.
+        .allowsHitTesting(panel.isOpen)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
         .accessibilityAction(.escape) { panel.close() }

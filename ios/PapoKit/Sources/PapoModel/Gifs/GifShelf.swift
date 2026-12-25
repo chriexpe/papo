@@ -20,7 +20,7 @@ public final class GifShelf {
         case gifs
         /// The first ones are on their way.
         case loading
-        /// The list has none yet.
+        /// The list has none, or none yet.
         case empty(List)
         case noneFound(search: String)
         /// GIPHY could not be reached.
@@ -78,7 +78,6 @@ public final class GifShelf {
         trending = GiphyPages(of: nil, ask: ask)
         self.ask = ask
         self.pause = pause
-        show(list)
     }
 
     public var canSearch: Bool { lists.contains(.trending) }
@@ -86,6 +85,7 @@ public final class GifShelf {
     /// Whether the search has the place of the lists.
     public var isSearching: Bool { search != nil }
 
+    /// The first list needs it as well: until then nothing is asked for.
     public func show(_ list: List) {
         self.list = list
         if list == .trending, trending.gifs.isEmpty { trending.loadMore() }

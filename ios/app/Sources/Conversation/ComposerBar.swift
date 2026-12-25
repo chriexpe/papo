@@ -49,7 +49,8 @@ struct ComposerBar<Subject: View>: View {
                 .focused(isWriting)
                 .padding(.vertical, 13)
                 .accessibilityIdentifier("message")
-                EmojiButton(panel: panel, isWriting: isWriting)
+                EmojiButton(
+                    panel: panel, isWriting: isWriting, offersGifs: composer.edit == nil)
                 if let edit = composer.edit {
                     SaveButton(isReady: edit.canBeSaved, isSaving: edit.isSaving) {
                         composer.saveEdit()

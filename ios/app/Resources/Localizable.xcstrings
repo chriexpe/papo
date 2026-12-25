@@ -1533,6 +1533,16 @@
         }
       }
     },
+    "Couldn’t reach GIPHY." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para acessar o GIPHY."
+          }
+        }
+      }
+    },
     "Couldn’t react to the message." : {
       "localizations" : {
         "pt-BR" : {
@@ -1650,6 +1660,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível buscar mensagens. Tente de novo."
+          }
+        }
+      }
+    },
+    "Couldn’t send this GIF." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para enviar este GIF."
           }
         }
       }
@@ -1914,6 +1934,28 @@
         }
       }
     },
+    "Emoji and GIFs" : {
+      "comment" : "The button in the message field, and the panel that it opens.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emojis e GIFs"
+          }
+        }
+      }
+    },
+    "Emoji or GIFs" : {
+      "comment" : "What the two parts of a panel are, for VoiceOver.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emojis ou GIFs"
+          }
+        }
+      }
+    },
     "Ends @%@’s session on this device." : {
       "comment" : "A username",
       "localizations" : {
@@ -2033,6 +2075,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GIF %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "GIF search isn’t set up in this build. Favorites and recent GIFs still work." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A busca de GIFs não está configurada nesta versão. Favoritos e GIFs recentes continuam funcionando."
+          }
+        }
+      }
+    },
+    "GIF, %@" : {
+      "comment" : "A GIF’s title, for VoiceOver.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF, %@"
+          }
+        }
+      }
+    },
+    "GIFs" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIFs"
           }
         }
       }
@@ -2299,12 +2372,32 @@
         }
       }
     },
+    "Loading GIFs" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando GIFs"
+          }
+        }
+      }
+    },
     "Loading messages" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando mensagens"
+          }
+        }
+      }
+    },
+    "Loading more" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando mais"
           }
         }
       }
@@ -2680,6 +2773,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum emoji para “%@”"
+          }
+        }
+      }
+    },
+    "No GIFs for “%@”" : {
+      "comment" : "What was searched for.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum GIF para “%@”"
           }
         }
       }
@@ -3225,6 +3329,17 @@
         }
       }
     },
+    "Powered by GIPHY" : {
+      "comment" : "GIPHY’s own words, which are not translated.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powered by GIPHY"
+          }
+        }
+      }
+    },
     "Preparing…" : {
       "comment" : "A file is on its way to Apple's sheet for sharing",
       "localizations" : {
@@ -3325,6 +3440,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ler a publicação inteira de %@"
+          }
+        }
+      }
+    },
+    "Recent" : {
+      "comment" : "GIFs that were sent lately.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recentes"
           }
         }
       }
@@ -3664,6 +3790,16 @@
         }
       }
     },
+    "Search GIPHY" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar no GIPHY"
+          }
+        }
+      }
+    },
     "Search in" : {
       "localizations" : {
         "pt-BR" : {
@@ -3720,6 +3856,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviando…"
+          }
+        }
+      }
+    },
+    "Sends it at once" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envia na hora"
           }
         }
       }
@@ -4066,6 +4212,16 @@
         }
       }
     },
+    "Tap the star on a GIF to keep it here." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque na estrela de um GIF para guardá-lo aqui."
+          }
+        }
+      }
+    },
     "Task done" : {
       "localizations" : {
         "pt-BR" : {
@@ -4103,6 +4259,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esse nome já está em uso."
+          }
+        }
+      }
+    },
+    "The GIFs you send appear here." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os GIFs que você envia aparecem aqui."
           }
         }
       }
@@ -4315,6 +4481,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Viagens e lugares"
+          }
+        }
+      }
+    },
+    "Trending" : {
+      "comment" : "GIFs that many people use now.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em alta"
           }
         }
       }

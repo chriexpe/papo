@@ -54,7 +54,9 @@ private final class StandInGiphy {
     private func shelf(
         of favorites: FavoriteGifs, at giphy: StandInGiphy, pause: Duration = .zero
     ) -> GifShelf {
-        GifShelf(of: favorites, reachesGiphy: true, pause: pause, ask: giphy.ask)
+        let shelf = GifShelf(of: favorites, reachesGiphy: true, pause: pause, ask: giphy.ask)
+        shelf.show(shelf.list)
+        return shelf
     }
 
     private func ids(_ shelf: GifShelf) -> [LibraryGif.ID] { shelf.gifs.map(\.id) }

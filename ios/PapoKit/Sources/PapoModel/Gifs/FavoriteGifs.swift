@@ -15,6 +15,8 @@ public final class FavoriteGifs {
 
     /// What `all` has, and what was changed since.
     private var kept: Set<LibraryGif.ID> = []
+    /// Whether the library was read. Until then a GIF may be a favorite that is not in `kept`.
+    private var isRead = false
     /// What the person wants of each GIF whose change is on its way.
     private var wanted: [KeepableGif.Key: Bool] = [:]
     /// The files of which it is known whether the account has a copy, and those copies.
@@ -49,6 +51,7 @@ public final class FavoriteGifs {
         all = library.favorites.compactMap(LibraryGif.init)
         recent = library.recents.compactMap(LibraryGif.init)
         kept = Set(all.map(\.id))
+        isRead = true
     }
 
     /// What the person wants counts from the first moment. Nil while it is not known, which it is of
@@ -56,11 +59,17 @@ public final class FavoriteGifs {
     public func contains(_ gif: KeepableGif) -> Bool? {
         if let wanted = wanted[gif.key] { return wanted }
         switch gif {
-        case .library(let gif): return kept.contains(gif.id)
+        case .library(let gif): return isKept(gif.id)
         case .file(let source, _):
             guard known.contains(source) else { return nil }
-            return copies[source].map(kept.contains) ?? false
+            guard let copy = copies[source] else { return false }
+            return isKept(copy)
         }
+    }
+
+    private func isKept(_ id: LibraryGif.ID) -> Bool? {
+        if kept.contains(id) { return true }
+        return isRead ? false : nil
     }
 
     /// Finds out whether the account has a copy of a message's GIF.

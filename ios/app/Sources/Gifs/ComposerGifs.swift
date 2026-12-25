@@ -25,10 +25,14 @@ struct ComposerGifs: View {
     private func send(_ gif: LibraryGif) {
         panel.close()
         Task {
-            guard await composer.send(gif) else {
-                return model.outcomes.report(String(localized: "Couldn’t send this GIF."))
+            switch await composer.send(gif) {
+            case .admitted: sent()
+            case .notAdmitted:
+                model.outcomes.report(String(localized: "Couldn’t send this GIF."))
+            case nil:
+                model.outcomes.report(
+                    String(localized: "It’s not clear whether this GIF was sent."))
             }
-            sent()
         }
     }
 }

@@ -38,6 +38,17 @@ public enum MessageMedia: Hashable, Sendable {
         }
     }
 
+    /// Whether it is a GIF whose file is too large to move among the messages: all of it is in the
+    /// memory meanwhile, and several can show at once. Nobody knows this of a page's picture.
+    public var isTooLargeToMove: Bool {
+        guard case .file(let attachment) = self, let sizeBytes = attachment.sizeBytes
+        else { return false }
+        return kind == .gif && sizeBytes > Self.largestMovingBytes
+    }
+
+    /// Far above what GIFs are made with to be sent.
+    private static let largestMovingBytes = 20_000_000
+
     /// What to load to draw it in `box`, in better and better versions. The server has only one of a
     /// page's picture.
     public func pictures(in box: PictureBox, scale: CGFloat) -> [FfiMediaSource] {

@@ -58,6 +58,14 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func afterAHundredEmojiTheNamesStayNamesAsInTheMessage() async throws {
+        try await withEmojis { emojis in
+            let found = emojis.named(in: draft(String(repeating: ":cat:", count: 101)))
+            #expect(found.count == 100 && found.last?.range == 495..<500)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aPersonsNameIsNoEmoji() async throws {
         try await withEmojis { emojis in
             let person = FfiComposerMention(

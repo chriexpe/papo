@@ -60,7 +60,7 @@ import Testing
             place.composer.editText { $0.edit(to: "half a thought") }
             await place.composer.saveNow()
             let row = try await place.arrival {
-                #expect(await place.composer.send(.giphy(.test("abc123"))))
+                #expect(await place.composer.send(.giphy(.test("abc123"))) == .admitted)
             }
             #expect(row.wireText.contains("abc123") && row.reply == nil)
             #expect(place.composer.draft.text.text == "half a thought")
@@ -80,7 +80,7 @@ import Testing
             place.composer.editText { $0.edit(to: "more later") }
             place.composer.answer(original, notifying: false)
             let row = try await place.arrival {
-                #expect(await place.composer.send(copy))
+                #expect(await place.composer.send(copy) == .admitted)
             }
             #expect(row.wireText.isEmpty && row.reply?.messageId == original.id)
             #expect(row.attachments.map(\.originalFileName) == ["wave.gif"])
@@ -96,7 +96,7 @@ import Testing
         try await withPlace { place in
             place.composer.editText { $0.edit(to: "look at this") }
             place.composer.send()
-            #expect(await place.composer.send(.giphy(.test("abc123"))))
+            #expect(await place.composer.send(.giphy(.test("abc123"))) == .admitted)
             place.composer.editText { $0.edit(to: "and?") }
             place.composer.send()
             @MainActor func sent() -> [String] {
@@ -117,7 +117,7 @@ import Testing
             let gone = FfiOwnedGif(
                 id: UUID().uuidString.lowercased(), title: "gone.gif", sizeBytes: 35, width: 1,
                 height: 1, animated: false)
-            #expect(await !place.composer.send(.own(gone)))
+            #expect(await place.composer.send(.own(gone)) == .notAdmitted)
             #expect(answer != nil && place.composer.draft.reply == answer)
             #expect(place.window.newestMessage?.id == original.id)
         }
@@ -129,7 +129,7 @@ import Testing
         try await withPlace { place in
             let copy = try await place.copy()
             try await place.proof.failNextOwnedGifSend(server: .primary)
-            #expect(await place.composer.send(copy))
+            #expect(await place.composer.send(copy) == .admitted)
             try await eventually {
                 place.window.timeline.image?.rows.last?.message?.sendState?.needsDecision == true
             }

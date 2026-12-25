@@ -2299,6 +2299,16 @@
         }
       }
     },
+    "It’s not clear whether this GIF was sent." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não dá para saber se este GIF foi enviado."
+          }
+        }
+      }
+    },
     "It’s not clear whether your message was queued" : {
       "comment" : "The app could not tell whether the message was taken for sending. It is kept, and can be restored.",
       "localizations" : {

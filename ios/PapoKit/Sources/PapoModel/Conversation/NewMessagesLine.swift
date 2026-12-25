@@ -26,7 +26,9 @@ struct NewMessagesLine: Equatable {
     /// than the first rows hold: the mark is not among those, and is gone before the others come.
     ///
     /// The first call is for the window that opens the visit, before anything in it counts as read.
-    /// `isBehind` says then whether messages are left from an earlier visit, which are not new.
+    /// `isBehind` says then whether messages are left from an earlier visit, which are not new. With
+    /// those, new ones that the first rows do not hold get no line: the SDK knows all that were skipped
+    /// as one stretch, and not where in it the new ones begin.
     func orAbove(skipped messageId: String?, isBehind: Bool) -> NewMessagesLine {
         var line = self
         let wasBehind = self.wasBehind ?? isBehind

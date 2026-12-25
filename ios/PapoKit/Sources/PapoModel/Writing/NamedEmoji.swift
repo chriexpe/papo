@@ -31,7 +31,9 @@ extension CustomEmojis {
         let names = names(between: colons, in: units, not: draft.rangesWithoutEmoji)
         guard !names.isEmpty else { return [] }
         let sent = MessageText(parse(draft.wireText).blocks())
-        return names.map(\.id) == sent.emojiIds ? names : []
+        // Any further ones stay names there as well.
+        let drawn = Array(names.prefix(MessageTextReader.mostEmoji))
+        return drawn.map(\.id) == sent.emojiIds ? drawn : []
     }
 
     /// A name goes from one colon to the next. When that is none, the second colon may begin one.

@@ -64,7 +64,9 @@ import Testing
             guard case .library(.giphy(let known)) = gif else { throw NeverHappened(line: #line) }
             #expect(known.id == "proofgif0001" && known.title == "Harbour wave")
             try await withFavorites(of: session) { favorites in
-                #expect(favorites.contains(gif) == false)
+                // The library was not read yet.
+                #expect(favorites.contains(gif) == nil)
+                try await eventually { favorites.contains(gif) == false }
                 try await favorites.set(gif, isFavorite: true)
                 #expect(favorites.contains(gif) == true)
                 try await eventually { favorites.all.map(\.id) == [.giphy(known.id)] }
@@ -115,8 +117,9 @@ import Testing
                 try await favorites.set(gif, isFavorite: false)
                 #expect(favorites.contains(gif) == false)
                 try await adding.value
-                #expect(favorites.contains(gif) == false)
-                try await eventually { favorites.all.isEmpty }
+                try await eventually {
+                    favorites.contains(gif) == false && favorites.all.isEmpty
+                }
             }
         }
     }

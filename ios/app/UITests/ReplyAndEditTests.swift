@@ -13,6 +13,7 @@ import XCTest
 
         app.launch()
         try signIn(at: server)
+        try see("channels", named("channel-row"))
         named("channel-row").tap()
         try see("conversation", message(server.newestMessage))
 
@@ -44,10 +45,16 @@ import XCTest
         keep("answer corrected and nothing written")
     }
 
-    /// Into the field that has the focus: choosing "Reply" or "Edit" gives it to the message's.
+    /// Into the field that has the focus: choosing "Reply" or "Edit" gives it to the message's. When
+    /// that fails, the journey goes on by hand, so that there are pictures of the rest.
     private func type(_ text: String) {
-        XCTAssert(
-            app.keyboards.firstMatch.waitForExistence(timeout: patience), "the keyboard opens")
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 20) {
+            keep("no keyboard by itself")
+            XCTFail("the keyboard opens by itself")
+            named("message").tap()
+            XCTAssert(
+                app.keyboards.firstMatch.waitForExistence(timeout: patience), "the keyboard opens")
+        }
         app.typeText(text)
     }
 }

@@ -12,6 +12,7 @@ import XCTest
 
         app.launch()
         try signIn(at: server)
+        try see("channels", named("channel-row"))
         named("channel-row").tap()
         try see("conversation", message(server.newestMessage))
         write(words, in: named("message"))

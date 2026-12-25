@@ -23,12 +23,12 @@ public final class Composer {
 
     public let channelId: String
     public private(set) var draft = MessageDraft()
-    /// The message being edited, which the field shows instead of the draft.
-    public internal(set) var edit: MessageEdit?
     /// What went wrong last, until the text changes.
     public private(set) var problem: Problem?
     /// Whether a message is on its way into the outbox. One goes at a time, so none overtakes.
     public private(set) var isSending = false
+    /// The message being edited, which the field shows instead of the draft.
+    public internal(set) var edit: MessageEdit?
     /// Messages kept out of the field, oldest first: the outbox did not take them while newer
     /// writing was there, or may have them after all.
     private(set) var held: [SentDraft] = []

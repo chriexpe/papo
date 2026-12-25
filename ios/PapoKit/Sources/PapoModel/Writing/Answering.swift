@@ -16,4 +16,15 @@ extension Composer {
         guard draft.reply?.messageId != message.id else { return }
         reply(to: .init(messageId: message.id, notifiesAuthor: message.isOwn ? nil : notifying))
     }
+
+    /// What `window` knows of the message being answered. Nil when another one is meanwhile, or
+    /// none. One that was deleted is not answered any more, and what is written stays: the server
+    /// refuses such a reply, which would then hold back everything that is sent after it.
+    public func original(in window: ConversationWindow) async -> MessageRow.Reply.Original? {
+        guard let messageId = draft.reply?.messageId else { return nil }
+        let found = await window.original(messageId)
+        guard draft.reply?.messageId == messageId else { return nil }
+        if case .deleted = found { reply(to: nil) }
+        return found
+    }
 }

@@ -96,6 +96,31 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aReplyEndsWhenItsOriginalIsDeletedAndTheTextStays() async throws {
+        try await withConversation { proof, session, window, composer in
+            let row = try #require(window.newestMessage)
+            composer.editText { $0.edit(to: "too late") }
+            composer.answer(row, notifying: true)
+            guard case .known = await composer.original(in: window) else {
+                Issue.record("not known")
+                return
+            }
+            #expect(composer.target == row.id)
+
+            #expect(try await proof.deleteMessage(server: .primary, id: row.id))
+            try await eventually { window.message(row.id) == nil }
+            guard case .deleted = await composer.original(in: window) else {
+                Issue.record("not deleted")
+                return
+            }
+            #expect(composer.target == nil)
+            #expect(await composer.original(in: window) == nil)
+            let sent = try await window.arrival(from: composer)
+            #expect(sent.wireText == "too late" && sent.reply == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func anOriginalIsKnownUntilItIsDeleted() async throws {
         try await withConversation { proof, _, window, _ in
             let row = try #require(window.newestMessage)

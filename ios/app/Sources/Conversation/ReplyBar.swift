@@ -1,5 +1,5 @@
 //! Which message is being answered, and whether its author is notified. A tap on it goes to that
-//! message. The reply ends when that one is deleted: the server would refuse it.
+//! message. It also says so when that one is gone, which ends the reply.
 
 import PapoFFI
 import PapoModel
@@ -7,13 +7,12 @@ import SwiftUI
 
 struct ReplyBar: View {
     let reply: MessageDraft.Reply
+    let composer: Composer
     let account: OpenAccount
     let window: ConversationWindow?
-    let notify: (_ notifies: Bool) -> Void
-    let open: () -> Void
-    /// The message is gone.
-    let end: () -> Void
+    let open: (_ messageId: String) -> Void
 
+    @Environment(AppModel.self) private var model
     /// Nil until it was looked up.
     @State private var original: MessageRow.Reply.Original?
 
@@ -25,12 +24,19 @@ struct ReplyBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Button(action: open) { SubjectLine(icon: "reply", words: words) }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens the original message")
-                .accessibilityIdentifier("reply-bar")
+            Button {
+                open(reply.messageId)
+            } label: {
+                SubjectLine(icon: "reply", words: words)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the original message")
+            .accessibilityIdentifier("reply-bar")
             if let notifies = reply.notifiesAuthor, let author, !isOwn {
-                MentionSwitch(name: author.shownName, isOn: notifies) { notify(!notifies) }
+                MentionSwitch(name: author.shownName, isOn: notifies) {
+                    composer.reply(
+                        to: .init(messageId: reply.messageId, notifiesAuthor: !notifies))
+                }
             }
         }
         .task(
@@ -38,11 +44,11 @@ struct ReplyBar: View {
                 window: window.map(ObjectIdentifier.init),
                 revision: window?.timeline.image?.revision)
         ) {
-            guard let found = await window?.original(reply.messageId), !Task.isCancelled else {
-                return
-            }
-            if case .deleted = found { return end() }
+            guard let window, let found = await composer.original(in: window) else { return }
             original = found
+            if case .deleted = found {
+                model.outcomes.report(String(localized: "Original message deleted"))
+            }
         }
     }
 

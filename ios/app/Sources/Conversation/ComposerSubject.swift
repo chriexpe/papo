@@ -11,8 +11,6 @@ struct ComposerSubject: View {
     let window: ConversationWindow?
     let openOriginal: (_ messageId: String) -> Void
 
-    @Environment(AppModel.self) private var model
-
     var body: some View {
         Group {
             if composer.edit != nil {
@@ -25,16 +23,8 @@ struct ComposerSubject: View {
             } else if let reply = composer.draft.reply {
                 HStack(spacing: 4) {
                     ReplyBar(
-                        reply: reply, account: account, window: window,
-                        notify: { notifies in
-                            composer.reply(
-                                to: .init(messageId: reply.messageId, notifiesAuthor: notifies))
-                        },
-                        open: { openOriginal(reply.messageId) },
-                        end: {
-                            composer.reply(to: nil)
-                            model.outcomes.report(String(localized: "Original message deleted"))
-                        }
+                        reply: reply, composer: composer, account: account, window: window,
+                        open: openOriginal
                     )
                     // Another message starts with nothing known of it.
                     .id(reply.messageId)

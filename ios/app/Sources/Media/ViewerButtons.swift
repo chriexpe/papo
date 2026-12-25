@@ -27,7 +27,7 @@ struct ViewerButtons: View {
             FileButton(label: "Save to Photos", isBusy: saving.isSaving) {
                 Image("download")
             } action: {
-                saving.save(picture, of: account, outcomes: model.outcomes)
+                saving.save([picture], of: account, outcomes: model.outcomes)
             }
             .disabled(isCovered)
             .accessibilityIdentifier("viewer-save")

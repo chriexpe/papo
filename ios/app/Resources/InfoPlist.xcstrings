@@ -41,13 +41,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Papo adds the images that you save to your photos."
+            "value" : "Papo adds the images and videos that you save to your photos."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Papo adiciona às suas fotos as imagens que você salva."
+            "value" : "O Papo adiciona às suas fotos as imagens e os vídeos que você salva."
           }
         }
       }

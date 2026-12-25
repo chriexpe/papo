@@ -6,11 +6,14 @@ import Testing
 @MainActor
 @Suite struct MessageOffersTests {
     /// A message that the server has, saying `source`.
-    private func row(_ source: String, pending: FfiOperation? = nil) -> MessageRow {
+    private func row(
+        _ source: String, pending: FfiOperation? = nil, attachments: [FfiAttachment] = []
+    ) -> MessageRow {
         let blocks = parseMessageContent(source: source).blocks()
         return MessageRow(
             id: "1", author: .unavailable, avatar: nil, isOwn: false, sentAt: nil, isEdited: false,
-            blocks: blocks, links: blocks.links, hidesText: false, attachments: [], embeds: [],
+            blocks: blocks, links: blocks.links, hidesText: false, attachments: attachments,
+            embeds: [],
             reactions: [], reply: nil, highlight: nil, pending: pending, message: nil, writer: nil)
     }
 
@@ -26,6 +29,23 @@ import Testing
 
     @Test func aMessageWithoutTextOffersOnlyItsID() {
         #expect(row("").menu(allowed: nil) == [[.offer(.copyId)]])
+    }
+
+    /// Photos takes no WebM, and pictures are saved from their viewer.
+    @Test func videosAreSavedTogetherWherePhotosTakesThem() {
+        func file(_ mimeType: String, _ kind: FfiAttachmentKind) -> FfiAttachment {
+            FfiAttachment(
+                id: "1", mimeType: mimeType, originalFileName: nil, sizeBytes: nil, width: nil,
+                height: nil, thumbnailId: nil, thumbnailWidth: nil, thumbnailHeight: nil,
+                createdAt: nil, moderationStatus: nil, spoiler: nil, kind: kind,
+                mediaSize: .unknown, moderation: .clean, hiddenUntilRevealed: false)
+        }
+        let films = [file("video/mp4", .video), file("video/quicktime", .video)]
+        let others = [file("video/webm", .video), file("image/png", .image)]
+        #expect(
+            row("", attachments: [films[0], others[0], others[1], films[1]]).menu(allowed: nil)
+                == [[.offer(.saveVideos(films)), .offer(.copyId)]])
+        #expect(row("", attachments: others).menu(allowed: nil) == [[.offer(.copyId)]])
     }
 
     @Test func replyingAndEditingComeFirstAndDeletingLastWhereTheyAreAllowed() {

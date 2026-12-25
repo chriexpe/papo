@@ -20,6 +20,9 @@ struct MessageActions {
     /// Opens a link from a menu, which has closed by then and cannot say that it did not work.
     let openLink: (_ url: URL) -> Void
 
+    /// Puts videos of a message among the person's photos.
+    let saveVideos: (_ videos: [FfiAttachment]) -> Void
+
     /// Sends an unsent message again. The row does not ask first: where `resending` says that it may
     /// then appear twice, whoever gets this does.
     let sendAgain: (_ operation: FfiOperation) -> Void

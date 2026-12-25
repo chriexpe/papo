@@ -34,6 +34,8 @@ struct MessageMenu {
             actions.openLink(url)
         case .copyLink(let url):
             copy(url.absoluteString)
+        case .saveVideos(let videos):
+            actions.saveVideos(videos)
         case .copyMarkdown:
             copy(row.markdown(in: account.session))
         case .copyId:
@@ -59,6 +61,8 @@ extension MessageOffer {
         case .copyText: String(localized: "Copy text")
         case .openLink: String(localized: "Open link")
         case .copyLink: String(localized: "Copy link")
+        case .saveVideos(let videos):
+            videos.count == 1 ? String(localized: "Save video") : String(localized: "Save videos")
         case .copyMarkdown: String(localized: "Copy as Markdown")
         case .copyId: String(localized: "Copy ID")
         case .discard: String(localized: "Discard")
@@ -73,6 +77,7 @@ extension MessageOffer {
         case .edit: "edit"
         case .copyText, .copyLink: "copy"
         case .openLink: "external"
+        case .saveVideos: "download"
         case .copyMarkdown: "markdown"
         case .copyId: "id"
         case .discard, .delete: "trash"

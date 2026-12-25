@@ -879,6 +879,16 @@
         }
       }
     },
+    "Couldn’t save this video. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar este vídeo. Tente novamente."
+          }
+        }
+      }
+    },
     "Couldn’t save your edit." : {
       "localizations" : {
         "pt-BR" : {
@@ -1916,6 +1926,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salvar em Fotos"
+          }
+        }
+      }
+    },
+    "Save video" : {
+      "comment" : "In a message's menu: puts its video among the photos of the iPhone.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar vídeo"
+          }
+        }
+      }
+    },
+    "Save videos" : {
+      "comment" : "In a message's menu: puts its videos among the photos of the iPhone.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar vídeos"
           }
         }
       }

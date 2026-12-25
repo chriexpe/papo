@@ -93,14 +93,6 @@ import XCTest
         keep("activity, all read")
     }
 
-    /// The first row of this kind that says all of `words`.
-    private func row(_ identifier: String, saying words: String...) -> XCUIElement {
-        let rows = app.descendants(matching: .any).matching(identifier: identifier)
-        return words.reduce(rows) { rows, words in
-            rows.matching(NSPredicate(format: "label CONTAINS %@", words))
-        }.firstMatch
-    }
-
     private func unread(_ words: String) -> XCUIElement {
         row("activity-row", saying: words, "Unread")
     }
@@ -122,18 +114,5 @@ import XCTest
             _ = new.waitForExistence(timeout: 10)
         }
         try see("activity, pulled down", new)
-    }
-
-    /// Touches a place that has no element of its own, in points from the upper left corner of
-    /// `element`.
-    private func tap(_ element: XCUIElement, right: CGFloat, down: CGFloat) {
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            .withOffset(CGVector(dx: right, dy: down)).tap()
-    }
-
-    private func closePanel() {
-        named("panel-close").tap()
-        XCTAssert(
-            named("panel-close").waitForNonExistence(timeout: patience), "the panel closes")
     }
 }

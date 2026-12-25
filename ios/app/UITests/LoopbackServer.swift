@@ -53,6 +53,17 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 3)
     }
 
+    /// Refuses to tell about the conversation that is the first of the list, once, as after its
+    /// person blocked the account.
+    func refuseDirectConversation() async throws {
+        try await proof.refuseNextDirectLookup(server: .primary, member: 1)
+    }
+
+    /// Somebody writes the first message of the third channel.
+    func receiveMessageElsewhere() async throws {
+        _ = try await proof.publishMessages(server: .primary, channel: 2, count: 1)
+    }
+
     /// Another member sends these in one message without words, now the newest of the first channel.
     func receivePictures(_ pictures: [FfiProofPicture]) async throws {
         _ = try await proof.publishPictures(server: .primary, channel: 0, pictures: pictures)

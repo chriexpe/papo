@@ -44,9 +44,9 @@ import XCTest
         try see("person inside the panel", named("message-person"))
         named("message-person").tap()
         XCTAssert(named("profile").waitForNonExistence(timeout: patience), "the panel closes")
-        // The page before this one has authors too, and may still show for a moment.
         try see("direct conversation", message(LoopbackServer.firstDirectMessage))
-        tap(named("author"), right: 20, down: 10)
+        // The page before this one has an author too, somebody else, and may still show for a moment.
+        tap(row("author", saying: LoopbackServer.introduced), right: 20, down: 10)
         try see("profile from the name beside a message", named("copy-username"))
         XCTAssertFalse(named("message-person").exists, "their conversation is open already")
         closePanel()

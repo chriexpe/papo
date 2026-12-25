@@ -24,7 +24,9 @@ struct MessageMenu {
         self.account = account
         self.actions = actions
         let allowed = isAmongPins ? actions.allowed(row)?.amongPins : actions.allowed(row)
-        groups = row.menu(allowed: allowed, cutCards: isAmongPins ? [] : actions.cards.cutCards)
+        // Read only for a row with cards, because whoever reads it is drawn again with each new one.
+        let mayBeCut = !isAmongPins && !row.previews.isEmpty
+        groups = row.menu(allowed: allowed, cutCards: mayBeCut ? actions.cards.cutCards : [])
         mayReact = allowed?.react == true
     }
 

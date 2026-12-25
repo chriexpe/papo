@@ -14,7 +14,7 @@ final class CardReader {
     func open(_ preview: LinkPreview) { shown = preview }
 
     func tellCut(_ preview: LinkPreview) {
-        // A change would draw every row again.
+        // A change would draw every row with a card again.
         if !cutCards.contains(preview.id) { cutCards.insert(preview.id) }
     }
 }

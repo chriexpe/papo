@@ -30,7 +30,7 @@ extension FfiMessage {
             case .card(let card):
                 let view = card.snapshot()
                 return LinkPreview(
-                    id: view.embedId, page: view.page?.url, shown: .card(LinkCard(card)))
+                    id: view.embedId, page: view.page?.url, shown: .card(LinkCard(card, view)))
             case .media(let id, let page, _, let picture):
                 return LinkPreview(id: id, page: page?.url, shown: .picture(picture))
             }

@@ -82,8 +82,8 @@ public struct LinkCard: Sendable {
 }
 
 extension LinkCard {
-    init(_ source: FfiLinkCard) {
-        let view = source.snapshot()
+    /// `view` is what `source` says of itself.
+    init(_ source: FfiLinkCard, _ view: FfiLinkCardView) {
         let details = view.details
         self.source = source
         kind = view.kind

@@ -11,7 +11,7 @@ final class AppModel {
     /// Whether this build has a key for GIPHY.
     let searchesGifs: Bool
     let accounts: Accounts
-    let open = OpenAccounts()
+    let open: OpenAccounts
     let direct = DirectList()
     let shown: ShownServer
     let badges = ServerBadges()
@@ -34,6 +34,7 @@ final class AppModel {
         self.client = client
         self.searchesGifs = searchesGifs
         accounts = Accounts(client: client)
+        open = OpenAccounts(settings: settings)
         shown = ShownServer(client: client, accounts: accounts)
         search = PlaceSearch(
             accounts: accounts, open: open, direct: direct, shown: shown, language: .shown)

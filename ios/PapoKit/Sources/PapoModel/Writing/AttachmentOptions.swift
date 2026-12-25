@@ -15,6 +15,9 @@ public struct AttachmentOptions: Equatable, Sendable {
     /// Whether the place, the camera and all else that is not the picture or the sound stays here. The
     /// name goes too, since it can tell as much: the SDK sends such a file under a random one.
     public private(set) var removesMetadata = false
+    /// Whether that is still to be found out: a new file whose metadata goes if it has any that can. A
+    /// message that is sent meanwhile leaves it to the SDK.
+    private(set) var isUndecided = false
     /// What the file was called before its metadata was to go.
     private var nameWithMetadata: String?
 
@@ -25,7 +28,8 @@ public struct AttachmentOptions: Equatable, Sendable {
     init(_ stored: FfiOutgoingAttachment) {
         self.init(name: stored.filename)
         isSpoiler = stored.spoiler
-        removesMetadata = stored.edit.anonymize != .off
+        isUndecided = stored.edit.anonymize == .whereSupported
+        removesMetadata = stored.edit.anonymize != .off && !isUndecided
     }
 
     public var name: String { stem + ending }
@@ -45,6 +49,7 @@ public struct AttachmentOptions: Equatable, Sendable {
     public mutating func removeMetadata(
         _ removes: Bool, _ draw: (String) throws -> String = randomAttachmentName
     ) {
+        isUndecided = false
         guard removes != removesMetadata else { return }
         removesMetadata = removes
         if removes {
@@ -56,10 +61,13 @@ public struct AttachmentOptions: Equatable, Sendable {
         }
     }
 
+    /// Leaves it open whether the metadata goes, until somebody looked into the file.
+    mutating func leaveMetadataOpen() { isUndecided = true }
+
     /// `edit` with these options in it.
     func applied(to edit: FfiAttachmentEdit) -> FfiAttachmentEdit {
         var edit = edit
-        edit.anonymize = removesMetadata ? .required : .off
+        edit.anonymize = isUndecided ? .whereSupported : removesMetadata ? .required : .off
         // The name that is shown is the one that goes.
         edit.randomNameChosen = removesMetadata
         return edit
@@ -87,6 +95,22 @@ extension Composer {
         else { return }
         file.options = options.forSending
         edited()
+    }
+
+    /// Whether this is a picture, a sound or a film, which tell more than they show, also when the SDK
+    /// cannot take that out. Nil while the SDK cannot look into the file.
+    func hasMetadata(_ file: DraftAttachment) async -> Bool? {
+        guard case .ready(let staged) = file.state else { return nil }
+        do {
+            return switch try await session.inspectAttachment(source: staged) {
+            case .image, .media: true
+            case .other, .unrecognized: false
+            }
+        } catch let error as FfiOutgoingError where error.isAboutMetadata {
+            return true
+        } catch {
+            return nil
+        }
     }
 
     /// Whether the SDK can take everything but the picture or the sound out of this file. It looks

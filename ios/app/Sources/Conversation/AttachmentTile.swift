@@ -29,7 +29,7 @@ struct AttachmentTile: View {
         }
         .buttonStyle(.plain)
         // The SDK looks into a file only once it has all of it.
-        .disabled(!file.isThere)
+        .disabled(!file.isThere || file.isUndecided)
         .accessibilityHint("Opens the attachment’s options")
         .accessibilityIdentifier("attachment")
         .background(Color.papoTile)

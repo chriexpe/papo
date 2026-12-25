@@ -131,6 +131,11 @@ extension FfiSession {
     }
 }
 
+extension OpenAccounts {
+    /// For tests in which nobody changed a setting.
+    convenience init() { self.init(settings: DeviceSettings()) }
+}
+
 extension FfiTimelineConfig {
     /// Small pages and no dependence on the machine's time zone.
     static let test = FfiTimelineConfig(

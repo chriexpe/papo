@@ -28,12 +28,12 @@ public final class OpenAccount: Identifiable {
     public let typing = Typing()
     public let composers: Composers
 
-    init(_ session: FfiSession) {
+    init(_ session: FfiSession, settings: DeviceSettings = DeviceSettings()) {
         id = session.account()
         self.session = session
         inbox = Inbox(session)
         favoriteGifs = FavoriteGifs(session)
-        composers = Composers(session)
+        composers = Composers(session, settings: settings)
     }
 
     /// Follows all of it until the session closes or the task is cancelled.
@@ -83,8 +83,11 @@ public final class OpenAccount: Identifiable {
 public final class OpenAccounts {
     private var byId: [FfiAccountId: OpenAccount] = [:]
     @ObservationIgnored private var following: [FfiAccountId: Task<Void, Never>] = [:]
+    @ObservationIgnored private let settings: DeviceSettings
 
-    public init() {}
+    public init(settings: DeviceSettings) {
+        self.settings = settings
+    }
 
     /// Nil while the account restores and when it has to sign in.
     public subscript(account: FfiAccountId) -> OpenAccount? { byId[account] }
@@ -124,7 +127,7 @@ public final class OpenAccounts {
             byId[id] = nil
         }
         for (id, session) in sessions where byId[id] == nil {
-            let account = OpenAccount(session)
+            let account = OpenAccount(session, settings: settings)
             byId[id] = account
             following[id] = Task { await account.follow() }
         }

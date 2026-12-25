@@ -40,6 +40,7 @@ public final class Composer {
 
     @ObservationIgnored let session: FfiSession
     @ObservationIgnored private let drafts: FfiComposer
+    @ObservationIgnored private let settings: DeviceSettings
     @ObservationIgnored private let saveDelay: Duration
 
     /// Goes up with every change, for the SDK to order saves and sends by.
@@ -56,9 +57,13 @@ public final class Composer {
     @ObservationIgnored var saving: Task<Void, Never>?
     @ObservationIgnored private var typingReported: ContinuousClock.Instant?
 
-    init(session: FfiSession, channelId: String, saveDelay: Duration = .milliseconds(400)) throws {
+    init(
+        session: FfiSession, channelId: String, settings: DeviceSettings = DeviceSettings(),
+        saveDelay: Duration = .milliseconds(400)
+    ) throws {
         self.session = session
         self.channelId = channelId
+        self.settings = settings
         self.saveDelay = saveDelay
         drafts = try session.composer(channelId: channelId)
     }
@@ -94,7 +99,8 @@ public final class Composer {
             draft.reply = draft.reply ?? restored.reply
         }
         draft.attachments = restored.attachments + draft.attachments
-        if sequence != 0 || restored.attachments.contains(where: \.isFailed) { checkAttachments() }
+        let isWhole = !restored.attachments.contains { $0.isFailed || $0.isUndecided }
+        if sequence != 0 || !isWhole { checkAttachments() }
     }
 
     /// Changes the text: what the field holds now, a new caret, a picked suggestion.
@@ -140,6 +146,7 @@ public final class Composer {
     public func attach(name: String, load: @escaping @Sendable () async throws -> PickedFile) {
         guard beginAttaching() else { return }
         let file = DraftAttachment(name: name)
+        if settings.anonymizesAttachments { file.options.leaveMetadataOpen() }
         draft.attachments.append(file)
         attachmentProblem = nil
         edited()
@@ -168,6 +175,7 @@ public final class Composer {
         }
         draft.attachments = files
         attachmentProblem = problem?.added(to: attachmentProblem) ?? attachmentProblem
+        for file in files where file.isUndecided { Task { await decideMetadata(of: file) } }
         changed()
     }
 
@@ -318,6 +326,17 @@ public final class Composer {
         await saving?.value
         autosave?.cancel()
         if hasUnsavedChanges { try? await store() }
+    }
+
+    /// Has the metadata go out of a new file that has any, once the file is there. A picture or a film
+    /// that the SDK cannot clean is marked as well: it is refused then rather than sent with
+    /// everything, and its options offer to send it as it is.
+    private func decideMetadata(of file: DraftAttachment) async {
+        guard let has = await hasMetadata(file) else { return }
+        // A message that took it meanwhile left it to the SDK.
+        guard file.isUndecided, draft.attachments.contains(where: { $0 === file }) else { return }
+        file.options.removeMetadata(has)
+        changed()
     }
 
     /// The person changed the message, so what went wrong with sending it is no longer about it.

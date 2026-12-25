@@ -12,9 +12,14 @@ struct PrivacySettings: View {
     @State private var isChangingPassword = false
 
     var body: some View {
+        @Bindable var settings = model.settings
         SettingsPage(name: SettingsPlace.privacy.name) {
             Section("Privacy") {
                 link(.blockedPeople, to: .blockedPeople, line: blockedPeople)
+                Toggle(isOn: $settings.anonymizesAttachments) {
+                    SettingsLabel(.anonymizesAttachments)
+                }
+                .settingsRow(.anonymizesAttachments)
             }
             Section("Sign-in") {
                 link(.sessions, to: .sessions, line: nil)

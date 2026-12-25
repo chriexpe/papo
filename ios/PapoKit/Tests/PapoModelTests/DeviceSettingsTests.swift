@@ -10,6 +10,7 @@ import Testing
     @Test func startsWithTheDefaults() throws {
         try withStore { store in
             #expect(DeviceSettings(store: store).showsHourglass)
+            #expect(!DeviceSettings(store: store).anonymizesAttachments)
         }
     }
 
@@ -17,6 +18,8 @@ import Testing
         try withStore { store in
             DeviceSettings(store: store).showsHourglass = false
             #expect(!DeviceSettings(store: store).showsHourglass)
+            DeviceSettings(store: store).anonymizesAttachments = true
+            #expect(DeviceSettings(store: store).anonymizesAttachments)
         }
     }
 

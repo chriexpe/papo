@@ -708,6 +708,16 @@
         }
       }
     },
+    "Anonymize new attachments" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonimizar novos anexos"
+          }
+        }
+      }
+    },
     "Another server" : {
       "localizations" : {
         "pt-BR" : {
@@ -3638,6 +3648,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos e vídeos"
+          }
+        }
+      }
+    },
+    "Pictures, audio and video: only the media, under a random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagens, áudio e vídeo: só a mídia, com um nome aleatório"
           }
         }
       }

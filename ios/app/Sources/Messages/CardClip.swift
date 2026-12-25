@@ -12,11 +12,11 @@ struct CardClip: View {
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
-    @Environment(\.playsVideos) private var playsVideos
+    @Environment(\.playsMedia) private var playsMedia
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let isMine = playsVideos && model.video.isAbout(video)
+        let isMine = playsMedia && model.video.isAbout(video)
         PictureRoom(size: clip.size, isTile: isTile) { box in
             if !PlayableVideo.mayPlay(clip.mimeType)
                 || (isMine && model.video.failure == .lasting)

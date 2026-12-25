@@ -14,7 +14,7 @@ struct LoneMessage: View {
         MessageRowView(
             row: message, continuesGroup: false, account: account, actions: nil, showsDay: showsDay
         )
-        .environment(\.playsVideos, false)
+        .environment(\.playsMedia, false)
         .padding(.vertical, 6)
         // A panel centres its own words, and so does a button.
         .multilineTextAlignment(.leading)

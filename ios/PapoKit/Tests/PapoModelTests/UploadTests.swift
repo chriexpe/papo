@@ -59,6 +59,22 @@ import Testing
         }
     }
 
+    /// So its row is as high while it goes as once the server has it.
+    @Test(.timeLimit(.minutes(1)))
+    func picturesOnTheirWayMakeAnAlbumToo() async throws {
+        try await withUpload([
+            PickedFile(name: "one.png", bytes: .png),
+            PickedFile(name: "film.mov", bytes: Data("a film".utf8)),
+            PickedFile(name: "two.png", bytes: .png),
+        ]) { _, hold, unsent in
+            let row = try #require(unsent())
+            #expect(row.arrangement == FileArrangement(arePictures: [true, false, true]))
+            #expect(row.arrangement.album == [0, 2])
+            hold.release()
+            try await eventually { unsent() == nil }
+        }
+    }
+
     /// A small photo is sent within moments, and the row may be a step behind.
     @Test(.timeLimit(.minutes(1)))
     func aRowThatIsReadLateStillKnowsItsPicture() async throws {
@@ -110,6 +126,9 @@ import Testing
             #expect(part.totalBytes == 32 * 1024 * 1024 && part.fraction < 1)
             #expect(outbox[file: 0, of: "another message"] == nil)
             #expect(outbox[file: 2, of: id] == nil)
+            let both = try #require(outbox[files: [0, 1], of: id])
+            #expect(both.totalBytes == UInt64(Data.png.count) + 32 * 1024 * 1024)
+            #expect(outbox[files: [], of: id] == nil && outbox[files: [2], of: id] == nil)
             hold.release()
             try await eventually { unsent() == nil }
             try await eventually { outbox[file: 1, of: id] == nil }

@@ -23,6 +23,15 @@ public final class Outbox {
         return upload.attachments[index]
     }
 
+    /// As above for several files of a message together, where one mark stands for all of them.
+    public subscript(files indices: [Int], of localId: String) -> FfiAttachmentProgress? {
+        let files = indices.compactMap { self[file: $0, of: localId] }
+        guard !files.isEmpty else { return nil }
+        return FfiAttachmentProgress(
+            bytesUploaded: files.reduce(0) { $0 + $1.bytesUploaded },
+            totalBytes: files.reduce(0) { $0 + $1.totalBytes })
+    }
+
     /// Follows it until the session closes or the task is cancelled.
     func follow(_ session: FfiSession) async throws {
         defer {

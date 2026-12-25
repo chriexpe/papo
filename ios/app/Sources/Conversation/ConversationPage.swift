@@ -248,11 +248,11 @@ struct ConversationPage: View {
             allowed: allowances.actions,
             reply: { message in
                 composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
-                isWriting = true
+                startWriting(saying: message.asOriginal?.wordsWhenAnswered(by: account))
             },
             edit: { message in
                 composer?.startEditing(message)
-                isWriting = true
+                startWriting(saying: String(localized: "Editing message"))
             },
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
             openLink: { url in
@@ -280,6 +280,13 @@ struct ConversationPage: View {
                 visit.stage?.window.showsLoading(direction) ?? true
             },
             retryGap: { gap in visit.stage?.window.retry(gap) })
+    }
+
+    /// Gives the field the focus. `subject` is what is written about from now on. VoiceOver would not
+    /// say it: the line that shows it comes beside the field, which may have the focus already.
+    private func startWriting(saying subject: String?) {
+        isWriting = true
+        if let subject { speak(subject) }
     }
 
     private func sendAgain(_ localId: String, accepting: FfiOperation.Resending) {

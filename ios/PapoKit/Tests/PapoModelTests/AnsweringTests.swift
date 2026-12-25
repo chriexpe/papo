@@ -67,6 +67,18 @@ import Testing
         }
     }
 
+    /// The row is there in the moment the person chooses it, before the window was asked.
+    @Test(.timeLimit(.minutes(1)))
+    func aRowTellsOfItselfWhatTheWindowKnowsOfItsMessage() async throws {
+        try await withConversation { _, _, window, _ in
+            let row = try #require(window.newestMessage)
+            guard case .known(let author, let avatar, let snippet) = await window.original(row.id),
+                case .known(let ownAuthor, let ownAvatar, let ownSnippet) = row.asOriginal
+            else { throw NeverHappened(line: #line) }
+            #expect(ownAuthor == author && ownAvatar == avatar && ownSnippet == snippet)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func choosingTheSameMessageAgainKeepsTheSwitch() async throws {
         try await withConversation { _, _, window, composer in

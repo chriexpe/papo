@@ -47,7 +47,7 @@ struct OutcomePill: View {
                     .transition(motion)
                     // Again for one that takes the place of another.
                     .task(id: outcome.id) {
-                        announce(outcome)
+                        speak(outcome.text)
                         guard !outcome.isProblem else { return }
                         try? await Task.sleep(for: .seconds(2))
                         outcomes.close(outcome)
@@ -55,13 +55,6 @@ struct OutcomePill: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: outcomes.current?.id)
-    }
-
-    private func announce(_ outcome: Outcomes.Outcome) {
-        var words = AttributedString(outcome.text)
-        // The focus returns from the menu or sheet at the same moment, and would cut this off.
-        words.accessibilitySpeechAnnouncementPriority = .high
-        AccessibilityNotification.Announcement(words).post()
     }
 
     private func pill(_ outcome: Outcomes.Outcome) -> some View {

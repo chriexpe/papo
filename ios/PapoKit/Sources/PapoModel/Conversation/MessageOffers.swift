@@ -43,10 +43,9 @@ extension MessageRow {
 
     /// Without the ID, which only this device knows.
     private var menuOfUnsent: [[MessageMenuEntry]] {
-        let canBeSentAgain = pending?.resending != nil
         let needsDecision = sendState?.needsDecision == true
         return [
-            (canBeSentAgain ? [.offer(.retry)] : []) + copyingText,
+            (resending != nil ? [.offer(.retry)] : []) + copyingText,
             needsDecision ? [.offer(.discard)] : [],
         ]
     }

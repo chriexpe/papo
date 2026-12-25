@@ -19,8 +19,8 @@ struct ComposerNotes: View {
             if composer.heldCount > 0, composer.edit == nil { held }
         }
         // It stands beside the field, where the focus stays.
-        .onChange(of: problem) { announce(problem) }
-        .onChange(of: filesProblem) { announce(filesProblem) }
+        .onChange(of: problem) { if let problem { speak(problem) } }
+        .onChange(of: filesProblem) { if let filesProblem { speak(filesProblem) } }
     }
 
     private func line(_ problem: String) -> some View {
@@ -34,13 +34,6 @@ struct ComposerNotes: View {
         .padding(.leading, 18)
         .padding(.trailing, 14)
         .padding(.bottom, 8)
-    }
-
-    private func announce(_ problem: String?) {
-        guard let problem else { return }
-        var words = AttributedString(problem)
-        words.accessibilitySpeechAnnouncementPriority = .high
-        AccessibilityNotification.Announcement(words).post()
     }
 
     /// Of the edit, while there is one: the field shows nothing of the draft then.

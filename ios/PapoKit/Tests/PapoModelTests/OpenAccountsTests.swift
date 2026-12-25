@@ -69,6 +69,35 @@ import Testing
         }
     }
 
+    /// The change is forgotten a moment after it failed, and only then the message goes.
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageBehindAnEditOfADeletedOneIsWaitedFor() async throws {
+        try await withProofServer { proof, session in
+            let accounts = Accounts(client: try proof.client())
+            let open = OpenAccounts()
+            let following = Task { try await accounts.follow() }
+            let opening = Task { await open.follow(accounts) }
+            try await eventually { open[session.account()]?.facts.connection == .online }
+
+            let gone = try #require(proof.messageIds(server: .primary, channel: 0).last)
+            #expect(try await proof.deleteMessage(server: .primary, id: gone))
+            let composer = try proof.composer(session)
+            try await session.edit(
+                messageId: gone, channelId: composer.channelId, text: "too late")
+            composer.editText { $0.edit(to: "next") }
+            composer.send()
+            await composer.saveNow()
+            await open.finishSending()
+            let requests = try await proof.requestCounts(server: .primary).outgoingRequests
+            #expect(requests == 2)
+
+            opening.cancel()
+            await opening.value
+            following.cancel()
+            try await following.value
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func nothingStaysOpenOnceFollowingEnds() async throws {
         try await withProofServer { proof, session in

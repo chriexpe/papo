@@ -6,6 +6,8 @@ import SwiftUI
 struct AttachmentTray: View {
     let composer: Composer
 
+    private var corner: CGFloat { composer.draft.reply == nil ? 24 : 0 }
+
     var body: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 8) {
@@ -17,7 +19,8 @@ struct AttachmentTray: View {
             .padding(.top, 12)
         }
         .scrollIndicators(.hidden)
-        // Tiles that scroll past the field's round corners would stick out of the glass.
-        .clipShape(.rect(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous))
+        // Tiles that scroll past the field's round corners would stick out of the glass. Under the
+        // line of a reply the tray has none.
+        .clipShape(.rect(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous))
     }
 }

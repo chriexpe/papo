@@ -78,7 +78,7 @@ struct MessageRowView: View {
             ReactionChips(reactions: row.reactions, account: account)
         }
         if let state = row.sendState {
-            SendStateLine(state: state, resending: row.pending?.resending) {
+            SendStateLine(state: state, resending: row.resending) {
                 MessageMenuItems(menu: menu)
             }
         }

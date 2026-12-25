@@ -208,6 +208,32 @@ import Testing
         }
     }
 
+    /// Files take their time, and the original may be deleted meanwhile.
+    @Test(.timeLimit(.minutes(1)))
+    func anAnswerToAMessageThatIsGoneByThenCannotBeSentAgain() async throws {
+        try await withConversation { proof, session, window, composer in
+            let original = try #require(window.newestMessage)
+            let hold = try await proof.holdSend(server: .primary, channel: 0)
+            composer.answer(original, notifying: true)
+            composer.attach("a.jpg")
+            composer.editText { $0.edit(to: "look") }
+            try await eventually { composer.hasItsFiles }
+            composer.send()
+            try await hold.waitStarted()
+            #expect(try await proof.deleteMessage(server: .primary, id: original.id))
+            hold.release()
+            try await eventually { window.newestMessage?.sendState == .refused }
+            try await eventually {
+                if case .deleted? = window.newestMessage?.reply?.original { true } else { false }
+            }
+            let refused = try #require(window.newestMessage)
+            #expect(refused.pending?.failure == .rejected(status: 404))
+            #expect(refused.resending == nil)
+            #expect(refused.menu(allowed: nil) == [[.offer(.copyText)], [.offer(.discard)]])
+            try await session.discardUnsent(localId: refused.id)
+        }
+    }
+
     // MARK: In a direct conversation
 
     @Test(.timeLimit(.minutes(1)))

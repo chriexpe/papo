@@ -11,7 +11,8 @@ extension FfiOperation {
         case mayDuplicate
     }
 
-    /// Nil when it cannot be sent again: it is still on its way, or something it needs is gone.
+    /// Nil when it cannot be sent again: it is still on its way, or a file it needs is gone. Of the
+    /// message that it may answer, `MessageRow.resending` knows.
     public var resending: Resending? {
         switch failure {
         case .dependency, .attachmentLost, .attachmentRefused: return nil
@@ -22,6 +23,15 @@ extension FfiOperation {
         case .unknown: .mayDuplicate
         case .preparing, .queued, .sending, .sent, .unsupported: nil
         }
+    }
+}
+
+extension MessageRow {
+    /// How sending the unsent message again would go. Nil when it cannot be sent again, as for an
+    /// answer to a message that was deleted before it arrived: the server refuses that each time.
+    public var resending: FfiOperation.Resending? {
+        if sendState == .refused, case .deleted = reply?.original { return nil }
+        return pending?.resending
     }
 }
 

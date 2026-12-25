@@ -43,6 +43,11 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishPictures(server: .primary, channel: 0, pictures: pictures)
     }
 
+    /// Another member sends a video of fifteen seconds, which counts them.
+    func receiveVideo() async throws {
+        _ = try await proof.publishVideo(server: .primary, channel: 0)
+    }
+
     func shutDown() throws {
         try proof.shutdown()
     }

@@ -80,7 +80,7 @@ import Testing
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
             let allowances = MessageAllowances(session: session, channelId: channel)
-            let permissions = Task { await allowances.follow() }
+            let permissions = Task { try await allowances.follow() }
             try await session.withDrawnConversation(channel) { window, _ in
                 let composer = try Composer(session: session, channelId: channel)
                 let own = try await sendOwn("a slip", with: composer, in: window)
@@ -100,7 +100,7 @@ import Testing
                 await composer.saveNow()
             }
             permissions.cancel()
-            await permissions.value
+            try await permissions.value
         }
     }
 }

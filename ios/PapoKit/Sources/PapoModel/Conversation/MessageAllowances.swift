@@ -21,13 +21,13 @@ public final class MessageAllowances {
         userId = session.account().userId
     }
 
-    /// Follows the channel's permissions until the session closes or the task is cancelled. Nothing
-    /// is known of them after that.
-    public func follow() async {
+    /// Follows the channel's permissions until the SDK ends that or the task is cancelled. Nothing is
+    /// known of them after that.
+    public func follow() async throws {
         defer { capabilities = nil }
-        guard let access = try? session.observeCapabilities(channelId: channelId) else { return }
+        let access = try session.observeCapabilities(channelId: channelId)
         update(access.snapshot().channel)
-        try? await PapoModel.follow(access) { self.update($0.channel) }
+        try await PapoModel.follow(access) { self.update($0.channel) }
     }
 
     private func update(_ state: FfiChannelCapabilitiesState) {
@@ -41,9 +41,10 @@ public final class MessageAllowances {
     /// deleting an own message is allowed.
     public func actions(for row: MessageRow) -> FfiMessageActions? {
         guard !row.isUnsent, let message = row.message else { return nil }
+        // One that nobody answered may be gone already.
+        let isBeingDeleted = row.deletion != nil && row.pending?.state != .failed
         // Whether the channel's pins hold it is not known here, which offers neither way.
         return try? message.actions(
-            userId: userId, deleting: row.deletion == .underWay, pinned: nil,
-            capabilities: capabilities)
+            userId: userId, deleting: isBeingDeleted, pinned: nil, capabilities: capabilities)
     }
 }

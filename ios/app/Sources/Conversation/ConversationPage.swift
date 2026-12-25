@@ -82,7 +82,7 @@ struct ConversationPage: View {
             }
             .messageDeletion($deleting, in: channelId, of: account)
             .task { await visit.stay() }
-            .task { await allowances.follow() }
+            .task { await model.keepFollowing { try await allowances.follow() } }
             .onChange(of: listed, initial: true) {
                 if let listed { channel = listed }
             }

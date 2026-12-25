@@ -1,5 +1,5 @@
 //! Stored drafts whose staged files are no longer in the account's folder: what comes back, and
-//! that the channel can still be written in.
+//! that the channel can still be written in. One whose files only cannot be read now is kept.
 
 use super::*;
 use papo_sdk::DataRoot;
@@ -167,6 +167,39 @@ fn a_draft_is_never_sent_as_it_is_without_the_file_that_is_gone() -> Result {
         assert!(queue.subscribe().await?.borrow().operations.is_empty());
         let kept = queue.draft(channel).await?.ok_or("no draft")?;
         assert_eq!(kept.revision, draft.revision);
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}
+
+/// Nothing says that the files are gone, so the draft must still be there once they can be read.
+#[cfg(unix)]
+#[test]
+fn a_draft_whose_files_cannot_be_read_now_is_not_written_over_unread() -> Result {
+    let f = Fixture::new(Config::default())?;
+    f.run(async {
+        let (session, channel) = signed_in(&f).await?;
+        store_draft(&session, channel).await?;
+        let folder = f.profile.path().join("outgoing");
+        let aside = f.profile.path().join("aside");
+        std::fs::rename(&folder, &aside)?;
+        std::fs::write(&folder, [])?;
+
+        let composer = session.outgoing().composer(channel);
+        assert!(composer.load().await.is_err());
+        let body = DraftBody {
+            message: text("written anew"),
+            ..Default::default()
+        };
+        assert!(composer.save(1, body, UnixMicros(2)).await.is_err());
+        let sent = composer.send(2, id(1), text("sent"), UnixMicros(3)).await;
+        assert!(sent.is_err());
+
+        std::fs::remove_file(&folder)?;
+        std::fs::rename(&aside, &folder)?;
+        let message = composer.load().await?.ok_or("no draft")?.body.message;
+        assert_eq!(message.content, "half written");
+        assert_eq!(files(&message), [(LOST, false), (KEPT, false)]);
         Ok::<_, Box<dyn std::error::Error>>(())
     })??;
     f.finish()

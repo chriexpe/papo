@@ -37,9 +37,11 @@ impl Position {
         if let Some(revision) = self.revision {
             return Ok(revision);
         }
-        let session = &queue.session;
-        let registry = &session.client.inner.registry;
-        let revision = registry.draft_revision(session.clone(), channel).await?;
+        // Reads all of the draft: one that cannot be read now must not be written over unseen.
+        let revision = queue
+            .read_draft(channel)
+            .await?
+            .map_or(0, |draft| draft.revision);
         self.revision = Some(revision);
         Ok(revision)
     }

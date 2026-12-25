@@ -137,26 +137,6 @@ impl OutgoingService {
 }
 
 impl Registry {
-    /// The stored draft's revision, zero without one. Never looks at the draft's files, so
-    /// writing over a draft does not depend on them.
-    pub(super) async fn draft_revision(
-        &self,
-        session: Session,
-        channel: Uuid,
-    ) -> Result<u64, OutgoingError> {
-        let lease = Arc::clone(&self.lease);
-        let revision = self
-            .readers
-            .query(self.path.clone(), move |tx| {
-                let _lease = lease;
-                Ok(visible(tx, &session)
-                    .and_then(|()| current_revision(tx, session.account(), channel)))
-            })
-            .await
-            .map_err(OutgoingError::from)??;
-        u64::try_from(revision).map_err(|_| OutgoingError::InvalidData)
-    }
-
     /// Reads the stored draft. An attachment whose staged file is gone or damaged is released.
     pub(super) async fn draft_load(
         &self,

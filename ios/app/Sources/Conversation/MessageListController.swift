@@ -2,7 +2,8 @@
 //!
 //! The layout keeps the rows in place when others change. This controller alone sends the list
 //! somewhere, and never while a finger moves it. One thing happens after another: a new image waits
-//! until the one before is drawn, and a jump until the newest image is.
+//! until the one before is drawn and the list is where it glides to, and a jump until the newest image
+//! is drawn.
 
 import ChatLayout
 import PapoModel
@@ -45,6 +46,7 @@ final class MessageListController: UIViewController {
     private var taps: TapWatch?
     private let touches: MessageListTouches
     private let swipes: SwipeToReply
+    private lazy var glide = ListGlide(of: list)
 
     /// Where the list was sent last.
     var move: ListMove? {
@@ -99,7 +101,12 @@ final class MessageListController: UIViewController {
         list.didLayOut = { [weak self] in self?.lookSoon() }
         view.addSubview(list)
         taps = TapWatch(on: list, tapped: answers.tapped)
+        glide.ended = { [weak self] byHand in
+            if byHand { self?.answers.movedByHand() }
+            self?.lookSoon()
+        }
         touches.dragBegan = { [weak self] in
+            self?.glide.stop()
             self?.endsAtEnd = false
             self?.answers.movedByHand()
         }
@@ -147,11 +154,12 @@ final class MessageListController: UIViewController {
             // room to scroll the first one out from under the title.
             list.contentInset = insets
             list.verticalScrollIndicatorInsets = insets
-            guard !hasArrived || !isPlaced else { return }
+            let goal = glide.stop()
+            guard !hasArrived || !isPlaced || goal != nil else { return }
             // Only now, so that no row is made for a place where the list does not open.
             if !isPlaced { list.dataSource = drawn }
             isPlaced = true
-            place(at: openingPlace)
+            place(at: goal ?? openingPlace)
         }
     }
 
@@ -179,6 +187,19 @@ final class MessageListController: UIViewController {
         UIView.performWithoutAnimation { layout.restoreContentOffset(with: target) }
     }
 
+    /// As `place(at:)`, but shows the end of the way there where it can.
+    private func go(to place: ListPlace) {
+        let row =
+            switch place {
+            case .newest: rows.indices.last
+            case .message(let id): index(of: id)
+            }
+        let glides = hasArrived && !UIAccessibility.isReduceMotionEnabled
+        let start = glides ? glide.start : nil
+        self.place(at: place)
+        if let start, let row { glide.begin(from: start, to: place, showing: path(at: row)) }
+    }
+
     /// Whether the last row shows to its lower edge.
     private var isAtEnd: Bool {
         let fits = layout.collectionViewContentSize.height <= layout.visibleBounds.height
@@ -200,12 +221,15 @@ final class MessageListController: UIViewController {
         guard isPlaced, view.window != nil, changesUnderWay == 0, !touches.isDragging else {
             return
         }
+        // Another jump goes on from where the list is. A new image waits until it is there.
+        if nextMove != nil { glide.stop() }
+        guard !glide.isUnderWay else { return }
         if let next = nextContent {
             nextContent = nil
             draw(next)
         } else if let place = nextMove {
             nextMove = nil
-            self.place(at: place)
+            go(to: place)
             // What shows there is told in any case, also when it is what showed before.
             reported = nil
             lookSoon()
@@ -306,8 +330,9 @@ final class MessageListController: UIViewController {
         advance()
         // Before anything else is told, so that nothing counts as read under a sheet.
         cover.look()
-        // A place that the list is about to leave would count as where the reader scrolled from.
-        guard changesUnderWay == 0, nextMove == nil else { return }
+        // A place that the list is about to leave would count as where the reader scrolled from, and
+        // what goes by on the way as read.
+        guard changesUnderWay == 0, nextMove == nil, !glide.isUnderWay else { return }
         let report = Report(
             revision: content.image.revision, shown: shownRows, atEnd: isAtEnd)
         guard report != reported else { return }

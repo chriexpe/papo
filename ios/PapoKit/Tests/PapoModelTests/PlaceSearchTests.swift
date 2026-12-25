@@ -148,6 +148,8 @@ private func withPlaces(
             #expect(places.search.text == text && places.search.fieldText.isEmpty)
             places.search.show()
             #expect(places.search.fieldText == text && text.filters.count == 1)
+            // The field reports what it was given.
+            places.search.write(text)
             #expect(places.search.messages?.found.hits.count == 2)
             #expect(try await places.asked() == ["0001"])
 

@@ -14,19 +14,15 @@ struct TimelineRowView: View {
     let row: TimelineRow
     /// Whether the message goes on in the group of the one above, without its author again.
     let continuesGroup: Bool
-    let showsNewLine: Bool
     let account: OpenAccount
     let actions: MessageActions
 
     var body: some View {
-        VStack(spacing: 0) {
-            if showsNewLine { NewMessagesDivider() }
-            content
-        }
-        // A list uses the same views again for other rows, and those start afresh.
-        .id(row.id)
-        // Nor do such cells inherit the app's tint.
-        .tint(.papoLink)
+        content
+            // A list uses the same views again for other rows, and those start afresh.
+            .id(row.id)
+            // Nor do such cells inherit the app's tint.
+            .tint(.papoLink)
     }
 
     @ViewBuilder private var content: some View {

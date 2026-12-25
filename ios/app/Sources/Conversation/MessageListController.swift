@@ -13,10 +13,7 @@ final class MessageListController: UIViewController {
     /// Above the first message ever, so that nothing has to stay under what the title unfolds.
     private static let roomAboveRows: CGFloat = 54
     private static let roomBelowRows: CGFloat = 8
-    /// Only until a row was on the screen once. No guess would hold for pictures and for text.
-    private static let guessedHeight: CGFloat = 100
 
-    private let makeRow: (ListRow) -> MessageListRow
     private let answers: MessageList.Answers
     private let opening: ListPlace
     private let followsNewest: Bool
@@ -25,9 +22,9 @@ final class MessageListController: UIViewController {
     private let list: MessageCollection
 
     private var content: MessageList.Content
-    private var rows: [ListRow]
-    /// Rows that slide in from below with the changes under way.
-    private var arriving: ClosedRange<Int>?
+    /// The rows as they are drawn, or on their way there.
+    private let drawn: MessageListRows
+    private var rows: [ListRow] { drawn.all }
 
     /// What comes once the list is free, in this order.
     private var nextContent: MessageList.Content?
@@ -75,12 +72,11 @@ final class MessageListController: UIViewController {
         makeRow: @escaping (ListRow) -> MessageListRow
     ) {
         self.content = content
-        rows = content.rows
+        drawn = MessageListRows(content.rows, makeRow: makeRow)
         self.opening = opening
         self.followsNewest = followsNewest
         self.move = move
         self.answers = answers
-        self.makeRow = makeRow
         list = MessageCollection(layout: layout)
         super.init(nibName: nil, bundle: nil)
     }
@@ -90,12 +86,13 @@ final class MessageListController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        layout.delegate = self
+        layout.delegate = drawn
         layout.settings.additionalInsets.top = Self.roomAboveRows
         layout.settings.additionalInsets.bottom = Self.roomBelowRows
         layout.keepContentOffsetAtBottomOnBatchUpdates = true
         // A short conversation stands on the composer.
         layout.keepContentAtBottomOfVisibleArea = true
+        drawn.resized = { [weak self] in self?.lookSoon() }
         list.delegate = self
         list.didLayOut = { [weak self] in self?.lookSoon() }
         view.addSubview(list)
@@ -141,7 +138,7 @@ final class MessageListController: UIViewController {
             list.verticalScrollIndicatorInsets = insets
             guard !hasArrived || !isPlaced else { return }
             // Only now, so that no row is made for a place where the list does not open.
-            if !isPlaced { list.dataSource = self }
+            if !isPlaced { list.dataSource = drawn }
             isPlaced = true
             place(at: openingPlace)
         }
@@ -210,7 +207,7 @@ final class MessageListController: UIViewController {
         content = next
         lookSoon()
         guard let changes = ListChanges(from: rows, to: newRows, visible: shownRows.rows) else {
-            rows = newRows
+            drawn.all = newRows
             UIView.performWithoutAnimation { list.reloadData() }
             return place(at: wasAtEnd && followsNewest ? .newest : openingPlace)
         }
@@ -237,11 +234,11 @@ final class MessageListController: UIViewController {
     private func change(_ step: ListChanges.Step, keepsEnd: Bool, slidesIn: Bool) {
         layout.keepContentOffsetAtBottomOnBatchUpdates = keepsEnd
         layout.lastRowKept = keepsEnd ? nil : step.kept
-        arriving = slidesIn ? step.kept + 1...step.rows.count - 1 : nil
+        drawn.arriving = slidesIn ? step.kept + 1...step.rows.count - 1 : nil
         changesUnderWay += 1
         let make = { [self] in
             list.performBatchUpdates { [self] in
-                rows = step.rows
+                drawn.all = step.rows
                 let redrawn = step.redrawn.map(path(at:))
                 list.reconfigureItems(at: redrawn)
                 // UIKit does not tell a layout of this.
@@ -327,42 +324,6 @@ final class MessageListController: UIViewController {
     private func path(at index: Int) -> IndexPath { IndexPath(item: index, section: 0) }
 }
 
-extension MessageListController: UICollectionViewDataSource, ChatLayoutDelegate {
-    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int)
-        -> Int
-    {
-        rows.count
-    }
-
-    func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath)
-        -> UICollectionViewCell
-    {
-        let cell = collectionView.dequeueReusableCell(
-            withReuseIdentifier: MessageCell.reuseIdentifier, for: indexPath)
-        let row = rows[indexPath.item]
-        (cell as? MessageCell)?.show(makeRow(row), id: row.row.id) { [weak self] in
-            self?.lookSoon()
-        }
-        return cell
-    }
-
-    func sizeForItem(_ chatLayout: CollectionViewChatLayout, at indexPath: IndexPath) -> ItemSize {
-        .estimated(CGSize(width: list.bounds.width, height: Self.guessedHeight))
-    }
-
-    /// A new message comes up from below together with the others. ChatLayout would let it appear at
-    /// its place, over the message that still has to leave there. Several come from below the screen,
-    /// because the first is asked for before the others are measured.
-    func initialLayoutAttributesForInsertedItem(
-        _ chatLayout: CollectionViewChatLayout, at indexPath: IndexPath,
-        modifying attributes: ChatLayoutAttributes, on state: InitialAttributesRequestType
-    ) {
-        guard let arriving, arriving.contains(indexPath.item) else { return }
-        attributes.frame.origin.y +=
-            arriving.count == 1 ? attributes.frame.height : chatLayout.visibleBounds.height
-    }
-}
-
 extension MessageListController: UICollectionViewDelegate {
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         isDragged = true
@@ -386,6 +347,22 @@ extension MessageListController: UICollectionViewDelegate {
         let configuration = UIContextMenuConfiguration(actionProvider: { _ in menu })
         configuration.preferredMenuElementOrder = .fixed
         return configuration
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfiguration menu: UIContextMenuConfiguration,
+        highlightPreviewForItemAt indexPath: IndexPath
+    ) -> UITargetedPreview? {
+        (collectionView.cellForItem(at: indexPath) as? MessageCell)?.lifted
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfiguration menu: UIContextMenuConfiguration,
+        dismissalPreviewForItemAt indexPath: IndexPath
+    ) -> UITargetedPreview? {
+        (collectionView.cellForItem(at: indexPath) as? MessageCell)?.lifted
     }
 
     func collectionView(

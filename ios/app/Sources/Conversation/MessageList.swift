@@ -91,6 +91,10 @@ struct MessageList: UIViewControllerRepresentable {
 
 /// A row as the list's cells hold it. They inherit nothing from the page around them.
 struct MessageListRow: View {
+    /// Of the shape that a row has when it stands out from the others.
+    static let margin: CGFloat = 4
+    static let cornerRadius: CGFloat = 18
+
     let row: ListRow
     let account: OpenAccount
     let actions: MessageActions
@@ -99,8 +103,7 @@ struct MessageListRow: View {
 
     var body: some View {
         TimelineRowView(
-            row: row.row, continuesGroup: row.continuesGroup, showsNewLine: row.showsNewLine,
-            account: account, actions: actions
+            row: row.row, continuesGroup: row.continuesGroup, account: account, actions: actions
         )
         .overlay { lightOverIt }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,9 +114,9 @@ struct MessageListRow: View {
     private var lightOverIt: some View {
         let isOn =
             row.row.message.map { $0.id == light.messageId || $0.id == light.targetId } ?? false
-        return RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
             .fill(Color.papoLink.opacity(isOn ? 0.12 : 0))
-            .padding(.horizontal, 4)
+            .padding(.horizontal, Self.margin)
             .animation(.easeOut(duration: 0.3), value: isOn)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

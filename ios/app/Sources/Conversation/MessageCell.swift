@@ -10,29 +10,57 @@ final class MessageCell: UICollectionViewCell {
 
     /// How high the row wants to be; nil once `needsOtherHeight` has looked at it.
     private var wantedHeight: CGFloat?
+    /// The height of the row alone, which ends where the cell does.
+    private var rowHeight: CGFloat = 0
 
     /// A hosted row adds the part of the bars that it lies under to its own height. The list goes
     /// on behind both bars, so its rows must not hear of them.
     override var safeAreaInsets: UIEdgeInsets { .zero }
 
-    /// `resized` is called when the row has another height than before, also the first time.
-    func show(_ row: some View, id: some Hashable, resized: @escaping () -> Void) {
+    /// `showsNewLine` puts the "New messages" line above the row. `resized` is called when the two
+    /// have another height than before, also the first time.
+    func show(
+        _ row: some View, id: some Hashable, showsNewLine: Bool, resized: @escaping () -> Void
+    ) {
         wantedHeight = nil
         contentConfiguration = UIHostingConfiguration {
-            row
-                // A row that does not fit its cell yet is as high as it needs to be.
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { proxy in
+            VStack(spacing: 0) {
+                // The cells do not inherit the app's tint.
+                if showsNewLine { NewMessagesDivider().tint(.papoLink) }
+                row.onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height
                 } action: { [weak self] height in
-                    self?.wantedHeight = height
-                    resized()
+                    self?.rowHeight = height
                 }
-                // A cell is used again for other rows: what one of them remembers ends with it.
-                .id(id)
+            }
+            // A row that does not fit its cell yet is as high as it needs to be.
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { [weak self] height in
+                self?.wantedHeight = height
+                resized()
+            }
+            // A cell is used again for other rows: what one of them remembers ends with it.
+            .id(id)
         }
         .margins(.all, 0)
         .minSize(width: 0, height: 0)
+    }
+
+    /// What iOS lifts off the list while the row is held: the row in the shape of the light that a
+    /// jump leaves on it, on the ground that it has there. Nil once the cell is off the screen, from
+    /// where nothing can be lifted.
+    var lifted: UITargetedPreview? {
+        guard window != nil else { return nil }
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = UIColor(Color.papoContent)
+        parameters.visiblePath = UIBezierPath(
+            roundedRect: CGRect(
+                x: 0, y: bounds.height - rowHeight, width: bounds.width, height: rowHeight
+            ).insetBy(dx: MessageListRow.margin, dy: 0),
+            cornerRadius: MessageListRow.cornerRadius)
+        return UITargetedPreview(view: contentView, parameters: parameters)
     }
 
     /// Whether the row does not fit its cell. True only once for each height, so that a row that is

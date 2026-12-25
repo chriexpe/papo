@@ -81,7 +81,7 @@ import XCTest
         jump.tap()
         expectWritten("@Lia Moreau :jump: Soup 🍇🍇")
         XCTAssert(app.keyboards.firstMatch.exists, "the keyboard stays")
-        keep("emoji written by its name")
+        keep("emoji in the field")
     }
 
     private func answerWithASwipe(_ message: XCUIElement) throws {
@@ -142,7 +142,7 @@ import XCTest
     private func suggestion(_ name: String) -> XCUIElement { named("suggestion", labelled: name) }
 
     /// A GIF of a ball that jumps, in four images.
-    private static let ball = """
+    static let ball = """
         R0lGODlhKAAoAIEAAAAAAP+MPDyW/wAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQJDwAAACwAAAAAKAAo\
         AAAIgAABCBxIsKDBgwgTKlzIsKHDhxAjSjQYoKLFiQ0taryIEeHGjwE6UgT5USRBkiVNAkAJUiXLlCJf\
         bnQpk2PMmhVVrqypc6fMnj5RAhXIcujJmUaTKl3KtKnTp1CjSp1KtarVq1iVCtjKtavXr2C7IgxLtqzX\

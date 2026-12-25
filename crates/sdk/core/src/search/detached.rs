@@ -46,6 +46,8 @@ struct Position {
 pub struct DetachedMessageRequest {
     source: DetachedMessageSource,
     target: SearchTarget,
+    /// Content of the hit. A retained message with another one was edited since.
+    content: Option<String>,
     position: tokio::sync::Mutex<Position>,
     cancel: CancellationToken,
 }
@@ -146,6 +148,7 @@ impl Session {
                     .revocation_epoch(target.channel),
             },
             target,
+            content: hit.result.content.clone(),
             position: tokio::sync::Mutex::new(Position {
                 cursor: None,
                 finished: false,
@@ -171,6 +174,7 @@ impl DetachedMessageRequest {
     pub async fn next_batch(&self) -> Result<DetachedMessageUpdate, SearchError> {
         let source = self.source.clone();
         let target = self.target.clone();
+        let content = self.content.clone();
         let cancel = self.cancel.clone();
         let mut position = self.position.lock().await;
         let initial = position.cursor.clone();
@@ -185,7 +189,7 @@ impl DetachedMessageRequest {
             .session
             .client
             .dispatch(async move {
-                let work = fetch(&source, &target, initial, &cancel);
+                let work = fetch(&source, &target, content.as_deref(), initial, &cancel);
                 Ok(tokio::select! {
                     biased;
                     () = dropped.cancelled() => Err(SearchError::Canceled),
@@ -213,6 +217,7 @@ impl Drop for DetachedMessageRequest {
 async fn fetch(
     source: &DetachedMessageSource,
     target: &SearchTarget,
+    content: Option<&str>,
     mut cursor: Option<HistoryCursor>,
     cancel: &CancellationToken,
 ) -> Result<(DetachedMessageUpdate, Option<HistoryCursor>), SearchError> {
@@ -231,6 +236,8 @@ async fn fetch(
                 entry.message_id == target.message
                     && entry.channel == target.channel
                     && entry.incarnation == source.incarnation
+                    && entry.message.content.as_deref().unwrap_or_default()
+                        == content.unwrap_or_default()
             }) {
                 let entry = entries.remove(index).ok_or(SearchError::InvalidData)?;
                 let message = Arc::clone(&entry.message);

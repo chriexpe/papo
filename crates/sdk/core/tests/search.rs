@@ -251,3 +251,50 @@ fn detached_hydration_resumes_after_four_pages_without_mutating_canonical_snapsh
     })??;
     f.finish()
 }
+
+#[test]
+fn a_message_edited_since_it_was_hydrated_is_read_again() -> Result {
+    let f = Fixture::new(papo_test_server::Config::default())?;
+    f.run(async {
+        let (session, channel) = setup(&f).await?;
+        let user = session.account().user();
+        let mut result = row(1, channel);
+        let id = result.id.clone().ok_or("row without an ID")?;
+        f.server()
+            .seed_messages(
+                &channel.to_string(),
+                vec![Message {
+                    id: result.id.clone(),
+                    channel_id: Some(channel.to_string()),
+                    author_id: Some(user.to_string()),
+                    created_at: result.created_at.clone(),
+                    content: Some("before".into()),
+                    ..Message::default()
+                }],
+            )
+            .await?;
+        for content in ["before", "after"] {
+            f.server()
+                .edit_message(&id, content, "2026-01-02T00:00:00Z")
+                .await?;
+            result.content = Some(content.into());
+            f.server()
+                .set_search_results(user, vec![result.clone()])
+                .await?;
+            let page = session
+                .search(SearchQuery {
+                    channel: Some(channel),
+                    ..SearchQuery::default()
+                })?
+                .page(None)
+                .await?;
+            let hydration = session.hydrate_search_hit(&page.hits[0])?;
+            let DetachedMessageUpdate::Ready(message) = hydration.next_batch().await? else {
+                return Err("missing hydrated message".into());
+            };
+            assert_eq!(message.content.as_deref(), Some(content));
+        }
+        Ok::<_, Box<dyn std::error::Error>>(())
+    })??;
+    f.finish()
+}

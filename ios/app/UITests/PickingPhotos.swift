@@ -39,6 +39,17 @@ extension Journey {
         }
     }
 
+    /// Takes one from Apple's own page, which closes with it, until `next` is there. It can miss a tap
+    /// as the panel does.
+    func takePhoto(until next: XCUIElement) {
+        XCTAssert(photo(0).waitForExistence(timeout: patience), "the picker shows photos")
+        keep("a photo to take")
+        for index in [0, 2, 4] where !next.exists && photo(index).exists {
+            pickPhoto(index)
+            _ = next.waitForExistence(timeout: 20)
+        }
+    }
+
     /// A file of the message being written.
     func tile(_ index: Int) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "attachment").element(boundBy: index)

@@ -20,7 +20,8 @@ struct PlaceResults: View {
                 .padding(.horizontal, 8)
                 .padding(.bottom, 16)
         }
-        .scrollDismissesKeyboard(.immediately)
+        // It stays under what is offered, which is a part of what is written.
+        .scrollDismissesKeyboard(search.messages?.offer == nil ? .immediately : .never)
         .onChange(of: outcome) { _, outcome in
             if let outcome { speak(outcome) }
         }
@@ -95,14 +96,15 @@ struct PlaceResults: View {
         }
     }
 
-    /// Where the search looks. The server says it again over its messages.
+    /// Where the search looks. No server searches the messages of all direct conversations.
     private var reach: String {
         guard let account = search.account, let server = model.serverName(of: account.id) else {
-            return String(localized: "All your direct conversations.")
+            return String(localized: "All your direct conversations by name.")
         }
         return String(
             localized:
-                "Channels, people and messages in \(server), and all your direct conversations.")
+                "Channels, people and messages in \(server), and all your direct conversations by name."
+        )
     }
 
     /// For VoiceOver, whose focus is in the field. Nil until it is known.

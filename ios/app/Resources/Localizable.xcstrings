@@ -636,13 +636,13 @@
         }
       }
     },
-    "All your direct conversations." : {
+    "All your direct conversations by name." : {
       "comment" : "What the search looks through while there is no server to search.",
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todas as suas conversas diretas."
+            "value" : "Todas as suas conversas diretas pelo nome."
           }
         }
       }
@@ -981,13 +981,13 @@
         }
       }
     },
-    "Channels, people and messages in %@, and all your direct conversations." : {
+    "Channels, people and messages in %@, and all your direct conversations by name." : {
       "comment" : "What the search looks through. The name of a server.",
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Canais, pessoas e mensagens em %@, e todas as suas conversas diretas."
+            "value" : "Canais, pessoas e mensagens em %@, e todas as suas conversas diretas pelo nome."
           }
         }
       }

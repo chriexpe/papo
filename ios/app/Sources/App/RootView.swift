@@ -22,9 +22,7 @@ struct RootView: View {
                 screen(.search)
             }
         }
-        // With this the search is a round button beside the others, and its field opens over the
-        // keyboard. Without it iOS 27 puts the search among the others, with the field at the top.
-        .tabViewSearchActivation(.searchTabSelection)
+        .searchesPlaces(with: model.search)
         .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
         .task { await model.follow() }
         .onChange(of: phase) { _, phase in

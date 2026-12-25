@@ -9,18 +9,39 @@ import SwiftUI
 struct SearchTab: View {
     @Environment(AppModel.self) private var model
 
-    private var search: PlaceSearch { model.search }
-
     var body: some View {
         NavigationStack {
-            PlaceResults(search: search) { page, home in
+            PlaceResults(search: model.search) { page, home in
                 model.navigation.open(page, home: home)
             }
             // As `placeBar` in the other places, but with the navigation bar, empty as it is. The field
             // belongs to that bar, and Apple does not say what becomes of it without one.
             .safeAreaBar(edge: .top) { TopPill { PlaceName("Search") } }
             .screenColour(.papoSidebar)
-            // Here and not on the tab view, which would give every place a field.
+        }
+    }
+}
+
+extension View {
+    /// For the tab view, which gives its search tab the field and no other tab.
+    ///
+    /// As the search starts when the tab is chosen, iOS shows it as a round button beside the others
+    /// and opens the field over the keyboard. Otherwise iOS 27 would put it among the others, with the
+    /// field at the top. No tab may have the role `prominent`, which would take that place.
+    func searchesPlaces(with search: PlaceSearch) -> some View {
+        modifier(PlaceSearchField(search: search))
+            .tabViewSearchActivation(.searchTabSelection)
+    }
+}
+
+private struct PlaceSearchField: ViewModifier {
+    let search: PlaceSearch
+
+    func body(content: Content) -> some View {
+        content
+            // For every other field in the app, which are all inside.
+            .textInputAutocapitalization(nil)
+            .autocorrectionDisabled(false)
             .searchable(text: typed, tokens: filters, prompt: "Search") { filter in
                 Text(verbatim: search.account.map { filter.words(in: $0) } ?? "")
             }
@@ -28,7 +49,6 @@ struct SearchTab: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .onSubmit(of: .search) { search.messages?.submit() }
-        }
     }
 
     // Apple's field tells nobody where its caret is. It is taken to be at the end, so that a filter is

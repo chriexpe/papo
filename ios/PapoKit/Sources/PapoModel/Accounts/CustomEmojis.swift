@@ -11,12 +11,16 @@ public final class CustomEmojis {
     /// In the server's order. Empty also as long as the SDK does not know them.
     public private(set) var all: [FfiCustomEmoji] = []
     private var byId: [String: FfiCustomEmoji] = [:]
+    private var byName: [String: FfiCustomEmoji] = [:]
     private var catalog: FfiEmojiCatalog?
 
     public init() {}
 
     /// Nil when the server has no such emoji, or the SDK does not know them yet.
     public subscript(id: String) -> FfiCustomEmoji? { byId[id] }
+
+    /// The one that this name means, without colons.
+    func named(_ name: String) -> FfiCustomEmoji? { byName[name] }
 
     /// How a text names an emoji. Nil for one that the server does not have any more.
     public func written(_ emoji: FfiReactionEmoji) -> String? {
@@ -52,6 +56,7 @@ public final class CustomEmojis {
             self.catalog = catalog
             all = catalog.snapshot().emojis
             byId = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            byName = Dictionary(all.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         }
     }
 }

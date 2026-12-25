@@ -36,6 +36,13 @@ extension MessageText {
         }
         return (1...3).contains(count)
     }
+
+    /// The server's emoji in it, by ID, in text order.
+    var emojiIds: [String] {
+        blocks.flatMap(\.runs).compactMap { run in
+            if case .emoji(let id, _) = run.content { id } else { nil }
+        }
+    }
 }
 
 extension MessageText.Block {

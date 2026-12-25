@@ -5,7 +5,7 @@ import SwiftUI
 
 struct EmojiButton: View {
     let panel: ComposerPanel
-    let isWriting: FocusState<Bool>.Binding
+    let isWriting: Binding<Bool>
 
     var body: some View {
         Button(action: toggle) {

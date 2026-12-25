@@ -39,7 +39,7 @@ struct ConversationPage: View {
     /// The message that what is written is about.
     @State private var target: String?
     @State private var people: PeopleShown?
-    @FocusState private var isWriting: Bool
+    @State private var isWriting = false
     @State private var panel = ComposerPanel()
     @State private var suggestions: Suggestions?
     @State private var suggestionsHeight: CGFloat = 0
@@ -204,9 +204,9 @@ struct ConversationPage: View {
                     barrier: barrier, person: person, name: subject?.name ?? "", account: account)
             } else if let composer, content.canBeWrittenIn {
                 ComposerBar(
-                    composer: composer, prompt: subject?.prompt ?? "", typing: typing,
-                    typingMovesMessages: typingMovesMessages, isWriting: $isWriting,
-                    target: $target, panel: panel
+                    composer: composer, account: account, prompt: subject?.prompt ?? "",
+                    typing: typing, typingMovesMessages: typingMovesMessages,
+                    isWriting: $isWriting, target: $target, panel: panel
                 ) {
                     ComposerSubject(
                         composer: composer, account: account, window: visit.stage?.window,

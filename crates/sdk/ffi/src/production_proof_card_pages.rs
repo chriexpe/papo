@@ -25,6 +25,10 @@ pub enum FfiProofLinkCard {
     Article,
     /// Any other page, with four named values.
     Page,
+    /// A GIF at GIPHY, whose first picture is the GIF itself.
+    GiphyGif,
+    /// A GIF at another provider.
+    Gif,
 }
 
 /// The message's embed. `pictures` come with the IDs that the backend gave them.
@@ -170,6 +174,17 @@ fn page(card: FfiProofLinkCard) -> sdk::Embed {
             }),
             ..sdk::Embed::default()
         },
+        FfiProofLinkCard::GiphyGif => gif("https://giphy.com/gifs/harbour-wave-proofgif0001"),
+        FfiProofLinkCard::Gif => gif("https://klipy.com/gifs/harbour-wave-0001"),
+    }
+}
+
+fn gif(address: &str) -> sdk::Embed {
+    sdk::Embed {
+        fetch_method: Some("gif".into()),
+        url: Some(address.into()),
+        title: Some("Harbour wave".into()),
+        ..sdk::Embed::default()
     }
 }
 

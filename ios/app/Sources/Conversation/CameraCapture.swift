@@ -1,42 +1,26 @@
-//! Apple's camera over everything else, for one photo that goes into the message being written.
+//! Apple's camera over the whole screen, for one photo that goes into the message being written.
 
 import AVFoundation
 import PapoModel
 import SwiftUI
 
+/// Whether the camera shows, and what it answers to: Apple's page does not hold on to that itself.
+@Observable
 final class CameraCapture: NSObject {
     /// False in the Simulator, which has none.
     static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
-    /// While the camera is open. It does not hold on to who it answers.
-    private static var current: CameraCapture?
-
-    private let composer: Composer
-
-    private init(for composer: Composer) {
-        self.composer = composer
-    }
+    var isOpen = false
+    @ObservationIgnored private var composer: Composer?
 
     /// iOS asks the person once whether Papo may use the camera. After a no only its Settings help.
-    static func open(for composer: Composer, outcomes: Outcomes) async {
+    func open(for composer: Composer, outcomes: Outcomes) async {
         guard await AVCaptureDevice.requestAccess(for: .video) else {
             outcomes.reportRefusal(String(localized: "Papo can’t use the camera."))
             return
         }
-        guard let page = UIViewController.onTop else { return }
-        let capture = CameraCapture(for: composer)
-        let camera = UIImagePickerController()
-        // Photos only, unless it is told otherwise.
-        camera.sourceType = .camera
-        camera.modalPresentationStyle = .fullScreen
-        camera.delegate = capture
-        current = capture
-        page.present(camera, animated: true)
-    }
-
-    private func close(_ camera: UIImagePickerController) {
-        camera.dismiss(animated: true)
-        Self.current = nil
+        self.composer = composer
+        isOpen = true
     }
 }
 
@@ -45,11 +29,33 @@ extension CameraCapture: UIImagePickerControllerDelegate, UINavigationController
         _ picker: UIImagePickerController,
         didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
     ) {
-        if let photo = info[.originalImage] as? UIImage { composer.attach(photo) }
-        close(picker)
+        if let photo = info[.originalImage] as? UIImage { composer?.attach(photo) }
+        isOpen = false
     }
 
-    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { close(picker) }
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { isOpen = false }
+}
+
+extension View {
+    func camera(_ isOpen: Binding<Bool>, answering capture: CameraCapture) -> some View {
+        fullScreenCover(isPresented: isOpen) {
+            CameraPage(capture: capture).ignoresSafeArea()
+        }
+    }
+}
+
+private struct CameraPage: UIViewControllerRepresentable {
+    let capture: CameraCapture
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let camera = UIImagePickerController()
+        // Photos only, unless it is told otherwise.
+        camera.sourceType = .camera
+        camera.delegate = capture
+        return camera
+    }
+
+    func updateUIViewController(_ camera: UIImagePickerController, context: Context) {}
 }
 
 extension Composer {

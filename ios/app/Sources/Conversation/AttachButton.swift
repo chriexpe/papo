@@ -10,6 +10,7 @@ struct AttachButton: View {
     @Environment(AppModel.self) private var model
     @State private var isPicking = false
     @State private var isBrowsing = false
+    @State private var camera = CameraCapture()
 
     var body: some View {
         MenuButton(
@@ -26,27 +27,28 @@ struct AttachButton: View {
             PhotoPanel(composer: composer)
         }
         .fileBrowser(isPresented: $isBrowsing, for: composer)
+        .camera($camera.isOpen, answering: camera)
     }
 
     private func places() -> UIMenu {
         let file = UIAction(
             title: String(localized: "File"), image: UIImage(named: "file")
         ) { _ in isBrowsing = composer.beginAttaching() }
-        let camera = UIAction(
+        let photo = UIAction(
             title: String(localized: "Camera"), image: UIImage(named: "camera")
         ) { _ in takePhoto() }
         let photos = UIAction(
             title: String(localized: "Photos and videos"), image: UIImage(named: "image")
         ) { _ in pickPhotos() }
         let hasCamera = CameraCapture.isAvailable
-        return UIMenu(children: hasCamera ? [file, camera, photos] : [file, photos])
+        return UIMenu(children: hasCamera ? [file, photo, photos] : [file, photos])
     }
 
     private func pickPhotos() { isPicking = composer.beginAttaching() }
 
     private func takePhoto() {
         guard composer.beginAttaching() else { return }
-        Task { await CameraCapture.open(for: composer, outcomes: model.outcomes) }
+        Task { await camera.open(for: composer, outcomes: model.outcomes) }
     }
 }
 

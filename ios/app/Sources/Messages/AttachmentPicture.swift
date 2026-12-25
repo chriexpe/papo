@@ -49,10 +49,7 @@ struct ReceivedPicture: View {
             }
         } else {
             LoadedPicture(
-                requests: account.requests(
-                    for: attachment.pictures(in: box, scale: scale), of: attachment.mediaSize,
-                    in: box, scale: scale),
-                account: account
+                requests: account.requests(for: attachment, in: box, scale: scale), account: account
             ) { phase in
                 view(phase)
             }

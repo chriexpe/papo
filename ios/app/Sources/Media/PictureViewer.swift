@@ -168,7 +168,8 @@ extension PictureViewer {
         // The keyboard would stay over the pictures.
         page.view.window?.endEditing(true)
         let viewer = UIHostingController(rootView: PictureViewer(showing: showing, model: model))
-        viewer.rootView.close = { [weak viewer] in viewer?.dismiss(animated: false) }
+        // Asked of the page behind it, so that whatever lies over the viewer goes with it.
+        viewer.rootView.close = { [weak page] in page?.dismiss(animated: false) }
         // The conversation shows again behind a picture that is pulled away.
         viewer.modalPresentationStyle = .overFullScreen
         viewer.modalPresentationCapturesStatusBarAppearance = true

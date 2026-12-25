@@ -62,9 +62,7 @@ private struct AlbumRest: View {
                 // A covered one is uncovered in the viewer: there is no room for the question here.
                 if !covers.hide(picture) {
                     LoadedPicture(
-                        requests: account.requests(
-                            for: picture.pictures(in: box, scale: scale), of: picture.mediaSize,
-                            in: box, scale: scale),
+                        requests: account.requests(for: picture, in: box, scale: scale),
                         account: account
                     ) { phase in
                         if case .shown(let image) = phase { DrawnPicture(image: image, fit: .fill) }

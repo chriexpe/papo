@@ -55,11 +55,9 @@ struct ViewerPage: View {
     private var moves: Bool { isCurrent && !isCovered && picture.kind == .gif }
 
     private var requests: [Pictures.Request] {
-        guard !isCovered else { return [] }
-        let box = PictureBox(size: room, fit: .letterbox)
+        if isCovered { return [] }
         return account.requests(
-            for: picture.pictures(in: box, scale: scale), of: picture.mediaSize, in: box,
-            scale: scale)
+            for: picture, in: PictureBox(size: room, fit: .letterbox), scale: scale)
     }
 
     private var heard: ZoomingPicture.Answers {

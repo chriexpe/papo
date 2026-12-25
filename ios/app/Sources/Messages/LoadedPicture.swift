@@ -92,4 +92,13 @@ extension OpenAccount {
                 maxPixels: box.longerSide(of: size, scale: scale))
         }
     }
+
+    /// Those that show an attached picture sharply in `box`.
+    func requests(
+        for picture: FfiAttachment, in box: PictureBox, scale: CGFloat
+    ) -> [Pictures.Request] {
+        requests(
+            for: picture.pictures(in: box, scale: scale), of: picture.mediaSize, in: box,
+            scale: scale)
+    }
 }

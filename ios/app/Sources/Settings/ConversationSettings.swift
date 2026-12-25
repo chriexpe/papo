@@ -18,6 +18,8 @@ struct ConversationSettings: View {
                 ReplyMentionRow(account: account).settingsRow(.mentionsWhenReplying)
             }
             Section("In the conversation") {
+                Toggle(isOn: $settings.opensAtNewest) { SettingsLabel(.opensAtNewest) }
+                    .settingsRow(.opensAtNewest)
                 Toggle(isOn: $settings.showsHourglass) { SettingsLabel(.showsHourglass) }
                     .settingsRow(.showsHourglass)
                 Toggle(isOn: $settings.showsDescription) { SettingsLabel(.showsDescription) }

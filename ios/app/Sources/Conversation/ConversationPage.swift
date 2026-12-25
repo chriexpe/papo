@@ -45,14 +45,17 @@ struct ConversationPage: View {
     @State private var suggestions: Suggestions?
     @State private var suggestionsHeight: CGFloat = 0
 
-    init(account: OpenAccount, channelId: String, message: ConversationGoal?) {
+    init(
+        account: OpenAccount, channelId: String, message: ConversationGoal?, opensAtNewest: Bool
+    ) {
         self.account = account
         self.channelId = channelId
         isForMessage = message != nil
         composer = try? account.composers.composer(for: channelId)
         _visit = State(
             initialValue: ConversationVisit(
-                session: account.session, channelId: channelId, at: message))
+                session: account.session, channelId: channelId, at: message,
+                opensAtNewest: opensAtNewest))
         _allowances = State(
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
         _standing = State(initialValue: DirectStanding(of: account, channelId: channelId))
@@ -276,6 +279,7 @@ struct ConversationPage: View {
                 drew: { image, shown, atEnd, made in
                     visit.drew(image, shown, atEnd: atEnd, after: made, in: stage.window)
                 },
+                stands: { visit.stands(at: $0, after: $1, in: stage.window) },
                 movedByHand: {
                     visit.movedByHand()
                     panel.close()

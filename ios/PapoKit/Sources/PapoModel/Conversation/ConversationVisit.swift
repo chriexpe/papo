@@ -40,7 +40,11 @@ public final class ConversationVisit {
     public var isWatched = false {
         didSet {
             guard isWatched != oldValue else { return }
-            if !isWatched { stage?.window.readingInterrupted() }
+            if !isWatched {
+                stage?.window.readingInterrupted()
+                // The app may not come back from the background.
+                keeper.saveNow()
+            }
             reportDrawn()
         }
     }
@@ -56,6 +60,9 @@ public final class ConversationVisit {
     private let session: FfiSession
     private let channelId: String
     private let config: FfiTimelineConfig
+    private let keeper: PlaceKeeper
+    /// Whether the first window opens where the reader left it the last time.
+    @ObservationIgnored private var goesBack: Bool
 
     /// The message that the conversation is opened for. Nil once the reader is there or went
     /// elsewhere, and when the server does not have it either.
@@ -70,15 +77,17 @@ public final class ConversationVisit {
     @ObservationIgnored private var travelling: Task<Void, Never>?
 
     /// Opens at the message `goal` first, and lights it. Without one, or when it cannot be found, at
-    /// the newest message. One that is only looked for on this device, without a connection, is
-    /// looked for again once there is one.
+    /// the newest message, or where the reader left it when not `opensAtNewest`. One that is only
+    /// looked for on this device, without a connection, is looked for again once there is one.
     public init(
         session: FfiSession, channelId: String, at goal: ConversationGoal? = nil,
-        config: FfiTimelineConfig = .conversation
+        opensAtNewest: Bool = true, config: FfiTimelineConfig = .conversation
     ) {
         self.session = session
         self.channelId = channelId
         self.config = config
+        keeper = PlaceKeeper(session: session, channelId: channelId)
+        goesBack = !opensAtNewest
         destination = goal
     }
 
@@ -95,6 +104,7 @@ public final class ConversationVisit {
         }
         for task in [travelling, staying] { task?.cancel() }
         light.goOut()
+        keeper.saveNow()
     }
 
     private func connectionChanged(isOnline: Bool) {
@@ -126,7 +136,7 @@ public final class ConversationVisit {
         failure = nil
         stage = nil
         if let destination { return open(destination) }
-        guard let messageId else { return open(.newest, at: .newest) }
+        guard let messageId else { return open(goesBack ? .lastRead : .newest, at: .newest) }
         travel(as: nil) {
             do {
                 try await self.stay(at: .messageId(messageId), showing: .message(messageId))
@@ -175,6 +185,14 @@ public final class ConversationVisit {
         if atEnd, window.reachedNewest, travelling == nil {
             open(.newest, at: .newest)
         }
+    }
+
+    /// The list of `window` stands there. Call it after `drew`, with every step that the list makes.
+    public func stands(
+        at position: FfiReadingPosition?, after made: ListMove?, in window: ConversationWindow
+    ) {
+        guard window === stage?.window, made == move else { return }
+        if isAtNewest || position != nil { keeper.moved(to: isAtNewest ? nil : position) }
     }
 
     /// The reader moves the list by hand, so ↓ starts over with its first step.
@@ -315,6 +333,7 @@ public final class ConversationVisit {
             async let followed: Void = follow(window)
             for await isReady in Observations({ window.isReady }) where isReady { break }
             try Task.checkCancellation()
+            let opening = window.anchor.map(ListPlace.left) ?? opening
             arrive(in: window, at: window.has(opening) ? opening : .newest)
             async let skipped: Void = followSkipped(in: window)
             _ = await (followed, skipped)
@@ -331,6 +350,7 @@ public final class ConversationVisit {
         journey = nil
         move = nil
         drawn = nil
+        goesBack = false
         stage = Stage(window: window, opening: opening)
         isAtNewest = window.isLive && opening == .newest
         line = line.showing(

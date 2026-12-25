@@ -3431,6 +3431,16 @@
         }
       }
     },
+    "Off, you return where you left" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligado, volta aonde você parou"
+          }
+        }
+      }
+    },
     "Offline" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -3544,6 +3554,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir %@"
+          }
+        }
+      }
+    },
+    "Open at the newest message" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir na mensagem mais nova"
           }
         }
       }

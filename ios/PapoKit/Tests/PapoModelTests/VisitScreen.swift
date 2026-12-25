@@ -73,20 +73,23 @@ final class VisitScreen {
         let first =
             switch place {
             case .oldest: 0
-            case .at(.newest): max(0, count - rowsThatFit)
-            case .at(.message(let id)):
+            case .at(let place):
                 min(
-                    image.rows.firstIndex { $0.id == .message(id) } ?? 0,
+                    place.messageId.map { id in
+                        image.rows.firstIndex { $0.id == .message(id) } ?? 0
+                    } ?? count,
                     max(0, count - rowsThatFit))
             }
         let places = image.rows.enumerated().map { index, row in
             RowPlace(index: index, id: row.id, top: Double(index), bottom: Double(index + 1))
         }
-        let shown = ShownRows(
-            of: places, visible: Double(first)..<Double(first + rowsThatFit), coveredAbove: 0,
-            coveredBelow: 0)
+        let visible = Double(first)..<Double(first + rowsThatFit)
+        let shown = ShownRows(of: places, visible: visible, coveredAbove: 0, coveredBelow: 0)
         visit.drew(
             image, shown, atEnd: first + rowsThatFit >= count, after: made, in: window)
+        visit.stands(
+            at: FfiReadingPosition(of: places, visible: visible, coveredAbove: 0), after: made,
+            in: window)
     }
 }
 
@@ -94,11 +97,12 @@ final class VisitScreen {
 @MainActor
 func withVisit(
     _ session: FfiSession, _ channel: String, at goal: ConversationGoal? = nil,
-    isWatched: Bool = true,
+    opensAtNewest: Bool = true, isWatched: Bool = true,
     body: @MainActor (ConversationVisit, VisitScreen) async throws -> Void
 ) async throws {
     let visit = ConversationVisit(
-        session: session, channelId: channel, at: goal, config: .test)
+        session: session, channelId: channel, at: goal, opensAtNewest: opensAtNewest,
+        config: .test)
     visit.isWatched = isWatched
     let staying = Task { await visit.stay() }
     let screen = VisitScreen(visit)

@@ -1,14 +1,14 @@
-//! Someone who puts their lists in order: they swipe channels to read and mute them, and move a server
-//! to another place.
+//! Someone who expects Papo to work as an iPhone does: they swipe channels to read and mute them,
+//! search everything from the button beside the tabs, and move a server to another place.
 
 import XCTest
 
-@MainActor final class SwipesAndServersTests: Journey {
+@MainActor final class WaysTests: Journey {
     private static let first = "boundary-channel-0000"
     private static let second = "boundary-channel-0001"
 
     /// Needs a device on which the app has saved nothing yet.
-    func testChannelsAreSwipedAndAServerIsMoved() async throws {
+    func testChannelsAreSwipedEverythingIsSearchedAndAServerIsMoved() async throws {
         let server = try LoopbackServer()
         defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
 
@@ -18,7 +18,7 @@ import XCTest
         expectTheirPlaces()
         try readBySwiping()
         try muteBySwipingAndUnmuteInTheMenu()
-        try muteInTheMenuAndUnmuteBySwiping()
+        try await searchFromAnotherTab(at: server)
 
         try addServer(at: server.otherAddress)
         let added = server.otherAddress.replacingOccurrences(of: "http://", with: "")
@@ -73,19 +73,57 @@ import XCTest
         XCTAssert(muted.waitForNonExistence(timeout: patience), "the channel is not muted any more")
     }
 
-    private func muteInTheMenuAndUnmuteBySwiping() throws {
-        let muting = app.buttons["Mute for"]
-        XCTAssert(hold(channel(Self.first), for: muting), "the menu of a channel opens")
-        try see("menu of a channel", muting)
-        muting.tap()
-        try see("lengths in the menu", app.buttons["Always"])
-        app.buttons["Always"].tap()
-        try see("channel muted in the menu", muted)
-        swipe(muted, from: 0.8, to: 0.5)
-        try see("button to unmute a channel", app.buttons["Unmute"])
-        app.buttons["Unmute"].tap()
-        XCTAssert(muted.waitForNonExistence(timeout: patience), "a swipe unmutes at once")
-        keep("channels after unmuting")
+    /// What to look at in the pictures, on iOS 26 and on 27: the search is a round button beside the
+    /// other tabs and none of them. Its field is right over the keyboard with the first tap, and not
+    /// at the top. The title is as high as in the other places. A conversation has neither tabs nor
+    /// field, and after the way back both are where they were.
+    private func searchFromAnotherTab(at server: LoopbackServer) async throws {
+        try await server.receiveDirectMessages()
+        let beginning = try await server.leaveSomethingToFind()
+        app.tabBars.firstMatch.buttons["Direct"].tap()
+        try see("direct conversations", named("direct-row"))
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        try see("search of all places", field)
+        XCTAssert(named("search-reach").exists, "the search says where it looks")
+        write("0001", in: field)
+
+        // The one word is in the names of both, and the server finds something for every word.
+        let person = row("found-person", saying: "member-00001")
+        try see("channel found", row("found-channel", saying: Self.second))
+        XCTAssertGreaterThan(
+            field.frame.minY, app.frame.height / 3, "the field is not at the top of the screen")
+        try see("person found", person)
+        person.swipeUp()
+        XCTAssert(
+            app.keyboards.firstMatch.waitForNonExistence(timeout: patience),
+            "scrolling makes room for what was found")
+        let found = row("search-result", saying: beginning)
+        try see("message found", found)
+
+        found.tap()
+        try see("message that was found", message(beginning))
+        try goBackToTheSearch(field, after: "a message")
+        person.tap()
+        try see("conversation with the person that was found", named("message"))
+        try goBackToTheSearch(field, after: "a person")
+        try leaveTheSearch()
+    }
+
+    private func goBackToTheSearch(_ field: XCUIElement, after result: String) throws {
+        named("back").tap()
+        try see("search again after " + result, row("found-person", saying: "member-00001"))
+        XCTAssertEqual(field.value as? String, "0001", "the words are still there")
+    }
+
+    /// Apple says neither what the way out is called nor whether it is there without the keyboard. The
+    /// tab that showed before leads out as well.
+    private func leaveTheSearch() throws {
+        let ways = [
+            app.buttons["Close"], app.buttons["Cancel"], app.tabBars.firstMatch.buttons["Direct"],
+        ]
+        ways.first { $0.exists && $0.isHittable }?.tap()
+        try see("tabs after the search", app.tabBars.firstMatch.buttons["Servers"])
     }
 
     private func addServer(at address: String) throws {

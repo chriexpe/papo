@@ -42,4 +42,12 @@ extension AppModel {
         let account = accounts.activeAccount(of: server.id)
         return ServerFace(server: server, account: account.flatMap { open[$0.id] })
     }
+
+    /// Nil when the server is not saved any more.
+    func serverName(of account: FfiAccountId) -> String? {
+        accounts.servers.first { $0.id == account.serverId }.map { face(of: $0).name }
+    }
+
+    /// Whether a list of every account has to say which server something is on.
+    var hasSeveralServers: Bool { accounts.servers.count > 1 }
 }

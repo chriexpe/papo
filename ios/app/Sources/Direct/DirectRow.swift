@@ -48,10 +48,7 @@ struct DirectRow: View {
 
     /// Whose conversation it is needs saying only when there is another server.
     private var server: String? {
-        let servers = model.accounts.servers
-        guard servers.count > 1 else { return nil }
-        return servers.first { $0.id == conversation.account.serverId }
-            .map { model.face(of: $0).name }
+        model.hasSeveralServers ? model.serverName(of: conversation.account) : nil
     }
 }
 

@@ -4,7 +4,7 @@ import PapoFFI
 import SwiftUI
 
 enum Place: CaseIterable, Identifiable {
-    case chats, direct, servers
+    case chats, direct, activity, servers
 
     var id: Self { self }
 
@@ -12,6 +12,7 @@ enum Place: CaseIterable, Identifiable {
         switch self {
         case .chats: "Chats"
         case .direct: "Direct"
+        case .activity: "Activity"
         case .servers: "Servers"
         }
     }
@@ -20,6 +21,7 @@ enum Place: CaseIterable, Identifiable {
         switch self {
         case .chats: "hash"
         case .direct: "chat"
+        case .activity: "bell"
         case .servers: "stack"
         }
     }
@@ -41,7 +43,10 @@ final class Navigation {
         set { pages[place] = newValue }
     }
 
+    /// Does nothing for the page that is on top: a second tap on the way there would put it there
+    /// twice.
     func open(_ page: Page) {
+        guard self[pagesOver: place].last != page else { return }
         self[pagesOver: place].append(page)
     }
 }

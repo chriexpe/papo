@@ -22,7 +22,9 @@ struct RootView: View {
         .onChange(of: phase) { _, phase in
             switch phase {
             // A connection may have died while the app was suspended.
-            case .active: model.accounts.reconnectAll()
+            case .active:
+                model.accounts.reconnectAll()
+                Task { await model.activity.reload() }
             case .background: finishWork()
             default: break
             }
@@ -33,17 +35,19 @@ struct RootView: View {
         switch place {
         case .chats: ChatsScreen()
         case .direct: DirectScreen()
+        case .activity: ActivityScreen()
         case .servers: ServersScreen()
         }
     }
 
-    /// Direct counts the unread messages of every account, Servers the mentions on the servers that
-    /// Chats does not show.
+    /// Direct counts the unread messages of every account, Activity their unread notifications as far
+    /// as they are loaded, and Servers the mentions on the servers that Chats does not show.
     private func badge(_ place: Place) -> Text? {
         let unread: UnreadBadge =
             switch place {
             case .chats: .none
             case .direct: model.direct.badge(open: model.open)
+            case .activity: model.activity.badge
             case .servers: model.badges.elsewhere(than: model.shown.server?.id)
             }
         return unread.count.map { Text(verbatim: $0) }

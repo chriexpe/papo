@@ -251,6 +251,17 @@
         }
       }
     },
+    "Activity" : {
+      "comment" : "The place that lists the notifications.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atividade"
+          }
+        }
+      }
+    },
     "Add" : {
       "comment" : "Puts the picked photos into the message",
       "localizations" : {
@@ -299,6 +310,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar servidor"
+          }
+        }
+      }
+    },
+    "All quiet for now" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo tranquilo por enquanto"
           }
         }
       }
@@ -603,6 +624,16 @@
         }
       }
     },
+    "Conversation unavailable" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversa indisponível"
+          }
+        }
+      }
+    },
     "Copied" : {
       "localizations" : {
         "pt-BR" : {
@@ -765,6 +796,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para apagar a mensagem."
+          }
+        }
+      }
+    },
+    "Couldn’t load notifications" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar as notificações"
           }
         }
       }
@@ -1035,6 +1076,17 @@
         }
       }
     },
+    "direct message" : {
+      "comment" : "Under a person’s name in Activity: where their message is.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mensagem direta"
+          }
+        }
+      }
+    },
     "Discard" : {
       "localizations" : {
         "pt-BR" : {
@@ -1244,6 +1296,17 @@
         }
       }
     },
+    "in #%@" : {
+      "comment" : "Under a person’s name in Activity: the channel that their message is in.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "em #%@"
+          }
+        }
+      }
+    },
     "Invalid address." : {
       "localizations" : {
         "pt-BR" : {
@@ -1296,6 +1359,16 @@
         }
       }
     },
+    "Load older notifications" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar notificações anteriores"
+          }
+        }
+      }
+    },
     "Loading earlier unread messages…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1312,6 +1385,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando mensagens"
+          }
+        }
+      }
+    },
+    "Loading notifications" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando notificações"
           }
         }
       }
@@ -1470,6 +1553,17 @@
         }
       }
     },
+    "New message" : {
+      "comment" : "In Activity, for a message without a text, such as a picture.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova mensagem"
+          }
+        }
+      }
+    },
     "New messages" : {
       "localizations" : {
         "pt-BR" : {
@@ -1547,6 +1641,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não enviada · toque para tentar novamente ou descartar"
+          }
+        }
+      }
+    },
+    "Notifications from your signed-in servers will appear here." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As notificações dos servidores em que você entrou aparecerão aqui."
           }
         }
       }

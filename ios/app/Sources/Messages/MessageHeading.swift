@@ -86,5 +86,5 @@ private struct AppBadge: View {
 
 extension FormatStyle where Self == Date.FormatStyle {
     /// As the device writes the time of day, with 12 or 24 hours.
-    fileprivate static var messageTime: Date.FormatStyle { .dateTime.hour().minute() }
+    static var messageTime: Date.FormatStyle { .dateTime.hour().minute() }
 }

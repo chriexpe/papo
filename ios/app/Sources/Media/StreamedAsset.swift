@@ -19,12 +19,20 @@ final class StreamedAsset: NSObject {
     /// What the player waits for at this moment.
     private var answers: [ObjectIdentifier: Task<Void, Never>] = [:]
 
-    init(_ video: FfiMediaSource, mimeType: String?, of session: FfiSession) {
-        reader = MediaReader(video, of: session)
-        type = mimeType.flatMap { UTType(mimeType: $0, conformingTo: .movie) } ?? .mpeg4Movie
+    /// Without a `type` it is taken for the usual one.
+    init(_ reader: MediaReader, type: UTType?) {
+        self.reader = reader
+        self.type = type ?? .mpeg4Movie
         asset = AVURLAsset(url: Self.address)
         super.init()
         asset.resourceLoader.setDelegate(self, queue: .main)
+    }
+
+    /// A video of a message that the server has.
+    convenience init(_ id: String, mimeType: String?, of session: FfiSession) {
+        self.init(
+            MediaReader(.attachment(id: id), of: session),
+            type: mimeType.flatMap { UTType(mimeType: $0, conformingTo: .movie) })
     }
 
     /// Until then its download holds up everything else that wants the same file.

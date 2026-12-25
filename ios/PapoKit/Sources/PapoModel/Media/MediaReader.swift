@@ -132,3 +132,19 @@ protocol MediaBytes: Sendable {
 }
 
 extension FfiMediaStream: MediaBytes {}
+
+/// A file that the SDK holds for sending.
+struct StagedBytes: MediaBytes {
+    let file: FfiStagedReader
+    let lengthBytes: UInt64
+
+    func totalBytes() -> UInt64? { lengthBytes }
+
+    func read(offsetBytes: UInt64, lengthBytes: UInt32) async throws -> Data {
+        try await runBlocking {
+            try file.read(offsetBytes: offsetBytes, lengthBytes: lengthBytes)
+        }
+    }
+
+    func release() { file.release() }
+}

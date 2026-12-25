@@ -108,8 +108,7 @@ private struct VideoPoster: View {
         Button(action: play) {
             ZStack {
                 if let poster {
-                    // Whole, as it plays: the server does not say when a phone was held upright.
-                    DrawnPicture(image: poster, fit: .letterbox).background(.black)
+                    VideoPicture(image: poster)
                 }
                 if isWaiting {
                     Image("play")
@@ -129,7 +128,7 @@ private struct VideoPoster: View {
         .task(id: isWaiting && account.facts.connection == .online) {
             guard isWaiting, poster == nil, let request else { return }
             poster = await model.pictures.poster(
-                request, mimeType: attachment.mimeType, from: account.session)
+                request, of: attachment, from: account.session)
         }
     }
 
@@ -140,6 +139,13 @@ private struct VideoPoster: View {
                 maxPixels: box.longerSide(of: attachment.mediaSize, scale: scale))
         }
     }
+}
+
+/// A picture of a video, whole as it plays: its size does not say when a phone was held upright.
+struct VideoPicture: View {
+    let image: UIImage
+
+    var body: some View { DrawnPicture(image: image, fit: .letterbox).background(.black) }
 }
 
 private nonisolated struct PlaysVideosKey: EnvironmentKey {

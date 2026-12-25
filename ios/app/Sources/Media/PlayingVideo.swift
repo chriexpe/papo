@@ -54,7 +54,7 @@ final class PlayingVideo: NSObject {
         guard let id = ID(video, of: account) else { return }
         close()
         let stream = StreamedAsset(
-            .attachment(id: id.attachment), mimeType: video.mimeType, of: account.session)
+            id.attachment, mimeType: video.mimeType, of: account.session)
         let item = AVPlayerItem(asset: stream.asset)
         let player = AVPlayer(playerItem: item)
         (self.id, self.stream, self.item, self.player) = (id, stream, item, player)

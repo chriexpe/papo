@@ -5,6 +5,7 @@
 import PapoFFI
 import PapoModel
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct UnsentAttachmentView: View {
     let file: UnsentAttachment
@@ -15,12 +16,19 @@ struct UnsentAttachmentView: View {
 
     var body: some View {
         let progress = account.outbox[file: index, of: message.id]
-        if file.isPicture {
+        if file.isPicture || file.isVideo {
             PictureRoom(size: file.size) { box in
-                UnsentPicture(
-                    file: file, name: file.kind.pictureName(), index: index, localId: message.id,
-                    box: box, account: account
-                )
+                ZStack {
+                    if file.isVideo {
+                        UnsentVideo(
+                            file: file, index: index, localId: message.id, box: box,
+                            account: account)
+                    } else {
+                        UnsentPicture(
+                            file: file, name: file.kind.pictureName(), index: index,
+                            localId: message.id, box: box, account: account)
+                    }
+                }
                 .overlay {
                     UploadShade(
                         name: file.name, progress: progress, message: message, account: account)
@@ -90,6 +98,36 @@ struct UnsentPicture: View {
             image = await Pictures.decode(
                 account.session.unsentPictureData(index, of: localId),
                 maxPixels: box.longerSide(of: file.size, scale: scale))
+        }
+    }
+}
+
+/// The first picture of a video from this device, or an empty room where iOS cannot draw one.
+private struct UnsentVideo: View {
+    let file: UnsentAttachment
+    /// Its place in the message.
+    let index: Int
+    let localId: String
+    let box: PictureBox
+    let account: OpenAccount
+
+    @Environment(\.displayScale) private var scale
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image { VideoPicture(image: image) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement()
+        .accessibilityLabel("Video")
+        .accessibilityIdentifier("unsent-video")
+        .task(id: localId) {
+            guard let video = await account.session.unsentVideo(index, of: localId) else { return }
+            let ending = URL(filePath: file.name).pathExtension
+            image = await StreamedAsset(
+                video, type: UTType(filenameExtension: ending, conformingTo: .movie)
+            ).firstPicture(maxPixels: box.longerSide(of: file.size, scale: scale))
         }
     }
 }

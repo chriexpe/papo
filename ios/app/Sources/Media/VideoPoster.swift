@@ -3,29 +3,39 @@
 
 import AVFoundation
 import PapoFFI
+import PapoModel
 import UIKit
 
 extension Pictures {
-    /// Nil when it cannot be had now. Ends as soon as its task is cancelled, since the download holds up
-    /// the player.
-    func poster(_ request: Request, mimeType: String?, from session: FfiSession) async -> UIImage? {
+    /// The one of `video`, which is what `request` stands for. Nil when it cannot be had now. Ends as
+    /// soon as its task is cancelled, since the download holds up the player.
+    func poster(
+        _ request: Request, of video: FfiAttachment, from session: FfiSession
+    ) async -> UIImage? {
         if let poster = decoded(request) { return poster }
         // A row that flies past is not worth a download.
         try? await Task.sleep(for: .milliseconds(200))
-        if Task.isCancelled { return nil }
-        let video = StreamedAsset(request.source, mimeType: mimeType, of: session)
-        defer { video.close() }
-        let generator = AVAssetImageGenerator(asset: video.asset)
+        guard let id = video.id, !Task.isCancelled else { return nil }
+        let stream = StreamedAsset(id, mimeType: video.mimeType, of: session)
+        let poster = await stream.firstPicture(maxPixels: request.maxPixels)
+        if let poster { keep(poster, for: request) }
+        return poster
+    }
+}
+
+extension StreamedAsset {
+    /// Closes the asset, however this ends.
+    func firstPicture(maxPixels: Int) async -> UIImage? {
+        defer { close() }
+        let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: request.maxPixels, height: request.maxPixels)
-        let first = await withTaskCancellationHandler {
+        generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)
+        let picture = await withTaskCancellationHandler {
             try? await generator.image(at: .zero).image
         } onCancel: {
-            Task { await video.reader.close() }
+            Task { await reader.close() }
         }
-        guard let first, !Task.isCancelled else { return nil }
-        let poster = UIImage(cgImage: first)
-        keep(poster, for: request)
-        return poster
+        guard let picture, !Task.isCancelled else { return nil }
+        return UIImage(cgImage: picture)
     }
 }

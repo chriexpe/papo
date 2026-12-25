@@ -138,7 +138,12 @@ private actor BreakingFile {
                 let source = FfiMediaSource.attachment(id: try #require(video.id))
                 let reader = MediaReader(source, of: session)
                 #expect(try await Int64(reader.lengthBytes()) == video.sizeBytes)
-                #expect(try await reader.bytes(from: 4, to: 8) == Data("ftyp".utf8))
+                let bytes = try await reader.bytes(from: 0)
+                // What a sender's own row goes by must be what the server says.
+                let size = try videoSize(lengthBytes: UInt64(bytes.count)) { offset, count in
+                    bytes.dropFirst(Int(offset)).prefix(Int(count))
+                }
+                #expect(size == video.mediaSize)
                 await reader.close()
                 following.cancel()
                 try await following.value

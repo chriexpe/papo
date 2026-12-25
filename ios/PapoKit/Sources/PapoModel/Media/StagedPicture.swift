@@ -12,7 +12,7 @@ extension FfiSession {
         await showing(file, named: name).kind
     }
 
-    /// As `kind`, with the size of a picture.
+    /// As `kind`, with the size of a picture or a video.
     func showing(
         _ file: FfiStagedAttachment, named name: String
     ) async -> (kind: FfiAttachmentKind, size: FfiMediaSize) {
@@ -21,8 +21,22 @@ extension FfiSession {
         let picture = try? await inspectImage(source: file)
         let kind = attachmentKind(
             mime: picture?.format.mimeType ?? "", fileName: name, sizeBytes: try? file.sizeBytes())
-        let size = picture.map { FfiMediaSize.exact(widthPx: $0.width, heightPx: $0.height) }
-        return (kind, size ?? .unknown)
+        if let picture {
+            return (kind, .exact(widthPx: picture.width, heightPx: picture.height))
+        }
+        return (kind, kind == .video ? await videoSize(of: file) : .unknown)
+    }
+
+    private func videoSize(of file: FfiStagedAttachment) async -> FfiMediaSize {
+        guard let length = try? file.sizeBytes(), let reader = try? await openStaged(source: file)
+        else { return .unknown }
+        let size = try? await runBlocking {
+            defer { reader.release() }
+            return try PapoModel.videoSize(lengthBytes: length) { offset, count in
+                try reader.read(offsetBytes: offset, lengthBytes: count)
+            }
+        }
+        return size ?? .unknown
     }
 
     /// All of the file's bytes. Ask only for a picture's: a film can have 100 MB.

@@ -52,4 +52,46 @@ import Testing
         #expect(!sound(nil).isSoundToAskAbout)
         #expect(!sound(1, kind: .file).isSoundToAskAbout)
     }
+
+    /// So that its row stays as high when the server's copy takes its place.
+    @Test(.timeLimit(.minutes(1)))
+    func aSoundOnItsWayHasTheRoomThatTheServersCopyHas() async throws {
+        try await withComposer { proof, session, composer in
+            try await session.withDrawnConversation(composer.channelId) { window, _ in
+                for name in ["voice.m4a", "plan.pdf"] {
+                    let file = PickedFile(name: name, bytes: Data(name.utf8))
+                    composer.attach(name: name) { file }
+                }
+                try await eventually { composer.hasItsFiles }
+                let hold = try await proof.holdSend(server: .primary, channel: 0)
+                composer.send()
+                try await eventually { window.newestMessage?.sendState == .sending }
+                let unsent = try #require(window.newestMessage?.unsentAttachments)
+                #expect(unsent.map(\.hasRoomOfPlayer) == [true, false])
+
+                hold.release()
+                try await eventually {
+                    window.newestMessage.map { $0.isOwn && $0.pending == nil } ?? false
+                }
+                let sent = try #require(window.newestMessage?.attachments)
+                #expect(sent.map(\.isSoundToAskAbout) == [true, false])
+            }
+        }
+    }
+
+    @Test func aVeryLargeSoundOnItsWayIsAFileUnlessItIsCovered() {
+        func sound(
+            _ sizeBytes: UInt64?, kind: FfiAttachmentKind = .audio, isSpoiler: Bool = false
+        ) -> UnsentAttachment {
+            UnsentAttachment(
+                name: "a", kind: kind, size: .unknown, sizeBytes: sizeBytes, isSpoiler: isSpoiler)
+        }
+        #expect(sound(40_000_000).hasRoomOfPlayer)
+        #expect(!sound(40_000_001).hasRoomOfPlayer)
+        // The cover of a sound is as high as its player, whatever is under it.
+        #expect(sound(40_000_001, isSpoiler: true).hasRoomOfPlayer)
+        // Its size is not known yet, and hardly any is that large.
+        #expect(sound(nil).hasRoomOfPlayer)
+        #expect(!sound(1, kind: .file, isSpoiler: true).hasRoomOfPlayer)
+    }
 }

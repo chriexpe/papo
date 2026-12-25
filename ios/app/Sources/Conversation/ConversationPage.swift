@@ -125,8 +125,8 @@ struct ConversationPage: View {
             }
             .onChange(of: isWatched, initial: true) { visit.isWatched = isWatched }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
+            .endsMedia(in: visit.stage?.window, isOpen: content.canBeWrittenIn)
             .onDisappear {
-                model.closeMedia()
                 Task { await composer?.saveNow() }
             }
     }

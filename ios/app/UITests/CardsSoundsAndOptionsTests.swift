@@ -80,10 +80,17 @@ import XCTest
 
     private func playAClip(from server: LoopbackServer) async throws {
         try await server.receiveLink(to: .clip, pictures: [.drawn(5, .systemGreen)])
-        try see("post with a clip", named("card-clip"))
-        named("card-clip").tap()
-        XCTAssert(named("video-playing").waitForExistence(timeout: patience), "the clip plays")
+        let clip = named("card-clip")
+        XCTAssert(clip.waitForExistence(timeout: patience), "a post with a clip has a card")
+        keep("post with a clip")
+        // XCTest never called it touchable on iOS 26, though it was on the screen and in the tree. Why is
+        // not known. This touches the screen in that place, as a finger does.
+        clip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let plays = named("video-playing").waitForExistence(timeout: patience)
         keep("clip playing in its card")
+        XCTAssert(plays, "the clip plays")
+        // Had the card taken the tap, its page would now be open in another app.
+        if !plays { app.activate() }
     }
 
     /// As many at a time as the screen has room for.
@@ -116,6 +123,13 @@ import XCTest
     // MARK: Sounds
 
     private func listen() throws {
+        let sound = app.descendants(matching: .any)
+            .matching(
+                NSPredicate(
+                    format: "identifier == %@ OR identifier == %@", "sound-asking", "sound-player")
+            ).firstMatch
+        XCTAssert(sound.waitForExistence(timeout: patience), "the sounds arrive")
+        let height = sound.frame.height
         XCTAssert(
             named("sound-player").waitForExistence(timeout: patience), "a sound can be played")
         XCTAssert(
@@ -123,6 +137,9 @@ import XCTest
             "iOS answers for each sound")
         // Every iPhone plays an M4A. What it does with Ogg Opus is for the pictures to tell.
         XCTAssert(player(of: song).exists, "the M4A can be played")
+        XCTAssert(
+            abs(player(of: song).frame.height - height) < 1,
+            "it was as high before iOS answered")
         let takesRecording = player(of: recording).exists
         if takesRecording {
             keep("sounds, Ogg Opus has a player")

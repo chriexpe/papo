@@ -19,6 +19,8 @@ final class PlayingVideo: NSObject {
 
     /// Which one it is. Nil while there is none.
     private(set) var video: PlayableVideo?
+    /// The message it plays in. The same file can be in two: a page's video belongs to its address.
+    private(set) var messageId: String?
     /// Why it stopped for good. It waits to be played again or closed then.
     private(set) var failure: Failure?
     /// False while it stands still, by whomever.
@@ -35,6 +37,8 @@ final class PlayingVideo: NSObject {
     @ObservationIgnored private var hasGrown = false
     /// Another player that fills the screen in place of the row's.
     @ObservationIgnored private var wholeScreen: AVPlayerViewController?
+    /// It was closed while it filled the screen.
+    @ObservationIgnored private var endsAfterwards = false
     /// Whether it goes on by itself once a row shows it again.
     @ObservationIgnored private var goesOn = false
     @ObservationIgnored private var leaving: Task<Void, Never>?
@@ -42,27 +46,36 @@ final class PlayingVideo: NSObject {
     @ObservationIgnored private var places: [PlayableVideo: CMTime] = [:]
 
     /// Whether it is this one, playing or not.
-    func isAbout(_ video: PlayableVideo?) -> Bool {
-        video != nil && video == self.video
+    func isAbout(_ video: PlayableVideo?, in messageId: String?) -> Bool {
+        video != nil && video == self.video && messageId == self.messageId
     }
 
     /// Plays this one, where it was left, and ends the one before. Also tries a failed one again.
-    func play(_ video: PlayableVideo, from session: FfiSession) {
+    func play(_ video: PlayableVideo, in messageId: String?, from session: FfiSession) {
+        // Whoever starts one sees its row, so that no other fills the screen any more. `fillScreen`
+        // may not have noticed yet.
+        leaveWholeScreen()
+        hasGrown = false
         close()
         let stream = StreamedAsset(video, from: session)
         let item = AVPlayerItem(asset: stream.asset)
         let player = AVPlayer(playerItem: item)
-        (self.video, self.stream, self.item, self.player) = (video, stream, item, player)
+        (self.video, self.messageId) = (video, messageId)
+        (self.stream, self.item, self.player) = (stream, item, player)
         watch(player, item)
         if let place = places[video] { player.seek(to: place) }
         PlayingSound.begin(self)
         player.play()
     }
 
-    /// Ends it and lets go of its download, for which every other player of the file waits. Not while
-    /// it fills the screen: the row under it may go then.
+    /// Ends it and lets go of its download, for which every other player of the file waits. One that
+    /// fills the screen ends when the person closes it, and not before their eyes.
     func close() {
-        guard video != nil, !isFullScreen else { return }
+        guard video != nil else { return }
+        if isFullScreen {
+            endsAfterwards = true
+            return
+        }
         if failure == nil { keepPlace() }
         player?.pause()
         page?.player = nil
@@ -70,7 +83,8 @@ final class PlayingVideo: NSObject {
         stream?.close()
         leaving?.cancel()
         breakWatch.map(NotificationCenter.default.removeObserver)
-        (video, failure, isPlaying, goesOn) = (nil, nil, false, false)
+        (video, messageId, failure) = (nil, nil, nil)
+        (isPlaying, goesOn, endsAfterwards) = (false, false, false)
         (player, item, stream, page) = (nil, nil, nil, nil)
         (watches, breakWatch) = ([], nil)
         PlayingSound.end(self)
@@ -86,7 +100,8 @@ final class PlayingVideo: NSObject {
         places[video] = hasBegun && place < item.duration ? place : nil
     }
 
-    private var isFullScreen: Bool { hasGrown || wholeScreen != nil }
+    /// Whether it fills the screen, also while it comes back from there.
+    var isFullScreen: Bool { hasGrown || wholeScreen != nil }
 
     // MARK: - What the player does
 
@@ -194,22 +209,32 @@ final class PlayingVideo: NSObject {
                 if !wholeScreen.isBeingDismissed { isUnderway = !isStanding }
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            wholeScreen.player = nil
-            self.wholeScreen = nil
-            page.player = player
-            returnToRow(of: page, isUnderway: isUnderway)
+            // Another one plays already.
+            guard wholeScreen === self.wholeScreen else { return }
+            leaveWholeScreen()
+            returnToRow(isUnderway: isUnderway)
         }
     }
 
+    /// The row's player shows the video again.
+    private func leaveWholeScreen() {
+        wholeScreen?.player = nil
+        wholeScreen = nil
+        page?.player = player
+    }
+
     /// The video is back from the whole screen.
-    private func returnToRow(of page: AVPlayerViewController, isUnderway: Bool) {
+    private func returnToRow(isUnderway: Bool) {
+        if endsAfterwards { return close() }
         // Its row says already that it failed, and has no place for it.
         guard failure == nil else { return }
-        if page.viewIfLoaded?.window == nil {
-            // Its row went in the meantime.
-            close()
-        } else if isUnderway {
-            player?.play()
+        if page?.viewIfLoaded?.window != nil {
+            if isUnderway { player?.play() }
+        } else {
+            // The whole screen took the rows out of the window, and they may still be on their way back,
+            // or newer ones took this one's place. It waits for its row as after `hide`.
+            goesOn = isUnderway
+            player?.pause()
         }
     }
 
@@ -256,10 +281,11 @@ extension PlayingVideo: @preconcurrency AVPlayerViewControllerDelegate {
     ) {
         let wasUnderway = !isStanding
         coordinator.animate(alongsideTransition: nil) { transition in
-            guard !transition.isCancelled else { return }
+            // Not for another one that plays already.
+            guard !transition.isCancelled, self.hasGrown else { return }
             self.hasGrown = false
             // iOS stops it on the way back.
-            self.returnToRow(of: playerViewController, isUnderway: wasUnderway)
+            self.returnToRow(isUnderway: wasUnderway)
         }
     }
 }

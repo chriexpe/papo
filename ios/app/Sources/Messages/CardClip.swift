@@ -12,11 +12,12 @@ struct CardClip: View {
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
-    @Environment(\.playsVideos) private var playsVideos
+    @Environment(\.messageId) private var messageId
+    @Environment(\.playsMedia) private var playsMedia
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let isMine = playsVideos && model.video.isAbout(video)
+        let isMine = playsMedia && model.video.isAbout(video, in: messageId)
         PictureRoom(size: clip.size, isTile: isTile) { box in
             if !PlayableVideo.mayPlay(clip.mimeType)
                 || (isMine && model.video.failure == .lasting)
@@ -37,7 +38,7 @@ struct CardClip: View {
         PlayableVideo(clip.source, mimeType: clip.mimeType, of: account)
     }
 
-    private func play() { model.video.play(video, from: account.session) }
+    private func play() { model.video.play(video, in: messageId, from: account.session) }
 
     private func button(_ box: PictureBox, isWaiting: Bool) -> some View {
         Button(action: play) {

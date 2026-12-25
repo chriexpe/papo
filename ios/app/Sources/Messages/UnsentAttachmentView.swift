@@ -39,7 +39,8 @@ struct UnsentAttachmentView: View {
             FileCardLayout(
                 name: file.name, kind: file.isSpoiler ? "Spoiler" : file.kind.cardWords,
                 size: size(progress),
-                share: message.isUnderway ? progress?.fraction : nil
+                share: message.isUnderway ? progress?.fraction : nil,
+                hasRoomOfPlayer: file.hasRoomOfPlayer
             ) {
                 if message.isUnderway {
                     StopUploadButton(

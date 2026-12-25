@@ -1,5 +1,5 @@
 //! The sound that plays, of which there is one at a time in the whole app. It lives here and not in its
-//! row, because it goes on when the row scrolls away, until its conversation closes.
+//! row, because it goes on when the row scrolls away, until its message or its conversation goes.
 
 import AVFoundation
 import PapoFFI
@@ -19,6 +19,8 @@ final class SoundPlayer {
 
     /// Which one it is. Nil while there is none.
     private(set) var id: AttachmentID?
+    /// The message it is in, without which nobody could stop it.
+    private(set) var messageId: String?
     private(set) var state = State.still
     /// Where each stands, in seconds, for as long as the app runs. Nothing for one at its start.
     private(set) var places: [AttachmentID: Double] = [:]
@@ -35,7 +37,9 @@ final class SoundPlayer {
     @ObservationIgnored private var jump: UUID?
 
     /// Plays this one from where it stands, or again after its end. The one before stays where it is.
-    func play(_ sound: FfiAttachment, of account: OpenAccount, problems: Outcomes) {
+    func play(
+        _ sound: FfiAttachment, in messageId: String?, of account: OpenAccount, problems: Outcomes
+    ) {
         guard let id = AttachmentID(sound, of: account) else { return }
         if standsAtItsEnd(id) { jump(to: 0, in: id) }
         if id == self.id, let player {
@@ -43,7 +47,7 @@ final class SoundPlayer {
             return player.play()
         }
         close()
-        (self.id, state) = (id, .loading)
+        (self.id, self.messageId, state) = (id, messageId, .loading)
         // Already now, so that what the person plays while the file is on its way calls this one off.
         PlayingSound.begin(self)
         loading = Task {
@@ -90,7 +94,8 @@ final class SoundPlayer {
         player?.pause()
         clock.map { player?.removeTimeObserver($0) }
         news.forEach(NotificationCenter.default.removeObserver)
-        (id, state, loading, clock) = (nil, .still, nil, nil)
+        (id, messageId, state) = (nil, nil, .still)
+        (loading, clock) = (nil, nil)
         (player, item, file) = (nil, nil, nil)
         (watches, news, jump) = ([], [], nil)
         PlayingSound.end(self)

@@ -1,5 +1,4 @@
-//! A video that someone attached. A tap plays it in its place, with Apple's buttons, one of which
-//! fills the screen.
+//! A video that someone attached. A tap plays it in its place, with Apple's buttons.
 
 import PapoFFI
 import PapoModel
@@ -10,7 +9,8 @@ struct VideoAttachment: View {
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
-    @Environment(\.playsVideos) private var playsVideos
+    @Environment(\.messageId) private var messageId
+    @Environment(\.playsMedia) private var playsMedia
     @State private var covers = PictureCovers()
     @State private var opening = FileOpening()
 
@@ -28,7 +28,7 @@ struct VideoAttachment: View {
     }
 
     @ViewBuilder private var video: some View {
-        let isMine = playsVideos && model.video.isAbout(playable)
+        let isMine = playsMedia && model.video.isAbout(playable, in: messageId)
         if !PlayableVideo.mayPlay(attachment.mimeType)
             || (isMine && model.video.failure == .lasting)
         {
@@ -48,7 +48,7 @@ struct VideoAttachment: View {
     private var playable: PlayableVideo? { PlayableVideo(attachment, of: account) }
 
     private func play() {
-        if let playable { model.video.play(playable, from: account.session) }
+        if let playable { model.video.play(playable, in: messageId, from: account.session) }
     }
 
     /// Quick Look shows the file by its name and can save or share it, for an app that plays it.
@@ -120,16 +120,4 @@ struct VideoPicture: View {
     let image: UIImage
 
     var body: some View { DrawnPicture(image: image, fit: .letterbox).background(.black) }
-}
-
-private nonisolated struct PlaysVideosKey: EnvironmentKey {
-    static let defaultValue = true
-}
-
-extension EnvironmentValues {
-    /// False where a message is only shown again, while its own row may be playing.
-    nonisolated var playsVideos: Bool {
-        get { self[PlaysVideosKey.self] }
-        set { self[PlaysVideosKey.self] = newValue }
-    }
 }

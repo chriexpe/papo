@@ -23,6 +23,11 @@ final class FileSharing {
                             in: .temporaryDirectory))
                 }
                 try Task.checkCancellation()
+                // UIKit refuses the sheet while something else comes in or goes away, such as the
+                // video that the person looks at meanwhile.
+                while UIViewController.onTop == nil {
+                    try await Task.sleep(for: .milliseconds(100))
+                }
                 ShareSheet.show(files)
             } catch {
                 for file in files { file.remove() }

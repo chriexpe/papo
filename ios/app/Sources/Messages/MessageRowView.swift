@@ -46,6 +46,7 @@ struct MessageRowView: View {
         .padding(.vertical, highlight == nil ? 1 : 6)
         .accessibilityActions { if let menu { MessageSpokenActions(menu: menu) } }
         .peopleInText(open: actions?.openPerson)
+        .environment(\.messageId, row.lastingId)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(highlight?.colour ?? .clear, in: shape)
         .padding(.horizontal, 4)

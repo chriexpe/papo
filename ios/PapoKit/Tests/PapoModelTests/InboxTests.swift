@@ -76,6 +76,25 @@ import Testing
         }
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func olderOnesDoNotHideThatTheNewestAreMissing() async throws {
+        try await withProofServer { proof, session in
+            try await proof.setNotifications(server: .primary, minutes: 1...230)
+            try await withInbox(session) { inbox in
+                try await proof.failNextNotifications(server: .primary)
+                await inbox.reload()
+                await inbox.loadOlder()
+                #expect(inbox.missing == .newest && inbox.rows.count == 200)
+
+                try await proof.failNextNotifications(server: .primary)
+                await inbox.loadOlder()
+                #expect(inbox.missing == .newest && inbox.rows.count == 200)
+                await inbox.retry()
+                #expect(inbox.missing == nil && inbox.rows.count == 200)
+            }
+        }
+    }
+
     // MARK: Marking as read
 
     @Test(.timeLimit(.minutes(1)))

@@ -4,7 +4,7 @@
 import PapoModel
 import SwiftUI
 
-/// Give it another identity whenever more rows show, so that it starts afresh at their end. A page
+/// Give it another identity whenever other rows show, so that it starts afresh at their end. A page
 /// that brought none the filter wants does not lead to the next one by itself: there may be many.
 struct OlderActivity: View {
     @Environment(AppModel.self) private var model

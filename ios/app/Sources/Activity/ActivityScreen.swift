@@ -24,10 +24,16 @@ struct ActivityScreen: View {
             FilterPicker(filter: $filter)
             let content = model.activity.content(filter)
             list(content)
-            OlderActivity().id(content.count)
+            OlderActivity().id(End(filter: filter, rows: content.count))
         }
         .refreshable { await model.refreshActivity() }
         .task { await model.activity.reload() }
+    }
+
+    /// What the end of the list is the end of.
+    private struct End: Hashable {
+        let filter: ActivityFilter
+        let rows: Int
     }
 
     @ViewBuilder private func list(_ content: ActivityContent) -> some View {
@@ -108,6 +114,7 @@ private struct MarkAllReadButton: View {
 }
 
 extension ActivityContent {
+    /// Of rows.
     fileprivate var count: Int {
         guard case .days(let days) = self else { return 0 }
         return days.reduce(0) { $0 + $1.rows.count }

@@ -91,10 +91,10 @@ public final class Inbox {
         defer { isReading = false }
         do {
             try await whileConnected(request)
-            // Without the newest ones the list stays incomplete, whatever came of the older ones.
             if part == .newest || missing == .older { missing = nil }
         } catch {
-            missing = part
+            // Whatever comes of older ones, it does not bring the newest.
+            if missing != .newest { missing = part }
         }
     }
 

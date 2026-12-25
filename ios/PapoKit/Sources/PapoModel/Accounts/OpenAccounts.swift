@@ -17,9 +17,9 @@ public final class OpenAccount: Identifiable {
     public let pictureChanges = PictureChanges()
     public let emojis = CustomEmojis()
     public let badges = ConversationBadges()
+    public let inbox: Inbox
     public let replyDefault = ReplyDefault()
     public let outbox = Outbox()
-    public let inbox: Inbox
     public let composers: Composers
 
     init(_ session: FfiSession) {
@@ -38,10 +38,10 @@ public final class OpenAccount: Identifiable {
         async let pictures: Void = keepFollowing { try await self.pictureChanges.follow(session) }
         async let emojis: Void = keepFollowing { try await self.emojis.follow(session) }
         async let badges: Void = keepFollowing { try await self.badges.follow(session) }
+        async let inbox: Void = keepFollowing { try await self.inbox.follow() }
         async let replies: Void = keepFollowing { try await self.replyDefault.follow(session) }
         async let changes: Void = keepFollowing { try await session.dropOutdatedChanges() }
         async let outbox: Void = keepFollowing { try await self.outbox.follow(session) }
-        async let inbox: Void = keepFollowing { try await self.inbox.follow() }
         _ = await (facts, channels, people, pictures, emojis, badges, replies, changes, outbox)
         _ = await inbox
     }

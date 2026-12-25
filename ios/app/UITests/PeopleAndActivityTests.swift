@@ -57,9 +57,10 @@ import XCTest
     }
 
     private func goThroughNotifications() throws {
+        try see("two unread notifications", unread(Notice.direct))
         try choose(
             "Mark notification as read", in: "menu from holding a notification",
-            of: row("activity-row", saying: Notice.direct))
+            of: unread(Notice.direct))
         expectRead(Notice.direct)
 
         let mention = row("activity-row", saying: Notice.mention)
@@ -70,17 +71,22 @@ import XCTest
         try see("mentions", mention)
         app.buttons["All"].tap()
 
-        try see("all again", mention)
+        try see("all again", unread(Notice.mention))
         mention.tap()
         try see("message of the notification", message(Notice.mention))
-        XCTAssert(named("way-down").exists, "the list is at the message, not at its end")
+        XCTAssert(
+            named("way-down").waitForExistence(timeout: patience),
+            "the list is at the message, not at its end")
         named("back").tap()
         try see("activity, one opened", mention)
         expectRead(Notice.mention)
 
+        try see("one unread notification", unread(Notice.late))
         let markAll = named("mark-all-read")
         markAll.tap()
         expectRead(Notice.late)
+        // Another view stands in its place while the server marks them.
+        XCTAssert(markAll.waitForExistence(timeout: patience), "the button is back")
         XCTAssert(
             markAll.wait(for: \.isEnabled, toEqual: false, timeout: patience),
             "nothing is left to mark")
@@ -95,9 +101,13 @@ import XCTest
         }.firstMatch
     }
 
+    private func unread(_ words: String) -> XCUIElement {
+        row("activity-row", saying: words, "Unread")
+    }
+
+    /// Of a row that was seen as unread before.
     private func expectRead(_ words: String) {
-        let unread = row("activity-row", saying: words, "Unread")
-        XCTAssert(unread.waitForNonExistence(timeout: patience), "\(words) is read")
+        XCTAssert(unread(words).waitForNonExistence(timeout: patience), "\(words) is read")
     }
 
     /// Pulls the list down until it has a notification that says `words`. A busy Mac can miss a drag,

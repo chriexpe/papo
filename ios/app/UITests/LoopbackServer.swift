@@ -3,6 +3,7 @@
 
 import Foundation
 import PapoFFI
+import XCTest
 
 /// A server with one account and two channels that hold messages. It runs until `shutDown`.
 final class LoopbackServer: Sendable {
@@ -79,9 +80,7 @@ final class LoopbackServer: Sendable {
     func leaveSomethingToFind() async throws -> String {
         let found = try await proof.publishFoundMessages(server: .primary, channel: 0, count: 3)
         _ = try await proof.publishMessages(server: .primary, channel: 0, count: 10)
-        // A message ends its ID with the number that it says.
-        let number = found.last.flatMap { UInt64($0.suffix(12), radix: 16) } ?? 0
-        return "Message \(number):"
+        return try beginning(of: XCTUnwrap(found.last))
     }
 
     func lastSearch() async throws -> FfiProofSearchRequest? {
@@ -122,8 +121,13 @@ final class LoopbackServer: Sendable {
                 server: .primary, member: member, messageId: messages[0],
                 emoji: .unicode(glyph: glyph), add: true)
         }
-        // The SDK counts from there what comes after the messages of the start.
-        return "Message 1000000:"
+        return try beginning(of: messages[0])
+    }
+
+    /// How a message begins that the proof server wrote: with the number that its ID ends with.
+    private func beginning(of messageId: String) throws -> String {
+        let number = try XCTUnwrap(UInt64(messageId.suffix(12), radix: 16), "the ID has a number")
+        return "Message \(number):"
     }
 
     /// Lets the account pin messages. Somebody pinned one of the first in the first channel already.

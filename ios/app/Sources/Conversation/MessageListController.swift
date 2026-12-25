@@ -116,6 +116,8 @@ final class MessageListController: UIViewController {
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         settle()
+        // What came while the list was in no window waits until now.
+        lookSoon()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -195,7 +197,9 @@ final class MessageListController: UIViewController {
     }
 
     private func advance() {
-        guard isPlaced, changesUnderWay == 0, !touches.isDragging else { return }
+        guard isPlaced, view.window != nil, changesUnderWay == 0, !touches.isDragging else {
+            return
+        }
         if let next = nextContent {
             nextContent = nil
             draw(next)

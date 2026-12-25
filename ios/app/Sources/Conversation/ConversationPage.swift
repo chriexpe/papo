@@ -25,6 +25,8 @@ struct ConversationPage: View {
     @State private var subject: ConversationSubject?
     @State private var topicShown = false
     @State private var headerHeight = ConversationTitle.room
+    /// Another page lies over this one, or something that took it out of the window.
+    @State private var isOutOfSight = false
     /// Something was presented over the page.
     @State private var isObscured = false
     @State private var unconfirmed: UnconfirmedMessage?
@@ -110,6 +112,15 @@ struct ConversationPage: View {
             .onChange(of: listed == nil) { _, isGone in
                 if !isGone { visit.listedAgain() }
             }
+            // Told at once: SwiftUI may wait with what else follows until the page is back.
+            .onAppear {
+                isOutOfSight = false
+                visit.isWatched = isWatched
+            }
+            .onDisappear {
+                isOutOfSight = true
+                visit.isWatched = false
+            }
             .onChange(of: isWatched, initial: true) { visit.isWatched = isWatched }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
             .onDisappear {
@@ -120,7 +131,8 @@ struct ConversationPage: View {
 
     /// Whether the reader can see messages arrive.
     private var isWatched: Bool {
-        phase == .active && !isObscured && !panel.isTall && !search.isOpen
+        phase == .active && !isOutOfSight && !isObscured && !panel.isTall
+            && !search.isOpen
     }
 
     // MARK: Layers

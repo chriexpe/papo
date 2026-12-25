@@ -1,3 +1,4 @@
+import Observation
 import PapoFFI
 import Testing
 
@@ -56,6 +57,31 @@ import Testing
                 #expect(standing.barrier(with: member) == .youBlocked)
                 try await direct.list.setBlocked(false, member, by: account)
                 try await eventually { standing.barrier(with: member) == nil }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anEndingBlockBarsUntilTheConversationIsBack() async throws {
+        try await withProofServer { proof, session in
+            try await withStanding(proof, session) { standing, direct, account, member in
+                try await direct.list.setBlocked(true, member, by: account)
+                _ = try await proof.setDirectConversations(server: .primary, members: [])
+                try await eventually { direct.ids.isEmpty }
+
+                var wasOpenWithoutConversation = false
+                let watching = Task {
+                    for await (isBarred, isListed) in Observations({
+                        (standing.barrier(with: member) != nil, !direct.ids.isEmpty)
+                    }) where !isBarred && !isListed {
+                        wasOpenWithoutConversation = true
+                    }
+                }
+                try await direct.list.setBlocked(false, member, by: account)
+                #expect(standing.barrier(with: member) == nil && !direct.ids.isEmpty)
+                watching.cancel()
+                await watching.value
+                #expect(!wasOpenWithoutConversation)
             }
         }
     }

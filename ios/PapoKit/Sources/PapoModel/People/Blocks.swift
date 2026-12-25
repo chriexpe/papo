@@ -9,14 +9,17 @@ public import PapoFFI
 @Observable
 public final class Blocks {
     private var people: Set<String> = []
-    /// Whose block is on its way to the server, or being taken back there.
-    private var changing: Set<String> = []
+    /// The people whose block is being changed, with whether they will be blocked then.
+    private var changing: [String: Bool] = [:]
 
     public init() {}
 
     public func contains(_ userId: String) -> Bool { people.contains(userId) }
 
-    public func isChanging(_ userId: String) -> Bool { changing.contains(userId) }
+    public func isChanging(_ userId: String) -> Bool { changing[userId] != nil }
+
+    /// Whether this person's block is being taken back.
+    func isEnding(_ userId: String) -> Bool { changing[userId] == false }
 
     /// Everyone who is blocked, by ID.
     var all: Set<String> { people }
@@ -33,12 +36,16 @@ public final class Blocks {
         }
     }
 
-    /// Blocks this person, or takes the block back. Gives false, and asks nobody, when it is so
-    /// already or while an earlier change is on its way. Throws when the server did not take it, or
-    /// did not answer.
-    func set(_ isBlocked: Bool, _ userId: String, by session: FfiSession) async throws -> Bool {
-        guard contains(userId) != isBlocked, changing.insert(userId).inserted else { return false }
-        defer { changing.remove(userId) }
+    /// Blocks this person, or takes the block back. What the server took is followed by
+    /// `afterwards`, with which the change ends. Does nothing when it is so already or while an
+    /// earlier change is on its way. Throws when the server did not take it, or did not answer.
+    func set(
+        _ isBlocked: Bool, _ userId: String, by session: FfiSession,
+        afterwards: () async -> Void
+    ) async throws {
+        guard contains(userId) != isBlocked, !isChanging(userId) else { return }
+        changing[userId] = isBlocked
+        defer { changing[userId] = nil }
         let operations = session.operations()
         if isBlocked {
             _ = try await operations.blockUser(userId: userId)
@@ -47,6 +54,6 @@ public final class Blocks {
             _ = try await operations.unblockUser(userId: userId)
             people.remove(userId)
         }
-        return true
+        await afterwards()
     }
 }

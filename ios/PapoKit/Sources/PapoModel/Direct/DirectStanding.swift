@@ -11,7 +11,7 @@ import PapoFFI
 public final class DirectStanding {
     /// Why nobody can write.
     public enum Barrier: Equatable, Sendable {
-        /// This account blocks the person.
+        /// This account blocks the person, or did until just now and the conversation is not back.
         case youBlocked
         /// The server refuses. It does not say who of the two blocks the other.
         case refused
@@ -31,7 +31,9 @@ public final class DirectStanding {
     /// nil for a channel, which nobody can be blocked from in this way.
     public func barrier(with person: String?) -> Barrier? {
         guard let person else { return nil }
-        if account.blocks.contains(person) { return .youBlocked }
+        if account.blocks.contains(person) || account.blocks.isEnding(person) {
+            return .youBlocked
+        }
         return isRefused ? .refused : nil
     }
 

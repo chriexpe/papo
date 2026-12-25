@@ -1,0 +1,26 @@
+//! The menu that opens when a message is held, for the journeys that choose something in it.
+
+import XCTest
+
+extension Journey {
+    /// Holds `element` until its menu is there and `choice` in it. A busy Mac can miss a hold, so
+    /// there are three. Says whether it came.
+    func hold(_ element: XCUIElement, for choice: XCUIElement) -> Bool {
+        for attempt in 1...3 {
+            element.press(forDuration: 1)
+            if choice.waitForExistence(timeout: 10) { return true }
+            keep("no menu after hold \(attempt)")
+        }
+        return false
+    }
+
+    /// Chooses `name` in the menu of `message`, and keeps how the menu looked. Without it the journey
+    /// ends here.
+    func choose(_ name: String, in stop: String, of message: XCUIElement) throws {
+        let choice = app.buttons[name]
+        XCTAssert(hold(message, for: choice), "\(stop) opens")
+        try see(stop, choice)
+        choice.tap()
+        XCTAssert(choice.waitForNonExistence(timeout: patience), "\(stop) closes")
+    }
+}

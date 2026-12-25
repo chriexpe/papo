@@ -95,6 +95,7 @@ struct ViewerPage: View {
     ) -> some View {
         PictureNote(icon: icon, words: words, button: button, action: action)
             .frame(height: 200)
+            .accessibilityIdentifier("viewer-note")
     }
 
     private func sharpen() async {

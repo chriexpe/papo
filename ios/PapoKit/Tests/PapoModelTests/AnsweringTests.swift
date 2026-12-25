@@ -72,10 +72,11 @@ import Testing
     func aLoadedMessageIsKnownAtOnceAsItIsWhenLookedUp() async throws {
         try await withConversation { _, _, window, _ in
             let row = try #require(window.newestMessage)
-            guard case .known(let author, let avatar, let snippet) = await window.original(row.id),
-                case .known(let ownAuthor, let ownAvatar, let ownSnippet) = window.loadedOriginal(row.id)
+            let lookedUp = await window.original(row.id)
+            guard case .known(let author, let avatar, let snippet) = lookedUp,
+                case .known(let atOnce, let picture, let words) = window.loadedOriginal(row.id)
             else { throw NeverHappened(line: #line) }
-            #expect(ownAuthor == author && ownAvatar == avatar && ownSnippet == snippet)
+            #expect(atOnce == author && picture == avatar && words == snippet)
             #expect(window.loadedOriginal("0b6f5f8e-2a3c-4d1e-9f00-1234567890ab") == nil)
         }
     }

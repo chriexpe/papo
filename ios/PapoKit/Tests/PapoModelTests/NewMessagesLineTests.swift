@@ -15,7 +15,8 @@ import Testing
     }
 
     @Test func itStandsAboveTheFirstMessageAfterTheMark() {
-        let line = NewMessagesLine().showing([row("1"), unread, row("2"), row("3")], seesNewest: true)
+        let line = NewMessagesLine()
+            .showing([row("1"), unread, row("2"), row("3")], seesNewest: true)
         #expect(line.messageId == "2")
     }
 

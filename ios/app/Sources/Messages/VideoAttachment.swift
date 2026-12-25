@@ -1,5 +1,4 @@
-//! A video that someone attached. A tap plays it in its place, with Apple's buttons, one of which
-//! fills the screen.
+//! A video that someone attached. A tap plays it in its place, with Apple's buttons.
 
 import PapoFFI
 import PapoModel

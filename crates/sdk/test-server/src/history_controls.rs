@@ -48,6 +48,19 @@ impl TestServer {
         self.seed_messages(&seed.channel_id, messages).await
     }
 
+    /// What the history holds of a message now, without the own reactions of any account.
+    /// # Errors
+    /// Returns [`Error::Configuration`] for an invalid or missing message UUID.
+    pub async fn message(&self, message_id: &str) -> Result<Message, Error> {
+        let id = uuid(message_id)?;
+        let state = self.state.lock().await;
+        state
+            .history
+            .message(id)
+            .cloned()
+            .ok_or(Error::Configuration)
+    }
+
     /// Adds one authoritative message and emits the backend's `message` event to readers.
     /// Existing embeds follow in a separate `message_embeds_update`, as in the backend.
     /// Reaction summaries and own reactions are not invented in either event. In a direct

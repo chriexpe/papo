@@ -47,6 +47,12 @@ pub use link_preview::{
 };
 mod provider_player;
 pub use provider_player::{PLAYER_ASPECT, PlayerKind, PlayerProvider, ProviderPlayer};
+mod look;
+pub use look::{
+    Accent, Background, BackgroundColour, BackgroundPreset, HighlightHues, LookChoice,
+    MAX_BACKGROUND_COLOURS, PhoneLook, PhonePalette, Rgb, Theme, accent_swatch, background_swatch,
+    hue_swatch,
+};
 mod media_box;
 mod media_cache;
 pub use media_box::{

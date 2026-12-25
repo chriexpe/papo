@@ -268,6 +268,9 @@ public final class ConversationVisit {
 
     private func send(to place: ListPlace) {
         stage?.window.readingInterrupted()
+        // The list tells where it is once it is there. The rows it leaves would count as read when
+        // what covers them goes in this step, and as where the reader scrolled from.
+        drawn = nil
         move = ListMove(place: place, number: (move?.number ?? 0) + 1)
     }
 

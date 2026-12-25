@@ -286,9 +286,11 @@ struct ConversationPage: View {
 
     // MARK: Actions
 
-    /// What the title unfolded would lie over the message that this goes to.
+    /// What the title unfolded would lie over the message that this goes to, as would a tall panel,
+    /// also over the way there. A low one leaves the messages where they are.
     private func go(_ travel: () -> Void) {
         withAnimation(reducesMotion ? .smooth : .bouncy(duration: 0.45)) { topicShown = false }
+        panel.resize(toTall: false)
         travel()
     }
 

@@ -4,8 +4,8 @@ import PapoFFI
 
 @testable import PapoModel
 
-/// Stands in for the list on screen: it shows ten rows, opens where the visit says, and goes where
-/// it is sent at once.
+/// Stands in for the list on screen: it opens where the visit says, and goes where it is sent at
+/// once.
 @MainActor
 final class VisitScreen {
     enum Place: Equatable {
@@ -15,6 +15,11 @@ final class VisitScreen {
 
     /// What the list shows from.
     private(set) var place = Place.at(.newest) {
+        didSet { draw() }
+    }
+
+    /// How many rows it shows. Fewer with a keyboard under them.
+    var rowsThatFit = 10 {
         didSet { draw() }
     }
 
@@ -67,16 +72,18 @@ final class VisitScreen {
         let first =
             switch place {
             case .oldest: 0
-            case .at(.newest): max(0, count - 10)
+            case .at(.newest): max(0, count - rowsThatFit)
             case .at(.message(let id)):
-                min(image.rows.firstIndex { $0.id == .message(id) } ?? 0, max(0, count - 10))
+                min(
+                    image.rows.firstIndex { $0.id == .message(id) } ?? 0,
+                    max(0, count - rowsThatFit))
             }
         let places = image.rows.enumerated().map { index, row in
             RowPlace(index: index, id: row.id, top: Double(index), bottom: Double(index + 1))
         }
         let shown = ShownRows(
-            of: places, visible: Double(first)..<Double(first + 10), covered: 0)
-        visit.drew(image, shown, atEnd: first + 10 >= count, in: window)
+            of: places, visible: Double(first)..<Double(first + rowsThatFit), covered: 0)
+        visit.drew(image, shown, atEnd: first + rowsThatFit >= count, in: window)
     }
 }
 

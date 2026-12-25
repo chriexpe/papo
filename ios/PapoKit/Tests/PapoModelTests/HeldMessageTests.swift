@@ -31,12 +31,28 @@ import Testing
     func aJumpThatArrivesDoesNotTakeTheMessageAway() async throws {
         try await withHeldMessage { _, visit, held, all in
             let window = visit.stage?.window
-            #expect(held.row(in: window) != nil && !held.isGone(from: window))
+            #expect(!held.isGone(from: window))
             visit.goToOriginal(all[5])
             try await eventually { visit.stage?.window !== window }
-            let other = visit.stage?.window
-            #expect(held.row(in: other) == nil && other?.timeline.image != nil)
+            let other = try #require(visit.stage?.window)
+            #expect(other.timeline.image != nil && other.message(held.id) == nil)
             #expect(!held.isGone(from: other))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aJumpThatArrivesDoesNotUndoWhatBecameOfTheMessage() async throws {
+        try await withHeldMessage { proof, visit, held, all in
+            let window = visit.stage?.window
+            #expect(held.row(in: window).reactions.isEmpty)
+            try await proof.keepReactions(server: .primary)
+            try await proof.react(
+                server: .primary, member: 1, messageId: held.id, emoji: .unicode(glyph: "🎉"),
+                add: true)
+            try await eventually { held.row(in: window).reactions.count == 1 }
+            visit.goToOriginal(all[5])
+            try await eventually { visit.stage?.window !== window }
+            #expect(held.row(in: visit.stage?.window).reactions.count == 1)
         }
     }
 

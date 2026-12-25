@@ -82,15 +82,14 @@ private struct MessageReactions: ViewModifier {
         content
             .sheet(item: $reactions.shown) { shown in
                 ReactorsPanel(
-                    row: shown.held.row(in: window) ?? shown.held.message, emoji: shown.emoji,
-                    account: account, actions: actions, person: $reactions.person,
-                    talkingTo: talkingTo
+                    row: shown.held.row(in: window), emoji: shown.emoji, account: account,
+                    actions: actions, person: $reactions.person, talkingTo: talkingTo
                 ) { reactions.shown = nil }
             }
             .sheet(item: $reactions.choosing) { held in
                 ReactionEmojiPanel(account: account) { emoji in
                     reactions.choosing = nil
-                    let message = held.row(in: window) ?? held.message
+                    let message = held.row(in: window)
                     model.outcomes.attempt(orReport: refusal) {
                         try await account.session.addReaction(emoji, on: message)
                     }
@@ -115,6 +114,6 @@ private struct MessageReactions: ViewModifier {
     /// at a profile, who then comes back to an empty list.
     private var nobodyIsLeft: Bool {
         guard reactions.person == nil, let held = reactions.shown?.held else { return false }
-        return held.isGone(from: window) || held.row(in: window)?.reactions.isEmpty == true
+        return held.isGone(from: window) || held.row(in: window).reactions.isEmpty
     }
 }

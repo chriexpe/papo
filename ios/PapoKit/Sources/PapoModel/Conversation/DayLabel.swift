@@ -19,6 +19,11 @@ public enum DayLabel: Equatable, Sendable {
             }
     }
 
+    /// The day of a moment where the person is.
+    public init(of moment: Date, now: Date, calendar: Calendar = .current) {
+        self.init(day: Self.day(of: moment, calendar), now: now, calendar: calendar)
+    }
+
     private static let secondsPerDay = 86_400.0
 
     /// The day of `moment` in the time zone of `calendar`.

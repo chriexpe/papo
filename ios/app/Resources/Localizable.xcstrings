@@ -119,6 +119,17 @@
         }
       }
     },
+    "%lld min read" : {
+      "comment" : "How long reading an article takes, in minutes.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min de leitura"
+          }
+        }
+      }
+    },
     "%lld more images" : {
       "comment" : "Those of an album that have no cell of their own. Also stands in “Uploading %@”",
       "localizations" : {
@@ -612,6 +623,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocupado"
+          }
+        }
+      }
+    },
+    "by %@" : {
+      "comment" : "Who wrote a post in a community.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por %@"
           }
         }
       }
@@ -2217,6 +2239,16 @@
         }
       }
     },
+    "Open in browser" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir no navegador"
+          }
+        }
+      }
+    },
     "Open link" : {
       "comment" : "A message's menu, for a link in its text",
       "localizations" : {
@@ -3209,6 +3241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta versão do Papo não consegue mostrar esta mensagem."
+          }
+        }
+      }
+    },
+    "This video can’t play here." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo não pode tocar aqui."
           }
         }
       }

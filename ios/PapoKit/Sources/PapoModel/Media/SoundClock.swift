@@ -29,6 +29,11 @@ public struct SoundClock: Equatable, Sendable {
     /// As on a player: "0:09", and with hours only for a sound that has them.
     public func place(in locale: Locale = .current) -> String { text(placeSeconds, locale) }
 
+    /// How long something lasts, written in the same way.
+    public static func length(ofSeconds seconds: Int, in locale: Locale = .current) -> String {
+        SoundClock(placeSeconds: 0, lengthSeconds: Double(seconds)).length(in: locale)
+    }
+
     public func length(in locale: Locale = .current) -> String { text(lengthSeconds, locale) }
 
     /// Only full seconds count, as on a clock.

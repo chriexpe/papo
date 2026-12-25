@@ -23,6 +23,11 @@ import Testing
         #expect(clock(5, of: 3725).length(in: american) == "1:02:05")
     }
 
+    @Test func aLengthAloneIsWrittenTheSameWay() {
+        #expect(SoundClock.length(ofSeconds: 754, in: american) == "12:34")
+        #expect(SoundClock.length(ofSeconds: 3725, in: american) == "1:02:05")
+    }
+
     @Test func aFingerLeadsToItsShareOfTheSound() {
         #expect(clock(3, of: 12).moved(toShare: 0.5) == clock(6, of: 12))
         #expect(clock(3, of: 12).share == 0.25)

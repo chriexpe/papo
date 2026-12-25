@@ -104,7 +104,7 @@ import Testing
     func aPictureOfAPageBecomesAFileThatSaysWhatItIs(page: FfiProofLinkCard) async throws {
         try await withCard(page, pictures: [.test("a.webp", mimeType: "image/webp")]) {
             session, row in
-            let picture = try #require(row.previews.first?.picture)
+            let picture = try #require(row.previews.first?.card?.pictures.first)
             try await withFolder { folder in
                 let file = try await session.file(of: .page(picture), in: folder)
                 #expect(file.url.lastPathComponent == "image.webp")

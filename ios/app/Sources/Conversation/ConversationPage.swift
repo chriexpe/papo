@@ -89,7 +89,7 @@ struct ConversationPage: View {
             }
             .shaded(by: search)
             .overlay(alignment: .top) { header }
-            .screenColour(.papoContent)
+            .screenGround(.content)
             .askingToSendTwice($unconfirmed) { unsent.sendAgain($0, accepting: .mayDuplicate) }
             .messageDeletion($deleting, in: channelId, of: account)
             .messageReactions(

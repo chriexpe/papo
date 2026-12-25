@@ -107,16 +107,20 @@ struct MessageListRow: View {
     private static let margin: CGFloat = 4
     static let cornerRadius: CGFloat = 18
 
-    /// Where that shape lies in the row. It leaves out the gap above a group, and goes a little past
-    /// the words, which fill the row.
-    static func shapeInsets(continuesGroup: Bool) -> EdgeInsets {
+    /// Where that shape lies in `row`.
+    static func shapeInsets(of row: ListRow) -> EdgeInsets {
+        shapeInsets(continuesGroup: row.continuesGroup && Look.drawn.messages.groupsMessages)
+    }
+
+    /// It leaves out the gap above a group, and goes a little past the words, which fill the row.
+    private static func shapeInsets(continuesGroup: Bool) -> EdgeInsets {
         let past: CGFloat = 5
         return EdgeInsets(
             top: gapAbove(continuesGroup) - past, leading: margin, bottom: -past, trailing: margin)
     }
 
     private static func gapAbove(_ continuesGroup: Bool) -> CGFloat {
-        continuesGroup ? 0 : MessageRowView.gapAboveGroup
+        continuesGroup ? 0 : Look.drawn.messages.gapAboveGroup
     }
 
     let row: ListRow
@@ -127,14 +131,14 @@ struct MessageListRow: View {
     let motion: ListMotion
     let model: AppModel
 
+    private var continuesGroup: Bool { row.continuesGroup && Look.drawn.messages.groupsMessages }
+
     var body: some View {
         TimelineRowView(
-            row: row.row, continuesGroup: row.continuesGroup, account: account, actions: actions
+            row: row.row, continuesGroup: continuesGroup, account: account, actions: actions
         )
         .overlay { lightOverIt }
-        .swipedToReply(
-            row.row.message?.id, gapAbove: Self.gapAbove(row.continuesGroup), by: swiped
-        )
+        .swipedToReply(row.row.message?.id, gapAbove: Self.gapAbove(continuesGroup), by: swiped)
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.listMotion, motion)
         .environment(\.starredMessage, row.row.message?.message)
@@ -147,7 +151,7 @@ struct MessageListRow: View {
             row.row.message.map { $0.id == light.messageId || $0.id == light.targetId } ?? false
         return RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
             .fill(Color.papoLink.opacity(isOn ? 0.12 : 0))
-            .padding(Self.shapeInsets(continuesGroup: row.continuesGroup))
+            .padding(Self.shapeInsets(continuesGroup: continuesGroup))
             .animation(.easeOut(duration: 0.3), value: isOn)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

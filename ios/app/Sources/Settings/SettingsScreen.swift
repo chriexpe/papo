@@ -20,7 +20,7 @@ struct SettingsScreen: View {
                     .environment(\.soughtSetting, sought)
                     .id(ObjectIdentifier(account))
             } else {
-                WithoutAccount(account: account, ground: .papoSidebar)
+                WithoutAccount(account: account, ground: .sidebar)
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -29,6 +29,9 @@ struct SettingsScreen: View {
     @ViewBuilder private func page(_ account: OpenAccount) -> some View {
         switch place {
         case .you: YouPage(account: account)
+        case .appearance: AppearanceSettings(account: account.id)
+        case .background: BackgroundSettings()
+        case .highlights: HighlightSettings()
         case .conversations: ConversationSettings()
         }
     }

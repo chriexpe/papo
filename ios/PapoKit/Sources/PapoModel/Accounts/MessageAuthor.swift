@@ -16,6 +16,13 @@ public struct MessageAuthor: Equatable, Sendable {
     public let personId: String?
 }
 
+extension MessageAuthor {
+    /// Somebody in a sample, whom no server knows.
+    public init(sample name: String) {
+        self.init(name: name, colour: nil, picture: nil, isApp: false, personId: nil)
+    }
+}
+
 extension People {
     public func author(of message: MessageRow) -> MessageAuthor {
         author(message.author, avatar: message.avatar)

@@ -20,7 +20,7 @@ struct ConversationScreen: View {
                 ConversationPage(account: account, channelId: channelId, message: message)
                     .id(ObjectIdentifier(account))
             } else {
-                WithoutAccount(account: account, ground: .papoContent)
+                WithoutAccount(account: account, ground: .content)
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)

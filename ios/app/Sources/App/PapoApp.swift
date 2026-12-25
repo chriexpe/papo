@@ -11,7 +11,6 @@ struct PapoApp: App {
     var body: some Scene {
         WindowGroup {
             LaunchView(launch: launch)
-                .tint(.papoLink)
         }
         // Not in a view: none of them is in the window while a file or a video fills the screen.
         .onChange(of: phase) { _, phase in launch.model?.entered(phase) }

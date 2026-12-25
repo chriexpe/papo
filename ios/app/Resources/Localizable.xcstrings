@@ -34,6 +34,17 @@
         }
       }
     },
+    "%@ Keep the old screenshots." : {
+      "comment" : "A sample message. The variable is @everyone",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Guardem as capturas antigas."
+          }
+        }
+      }
+    },
     "%@ leaves this phone. Your account and messages stay on the server." : {
       "comment" : "A server’s name",
       "localizations" : {
@@ -63,6 +74,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, %lld, incluindo você"
+          }
+        }
+      }
+    },
+    "%@, have you seen this?" : {
+      "comment" : "A sample message. The variable is the word that stands for a mention of the reader",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, você já viu isso?"
           }
         }
       }
@@ -427,6 +449,17 @@
         }
       }
     },
+    "@you" : {
+      "comment" : "Stands for a mention of the reader in a sample message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@você"
+          }
+        }
+      }
+    },
     "a channel" : {
       "comment" : "What comes after in: in a search",
       "localizations" : {
@@ -470,6 +503,16 @@
         }
       }
     },
+    "A sample conversation" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma conversa de exemplo"
+          }
+        }
+      }
+    },
     "About" : {
       "comment" : "In a profile: what someone wrote about themselves",
       "localizations" : {
@@ -477,6 +520,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sobre"
+          }
+        }
+      }
+    },
+    "Accent" : {
+      "comment" : "The colour of buttons and links",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaque"
           }
         }
       }
@@ -529,6 +583,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar"
+          }
+        }
+      }
+    },
+    "Add a colour" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar cor"
           }
         }
       }
@@ -700,12 +764,43 @@
         }
       }
     },
+    "Appearance" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aparência"
+          }
+        }
+      }
+    },
     "Apply" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aplicar"
+          }
+        }
+      }
+    },
+    "Arrange the colours in harmony" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organizar as cores em harmonia"
+          }
+        }
+      }
+    },
+    "As set on the iPhone" : {
+      "comment" : "The size of the text",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como definido no iPhone"
           }
         }
       }
@@ -823,6 +918,17 @@
         }
       }
     },
+    "Aurora" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurora"
+          }
+        }
+      }
+    },
     "Available" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -888,6 +994,16 @@
         }
       }
     },
+    "Background colour" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cor de fundo"
+          }
+        }
+      }
+    },
     "Block" : {
       "localizations" : {
         "pt-BR" : {
@@ -904,6 +1020,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Blocos de mensagens puladas"
+          }
+        }
+      }
+    },
+    "Blue" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azul"
           }
         }
       }
@@ -1064,6 +1190,58 @@
         }
       }
     },
+    "Colour" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cor"
+          }
+        }
+      }
+    },
+    "Colour %lld" : {
+      "comment" : "One of the colours of the background",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cor %lld"
+          }
+        }
+      }
+    },
+    "Colour strength" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intensidade da cor"
+          }
+        }
+      }
+    },
+    "Colours of mentions and replies" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores de menções e respostas"
+          }
+        }
+      }
+    },
+    "Comfortable" : {
+      "comment" : "Message spacing",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confortável"
+          }
+        }
+      }
+    },
     "Community members" : {
       "comment" : "The button that shows everyone on the server",
       "localizations" : {
@@ -1071,6 +1249,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Membros da comunidade"
+          }
+        }
+      }
+    },
+    "Compact" : {
+      "comment" : "Message spacing",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compacto"
           }
         }
       }
@@ -1805,6 +1994,17 @@
         }
       }
     },
+    "Custom" : {
+      "comment" : "A background colour that is none of the ready-made ones",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizada"
+          }
+        }
+      }
+    },
     "Delete" : {
       "comment" : "The button that deletes a message",
       "localizations" : {
@@ -1932,6 +2132,17 @@
         }
       }
     },
+    "Dusk" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crepúsculo"
+          }
+        }
+      }
+    },
     "Edit" : {
       "comment" : "A message's menu",
       "localizations" : {
@@ -1961,6 +2172,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editando mensagem"
+          }
+        }
+      }
+    },
+    "Ember" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brasa"
           }
         }
       }
@@ -2004,6 +2226,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encerra a sessão de @%@ neste aparelho."
+          }
+        }
+      }
+    },
+    "Everyone" : {
+      "comment" : "Messages to everyone in a server",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos"
+          }
+        }
+      }
+    },
+    "Extra compact" : {
+      "comment" : "Message spacing",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra compacto"
           }
         }
       }
@@ -2080,12 +2324,34 @@
         }
       }
     },
+    "Follow the system" : {
+      "comment" : "A theme that is light or dark as the iPhone is",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir o sistema"
+          }
+        }
+      }
+    },
     "Food and drink" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comida e bebida"
+          }
+        }
+      }
+    },
+    "Forest" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Floresta"
           }
         }
       }
@@ -2204,6 +2470,37 @@
         }
       }
     },
+    "Graphite" : {
+      "comment" : "A theme",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafite"
+          }
+        }
+      }
+    },
+    "Green" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde"
+          }
+        }
+      }
+    },
+    "Group consecutive messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrupar mensagens seguidas"
+          }
+        }
+      }
+    },
     "Hidden spoiler. Tap to reveal." : {
       "localizations" : {
         "pt-BR" : {
@@ -2264,6 +2561,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Segure para ver outras opções."
+          }
+        }
+      }
+    },
+    "Hue %lld°" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matiz %lld°"
+          }
+        }
+      }
+    },
+    "Hue %lld°, %@ vivid" : {
+      "comment" : "A colour of the background. The second variable is a percentage",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matiz %lld°, vivacidade %@"
+          }
+        }
+      }
+    },
+    "I prefer having more space between messages. Can I change just mine?" : {
+      "comment" : "A sample message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eu prefiro mais espaço entre as mensagens. Dá para mudar só o meu?"
           }
         }
       }
@@ -2330,6 +2659,27 @@
         }
       }
     },
+    "Indigo" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Índigo"
+          }
+        }
+      }
+    },
+    "Ink" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinta"
+          }
+        }
+      }
+    },
     "Invalid address." : {
       "localizations" : {
         "pt-BR" : {
@@ -2361,12 +2711,44 @@
         }
       }
     },
+    "Lagoon" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagoa"
+          }
+        }
+      }
+    },
     "Latest messages" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensagens mais novas"
+          }
+        }
+      }
+    },
+    "Less vivid" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos vivo"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "comment" : "A theme",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claro"
           }
         }
       }
@@ -2655,6 +3037,26 @@
         }
       }
     },
+    "Message highlights" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destaque de mensagens"
+          }
+        }
+      }
+    },
+    "Message spacing" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaçamento das mensagens"
+          }
+        }
+      }
+    },
     "Message to a person" : {
       "comment" : "In the empty field. The person’s name.",
       "localizations" : {
@@ -2668,6 +3070,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensagem para %@"
+          }
+        }
+      }
+    },
+    "Messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagens"
           }
         }
       }
@@ -2704,6 +3116,28 @@
         }
       }
     },
+    "Mono blue" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mono azul"
+          }
+        }
+      }
+    },
+    "Mono green" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mono verde"
+          }
+        }
+      }
+    },
     "More" : {
       "comment" : "Opens the buttons that the title has no room for",
       "localizations" : {
@@ -2721,6 +3155,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais emojis"
+          }
+        }
+      }
+    },
+    "More vivid" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais vivo"
+          }
+        }
+      }
+    },
+    "Moss" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Musgo"
           }
         }
       }
@@ -2796,6 +3251,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dê um nome ao seu servidor"
+          }
+        }
+      }
+    },
+    "Neutral" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neutro"
           }
         }
       }
@@ -2942,6 +3408,17 @@
         }
       }
     },
+    "Normal" : {
+      "comment" : "Message spacing",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal"
+          }
+        }
+      }
+    },
     "Not met yet" : {
       "comment" : "VoiceOver, for the rule under a new password",
       "localizations" : {
@@ -3024,6 +3501,17 @@
         }
       }
     },
+    "Of course." : {
+      "comment" : "A sample message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claro."
+          }
+        }
+      }
+    },
     "Off" : {
       "comment" : "VoiceOver, for a switch",
       "localizations" : {
@@ -3063,6 +3551,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Offline · mensagens salvas disponíveis"
+          }
+        }
+      }
+    },
+    "OLED" : {
+      "comment" : "A theme",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OLED"
           }
         }
       }
@@ -3265,6 +3764,16 @@
         }
       }
     },
+    "Orange" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laranja"
+          }
+        }
+      }
+    },
     "Original message deleted" : {
       "localizations" : {
         "pt-BR" : {
@@ -3380,6 +3889,17 @@
         }
       }
     },
+    "Pink" : {
+      "comment" : "An accent colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosa"
+          }
+        }
+      }
+    },
     "Pinned" : {
       "comment" : "Said for a moment after a message was pinned",
       "localizations" : {
@@ -3429,6 +3949,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A reprodução falhou. Toque para tentar novamente."
+          }
+        }
+      }
+    },
+    "Plum" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ameixa"
           }
         }
       }
@@ -3559,6 +4090,17 @@
         }
       }
     },
+    "Ready-made" : {
+      "comment" : "Background colours to choose from",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prontas"
+          }
+        }
+      }
+    },
     "Recent" : {
       "comment" : "GIFs that were sent lately.",
       "localizations" : {
@@ -3652,6 +4194,16 @@
         }
       }
     },
+    "Remove the selected colour" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover a cor selecionada"
+          }
+        }
+      }
+    },
     "Remove the username and password from the address." : {
       "localizations" : {
         "pt-BR" : {
@@ -3679,6 +4231,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Removido dos favoritos"
+          }
+        }
+      }
+    },
+    "Replies" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respostas"
           }
         }
       }
@@ -3763,6 +4325,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cargos"
+          }
+        }
+      }
+    },
+    "Rose" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosa"
+          }
+        }
+      }
+    },
+    "Sand" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Areia"
           }
         }
       }
@@ -4138,6 +4722,16 @@
         }
       }
     },
+    "Show avatars" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar avatares"
+          }
+        }
+      }
+    },
     "Show channel description" : {
       "localizations" : {
         "pt-BR" : {
@@ -4201,6 +4795,16 @@
         }
       }
     },
+    "Show times" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar horários"
+          }
+        }
+      }
+    },
     "Sign in" : {
       "localizations" : {
         "pt-BR" : {
@@ -4254,12 +4858,34 @@
         }
       }
     },
+    "Slate" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ardósia"
+          }
+        }
+      }
+    },
     "Smileys and people" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carinhas e pessoas"
+          }
+        }
+      }
+    },
+    "Soft light" : {
+      "comment" : "A theme",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claro suave"
           }
         }
       }
@@ -4327,6 +4953,17 @@
         }
       }
     },
+    "Sunset" : {
+      "comment" : "A ready-made background colour",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pôr do sol"
+          }
+        }
+      }
+    },
     "Symbols" : {
       "localizations" : {
         "pt-BR" : {
@@ -4367,6 +5004,16 @@
         }
       }
     },
+    "Teal" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Petróleo"
+          }
+        }
+      }
+    },
     "Text copied" : {
       "comment" : "Said by VoiceOver after a copy.",
       "localizations" : {
@@ -4378,12 +5025,33 @@
         }
       }
     },
+    "Text size" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamanho do texto"
+          }
+        }
+      }
+    },
     "That name is taken." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esse nome já está em uso."
+          }
+        }
+      }
+    },
+    "That’s the whole point." : {
+      "comment" : "A sample message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essa é a ideia."
           }
         }
       }
@@ -4414,6 +5082,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O começo de uma boa conversa."
+          }
+        }
+      }
+    },
+    "Theme" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tema"
+          }
+        }
+      }
+    },
+    "Theme, colours and spacing" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tema, cores e espaçamento"
           }
         }
       }
@@ -4834,6 +5522,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qual %@?"
+          }
+        }
+      }
+    },
+    "While it’s dark" : {
+      "comment" : "The theme for when the iPhone is dark",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto está escuro"
+          }
+        }
+      }
+    },
+    "While it’s light" : {
+      "comment" : "The theme for when the iPhone is light",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto está claro"
           }
         }
       }

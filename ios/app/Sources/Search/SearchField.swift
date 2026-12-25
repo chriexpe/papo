@@ -14,7 +14,9 @@ struct SearchField: View {
     var body: some View {
         // Read here: nothing else tells SwiftUI for sure that UIKit's field has to follow. Further out
         // it would draw what was found again with every letter.
-        WrittenField(text: search.text, search: search, account: account, prompt: prompt)
+        WrittenField(
+            text: search.text, search: search, account: account, prompt: prompt,
+            link: .papoLink)
     }
 }
 
@@ -23,6 +25,7 @@ private struct WrittenField: UIViewRepresentable {
     let search: MessageSearch
     let account: OpenAccount
     let prompt: String
+    let link: Color
 
     func makeCoordinator() -> Coordinator { Coordinator(search: search) }
 
@@ -39,6 +42,7 @@ private struct WrittenField: UIViewRepresentable {
 
     func updateUIView(_ field: FilterField, context: Context) {
         field.placeholder = prompt
+        field.tokenBackgroundColor = UIColor(link.opacity(0.24))
         field.show(text) { [account] filter in filter.words(in: account) }
     }
 
@@ -98,7 +102,6 @@ final class FilterField: UISearchTextField {
         leftView = nil
         font = .preferredFont(forTextStyle: .body)
         adjustsFontForContentSizeCategory = true
-        tokenBackgroundColor = UIColor(Color.papoLink.opacity(0.24))
         allowsCopyingTokens = false
         clearButtonMode = .always
         returnKeyType = .search

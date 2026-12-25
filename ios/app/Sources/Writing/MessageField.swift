@@ -25,7 +25,7 @@ struct MessageField: View {
     }
 
     var body: some View {
-        let fonts = WrittenFonts(textSize)
+        let fonts = WrittenFonts(textSize, in: Look.drawn.colours)
         let named = account.emojis.named(in: composer.text)
         let pictures = pictures(of: named, in: fonts)
         WritingRoom(

@@ -42,6 +42,8 @@ struct YouPage: View {
     private var places: some View {
         Section("App") {
             link(
+                .appearance, line: String(localized: "Theme, colours and spacing"), icon: "palette")
+            link(
                 .conversations, line: String(localized: "What shows while you read"), icon: "chat")
         }
     }

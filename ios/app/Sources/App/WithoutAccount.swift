@@ -7,7 +7,7 @@ import SwiftUI
 /// Says why there is no page. Signing in again is done in Chats.
 struct WithoutAccount: View {
     let account: FfiAccountId
-    let ground: Color
+    let ground: ScreenGround
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -31,7 +31,7 @@ struct WithoutAccount: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .screenColour(ground)
+        .screenGround(ground)
         .task {
             // Kept when the person comes back from another place: a new one knows of no earlier try.
             let standing = standing ?? AccountStanding(client: model.client, account: account)

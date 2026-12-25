@@ -33,9 +33,26 @@ struct MessageHeading: View {
             // Very large, a day with its time is wider than any iPhone.
             .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: true)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        // Combined, iOS 26 leaves the button out, and with it the name.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spoken))
+        .accessibilityAddTraits(opensPerson == nil ? .isHeader : [.isHeader, .isButton])
+        .accessibilityAction { opensPerson?() }
         .accessibilityIdentifier("author")
+    }
+
+    private var spoken: String {
+        [
+            author.shownName,
+            author.isApp ? String(localized: "APP") : nil,
+            sentAt?.formatted(showsDay ? .messageDay : .messageTime),
+            isEdited ? String(localized: "edited") : nil,
+        ].compactMap(\.self).joined(separator: ", ")
+    }
+
+    private var opensPerson: (() -> Void)? {
+        guard let openPerson, let person = author.personId else { return nil }
+        return { openPerson(person) }
     }
 
     @ViewBuilder private var name: some View {
@@ -43,13 +60,9 @@ struct MessageHeading: View {
             .fontWeight(.semibold)
             .foregroundStyle(author.colour.map(Color.init(chosen:)) ?? .primary)
             .lineLimit(1)
-        if let openPerson, let person = author.personId {
-            Button {
-                openPerson(person)
-            } label: {
-                name.contentShape(.rect.inset(by: -8))
-            }
-            .buttonStyle(.plain)
+        if let opensPerson {
+            Button(action: opensPerson) { name.contentShape(.rect.inset(by: -8)) }
+                .buttonStyle(.plain)
         } else {
             name
         }

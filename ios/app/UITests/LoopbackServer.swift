@@ -29,6 +29,8 @@ final class LoopbackServer: Sendable {
     }
 
     let address: String
+    /// Of another server beside it, which the app can add and where nobody can sign in.
+    let otherAddress: String
     /// How the newest message of its first channel begins.
     let newestMessage: String
 
@@ -46,6 +48,7 @@ final class LoopbackServer: Sendable {
             throw LoopbackServerError.noAddress
         }
         address = "http://127.0.0.1:\(try Door.open(to: UInt16(port)))"
+        otherAddress = saved[1].address
         newestMessage = "Message \(messages - 1):"
     }
 

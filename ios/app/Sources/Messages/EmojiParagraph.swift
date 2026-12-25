@@ -75,7 +75,9 @@ struct EmojiParagraph: View {
     }
 
     private func text(_ runs: [MessageText.Run]) -> Text {
-        Text(AttributedString(runs, names: style.names, hiding: hidden))
+        Text(
+            AttributedString(
+                runs, names: style.names, hiding: hidden, leadsToPeople: style.leadsToPeople))
     }
 
     private func text(_ square: UIImage, named name: String, isHidden: Bool) -> Text {

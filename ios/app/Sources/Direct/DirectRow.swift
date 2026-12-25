@@ -1,4 +1,5 @@
-//! One direct conversation in Direct's list: who it is with, and what was not read yet.
+//! One direct conversation in Direct's list: who it is with, and what was not read yet. A tap opens
+//! it, and one on the picture the person's profile.
 
 import PapoFFI
 import PapoModel
@@ -6,6 +7,7 @@ import SwiftUI
 
 struct DirectRow: View {
     let conversation: FfiDirectMessageItem
+    let openPerson: (PeopleShown) -> Void
 
     @Environment(AppModel.self) private var model
 
@@ -27,14 +29,26 @@ struct DirectRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("direct-row")
+        .accessibilityActions {
+            if let account { Button("View profile") { showProfile(account) } }
+        }
+        .overlay(alignment: .leading) {
+            if let account {
+                // As high as the row, and as far as the name.
+                Color.clear
+                    .frame(width: 62)
+                    .leading(to: conversation.userId) { _ in showProfile(account) }
+            }
+        }
+    }
+
+    private func showProfile(_ account: OpenAccount) {
+        openPerson(PeopleShown(account: account, person: conversation.userId))
     }
 
     /// Whose conversation it is needs saying only when there is another server.
     private var server: String? {
-        let servers = model.accounts.servers
-        guard servers.count > 1 else { return nil }
-        return servers.first { $0.id == conversation.account.serverId }
-            .map { model.face(of: $0).name }
+        model.hasSeveralServers ? model.serverName(of: conversation.account) : nil
     }
 }
 

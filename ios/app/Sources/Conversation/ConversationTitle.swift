@@ -12,6 +12,7 @@ struct ConversationTitle: View {
     @Binding var topicShown: Bool
     /// Nil for a conversation that is gone.
     let showPins: (() -> Void)?
+    let showPeople: () -> Void
     let back: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -26,6 +27,8 @@ struct ConversationTitle: View {
                     IconButton("pin", "Pinned messages", action: showPins)
                         .accessibilityIdentifier("pins")
                 }
+                IconButton("members", "Community members", action: showPeople)
+                    .accessibilityIdentifier("people")
             }
             .padding(.horizontal, 5)
             .frame(minHeight: 54)

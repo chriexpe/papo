@@ -13,6 +13,9 @@ public enum ConversationPlace: Equatable, Sendable {
     case message(FfiHistoryCursor)
     /// As `message`, for one whose history this device has already.
     case messageId(String)
+    /// A message that this device may not have, such as a notification's: together with the newest
+    /// ones when it is not far from them, and at the newest one when it is not found.
+    case messageIfFound(String)
 }
 
 extension FfiSession {
@@ -76,6 +79,19 @@ extension FfiSession {
         func open(_ opening: FfiTimelineOpen) async throws -> FfiTimeline {
             try await openTimeline(channelId: channelId, opening: opening, config: config)
         }
+        func open(at messageId: String, saved: FfiReadingPosition?) async throws -> OpenedWindow {
+            do {
+                do {
+                    let window = try await open(.liveAt(messageId: messageId))
+                    return OpenedWindow(window: window, isLive: true, anchor: saved)
+                } catch FfiTimelineError.AnchorTooFar {
+                    let window = try await open(.focusedAt(messageId: messageId))
+                    return OpenedWindow(window: window, isLive: false, anchor: saved)
+                }
+            } catch FfiTimelineError.AnchorDeleted, FfiTimelineError.FocusMissing {
+                return OpenedWindow(window: try await open(.live), isLive: true)
+            }
+        }
         switch place {
         case .newest:
             return OpenedWindow(window: try await open(.live), isLive: true)
@@ -83,21 +99,13 @@ extension FfiSession {
             return OpenedWindow(window: try await open(.focused(cursor: cursor)), isLive: false)
         case .messageId(let id):
             return OpenedWindow(window: try await open(.focusedAt(messageId: id)), isLive: false)
+        case .messageIfFound(let id):
+            return try await open(at: id, saved: nil)
         case .lastRead:
             guard let saved = try readingPosition(channelId: channelId) else {
                 return OpenedWindow(window: try await open(.live), isLive: true)
             }
-            do {
-                do {
-                    let window = try await open(.liveAt(messageId: saved.messageId))
-                    return OpenedWindow(window: window, isLive: true, anchor: saved)
-                } catch FfiTimelineError.AnchorTooFar {
-                    let window = try await open(.focusedAt(messageId: saved.messageId))
-                    return OpenedWindow(window: window, isLive: false, anchor: saved)
-                }
-            } catch FfiTimelineError.AnchorDeleted, FfiTimelineError.FocusMissing {
-                return OpenedWindow(window: try await open(.live), isLive: true)
-            }
+            return try await open(at: saved.messageId, saved: saved)
         }
     }
 }

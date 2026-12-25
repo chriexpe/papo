@@ -15,6 +15,38 @@ public enum ConversationContent: Equatable, Sendable {
     case closed(FfiHistoryClosedReason)
 }
 
+extension ConversationContent {
+    /// `window` is the one on screen, nil until the first one has rows, and `failure` why it does not
+    /// come. The rest is as `ConversationVisit.content` says.
+    @MainActor init(
+        of window: ConversationWindow?, failure: (any Error)?, during trouble: ConnectionTrouble?,
+        isListed: Bool
+    ) {
+        if let window {
+            if let reason = window.timeline.closedReason {
+                self = .closed(reason)
+                return
+            }
+            if window.timeline.image?.isEmpty != true {
+                self = .messages
+                return
+            }
+            if window.isKnownEmpty {
+                self = .empty
+                return
+            }
+        } else if let reason = failure?.closedReason ?? (isListed ? nil : .notFound) {
+            self = .closed(reason)
+            return
+        }
+        if trouble == .offline {
+            self = .unreachable
+        } else {
+            self = failure == nil ? .opening : .failed
+        }
+    }
+}
+
 extension FfiHistoryClosedReason {
     /// Whether opening the conversation again could work.
     public var mayPass: Bool {

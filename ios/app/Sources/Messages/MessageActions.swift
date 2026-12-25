@@ -17,6 +17,9 @@ struct MessageActions {
     /// Goes to the message that the row answers, by its server ID.
     let openOriginal: (_ messageId: String) -> Void
 
+    /// Shows the profile of someone the server knows.
+    let openPerson: (_ userId: String) -> Void
+
     /// Opens a link from a menu, which has closed by then and cannot say that it did not work.
     let openLink: (_ url: URL) -> Void
 

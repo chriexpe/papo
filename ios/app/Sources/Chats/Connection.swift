@@ -48,7 +48,7 @@ struct Reconnecting: View {
     }
 }
 
-private struct RetryButton: View {
+struct RetryButton: View {
     let retry: () -> Void
 
     var body: some View {

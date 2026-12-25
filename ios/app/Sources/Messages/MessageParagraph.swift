@@ -28,7 +28,9 @@ struct MessageParagraph: View {
 
     @ViewBuilder private func words(hiding hidden: Set<Int>) -> some View {
         if runs.emoji.isEmpty {
-            Text(AttributedString(runs, names: style.names, hiding: hidden))
+            Text(
+                AttributedString(
+                    runs, names: style.names, hiding: hidden, leadsToPeople: style.leadsToPeople))
         } else {
             EmojiParagraph(runs: runs, style: style, hidden: hidden)
         }

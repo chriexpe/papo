@@ -10,7 +10,7 @@ struct DayHeading: View {
     var body: some View {
         // Today becomes yesterday while the conversation is open.
         TimelineView(.everyMinute) { context in
-            words(DayLabel(day: day, now: context.date))
+            Text(verbatim: DayLabel(day: day, now: context.date).words)
         }
         .font(.subheadline)
         .foregroundStyle(Color.papoMuted)
@@ -19,12 +19,14 @@ struct DayHeading: View {
         .padding(16)
         .accessibilityAddTraits(.isHeader)
     }
+}
 
-    private func words(_ label: DayLabel) -> Text {
-        switch label {
-        case .today: Text("Today")
-        case .yesterday: Text("Yesterday")
-        case .date(let midnight): Text(verbatim: midnight.formatted(Self.date))
+extension DayLabel {
+    var words: String {
+        switch self {
+        case .today: String(localized: "Today")
+        case .yesterday: String(localized: "Yesterday")
+        case .date(let midnight): midnight.formatted(Self.date)
         }
     }
 

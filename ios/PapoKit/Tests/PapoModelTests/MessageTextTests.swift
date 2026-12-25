@@ -25,6 +25,11 @@ import Testing
             style: FfiTextStyle(bold: false, italic: false, strikethrough: false))
     }
 
+    @Test func onlySomeoneWithANameIsKnown() {
+        #expect(names.knows("ana") && names["ana"] == "@Ana")
+        #expect(!names.knows("bo") && names["bo"] == "@unknown")
+    }
+
     @Test func runsKeepTheirStyleAndWhereTheyLead() throws {
         let runs = paragraph(text("plain **bold** `code` [a link](https://papo.example/a)"))
         #expect(runs.first { $0.isBold }?.content == .text("bold"))
@@ -36,6 +41,11 @@ import Testing
 
     @Test func aLinkThatIsNotSafeIsOnlyText() {
         #expect(paragraph(text("[a link](javascript:alert)")).allSatisfy { $0.link == nil })
+    }
+
+    @Test func nobodyCanWriteALinkThatOpensAProfile() throws {
+        let person = try #require(PersonLink.url(to: "ana"))
+        #expect(paragraph(text("[a link](\(person))")).allSatisfy { $0.link == nil })
     }
 
     @Test func linesThatLookTheSameAreOneRun() {

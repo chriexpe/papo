@@ -33,6 +33,7 @@ struct ConversationPage: View {
     @State private var pins: ConversationPins
     /// The message that what is written is about.
     @State private var target: String?
+    @State private var people: PeopleShown?
     @FocusState private var isWriting: Bool
 
     /// A message that may have arrived, while the person decides whether to send it again.
@@ -41,12 +42,13 @@ struct ConversationPage: View {
         let id: String
     }
 
-    init(account: OpenAccount, channelId: String) {
+    init(account: OpenAccount, channelId: String, message: String?) {
         self.account = account
         self.channelId = channelId
         composer = try? account.composers.composer(for: channelId)
         _visit = State(
-            initialValue: ConversationVisit(session: account.session, channelId: channelId))
+            initialValue: ConversationVisit(
+                session: account.session, channelId: channelId, at: message))
         _allowances = State(
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
         _pins = State(initialValue: ConversationPins(of: account, channelId: channelId))
@@ -99,6 +101,7 @@ struct ConversationPage: View {
             ) { message in
                 go { visit.goToPinned(message) }
             }
+            .peoplePanel($people)
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
             .onChange(of: listed, initial: true) {
@@ -223,7 +226,8 @@ struct ConversationPage: View {
             TopPill {
                 ConversationTitle(
                     subject: subject, topicShown: $topicShown,
-                    showPins: content.canBeWrittenIn ? { pins.showPanel() } : nil
+                    showPins: content.canBeWrittenIn ? { pins.showPanel() } : nil,
+                    showPeople: { showPeople() }
                 ) { dismiss() }
             }
             if let trouble {
@@ -285,6 +289,7 @@ struct ConversationPage: View {
                 startWriting(saying: String(localized: "Editing message"))
             },
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
+            openPerson: showPeople,
             openLink: { url in
                 openURL(url) { isOpened in
                     guard !isOpened else { return }
@@ -319,6 +324,13 @@ struct ConversationPage: View {
                 visit.stage?.window.showsLoading(direction) ?? true
             },
             retryGap: { gap in visit.stage?.window.retry(gap) })
+    }
+
+    /// Without somebody, everyone on the server.
+    private func showPeople(_ person: String? = nil) {
+        people = PeopleShown(
+            account: account, person: person,
+            talkingTo: model.direct[account.id, channelId]?.userId)
     }
 
     /// Gives the field the focus. `subject` is what is written about from now on. VoiceOver would not

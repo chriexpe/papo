@@ -30,6 +30,7 @@ struct MessageRowView: View {
                 Color.clear.frame(width: 44, height: 1)
             } else {
                 Tile(name: author.shownName, size: 44, picture: author.picture, account: account)
+                    .leading(to: author.personId, open: actions?.openPerson)
             }
             VStack(alignment: .leading, spacing: 4) {
                 if !continuesGroup { heading(author, menu) }
@@ -41,6 +42,7 @@ struct MessageRowView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, highlight == nil ? 1 : 6)
         .accessibilityActions { if let menu { MessageSpokenActions(menu: menu) } }
+        .peopleInText(open: actions?.openPerson)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(highlight?.colour ?? .clear, in: shape)
         .padding(.horizontal, 4)
@@ -50,7 +52,8 @@ struct MessageRowView: View {
     private func heading(_ author: MessageAuthor, _ menu: MessageMenu?) -> some View {
         HStack(spacing: 8) {
             MessageHeading(
-                author: author, sentAt: row.sentAt, isEdited: row.isEdited, showsDay: showsDay)
+                author: author, sentAt: row.sentAt, isEdited: row.isEdited, showsDay: showsDay,
+                openPerson: actions?.openPerson)
             if let menu, !menu.groups.isEmpty { MessageMenuButton(menu: menu) }
         }
     }
@@ -60,7 +63,8 @@ struct MessageRowView: View {
             ReplyBox(reply: reply, people: account.people, open: actions?.openOriginal)
         }
         if !row.hidesText, !row.text.blocks.isEmpty {
-            MessageTextView(text: row.text, names: names, account: account)
+            MessageTextView(
+                text: row.text, names: names, account: account, leadsToPeople: actions != nil)
         }
         if continuesGroup, row.isEdited {
             EditedLine(sentAt: row.sentAt)

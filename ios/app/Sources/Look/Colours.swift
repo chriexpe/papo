@@ -24,6 +24,11 @@ extension Color {
     static let papoWarningText = Color(dark: 0xE3BE80, light: 0x865725)
     static let papoSuccessText = Color(dark: 0x87C293, light: 0x397247)
 
+    /// Someone's presence. Offline is `papoMuted`.
+    static let papoAvailable = Color(dark: 0x3FC168, light: 0x00913B)
+    static let papoAway = Color(dark: 0xE7AC2A, light: 0xA97100)
+    static let papoBusy = Color(dark: 0xF4514F, light: 0xDE3B3D)
+
     /// Behind white initials, one for each of `NameTile`'s colours.
     static let papoNames = [0x4675A4, 0x9D6044, 0x7168A3, 0x3B825F, 0x9F5B5C, 0x118186]
         .map { Color(dark: $0, light: $0) }

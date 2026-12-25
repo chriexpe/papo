@@ -16,6 +16,8 @@ public struct MentionNames: Hashable, Sendable {
     /// With the @ before it.
     public subscript(userId: String) -> String { names[userId].map { "@" + $0 } ?? nobody }
 
+    public func knows(_ userId: String) -> Bool { names[userId] != nil }
+
     public static let everyone = "@everyone"
 }
 

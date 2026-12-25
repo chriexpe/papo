@@ -294,6 +294,17 @@
         }
       }
     },
+    "About" : {
+      "comment" : "In a profile: what someone wrote about themselves",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre"
+          }
+        }
+      }
+    },
     "Access expired. Enter the password again." : {
       "localizations" : {
         "pt-BR" : {
@@ -310,6 +321,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contas"
+          }
+        }
+      }
+    },
+    "Activity" : {
+      "comment" : "The place that lists the notifications.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atividade"
           }
         }
       }
@@ -372,6 +394,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar servidor"
+          }
+        }
+      }
+    },
+    "All" : {
+      "comment" : "In Activity: every notification, beside Mentions and Direct.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo"
+          }
+        }
+      }
+    },
+    "All quiet for now" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo tranquilo por enquanto"
           }
         }
       }
@@ -489,12 +532,45 @@
         }
       }
     },
+    "Available" : {
+      "comment" : "Someone’s presence",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponível"
+          }
+        }
+      }
+    },
+    "Away" : {
+      "comment" : "Someone’s presence",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausente"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voltar"
+          }
+        }
+      }
+    },
+    "Busy" : {
+      "comment" : "Someone’s presence",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocupado"
           }
         }
       }
@@ -582,6 +658,17 @@
         }
       }
     },
+    "Community members" : {
+      "comment" : "The button that shows everyone on the server",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membros da comunidade"
+          }
+        }
+      }
+    },
     "Connect" : {
       "localizations" : {
         "pt-BR" : {
@@ -643,6 +730,16 @@
         }
       }
     },
+    "Conversation unavailable" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversa indisponível"
+          }
+        }
+      }
+    },
     "Copied" : {
       "localizations" : {
         "pt-BR" : {
@@ -659,6 +756,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Endereço copiado"
+          }
+        }
+      }
+    },
+    "Copied username" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuário copiado"
           }
         }
       }
@@ -726,6 +833,16 @@
         }
       }
     },
+    "Copy username" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar usuário"
+          }
+        }
+      }
+    },
     "Could not queue message" : {
       "localizations" : {
         "pt-BR" : {
@@ -789,12 +906,32 @@
         }
       }
     },
+    "Couldn’t load notifications" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar as notificações"
+          }
+        }
+      }
+    },
     "Couldn’t load the pinned messages." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para carregar as mensagens fixadas."
+          }
+        }
+      }
+    },
+    "Couldn’t load the whole profile." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para carregar o perfil inteiro."
           }
         }
       }
@@ -815,6 +952,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para carregar quem reagiu."
+          }
+        }
+      }
+    },
+    "Couldn’t mark it as read." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para marcar como lida."
           }
         }
       }
@@ -846,6 +993,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível abrir a mensagem original"
+          }
+        }
+      }
+    },
+    "Couldn’t open the conversation." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para abrir a conversa."
           }
         }
       }
@@ -1126,6 +1283,17 @@
         }
       }
     },
+    "direct message" : {
+      "comment" : "Under a person’s name in Activity: where their message is.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mensagem direta"
+          }
+        }
+      }
+    },
     "Discard" : {
       "localizations" : {
         "pt-BR" : {
@@ -1400,6 +1568,17 @@
         }
       }
     },
+    "in #%@" : {
+      "comment" : "Under a person’s name in Activity: the channel that their message is in.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "em #%@"
+          }
+        }
+      }
+    },
     "Invalid address." : {
       "localizations" : {
         "pt-BR" : {
@@ -1462,6 +1641,16 @@
         }
       }
     },
+    "Load older notifications" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar notificações anteriores"
+          }
+        }
+      }
+    },
     "Loading earlier unread messages…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1478,6 +1667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando mensagens"
+          }
+        }
+      }
+    },
+    "Loading notifications" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando notificações"
           }
         }
       }
@@ -1512,12 +1711,44 @@
         }
       }
     },
+    "Mark notification as read" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar notificação como lida"
+          }
+        }
+      }
+    },
+    "Marks the notifications that are loaded so far." : {
+      "comment" : "What VoiceOver says of the button that marks all as read.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca as notificações carregadas até agora."
+          }
+        }
+      }
+    },
     "Media unavailable" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mídia indisponível"
+          }
+        }
+      }
+    },
+    "Member since %@" : {
+      "comment" : "In a profile. A date.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membro desde %@"
           }
         }
       }
@@ -1529,6 +1760,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mencionar %@"
+          }
+        }
+      }
+    },
+    "Mentions" : {
+      "comment" : "In Activity: notifications whose message names the person.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menções"
           }
         }
       }
@@ -1562,6 +1804,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensagem em %@"
+          }
+        }
+      }
+    },
+    "Message @%@" : {
+      "comment" : "In a profile: opens the direct conversation. The person’s username.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem para @%@"
           }
         }
       }
@@ -1630,6 +1883,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chegou agora? Crie uma conta"
+          }
+        }
+      }
+    },
+    "New message" : {
+      "comment" : "In Activity, for a message without a text, such as a picture.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova mensagem"
           }
         }
       }
@@ -1725,6 +1989,26 @@
         }
       }
     },
+    "Notifications from your signed-in servers will appear here." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As notificações dos servidores em que você entrou aparecerão aqui."
+          }
+        }
+      }
+    },
+    "Notifications to show" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificações a mostrar"
+          }
+        }
+      }
+    },
     "Off" : {
       "comment" : "VoiceOver, for a switch",
       "localizations" : {
@@ -1732,6 +2016,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desligado"
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "comment" : "Someone’s presence",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        }
+      }
+    },
+    "Offline · %lld" : {
+      "comment" : "Above the people who are not there. How many they are.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline · %lld"
           }
         }
       }
@@ -1753,6 +2059,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ligado"
+          }
+        }
+      }
+    },
+    "Online · %lld" : {
+      "comment" : "Above the people who are there. How many they are.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Online · %lld"
           }
         }
       }
@@ -1890,6 +2207,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Senha"
+          }
+        }
+      }
+    },
+    "People in %@" : {
+      "comment" : "The server’s name.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas em %@"
           }
         }
       }
@@ -2152,6 +2480,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar carregar as reações de novo"
+          }
+        }
+      }
+    },
+    "Roles" : {
+      "comment" : "In a profile",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargos"
           }
         }
       }
@@ -2806,6 +3145,17 @@
         }
       }
     },
+    "View profile" : {
+      "comment" : "Said by VoiceOver",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver perfil"
+          }
+        }
+      }
+    },
     "View reactions" : {
       "localizations" : {
         "pt-BR" : {
@@ -2874,6 +3224,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você já adicionou %@."
+          }
+        }
+      }
+    },
+    "You can’t message them." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você não pode mandar mensagem para essa pessoa."
           }
         }
       }

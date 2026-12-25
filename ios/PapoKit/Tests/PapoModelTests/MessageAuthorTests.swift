@@ -22,6 +22,9 @@ import Testing
             let author = people.author(of: row(.person(userId: id), .user(userId: id)))
             #expect(author.name == people.name(of: id) && !author.isApp)
             #expect(author.picture == .userAvatar(user: id))
+            #expect(author.personId == id)
+            let stranger = people.author(of: row(.person(userId: "gone"), nil))
+            #expect(stranger.name == nil && stranger.personId == nil)
             following.cancel()
             try await following.value
         }
@@ -32,7 +35,7 @@ import Testing
             source: "forum", id: "7", name: "Ana", avatarUrl: nil, profileUrl: nil)
         let speaking = People().author(
             of: row(.external(author: outside), .webhook(webhookId: "w")))
-        #expect(speaking.name == "Ana" && speaking.isApp)
+        #expect(speaking.name == "Ana" && speaking.isApp && speaking.personId == nil)
         #expect(speaking.picture == .webhookAvatar(webhook: "w"))
 
         let app = People().author(of: row(.app, nil))

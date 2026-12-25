@@ -6,6 +6,8 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    /// The app went to the background since it was last in front. Control Center only covers it.
+    @State private var wasAway = false
 
     var body: some View {
         @Bindable var navigation = model.navigation
@@ -22,8 +24,13 @@ struct RootView: View {
         .onChange(of: phase) { _, phase in
             switch phase {
             // A connection may have died while the app was suspended.
-            case .active: model.accounts.reconnectAll()
-            case .background: finishWork()
+            case .active:
+                model.accounts.reconnectAll()
+                if wasAway { Task { await model.activity.reload() } }
+                wasAway = false
+            case .background:
+                wasAway = true
+                finishWork()
             default: break
             }
         }
@@ -33,17 +40,19 @@ struct RootView: View {
         switch place {
         case .chats: ChatsScreen()
         case .direct: DirectScreen()
+        case .activity: ActivityScreen()
         case .servers: ServersScreen()
         }
     }
 
-    /// Direct counts the unread messages of every account, Servers the mentions on the servers that
-    /// Chats does not show.
+    /// Direct counts the unread messages of every account, Activity their unread notifications as far
+    /// as they are loaded, and Servers the mentions on the servers that Chats does not show.
     private func badge(_ place: Place) -> Text? {
         let unread: UnreadBadge =
             switch place {
             case .chats: .none
             case .direct: model.direct.badge(open: model.open)
+            case .activity: model.activity.badge
             case .servers: model.badges.elsewhere(than: model.shown.server?.id)
             }
         return unread.count.map { Text(verbatim: $0) }
@@ -79,8 +88,8 @@ private struct PlaceStack<Root: View>: View {
 
     @ViewBuilder private func screen(_ page: Page) -> some View {
         switch page {
-        case .conversation(let account, let channelId):
-            ConversationScreen(account: account, channelId: channelId)
+        case .conversation(let account, let channelId, let message):
+            ConversationScreen(account: account, channelId: channelId, message: message)
         }
     }
 }

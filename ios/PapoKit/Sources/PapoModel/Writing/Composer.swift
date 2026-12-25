@@ -1,6 +1,7 @@
 //! Writing in one conversation: the draft on screen, storing it, and handing it to the outbox.
 //! The SDK owns the stored draft, the outbox and every retry. This owns what the field shows and
-//! the messages the outbox did not take. Editing a message that was sent is in `MessageEdit.swift`.
+//! the messages the outbox did not take. Editing a message that was sent is in `MessageEdit.swift`,
+//! and sending a GIF, which leaves what is written alone, in `GifSending.swift`.
 
 import Foundation
 import Observation
@@ -51,7 +52,7 @@ public final class Composer {
     /// Why the outbox did not take the last message. One goes at a time.
     @ObservationIgnored private var refusal = Problem.notQueued
     @ObservationIgnored private var autosave: Task<Void, Never>?
-    @ObservationIgnored private var sending: Task<Void, Never>?
+    @ObservationIgnored var sending: Task<Void, Never>?
     @ObservationIgnored var saving: Task<Void, Never>?
     @ObservationIgnored private var typingReported: ContinuousClock.Instant?
 
@@ -188,7 +189,10 @@ public final class Composer {
         problem = nil
         attachmentProblem = nil
         isSending = true
+        let before = sending
         sending = Task {
+            // A GIF that was picked before this was written.
+            await before?.value
             // Sending empties the stored draft, so this is the last moment to read it.
             try? await loadOnce()
             settle(sent, await admit(sent))

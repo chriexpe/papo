@@ -27,15 +27,22 @@ extension StreamedAsset {
     /// Closes the asset, however this ends.
     func firstPicture(maxPixels: Int) async -> UIImage? {
         defer { close() }
-        let generator = AVAssetImageGenerator(asset: asset)
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)
         let picture = await withTaskCancellationHandler {
-            try? await generator.image(at: .zero).image
+            try? await Self.firstPicture(of: asset, maxPixels: maxPixels)
         } onCancel: {
             Task { await reader.close() }
         }
-        guard let picture, !Task.isCancelled else { return nil }
-        return UIImage(cgImage: picture)
+        return Task.isCancelled ? nil : picture
+    }
+
+    /// Away from the main actor, because a generator must stay with whoever made it.
+    @concurrent
+    private nonisolated static func firstPicture(
+        of asset: AVAsset, maxPixels: Int
+    ) async throws -> UIImage {
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: maxPixels, height: maxPixels)
+        return UIImage(cgImage: try await generator.image(at: .zero).image)
     }
 }

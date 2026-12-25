@@ -1,6 +1,10 @@
 //! Bounded encoded source admission. A provider feeds SDK staging without a second cache file.
 //! Reads run only on the SDK's source worker. An unfinished or cancelled producer is an error,
 //! never successful EOF; a cooperative reader observes SDK copy/account cancellation.
+//!
+//! A writer is only woken while `Pipe::state` is free. Waking runs the foreign language's code,
+//! which may need a lock that a canceller holds while it waits for `state`: Swift holds a task's
+//! own lock while it runs the task's cancellation handler.
 use crate::{
     attachments::FfiPendingAttachment, error::FfiError, outgoing_errors::FfiOutgoingError,
     session::FfiSession,
@@ -33,6 +37,13 @@ struct Chunk {
 struct State {
     queue: VecDeque<Chunk>,
     end: End,
+}
+/// What a reader found.
+enum Next {
+    Chunk(Vec<u8>),
+    End,
+    /// Nothing came for `CANCEL_POLL`.
+    NotYet,
 }
 struct Pipe {
     state: Mutex<State>,
@@ -85,21 +96,34 @@ impl Pipe {
         if state.end != End::Open {
             return;
         }
-        self.cancelled.cancel();
         state.end = End::Cancelled;
-        state.queue.clear();
+        let unread = std::mem::take(&mut state.queue);
+        drop(state);
+        self.cancelled.cancel();
+        drop(unread);
         self.ready.notify_all();
     }
-    fn abandon_unfinished(&self) {
+
+    fn next(&self) -> io::Result<Next> {
         let mut state = self
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if state.end == End::Open {
-            state.end = End::Cancelled;
-            state.queue.clear();
-            self.cancelled.cancel();
-            self.ready.notify_all();
+        if let Some(chunk) = state.queue.pop_front() {
+            drop(state);
+            return Ok(Next::Chunk(chunk.bytes));
+        }
+        match state.end {
+            End::Finished => Ok(Next::End),
+            End::Cancelled => Err(io::ErrorKind::UnexpectedEof.into()),
+            End::Open => {
+                drop(
+                    self.ready
+                        .wait_timeout(state, CANCEL_POLL)
+                        .unwrap_or_else(std::sync::PoisonError::into_inner),
+                );
+                Ok(Next::NotYet)
+            }
         }
     }
 }
@@ -124,27 +148,13 @@ impl Read for Reader {
                 self.offset += count;
                 return Ok(count);
             }
-            let mut state = self
-                .pipe
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(chunk) = state.queue.pop_front() {
-                self.current = chunk.bytes;
-                self.offset = 0;
-                continue;
-            }
-            match state.end {
-                End::Finished => return Ok(0),
-                End::Cancelled => return Err(io::ErrorKind::UnexpectedEof.into()),
-                End::Open => {
-                    drop(
-                        self.pipe
-                            .ready
-                            .wait_timeout(state, CANCEL_POLL)
-                            .unwrap_or_else(std::sync::PoisonError::into_inner),
-                    );
+            match self.pipe.next()? {
+                Next::Chunk(bytes) => {
+                    self.current = bytes;
+                    self.offset = 0;
                 }
+                Next::End => return Ok(0),
+                Next::NotYet => {}
             }
         }
     }
@@ -218,7 +228,7 @@ impl FfiAttachmentInput {
 }
 impl Drop for FfiAttachmentInput {
     fn drop(&mut self) {
-        self.pipe.abandon_unfinished();
+        self.pipe.cancel();
     }
 }
 #[uniffi::export]
@@ -249,7 +259,62 @@ impl FfiSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::task::Poll;
+    use std::{
+        sync::atomic::{AtomicUsize, Ordering},
+        task::{Context, Poll, Wake, Waker},
+    };
+
+    /// Counts its calls, and those during which `state` could not be locked.
+    struct LockProbe {
+        pipe: Arc<Pipe>,
+        calls: AtomicUsize,
+        locked: AtomicUsize,
+    }
+    impl Wake for LockProbe {
+        fn wake(self: Arc<Self>) {
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            if self.pipe.state.try_lock().is_err() {
+                self.locked.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// Lets a third chunk wait for room, and says how `free` woke its writer: how often, and how
+    /// often while `state` was locked.
+    async fn wakes_of_a_waiting_writer(free: impl FnOnce(&Pipe)) -> (usize, usize) {
+        let pipe = Pipe::new();
+        for _ in 0..QUEUED_CHUNKS {
+            pipe.write_chunk(vec![1]).await.expect("a queued chunk");
+        }
+        let probe = Arc::new(LockProbe {
+            pipe: Arc::clone(&pipe),
+            calls: AtomicUsize::new(0),
+            locked: AtomicUsize::new(0),
+        });
+        let waker = Waker::from(Arc::clone(&probe));
+        let waiting = pipe.write_chunk(vec![2]);
+        tokio::pin!(waiting);
+        let polled = waiting.as_mut().poll(&mut Context::from_waker(&waker));
+        assert!(polled.is_pending());
+        free(&pipe);
+        (
+            probe.calls.load(Ordering::Relaxed),
+            probe.locked.load(Ordering::Relaxed),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_writer_is_never_woken_while_the_state_is_locked() {
+        let by_reading = wakes_of_a_waiting_writer(|pipe| {
+            assert!(matches!(pipe.next(), Ok(Next::Chunk(_))));
+        })
+        .await;
+        assert_eq!(by_reading, (1, 0));
+
+        let (calls, locked) = wakes_of_a_waiting_writer(Pipe::cancel).await;
+        assert!(calls > 0);
+        assert_eq!(locked, 0);
+    }
 
     #[tokio::test]
     async fn a_stalled_source_has_bounded_backpressure_and_cancel_wakes_a_writer() {

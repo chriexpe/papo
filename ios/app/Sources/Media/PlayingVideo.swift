@@ -109,13 +109,13 @@ final class PlayingVideo: NSObject {
         breakWatch = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: nil
         ) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.fail() }
+            Task { @MainActor [weak self] in self?.fail(item) }
         }
     }
 
     private func look() {
         guard let player, let item else { return }
-        if item.status == .failed { fail() }
+        if item.status == .failed { fail(item) }
         isPlaying = player.timeControlStatus == .playing
         if isStanding { fallSilent() } else { silence?.cancel() }
     }
@@ -123,8 +123,9 @@ final class PlayingVideo: NSObject {
     /// Whether the person or the player stopped it. Not while it waits for its download.
     private var isStanding: Bool { player?.timeControlStatus == .paused }
 
-    private func fail() {
-        guard failure == nil, let stream else { return }
+    /// The news of one can still be on its way when another plays.
+    private func fail(_ broken: AVPlayerItem) {
+        guard broken === item, failure == nil, let stream else { return }
         keepPlace()
         Task {
             let mayWorkLater = await stream.reader.mayWorkLater
@@ -190,6 +191,9 @@ final class PlayingVideo: NSObject {
         page.allowsPictureInPicturePlayback = false
         // A clip in a chat is nothing for the lock screen.
         page.updatesNowPlayingInfoCenter = false
+        // On a video that stands still, holding it would open a menu for what is seen in it, and not
+        // the message's.
+        page.allowsVideoFrameAnalysis = false
         return page
     }
 }

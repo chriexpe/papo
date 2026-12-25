@@ -5,10 +5,23 @@
 import PapoModel
 import SwiftUI
 
-struct SearchField: UIViewRepresentable {
+struct SearchField: View {
     let search: MessageSearch
     let account: OpenAccount
     /// In the empty field.
+    let prompt: String
+
+    var body: some View {
+        // Read here: nothing else tells SwiftUI for sure that UIKit's field has to follow. Further out
+        // it would draw what was found again with every letter.
+        WrittenField(text: search.text, search: search, account: account, prompt: prompt)
+    }
+}
+
+private struct WrittenField: UIViewRepresentable {
+    let text: SearchText
+    let search: MessageSearch
+    let account: OpenAccount
     let prompt: String
 
     func makeCoordinator() -> Coordinator { Coordinator(search: search) }
@@ -26,7 +39,7 @@ struct SearchField: UIViewRepresentable {
 
     func updateUIView(_ field: FilterField, context: Context) {
         field.placeholder = prompt
-        field.show(search.text) { [account] filter in filter.words(in: account) }
+        field.show(text) { [account] filter in filter.words(in: account) }
     }
 
     /// As wide as there is room. A long text would make it wider by itself.
@@ -62,6 +75,9 @@ struct SearchField: UIViewRepresentable {
 
         /// The filters go with the words.
         func textFieldShouldClear(_ textField: UITextField) -> Bool {
+            // The search may never have heard of what is still being put together, and would see
+            // nothing to clear.
+            (textField as? FilterField)?.clear()
             search.write(SearchText(typed: "", caret: 0))
             return false
         }
@@ -72,6 +88,7 @@ final class FilterField: UISearchTextField {
     private var hasBegun = false
     /// While the text is set and not written.
     private var isBeingSet = false
+    private var lastShown: SearchText?
 
     init() {
         super.init(frame: .zero)
@@ -126,13 +143,24 @@ final class FilterField: UISearchTextField {
         return caret >= 0 ? caret : nil
     }
 
-    /// `words` says how a filter is shown. What is still being put together is left alone.
+    /// `words` says how a filter is shown. What is still being put together is left alone until there
+    /// is something new to show: nobody is told of it, so that was chosen from a list.
     func show(_ text: SearchText, words: (SettledFilter) -> String) {
+        guard markedTextRange == nil || text != lastShown else { return }
+        lastShown = text
         let shown = shown
-        guard markedTextRange == nil, text.filters != shown.filters || text.typed != shown.typed
-        else { return }
+        guard text.filters != shown.filters || text.typed != shown.typed else { return }
+        set(text, words: words)
+    }
+
+    func clear() {
+        set(SearchText(typed: "", caret: 0)) { _ in "" }
+    }
+
+    private func set(_ text: SearchText, words: (SettledFilter) -> String) {
         isBeingSet = true
         defer { isBeingSet = false }
+        unmarkText()
         self.text = text.typed
         // After the text, which takes their place.
         tokens = text.filters.map { filter in

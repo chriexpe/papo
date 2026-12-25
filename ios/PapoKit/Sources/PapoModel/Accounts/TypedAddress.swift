@@ -1,7 +1,7 @@
 //! The address of a server as a person types it: what is wrong with it and whether it is safe,
 //! before anything is sent. Which addresses are valid is the SDK's to say.
 
-public import PapoFFI
+import PapoFFI
 
 public struct TypedAddress: Equatable, Sendable {
     /// Why the SDK does not take an address.

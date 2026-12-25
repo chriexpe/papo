@@ -9,10 +9,18 @@ here has to read Swift.
 
 import json
 import pathlib
+import re
 import sys
 
 LANGUAGE = "pt-BR"
 TABLE = "Localizable"
+# What Swift writes for a value in the middle of a text.
+PLACEHOLDER = re.compile(r"%(\d+\$)?(@|l*[diu]|l?f)")
+
+
+def has_words(text):
+    """Whether there is anything to translate: a text may be put together from values alone."""
+    return bool(PLACEHOLDER.sub("", text).strip())
 
 
 def texts_in_sources(derived_data):
@@ -21,7 +29,8 @@ def texts_in_sources(derived_data):
     for path in pathlib.Path(derived_data).glob("**/Papo.build/**/*.stringsdata"):
         data = json.loads(path.read_text())
         for entry in data.get("tables", {}).get(TABLE, []):
-            found.setdefault(entry["key"], path.stem)
+            if has_words(entry["key"]):
+                found.setdefault(entry["key"], path.stem)
     return found
 
 

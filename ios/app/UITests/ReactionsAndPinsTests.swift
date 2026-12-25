@@ -25,7 +25,7 @@ import XCTest
         try joinThoseWhoReacted(to: newest)
         try await seeSomebodyType(at: server)
 
-        try pin(newest)
+        try pinNewest(newest)
         named("pins").tap()
         try see("pinned messages", pinned(beginning))
         try see("pinned long ago", pinned(early))
@@ -94,10 +94,13 @@ import XCTest
     }
 
     /// Pins in the menu behind the three dots, which another part of iOS draws than the one of a hold.
-    private func pin(_ message: XCUIElement) throws {
+    /// The newest message came long after the others and so has dots of its own, the lowest ones.
+    private func pinNewest(_ message: XCUIElement) throws {
         let choice = app.buttons["Pin"]
-        named("message-actions").tap()
-        if choice.waitForExistence(timeout: patience) {
+        let dots = app.descendants(matching: .any).matching(identifier: "message-actions")
+            .allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }
+        dots?.tap()
+        if choice.waitForExistence(timeout: 10) {
             keep("menu behind the three dots")
             choice.tap()
         } else {

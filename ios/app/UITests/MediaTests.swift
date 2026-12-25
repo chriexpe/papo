@@ -70,20 +70,20 @@ import XCTest
         play.tap()
         XCTAssert(named("video-playing").waitForExistence(timeout: patience), "a tap plays it")
         keep("video playing")
-        fillTheScreen()
-        // It is fifteen seconds long. For a moment it also stands still while iOS moves it.
+        // It is fifteen seconds long, and can stand still for a moment before that.
         expect("it stops at its end") { !named("video-playing").waitForExistence(timeout: 2) }
         XCTAssert(named("video-still").exists, "it stays in its row")
         keep("video at its end")
+        fillTheScreen()
     }
 
-    /// With Apple's own button, which goes by itself and is named differently from one iOS to the
-    /// next. Where it cannot be found, the picture shows what there is.
+    /// With Apple's own button, which goes by itself while a video plays and is named differently from
+    /// one iOS to the next. Where it cannot be found, the picture shows what there is.
     private func fillTheScreen() {
-        let video = named("video-playing")
+        let video = named("video-still")
         let filling = app.buttons
             .matching(NSPredicate(format: "label CONTAINS[c] %@", "full screen")).firstMatch
-        if !filling.isHittable { video.tap() }
+        if !filling.exists || !filling.isHittable { video.tap() }
         keep("video with its buttons")
         guard filling.waitForExistence(timeout: 5) else { return }
         filling.tap()

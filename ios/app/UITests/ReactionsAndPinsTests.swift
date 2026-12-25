@@ -38,7 +38,11 @@ import XCTest
     /// What the menu failed to do ends nothing: the rest of the journey does not need it.
     private func reactAndTakeItBack(on message: XCUIElement) {
         let choice = named("👍")
-        guard hold(message, for: choice) else { return XCTFail("the menu has reactions") }
+        // On a wide iPhone the middle of these words is a link.
+        let beginning = CGVector(dx: 0.1, dy: 0.15)
+        guard hold(message, at: beginning, for: choice) else {
+            return XCTFail("the menu has reactions")
+        }
         keep("menu of a hold")
         choice.tap()
         let own = reaction("👍, 1, including you")
@@ -83,12 +87,13 @@ import XCTest
     /// which can be sooner than a busy Mac looks.
     private func seeSomebodyType(at server: LoopbackServer) async throws {
         let line = named("typing")
-        for _ in 1...3 where !line.exists {
+        var hasSeenIt = false
+        for _ in 1...3 where !hasSeenIt {
             try await server.setTyping(true)
-            if line.waitForExistence(timeout: 10) { break }
+            hasSeenIt = line.waitForExistence(timeout: 10)
         }
         keep("somebody types")
-        XCTAssert(line.exists, "the line says that somebody types")
+        XCTAssert(hasSeenIt, "the line says that somebody types")
         try await server.setTyping(false)
         XCTAssert(line.waitForNonExistence(timeout: patience), "the line goes")
     }

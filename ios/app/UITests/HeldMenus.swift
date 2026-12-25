@@ -3,11 +3,17 @@
 import XCTest
 
 extension Journey {
-    /// Holds `element` until its menu is there and `choice` in it. A busy Mac can miss a hold, so
-    /// there are three. Says whether it came.
-    func hold(_ element: XCUIElement, for choice: XCUIElement) -> Bool {
+    /// Holds `element` until its menu is there and `choice` in it, in the middle or at `place`, a part
+    /// of its width and height. A busy Mac can miss a hold, so there are three. Says whether it came.
+    func hold(
+        _ element: XCUIElement, at place: CGVector? = nil, for choice: XCUIElement
+    ) -> Bool {
         for attempt in 1...3 {
-            element.press(forDuration: 1)
+            if let place {
+                element.coordinate(withNormalizedOffset: place).press(forDuration: 1)
+            } else {
+                element.press(forDuration: 1)
+            }
             if choice.waitForExistence(timeout: 10) { return true }
             keep("no menu after hold \(attempt)")
         }

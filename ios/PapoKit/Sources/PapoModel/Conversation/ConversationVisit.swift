@@ -1,6 +1,7 @@
 //! One visit to a conversation: the windows it opens one after another, the jumps between places,
 //! and what only the visit remembers. `ConversationWindow` owns the rows and the reading of one
-//! window; the list on screen moves where this sends it and says what it shows.
+//! window; the list on screen moves where this sends it and says what it shows. What leads to one
+//! message is `ConversationJourney`'s.
 
 public import Observation
 public import PapoFFI
@@ -9,16 +10,6 @@ public import PapoFFI
 @MainActor
 @Observable
 public final class ConversationVisit {
-    /// What the reader asked for and waits to see. What was shown stays until it is there.
-    public enum Journey: Equatable, Sendable {
-        /// The newest message, or the first of the new ones.
-        case new
-        /// The message that a reply answers.
-        case original
-        case pinned
-        case oldestSkipped
-    }
-
     /// The window on screen, and where its list opens.
     public struct Stage {
         public let window: ConversationWindow
@@ -67,7 +58,7 @@ public final class ConversationVisit {
 
     /// The message that the conversation is opened for. Nil once the reader is there or went
     /// elsewhere, and when the server does not have it either.
-    @ObservationIgnored private var destination: String?
+    @ObservationIgnored private var destination: ConversationGoal?
     /// Whether the account hears its server. Nil until that is known.
     @ObservationIgnored private var isOnline: Bool?
     /// What the list drew last.
@@ -78,17 +69,17 @@ public final class ConversationVisit {
     @ObservationIgnored private var travelling: Task<Void, Never>?
     @ObservationIgnored private var lighting: Task<Void, Never>?
 
-    /// Opens at the message `messageId` first, as from a notification, and lights it. Without one,
-    /// or when this device cannot find it, at the newest message. What was not found without a
-    /// connection is looked for again once there is one.
+    /// Opens at the message `goal` first, and lights it. Without one, or when it cannot be found, at
+    /// the newest message. One that is only looked for on this device, without a connection, is
+    /// looked for again once there is one.
     public init(
-        session: FfiSession, channelId: String, at messageId: String? = nil,
+        session: FfiSession, channelId: String, at goal: ConversationGoal? = nil,
         config: FfiTimelineConfig = .conversation
     ) {
         self.session = session
         self.channelId = channelId
         self.config = config
-        destination = messageId
+        destination = goal
     }
 
     /// Opens the conversation and keeps it open until the task is cancelled: where `init` says the
@@ -114,7 +105,7 @@ public final class ConversationVisit {
             retry()
         } else if let destination, wasOffline || stage != nil {
             // Until now it was looked for only among what this device has.
-            open(.messageIfFound(destination), at: .message(destination))
+            open(destination)
         }
     }
 
@@ -134,9 +125,7 @@ public final class ConversationVisit {
     private func reopen(at messageId: String?) {
         failure = nil
         stage = nil
-        if let destination {
-            return open(.messageIfFound(destination), at: .message(destination))
-        }
+        if let destination { return open(destination) }
         guard let messageId else { return open(.newest, at: .newest) }
         travel(as: nil) {
             do {
@@ -223,18 +212,6 @@ public final class ConversationVisit {
         }
     }
 
-    /// Goes to the message that a reply answers.
-    public func goToOriginal(_ messageId: String) {
-        go(to: messageId, orOpen: .messageId(messageId), as: .original)
-    }
-
-    /// Goes to a message that `PinnedMessages` has, however far back it is.
-    public func goToPinned(_ message: MessageRow) {
-        guard let createdAt = message.message?.snapshot().createdAt else { return }
-        let cursor = FfiHistoryCursor(createdAt: createdAt, id: message.id)
-        go(to: message.id, orOpen: .message(cursor), as: .pinned)
-    }
-
     /// Goes to the oldest message the reader skipped, and loads the history before it if need be.
     public func goToOldestSkipped() {
         guard let window = stage?.window else { return }
@@ -257,6 +234,7 @@ public final class ConversationVisit {
 
     /// Stays where the reader is, which is at the newest message when nothing shows yet.
     public func cancelJourney() {
+        destination = nil
         stopTravelling()
         if stage == nil { open(.newest, at: .newest) }
     }
@@ -271,7 +249,8 @@ public final class ConversationVisit {
         failedJourney = nil
     }
 
-    private func go(to messageId: String, orOpen place: ConversationPlace, as journey: Journey) {
+    /// Goes to a message, or opens `place` when it is not among the ones that are loaded.
+    func go(to messageId: String, orOpen place: ConversationPlace, as journey: Journey) {
         destination = nil
         guard let rows = stage?.window.timeline.image?.rows else {
             // Pins can be there before the messages are, and when those did not open.
@@ -302,6 +281,10 @@ public final class ConversationVisit {
     }
 
     // MARK: Windows
+
+    private func open(_ goal: ConversationGoal) {
+        open(goal.place, at: .message(goal.messageId), as: goal.journey)
+    }
 
     private func open(
         _ place: ConversationPlace, at opening: ListPlace, as journey: Journey? = nil
@@ -363,6 +346,8 @@ public final class ConversationVisit {
         let failed = journey
         travelling = nil
         journey = nil
+        // It will be told, so the reader is not led there later on.
+        if failed != nil { destination = nil }
         if stage == nil {
             // One message that cannot be shown does not keep the conversation from opening.
             if failed == nil { failure = error } else { open(.newest, at: .newest) }

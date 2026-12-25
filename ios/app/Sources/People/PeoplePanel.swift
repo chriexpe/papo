@@ -44,27 +44,21 @@ private struct PeoplePanel: View {
 
     @ViewBuilder private var panel: some View {
         if let person = people.person {
-            Panel(title: Text(verbatim: account.people.shownName(of: person))) { profile(person) }
+            Panel(title: Text(verbatim: account.people.shownName(of: person))) {
+                ProfilePage(
+                    account: account, userId: person, isTalking: person == people.talkingTo,
+                    close: close)
+            }
         } else {
             Panel(title: Text("People in \(server)")) {
                 PeopleList(account: account)
                     .navigationDestination(for: String.self) { person in
-                        profile(person)
-                            .navigationTitle(Text(verbatim: account.people.shownName(of: person)))
-                            .navigationBarTitleDisplayMode(.inline)
-                            .toolbar {
-                                ToolbarItem(placement: .topBarTrailing) {
-                                    PanelCloseButton(close: close)
-                                }
-                            }
+                        PersonPage(
+                            account: account, userId: person,
+                            isTalking: person == people.talkingTo, close: close)
                     }
             }
         }
-    }
-
-    private func profile(_ person: String) -> some View {
-        ProfilePage(
-            account: account, userId: person, isTalking: person == people.talkingTo, close: close)
     }
 
     private var server: String { model.serverName(of: account.id) ?? "" }

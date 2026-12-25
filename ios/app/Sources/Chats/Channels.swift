@@ -1,5 +1,5 @@
 //! One account's channels under their categories. A voice channel is a channel like any other, with a
-//! call besides: from here it opens at its messages.
+//! call besides: from here it opens at its messages. Holding an unread one marks it as read.
 
 import PapoFFI
 import PapoModel
@@ -38,6 +38,8 @@ private struct ChannelRow: View {
     let account: FfiAccountId
     let channel: FfiChannelItem
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         let badge = channel.badge
         NavigationLink(value: Page.conversation(account: account, channelId: channel.id)) {
@@ -55,6 +57,19 @@ private struct ChannelRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("channel-row")
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 14, style: .continuous))
+        .contextMenu { markAsRead }
+        .accessibilityActions { markAsRead }
+    }
+
+    @ViewBuilder private var markAsRead: some View {
+        if channel.badge.hasUnread {
+            Button {
+                model.markRead(channel, of: account)
+            } label: {
+                Label("Mark as read", image: "check")
+            }
+        }
     }
 
     @ViewBuilder private var icon: some View {

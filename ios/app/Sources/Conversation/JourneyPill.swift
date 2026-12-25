@@ -1,5 +1,5 @@
-//! What a jump says while the messages it leads to are on their way, and when they do not come. The ones
-//! on screen stay.
+//! What a jump says while the messages it leads to are on their way, and when they do not come. The
+//! ones on screen stay.
 
 import PapoModel
 import SwiftUI
@@ -30,17 +30,19 @@ struct JourneyPill: View {
         case .new: "Loading messages"
         case .original: "Opening original message…"
         case .pinned: "Opening pinned message…"
+        case .found: "Opening message…"
         case .oldestSkipped: "Loading earlier unread messages…"
         }
     }
 }
 
 extension ConversationVisit.Journey {
-    /// What is said when it led nowhere.
-    var failure: String {
+    /// What to say when it did not work.
+    var problem: String {
         switch self {
         case .original: String(localized: "Couldn’t open original message")
         case .pinned: String(localized: "Couldn’t open the pinned message")
+        case .found: String(localized: "Couldn’t open the message")
         case .new, .oldestSkipped: String(localized: "Couldn’t load these messages")
         }
     }

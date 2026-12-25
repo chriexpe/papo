@@ -31,7 +31,7 @@ struct ProfilePage: View {
                 if let username = account.people[userId]?.username {
                     ProfileActions(
                         account: account, userId: userId, username: username,
-                        canTalk: !isTalking && userId != account.id.userId, close: close)
+                        isTalking: isTalking, close: close)
                 }
                 if profile.hasFailed {
                     FeedbackLineView(

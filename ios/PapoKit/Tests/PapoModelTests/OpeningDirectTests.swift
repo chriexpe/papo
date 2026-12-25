@@ -43,6 +43,22 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func somethingThatHappensMeanwhileDoesNotKeepItOutOfTheList() async throws {
+        try await withProofServer { proof, session in
+            try await withDirect(proof) { direct in
+                let (account, member) = try await direct.account(of: session)
+                let hold = try await proof.holdDirectConversations(server: .primary)
+                let opening = Task { try await direct.list.open(with: member, from: session) }
+                try await hold.started()
+                try await proof.renameFirstChannel(of: account)
+                hold.release()
+                let id = try await opening.value
+                #expect(direct.list[session.account(), id]?.userId == member)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aListedConversationOpensWithoutTheServer() async throws {
         try await withProofServer { proof, session in
             let ids = try await proof.setDirectConversations(server: .primary, members: [1])
@@ -52,6 +68,21 @@ import Testing
                 // The server would refuse, but is not asked.
                 try await proof.refuseNextDirectConversation(server: .primary)
                 #expect(try await list.open(with: member, from: session) == ids[0])
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aListedConversationThatTheServerHidIsReopened() async throws {
+        try await withProofServer { proof, session in
+            _ = try await proof.setDirectConversations(server: .primary, members: [1])
+            try await withList(proof, session) { list, member in
+                try await eventually { !list.conversations.isEmpty }
+                // Tells nobody.
+                _ = try await proof.setDirectConversations(server: .primary, members: [])
+                _ = try await list.reopen(with: member, from: session, within: .seconds(10))
+                _ = try await session.operations().refreshMetadata(scope: .social)
+                #expect(list.conversations.map(\.userId) == [member])
             }
         }
     }

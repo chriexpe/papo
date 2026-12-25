@@ -15,15 +15,17 @@ struct MessageMenu {
     let mayReact: Bool
 
     /// `isAmongPins` is for the panel of pinned messages, where less can be done with one.
+    /// `mayOnlyBeCopied` is for one that may be in another conversation, whose rights are unknown.
     init(
         row: MessageRow, names: MentionNames, account: OpenAccount, actions: MessageActions,
-        isAmongPins: Bool = false
+        isAmongPins: Bool = false, mayOnlyBeCopied: Bool = false
     ) {
         self.row = row
         self.names = names
         self.account = account
         self.actions = actions
-        let allowed = isAmongPins ? actions.allowed(row)?.amongPins : actions.allowed(row)
+        let rights = mayOnlyBeCopied ? nil : actions.allowed(row)
+        let allowed = isAmongPins ? rights?.amongPins : rights
         // Read only for a row with cards, because whoever reads it is drawn again with each new one.
         let mayBeCut = !isAmongPins && !row.previews.isEmpty
         groups = row.menu(allowed: allowed, cutCards: mayBeCut ? actions.cards.cutCards : [])

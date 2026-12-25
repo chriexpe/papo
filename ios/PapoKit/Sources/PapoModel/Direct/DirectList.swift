@@ -7,13 +7,32 @@ public import PapoFFI
 @MainActor
 @Observable
 public final class DirectList {
-    public private(set) var conversations: [FfiDirectMessageItem] = []
+    public private(set) var conversations: [FfiDirectMessageItem] = [] {
+        didSet {
+            for conversation in conversations {
+                listed.insert(Person(account: conversation.account, userId: conversation.userId))
+            }
+        }
+    }
+
+    /// Everyone with whom a conversation was listed since the app started.
+    @ObservationIgnored private var listed: Set<Person> = []
+
+    private struct Person: Hashable {
+        let account: FfiAccountId
+        let userId: String
+    }
 
     public init() {}
 
     /// Nil when it is no direct conversation of this account, or the SDK has not listed it yet.
     public subscript(account: FfiAccountId, channelId: String) -> FfiDirectMessageItem? {
         conversations.first { $0.channelId == channelId && $0.account == account }
+    }
+
+    /// Whether a conversation with this person is listed or was since the app started.
+    func hasListed(_ userId: String, of account: FfiAccountId) -> Bool {
+        listed.contains(Person(account: account, userId: userId))
     }
 
     /// Follows the conversations of the accounts that are open, until the task is cancelled. The

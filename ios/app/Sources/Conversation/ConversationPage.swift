@@ -1,4 +1,4 @@
-//! One conversation: its messages, with the title over them, the composer below, and the light, the
+//! One conversation: its messages, with the header over them, the composer below, and the light, the
 //! buttons and the pills that lie on them. `ConversationVisit` knows what shows and where to go;
 //! this lays it out.
 
@@ -20,6 +20,7 @@ struct ConversationPage: View {
 
     @State private var visit: ConversationVisit
     @State private var allowances: MessageAllowances
+    @State private var standing: DirectStanding
     /// The channel or person as last listed: they keep their name on screen after they are gone.
     @State private var subject: ConversationSubject?
     @State private var topicShown = false
@@ -32,6 +33,7 @@ struct ConversationPage: View {
     @State private var reactions = ConversationReactions()
     @State private var cards = CardReader()
     @State private var pins: ConversationPins
+    @State private var search: ConversationSearch
     /// The message that what is written is about.
     @State private var target: String?
     @State private var people: PeopleShown?
@@ -39,7 +41,7 @@ struct ConversationPage: View {
     @State private var panel = ComposerPanel()
     @State private var suggestions: Suggestions?
 
-    init(account: OpenAccount, channelId: String, message: String?) {
+    init(account: OpenAccount, channelId: String, message: ConversationGoal?) {
         self.account = account
         self.channelId = channelId
         composer = try? account.composers.composer(for: channelId)
@@ -48,15 +50,17 @@ struct ConversationPage: View {
                 session: account.session, channelId: channelId, at: message))
         _allowances = State(
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
+        _standing = State(initialValue: DirectStanding(of: account, channelId: channelId))
         _pins = State(initialValue: ConversationPins(of: account, channelId: channelId))
         _suggestions = State(initialValue: composer.map { Suggestions(for: $0, of: account) })
+        _search = State(initialValue: ConversationSearch(of: account, channelId: channelId))
     }
 
     private var listed: ConversationSubject? {
         if let channel = account.channels.channels.first(where: { $0.id == channelId }) {
             return .channel(channel)
         }
-        return model.direct[account.id, channelId].map { .person(name: $0.shownName) }
+        return model.direct[account.id, channelId].map(ConversationSubject.init)
     }
 
     /// Whether every channel and direct conversation of the account is known.
@@ -77,13 +81,14 @@ struct ConversationPage: View {
             .safeAreaBar(edge: .top, spacing: 0) {
                 Color.clear.frame(height: ConversationTitle.room)
             }
+            .shaded(by: search)
             .overlay(alignment: .top) { header }
             .screenColour(.papoContent)
             .askingToSendTwice($unconfirmed) { sendAgain($0, accepting: .mayDuplicate) }
             .messageDeletion($deleting, in: channelId, of: account)
             .messageReactions(
                 reactions, in: channelId, of: account, window: visit.stage?.window,
-                actions: actions.reactions
+                actions: actions.reactions, talkingTo: listed?.person
             )
             .pinnedMessages(
                 pins, in: subject, isGone: !content.canBeWrittenIn, of: account, actions: actions
@@ -94,6 +99,7 @@ struct ConversationPage: View {
             .readsCards(cards, of: account)
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
+            .task(id: subject?.person) { await standing.follow(subject?.person, in: model.direct) }
             .onChange(of: listed, initial: true) {
                 if let listed { subject = listed }
             }
@@ -109,7 +115,9 @@ struct ConversationPage: View {
     }
 
     /// Whether the reader can see messages arrive.
-    private var isWatched: Bool { phase == .active && !isObscured && !panel.isTall }
+    private var isWatched: Bool {
+        phase == .active && !isObscured && !panel.isTall && !search.isOpen
+    }
 
     // MARK: Layers
 
@@ -153,7 +161,9 @@ struct ConversationPage: View {
     }
 
     @ViewBuilder private func notice(_ content: ConversationContent) -> some View {
-        if content == .messages {
+        // When the two cannot write to each other, the bar in the field's place says so.
+        let isBarred = standing.barrier(with: subject?.person) != nil
+        if content == .messages || isBarred && (content == .empty || !content.canBeWrittenIn) {
             Color.clear.allowsHitTesting(false)
         } else {
             ConversationNotice(content: content, subject: subject) { visit.retry() }
@@ -165,7 +175,10 @@ struct ConversationPage: View {
     /// Also there when nothing can be written, because the messages hang on it.
     private func foot(_ content: ConversationContent, on page: GeometryProxy) -> some View {
         VStack(spacing: 0) {
-            if let composer, content.canBeWrittenIn {
+            if let person = subject?.person, let barrier = standing.barrier(with: person) {
+                BlockedBar(
+                    barrier: barrier, person: person, name: subject?.name ?? "", account: account)
+            } else if let composer, content.canBeWrittenIn {
                 ComposerBar(
                     composer: composer, prompt: subject?.prompt ?? "", typing: typing,
                     isWriting: $isWriting, target: $target, panel: panel
@@ -238,28 +251,11 @@ struct ConversationPage: View {
     }
 
     private var header: some View {
-        VStack(spacing: 0) {
-            TopPill {
-                ConversationTitle(
-                    subject: subject, topicShown: $topicShown,
-                    showPins: content.canBeWrittenIn ? { pins.showPanel() } : nil,
-                    showPeople: { showPeople() }
-                ) { dismiss() }
-            }
-            if let trouble {
-                ConnectionPill(trouble: trouble) {
-                    // Refused only while the SDK is asking already.
-                    try? account.session.reconnect()
-                }
-                .transition(.opacity)
-            }
-        }
-        .animation(.smooth(duration: 0.25), value: trouble == nil)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.height
-        } action: { height in
-            headerHeight = height
-        }
+        ConversationHeader(
+            account: account, subject: subject, search: search, actions: actions,
+            topicShown: $topicShown, height: $headerHeight, isGone: !content.canBeWrittenIn,
+            showPins: { pins.showPanel() }, showPeople: { showPeople() }, openHit: open,
+            back: { dismiss() })
     }
 
     private var ways: some View {
@@ -291,10 +287,23 @@ struct ConversationPage: View {
         travel()
     }
 
+    /// The search stays open under the page of another conversation, for the next hit.
+    private func open(_ hit: SearchHit) {
+        guard hit.channelId != channelId else {
+            search.close()
+            return go { visit.goToFound(hit.place) }
+        }
+        search.endWriting()
+        model.navigation.open(
+            .conversation(
+                account: account.id, channelId: hit.channelId, message: .found(hit.place)))
+    }
+
     private var actions: MessageActions {
         MessageActions(
-            allowed: { [allowances, pins] message in
-                allowances.actions(for: message, pinned: pins.messages.holds(message.id))
+            allowed: { [allowances, pins, standing, person = subject?.person] message in
+                guard standing.barrier(with: person) == nil else { return nil }
+                return allowances.actions(for: message, pinned: pins.messages.holds(message.id))
             },
             reply: { message in
                 composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
@@ -333,7 +342,8 @@ struct ConversationPage: View {
                 pins.setPinned(isPinned, message, telling: model.outcomes)
             },
             reactions: reactions.actions(
-                of: account, allowances: allowances, outcomes: model.outcomes),
+                of: account, with: subject?.person, allowances: allowances, standing: standing,
+                outcomes: model.outcomes),
             changeAgain: { operation in changeAgain(operation.id) },
             gapNotice: { [visit, account] gap in
                 let isOnline = account.facts.connection == .online
@@ -347,9 +357,7 @@ struct ConversationPage: View {
 
     /// Without somebody, everyone on the server.
     private func showPeople(_ person: String? = nil) {
-        people = PeopleShown(
-            account: account, person: person,
-            talkingTo: model.direct[account.id, channelId]?.userId)
+        people = PeopleShown(account: account, person: person, talkingTo: listed?.person)
     }
 
     /// Gives the field the focus. `subject` is what is written about from now on. VoiceOver would not
@@ -380,7 +388,7 @@ struct ConversationPage: View {
     private func tellFailedJourney() {
         guard let journey = visit.failedJourney else { return }
         visit.forgetFailedJourney()
-        model.outcomes.report(journey.failure)
+        model.outcomes.report(journey.problem)
     }
 }
 

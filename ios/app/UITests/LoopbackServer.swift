@@ -10,6 +10,10 @@ final class LoopbackServer: Sendable {
     static let password = "Aabcdefghijklmnop!"
     /// What the person is called whom `introducePeople` introduces.
     static let introduced = "Lia Moreau"
+    /// Who wrote the messages of the channels.
+    static let author = "member-00000"
+    /// The third channel, which holds no messages at first. The others do, and nobody has read them.
+    static let emptyChannel = "boundary-channel-0002"
     /// How the first message begins that `receiveDirectMessages` leaves in the first of the list.
     static let firstDirectMessage = "Message 1000001:"
 
@@ -57,6 +61,31 @@ final class LoopbackServer: Sendable {
     func addEmoji(_ gif: Data, named name: String) async throws {
         try await proof.setEmojis(
             server: .primary, emojis: [FfiProofEmoji(name: name, format: "gif", image: gif)])
+    }
+
+    /// Refuses to tell about the conversation that is the first of the list, once, as after its
+    /// person blocked the account.
+    func refuseDirectConversation() async throws {
+        try await proof.refuseNextDirectLookup(server: .primary, member: 1)
+    }
+
+    /// Somebody writes the first message of the third channel.
+    func receiveMessageElsewhere() async throws {
+        _ = try await proof.publishMessages(server: .primary, channel: 2, count: 1)
+    }
+
+    /// Every search finds the first messages that `author` now writes in the first channel, and enough
+    /// follow to push them off the screen. Gives how the one begins that stands first in the results.
+    func leaveSomethingToFind() async throws -> String {
+        let found = try await proof.publishFoundMessages(server: .primary, channel: 0, count: 3)
+        _ = try await proof.publishMessages(server: .primary, channel: 0, count: 10)
+        // A message ends its ID with the number that it says.
+        let number = found.last.flatMap { UInt64($0.suffix(12), radix: 16) } ?? 0
+        return "Message \(number):"
+    }
+
+    func lastSearch() async throws -> FfiProofSearchRequest? {
+        try await proof.takeSearchRequests(server: .primary).last
     }
 
     /// Another member sends these in one message without words, now the newest of the first channel.

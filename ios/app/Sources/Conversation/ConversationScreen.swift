@@ -9,7 +9,7 @@ struct ConversationScreen: View {
     let account: FfiAccountId
     let channelId: String
     /// The one it opens at, or nil for the newest.
-    let message: String?
+    let message: ConversationGoal?
 
     @Environment(AppModel.self) private var model
 

@@ -18,6 +18,7 @@ struct SendStateLine<Actions: View>: View {
             } label: {
                 Text(words).contentShape(.rect.inset(by: -14))
             }
+            .menuOrder(.fixed)
             .font(.caption)
             .foregroundStyle(Color.papoDangerText)
             .accessibilityIdentifier("send-state")
@@ -39,9 +40,4 @@ struct SendStateLine<Actions: View>: View {
         case .unconfirmed: "Delivery unconfirmed · tap to retry"
         }
     }
-}
-
-extension SendState {
-    /// Whether it waits for the person to do something about it.
-    var needsDecision: Bool { self == .refused || self == .unconfirmed }
 }

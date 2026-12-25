@@ -19,6 +19,8 @@ public struct MessageRow: Sendable {
     /// The text without the links that a card stands for.
     public private(set) var text = MessageText([])
     public private(set) var previews: [LinkPreview] = []
+    /// The links in `blocks`, those that a card stands for among them.
+    public private(set) var links: [MessageLink] = []
     /// Whether to leave the text out, because what it links to is shown instead.
     public let hidesText: Bool
     public let attachments: [FfiAttachment]
@@ -91,6 +93,7 @@ extension MessageRow {
         blocks = content.blocks()
         text = MessageText(content.blocks(besideCardsOf: message) ?? blocks)
         previews = message.previews()
+        links = blocks.links
         hidesText = view.hidesText
         attachments = view.attachments ?? []
         embeds = view.embeds ?? []
@@ -123,6 +126,7 @@ extension MessageRow {
         text = MessageText(
             operation.message.flatMap(content.blocks(besideCardsOf:)) ?? blocks)
         previews = operation.message?.previews() ?? []
+        links = blocks.links
         hidesText = view?.hidesText ?? false
         attachments = view?.attachments ?? []
         embeds = view?.embeds ?? []

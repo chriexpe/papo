@@ -379,7 +379,9 @@ extension MessageListController: UICollectionViewDelegate {
         guard let path = paths.first, rows.indices.contains(path.item),
             let menu = answers.menu(rows[path.item].row)
         else { return nil }
-        return UIContextMenuConfiguration(actionProvider: { _ in menu })
+        let configuration = UIContextMenuConfiguration(actionProvider: { _ in menu })
+        configuration.preferredMenuElementOrder = .fixed
+        return configuration
     }
 
     func collectionView(

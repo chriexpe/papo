@@ -29,7 +29,7 @@ struct MessageRowView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, row.highlight == nil ? 1 : 6)
-        .accessibilityActions { MessageMenuItems(menu: menu(names)) }
+        .accessibilityActions { MessageSpokenActions(menu: menu(names)) }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(row.highlight?.colour ?? .clear, in: shape)
         .padding(.horizontal, 4)
@@ -39,7 +39,7 @@ struct MessageRowView: View {
     private func heading(_ author: MessageAuthor, _ menu: MessageMenu) -> some View {
         HStack(spacing: 8) {
             MessageHeading(author: author, sentAt: row.sentAt, isEdited: row.isEdited)
-            if !menu.isEmpty { MessageMenuButton(menu: menu) }
+            if !menu.groups.isEmpty { MessageMenuButton(menu: menu) }
         }
     }
 
@@ -71,7 +71,7 @@ struct MessageRowView: View {
     }
 
     private func menu(_ names: MentionNames) -> MessageMenu {
-        MessageMenu(row: row, names: names, actions: actions)
+        MessageMenu(row: row, names: names, account: account, actions: actions)
     }
 }
 

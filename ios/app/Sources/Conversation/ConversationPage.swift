@@ -14,6 +14,7 @@ struct ConversationPage: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
@@ -226,6 +227,12 @@ struct ConversationPage: View {
     private var actions: MessageActions {
         MessageActions(
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
+            openLink: { url in
+                openURL(url) { isOpened in
+                    guard !isOpened else { return }
+                    model.outcomes.report(String(localized: "Couldn’t open this link."))
+                }
+            },
             sendAgain: { operation in
                 switch operation.resending {
                 case .safe: sendAgain(operation.id, accepting: .safe)

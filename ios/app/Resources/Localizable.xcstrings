@@ -411,12 +411,45 @@
         }
       }
     },
+    "Copy as Markdown" : {
+      "comment" : "A message's menu: copies the text as it was written",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar como Markdown"
+          }
+        }
+      }
+    },
     "Copy code" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar código"
+          }
+        }
+      }
+    },
+    "Copy ID" : {
+      "comment" : "A message's menu: copies the server's ID of the message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar ID"
+          }
+        }
+      }
+    },
+    "Copy link" : {
+      "comment" : "A message's menu, for a link in its text",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar link"
           }
         }
       }
@@ -530,6 +563,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível abrir este arquivo. Tente novamente."
+          }
+        }
+      }
+    },
+    "Couldn’t open this link." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para abrir este link."
           }
         }
       }
@@ -1053,6 +1096,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir %@"
+          }
+        }
+      }
+    },
+    "Open link" : {
+      "comment" : "A message's menu, for a link in its text",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir link"
           }
         }
       }

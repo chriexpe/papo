@@ -1,0 +1,93 @@
+import PapoFFI
+import Testing
+
+@testable import PapoModel
+
+@MainActor
+@Suite struct MessageOffersTests {
+    /// A message that the server has, saying `source`.
+    private func row(_ source: String, pending: FfiOperation? = nil) -> MessageRow {
+        let blocks = parseMessageContent(source: source).blocks()
+        return MessageRow(
+            id: "1", author: .unavailable, avatar: nil, isOwn: false, sentAt: nil, isEdited: false,
+            blocks: blocks, links: blocks.links, hidesText: false, attachments: [], embeds: [],
+            reactions: [], reply: nil, highlight: nil, pending: pending, message: nil, writer: nil)
+    }
+
+    @Test func aMessageOffersToCopyItsTextEachLinkAndItsID() {
+        let row = row("see https://a.example")
+        #expect(
+            row.menu == [
+                [.offer(.copyText)],
+                [.link(row.links[0]), .offer(.copyMarkdown), .offer(.copyId)],
+            ])
+        #expect(row.links[0].offers == [.openLink(row.links[0].url), .copyLink(row.links[0].url)])
+    }
+
+    @Test func aMessageWithoutTextOffersOnlyItsID() {
+        #expect(row("").menu == [[.offer(.copyId)]])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anUnsentMessageOffersNoIDAndWaitsForADecisionOnlyWhenItDidNotGo() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await session.withDrawnConversation(channel) { window, _ in
+                @MainActor func newest() -> MessageRow? {
+                    window.timeline.image?.rows.last?.message
+                }
+                let hold = try await proof.holdSend(server: .primary, channel: 0)
+                let composer = try Composer(session: session, channelId: channel)
+                composer.editText { $0.edit(to: "hello https://a.example") }
+                composer.send()
+                try await eventually { newest()?.sendState == .sending }
+                #expect(newest()?.menu == [[.offer(.copyText)]])
+                hold.release()
+                try await eventually { newest().map { $0.isOwn && $0.pending == nil } ?? false }
+
+                // The server has no such message to answer.
+                composer.editText { $0.edit(to: "to nobody") }
+                composer.reply(to: .init(messageId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab"))
+                composer.send()
+                try await eventually { newest()?.sendState == .refused }
+                #expect(
+                    newest()?.menu == [[.offer(.retry), .offer(.copyText)], [.offer(.discard)]])
+                await composer.saveNow()
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func markdownIsTheTextAsWrittenWithThePresentNames() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            let person = try #require(
+                try session.mentionSuggestions(channelId: channel, query: "").first {
+                    if case .user = $0.target { true } else { false }
+                })
+            guard case .user(let userId) = person.target else { return }
+            let written = "**bold** ||for|| @mention(<@\(userId)>)"
+            try await session.withDrawnConversation(channel) { window, _ in
+                let id = try #require(window.timeline.messageIds.last)
+                try await proof.editMessage(server: .primary, id: id, content: written)
+                try await eventually {
+                    window.timeline.image?.rows.last?.message?.isEdited == true
+                }
+                let row = try #require(window.timeline.image?.rows.last?.message)
+                #expect(row.markdown(in: session) == "**bold** ||for|| @\(person.name)")
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func markdownIsThatOfAnEditOnItsWay() async throws {
+        let edit = FfiOperation(
+            id: "2", channelId: "3",
+            kind: .edit(target: .remote(id: "1"), content: "_new_", embeds: nil), state: .queued,
+            attempts: 0, dependsOn: nil, failure: nil, messageId: nil, historyProjected: false,
+            message: nil, createdAtUs: 0)
+        try await withProofServer { _, session in
+            #expect(row("old", pending: edit).markdown(in: session) == "_new_")
+        }
+    }
+}

@@ -2,13 +2,13 @@
 # Builds the iPhone app (ios/app) for the Simulator and runs its UI tests there. Needs macOS, Xcode,
 # XcodeGen and Rust with the target aarch64-apple-ios-sim. Nothing here runs on an iPhone.
 #
-# Usage: scripts/papo-ios-app.sh library|bindings|app|test
+# Usage: scripts/papo-ios-app.sh library|bindings|app|test <light|dark>
 #   library  build the SDK and the program that writes its Swift bindings
 #   bindings write those bindings into PapoKit
 #   app      generate the Xcode project, build the app and its tests, and compare the app's texts with
 #            its string catalog
-#   test     run each class of tests in light and dark; leaves recordings, attachments, crash reports
-#            and what the app spent its time on in target/ios-app/result
+#   test     run each class of tests in one look; leaves recordings, attachments, crash reports and
+#            what the app spent its time on in target/ios-app/result
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -116,24 +116,21 @@ run_test_class() {
 }
 
 run_tests() {
-    local device look tests status=0
+    local look=$1 device tests status=0
     device=$(find_iphone)
     project_arguments "$device"
     rm -rf "$result"
-    mkdir -p "$result/crashes"
+    mkdir -p "$result/crashes" "$result/$look"
     # Expanded now: the trap runs after this function's variables are gone.
     trap "xcrun simctl shutdown $device || true" EXIT
     xcrun simctl bootstatus "$device" -b
     # Without this, iOS can cover the first keyboard with a card about typing.
     xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
         DidShowContinuousPathIntroduction -bool true
+    xcrun simctl ui "$device" appearance "$look"
     touch "$out/started"
-    for look in light dark; do
-        xcrun simctl ui "$device" appearance "$look"
-        mkdir -p "$result/$look"
-        for tests in ios/app/UITests/*Tests.swift; do
-            run_test_class "$device" "$look" "$(basename "$tests" .swift)" || status=1
-        done
+    for tests in ios/app/UITests/*Tests.swift; do
+        run_test_class "$device" "$look" "$(basename "$tests" .swift)" || status=1
     done
     # Of every process: the keyboard, for one, is not the app's own, and a test can fail on its end.
     find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -newer "$out/started" \
@@ -141,13 +138,13 @@ run_tests() {
     return "$status"
 }
 
-case ${1:-} in
+case "$*" in
 library) build_library ;;
 bindings) write_bindings ;;
 app) build_app ;;
-test) run_tests ;;
+"test light" | "test dark") run_tests "$2" ;;
 *)
-    echo "usage: $0 library|bindings|app|test" >&2
+    echo "usage: $0 library|bindings|app|test <light|dark>" >&2
     exit 2
     ;;
 esac

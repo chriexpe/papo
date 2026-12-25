@@ -18,16 +18,19 @@ env:
 
 jobs:
   simulator:
-    name: iOS app (${{ matrix.xcode }})
+    name: iOS app (${{ matrix.xcode }}, ${{ matrix.look }})
     strategy:
       fail-fast: false
       matrix:
+        xcode: [Xcode_26.6, Xcode_27.2]
+        # On a machine each: the walks take too long for both in one job.
+        look: [light, dark]
         include:
-          - runner: macos-26
-            xcode: Xcode_26.6
-          - runner: xcode-27
-            # Pairs with the newest iOS on this image; the default Xcode is older than it.
-            xcode: Xcode_27.2
+          - xcode: Xcode_26.6
+            runner: macos-26
+          # Pairs with the newest iOS on this image; the default Xcode is older than it.
+          - xcode: Xcode_27.2
+            runner: xcode-27
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
@@ -57,11 +60,11 @@ jobs:
           key: ${{ steps.sdk.outputs.cache-primary-key }}
       - run: scripts/papo-ios-app.sh bindings
       - run: scripts/papo-ios-app.sh app
-      - run: scripts/papo-ios-app.sh test
+      - run: scripts/papo-ios-app.sh test ${{ matrix.look }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ios-app-${{ matrix.runner }}
+          name: ios-app-${{ matrix.runner }}-${{ matrix.look }}
           path: target/ios-app/result/
           if-no-files-found: ignore
           retention-days: 7

@@ -159,6 +159,21 @@ async fn handle_message_upload(
     Ok(encode(reply, base_url))
 }
 
+fn password_reply(
+    state: &mut State,
+    config: &Config,
+    method: &str,
+    path: &str,
+    user_id: Option<&str>,
+    body: &[u8],
+) -> Option<Reply> {
+    let server = state.resources.server.as_ref();
+    let owner = server.and_then(|server| server.owner_id.clone());
+    state
+        .auth
+        .password_request(config, method, path, user_id, owner.as_deref(), body)
+}
+
 fn auth_reply(
     state: &mut State,
     config: &Config,
@@ -321,6 +336,8 @@ fn route(
     } else if let Some(reply) =
         crate::operation_requests::handle(state, method, path, query, user_id, body)
     {
+        reply
+    } else if let Some(reply) = password_reply(state, config, method, path, user_id, body) {
         reply
     } else if let Some(reply) =
         crate::notification_search::handle(state, method, path, query, user_id, body)

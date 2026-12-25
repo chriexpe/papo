@@ -1,11 +1,12 @@
 //! Owns deterministic registration, cookie sessions and discovery; leaves sockets and script timing outside.
 
 mod connections;
+mod passwords;
 mod sessions;
 
 pub(crate) use sessions::{Admission, DEFAULT_LIFETIME_SECS};
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -44,6 +45,8 @@ pub(crate) struct Auth {
     users: BTreeMap<String, User>,
     pub(crate) sessions: sessions::Sessions,
     resets: BTreeMap<String, String>,
+    /// The IDs of those who may change their password once.
+    prepared: BTreeSet<String>,
     temporary: Vec<String>,
     next_id: u64,
 }
@@ -61,6 +64,7 @@ impl Auth {
             users: BTreeMap::new(),
             sessions: sessions::Sessions::default(),
             resets: BTreeMap::new(),
+            prepared: BTreeSet::new(),
             temporary: Vec::new(),
             next_id: 1,
         }

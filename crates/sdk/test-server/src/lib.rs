@@ -14,7 +14,9 @@
 //! [`TestServer::advance_read_mark`] silently models another device. Existing REST scripts
 //! and [`TestServer::hold_next_rest`] combine with [`TestServer::read_request_counts`]
 //! for debounce, retry and inflight assertions. Profiles are fetched only when requested.
-//! Reset links can be issued by the in-memory fixture capability only.
+//! `POST /users/{id}/reset` prepares an account's own password change, made by
+//! `PUT /users/{id}/password`, and gives the owner of [`TestServer::set_server_info`] a link for
+//! somebody else; [`TestServer::issue_password_reset`] issues one without an owner.
 //! The gateway supports presence, typed channel/member/DM changes, heartbeat, invalid-event
 //! errors and ordered scenario frames. Scripted controls keep authoritative state while
 //! disconnected. Disable [`TestServer::set_gateway_accepting`] before disconnecting sockets

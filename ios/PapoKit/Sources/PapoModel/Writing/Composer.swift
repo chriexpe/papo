@@ -33,7 +33,7 @@ public final class Composer {
     /// writing was there, or may have them after all.
     private(set) var held: [SentDraft] = []
 
-    @ObservationIgnored private let session: FfiSession
+    @ObservationIgnored let session: FfiSession
     @ObservationIgnored private let drafts: FfiComposer
     @ObservationIgnored private let saveDelay: Duration
 
@@ -114,14 +114,21 @@ public final class Composer {
         max(0, Int(messageAttachmentLimit()) - draft.attachments.count)
     }
 
+    /// Whether the message can take another file, before the person looks for one. When it cannot,
+    /// `attachmentProblem` says so.
+    public func beginAttaching() -> Bool {
+        guard attachmentRoom > 0 else {
+            attachmentProblem = .tooMany
+            return false
+        }
+        return true
+    }
+
     /// Puts a file into the message, which can be sent before the file is there. `load` fetches
     /// it. It is called `name` until then, also in a message that is sent earlier, so `name` must
     /// not be empty and should have the file's usual ending.
     public func attach(name: String, load: @escaping @Sendable () async throws -> PickedFile) {
-        guard attachmentRoom > 0 else {
-            attachmentProblem = .tooMany
-            return
-        }
+        guard beginAttaching() else { return }
         let file = DraftAttachment(name: name)
         draft.attachments.append(file)
         edited()

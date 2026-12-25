@@ -22,6 +22,14 @@ actor Gate {
     }
 }
 
+extension Data {
+    /// The smallest whole PNG: one pixel.
+    static let png = Data(
+        base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    )!
+}
+
 /// Runs `body` with the field of the first channel, and stores its draft in the end.
 @MainActor
 func withComposer(

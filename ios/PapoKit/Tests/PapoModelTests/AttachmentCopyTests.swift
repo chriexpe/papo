@@ -6,12 +6,6 @@ import Testing
 
 @MainActor
 @Suite struct AttachmentCopyTests {
-    /// The smallest whole PNG: one pixel.
-    private static let png = Data(
-        base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-    )!
-
     /// Lends a file with these bytes in a folder of its own.
     private func withFile(_ bytes: Data, _ body: @MainActor (URL) async throws -> Void) async throws
     {
@@ -51,6 +45,17 @@ import Testing
         }
     }
 
+    @Test func aFileThatIsOnlyLentStaysWhereItIs() async throws {
+        try await withFile(Data("lent".utf8)) { url in
+            let picked = try PickedFile(copying: url)
+            #expect(picked.name == "picked")
+            #expect(FileManager.default.fileExists(atPath: url.path()))
+            // The lender may do what it wants with it afterwards.
+            try FileManager.default.removeItem(at: url)
+            #expect(picked.bytes == Data("lent".utf8))
+        }
+    }
+
     @Test func aFileThatIsGoneIsNotTakenOver() {
         #expect(throws: (any Error).self) {
             try PickedFile(name: "gone", takingOver: URL(filePath: "/nowhere/gone"))
@@ -87,7 +92,7 @@ import Testing
                 return await session.kind(of: staged, named: name)
             }
             let pictures = [
-                try await kind(Self.png, "photo.png"), try await kind(Self.png, "no ending"),
+                try await kind(.png, "photo.png"), try await kind(.png, "no ending"),
             ]
             #expect(pictures == [.image, .image])
             let others = [

@@ -1,6 +1,7 @@
 //! One file of a message that is being written: its way into the SDK, and what its tile shows.
 //! Which files a message can take is `AttachmentLimits`'.
 
+public import Foundation
 import Observation
 public import PapoFFI
 
@@ -94,9 +95,16 @@ public final class DraftAttachment: Identifiable {
             FfiOutgoingError.Session, FfiOutgoingError.Boundary:
             nil
         case FfiStagingError.TooLarge: .tooLarge(name: name)
-        case FfiStagingError.Budget, FfiStagingError.Storage: .noRoom
+        case FfiStagingError.Budget, FfiStagingError.Storage, CocoaError.fileWriteOutOfSpace:
+            .noRoom
         default: .unreadable(name: name)
         }
+    }
+
+    /// What the message will show the file as, going by its name. Nobody knows of a picture before
+    /// the file was looked into, which `Composer.pictureData` does.
+    public var kindByName: FfiAttachmentKind {
+        attachmentKind(mime: "", fileName: name, sizeBytes: sizeBytes)
     }
 
     // MARK: Out of the draft
@@ -120,6 +128,18 @@ public final class DraftAttachment: Identifiable {
     private func outgoing(_ payload: FfiAttachmentPayload) -> FfiOutgoingAttachment {
         FfiOutgoingAttachment(
             filename: name, payload: payload, edit: defaultAttachmentEdit(), spoiler: false)
+    }
+}
+
+extension Composer {
+    /// All bytes of a file that the message will show as a picture. Nil for any other, and until
+    /// the SDK has the file.
+    public func pictureData(of file: DraftAttachment) async -> Data? {
+        guard case .ready(let staged) = file.state else { return nil }
+        return switch await session.kind(of: staged, named: file.name) {
+        case .image, .gif: try? await session.pictureData(staged)
+        case .video, .audio, .file: nil
+        }
     }
 }
 

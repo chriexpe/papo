@@ -21,6 +21,15 @@ public struct PickedFile: Sendable {
         defer { try? FileManager.default.removeItem(at: url) }
         self.init(name: name, bytes: try Data(contentsOf: url, options: .alwaysMapped))
     }
+
+    /// Copies a file that is only lent, as a picker does for the length of one call.
+    public init(copying url: URL) throws {
+        let copy = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        // Also what a copy that failed halfway left behind.
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try FileManager.default.copyItem(at: url, to: copy)
+        try self.init(name: url.lastPathComponent, takingOver: copy)
+    }
 }
 
 extension FfiAttachmentInput {

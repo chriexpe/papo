@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import PapoModel
@@ -16,6 +17,20 @@ import Testing
             #expect(composer.draft.attachments.count == 10)
             composer.editText { $0.edit(to: "look") }
             #expect(composer.attachmentProblem == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFullMessageSaysSoBeforeTheNextFileIsPicked() async throws {
+        try await withComposer { _, _, composer in
+            #expect(composer.beginAttaching())
+            #expect(composer.attachmentProblem == nil)
+            for number in 1...10 { composer.attach("\(number)") }
+            #expect(!composer.beginAttaching())
+            #expect(composer.attachmentProblem == .tooMany)
+            composer.remove(composer.draft.attachments[0])
+            #expect(composer.attachmentProblem == nil)
+            #expect(composer.beginAttaching())
         }
     }
 
@@ -60,6 +75,15 @@ import Testing
             try await eventually { composer.fileNames == ["60.mov", "40.mov"] }
             #expect(composer.attachmentProblem == nil)
             for file in composer.draft.attachments { composer.remove(file) }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFullDeviceIsNotBlamedOnTheFile() async throws {
+        try await withComposer { _, _, composer in
+            composer.attach(name: "film.mov") { throw CocoaError(.fileWriteOutOfSpace) }
+            try await eventually { composer.attachmentProblem != nil }
+            #expect(composer.attachmentProblem == .noRoom)
         }
     }
 

@@ -111,3 +111,39 @@ async fn member_profile_changes_emit_pinned_events_and_dm_updates_stay_private()
         .map_err(|_| Error::Connection)?;
     server.shutdown().await
 }
+
+#[tokio::test]
+async fn typing_is_told_with_the_words_that_the_profile_holds() -> Result<(), Error> {
+    let server = TestServer::start(Config::default()).await?;
+    let channel = server
+        .create_channel("general")
+        .await?
+        .id
+        .unwrap_or_default();
+    let account = Account::register(&server, "first").await?;
+    let mut socket = account.socket(&server).await?;
+    next(&mut socket).await?;
+
+    server.set_typing_phrase(&account.id, "is on it").await?;
+    server.set_typing(&account.id, &channel, true).await?;
+    server.set_typing(&account.id, &channel, false).await?;
+
+    let Event::Known(KnownEvent::PresenceUpdate(presence)) = next(&mut socket).await? else {
+        return Err(Error::Connection);
+    };
+    assert_eq!(presence.typing.as_deref(), Some("is on it"));
+    let profile: UserProfile = account
+        .get(&format!("/users/{}/profile", account.id))
+        .await?;
+    assert_eq!(profile.typing.as_deref(), Some("is on it"));
+    for is_typing in [true, false] {
+        let Event::Known(KnownEvent::Typing(event)) = resource_event(&mut socket).await? else {
+            return Err(Error::Connection);
+        };
+        assert_eq!(event.channel_id, channel);
+        assert_eq!(event.is_typing, is_typing);
+    }
+    let missing = server.set_typing(&account.id, "nowhere", true).await;
+    assert!(matches!(missing, Err(Error::Configuration)));
+    server.shutdown().await
+}

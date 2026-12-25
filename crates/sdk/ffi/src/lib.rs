@@ -152,6 +152,8 @@ mod production_proof_embed_authoring;
 mod production_proof_hold;
 #[cfg(feature = "integration-proof")]
 mod production_proof_owned_gifs;
+#[cfg(feature = "integration-proof")]
+mod production_proof_pins;
 /// Initial provisioning controls on the existing explicit integration fixture.
 #[cfg(feature = "integration-proof")]
 pub mod production_proof_provisioning;
@@ -165,6 +167,8 @@ mod production_proof_search;
 mod production_proof_seed;
 #[cfg(feature = "integration-proof")]
 mod production_proof_services;
+#[cfg(feature = "integration-proof")]
+mod production_proof_typing;
 pub mod provisioning;
 pub mod provisioning_records;
 pub mod reaction_records;

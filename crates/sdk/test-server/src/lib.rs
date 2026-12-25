@@ -27,7 +27,8 @@
 //! update REST state and deliver pinned event shapes to readable accounts. Own reactions
 //! are account-scoped; message payloads have no invented pin flag or deletion tombstone.
 //! [`TestServer::keep_reactions`] makes reaction requests change them, and serves who reacted;
-//! without it they are accepted and change nothing.
+//! without it they are accepted and change nothing. `POST` and `DELETE
+//! /channels/{id}/messages/{id}/pin` change the pins, for everyone who may read the channel.
 //! [`TestServer::set_channel_readable`] scripts an authorization result, not a role/DM
 //! permission engine. Existing raw event controls deliberately bypass that filtering.
 //! It is not a JWT implementation, expiring-session simulator or voice server.
@@ -59,6 +60,7 @@ mod operation_requests;
 pub use message_requests::OutgoingRequestCounts;
 pub use message_upload::{ReceivedAttachment, ReceivedUpload, UploadThrottle};
 mod members;
+mod pins;
 mod presence;
 mod reactions;
 mod read_marks;
@@ -70,6 +72,7 @@ mod rest_hold;
 mod server;
 mod server_setup;
 mod session_controls;
+mod typing;
 mod voice;
 mod voice_ws;
 mod voice_ws_slots;

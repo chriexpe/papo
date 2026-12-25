@@ -11,11 +11,7 @@ struct ServersScreen: View {
             if let server = model.shown.server {
                 ServerTitle(face: model.face(of: server), sheet: $sheet)
             } else {
-                Text("Servers")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 18)
-                    .accessibilityAddTraits(.isHeader)
+                PlaceName("Servers")
             }
         } content: {
             // Until then an empty list means nothing.

@@ -1,6 +1,9 @@
 //! Deterministic representative wire fixtures for the generated production-boundary proof.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
 
 use papo_sdk_ui::sdk;
 use papo_test_server::{HistorySeed, TestServer};
@@ -16,6 +19,8 @@ pub(super) struct Seed {
     pub messages: Vec<Vec<String>>,
     pub voice: String,
     pub author: String,
+    /// How many members were created.
+    pub members: u32,
     pub sequence: AtomicU64,
 }
 
@@ -35,7 +40,7 @@ pub(super) async fn seed(server: &TestServer, config: &FfiProofConfig) -> Result
         server
             .set_profile(sdk::UserProfile {
                 id: Some(member_id(index)),
-                username: Some(format!("member-{index:05}")),
+                username: Some(member_name(index)),
                 created_at: Some(CREATED_AT.into()),
                 ..sdk::UserProfile::default()
             })
@@ -77,6 +82,7 @@ pub(super) async fn seed(server: &TestServer, config: &FfiProofConfig) -> Result
         messages,
         voice,
         author,
+        members: config.members,
         sequence: AtomicU64::new(1_000_000),
     })
 }
@@ -107,18 +113,51 @@ impl Seed {
     /// # Errors
     /// Rejects an unknown channel, count outside 1..=10,000, or exhausted identity/timestamp space.
     pub fn publish(&self, channel: u32, count: u32) -> Result<Vec<sdk::Message>, FfiError> {
+        self.batch(&self.channel(channel)?, &self.author, count)
+    }
+
+    /// As [`Self::publish`], written by a member in their direct conversation with the account.
+    ///
+    /// # Errors
+    /// Rejects an unknown member, count outside 1..=10,000, or exhausted identity/timestamp space.
+    pub fn publish_direct(&self, member: u32, count: u32) -> Result<Vec<sdk::Message>, FfiError> {
+        let author = self.member(member)?.id.ok_or(FfiError::InvalidInput)?;
+        self.batch(&direct_conversation_id(member), &author, count)
+    }
+
+    /// The summary of a member by stable fixture creation order.
+    ///
+    /// # Errors
+    /// Returns `InvalidInput` when the index does not name a seeded member.
+    pub fn member(&self, index: u32) -> Result<sdk::UserSummary, FfiError> {
+        if index >= self.members {
+            return Err(FfiError::InvalidInput);
+        }
+        Ok(sdk::UserSummary {
+            id: Some(member_id(index)),
+            username: Some(member_name(index)),
+            created_at: Some(CREATED_AT.into()),
+            ..sdk::UserSummary::default()
+        })
+    }
+
+    fn batch(
+        &self,
+        channel: &str,
+        author: &str,
+        count: u32,
+    ) -> Result<Vec<sdk::Message>, FfiError> {
         if count == 0 || count > 10_000 {
             return Err(FfiError::InvalidInput);
         }
-        let channel = self.channel(channel)?;
         let first = self.reserve_sequence(u64::from(count))?;
         (0..count)
             .map(|index| {
                 let sequence = first + u64::from(index);
                 Ok(sdk::Message {
                     id: Some(message_id(sequence)),
-                    channel_id: Some(channel.clone()),
-                    author_id: Some(self.author.clone()),
+                    channel_id: Some(channel.to_owned()),
+                    author_id: Some(author.to_owned()),
                     content: Some(content(sequence)),
                     created_at: Some(timestamp(1_767_225_600_000_000, sequence)?),
                     ..sdk::Message::default()
@@ -134,6 +173,22 @@ impl Seed {
             })
             .map_err(|_| FfiError::InvalidInput)
     }
+}
+
+/// Sends each message to its readers as the backend does, in order, and returns their IDs.
+///
+/// # Errors
+/// Returns a fixture failure when the loopback server refuses one; those before it stay sent.
+pub(super) async fn publish_all(
+    server: Arc<TestServer>,
+    messages: Vec<sdk::Message>,
+) -> Result<Vec<String>, FfiError> {
+    let mut ids = Vec::with_capacity(messages.len());
+    for message in messages {
+        ids.push(message.id.clone().ok_or(FfiError::InvalidInput)?);
+        server.publish_message(message).await.map_err(failure)?;
+    }
+    Ok(ids)
 }
 
 fn timestamp(base_us: i64, sequence: u64) -> Result<String, FfiError> {
@@ -155,6 +210,13 @@ fn content(sequence: u64) -> String {
 
 fn member_id(index: u32) -> String {
     sdk::Uuid::from_u128(0x4000_0000_0000_4000_8000_0000_0000_0000 + u128::from(index)).to_string()
+}
+fn member_name(index: u32) -> String {
+    format!("member-{index:05}")
+}
+/// The direct conversation between the account and this member.
+pub(super) fn direct_conversation_id(member: u32) -> String {
+    sdk::Uuid::from_u128(0xd000_0000_0000_4000_8000_0000_0000_0000 + u128::from(member)).to_string()
 }
 fn message_id(index: u64) -> String {
     sdk::Uuid::from_u128(0x2000_0000_0000_4000_8000_0000_0000_0000 + u128::from(index)).to_string()

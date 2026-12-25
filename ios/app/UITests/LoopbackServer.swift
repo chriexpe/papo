@@ -5,7 +5,7 @@ import Foundation
 import PapoFFI
 
 /// A server with one account and two channels that hold messages. It runs until `shutDown`.
-final class LoopbackServer {
+final class LoopbackServer: Sendable {
     static let username = "boundary-proof"
     static let password = "Aabcdefghijklmnop!"
 
@@ -28,6 +28,14 @@ final class LoopbackServer {
         }
         address = "http://127.0.0.1:\(try Door.open(to: UInt16(port)))"
         newestMessage = "Message \(messages - 1):"
+    }
+
+    /// Two others write to the account, one of them a few messages and last, so that this
+    /// conversation is the first of the list.
+    func receiveDirectMessages() async throws {
+        _ = try await proof.setDirectConversations(server: .primary, members: [1, 2])
+        _ = try await proof.publishDirectMessages(server: .primary, member: 2, count: 1)
+        _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 3)
     }
 
     func shutDown() throws {

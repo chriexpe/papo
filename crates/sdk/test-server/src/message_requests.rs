@@ -2,6 +2,7 @@
 
 use crate::{
     ReceivedUpload, TestServer,
+    direct_history::may_use,
     response::{Reply, problem},
     server::State,
 };
@@ -110,10 +111,10 @@ fn spoiler_indices(
 
 fn validate_create(state: &State, user: &str, parts: &ReceivedUpload) -> Result<(), u16> {
     let channel = parts.fields.get("channel_id").ok_or(400_u16)?;
-    if !state.resources.channels.contains_key(channel) {
+    if !state.resources.holds_messages(channel) {
         return Err(404);
     }
-    if !state.history.readable(user, channel) {
+    if !may_use(&state.resources, &state.history, user, channel) {
         return Err(403);
     }
     let embeds = parts
@@ -224,6 +225,7 @@ fn create(state: &mut State, user: &str, parts: &ReceivedUpload, path: &str) -> 
     }));
     if !state.silent_outgoing {
         let _ = crate::history_controls::emit_channel(state, channel, event);
+        let _ = crate::direct_history::announce(state, channel);
     }
     Reply::json(201, json!(message))
 }

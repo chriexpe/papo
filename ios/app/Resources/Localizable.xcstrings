@@ -126,6 +126,47 @@
         }
       }
     },
+    "%lld unread messages" : {
+      "comment" : "VoiceOver, for the number on a direct conversation",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unread message"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unread messages"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld mensagem não lida"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld mensagens não lidas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "8+ characters, an uppercase letter and a symbol" : {
       "localizations" : {
         "pt-BR" : {
@@ -262,6 +303,47 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Pelo menos %lld menções"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "At least %lld unread messages" : {
+      "comment" : "For VoiceOver",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "At least %lld unread message"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "At least %lld unread messages"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Pelo menos %lld mensagem não lida"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Pelo menos %lld mensagens não lidas"
                 }
               }
             }
@@ -634,6 +716,28 @@
         }
       }
     },
+    "Direct" : {
+      "comment" : "A place in the bar below, and its title: the direct messages",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diretas"
+          }
+        }
+      }
+    },
+    "Direct conversation with %@." : {
+      "comment" : "Under the title of a direct conversation. The person’s name.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversa direta com %@."
+          }
+        }
+      }
+    },
     "Discard" : {
       "localizations" : {
         "pt-BR" : {
@@ -754,6 +858,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocultar descrição do canal"
+          }
+        }
+      }
+    },
+    "Hide details" : {
+      "comment" : "VoiceOver, for the title of a direct conversation",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar detalhes"
           }
         }
       }
@@ -913,6 +1028,23 @@
         }
       }
     },
+    "Message to a person" : {
+      "comment" : "In the empty field. The person’s name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem para %@"
+          }
+        }
+      }
+    },
     "Messages will appear when the server is reachable." : {
       "localizations" : {
         "pt-BR" : {
@@ -970,6 +1102,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este canal ainda não tem descrição."
+          }
+        }
+      }
+    },
+    "No direct messages yet" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma mensagem direta ainda"
           }
         }
       }
@@ -1220,6 +1362,17 @@
         }
       }
     },
+    "Say hello to %@." : {
+      "comment" : "In a direct conversation without messages. The person’s name.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diga olá para %@."
+          }
+        }
+      }
+    },
     "Send" : {
       "localizations" : {
         "pt-BR" : {
@@ -1337,6 +1490,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar descrição do canal"
+          }
+        }
+      }
+    },
+    "Show details" : {
+      "comment" : "VoiceOver, for the title of a direct conversation",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar detalhes"
           }
         }
       }
@@ -1511,6 +1675,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este canal não existe mais."
+          }
+        }
+      }
+    },
+    "This conversation is no longer available." : {
+      "comment" : "A direct conversation",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta conversa não está mais disponível."
           }
         }
       }
@@ -1725,6 +1900,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sua conta será a dona dele."
+          }
+        }
+      }
+    },
+    "Your direct messages will appear here." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suas mensagens diretas aparecerão aqui."
           }
         }
       }

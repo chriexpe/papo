@@ -16,7 +16,8 @@ use crate::{
 };
 
 impl TestServer {
-    /// Atomically adds a silent batch to an existing channel without replaying events.
+    /// Atomically adds a silent batch to an existing channel, or to a direct conversation that an
+    /// account lists, without replaying events.
     /// `created_at` strings round-trip exactly; shared `user_reactions` are discarded.
     /// Use [`Self::set_user_reactions`] for account-local ownership. Deleted IDs can be
     /// reintroduced deliberately by a later script; no REST tombstone/resume is invented.
@@ -29,7 +30,7 @@ impl TestServer {
         messages: Vec<Message>,
     ) -> Result<(), Error> {
         let mut state = self.state.lock().await;
-        if !state.resources.channels.contains_key(channel_id)
+        if !state.resources.holds_messages(channel_id)
             || messages
                 .iter()
                 .any(|message| message.channel_id.as_deref() != Some(channel_id))
@@ -49,7 +50,8 @@ impl TestServer {
 
     /// Adds one authoritative message and emits the backend's `message` event to readers.
     /// Existing embeds follow in a separate `message_embeds_update`, as in the backend.
-    /// Reaction summaries and own reactions are not invented in either event.
+    /// Reaction summaries and own reactions are not invented in either event. In a direct
+    /// conversation only its members hear them, and then the `dm_update` that lists it anew.
     /// # Errors
     /// Returns [`Error::Configuration`] for an invalid/duplicate message or missing channel.
     pub async fn publish_message(&self, message: Message) -> Result<(), Error> {
@@ -59,7 +61,7 @@ impl TestServer {
             .as_deref()
             .ok_or(Error::Configuration)?
             .to_owned();
-        if !state.resources.channels.contains_key(&channel) {
+        if !state.resources.holds_messages(&channel) {
             return Err(Error::Configuration);
         }
         let id = uuid(message.id.as_deref().ok_or(Error::Configuration)?)?.to_string();
@@ -89,7 +91,7 @@ impl TestServer {
                 })),
             )?;
         }
-        Ok(())
+        crate::direct_history::announce(&state, &channel)
     }
 
     /// Replaces authoritative content and `edited_at`; emits `message_edit` followed by
@@ -285,7 +287,7 @@ impl TestServer {
     ) -> Result<(), Error> {
         uuid(user_id)?;
         let mut state = self.state.lock().await;
-        if !state.resources.channels.contains_key(channel_id) {
+        if !state.resources.holds_messages(channel_id) {
             return Err(Error::Configuration);
         }
         state.history.set_readable(user_id, channel_id, readable);
@@ -316,8 +318,13 @@ pub(crate) fn emit_channel(state: &State, channel: &str, event: KnownEvent) -> R
             }
         }
     }
-    state
-        .presence
-        .emit_except(state.history.denied_users(channel), payload);
+    let denied = state.history.denied_users(channel);
+    if state.resources.channels.contains_key(channel) {
+        state.presence.emit_except(denied, payload);
+        return Ok(());
+    }
+    for member in state.resources.direct_members(channel).difference(&denied) {
+        state.presence.emit(Some(member), payload.clone());
+    }
     Ok(())
 }

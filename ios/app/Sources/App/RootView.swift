@@ -1,5 +1,6 @@
 //! The places under Apple's tab bar, each with its own stack of pages.
 
+import PapoModel
 import SwiftUI
 
 struct RootView: View {
@@ -31,17 +32,21 @@ struct RootView: View {
     @ViewBuilder private func screen(_ place: Place) -> some View {
         switch place {
         case .chats: ChatsScreen()
+        case .direct: DirectScreen()
         case .servers: ServersScreen()
         }
     }
 
-    /// Servers counts the mentions on the servers that Chats does not show.
+    /// Direct counts the unread messages of every account, Servers the mentions on the servers that
+    /// Chats does not show.
     private func badge(_ place: Place) -> Text? {
-        switch place {
-        case .chats: nil
-        case .servers:
-            model.badges.elsewhere(than: model.shown.server?.id).count.map { Text(verbatim: $0) }
-        }
+        let unread: UnreadBadge =
+            switch place {
+            case .chats: .none
+            case .direct: model.direct.badge(open: model.open)
+            case .servers: model.badges.elsewhere(than: model.shown.server?.id)
+            }
+        return unread.count.map { Text(verbatim: $0) }
     }
 
     /// iOS suspends the app within seconds unless it asks for the time to finish.

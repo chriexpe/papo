@@ -10,6 +10,7 @@ final class AppModel {
     let client: FfiClient
     let accounts: Accounts
     let open = OpenAccounts()
+    let direct = DirectList()
     let shown: ShownServer
     let badges = ServerBadges()
     let outcomes = Outcomes()
@@ -32,10 +33,11 @@ final class AppModel {
         async let accounts: Void = keepFollowing { try await self.accounts.follow() }
         async let badges: Void = keepFollowing { try await self.badges.follow(self.client) }
         async let open: Void = open.follow(self.accounts)
+        async let direct: Void = direct.follow(self.accounts)
         async let shown: Void = shown.restore()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
-        _ = await (accounts, badges, open, shown, leaving)
+        _ = await (accounts, badges, open, direct, shown, leaving)
     }
 
     /// Starts again from what is known then when following fails.

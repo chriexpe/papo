@@ -1,5 +1,5 @@
-//! What the pill at the top of a conversation holds: the way back, the channel's name, and its topic,
-//! which unfolds over the messages.
+//! What the pill at the top of a conversation holds: the way back, the name of the channel or person,
+//! and what it is about, which unfolds over the messages.
 
 import SwiftUI
 
@@ -7,9 +7,8 @@ struct ConversationTitle: View {
     /// How much of the screen the pill takes with only its title row, and the gap below it.
     static let room: CGFloat = 62
 
-    /// The channel's, as the server has them.
-    let name: String
-    let topic: String?
+    /// Nil until the account's channels and direct conversations are known.
+    let subject: ConversationSubject?
     @Binding var topicShown: Bool
     let back: () -> Void
 
@@ -42,7 +41,7 @@ struct ConversationTitle: View {
                 topicShown.toggle()
             }
         } label: {
-            Text(verbatim: name)
+            Text(verbatim: subject?.name ?? "")
                 .font(.headline)
                 .lineLimit(1)
                 .padding(.horizontal, 4)
@@ -50,16 +49,26 @@ struct ConversationTitle: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint(topicShown ? "Hide channel description" : "Show channel description")
+        .accessibilityHint(hint)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("title")
     }
 
+    private var hint: LocalizedStringKey {
+        switch subject {
+        case .person: topicShown ? "Hide details" : "Show details"
+        default: topicShown ? "Hide channel description" : "Show channel description"
+        }
+    }
+
     private var words: some View {
         Group {
-            if let topic, !topic.isEmpty {
-                Text(verbatim: topic)
-            } else {
+            switch subject {
+            case .person(let name):
+                Text("Direct conversation with \(Text(verbatim: name)).")
+            case .channel(let channel) where channel.topic?.isEmpty == false:
+                Text(verbatim: channel.topic ?? "")
+            default:
                 Text("No channel description yet.")
             }
         }

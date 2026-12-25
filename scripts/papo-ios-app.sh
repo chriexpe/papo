@@ -7,8 +7,8 @@
 #   bindings write those bindings into PapoKit
 #   app      generate the Xcode project, build the app and its tests, and compare the app's texts with
 #            its string catalog
-#   test     run the tests in light and dark; leaves recordings, attachments, crash reports and what
-#            the app spent its time on in target/ios-app/result
+#   test     run each class of tests in light and dark; leaves recordings, attachments, crash reports
+#            and what the app spent its time on in target/ios-app/result
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -88,7 +88,7 @@ sample_app() {
 }
 
 run_tests() {
-    local device recording sampling look status=0
+    local device recording sampling look journey run status=0
     device=$(find_iphone)
     project_arguments "$device"
     rm -rf "$result"
@@ -102,22 +102,27 @@ run_tests() {
     touch "$out/started"
     for look in light dark; do
         xcrun simctl ui "$device" appearance "$look"
-        # The tests start from an app that has saved nothing yet.
-        xcrun simctl uninstall "$device" papo.app || true
-        xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$look.mp4" &
-        recording=$!
-        sample_app "$result/$look.sample.txt" &
-        sampling=$!
-        rm -rf "$out/$look.xcresult"
-        xcodebuild test-without-building "${project[@]}" -resultBundlePath "$out/$look.xcresult" \
-            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
-        # simctl writes the file's index only when it is interrupted.
-        kill -INT "$recording" || status=1
-        wait "$recording" || true
-        wait "$sampling" || true
-        # What there is of these is wanted most after a failure.
-        xcrun xcresulttool export attachments --path "$out/$look.xcresult" \
-            --output-path "$result/$look" || status=1
+        for journey in ios/app/UITests/*Tests.swift; do
+            journey=$(basename "$journey" .swift)
+            run=$look-$journey
+            # Each journey starts from an app that has saved nothing yet.
+            xcrun simctl uninstall "$device" papo.app || true
+            xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$run.mp4" &
+            recording=$!
+            sample_app "$result/$run.sample.txt" &
+            sampling=$!
+            rm -rf "$out/$run.xcresult"
+            xcodebuild test-without-building "${project[@]}" -resultBundlePath "$out/$run.xcresult" \
+                -only-testing:"PapoUITests/$journey" \
+                -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
+            # simctl writes the file's index only when it is interrupted.
+            kill -INT "$recording" || status=1
+            wait "$recording" || true
+            wait "$sampling" || true
+            # What there is of these is wanted most after a failure.
+            xcrun xcresulttool export attachments --path "$out/$run.xcresult" \
+                --output-path "$result/$run" || status=1
+        done
     done
     # Of every process: the keyboard, for one, is not the app's own, and a test can fail on its end.
     find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -newer "$out/started" \

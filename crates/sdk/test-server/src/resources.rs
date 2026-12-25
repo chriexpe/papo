@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use papo_api::wire::{
-    BlockListResponse, Channel, ChannelPermissionsResponse, DirectConversation,
-    DirectConversationList, Role, RoleListResponse, Server, UserProfile, UserSummary,
+    BlockListResponse, Channel, ChannelPermissionsResponse, DirectConversation, Role,
+    RoleListResponse, Server, UserProfile, UserSummary,
 };
 use serde_json::json;
 
@@ -69,7 +69,6 @@ impl Resources {
                 | "/roles"
                 | "/emojis"
                 | "/users"
-                | "/dms"
                 | "/users/blocks"
                 | "/users/profile_batch"
                 | "/users/user_summary_batch"
@@ -98,12 +97,6 @@ impl Resources {
             ("PATCH", _) if path.starts_with("/webhooks/") => Self::update_webhook(path, body),
             ("POST", "/users/profile_batch") => self.profile_batch(body, path),
             ("POST", "/users/user_summary_batch") => self.summary_batch(body, path),
-            ("GET", "/dms") => Reply::json(
-                200,
-                json!(DirectConversationList {
-                    dms: self.dms.get(user_id).cloned().unwrap_or_default(),
-                }),
-            ),
             ("GET", "/users/blocks") => Reply::json(
                 200,
                 json!(BlockListResponse {

@@ -4,6 +4,7 @@ use papo_api::wire::{DirectConversation, UserSummary};
 use serde_json::{Value, json};
 
 use crate::{
+    direct_history::row,
     resources::CREATED_AT,
     response::{Reply, problem},
     server::State,
@@ -60,14 +61,7 @@ pub(super) fn handle(
             if *target != user {
                 return Some(problem(403, "forbidden", path));
             }
-            let exists = state.resources.channels.contains_key(*channel)
-                || state
-                    .resources
-                    .dms
-                    .values()
-                    .flatten()
-                    .any(|dm| dm.id == *channel);
-            if !exists {
+            if !state.resources.holds_messages(channel) {
                 return Some(problem(404, "not-found", path));
             }
             let Ok(setting) = serde_json::from_value::<papo_api::wire::NotificationSettings>(
@@ -104,7 +98,7 @@ pub(super) fn handle(
                 .and_then(|dms| dms.iter().find(|dm| dm.id == *id))
                 .map_or_else(
                     || problem(404, "not-found", path),
-                    |dm| Reply::json(200, json!(dm)),
+                    |dm| Reply::json(200, json!(row(state, user, dm))),
                 ),
         ),
         ("DELETE", ["dms", id]) => {
@@ -225,7 +219,7 @@ fn open_dm(state: &mut State, path: &str, user: &str, body: &Value) -> Reply {
         .get(user)
         .and_then(|dms| dms.iter().find(|dm| dm.user.id.as_deref() == Some(target)))
     {
-        return Reply::json(200, json!(dm));
+        return Reply::json(200, json!(row(state, user, dm)));
     }
     let id = state.operations.id();
     let dm = DirectConversation {

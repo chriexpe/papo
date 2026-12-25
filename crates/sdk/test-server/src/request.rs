@@ -337,6 +337,8 @@ fn route(
         reply
     } else if let Some(reply) = crate::channel_list::handle(state, method, path, user_id) {
         reply
+    } else if let Some(reply) = crate::direct_history::handle(state, method, path, user_id) {
+        reply
     } else if let Some(reply) = crate::history_http::handle(state, method, path, query, user_id) {
         reply
     } else if let Some(reply) = state

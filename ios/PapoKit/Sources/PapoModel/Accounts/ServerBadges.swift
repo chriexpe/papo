@@ -16,12 +16,7 @@ public final class ServerBadges {
 
     /// Every server's but this one's together, which the screen shows already.
     public func elsewhere(than serverId: String?) -> UnreadBadge {
-        let others = byServer.filter { $0.key != serverId }.values
-        return UnreadBadge(
-            mentions: others.reduce(0) { $0 + $1.mentions },
-            // Not when the part that is not known is a server without any mention so far.
-            mayBeMore: others.contains { $0.mentions > 0 && $0.mayBeMore },
-            hasUnread: others.contains(where: \.hasUnread))
+        .total(of: byServer.lazy.filter { $0.key != serverId }.map(\.value))
     }
 
     /// Follows the client until it closes or the task is cancelled. A new call starts again from

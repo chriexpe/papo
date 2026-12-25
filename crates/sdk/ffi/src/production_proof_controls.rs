@@ -9,7 +9,7 @@ use crate::{
     media_source::FfiMediaSource,
     production_proof::{FfiProductionProof, FfiProofServer},
     production_proof_hold::FfiProofHold,
-    production_proof_seed::{CREATED_AT, failure},
+    production_proof_seed::{CREATED_AT, failure, publish_all},
 };
 
 /// Payload-free counters used to prove admission and bounded read-upload behavior.
@@ -51,15 +51,8 @@ impl FfiProductionProof {
         count: u32,
     ) -> Result<Vec<String>, FfiError> {
         let messages = self.seed(server).publish(channel, count)?;
-        self.with_server(server, move |server| async move {
-            let mut ids = Vec::with_capacity(messages.len());
-            for message in messages {
-                ids.push(message.id.clone().ok_or(FfiError::InvalidInput)?);
-                server.publish_message(message).await.map_err(failure)?;
-            }
-            Ok(ids)
-        })
-        .await
+        self.with_server(server, move |server| publish_all(server, messages))
+            .await
     }
 
     /// Applies a backend edit and emits its real gateway event with a monotonically reserved time.

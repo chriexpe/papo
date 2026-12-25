@@ -9,6 +9,7 @@ use papo_api::{
 
 use crate::{
     Error, TestServer,
+    direct_history::may_use,
     history::{microsecond_instant, validate_message},
     response::{Reply, problem},
     server::State,
@@ -115,10 +116,10 @@ fn advance(
     }
     // The pinned Go service passes malformed UUIDs to PostgreSQL, which yields an internal error.
     Uuid::parse_str(channel).map_err(|_| ReadFailure::Internal)?;
-    if !resources.channels.contains_key(channel) {
+    if !resources.holds_messages(channel) {
         return Err(ReadFailure::Missing);
     }
-    if !history.readable(user, channel) {
+    if !may_use(resources, history, user, channel) {
         return Err(ReadFailure::Forbidden);
     }
     let id = Uuid::parse_str(message).map_err(|_| ReadFailure::Internal)?;

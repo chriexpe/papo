@@ -6,7 +6,8 @@
 //! and `GET /ws`. History supports `GET /channels/{id}/messages` and
 //! `GET /channels/{id}/pinned`. Reconciliation supports `GET /channels`, channel permission snapshots,
 //! `GET /roles`, paginated `GET /users`, individual profiles and profile/summary batches,
-//! `GET /dms`, and `GET /users/blocks`. Read marks are account-scoped channel fields,
+//! `GET /dms`, and `GET /users/blocks`. A listed direct conversation holds messages and read
+//! marks as a channel does, for the accounts that list it. Read marks are account-scoped channel fields,
 //! not a separate listing route. `PUT /channels/{id}/read` returns empty 204 and
 //! advances only by the pinned `(created_at,id)` order, never by acknowledgement time.
 //! [`TestServer::set_read_acknowledged_at`] controls HTTP acknowledgement time;
@@ -35,6 +36,7 @@ mod auth;
 mod channel_list;
 mod config;
 mod controls;
+mod direct_history;
 mod emojis;
 mod encoded_media;
 mod gateway;

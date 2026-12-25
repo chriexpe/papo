@@ -10,8 +10,9 @@ public import PapoFFI
 public final class ConversationBadges {
     private var byConversation: [String: UnreadBadge] = [:]
 
-    /// Whether the server has said, in this connection, which channels and direct conversations the
-    /// account has. Until then a missing one may only be unknown.
+    /// Whether the server has said which channels and direct conversations the account has. Until
+    /// then a missing one may only be unknown. Stays so when the account has to connect again: the
+    /// lists keep what they had until the server answers.
     public private(set) var isComplete = false
 
     public init() {}
@@ -32,7 +33,7 @@ public final class ConversationBadges {
                 return (entry.channelId, badge)
             }
             self.byConversation = Dictionary(badges, uniquingKeysWith: { first, _ in first })
-            self.isComplete = image.complete
+            if image.complete { self.isComplete = true }
         }
     }
 }

@@ -1,3 +1,4 @@
+import Observation
 import PapoFFI
 import Testing
 
@@ -103,6 +104,29 @@ import Testing
                 try await eventually {
                     direct.content == .conversations(direct.list.conversations)
                 }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func thatThereAreNoneStaysSaidWhileAnAccountReconnects() async throws {
+        try await withProofServer { proof, session in
+            try await withDirect(proof) { direct in
+                try await eventually { direct.content == .empty }
+                var said: [DirectContent] = []
+                let listening = Task {
+                    for await content in Observations({ direct.content }) { said.append(content) }
+                }
+                // It asks for the lists anew, is refused once, and tries again.
+                let facts = try #require(direct.open[session.account()]).facts
+                try await proof.failNextChannelRefresh(server: .primary)
+                try await proof.disconnectGateway(server: .primary)
+                try await eventually { facts.connection.trouble == .offline }
+                try session.reconnect()
+                try await eventually { facts.connection.trouble == nil }
+                #expect(said.allSatisfy { $0 == .empty })
+                listening.cancel()
+                await listening.value
             }
         }
     }

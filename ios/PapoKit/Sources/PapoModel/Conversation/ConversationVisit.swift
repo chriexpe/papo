@@ -116,8 +116,8 @@ public final class ConversationVisit {
     // MARK: What shows
 
     /// What the screen shows. `trouble` is what keeps the account from hearing its server, and
-    /// `isListed` is false once the account's channels are known and this is none of them: the SDK
-    /// waits for such a channel, which may never come.
+    /// `isListed` is false once the account's channels and direct conversations are known and this
+    /// is none of them: the SDK waits for such a one, which may never come.
     public func content(during trouble: ConnectionTrouble?, isListed: Bool) -> ConversationContent {
         if let timeline = stage?.window.timeline {
             if let reason = timeline.closedReason { return .closed(reason) }

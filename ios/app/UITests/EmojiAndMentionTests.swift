@@ -1,23 +1,26 @@
-//! A person looks for an emoji in the panel with all of them: first to react with one, from a message's
-//! menu, then to write one. They pick several, among them the server's own, which moves.
+//! A person answers a message with more than letters. They react to it with an emoji from the panel of
+//! all of them, write with that panel, name somebody and an emoji through the suggestions, and swipe the
+//! message to answer it. Then they swipe the other way, back to the channels.
 
 import XCTest
 
-@MainActor final class EmojiPanelsTests: Journey {
+@MainActor final class EmojiAndMentionTests: Journey {
     /// The beginning of a message's words. On a wide iPhone their middle is a link.
     private static let beginning = CGVector(dx: 0.1, dy: 0.15)
 
     /// Needs a device on which the app has saved nothing yet.
-    func testAnyEmojiIsFoundForAReactionAndWhileWriting() async throws {
+    func testAMessageIsAnsweredWithEmojiAndAMention() async throws {
         let server = try LoopbackServer()
         defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
         try await server.addEmoji(try XCTUnwrap(Data(base64Encoded: Self.ball)), named: "jump")
+        // The newest message begins with this person's name from then on.
+        try await server.introducePeople()
 
         app.launch()
         try signIn(at: server)
         try see("channels", named("channel-row"))
         named("channel-row").tap()
-        try see("conversation", message(server.newestMessage))
+        try see("conversation", message("@" + LoopbackServer.introduced))
         let newest = message(try await server.receiveMessage(reactedWith: "🎉"))
         let lowest = reaction("🎉, 2")
         try see("newest message", lowest)
@@ -25,13 +28,17 @@ import XCTest
         try react(to: newest)
         write("Soup ", in: named("message"))
         let place = lowest.frame.maxY
-        try pickWhileWriting()
+        try pickFromThePanel()
         expect(lowest, at: place, "the panel takes the keyboard's place")
-        try pullUpAndGoBackToWriting()
+        write("@li", in: named("message"), at: CGVector(dx: 0.01, dy: 0.5))
+        XCTAssert(
+            named("emoji-search").waitForNonExistence(timeout: patience), "the panel goes")
         expect(lowest, at: place, "the keyboard takes the panel's place")
+        try takeSuggestions()
 
-        try pickAtTheBeginning(closingAt: newest)
-        try search()
+        try answerWithASwipe(newest)
+        swipe(newest, from: 0.3, to: 0.95)
+        try see("channels after the swipe back", named("channel-row"))
     }
 
     private func react(to message: XCUIElement) throws {
@@ -48,65 +55,55 @@ import XCTest
         try see("reacted with the crab", reaction("🦀, 1, including you"))
     }
 
-    private func pickWhileWriting() throws {
+    private func pickFromThePanel() throws {
         keep("keyboard before the panel")
         named("emoji").tap()
         XCTAssert(
             app.keyboards.firstMatch.waitForNonExistence(timeout: patience), "the keyboard goes")
         try see("every emoji over the field", emoji("jump"))
-        emoji("jump").tap()
         section("Food and drink").tap()
         try see("food", emoji("🍇"))
         emoji("🍇").tap()
         emoji("🍇").tap()
-        expectWritten("Soup :jump:🍇🍇")
-        keep("three picked")
+        expectWritten("Soup 🍇🍇")
+        keep("two picked")
     }
 
-    private func pullUpAndGoBackToWriting() throws {
-        let search = named("emoji-search")
-        let low = search.frame.minY
-        let middle = emoji("🍇").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        middle.press(
-            forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -120)))
-        expect("the panel grows over the messages") { search.frame.minY < low - 50 }
-        keep("panel over the messages")
-        // The keyboard comes back with a tap, which can miss on a busy Mac.
-        write("!", in: named("message"))
-        XCTAssert(search.waitForNonExistence(timeout: patience), "the panel goes")
-        keep("keyboard after the panel")
+    /// The first is for what was typed in front of the rest, and the second is typed where that one
+    /// left the caret.
+    private func takeSuggestions() throws {
+        let person = suggestion(LoopbackServer.introduced + ", @member-00001")
+        try see("people offered", person)
+        person.tap()
+        expectWritten("@Lia Moreau Soup 🍇🍇")
+        keep("person mentioned")
+        app.typeText(":jum")
+        let jump = suggestion(":jump:, Server emoji")
+        try see("emoji offered", jump)
+        jump.tap()
+        expectWritten("@Lia Moreau :jump: Soup 🍇🍇")
+        XCTAssert(app.keyboards.firstMatch.exists, "the keyboard stays")
+        keep("emoji written by its name")
     }
 
-    /// The field tells where its caret is only while it has the keyboard, and the panel takes that.
-    private func pickAtTheBeginning(closingAt message: XCUIElement) throws {
-        named("message").coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).tap()
-        named("emoji").tap()
-        // In use since the reaction, so it is among the first.
-        try see("panel for the beginning of the text", emoji("🦀"))
-        emoji("🦀").tap()
-        emoji("🦀").tap()
-        expect("both go in where the caret was") { written.hasPrefix("🦀🦀Soup") }
-        keep("two picked at the beginning")
-        message.coordinate(withNormalizedOffset: Self.beginning).tap()
+    private func answerWithASwipe(_ message: XCUIElement) throws {
+        swipe(message, from: 0.8, to: 0.4)
+        try see("answering", named("reply-bar"))
+        named("send").tap()
+        try see("answer sent", named("open-original"))
+        XCTAssert(named("reply-bar").waitForNonExistence(timeout: patience), "the reply ends")
         XCTAssert(
-            named("emoji-search").waitForNonExistence(timeout: patience),
-            "a tap on the messages closes the panel")
-        keep("panel closed")
+            named("send-state").waitForNonExistence(timeout: patience), "the answer arrives")
+        keep("answer arrived")
     }
 
-    private func search() throws {
-        named("emoji").tap()
-        try see("panel without a keyboard before it", named("emoji-search"))
-        write("jum", in: named("emoji-search"))
-        try see("search over the messages", emoji("jump"))
-        named("emoji").tap()
-        XCTAssert(
-            named("emoji-search").waitForNonExistence(timeout: patience),
-            "its button closes the panel")
-        XCTAssert(
-            app.keyboards.firstMatch.waitForNonExistence(timeout: patience),
-            "the search's keyboard goes too")
-        keep("panel closed by its button")
+    /// Moves a finger along the first line of `message`, between two parts of the screen's width.
+    private func swipe(_ message: XCUIElement, from start: CGFloat, to end: CGFloat) {
+        let line = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 0, dy: message.frame.minY + 10))
+        let width = app.frame.width
+        line.withOffset(CGVector(dx: width * start, dy: 0)).press(
+            forDuration: 0.05, thenDragTo: line.withOffset(CGVector(dx: width * end, dy: 0)))
     }
 
     private var written: String { named("message").value as? String ?? "" }
@@ -130,6 +127,8 @@ import XCTest
     private func emoji(_ name: String) -> XCUIElement { named("emoji-cell", labelled: name) }
 
     private func section(_ name: String) -> XCUIElement { named("emoji-section", labelled: name) }
+
+    private func suggestion(_ name: String) -> XCUIElement { named("suggestion", labelled: name) }
 
     private func reaction(_ name: String) -> XCUIElement { named("reaction", labelled: name) }
 

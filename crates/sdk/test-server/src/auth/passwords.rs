@@ -48,16 +48,14 @@ impl Auth {
                 self.prepared.insert(user.to_owned());
                 Reply::json(200, json!({"response": "User password is set to reset"}))
             }
-            (false, false) if owner == Some(user) => self.link(path, target),
+            (false, false) if owner == Some(user) => self.link(target),
             (true, true) => self.change_password(config, path, user, body),
             _ => problem(403, "forbidden", path),
         })
     }
 
-    fn link(&mut self, path: &str, target: &str) -> Reply {
-        if !self.users.values().any(|user| user.id == target) {
-            return problem(404, "not-found", path);
-        }
+    /// Also for a member of the fixture who never registered. Such a link sets no password.
+    fn link(&mut self, target: &str) -> Reply {
         let token = self.issue_reset(target);
         Reply::json(
             200,

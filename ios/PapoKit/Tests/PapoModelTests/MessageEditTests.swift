@@ -190,6 +190,30 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func anEditOfADeletedMessageKeepsItsWordsButCannotBeSaved() async throws {
+        try await withConversation { proof, session, window, composer in
+            let own = try await window.arrival(of: "first", from: composer)
+            composer.startEditing(own)
+            composer.editText { $0.edit(to: "a long correction") }
+            await composer.checkEdited(in: window)
+            #expect(composer.edit?.canBeSaved == true)
+
+            #expect(try await proof.deleteMessage(server: .primary, id: own.id))
+            try await eventually { window.message(own.id) == nil }
+            await composer.checkEdited(in: window)
+            #expect(composer.edit?.isGone == true)
+            #expect(composer.edit?.canBeSaved == false)
+            composer.saveEdit()
+            #expect(composer.edit?.isSaving == false)
+            #expect(composer.text.text == "a long correction")
+            #expect(try await session.outbox().operations.allSatisfy { $0.kind.isMessage })
+
+            composer.cancelEditing()
+            #expect(composer.edit == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aFailedEditIsTriedAgainEditedAgainOrDiscarded() async throws {
         try await withConversation { _, session, window, composer in
             // By someone else, whose messages the server lets nobody edit.

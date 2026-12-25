@@ -14,8 +14,10 @@ public struct MessageEdit: Sendable {
     public fileprivate(set) var isSaving = false
     /// Whether the outbox did not take it, until its text changes.
     public fileprivate(set) var isRefused = false
+    /// Whether the message was deleted meanwhile, which leaves nothing to save the edit in.
+    public fileprivate(set) var isGone = false
 
-    public var canBeSaved: Bool { !isSaving && (canBeEmptied || text.hasContent) }
+    public var canBeSaved: Bool { !isSaving && !isGone && (canBeEmptied || text.hasContent) }
 }
 
 extension Composer {
@@ -33,6 +35,17 @@ extension Composer {
             messageId: message.id, text: text,
             saved: message.edit == nil ? text.wireText : nil,
             canBeEmptied: !message.attachments.isEmpty)
+    }
+
+    /// Finds out whether the message being edited was deleted, by what `window` knows. What was
+    /// written then stays in the field until the person ends the edit: it would be lost with a save
+    /// that the server refuses, and there is no row any more to say so.
+    public func checkEdited(in window: ConversationWindow) async {
+        guard let messageId = edit?.messageId,
+            case .deleted = await window.original(messageId),
+            edit?.messageId == messageId
+        else { return }
+        edit?.isGone = true
     }
 
     /// Ends the edit without saving it. Does nothing while it is being saved.

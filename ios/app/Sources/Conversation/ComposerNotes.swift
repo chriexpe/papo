@@ -34,6 +34,7 @@ struct ComposerNotes: View {
     /// Of the edit, while there is one: the field shows nothing of the draft then.
     private var problem: String? {
         guard let edit = composer.edit else { return composer.problem?.words }
+        if edit.isGone { return String(localized: "This message was deleted.") }
         return edit.isRefused ? String(localized: "Couldn’t save your edit.") : nil
     }
 

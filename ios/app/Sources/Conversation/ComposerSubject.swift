@@ -20,6 +20,9 @@ struct ComposerSubject: View {
                     SubjectEnd(name: "Cancel editing") { composer.cancelEditing() }
                         .accessibilityIdentifier("cancel-edit")
                 }
+                .task(id: SubjectLookup(window)) {
+                    if let window { await composer.checkEdited(in: window) }
+                }
             } else if let reply = composer.draft.reply {
                 HStack(spacing: 4) {
                     ReplyBar(
@@ -35,6 +38,18 @@ struct ComposerSubject: View {
         }
         .padding(.leading, 16)
         .padding(.trailing, 6)
+    }
+}
+
+/// When to look up again the message that the field is about: it can be edited, deleted or loaded
+/// meanwhile.
+struct SubjectLookup: Equatable {
+    private let window: ObjectIdentifier?
+    private let revision: Int?
+
+    init(_ window: ConversationWindow?) {
+        self.window = window.map(ObjectIdentifier.init)
+        revision = window?.timeline.image?.revision
     }
 }
 

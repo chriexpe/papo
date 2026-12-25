@@ -16,12 +16,6 @@ struct ReplyBar: View {
     /// Nil until it was looked up.
     @State private var original: MessageRow.Reply.Original?
 
-    /// When to look the message up again: it can be edited, deleted or loaded meanwhile.
-    private struct Lookup: Equatable {
-        let window: ObjectIdentifier?
-        let revision: Int?
-    }
-
     var body: some View {
         HStack(spacing: 8) {
             Button {
@@ -39,11 +33,7 @@ struct ReplyBar: View {
                 }
             }
         }
-        .task(
-            id: Lookup(
-                window: window.map(ObjectIdentifier.init),
-                revision: window?.timeline.image?.revision)
-        ) {
+        .task(id: SubjectLookup(window)) {
             guard let window, let found = await composer.original(in: window) else { return }
             original = found
             if case .deleted = found {

@@ -1833,6 +1833,17 @@
         }
       }
     },
+    "This message was deleted." : {
+      "comment" : "Under the field, when the message being edited is gone",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta mensagem foi apagada."
+          }
+        }
+      }
+    },
     "This removes the message for everyone. You can’t undo it." : {
       "localizations" : {
         "pt-BR" : {

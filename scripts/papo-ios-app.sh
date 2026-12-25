@@ -40,11 +40,16 @@ write_bindings() {
     cp "$bindings/papo_ffiFFI.modulemap" "$package/papo_ffiFFI/module.modulemap"
 }
 
-# The first available iPhone of the newest installed iOS. Runtimes made for one device have a longer
-# name and are left out, as is the folding iPhone: this design is for the usual shape.
+# An iPhone of the newest installed iOS: the first one for the light look ($1), and one of another
+# width for the dark look, because rows, titles and Apple's own controls change with it. Runtimes made
+# for one device have a longer name and are left out, as is the folding iPhone: this design is for the
+# usual shape.
 find_iphone() {
     xcrun simctl list devices available --json | python3 -c '
 import json, re, sys
+
+def is_wide(device):
+    return "Max" in device["name"]
 
 runtimes = {}
 for name, devices in json.load(sys.stdin)["devices"].items():
@@ -52,12 +57,19 @@ for name, devices in json.load(sys.stdin)["devices"].items():
     if version:
         runtimes[tuple(map(int, version.groups()))] = devices
 for version in sorted(runtimes, reverse=True):
-    for device in runtimes[version]:
-        if device["name"].startswith("iPhone") and device["name"] != "iPhone Duo":
-            print("iOS", *version, device["name"], file=sys.stderr)
-            print(device["udid"])
-            sys.exit()
-sys.exit("no iPhone Simulator is installed")'
+    phones = [
+        device
+        for device in runtimes[version]
+        if device["name"].startswith("iPhone") and device["name"] != "iPhone Duo"
+    ]
+    if not phones:
+        continue
+    others = [phone for phone in phones if is_wide(phone) != is_wide(phones[0])]
+    phone = (others or phones)[0] if sys.argv[1] == "dark" else phones[0]
+    print("iOS", *version, phone["name"], file=sys.stderr)
+    print(phone["udid"])
+    sys.exit()
+sys.exit("no iPhone Simulator is installed")' "$1"
 }
 
 project_arguments() {
@@ -68,7 +80,8 @@ project_arguments() {
 build_app() {
     xcodebuild -version
     xcodegen generate --spec ios/app/project.yml
-    project_arguments "$(find_iphone)"
+    # Built for all Simulators alike.
+    project_arguments "$(find_iphone light)"
     xcodebuild build-for-testing "${project[@]}" -quiet
     python3 scripts/papo-ios-strings.py "$out/build" ios/app/Resources/Localizable.xcstrings
 }
@@ -125,7 +138,7 @@ run_test_class() {
 
 run_tests() {
     local look=$1 device tests status=0
-    device=$(find_iphone)
+    device=$(find_iphone "$look")
     project_arguments "$device"
     rm -rf "$result"
     mkdir -p "$result/crashes" "$result/$look"

@@ -19,10 +19,7 @@ struct DirectScreen: View {
             }
             switch model.direct.content(of: model.accounts, open: model.open) {
             case .loading:
-                // Without a connection the banner says what this waits for.
-                if trouble == nil {
-                    WhenSlow { ProgressView().frame(maxWidth: .infinity).padding(.top, 48) }
-                }
+                WhenSlow { ProgressView().frame(maxWidth: .infinity).padding(.top, 48) }
             case .waiting:
                 WhenSlow {
                     Notice("Your direct messages will appear here.", icon: "chat")

@@ -109,6 +109,28 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func anAccountThatCannotHearItsServerIsNotStillLoading() async throws {
+        try await withProof { proof in
+            let account = try await proof.login(server: .primary).account()
+            let other = try await proof.login(server: .secondary).account()
+            try await proof.client().shutDown()
+            try await proof.setGatewayAvailable(server: .secondary, available: false)
+            _ = try await proof.reopened()
+            try await withDirect(proof) { direct in
+                try await eventually {
+                    direct.open[account]?.badges.isComplete == true
+                        && direct.open[other]?.facts.connection.trouble == .offline
+                }
+                #expect(direct.content == .waiting)
+
+                try await proof.setGatewayAvailable(server: .secondary, available: true)
+                direct.accounts.reconnectAll()
+                try await eventually { direct.content == .empty }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func thatThereAreNoneStaysSaidWhileAnAccountReconnects() async throws {
         try await withProofServer { proof, session in
             try await withDirect(proof) { direct in

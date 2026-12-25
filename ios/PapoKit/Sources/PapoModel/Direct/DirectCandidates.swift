@@ -65,12 +65,8 @@ public final class DirectCandidates {
             blocked: open.map(\.blocks.all))
     }
 
-    /// In the order the servers have in the app, which decides between two people of one name.
-    private var openAccounts: [OpenAccount] {
-        accounts.servers.flatMap { server in
-            accounts.accounts.filter { $0.id.serverId == server.id }.compactMap { open[$0.id] }
-        }
-    }
+    /// Their order decides between two people of one name.
+    private var openAccounts: [OpenAccount] { open.inOrder(of: accounts) }
 }
 
 extension OpenAccount {

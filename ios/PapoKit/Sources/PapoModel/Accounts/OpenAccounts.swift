@@ -65,7 +65,7 @@ public final class OpenAccount: Identifiable {
 
     /// Starts again from the current state when following fails: a list that stopped changing would
     /// look right and be wrong.
-    private func keepFollowing(_ follow: @MainActor () async throws -> Void) async {
+    func keepFollowing(_ follow: @MainActor () async throws -> Void) async {
         while !Task.isCancelled, !session.isClosed() {
             try? await follow()
             // The SDK may take a moment to close a session whose lists it has ended.
@@ -85,6 +85,13 @@ public final class OpenAccounts {
 
     /// Nil while the account restores and when it has to sign in.
     public subscript(account: FfiAccountId) -> OpenAccount? { byId[account] }
+
+    /// All of them, in the order the servers have in the app.
+    func inOrder(of accounts: Accounts) -> [OpenAccount] {
+        accounts.servers.flatMap { server in
+            accounts.accounts.filter { $0.id.serverId == server.id }.compactMap { byId[$0.id] }
+        }
+    }
 
     /// Opens and drops accounts as their sessions come and go, until the task is cancelled.
     public func follow(_ accounts: Accounts) async {

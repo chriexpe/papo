@@ -1,12 +1,12 @@
-//! A search for messages from one conversation: what stands in its field, what is offered for it,
-//! and when that is a question to ask. The SDK reads the text, and `FoundMessages` has the answers.
-//! How it looks, and going to what was found, is the screen's.
+//! A search for messages, from one conversation or in a whole server: what stands in its field, what
+//! is offered for it, and when that is a question to ask. The SDK reads the text, and `FoundMessages`
+//! has the answers. How it looks, and going to what was found, is the screen's.
 
 public import Foundation
 public import Observation
 public import PapoFFI
 
-/// Keep one for as long as the conversation shows, and `follow` meanwhile.
+/// Keep one for as long as what it is searched from shows, and `follow` meanwhile.
 @MainActor
 @Observable
 public final class MessageSearch {
@@ -32,7 +32,8 @@ public final class MessageSearch {
     @ObservationIgnored private var surface: FfiSearch?
 
     private let account: OpenAccount
-    private let channelId: String
+    /// Nil when it is searched from no conversation, and always in the whole server.
+    private let channelId: String?
     private let language: SearchLanguage
     private let timeZone: TimeZone
     private let pause: Duration
@@ -40,7 +41,7 @@ public final class MessageSearch {
 
     /// Searches `pause` after the last change of the text. `now` says which day "yesterday" is.
     public init(
-        of account: OpenAccount, channelId: String, language: SearchLanguage,
+        of account: OpenAccount, channelId: String? = nil, language: SearchLanguage,
         timeZone: TimeZone = .current, pause: Duration = .milliseconds(300),
         now: @escaping () -> Date = { Date() }
     ) {
@@ -56,10 +57,10 @@ public final class MessageSearch {
     /// Whether the rest of the server can be searched from here, which it cannot from a direct
     /// conversation.
     public var reachesServer: Bool {
-        account.channels.channels.contains { $0.id == channelId }
+        channelId == nil || account.channels.channels.contains { $0.id == channelId }
     }
 
-    /// Searches until the conversation closes or the task is cancelled. Called again, as for a page
+    /// Searches until the session closes or the task is cancelled. Called again, as for a page
     /// that was out of sight and is back, it looks once more for what stands in the field.
     public func follow() async throws {
         let session = account.session
@@ -149,7 +150,10 @@ public final class MessageSearch {
         lookingUp = nil
         isSubmitted = false
         open = OpenFilter(in: text, read: draft)
-        if text.isEmpty {
+        if channelId == nil, text.asksForNamesOnly {
+            offer = nil
+            found.forget()
+        } else if text.isEmpty {
             // Files and links in the results come first: `has:` would show rows without them.
             offer = .filters(searchOfferedFilters(scope: place).filter { $0 != .has })
             found.forget()
@@ -215,6 +219,7 @@ public final class MessageSearch {
     }
 
     private var place: FfiSearchScope {
+        guard let channelId else { return .server }
         guard reachesServer else { return .direct(channelId: channelId) }
         return scope == .server ? .server : .channel(channelId: channelId)
     }

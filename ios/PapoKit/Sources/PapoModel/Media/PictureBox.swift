@@ -18,14 +18,16 @@ public struct PictureBox: Equatable, Sendable {
     private static let largest = CGSize(width: 480, height: 360)
     private static let smallest = CGSize(width: 132, height: 56)
 
+    /// A room that something else than the picture decides.
+    public init(size: CGSize, fit: FfiMediaFit) {
+        self.size = size
+        self.fit = fit
+    }
+
     /// `columnWidth` in points; one without an end gives the largest box.
     public init(_ size: FfiMediaSize, columnWidth: CGFloat) {
-        var room = Self.largest
-        if columnWidth.isFinite {
-            room.width = min(room.width, max(columnWidth, 1))
-        }
-        let bounds = FfiMediaBounds(
-            maxWidthPt: Float(room.width), maxHeightPt: Float(room.height))
+        let bounds = Self.bounds(columnWidth: columnWidth)
+        let room = CGSize(width: Double(bounds.maxWidthPt), height: Double(bounds.maxHeightPt))
         // Refused only for bounds and sides that are not positive, and these are.
         let box = try? mediaBox(size: size.filling, bounds: bounds)
         let fitted =
@@ -36,6 +38,22 @@ public struct PictureBox: Equatable, Sendable {
         let isTooSmall =
             fitted.width < Self.smallest.width || fitted.height < Self.smallest.height
         fit = size == .unknown || isTooSmall ? .letterbox : .fill
+    }
+
+    /// The most that pictures get in a column of this width, one of them or several.
+    static func bounds(columnWidth: CGFloat) -> FfiMediaBounds {
+        let width = columnWidth.isFinite ? min(largest.width, max(columnWidth, 1)) : largest.width
+        return FfiMediaBounds(maxWidthPt: Float(width), maxHeightPt: Float(largest.height))
+    }
+
+    /// The longer side in pixels that a picture of this size needs to look sharp in the box. That is
+    /// more than the box has where the box cuts off some of the picture.
+    public func longerSide(of picture: FfiMediaSize, scale: CGFloat) -> Int {
+        let sharpness = try? pictureSharpness(
+            size: picture, boxWidthPt: Float(size.width), boxHeightPt: Float(size.height), fit: fit,
+            scale: Float(scale), decodedWidthPx: 0, decodedHeightPx: 0)
+        let own = max(size.width, size.height) * scale
+        return Int((sharpness.map { Double($0.neededLongPx) } ?? own).rounded(.up))
     }
 }
 
@@ -53,9 +71,10 @@ extension FfiMediaSize {
 }
 
 extension FfiAttachment {
-    /// How a row shows it. This version has no players, so films and sounds are files too.
+    /// How a row shows it. This version has no player for sounds, so they are files too.
     public enum Showing: Equatable, Sendable {
         case picture
+        case video
         case file
         /// The server gives it to nobody.
         case blocked
@@ -65,7 +84,8 @@ extension FfiAttachment {
         if moderation == .blocked || id == nil { return .blocked }
         return switch kind {
         case .image, .gif: .picture
-        case .video, .audio, .file: .file
+        case .video: .video
+        case .audio, .file: .file
         }
     }
 

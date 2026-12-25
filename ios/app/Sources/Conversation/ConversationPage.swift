@@ -99,7 +99,10 @@ struct ConversationPage: View {
                 visit.isWatched = isWatched
             }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
-            .onDisappear { Task { await composer?.saveNow() } }
+            .onDisappear {
+                model.video.close()
+                Task { await composer?.saveNow() }
+            }
     }
 
     // MARK: Layers
@@ -263,6 +266,10 @@ struct ConversationPage: View {
                     guard !isOpened else { return }
                     model.outcomes.report(String(localized: "Couldn’t open this link."))
                 }
+            },
+            saveVideos: { videos in
+                model.outcomes.confirm(String(localized: "Saving…"))
+                PictureSaving().save(videos, of: account, outcomes: model.outcomes)
             },
             sendAgain: { operation in
                 switch operation.resending {

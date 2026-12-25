@@ -38,7 +38,9 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_CFBundleDisplayName: Papo
         # Shown when iOS asks; Resources/InfoPlist.xcstrings has it in both languages.
+        INFOPLIST_KEY_NSCameraUsageDescription: Papo uses the camera for the photos that you send.
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Papo connects to servers on your network.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Papo adds the images and videos that you save to your photos.
         # The Simulator's keychain refuses an app that has no signature at all.
         CODE_SIGN_IDENTITY: "-"
         # Lets the script compare the app's texts with the catalog's.

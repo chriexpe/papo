@@ -8,6 +8,8 @@ import SwiftUI
 
 struct MenuButton<Label: View>: View {
     let name: String
+    /// What VoiceOver adds to the name.
+    var hint: String?
     var identifier: String?
     /// The edge of the pill that the menu opens past. Without one, iOS chooses the place.
     var past: VerticalEdge?
@@ -30,8 +32,8 @@ struct MenuButton<Label: View>: View {
             .accessibilityHidden(true)
             .overlay {
                 MenuOverlay(
-                    name: name, identifier: identifier, attachment: attachment, menu: menu,
-                    tap: tap, press: { pressed = $0 })
+                    name: name, hint: hint, identifier: identifier, attachment: attachment,
+                    menu: menu, tap: tap, press: { pressed = $0 })
             }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .named(PillSpace.name))
@@ -52,6 +54,7 @@ struct MenuButton<Label: View>: View {
 /// The control itself, as large as the label it lies on.
 private struct MenuOverlay: UIViewRepresentable {
     let name: String
+    let hint: String?
     let identifier: String?
     let attachment: CGPoint?
     let menu: () -> UIMenu
@@ -62,6 +65,7 @@ private struct MenuOverlay: UIViewRepresentable {
 
     func updateUIView(_ control: MenuControl, context: Context) {
         control.accessibilityLabel = name
+        control.accessibilityHint = hint
         control.accessibilityIdentifier = identifier
         control.attachment = attachment
         control.menu = menu

@@ -11,18 +11,35 @@ final class Outcomes {
         let text: String
         /// A problem stays until it is closed. Anything else goes by itself.
         let isProblem: Bool
-        var retry: (() -> Void)?
+        var remedy: Remedy?
+    }
+
+    /// What the person can do about a problem.
+    enum Remedy {
+        case retry(() -> Void)
+        case openSettings
     }
 
     private(set) var current: Outcome?
 
     /// Says that something was done which cannot be seen.
     func confirm(_ text: String) {
-        current = Outcome(text: text, isProblem: false)
+        tell(Outcome(text: text, isProblem: false))
     }
 
     func report(_ problem: String, retry: (() -> Void)? = nil) {
-        current = Outcome(text: problem, isProblem: true, retry: retry)
+        tell(Outcome(text: problem, isProblem: true, remedy: retry.map(Remedy.retry)))
+    }
+
+    /// For what iOS keeps from the app until the person allows it in the Settings.
+    func reportRefusal(_ problem: String) {
+        tell(Outcome(text: problem, isProblem: true, remedy: .openSettings))
+    }
+
+    /// VoiceOver says it here and not in the pill, of which there are two while the viewer is open.
+    private func tell(_ outcome: Outcome) {
+        current = outcome
+        speak(outcome.text)
     }
 
     /// Does nothing when another one took its place.
@@ -35,6 +52,7 @@ final class Outcomes {
 struct OutcomePill: View {
     let outcomes: Outcomes
 
+    @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -47,7 +65,6 @@ struct OutcomePill: View {
                     .transition(motion)
                     // Again for one that takes the place of another.
                     .task(id: outcome.id) {
-                        speak(outcome.text)
                         guard !outcome.isProblem else { return }
                         try? await Task.sleep(for: .seconds(2))
                         outcomes.close(outcome)
@@ -65,17 +82,15 @@ struct OutcomePill: View {
                 .font(.subheadline.weight(.medium))
                 .accessibilityIdentifier("outcome")
             Spacer(minLength: 0)
-            if let retry = outcome.retry {
-                Button {
-                    outcomes.close(outcome)
-                    retry()
-                } label: {
-                    Text("Retry")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .accessibilityIdentifier("outcome-retry")
+            switch outcome.remedy {
+            case .retry(let retry):
+                remedy("Retry", outcome, action: retry)
+                    .accessibilityIdentifier("outcome-retry")
+            case .openSettings:
+                remedy("Open Settings", outcome) { openURL.openSettings() }
+                    .accessibilityIdentifier("outcome-settings")
+            case nil:
+                EmptyView()
             }
             if outcome.isProblem {
                 IconButton("x", "Close") { outcomes.close(outcome) }
@@ -90,5 +105,19 @@ struct OutcomePill: View {
         .background(Color.papoTile, in: .rect(cornerRadius: 27, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
         .padding(.horizontal, 12)
+    }
+
+    private func remedy(
+        _ words: LocalizedStringKey, _ outcome: Outcomes.Outcome, action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            outcomes.close(outcome)
+            action()
+        } label: {
+            Text(words)
+                .font(.subheadline.weight(.semibold))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
     }
 }

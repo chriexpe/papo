@@ -8,13 +8,16 @@ public struct UnsentAttachment: Equatable, Sendable {
     public let name: String
     /// A picture is a file until the SDK has all of it: only then can it be drawn.
     public let kind: FfiAttachmentKind
-    /// A picture's, upright. Unknown for any other file.
+    /// A picture's, upright, or a video's, as the server will say it. Unknown for any other file.
     public let size: FfiMediaSize
     /// Nil until the SDK has all of it.
     public let sizeBytes: UInt64?
 
     /// Whether it is drawn, and not named.
     public var isPicture: Bool { kind == .image || kind == .gif }
+
+    /// Whether it is a video that can be drawn, for which the SDK needs all of it.
+    public var isVideo: Bool { kind == .video && sizeBytes != nil }
 }
 
 /// Looks into the files of the messages in one window, once for each message. Its row is read again
@@ -72,6 +75,15 @@ extension FfiSession {
     public func unsentPictureData(_ index: Int, of localId: String) async -> Data? {
         guard let file = await unsentFile(index, of: localId) else { return nil }
         return try? await pictureData(file)
+    }
+
+    /// A video in a message that was written here, for a player. Nil once the server has the message.
+    public func unsentVideo(_ index: Int, of localId: String) async -> MediaReader? {
+        guard let file = await unsentFile(index, of: localId), let length = try? file.sizeBytes()
+        else { return nil }
+        return MediaReader {
+            StagedBytes(file: try await self.openStaged(source: file), lengthBytes: length)
+        }
     }
 
     /// Nil while it is still being copied, and after the message was sent.

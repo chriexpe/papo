@@ -53,11 +53,13 @@ final class Pictures {
         loading[request] = task
         let picture = await task.value
         loading[request] = nil
-        if let picture {
-            let bytes = picture.size.width * picture.size.height * 4
-            decoded.setObject(picture, forKey: Key(request), cost: Int(bytes))
-        }
+        if let picture { keep(picture, for: request) }
         return picture
+    }
+
+    func keep(_ picture: UIImage, for request: Request) {
+        let bytes = picture.size.width * picture.size.height * 4
+        decoded.setObject(picture, forKey: Key(request), cost: Int(bytes))
     }
 
     /// Straight to the size it is drawn at: a photo decoded whole can take 200 MB.

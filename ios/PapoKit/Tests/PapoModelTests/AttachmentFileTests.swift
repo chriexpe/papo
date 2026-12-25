@@ -6,12 +6,6 @@ import Testing
 
 @MainActor
 @Suite struct AttachmentFileTests {
-    init() {
-        // The server runs in this process and goes on writing to a connection that was dropped.
-        // On Linux that ends a program that does not ignore the signal, as Rust's own do.
-        signal(SIGPIPE, SIG_IGN)
-    }
-
     /// Lends a folder that `attachmentFile` makes its own in.
     private func withFolder(_ body: @MainActor (URL) async throws -> Void) async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -38,6 +32,23 @@ import Testing
                 file.remove()
                 #expect(isEmpty(folder))
             }
+        }
+    }
+
+    /// Someone may save a video that they are watching, which has not come down whole.
+    @Test(.timeLimit(.minutes(1)))
+    func aFileThatIsBeingPlayedCanBeSaved() async throws {
+        try await withProofServer { proof, session in
+            let source = try await proof.mediaSource(server: .primary, sizeBytes: 30_000_000)
+            guard case .attachment(let id) = source else { throw NeverHappened(line: #line) }
+            let player = MediaReader(source, of: session)
+            try await player.read(from: 0, to: 1_000) { _ in }
+            try await withFolder { folder in
+                let file = try await session.attachmentFile(id: id, name: "film.mp4", in: folder)
+                #expect(try Data(contentsOf: file.url).count == 30_000_000)
+            }
+            try await player.read(from: 29_999_000) { _ in }
+            await player.close()
         }
     }
 

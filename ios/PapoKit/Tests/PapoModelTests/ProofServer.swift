@@ -38,6 +38,9 @@ func withProof(
         .appendingPathComponent("papo-kit-\(UUID().uuidString)"),
     body: @MainActor (FfiProductionProof) async throws -> Void
 ) async throws {
+    // The server runs in this process and goes on writing to a connection that was dropped, as a
+    // download is. On Linux that ends a program that does not ignore the signal, as Rust's own do.
+    signal(SIGPIPE, SIG_IGN)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
 

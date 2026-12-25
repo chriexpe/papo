@@ -38,6 +38,16 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 3)
     }
 
+    /// Another member sends these in one message without words, now the newest of the first channel.
+    func receivePictures(_ pictures: [FfiProofPicture]) async throws {
+        _ = try await proof.publishPictures(server: .primary, channel: 0, pictures: pictures)
+    }
+
+    /// Another member sends a video of fifteen seconds, which counts them.
+    func receiveVideo() async throws {
+        _ = try await proof.publishVideo(server: .primary, channel: 0)
+    }
+
     func shutDown() throws {
         try proof.shutdown()
     }

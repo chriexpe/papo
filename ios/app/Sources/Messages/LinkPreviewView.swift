@@ -129,7 +129,8 @@ private struct PreviewPicture: View {
     var body: some View {
         PictureRoom(size: picture.size) { box in
             LoadedPicture(
-                requests: account.requests(for: [picture.source], in: box, scale: scale),
+                requests: account.requests(
+                    for: [picture.source], of: picture.size, in: box, scale: scale),
                 account: account
             ) { phase in
                 switch phase {

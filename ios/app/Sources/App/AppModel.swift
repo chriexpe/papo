@@ -16,6 +16,7 @@ final class AppModel {
     let outcomes = Outcomes()
     let navigation = Navigation()
     let pictures = Pictures()
+    let video = PlayingVideo()
 
     init(client: FfiClient) {
         self.client = client

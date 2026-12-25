@@ -15,23 +15,33 @@ struct UnsentAttachmentView: View {
 
     var body: some View {
         let progress = account.outbox[file: index, of: message.id]
-        if file.isPicture {
+        if file.isPicture || file.isVideo {
             PictureRoom(size: file.size) { box in
-                UnsentPicture(index: index, localId: message.id, box: box, account: account)
-                    .overlay {
-                        if isUnderway {
-                            Color.black.opacity(0.4)
-                            UploadRing(name: file.name, progress: progress, stop: stop)
-                        }
+                ZStack {
+                    if file.isVideo {
+                        UnsentVideo(
+                            file: file, index: index, localId: message.id, box: box,
+                            account: account)
+                    } else {
+                        UnsentPicture(
+                            file: file, name: file.kind.pictureName(), index: index,
+                            localId: message.id, box: box, account: account)
                     }
+                }
+                .overlay {
+                    UploadShade(
+                        name: file.name, progress: progress, message: message, account: account)
+                }
             }
         } else {
             FileCardLayout(
                 name: file.name, kind: file.kind.cardWords, size: size(progress),
-                share: isUnderway ? progress?.fraction : nil
+                share: message.isUnderway ? progress?.fraction : nil
             ) {
-                if isUnderway {
-                    StopUploadButton(name: file.name, progress: progress, stop: stop) {
+                if message.isUnderway {
+                    StopUploadButton(
+                        name: file.name, progress: progress, message: message, account: account
+                    ) {
                         Image("x").frame(width: 44, height: 44).contentShape(.rect)
                     }
                 }
@@ -41,20 +51,18 @@ struct UnsentAttachmentView: View {
         }
     }
 
-    private var isUnderway: Bool { message.sendState.map { !$0.needsDecision } ?? false }
-
     private func size(_ progress: FfiAttachmentProgress?) -> Text? {
-        guard isUnderway, let progress else { return file.sizeBytes.map { Text($0.fileSize) } }
+        guard message.isUnderway, let progress else {
+            return file.sizeBytes.map { Text($0.fileSize) }
+        }
         return Text("\(progress.bytesUploaded.fileSize) of \(progress.totalBytes.fileSize)")
             .monospacedDigit()
     }
+}
 
-    private func stop() {
-        Task {
-            // Refused only when the message went meanwhile, or failed, which its row shows.
-            try? await account.session.cancelUpload(localId: message.id)
-        }
-    }
+extension MessageRow {
+    /// Whether it goes by itself, without the person deciding anything.
+    var isUnderway: Bool { sendState.map { !$0.needsDecision } ?? false }
 }
 
 extension UInt64 {
@@ -62,7 +70,11 @@ extension UInt64 {
 }
 
 /// The picture from this device. The server's copy takes the same room when it comes.
-private struct UnsentPicture: View {
+struct UnsentPicture: View {
+    let file: UnsentAttachment
+    /// What VoiceOver calls it.
+    let name: String
+    /// Its place in the message.
     let index: Int
     let localId: String
     let box: PictureBox
@@ -76,16 +88,43 @@ private struct UnsentPicture: View {
             if let image {
                 DrawnPicture(image: image, fit: box.fit)
                     .accessibilityElement()
-                    .accessibilityLabel("Image")
+                    .accessibilityLabel(name)
                     .accessibilityIdentifier("unsent-picture")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: localId) {
-            let side = max(box.size.width, box.size.height)
             image = await Pictures.decode(
                 account.session.unsentPictureData(index, of: localId),
-                maxPixels: Int(side * scale))
+                maxPixels: box.longerSide(of: file.size, scale: scale))
+        }
+    }
+}
+
+/// The first picture of a video from this device, or an empty room where iOS cannot draw one.
+private struct UnsentVideo: View {
+    let file: UnsentAttachment
+    /// Its place in the message.
+    let index: Int
+    let localId: String
+    let box: PictureBox
+    let account: OpenAccount
+
+    @Environment(\.displayScale) private var scale
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image { VideoPicture(image: image) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement()
+        .accessibilityLabel("Video")
+        .accessibilityIdentifier("unsent-video")
+        .task(id: localId) {
+            guard let video = await account.session.unsentVideo(index, of: localId) else { return }
+            image = await StreamedAsset(video, type: .video(fileName: file.name))
+                .firstPicture(maxPixels: box.longerSide(of: file.size, scale: scale))
         }
     }
 }

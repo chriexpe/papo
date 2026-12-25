@@ -59,6 +59,39 @@ import Testing
         }
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func aVideoOnItsWayHasItsSizeAndCanBeRead() async throws {
+        let film = Data.film(width: 1920, height: 1080)
+        try await withUpload([PickedFile(name: "film.mov", bytes: film)]) { session, hold, unsent in
+            let row = try #require(unsent())
+            #expect(row.unsentAttachments.map(\.isVideo) == [true])
+            #expect(row.unsentAttachments.map(\.size) == [.exact(widthPx: 1920, heightPx: 1080)])
+            let reader = try #require(await session.unsentVideo(0, of: row.id))
+            #expect(try await reader.lengthBytes() == UInt64(film.count))
+            try await reader.read(from: 0) { #expect($0 == film) }
+            await reader.close()
+            hold.release()
+            try await eventually { unsent() == nil }
+            #expect(await session.unsentVideo(0, of: row.id) == nil)
+        }
+    }
+
+    /// So its row is as high while it goes as once the server has it.
+    @Test(.timeLimit(.minutes(1)))
+    func picturesOnTheirWayMakeAnAlbumToo() async throws {
+        try await withUpload([
+            PickedFile(name: "one.png", bytes: .png),
+            PickedFile(name: "film.mov", bytes: Data("a film".utf8)),
+            PickedFile(name: "two.png", bytes: .png),
+        ]) { _, hold, unsent in
+            let row = try #require(unsent())
+            #expect(row.arrangement == FileArrangement(arePictures: [true, false, true]))
+            #expect(row.arrangement.album == [0, 2])
+            hold.release()
+            try await eventually { unsent() == nil }
+        }
+    }
+
     /// A small photo is sent within moments, and the row may be a step behind.
     @Test(.timeLimit(.minutes(1)))
     func aRowThatIsReadLateStillKnowsItsPicture() async throws {
@@ -110,6 +143,9 @@ import Testing
             #expect(part.totalBytes == 32 * 1024 * 1024 && part.fraction < 1)
             #expect(outbox[file: 0, of: "another message"] == nil)
             #expect(outbox[file: 2, of: id] == nil)
+            let both = try #require(outbox[files: [0, 1], of: id])
+            #expect(both.totalBytes == UInt64(Data.png.count) + 32 * 1024 * 1024)
+            #expect(outbox[files: [], of: id] == nil && outbox[files: [2], of: id] == nil)
             hold.release()
             try await eventually { unsent() == nil }
             try await eventually { outbox[file: 1, of: id] == nil }

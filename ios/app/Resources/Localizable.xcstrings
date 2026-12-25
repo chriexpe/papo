@@ -97,6 +97,58 @@
         }
       }
     },
+    "%lld more images" : {
+      "comment" : "Those of an album that have no cell of their own. Also stands in “Uploading %@”",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more image"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more images"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "mais %lld imagem"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "mais %lld imagens"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "comment" : "A picture among those of its message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld"
+          }
+        }
+      }
+    },
     "%lld online" : {
       "comment" : "People",
       "localizations" : {
@@ -411,6 +463,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voltar"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "comment" : "In the menu of the button that attaches files: takes a photo.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câmera"
           }
         }
       }
@@ -755,6 +818,17 @@
         }
       }
     },
+    "Couldn’t play this video" : {
+      "comment" : "In place of a video that the iPhone can never play.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível reproduzir este vídeo"
+          }
+        }
+      }
+    },
     "Couldn’t read %@." : {
       "localizations" : {
         "pt-BR" : {
@@ -791,6 +865,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para guardar a senha neste aparelho."
+          }
+        }
+      }
+    },
+    "Couldn’t save this image. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar esta imagem. Tente novamente."
+          }
+        }
+      }
+    },
+    "Couldn’t save this video. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar este vídeo. Tente novamente."
           }
         }
       }
@@ -1035,12 +1129,34 @@
         }
       }
     },
+    "File" : {
+      "comment" : "In the menu of the button that attaches files: opens Apple's file browser.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo"
+          }
+        }
+      }
+    },
     "GIF" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "GIF"
+          }
+        }
+      }
+    },
+    "GIF %lld of %lld" : {
+      "comment" : "A picture among those of its message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF %1$lld de %2$lld"
           }
         }
       }
@@ -1129,12 +1245,34 @@
         }
       }
     },
+    "Hold for more places to pick from." : {
+      "comment" : "VoiceOver: a hint for the button that picks photos and videos. Its menu has files and the camera.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure para ver outras opções."
+          }
+        }
+      }
+    },
     "Image" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Imagem"
+          }
+        }
+      }
+    },
+    "Image %lld of %lld" : {
+      "comment" : "A picture among those of its message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem %1$lld de %2$lld"
           }
         }
       }
@@ -1551,6 +1689,28 @@
         }
       }
     },
+    "Papo can’t add to your photos." : {
+      "comment" : "The person refused it. A button beside it opens iOS’s Settings",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo não pode adicionar às suas fotos."
+          }
+        }
+      }
+    },
+    "Papo can’t use the camera." : {
+      "comment" : "After the person did not let Papo use the camera. A button beside it opens iOS's Settings.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo não pode usar a câmera."
+          }
+        }
+      }
+    },
     "Papo couldn’t open its data on this device." : {
       "localizations" : {
         "pt-BR" : {
@@ -1588,6 +1748,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos e vídeos"
+          }
+        }
+      }
+    },
+    "Play video" : {
+      "comment" : "VoiceOver: the button on a video's first picture.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduzir vídeo"
+          }
+        }
+      }
+    },
+    "Playback failed. Tap to retry." : {
+      "comment" : "In place of a video whose download broke.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A reprodução falhou. Toque para tentar novamente."
           }
         }
       }
@@ -1737,6 +1919,50 @@
         }
       }
     },
+    "Save to Photos" : {
+      "comment" : "iOS’s Photos app",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar em Fotos"
+          }
+        }
+      }
+    },
+    "Save video" : {
+      "comment" : "In a message's menu: puts its video among the photos of the iPhone.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar vídeo"
+          }
+        }
+      }
+    },
+    "Save videos" : {
+      "comment" : "In a message's menu: puts its videos among the photos of the iPhone.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar vídeos"
+          }
+        }
+      }
+    },
+    "Saved to Photos" : {
+      "comment" : "iOS’s Photos app",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo em Fotos"
+          }
+        }
+      }
+    },
     "Saving…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1865,6 +2091,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sessão expirada. Entre de novo."
+          }
+        }
+      }
+    },
+    "Share" : {
+      "comment" : "Opens iOS’s sheet that hands a picture to somebody else",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar"
           }
         }
       }

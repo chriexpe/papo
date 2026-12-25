@@ -20,8 +20,11 @@ final class Launch {
         if case .open = state { return }
         state = .opening
         do {
-            let config = ffiClientConfig(dataRoot: try Self.profile().path)
-            let client = try await FfiClient.opened {
+            var config = ffiClientConfig(dataRoot: try Self.profile().path)
+            // The SDK counts what is unread only in histories it holds in memory. The default of
+            // four would leave most conversations without a number; the limit in bytes stays.
+            config.idleHistoryChannels = 64
+            let client = try await FfiClient.opened { [config] in
                 try FfiClient.open(config: config, store: KeychainStore())
             }
             state = .open(AppModel(client: client))

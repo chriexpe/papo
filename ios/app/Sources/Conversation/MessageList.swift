@@ -62,6 +62,8 @@ struct MessageList: UIViewControllerRepresentable {
     let lit: String?
     /// The message that what is written is about, lit for as long as it is.
     let target: String?
+    /// Whether the person looks at the messages, and at nothing over them.
+    let isWatched: Bool
     let account: OpenAccount
     let actions: MessageActions
     let answers: Answers
@@ -69,21 +71,23 @@ struct MessageList: UIViewControllerRepresentable {
     @Environment(AppModel.self) private var model
     @State private var light = JumpLight()
     @State private var swiped = SwipedMessage()
+    @State private var motion = ListMotion()
 
     func makeUIViewController(context: Context) -> MessageListController {
         MessageListController(
             content, opening: opening, followsNewest: followsNewest, move: move, answers: answers,
-            swipes: SwipeToReply(moving: swiped, actions: actions)
-        ) { [account, actions, light, swiped, model] row in
+            swipes: SwipeToReply(moving: swiped, actions: actions), motion: motion
+        ) { [account, actions, light, swiped, motion, model] row in
             MessageListRow(
                 row: row, account: account, actions: actions, light: light, swiped: swiped,
-                model: model)
+                motion: motion, model: model)
         }
     }
 
     func updateUIViewController(_ list: MessageListController, context: Context) {
         light.messageId = lit
         light.targetId = target
+        motion.isHalted = !isWatched
         list.covered = covered
         list.show(content)
         list.move = move
@@ -120,6 +124,7 @@ struct MessageListRow: View {
     let actions: MessageActions
     let light: JumpLight
     let swiped: SwipedMessage
+    let motion: ListMotion
     let model: AppModel
 
     var body: some View {
@@ -131,6 +136,8 @@ struct MessageListRow: View {
             row.row.message?.id, gapAbove: Self.gapAbove(row.continuesGroup), by: swiped
         )
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.listMotion, motion)
+        .environment(\.starredMessage, row.row.message?.message)
         .environment(model)
     }
 

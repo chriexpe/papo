@@ -33,8 +33,11 @@ struct EmojiPicker: View {
         let rows = shelf.rows
         if let server = model.face(of: account.id) {
             VStack(spacing: 0) {
-                EmojiSearchField(query: $shelf.query, isFocused: isSearchFocused)
-                    .padding(.horizontal, 12)
+                PickerSearchField(
+                    prompt: "Search emoji", query: $shelf.query, isFocused: isSearchFocused,
+                    identifier: "emoji-search"
+                ) {}
+                .padding(.horizontal, 12)
                 if !shelf.isSearching {
                     EmojiSectionStrip(
                         sections: rows.sections, current: current ?? rows.sections.first,

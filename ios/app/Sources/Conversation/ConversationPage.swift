@@ -214,9 +214,10 @@ struct ConversationPage: View {
                 } sent: {
                     visit.goToNewest()
                 }
-                .composerPanel(panel, on: page, isWriting: $isWriting, name: "Emoji") {
-                    ComposerEmoji(
-                        composer: composer, account: account, panel: panel, isSearching: $0)
+                .composerPanel(panel, on: page, isWriting: $isWriting, name: "Emoji and GIFs") {
+                    ComposerPicker(
+                        composer: composer, account: account, panel: panel, isSearching: $0,
+                        sent: { visit.goToNewest() })
                 }
             }
         }
@@ -261,7 +262,7 @@ struct ConversationPage: View {
             opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
             covered: covered, lit: visit.lit,
             // With a bar in the field's place nothing says what the light is for, or ends it.
-            target: barrier == nil ? target : nil,
+            target: barrier == nil ? target : nil, isWatched: isWatched && !panel.isOpen,
             account: account, actions: actions,
             answers: MessageList.Answers(
                 drew: { image, shown, atEnd, made in

@@ -1,0 +1,57 @@
+//! Sending a GIF, which goes at once as a message of its own. What is written stays in the field and
+//! stays stored.
+
+import Foundation
+public import PapoFFI
+
+extension Composer {
+    /// Puts `gif` into the outbox, after what was sent before it, and gives whether it is in there. It
+    /// answers the message that is being answered, which ends with it. That is back when the outbox
+    /// refuses.
+    public func send(_ gif: LibraryGif) async -> Bool {
+        let answered = draft.reply
+        reply(to: nil)
+        let before = sending
+        let handing = Task {
+            await before?.value
+            return await hand(gif, answering: answered)
+        }
+        sending = Task { _ = await handing.value }
+        let isTaken = await handing.value
+        // Meanwhile the person can have chosen another message to answer.
+        if !isTaken, draft.reply == nil { reply(to: answered) }
+        return isTaken
+    }
+
+    private func hand(_ gif: LibraryGif, answering reply: MessageDraft.Reply?) async -> Bool {
+        let localId = UUID().uuidString.lowercased()
+        do {
+            var message = try await gif.message(in: session)
+            message.replyTo = reply.map { .remote(id: $0.messageId) }
+            message.notifyReply = reply?.notifiesAuthor
+            try await session.outgoing().enqueue(
+                channelId: channelId, localId: localId, kind: .message(message: message),
+                createdAtUs: .unixMicrosecondsNow)
+            return true
+        } catch {
+            // The outbox can have it all the same.
+            let outcome = try? await session.outgoing().reconcileAdmission(localId: localId)
+            return outcome == .admitted
+        }
+    }
+}
+
+extension LibraryGif {
+    /// GIPHY's goes as its link, which the server shows as the GIF, and an own copy as a file.
+    fileprivate func message(in session: FfiSession) async throws -> FfiOutgoingMessage {
+        switch self {
+        case .giphy(let gif):
+            return try gifMessage(gif: gif)
+        case .own(let gif):
+            let file = try await session.selectOwnedGif(id: gif.id)
+            return FfiOutgoingMessage(
+                content: "", replyTo: nil, embeds: [], attachments: [file], gif: nil, emoji: [],
+                notifyReply: nil)
+        }
+    }
+}

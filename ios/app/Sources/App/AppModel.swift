@@ -8,6 +8,8 @@ import SwiftUI
 @Observable
 final class AppModel {
     let client: FfiClient
+    /// Whether this build has a key for GIPHY.
+    let searchesGifs: Bool
     let accounts: Accounts
     let open = OpenAccounts()
     let direct = DirectList()
@@ -24,8 +26,9 @@ final class AppModel {
     /// The app went to the background since it was last in front. Control Center only covers it.
     @ObservationIgnored private var wasAway = false
 
-    init(client: FfiClient) {
+    init(client: FfiClient, searchesGifs: Bool) {
         self.client = client
+        self.searchesGifs = searchesGifs
         accounts = Accounts(client: client)
         shown = ShownServer(client: client, accounts: accounts)
         search = PlaceSearch(

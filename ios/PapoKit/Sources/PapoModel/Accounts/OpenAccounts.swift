@@ -23,6 +23,7 @@ public final class OpenAccount: Identifiable {
     public let replyDefault = ReplyDefault()
     public let outbox = Outbox()
     public let quickReactions = QuickReactions()
+    public let favoriteGifs: FavoriteGifs
     public let ownReactions = OwnReactions()
     public let typing = Typing()
     public let composers: Composers
@@ -31,6 +32,7 @@ public final class OpenAccount: Identifiable {
         id = session.account()
         self.session = session
         inbox = Inbox(session)
+        favoriteGifs = FavoriteGifs(session)
         composers = Composers(session)
     }
 
@@ -50,10 +52,11 @@ public final class OpenAccount: Identifiable {
         async let changes: Void = keepFollowing { try await session.dropOutdatedChanges() }
         async let outbox: Void = keepFollowing { try await self.outbox.follow(session) }
         async let quick: Void = keepFollowing { try await self.quickReactions.follow(session) }
+        async let gifs: Void = keepFollowing { try await self.favoriteGifs.follow() }
         async let reactions: Void = keepFollowing { try await self.ownReactions.follow(session) }
         async let typing: Void = keepFollowing { try await self.typing.follow(session) }
         _ = await (facts, channels, people, pictures, emojis, badges, replies, changes, outbox)
-        _ = await (quick, reactions, typing, inbox, blocks, mutes)
+        _ = await (quick, gifs, reactions, typing, inbox, blocks, mutes)
     }
 
     fileprivate var isSending: Bool {

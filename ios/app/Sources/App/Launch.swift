@@ -29,10 +29,13 @@ final class Launch {
             // The SDK counts what is unread only in histories it holds in memory. The default of
             // four would leave most conversations without a number; the limit in bytes stays.
             config.idleHistoryChannels = 64
+            config.giphyApiKey = giphyKey(
+                Bundle.main.object(forInfoDictionaryKey: "giphyApiKey") as? String)
+            let searchesGifs = config.giphyApiKey != nil
             let client = try await FfiClient.opened { [config] in
                 try FfiClient.open(config: config, store: KeychainStore())
             }
-            let model = AppModel(client: client)
+            let model = AppModel(client: client, searchesGifs: searchesGifs)
             state = .open(model)
             // For as long as the app runs, and in no view's task: a file or a video that fills the
             // screen takes every view out of the window, and SwiftUI ends their tasks then. Each open

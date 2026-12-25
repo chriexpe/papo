@@ -45,6 +45,7 @@ final class MessageListController: UIViewController {
     private var taps: TapWatch?
     private let touches: MessageListTouches
     private let swipes: SwipeToReply
+    private let motion: ListMotion
 
     /// Where the list was sent last.
     var move: ListMove? {
@@ -68,7 +69,7 @@ final class MessageListController: UIViewController {
 
     init(
         _ content: MessageList.Content, opening: ListPlace, followsNewest: Bool,
-        move: ListMove?, answers: MessageList.Answers, swipes: SwipeToReply,
+        move: ListMove?, answers: MessageList.Answers, swipes: SwipeToReply, motion: ListMotion,
         makeRow: @escaping (ListRow) -> MessageListRow
     ) {
         self.content = content
@@ -79,6 +80,7 @@ final class MessageListController: UIViewController {
         self.answers = answers
         touches = MessageListTouches(on: drawn, menu: answers.menu)
         self.swipes = swipes
+        self.motion = motion
         list = MessageCollection(layout: layout)
         super.init(nibName: nil, bundle: nil)
     }
@@ -304,6 +306,9 @@ final class MessageListController: UIViewController {
     private func look() {
         guard isPlaced, view.window != nil else { return }
         advance()
+        motion.listMoved(
+            byHand: list.isDragging || list.isDecelerating,
+            showing: list.convert(layout.visibleBounds, to: nil))
         // Before anything else is told, so that nothing counts as read under a sheet.
         cover.look()
         // A place that the list is about to leave would count as where the reader scrolled from.

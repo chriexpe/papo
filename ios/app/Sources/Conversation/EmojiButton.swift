@@ -1,11 +1,13 @@
-//! The button in the field that opens the panel with every emoji in the keyboard's place, and closes
-//! it again.
+//! The button in the field that opens the panel with every emoji, and with GIFs, in the keyboard's
+//! place, and closes it again.
 
 import SwiftUI
 
 struct EmojiButton: View {
     let panel: ComposerPanel
     let isWriting: FocusState<Bool>.Binding
+    /// Whether the panel has GIFs as well now.
+    let offersGifs: Bool
 
     var body: some View {
         Button(action: toggle) {
@@ -17,7 +19,7 @@ struct EmojiButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Emoji")
+        .accessibilityLabel(offersGifs ? "Emoji and GIFs" : "Emoji")
         .accessibilityAddTraits(panel.isOpen ? .isSelected : [])
         .accessibilityIdentifier("emoji")
     }

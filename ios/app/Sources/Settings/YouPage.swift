@@ -21,12 +21,8 @@ struct YouPage: View {
     var body: some View {
         SettingsPage(name: SettingsPlace.you.name) {
             if query.isEmpty {
-                Section {
-                    ProfileCard(
-                        userId: account.id.userId, facts: profile.facts, account: account
-                    )
-                    .bareRow()
-                }
+                Section { card.bareRow() }
+                Section { PresenceChoice(account: account).settingsRow(.presence) }
             }
             Section {
                 PickerSearchField(
@@ -38,6 +34,19 @@ struct YouPage: View {
             if query.isEmpty { places } else { hits }
         }
         .task { await profile.stay() }
+    }
+
+    private var card: some View {
+        Button {
+            model.navigation.open(.settings(.profile, account: account.id))
+        } label: {
+            ProfileCard(
+                userId: account.id.userId, facts: profile.facts, account: account,
+                isEditable: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Edit your profile")
+        .accessibilityIdentifier("profile")
     }
 
     @ViewBuilder private var places: some View {
@@ -71,22 +80,33 @@ struct YouPage: View {
                 Text("No settings found").foregroundStyle(Color.papoMuted).bareRow()
             }
             ForEach(found, id: \.self) { setting in
-                NavigationLink(
-                    value: Page.settings(setting.place, account: account.id, sought: setting)
-                ) {
-                    SettingsLabel(setting.name, line: setting.place.name)
-                }
-                .settingsRow()
-                .accessibilityIdentifier("found-setting")
+                hit(setting)
+                    .settingsRow()
+                    .accessibilityIdentifier("found-setting")
             }
         }
     }
-}
 
-extension View {
-    /// A row that brings its own ground, or needs none.
-    fileprivate func bareRow() -> some View {
-        listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+    @ViewBuilder private func hit(_ setting: Setting) -> some View {
+        let label = SettingsLabel(setting.name, line: setting.place.name)
+        if setting.place == .you {
+            // It is on this very page, above the field, as soon as nothing is searched for.
+            Button {
+                isSearching = false
+                query = ""
+            } label: {
+                label
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink(
+                value: Page.settings(setting.place, account: account.id, sought: setting)
+            ) {
+                label
+            }
+        }
     }
 }
 

@@ -161,6 +161,8 @@ mod production_proof_inbox;
 #[cfg(feature = "integration-proof")]
 mod production_proof_link_cards;
 #[cfg(feature = "integration-proof")]
+mod production_proof_own_profile;
+#[cfg(feature = "integration-proof")]
 mod production_proof_owned_gifs;
 #[cfg(feature = "integration-proof")]
 mod production_proof_people;

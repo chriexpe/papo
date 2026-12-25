@@ -10,11 +10,15 @@ struct ProfileCard: View {
     /// Nil until it was read. The rest of the card is known before.
     let facts: FfiProfileItem?
     let account: OpenAccount
+    /// Whether a tap leads to where it is changed, which a pencil then says.
+    var isEditable = false
+
+    static let cornerRadius: CGFloat = 18
 
     private static let pictureSide: CGFloat = 64
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         Group {
             if let banner = facts?.bannerMedia {
                 VStack(alignment: .leading, spacing: 0) {
@@ -24,14 +28,14 @@ struct ProfileCard: View {
                         picture
                             .background { rim }
                             .padding(.top, -Self.pictureSide / 2)
-                        words
+                        wordsAndPencil
                     }
                     .padding([.horizontal, .bottom], 14)
                 }
             } else {
                 HStack(spacing: 14) {
                     picture
-                    words
+                    wordsAndPencil
                 }
                 .padding(14)
             }
@@ -55,9 +59,20 @@ struct ProfileCard: View {
 
     /// Keeps the picture apart from a banner of the same colours.
     private var rim: some View {
-        RoundedRectangle(cornerRadius: Self.pictureSide * 0.32 + 3, style: .continuous)
+        let radius = Tile.cornerRadius(ofSize: Self.pictureSide) + 3
+        return RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(Color.papoRow)
             .padding(-3)
+    }
+
+    private var wordsAndPencil: some View {
+        HStack(spacing: 8) {
+            words
+            if isEditable {
+                Spacer(minLength: 0)
+                Image(decorative: "edit").foregroundStyle(Color.papoMuted)
+            }
+        }
     }
 
     private var words: some View {

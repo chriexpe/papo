@@ -182,6 +182,17 @@
         }
       }
     },
+    "%lld of %lld characters" : {
+      "comment" : "VoiceOver, of a text that has a limit",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld caracteres"
+          }
+        }
+      }
+    },
     "%lld online" : {
       "comment" : "People",
       "localizations" : {
@@ -487,6 +498,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sobre"
+          }
+        }
+      }
+    },
+    "About you" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre você"
           }
         }
       }
@@ -884,6 +905,16 @@
         }
       }
     },
+    "Available, away or busy" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponível, ausente ou ocupado"
+          }
+        }
+      }
+    },
     "Away" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -934,6 +965,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volta amanhã às %@"
+          }
+        }
+      }
+    },
+    "Banner" : {
+      "comment" : "The wide picture of a profile",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banner"
           }
         }
       }
@@ -1420,6 +1462,16 @@
         }
       }
     },
+    "Couldn’t change your presence." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para mudar a sua presença."
+          }
+        }
+      }
+    },
     "Couldn’t connect." : {
       "localizations" : {
         "pt-BR" : {
@@ -1663,6 +1715,16 @@
         }
       }
     },
+    "Couldn’t open this picture." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para abrir esta imagem."
+          }
+        }
+      }
+    },
     "Couldn’t pin the message." : {
       "localizations" : {
         "pt-BR" : {
@@ -1744,6 +1806,16 @@
         }
       }
     },
+    "Couldn’t remove your banner." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para remover o seu banner."
+          }
+        }
+      }
+    },
     "Couldn’t restore the message together with what you’ve typed" : {
       "localizations" : {
         "pt-BR" : {
@@ -1805,12 +1877,72 @@
         }
       }
     },
+    "Couldn’t save what you wrote about yourself." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar o que você escreveu sobre você."
+          }
+        }
+      }
+    },
+    "Couldn’t save your banner." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar o seu banner."
+          }
+        }
+      }
+    },
+    "Couldn’t save your display name." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar o seu nome de exibição."
+          }
+        }
+      }
+    },
     "Couldn’t save your edit." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para salvar sua edição."
+          }
+        }
+      }
+    },
+    "Couldn’t save your photo." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar a sua foto."
+          }
+        }
+      }
+    },
+    "Couldn’t save your status message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar o seu recado."
+          }
+        }
+      }
+    },
+    "Couldn’t save your typing phrase." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar a sua frase de digitação."
           }
         }
       }
@@ -1932,6 +2064,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Criando servidor…"
+          }
+        }
+      }
+    },
+    "Crop area" : {
+      "comment" : "VoiceOver: the picture behind the frame that cuts it",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Área de corte"
           }
         }
       }
@@ -2063,6 +2206,26 @@
         }
       }
     },
+    "Display name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome de exibição"
+          }
+        }
+      }
+    },
+    "Drag to position. Pinch or use the slider to zoom." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arraste para posicionar. Amplie com dois dedos ou com a barra."
+          }
+        }
+      }
+    },
     "Edit" : {
       "comment" : "A message's menu",
       "localizations" : {
@@ -2070,6 +2233,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar"
+          }
+        }
+      }
+    },
+    "Edit your profile" : {
+      "comment" : "VoiceOver: what a tap on the own profile card leads to",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar o seu perfil"
           }
         }
       }
@@ -2573,6 +2747,17 @@
         }
       }
     },
+    "is typing…" : {
+      "comment" : "After a name",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "está digitando…"
+          }
+        }
+      }
+    },
     "It’s not clear whether this GIF was sent." : {
       "localizations" : {
         "pt-BR" : {
@@ -2600,6 +2785,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensagens mais novas"
+          }
+        }
+      }
+    },
+    "Leave a status…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixe um recado…"
           }
         }
       }
@@ -2969,6 +3164,26 @@
         }
       }
     },
+    "Move left" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para a esquerda"
+          }
+        }
+      }
+    },
+    "Move right" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para a direita"
+          }
+        }
+      }
+    },
     "Move up" : {
       "comment" : "A server in the list",
       "localizations" : {
@@ -3212,6 +3427,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não enviada · toque para tentar novamente ou descartar"
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "comment" : "In place of a text that the person has not written",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não definido"
           }
         }
       }
@@ -3477,6 +3703,16 @@
         }
       }
     },
+    "Opening the picture…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrindo a imagem…"
+          }
+        }
+      }
+    },
     "Opens the attachment’s options" : {
       "localizations" : {
         "pt-BR" : {
@@ -3535,6 +3771,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Papo não pode adicionar às suas fotos."
+          }
+        }
+      }
+    },
+    "Papo can’t read this picture. Choose another one." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo não consegue ler esta imagem. Escolha outra."
           }
         }
       }
@@ -3638,6 +3884,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Foto"
+          }
+        }
+      }
+    },
+    "Photos" : {
+      "comment" : "Apple's app",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos"
           }
         }
       }
@@ -3755,6 +4012,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preparando…"
+          }
+        }
+      }
+    },
+    "Presence" : {
+      "comment" : "Whether someone is available, away or busy",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presença"
           }
         }
       }
@@ -3945,6 +4213,16 @@
         }
       }
     },
+    "Remove banner" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover banner"
+          }
+        }
+      }
+    },
     "Remove from favorites" : {
       "localizations" : {
         "pt-BR" : {
@@ -4120,6 +4398,16 @@
         }
       }
     },
+    "Rotate" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Girar"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "pt-BR" : {
@@ -4169,6 +4457,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salvar vídeos"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "comment" : "VoiceOver, after a setting reached the server",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo"
           }
         }
       }
@@ -4710,6 +5009,16 @@
         }
       }
     },
+    "Status message" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recado"
+          }
+        }
+      }
+    },
     "Stay signed in on this device" : {
       "localizations" : {
         "pt-BR" : {
@@ -4803,6 +5112,17 @@
         }
       }
     },
+    "The actions move the picture." : {
+      "comment" : "VoiceOver, about its list of actions",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As ações movem a imagem."
+          }
+        }
+      }
+    },
     "The device that uses it has to sign in again. It may be this iPhone." : {
       "localizations" : {
         "pt-BR" : {
@@ -4853,6 +5173,16 @@
         }
       }
     },
+    "The picture beside your name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A imagem ao lado do seu nome"
+          }
+        }
+      }
+    },
     "The server didn’t respond." : {
       "localizations" : {
         "pt-BR" : {
@@ -4899,6 +5229,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O começo de uma boa conversa."
+          }
+        }
+      }
+    },
+    "The wide picture at the top of your profile" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A imagem larga no topo do seu perfil"
           }
         }
       }
@@ -5015,6 +5355,16 @@
         }
       }
     },
+    "This picture is too large." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta imagem é grande demais."
+          }
+        }
+      }
+    },
     "This removes the message for everyone. You can’t undo it." : {
       "localizations" : {
         "pt-BR" : {
@@ -5112,6 +5462,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar de novo"
+          }
+        }
+      }
+    },
+    "Typing phrase" : {
+      "comment" : "What others see after the name while the person types",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frase de digitação"
           }
         }
       }
@@ -5332,6 +5693,16 @@
         }
       }
     },
+    "When you type" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando você digita"
+          }
+        }
+      }
+    },
     "Which %@?" : {
       "comment" : "Several people or channels have this name",
       "localizations" : {
@@ -5523,6 +5894,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seus canais de texto aparecerão aqui."
+          }
+        }
+      }
+    },
+    "Zoom" : {
+      "comment" : "How much a picture is enlarged",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom"
           }
         }
       }

@@ -60,7 +60,7 @@ pub(crate) async fn handle(
         )
         .await;
     }
-    let Ok(body) = Limited::new(request.into_body(), MAX_BODY_BYTES)
+    let Ok(body) = Limited::new(request.into_body(), most_body_bytes(&method, &path))
         .collect()
         .await
     else {
@@ -97,6 +97,16 @@ pub(crate) async fn handle(
         hold.wait().await;
     }
     Ok(encode(reply))
+}
+
+/// A person's photo and banner come as base64 in JSON, two MiB of picture at most as on the backend.
+fn most_body_bytes(method: &str, path: &str) -> usize {
+    let is_picture = path.ends_with("/avatar") || path.ends_with("/banner");
+    if method == "PUT" && path.starts_with("/users/") && is_picture {
+        3 * 1024 * 1024
+    } else {
+        MAX_BODY_BYTES
+    }
 }
 
 async fn handle_message_upload(

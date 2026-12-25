@@ -18,8 +18,10 @@ struct Tile: View {
     @Environment(\.displayScale) private var scale
     @State private var loaded: (request: Pictures.Request, image: UIImage)?
 
+    static func cornerRadius(ofSize size: CGFloat) -> CGFloat { size * 0.32 }
+
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: size * 0.32, style: .continuous)
+        RoundedRectangle(cornerRadius: Self.cornerRadius(ofSize: size), style: .continuous)
     }
 
     private var request: Pictures.Request? {

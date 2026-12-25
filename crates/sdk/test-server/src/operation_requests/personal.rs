@@ -165,6 +165,9 @@ fn profile(
         }
         _ => return problem(404, "not-found", path),
     }
+    if state.operations.announces_profiles {
+        crate::profile_changes::tell(state, user, action);
+    }
     Reply::json(200, json!({"response":"ok"}))
 }
 

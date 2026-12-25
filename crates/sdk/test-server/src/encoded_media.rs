@@ -44,6 +44,25 @@ pub(crate) struct Media {
     entries: BTreeMap<String, EncodedMedia>,
     observations: Vec<EncodedMediaObservation>,
 }
+impl Media {
+    /// Serves this picture to everyone at `path` from now on, in place of what was there.
+    pub(crate) fn serve(&mut self, path: String, bytes: Vec<u8>) {
+        let picture = EncodedMedia {
+            path: path.clone(),
+            bytes,
+            users: BTreeSet::new(),
+            etag: None,
+            status: 200,
+            content_range: None,
+            ranges: true,
+        };
+        self.entries.insert(path, picture);
+    }
+
+    pub(crate) fn stop_serving(&mut self, path: &str) {
+        self.entries.remove(path);
+    }
+}
 impl TestServer {
     /// Installs bounded synthetic bytes and a scripted grant; does not model production permissions.
     /// # Errors

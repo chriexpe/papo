@@ -48,7 +48,11 @@ struct AttachButton: View {
 
     private func takePhoto() {
         guard composer.beginAttaching() else { return }
-        Task { await camera.open(for: composer, outcomes: model.outcomes) }
+        Task {
+            await camera.open(outcomes: model.outcomes) { photo in
+                composer.attach(name: PickedFile.photoName) { try PickedFile(taken: photo) }
+            }
+        }
     }
 }
 

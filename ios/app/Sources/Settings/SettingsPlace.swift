@@ -3,7 +3,7 @@
 import Foundation
 
 enum SettingsPlace: Hashable {
-    case you, privacy, blockedPeople, sessions, conversations
+    case you, profile, privacy, blockedPeople, sessions, conversations
 
     var name: String {
         switch self {
@@ -11,6 +11,7 @@ enum SettingsPlace: Hashable {
         case .privacy: String(localized: "Privacy and security")
         case .blockedPeople: String(localized: "Blocked people")
         case .sessions: String(localized: "Active sessions")
+        case .profile: String(localized: "Profile")
         case .conversations: String(localized: "Conversations")
         }
     }
@@ -18,12 +19,15 @@ enum SettingsPlace: Hashable {
 
 /// One row of a page. Each is on its page as `settingsRow`, which the search needs to find it.
 enum Setting: Hashable, CaseIterable {
+    case presence, photo, banner, displayName, statusMessage, about, typingPhrase
     case blockedPeople, anonymizesAttachments, sessions, changePassword, signOut
     case showsHourglass
 
     var place: SettingsPlace {
         switch self {
         case .blockedPeople, .anonymizesAttachments, .sessions, .changePassword, .signOut: .privacy
+        case .presence: .you
+        case .photo, .banner, .displayName, .statusMessage, .about, .typingPhrase: .profile
         case .showsHourglass: .conversations
         }
     }
@@ -35,6 +39,13 @@ enum Setting: Hashable, CaseIterable {
         case .sessions: SettingsPlace.sessions.name
         case .changePassword: String(localized: "Change password")
         case .signOut: String(localized: "Sign out")
+        case .presence: String(localized: "Presence")
+        case .photo: String(localized: "Photo")
+        case .banner: String(localized: "Banner")
+        case .displayName: String(localized: "Display name")
+        case .statusMessage: String(localized: "Status message")
+        case .about: String(localized: "About you")
+        case .typingPhrase: String(localized: "Typing phrase")
         case .showsHourglass: String(localized: "Unread hourglass")
         }
     }
@@ -45,6 +56,10 @@ enum Setting: Hashable, CaseIterable {
         case .blockedPeople, .sessions, .changePassword, .signOut: nil
         case .anonymizesAttachments:
             String(localized: "Pictures, audio and video: only the media, under a random name")
+        case .presence: String(localized: "Available, away or busy")
+        case .photo: String(localized: "The picture beside your name")
+        case .banner: String(localized: "The wide picture at the top of your profile")
+        case .displayName, .statusMessage, .about, .typingPhrase: nil
         case .showsHourglass: String(localized: "Blocks of skipped messages")
         }
     }

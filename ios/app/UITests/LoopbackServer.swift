@@ -197,6 +197,16 @@ final class LoopbackServer: Sendable {
             content: "@mention(<@\(person)>) has the oven until four.")
     }
 
+    /// From now on everybody hears of what the account changes about itself, as from the backend.
+    func tellOfOwnChanges() async throws {
+        try await proof.announceProfiles(server: .primary)
+    }
+
+    /// Does not take the next name or text that the account gives itself.
+    func refuseNextProfileText() async throws {
+        try await proof.failNextProfileChange(server: .primary, part: .words, status: 503)
+    }
+
     /// Leaves the account notifications of today and one of long ago, whose channel is gone. The app
     /// hears of them only when it asks.
     func notify(alsoLate: Bool = false) async throws {

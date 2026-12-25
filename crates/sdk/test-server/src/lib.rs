@@ -64,6 +64,7 @@ pub use message_upload::{ReceivedAttachment, ReceivedUpload, UploadThrottle};
 mod members;
 mod pins;
 mod presence;
+mod profile_changes;
 mod reactions;
 mod read_marks;
 mod read_requests;

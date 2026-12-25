@@ -13,6 +13,7 @@ struct SoundCard: View {
     static let height: CGFloat = 104
 
     @Environment(AppModel.self) private var model
+    @Environment(\.messageId) private var messageId
     @State private var waveform: FfiWaveform?
 
     var body: some View {
@@ -52,7 +53,8 @@ struct SoundCard: View {
             if isUnderway {
                 model.sound.pause()
             } else {
-                model.sound.play(sound, of: account, problems: model.outcomes)
+                model.sound.play(
+                    sound, in: messageId, of: account, problems: model.outcomes)
             }
         } label: {
             ZStack {

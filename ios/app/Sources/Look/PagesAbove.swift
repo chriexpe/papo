@@ -4,12 +4,19 @@
 import UIKit
 
 extension UIViewController {
+    /// The app's own pages, under everything that was presented.
+    private static var pages: UIViewController? {
+        UIApplication.shared.connectedScenes
+            .lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+    }
+
+    /// Whether something was presented over them, also while it comes in or goes away.
+    static var coversPages: Bool { pages?.presentedViewController != nil }
+
     /// Nil while the app has no window, and while something comes in or goes away: UIKit refuses to
     /// present anything then.
     static var onTop: UIViewController? {
-        let window = UIApplication.shared.connectedScenes
-            .lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-        guard var top = window?.rootViewController else { return nil }
+        guard var top = pages else { return nil }
         while let above = top.presentedViewController { top = above }
         return top.isBeingPresented || top.isBeingDismissed ? nil : top
     }

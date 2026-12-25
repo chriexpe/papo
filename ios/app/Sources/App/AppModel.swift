@@ -34,7 +34,7 @@ final class AppModel {
         shown.account.flatMap { open[$0.id] }
     }
 
-    /// What was started in a conversation ends with it.
+    /// What was started in a conversation ends with it. `EndingMedia` says when.
     func closeMedia() {
         video.close()
         sound.close()

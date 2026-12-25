@@ -115,6 +115,29 @@ import Testing
         }
     }
 
+    /// The SDK sends the messages of a channel in order, and passes over none that did not go.
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageBehindARefusedOneIsNoWork() async throws {
+        let film = PickedFile(name: "film.mov", bytes: Data(count: 32 * 1024 * 1024))
+        try await withUpload([film]) { session, hold, unsent in
+            let stopped = try #require(unsent()?.pending)
+            try await session.cancelUpload(localId: stopped.id)
+            try await eventually { unsent()?.sendState == .refused }
+            hold.release()
+            let composer = try Composer(session: session, channelId: stopped.channelId)
+            composer.editText { $0.edit(to: "never mind") }
+            composer.send()
+            await composer.saveNow()
+            #expect(composer.problem == nil)
+            let outbox = Outbox()
+            try await outbox.catchUp(with: session)
+            #expect(!outbox.hasWork)
+
+            try await session.discardUnsent(localId: stopped.id)
+            try await eventually { unsent() == nil }
+        }
+    }
+
     @Test func aFileWithoutBytesIsUpAtOnce() {
         #expect(FfiAttachmentProgress(bytesUploaded: 0, totalBytes: 0).fraction == 1)
         #expect(FfiAttachmentProgress(bytesUploaded: 1, totalBytes: 4).fraction == 0.25)

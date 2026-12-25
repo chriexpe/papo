@@ -7,7 +7,7 @@ public import PapoFFI
 @MainActor
 @Observable
 public final class Outbox {
-    /// Whether anything waits for its turn or is on its way.
+    /// Whether anything is on its way or will go by itself once it is its turn.
     private(set) var hasWork = false
 
     private var upload: FfiUploadProgress?
@@ -54,18 +54,32 @@ public final class Outbox {
         // One of the two ways to learn of it can be behind the other.
         guard version >= self.version else { return }
         self.version = version
-        let hasWork = operations.contains(where: \.isUnderway)
+        let hasWork = operations.holdWork
         if self.hasWork != hasWork { self.hasWork = hasWork }
         if self.upload != upload { self.upload = upload }
     }
 }
 
-extension FfiOperation {
-    fileprivate var isUnderway: Bool {
-        switch state {
-        case .preparing, .queued, .sending: true
-        case .sent, .failed, .unknown, .unsupported: false
+extension [FfiOperation] {
+    /// The SDK keeps the order within a channel: what is queued after a message that did not go
+    /// waits until the person decides about that one, however long the app runs.
+    fileprivate var holdWork: Bool {
+        var heldUp: Set<String> = []
+        for operation in self {
+            switch operation.state {
+            case .preparing, .sending:
+                return true
+            case .queued:
+                if !heldUp.contains(operation.channelId) { return true }
+            case .failed, .unknown, .unsupported:
+                // The SDK passes over a reaction that did not go.
+                if case .reaction = operation.kind { continue }
+                heldUp.insert(operation.channelId)
+            case .sent:
+                continue
+            }
         }
+        return false
     }
 }
 

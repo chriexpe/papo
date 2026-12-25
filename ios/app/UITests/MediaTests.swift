@@ -59,7 +59,9 @@ import XCTest
     }
 
     private func playTheVideo() throws {
-        let play = app.buttons["Play video"]
+        // It has another identifier before its first picture is there.
+        let play = app.buttons
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "video-")).firstMatch
         try see("video", play)
         expectAboveTheField(play)
         XCTAssert(
@@ -69,8 +71,9 @@ import XCTest
         XCTAssert(named("video-playing").waitForExistence(timeout: patience), "a tap plays it")
         keep("video playing")
         fillTheScreen()
-        // It is fifteen seconds long.
-        XCTAssert(named("video-still").waitForExistence(timeout: patience), "it stops at its end")
+        // It is fifteen seconds long. For a moment it also stands still while iOS moves it.
+        expect("it stops at its end") { !named("video-playing").waitForExistence(timeout: 2) }
+        XCTAssert(named("video-still").exists, "it stays in its row")
         keep("video at its end")
     }
 

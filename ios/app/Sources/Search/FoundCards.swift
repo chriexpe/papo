@@ -22,9 +22,10 @@ struct FoundCards: View {
         switch found.paging {
         case .idle: EmptyView()
         case .loading:
-            ProgressView().accessibilityLabel("Loading messages").frame(minHeight: 44)
+            ProgressView().accessibilityLabel("Loading messages")
+                .frame(maxWidth: .infinity, minHeight: 44)
         case .failed:
-            RetryButton { found.loadMore() }
+            RetryButton { found.loadMore() }.frame(maxWidth: .infinity)
         }
     }
 }

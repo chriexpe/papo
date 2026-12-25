@@ -90,6 +90,9 @@ private func withPlaces(
             places.type("#0001")
             try await places.answered()
             #expect(places.channels == ["boundary-channel-0001"] && places.people.isEmpty)
+            places.type("# voice")
+            try await places.answered()
+            #expect(places.channels == ["boundary-voice"])
             places.type("@")
             try await places.answered()
             #expect(places.channels.isEmpty && places.people.count == 3)
@@ -187,6 +190,9 @@ private func withPlaces(
             try await eventually { places.people == ["member-00001"] }
             places.type("nobody")
             try await eventually { places.search.findsNothing }
+            // Only messages could have this, and there are none to search.
+            places.type("from:member-00001")
+            #expect(places.search.isOnlyForMessages && places.search.findsNothing)
         }
     }
 }

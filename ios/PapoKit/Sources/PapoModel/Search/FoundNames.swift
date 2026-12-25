@@ -72,7 +72,9 @@ struct NameQuestion: Equatable, Sendable {
         guard text.filters.isEmpty, !typed.isEmpty, !typed.contains(":") else { return nil }
         wantsChannels = !typed.hasPrefix("@")
         wantsPeople = !typed.hasPrefix("#")
-        name = wantsChannels && wantsPeople ? typed : String(typed.dropFirst())
+        name =
+            wantsChannels && wantsPeople
+            ? typed : typed.dropFirst().trimmingCharacters(in: .whitespaces)
     }
 }
 

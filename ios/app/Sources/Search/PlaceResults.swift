@@ -23,7 +23,8 @@ struct PlaceResults: View {
         // It stays under what is offered, which is a part of what is written.
         .scrollDismissesKeyboard(search.messages?.offer == nil ? .immediately : .never)
         .onChange(of: outcome) { _, outcome in
-            if let outcome { speak(outcome) }
+            // An answer can also come while something that was found shows instead.
+            if let outcome, search.isShowing { speak(outcome) }
         }
         .peoplePanel($people)
     }
@@ -109,10 +110,10 @@ struct PlaceResults: View {
 
     /// For VoiceOver, whose focus is in the field. Nil until it is known.
     private var outcome: String? {
+        // Until the server answers, what shows is what the last text found.
+        guard search.messages?.found.isAsking != true else { return nil }
         if search.findsNothing { return String(localized: "Nothing here matches that.") }
-        guard let messages = search.messages, let account = search.account,
-            !messages.found.isAsking
-        else { return nil }
+        guard let messages = search.messages, let account = search.account else { return nil }
         return messages.found.outcome(during: account.facts.connection.trouble)
     }
 }

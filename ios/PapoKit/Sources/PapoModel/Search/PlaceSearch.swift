@@ -92,11 +92,10 @@ public final class PlaceSearch {
     public var isOnlyForMessages: Bool { !text.isEmpty && NameQuestion(text) == nil }
 
     /// Whether nothing has the name that is written, and no message the word. Of a text that is only
-    /// for messages `messages` can tell more.
+    /// for messages `messages` can tell more, if there is one.
     public var findsNothing: Bool {
-        guard let question = NameQuestion(text), names.answered == question, names.isEmpty else {
-            return false
-        }
+        guard let question = NameQuestion(text) else { return messages == nil && !text.isEmpty }
+        guard names.answered == question, names.isEmpty else { return false }
         guard let messages, !text.asksForNamesOnly else { return true }
         return messages.found.content == .noMatches
     }

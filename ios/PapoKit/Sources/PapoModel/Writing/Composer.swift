@@ -131,6 +131,7 @@ public final class Composer {
         guard beginAttaching() else { return }
         let file = DraftAttachment(name: name)
         draft.attachments.append(file)
+        attachmentProblem = nil
         edited()
         file.copy(in: session, load: load) { file in
             // One that is sent or held is no part of what is written now.
@@ -144,6 +145,7 @@ public final class Composer {
         guard let index = draft.attachments.firstIndex(where: { $0 === file }) else { return }
         draft.attachments.remove(at: index)
         file.cancel()
+        attachmentProblem = nil
         edited()
     }
 
@@ -155,7 +157,7 @@ public final class Composer {
             file.cancel()
         }
         draft.attachments = files
-        attachmentProblem = problem ?? attachmentProblem
+        attachmentProblem = problem?.added(to: attachmentProblem) ?? attachmentProblem
         changed()
     }
 
@@ -297,10 +299,9 @@ public final class Composer {
         if hasUnsavedChanges { try? await store() }
     }
 
-    /// The person changed the message, so what went wrong before is no longer about it.
+    /// The person changed the message, so what went wrong with sending it is no longer about it.
     private func edited() {
         problem = nil
-        attachmentProblem = nil
         changed()
     }
 

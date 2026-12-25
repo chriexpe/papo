@@ -484,6 +484,17 @@
         }
       }
     },
+    "Couldn’t add %lld files." : {
+      "comment" : "Always two or more",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para adicionar %lld arquivos."
+          }
+        }
+      }
+    },
     "Couldn’t connect." : {
       "localizations" : {
         "pt-BR" : {

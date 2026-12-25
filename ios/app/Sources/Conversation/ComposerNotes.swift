@@ -89,6 +89,8 @@ extension AttachmentProblem {
             String(localized: "These files are over \(limit) together.")
         case .unreadable(let name):
             String(localized: "Couldn’t read \(name).")
+        case .several(let count):
+            String(localized: "Couldn’t add \(count) files.")
         case .noRoom:
             String(localized: "There isn’t enough attachment storage for this file.")
         }

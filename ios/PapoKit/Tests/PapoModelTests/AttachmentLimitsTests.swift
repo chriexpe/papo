@@ -15,8 +15,44 @@ import Testing
             composer.attach("one too many")
             #expect(composer.attachmentProblem == .tooMany)
             #expect(composer.draft.attachments.count == 10)
+        }
+    }
+
+    /// A file can turn out not to come while the person is in the middle of a word.
+    @Test(.timeLimit(.minutes(1)))
+    func aProblemIsToldUntilTheFilesChangeOrGo() async throws {
+        try await withComposer { _, _, composer in
+            @MainActor func fail() async throws {
+                composer.attach(name: "photo.jpeg") { throw CocoaError(.fileReadUnknown) }
+                try await eventually { composer.attachmentProblem != nil }
+            }
+            try await fail()
             composer.editText { $0.edit(to: "look") }
+            #expect(composer.attachmentProblem == .unreadable(name: "photo.jpeg"))
+            composer.attach("a.jpg")
             #expect(composer.attachmentProblem == nil)
+
+            try await fail()
+            composer.remove(try #require(composer.draft.attachments.first))
+            #expect(composer.attachmentProblem == nil)
+
+            try await fail()
+            composer.send()
+            #expect(composer.attachmentProblem == nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func severalFilesThatDoNotComeAreCounted() async throws {
+        try await withComposer { _, _, composer in
+            for name in ["1.jpeg", "2.jpeg"] {
+                composer.attach(name: name) { throw CocoaError(.fileReadUnknown) }
+            }
+            composer.attach(megabytes: 101)
+            composer.attach("a.jpg")
+            try await eventually { composer.attachmentProblem == .several(count: 3) }
+            try await eventually { composer.hasItsFiles }
+            #expect(composer.fileNames == ["a.jpg"])
         }
     }
 

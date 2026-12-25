@@ -248,12 +248,13 @@ import Testing
 
     @Test(.timeLimit(.minutes(1)))
     func aMessageIsNotSentWithAFileThatWasLostBefore() async throws {
-        try await withComposer { proof, _, composer in
-            composer.attach(name: "photo") { throw Lost() }
-            var draft = composer.draft
+        try await withComposer { proof, session, composer in
+            // One that nobody was told of here.
+            let other = try proof.composer(session)
+            other.attach(name: "photo") { throw Lost() }
+            var draft = other.draft
             draft.text.edit(to: "look")
-            try await eventually { composer.draft.attachments.isEmpty }
-            #expect(composer.attachmentProblem == .unreadable(name: "photo"))
+            try await eventually { other.draft.attachments.isEmpty }
 
             let sent = SentDraft(
                 draft: draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab", sequence: 1)

@@ -6,9 +6,22 @@ import Testing
 
 @MainActor
 @Suite struct WholeMessagesTests {
+    /// As `withSearch`, once the SDK has the newest page of both channels with messages. It reads them
+    /// by itself after it connected: they would count as well, or be held in place of another.
+    private func withQuietSearch(
+        body: @MainActor (SearchField) async throws -> Void
+    ) async throws {
+        try await withSearch { field in
+            try await eventually {
+                try await field.proof.requestCounts(server: .primary).historyRows == 160
+            }
+            try await body(field)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func aResultOnTheScreenGetsTheFilesAndCardsThatTheServerDoesNotTellOf() async throws {
-        try await withSearch { field in
+        try await withQuietSearch { field in
             let pictures = try await field.proof.publishPictures(
                 server: .primary, channel: 0, pictures: [.test("one.png"), .test("two.png")])
             let link = try await field.proof.publishLinkCard(
@@ -30,7 +43,7 @@ import Testing
 
     @Test(.timeLimit(.minutes(1)))
     func onlyWhatIsOnTheScreenIsLookedForAndTwoAtATime() async throws {
-        try await withSearch { field in
+        try await withQuietSearch { field in
             let messages = try await field.proof.publishMessages(
                 server: .primary, channel: 0, count: 4)
             try await field.find(messages)
@@ -52,7 +65,7 @@ import Testing
 
     @Test(.timeLimit(.minutes(1)))
     func aSearchFurtherBackWaitsWhileItsResultIsOffTheScreenAndThenGoesOn() async throws {
-        try await withSearch { field in
+        try await withQuietSearch { field in
             let near = try await field.proof.publishMessages(
                 server: .primary, channel: 1, count: 1)
             // Four pages are read in a turn, and this one is on the sixth.
@@ -86,7 +99,7 @@ import Testing
 
     @Test(.timeLimit(.minutes(1)))
     func aMessageVeryFarBackIsGivenUpAndOneThatIsGoneToo() async throws {
-        try await withSearch { field in
+        try await withQuietSearch { field in
             let far = try await field.proof.publishMessages(
                 server: .primary, channel: 0, count: 1)
             _ = try await field.proof.prepareSearch(server: .primary, channel: 0, count: 2100)
@@ -107,7 +120,7 @@ import Testing
 
     @Test(.timeLimit(.minutes(1)))
     func theNextAnswerKeepsWhatIsWholeAndLooksForWhatIsStillOnTheScreen() async throws {
-        try await withSearch { field in
+        try await withQuietSearch { field in
             let messages = try await field.proof.publishMessages(
                 server: .primary, channel: 0, count: 3)
             try await field.find(messages)
@@ -131,7 +144,7 @@ import Testing
 
     @Test(.timeLimit(.minutes(1)))
     func aConnectionThatIsLostLeavesTheWords() async throws {
-        try await withSearch { field in
+        try await withQuietSearch { field in
             let messages = try await field.proof.publishMessages(
                 server: .primary, channel: 0, count: 2)
             try await field.find(messages)

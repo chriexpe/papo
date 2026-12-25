@@ -325,6 +325,16 @@
         }
       }
     },
+    "Activities" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atividades"
+          }
+        }
+      }
+    },
     "Activity" : {
       "comment" : "The place that lists the notifications.",
       "localizations" : {
@@ -425,6 +435,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Já tem uma conta? Entre"
+          }
+        }
+      }
+    },
+    "Animals and nature" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animais e natureza"
           }
         }
       }
@@ -644,6 +664,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limpar bloco de não lidas"
+          }
+        }
+      }
+    },
+    "Clear search" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar busca"
           }
         }
       }
@@ -1400,6 +1430,36 @@
         }
       }
     },
+    "Flags" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandeiras"
+          }
+        }
+      }
+    },
+    "Food and drink" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comida e bebida"
+          }
+        }
+      }
+    },
+    "Frequently used" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usados com frequência"
+          }
+        }
+      }
+    },
     "GIF" : {
       "localizations" : {
         "pt-BR" : {
@@ -1867,6 +1927,16 @@
         }
       }
     },
+    "More emoji" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais emojis"
+          }
+        }
+      }
+    },
     "Name your server" : {
       "localizations" : {
         "pt-BR" : {
@@ -1924,6 +1994,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma mensagem direta ainda"
+          }
+        }
+      }
+    },
+    "No emoji match “%@”" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum emoji para “%@”"
           }
         }
       }
@@ -2005,6 +2085,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notificações a mostrar"
+          }
+        }
+      }
+    },
+    "Objects" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetos"
           }
         }
       }
@@ -2581,6 +2671,16 @@
         }
       }
     },
+    "Search emoji" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar emoji"
+          }
+        }
+      }
+    },
     "Send" : {
       "localizations" : {
         "pt-BR" : {
@@ -2798,6 +2898,16 @@
         }
       }
     },
+    "Smileys and people" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carinhas e pessoas"
+          }
+        }
+      }
+    },
     "Someone" : {
       "localizations" : {
         "pt-BR" : {
@@ -2824,6 +2934,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spoiler"
+          }
+        }
+      }
+    },
+    "Symbols" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Símbolos"
           }
         }
       }
@@ -3006,6 +3126,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muitas tentativas. Espere um pouco."
+          }
+        }
+      }
+    },
+    "Travel and places" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viagens e lugares"
           }
         }
       }

@@ -15,6 +15,9 @@ struct ReactionActions {
     /// Adds the account's reaction, or takes it back, and tells when that does not go.
     let toggle: (_ emoji: FfiReactionEmoji, _ message: MessageRow) -> Void
 
+    /// Lets the person look for another emoji to react with.
+    let choose: (_ message: MessageRow) -> Void
+
     /// Shows who reacted with this emoji, or with the first one there is.
     let view: (_ message: MessageRow, _ emoji: FfiReactionEmoji?) -> Void
 }

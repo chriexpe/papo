@@ -1849,6 +1849,16 @@
         }
       }
     },
+    "Full screen" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tela cheia"
+          }
+        }
+      }
+    },
     "GIF" : {
       "localizations" : {
         "pt-BR" : {

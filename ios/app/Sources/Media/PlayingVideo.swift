@@ -29,9 +29,12 @@ final class PlayingVideo: NSObject {
     @ObservationIgnored private var stream: StreamedAsset?
     @ObservationIgnored private var watches: [NSKeyValueObservation] = []
     @ObservationIgnored private var breakWatch: (any NSObjectProtocol)?
-    /// Apple's player with its buttons, which also fills the screen.
+    /// Apple's player with its buttons in the row. Where it is wide enough, one of them fills the screen.
     @ObservationIgnored private var page: AVPlayerViewController?
-    @ObservationIgnored private var isFullScreen = false
+    /// The row's player fills the screen.
+    @ObservationIgnored private var hasGrown = false
+    /// Another player that fills the screen in place of the row's.
+    @ObservationIgnored private var wholeScreen: AVPlayerViewController?
     /// Whether it goes on by itself once a row shows it again.
     @ObservationIgnored private var goesOn = false
     @ObservationIgnored private var leaving: Task<Void, Never>?
@@ -82,6 +85,8 @@ final class PlayingVideo: NSObject {
         guard hasBegun || item.status == .readyToPlay else { return }
         places[video] = hasBegun && place < item.duration ? place : nil
     }
+
+    private var isFullScreen: Bool { hasGrown || wholeScreen != nil }
 
     // MARK: - What the player does
 
@@ -163,11 +168,54 @@ final class PlayingVideo: NSObject {
     }
 
     private func makePage(for player: AVPlayer) -> AVPlayerViewController {
-        let page = AVPlayerViewController()
-        page.player = player
+        let page = makePlayer(for: player)
         // The row's first picture shows through until the video has one.
         page.view.backgroundColor = .clear
         page.delegate = self
+        return page
+    }
+
+    // MARK: - The whole screen
+
+    /// For a row that is too narrow for Apple's own button. Only one player at a time can show the
+    /// video, so the row's lets go of it until this one is closed.
+    func fillScreen() {
+        guard let player, let page, let parent = page.parent, !isFullScreen else { return }
+        let wholeScreen = makePlayer(for: player)
+        wholeScreen.modalPresentationStyle = .fullScreen
+        self.wholeScreen = wholeScreen
+        page.player = nil
+        parent.present(wholeScreen, animated: true)
+        // UIKit tells nobody when the person closes it, so this looks.
+        Task {
+            var isUnderway = !isStanding
+            while wholeScreen.presentingViewController != nil {
+                // iOS stops it on the way back.
+                if !wholeScreen.isBeingDismissed { isUnderway = !isStanding }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            wholeScreen.player = nil
+            self.wholeScreen = nil
+            page.player = player
+            returnToRow(of: page, isUnderway: isUnderway)
+        }
+    }
+
+    /// The video is back from the whole screen.
+    private func returnToRow(of page: AVPlayerViewController, isUnderway: Bool) {
+        // Its row says already that it failed, and has no place for it.
+        guard failure == nil else { return }
+        if page.viewIfLoaded?.window == nil {
+            // Its row went in the meantime.
+            close()
+        } else if isUnderway {
+            player?.play()
+        }
+    }
+
+    private func makePlayer(for player: AVPlayer) -> AVPlayerViewController {
+        let page = AVPlayerViewController()
+        page.player = player
         // It needs an app that may play while another one is in front, which Papo is not yet.
         page.allowsPictureInPicturePlayback = false
         // A clip in a chat is nothing for the lock screen.
@@ -195,9 +243,9 @@ extension PlayingVideo: @preconcurrency AVPlayerViewControllerDelegate {
         willBeginFullScreenPresentationWithAnimationCoordinator coordinator:
             any UIViewControllerTransitionCoordinator
     ) {
-        isFullScreen = true
+        hasGrown = true
         coordinator.animate(alongsideTransition: nil) { transition in
-            if transition.isCancelled { self.isFullScreen = false }
+            if transition.isCancelled { self.hasGrown = false }
         }
     }
 
@@ -209,16 +257,9 @@ extension PlayingVideo: @preconcurrency AVPlayerViewControllerDelegate {
         let wasUnderway = !isStanding
         coordinator.animate(alongsideTransition: nil) { transition in
             guard !transition.isCancelled else { return }
-            self.isFullScreen = false
-            // Its row says already that it failed, and has no place for it.
-            guard self.failure == nil else { return }
-            if playerViewController.viewIfLoaded?.window == nil {
-                // Its row went in the meantime.
-                self.close()
-            } else if wasUnderway {
-                // iOS stops it on the way back.
-                self.player?.play()
-            }
+            self.hasGrown = false
+            // iOS stops it on the way back.
+            self.returnToRow(of: playerViewController, isUnderway: wasUnderway)
         }
     }
 }

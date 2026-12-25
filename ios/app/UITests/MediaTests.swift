@@ -77,46 +77,34 @@ import XCTest
         fillTheScreen()
     }
 
-    /// With Apple's own button, which goes by itself while a video plays and is named differently from
-    /// one iOS to the next. Where it cannot be found, the picture shows what there is.
+    /// With Papo's own button where the row is narrow, and Apple's elsewhere, which is named differently
+    /// from one iOS to the next.
     private func fillTheScreen() {
         let video = named("video-still")
         let filling = app.buttons
             .matching(NSPredicate(format: "label CONTAINS[c] %@", "full screen")).firstMatch
         if !filling.exists || !filling.isHittable { video.tap() }
         keep("video with its buttons")
-        if filling.waitForExistence(timeout: 5) {
-            filling.tap()
-        } else {
-            lookForAnotherWay(from: video)
+        guard filling.waitForExistence(timeout: patience / 3) else {
+            return XCTFail("a button fills the screen")
         }
+        filling.tap()
+        let attach = named("attach")
+        XCTAssert(
+            attach.wait(for: \.isHittable, toEqual: false, timeout: patience),
+            "the video fills the screen")
         let closing = app.buttons
             .matching(
                 NSPredicate(format: "label CONTAINS[c] %@ OR label ==[c] 'close'", "full screen")
             ).firstMatch
         _ = closing.waitForExistence(timeout: 10)
         keep("video over the whole screen")
-        if closing.exists {
-            closing.tap()
-        } else if !named("attach").isHittable {
-            app.swipeDown()
-        }
+        if closing.exists { closing.tap() } else { app.swipeDown() }
         XCTAssert(
-            named("attach").wait(for: \.isHittable, toEqual: true, timeout: patience),
+            attach.wait(for: \.isHittable, toEqual: true, timeout: patience),
             "the video goes back into its row")
+        XCTAssert(video.waitForExistence(timeout: patience), "it is still there")
         keep("video in its row again")
-    }
-
-    /// iOS 26 leaves that button out of a small player.
-    private func lookForAnotherWay(from video: XCUIElement) {
-        let more = app.buttons["Overflow Menu"]
-        if more.exists {
-            more.tap()
-            keep("more controls of the video")
-            // Beside the menu, which closes it.
-            named("title").tap()
-        }
-        video.pinch(withScale: 3, velocity: 3)
     }
 
     private func lookForAFile() throws {

@@ -5,17 +5,21 @@ import SwiftUI
 
 struct VideoScreen: UIViewRepresentable {
     let video: PlayingVideo
+    /// Apple's buttons come and go with a tap, which does its work all the same.
+    let tapped: () -> Void
 
-    func makeUIView(context: Context) -> Host { Host(video) }
+    func makeUIView(context: Context) -> Host { Host(video, tapped: tapped) }
 
     func updateUIView(_ host: Host, context: Context) {}
 
     final class Host: UIView {
         private let video: PlayingVideo
+        private var taps: TapWatch?
 
-        init(_ video: PlayingVideo) {
+        init(_ video: PlayingVideo, tapped: @escaping () -> Void) {
             self.video = video
             super.init(frame: .zero)
+            taps = TapWatch(on: self, tapped: tapped)
         }
 
         @available(*, unavailable)

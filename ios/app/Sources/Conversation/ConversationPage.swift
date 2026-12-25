@@ -67,6 +67,9 @@ struct ConversationPage: View {
     /// Whether every channel and direct conversation of the account is known.
     private var isListComplete: Bool { account.channels.isLoaded && account.badges.isComplete }
 
+    /// What keeps the two people of a direct conversation from writing to each other.
+    private var barrier: DirectStanding.Barrier? { standing.barrier(with: subject?.person) }
+
     private var trouble: ConnectionTrouble? { account.facts.connection.trouble }
 
     private var content: ConversationContent {
@@ -169,7 +172,7 @@ struct ConversationPage: View {
 
     @ViewBuilder private func notice(_ content: ConversationContent) -> some View {
         // When the two cannot write to each other, the bar in the field's place says so.
-        let isBarred = standing.barrier(with: subject?.person) != nil
+        let isBarred = barrier != nil
         if content == .messages || isBarred && (content == .empty || !content.canBeWrittenIn) {
             Color.clear.allowsHitTesting(false)
         } else {
@@ -182,7 +185,7 @@ struct ConversationPage: View {
     /// Also there when nothing can be written, because the messages hang on it.
     private func foot(_ content: ConversationContent, on page: GeometryProxy) -> some View {
         VStack(spacing: 0) {
-            if let person = subject?.person, let barrier = standing.barrier(with: person) {
+            if let person = subject?.person, let barrier {
                 BlockedBar(
                     barrier: barrier, person: person, name: subject?.name ?? "", account: account)
             } else if let composer, content.canBeWrittenIn {
@@ -242,8 +245,10 @@ struct ConversationPage: View {
         MessageList(
             content: MessageList.Content(image: image, newLine: visit.newLine),
             opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
-            covered: covered, lit: visit.lit, target: target, account: account,
-            actions: actions,
+            covered: covered, lit: visit.lit,
+            // With a bar in the field's place nothing says what the light is for, or ends it.
+            target: barrier == nil ? target : nil,
+            account: account, actions: actions,
             answers: MessageList.Answers(
                 drew: { image, shown, atEnd in
                     visit.drew(image, shown, atEnd: atEnd, in: stage.window)

@@ -11,6 +11,9 @@ public struct MessageAuthor: Equatable, Sendable {
     public let picture: FfiMediaSource?
     /// Whether an app posted it, also in another person's name.
     public let isApp: Bool
+    /// Whose profile there is to see. Nil for an app, for whoever it speaks for, and for someone the
+    /// server does not know.
+    public let personId: String?
 }
 
 extension People {
@@ -23,13 +26,15 @@ extension People {
         return switch identity {
         case .person(let id):
             MessageAuthor(
-                name: name(of: id), colour: self[id]?.nameColour, picture: picture, isApp: false)
+                name: name(of: id), colour: self[id]?.nameColour, picture: picture, isApp: false,
+                personId: self[id]?.id)
         case .external(let outside):
-            MessageAuthor(name: outside.name, colour: nil, picture: picture, isApp: true)
+            MessageAuthor(
+                name: outside.name, colour: nil, picture: picture, isApp: true, personId: nil)
         case .app:
-            MessageAuthor(name: nil, colour: nil, picture: picture, isApp: true)
+            MessageAuthor(name: nil, colour: nil, picture: picture, isApp: true, personId: nil)
         case .unavailable:
-            MessageAuthor(name: nil, colour: nil, picture: picture, isApp: false)
+            MessageAuthor(name: nil, colour: nil, picture: picture, isApp: false, personId: nil)
         }
     }
 }

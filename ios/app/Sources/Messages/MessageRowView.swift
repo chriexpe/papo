@@ -51,7 +51,7 @@ struct MessageRowView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, highlight == nil ? 1 : 6)
         .accessibilityActions { if let menu { MessageSpokenActions(menu: menu) } }
-        .peopleInText(open: actions?.openPerson)
+        .peopleInText(open: actions?.openPerson) { model.openLink($0, of: account.id) }
         .environment(\.messageId, row.lastingId)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(highlight?.colour ?? .clear, in: shape)

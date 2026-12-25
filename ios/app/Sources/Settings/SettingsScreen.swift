@@ -30,6 +30,8 @@ struct SettingsScreen: View {
         switch place {
         case .you: YouPage(account: account)
         case .conversations: ConversationSettings(account: account)
+        case .general: GeneralSettings(account: account.id)
+        case .trustedDomains: TrustedDomains()
         }
     }
 }

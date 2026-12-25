@@ -11,7 +11,7 @@ struct LinkCardView: View {
     let account: OpenAccount
     let reader: CardReader?
 
-    @Environment(\.openURL) private var openURL
+    @Environment(AppModel.self) private var model
     @Environment(\.playsMedia) private var playsMedia
     @ScaledMetric(relativeTo: .subheadline) private var narrowestWords: CGFloat = 120
 
@@ -37,7 +37,7 @@ struct LinkCardView: View {
 
     private func pageButton(_ page: URL) -> some View {
         Button {
-            openURL(page)
+            model.openLink(page, of: account.id)
         } label: {
             Color.clear.contentShape(.rect)
         }

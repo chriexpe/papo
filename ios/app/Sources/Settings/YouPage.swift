@@ -43,6 +43,7 @@ struct YouPage: View {
         Section("App") {
             link(
                 .conversations, line: String(localized: "Writing, reading, media"), icon: "chat")
+            link(.general, line: String(localized: "Language, links"), icon: "gear")
         }
     }
 

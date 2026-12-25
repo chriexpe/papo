@@ -89,8 +89,8 @@ import XCTest
         let plays = named("video-playing").waitForExistence(timeout: patience)
         keep("clip playing in its card")
         XCTAssert(plays, "the clip plays")
-        // Had the card taken the tap, its page would now be open in another app.
-        if !plays { app.activate() }
+        // Had the card taken the tap, the question whether to open its page would lie over the rest.
+        if !plays, named("confirmation-cancel").exists { named("confirmation-cancel").tap() }
     }
 
     /// As many at a time as the screen has room for.

@@ -11,7 +11,6 @@ struct PlaceResults: View {
     let open: (_ page: Page, _ home: Place) -> Void
 
     @Environment(AppModel.self) private var model
-    @Environment(\.openURL) private var openURL
     @State private var people: PeopleShown?
     @State private var cards = CardReader()
 
@@ -55,8 +54,7 @@ struct PlaceResults: View {
                 MessagesFound(
                     search: messages, account: account,
                     server: model.serverName(of: account.id) ?? "",
-                    actions: .leadingOut(
-                        of: account, in: model, openURL: openURL, cards: cards),
+                    actions: .leadingOut(of: account, in: model, cards: cards),
                     // Otherwise the names and the messages have one line together.
                     saysNone: search.isOnlyForMessages
                 ) { hit in

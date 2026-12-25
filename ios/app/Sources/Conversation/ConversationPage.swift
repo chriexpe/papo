@@ -16,7 +16,6 @@ struct ConversationPage: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
@@ -357,7 +356,7 @@ struct ConversationPage: View {
             cards: cards, model: model,
             page: ConversationActions.Page(
                 go: go, showPerson: showPeople, startWriting: startWriting,
-                delete: { deleting = $0 }, sendTwice: { unconfirmed = $0 }, openURL: openURL)
+                delete: { deleting = $0 }, sendTwice: { unconfirmed = $0 })
         ).ofMessages
     }
 

@@ -14,7 +14,6 @@ struct CardClip: View {
     @Environment(AppModel.self) private var model
     @Environment(\.messageId) private var messageId
     @Environment(\.playsMedia) private var playsMedia
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let isMine = playsMedia && model.video.isAbout(video, in: messageId)
@@ -63,7 +62,7 @@ struct CardClip: View {
             PictureNote(
                 icon: "image-off", words: "This video can’t play here.", button: "Open in browser"
             ) {
-                openURL(page)
+                model.openLink(page, of: account.id)
             }
         } else {
             Text("This video can’t play here.").font(.subheadline).foregroundStyle(Color.papoMuted)

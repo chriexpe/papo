@@ -3,12 +3,14 @@
 import Foundation
 
 enum SettingsPlace: Hashable {
-    case you, conversations
+    case you, conversations, general, trustedDomains
 
     var name: String {
         switch self {
         case .you: String(localized: "You")
         case .conversations: String(localized: "Conversations")
+        case .general: String(localized: "General")
+        case .trustedDomains: String(localized: "Trusted domains")
         }
     }
 }
@@ -18,12 +20,14 @@ enum Setting: Hashable, CaseIterable {
     case sendsOnReturn, mentionsWhenReplying
     case showsHourglass, showsDescription
     case animatesPictures, videoSpace, cardLinks
+    case language, confirmsLinks, trustedDomains
 
     var place: SettingsPlace {
         switch self {
         case .sendsOnReturn, .mentionsWhenReplying, .showsHourglass, .showsDescription,
             .animatesPictures, .videoSpace, .cardLinks:
             .conversations
+        case .language, .confirmsLinks, .trustedDomains: .general
         }
     }
 
@@ -36,6 +40,9 @@ enum Setting: Hashable, CaseIterable {
         case .animatesPictures: String(localized: "Animate GIFs and emoji")
         case .videoSpace: String(localized: "Video storage")
         case .cardLinks: String(localized: "Links that have a card")
+        case .language: String(localized: "Language")
+        case .confirmsLinks: String(localized: "Confirm external links")
+        case .trustedDomains: SettingsPlace.trustedDomains.name
         }
     }
 
@@ -48,7 +55,9 @@ enum Setting: Hashable, CaseIterable {
         case .animatesPictures: String(localized: "Off, a GIF moves only when you open it")
         case .videoSpace:
             String(localized: "Space for videos you’ve watched. Bigger videos still play.")
-        case .mentionsWhenReplying, .cardLinks: nil
+        case .language: String(localized: "Opens iPhone’s Settings")
+        case .confirmsLinks: String(localized: "Ask before opening a site")
+        case .mentionsWhenReplying, .cardLinks, .trustedDomains: nil
         }
     }
 }

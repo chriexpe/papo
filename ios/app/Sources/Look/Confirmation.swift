@@ -7,8 +7,10 @@ struct Confirmation<Subject: View>: View {
     /// Both already in the person's language: they may name a server or a person, whose text must
     /// not be read as Markdown.
     let question: String
-    let detail: String
+    let detail: String?
     let action: LocalizedStringKey
+    /// Nil where SwiftUI presents it, which does this by itself.
+    var sheet: UIKitSheet?
     let confirm: () -> Void
     /// Shows what will be lost, where words alone do not say which one it is.
     @ViewBuilder let subject: Subject
@@ -22,7 +24,9 @@ struct Confirmation<Subject: View>: View {
             VStack(spacing: 16) {
                 Text(verbatim: question).font(.headline).accessibilityAddTraits(.isHeader)
                 subject
-                Text(verbatim: detail).font(.subheadline).foregroundStyle(Color.papoMuted)
+                if let detail {
+                    Text(verbatim: detail).font(.subheadline).foregroundStyle(Color.papoMuted)
+                }
                 HStack(spacing: 8) {
                     button(name: "Cancel", colour: .primary) {}
                         .tint(.papoTile)
@@ -42,6 +46,7 @@ struct Confirmation<Subject: View>: View {
                 proxy.size.height
             } action: { height in
                 self.height = height
+                sheet?.measured(height)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -53,7 +58,7 @@ struct Confirmation<Subject: View>: View {
         name: LocalizedStringKey, colour: Color, then action: @escaping () -> Void
     ) -> some View {
         Button {
-            dismiss()
+            if let sheet { sheet.close() } else { dismiss() }
             action()
         } label: {
             Text(name)
@@ -62,6 +67,12 @@ struct Confirmation<Subject: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
+}
+
+/// What a confirmation needs of a sheet that UIKit presents: to be as high as it is, and to close.
+struct UIKitSheet {
+    let measured: (_ height: CGFloat) -> Void
+    let close: () -> Void
 }
 
 extension Confirmation where Subject == EmptyView {

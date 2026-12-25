@@ -26,6 +26,8 @@ final class ProviderPlayer: NSObject {
     /// What the page may do. Nil before the first one and once it failed or was closed.
     private var page: ProviderPage?
     @ObservationIgnored private var webView: WKWebView?
+    /// Opens a page that the person tapped in it, which is not a part of the player.
+    @ObservationIgnored var leadsOut: (_ page: URL) -> Void = { _ in }
     /// It played already, and so does not start any more by itself.
     @ObservationIgnored private var hasBegun = false
     @ObservationIgnored private(set) var soundMode = AVAudioSession.Mode.default
@@ -201,7 +203,7 @@ extension ProviderPlayer: WKNavigationDelegate {
         switch answer {
         case .load: return true
         case .refuse, nil: break
-        case .openOutside(let address): UIApplication.shared.open(address)
+        case .openOutside(let address): leadsOut(address)
         case .fail: fail()
         }
         return false

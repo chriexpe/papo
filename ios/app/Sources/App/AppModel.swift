@@ -17,6 +17,7 @@ final class AppModel {
     let badges = ServerBadges()
     let outcomes = Outcomes()
     let settings = DeviceSettings()
+    let links = LinkTrust()
     let search: PlaceSearch
     let navigation: Navigation
     let pictures = Pictures()
@@ -36,6 +37,7 @@ final class AppModel {
         search = PlaceSearch(
             accounts: accounts, open: open, direct: direct, shown: shown, language: .shown)
         navigation = Navigation(search: search)
+        provider.leadsOut = { [weak self] page in self?.openLink(page, of: nil) }
     }
 
     /// The account that Chats shows; nil while it restores and when it has to sign in.

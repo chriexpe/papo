@@ -43,6 +43,22 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func somethingThatHappensMeanwhileDoesNotKeepItOutOfTheList() async throws {
+        try await withProofServer { proof, session in
+            try await withDirect(proof) { direct in
+                let (account, member) = try await direct.account(of: session)
+                let hold = try await proof.holdDirectConversations(server: .primary)
+                let opening = Task { try await direct.list.open(with: member, from: session) }
+                try await hold.started()
+                try await proof.renameFirstChannel(of: account)
+                hold.release()
+                let id = try await opening.value
+                #expect(direct.list[session.account(), id]?.userId == member)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aListedConversationOpensWithoutTheServer() async throws {
         try await withProofServer { proof, session in
             let ids = try await proof.setDirectConversations(server: .primary, members: [1])

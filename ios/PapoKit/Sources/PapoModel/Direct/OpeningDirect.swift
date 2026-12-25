@@ -37,6 +37,7 @@ extension DirectList {
         do {
             let result = try await session.operations().openDirectConversation(userId: userId)
             guard case .direct(let conversation) = result.value else { throw FfiError.Unsupported }
+            await session.readAgain(.social, after: result.refresh)
             return conversation.id
         } catch FfiOperationError.Session(let reason) where reason.isBlocked {
             throw .refused

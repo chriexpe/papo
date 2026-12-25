@@ -49,3 +49,12 @@ func withDirect(
     saved.cancel()
     try await saved.value
 }
+
+extension FfiProductionProof {
+    /// Changes something about the server that `account` hears of, and waits until it did.
+    @MainActor
+    func renameFirstChannel(of account: OpenAccount) async throws {
+        _ = try await renameChannel(server: .primary, index: 0, name: "renamed")
+        try await eventually { account.channels.channels.contains { $0.name == "renamed" } }
+    }
+}

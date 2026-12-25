@@ -46,6 +46,26 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func somethingThatHappensMeanwhileDoesNotKeepTheConversationInTheList() async throws {
+        try await withProofServer { proof, session in
+            _ = try await proof.setDirectConversations(server: .primary, members: [1])
+            try await withDirect(proof) { direct in
+                let (account, member) = try await direct.account(of: session)
+                try await eventually { !direct.ids.isEmpty }
+                let hold = try await proof.holdDirectConversations(server: .primary)
+                let blocking = Task {
+                    try await direct.list.setBlocked(true, member, by: account)
+                }
+                try await hold.started()
+                try await proof.renameFirstChannel(of: account)
+                hold.release()
+                try await blocking.value
+                try await eventually { direct.ids.isEmpty }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func anUnblockStartsNoConversationThatNobodyHad() async throws {
         try await withProofServer { proof, session in
             try await withDirect(proof) { direct in

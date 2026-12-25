@@ -48,11 +48,13 @@ public final class Blocks {
         defer { changing[userId] = nil }
         let operations = session.operations()
         if isBlocked {
-            _ = try await operations.blockUser(userId: userId)
+            let result = try await operations.blockUser(userId: userId)
             people.insert(userId)
+            await session.readAgain(.social, after: result.refresh)
         } else {
-            _ = try await operations.unblockUser(userId: userId)
+            let result = try await operations.unblockUser(userId: userId)
             people.remove(userId)
+            await session.readAgain(.social, after: result.refresh)
         }
         await afterwards()
     }

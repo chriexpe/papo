@@ -64,8 +64,11 @@ public final class ConversationVisit {
     private let channelId: String
     private let config: FfiTimelineConfig
 
-    /// The message that the conversation is opened for. Nil once the reader is there.
+    /// The message that the conversation is opened for. Nil once the reader is there or went
+    /// elsewhere, and when the server does not have it either.
     @ObservationIgnored private var destination: String?
+    /// Whether the account hears its server. Nil until that is known.
+    @ObservationIgnored private var isOnline: Bool?
     /// What the list drew last.
     @ObservationIgnored private var drawn: (image: TimelineImage, shown: ShownRows)?
     /// Keeps the shown window open.
@@ -75,7 +78,8 @@ public final class ConversationVisit {
     @ObservationIgnored private var lighting: Task<Void, Never>?
 
     /// Opens at the message `messageId` first, as from a notification, and lights it. Without one,
-    /// or when this device cannot find it, at the newest message.
+    /// or when this device cannot find it, at the newest message. What was not found without a
+    /// connection is looked for again once there is one.
     public init(
         session: FfiSession, channelId: String, at messageId: String? = nil,
         config: FfiTimelineConfig = .conversation
@@ -91,13 +95,26 @@ public final class ConversationVisit {
     /// sight and is back.
     public func stay() async {
         reopen(at: isAtNewest ? nil : drawn?.shown.seen.first)
+        isOnline = nil
         await keepFollowing {
             try await PapoModel.follow(self.session.observeConnection()) { status in
-                if status.state == .online, self.failure != nil { self.retry() }
+                self.connectionChanged(isOnline: status.state == .online)
             }
         }
         for task in [travelling, staying, lighting] { task?.cancel() }
         lit = nil
+    }
+
+    private func connectionChanged(isOnline: Bool) {
+        let wasOffline = self.isOnline == false
+        self.isOnline = isOnline
+        guard isOnline else { return }
+        if failure != nil {
+            retry()
+        } else if let destination, wasOffline || stage != nil {
+            // Until now it was looked for only among what this device has.
+            open(.messageIfFound(destination), at: .message(destination))
+        }
     }
 
     /// Opens the conversation again after it did not open, or was closed.
@@ -177,6 +194,7 @@ public final class ConversationVisit {
     /// The reader moves the list by hand, so ↓ starts over with its first step.
     public func movedByHand() {
         sawFirstNew = false
+        destination = nil
     }
 
     private func reportDrawn() {
@@ -189,6 +207,7 @@ public final class ConversationVisit {
 
     public func goToNewest() {
         guard let window = stage?.window else { return }
+        destination = nil
         guard window.isLive else { return open(.newest, at: .newest, as: .new) }
         cancelJourney()
         if !isAtNewest { send(to: .newest) }
@@ -219,6 +238,7 @@ public final class ConversationVisit {
     /// Goes to the oldest message the reader skipped, and loads the history before it if need be.
     public func goToOldestSkipped() {
         guard let window = stage?.window else { return }
+        destination = nil
         if let id = window.oldestSkipped {
             go(to: id, orOpen: .messageId(id), as: .oldestSkipped)
             return
@@ -248,6 +268,7 @@ public final class ConversationVisit {
 
     private func go(to messageId: String, orOpen place: ConversationPlace, as journey: Journey) {
         guard let rows = stage?.window.timeline.image?.rows else { return }
+        destination = nil
         if rows.contains(where: { $0.id == .message(messageId) }) {
             cancelJourney()
             send(to: .message(messageId))
@@ -313,7 +334,7 @@ public final class ConversationVisit {
     /// The task that travelled here stays, and lets go of the window that was shown until now.
     private func arrive(in window: ConversationWindow, at opening: ListPlace) {
         let isJump = journey != nil || destination != nil
-        destination = nil
+        if opening != .newest || isOnline == true { destination = nil }
         staying?.cancel()
         staying = travelling
         travelling = nil

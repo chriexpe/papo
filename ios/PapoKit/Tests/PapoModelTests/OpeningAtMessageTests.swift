@@ -55,6 +55,60 @@ import Testing
         }
     }
 
+    /// Opens the conversation for a message that came while there was no connection. `comeBack` ends
+    /// that, and returns once this device has another message that came after it.
+    private func withMissedMessage(
+        _ body:
+            @MainActor (
+                _ visit: ConversationVisit, _ screen: VisitScreen, _ message: String,
+                _ comeBack: @MainActor () async throws -> Void
+            ) async throws -> Void
+    ) async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await session.withDrawnConversation(channel) { _, _ in }
+            let before = session.generation()
+            try await proof.setGatewayAvailable(server: .primary, available: false)
+            try await proof.disconnectGateway(server: .primary)
+            try await eventually { session.generation() != before }
+            let missed = try await proof.publishMessages(server: .primary, channel: 0, count: 18)
+            try await withVisit(session, channel, at: missed[2]) { visit, screen in
+                try await eventually { screen.hasDrawn }
+                #expect(visit.stage?.opening == .newest && visit.lit == nil)
+                try await body(visit, screen, missed[2]) {
+                    try await proof.setGatewayAvailable(server: .primary, available: true)
+                    try session.reconnect()
+                    try await session.online()
+                    let last = try await proof.publishMessages(
+                        server: .primary, channel: 0, count: 1)
+                    try await eventually {
+                        visit.stage?.window.timeline.messageIds.last == last.first
+                    }
+                }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageThatThisDeviceMissedIsReachedOnceThereIsAConnection() async throws {
+        try await withMissedMessage { visit, screen, message, comeBack in
+            try await comeBack()
+            try await eventually { screen.place == .at(.message(message)) }
+            #expect(visit.lit == message && !visit.isAtNewest)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aReaderWhoMovedOnMeanwhileIsNotLedToTheMessage() async throws {
+        try await withMissedMessage { visit, screen, message, comeBack in
+            screen.scroll(to: .oldest)
+            // Nor by the connection after that, which leaves time for being led there.
+            for _ in 1...2 { try await comeBack() }
+            #expect(visit.stage?.window.timeline.messageIds.contains(message) == true)
+            #expect(screen.place == .oldest && visit.lit == nil)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func aReaderWhoLeavesBeforeItOpenedComesBackToTheMessage() async throws {
         try await withProof { proof in

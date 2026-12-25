@@ -5,33 +5,45 @@ import Testing
 
 @MainActor
 @Suite struct SkippedMessagesTests {
+    /// Lends `body` how many unread messages the channel has, as far as the SDK knows.
+    private func withUnread(
+        in channel: String, of session: FfiSession,
+        body: @MainActor (_ unread: @MainActor () -> FfiUnreadCount?) async throws -> Void
+    ) async throws {
+        var reading: FfiReadingSnapshot?
+        let subscription = session.observeReading()
+        let following = Task {
+            while let next = try await subscription.next() { reading = next }
+        }
+        defer { subscription.cancel() }
+        try await body {
+            reading?.channels.first { $0.channelId == channel }?.state.unreadCount
+        }
+        subscription.cancel()
+        try await following.value
+    }
+
     /// Reads the first channel up to a new message, and waits until the SDK counts it as read:
     /// only what comes after a known place can be skipped.
     private func readEverything(
         _ proof: FfiProductionProof, _ session: FfiSession, _ channel: String
     ) async throws {
-        let list = ChannelList()
-        let listing = Task { try await list.follow(session) }
-        @MainActor func isUnread() -> Bool? {
-            list.channels.first { $0.id == channel }?.badges?.hasUnread
+        try await withUnread(in: channel, of: session) { unread in
+            try await session.withDrawnConversation(channel) { window, screen in
+                screen.scroll(to: .oldest)
+                let new = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
+                try await eventually { window.timeline.messageIds.last == new.last }
+                try await eventually { unread() != .exact(count: 0) }
+                screen.scroll(to: .newest)
+                try await eventually { unread() == .exact(count: 0) }
+            }
         }
-        try await session.withDrawnConversation(channel) { window, screen in
-            screen.scroll(to: .oldest)
-            let new = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
-            try await eventually { window.timeline.messageIds.last == new.last }
-            try await eventually { isUnread() == true }
-            screen.scroll(to: .newest)
-            try await eventually { isUnread() == false }
-        }
-        listing.cancel()
-        try await listing.value
     }
 
-    /// Reads everything, then has `count` more messages arrive that nobody sees.
+    /// Has `count` more messages arrive that nobody sees.
     private func arriveUnseen(
         _ count: UInt32, _ proof: FfiProductionProof, _ session: FfiSession, _ channel: String
     ) async throws -> [String] {
-        try await readEverything(proof, session, channel)
         let new = try await proof.publishMessages(server: .primary, channel: 0, count: count)
         // One that arrives while a window is open is new there, not skipped.
         try await session.withConversation(channelId: channel, at: .newest, config: .test) {
@@ -44,6 +56,14 @@ import Testing
         return new
     }
 
+    /// As `arriveUnseen`, after everything until then was read.
+    private func readThenArriveUnseen(
+        _ count: UInt32, _ proof: FfiProductionProof, _ session: FfiSession, _ channel: String
+    ) async throws -> [String] {
+        try await readEverything(proof, session, channel)
+        return try await arriveUnseen(count, proof, session, channel)
+    }
+
     /// Opens the channel on its newest messages after `count` arrived unseen, which skips most.
     private func withSkipped(
         _ count: UInt32,
@@ -51,7 +71,7 @@ import Testing
     ) async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            let new = try await arriveUnseen(count, proof, session, channel)
+            let new = try await readThenArriveUnseen(count, proof, session, channel)
             try await session.withDrawnConversation(channel, at: .newest) { window, screen in
                 try await eventually { window.reading?.catchUp != nil }
                 try await body(window, screen, new)
@@ -74,7 +94,7 @@ import Testing
     func markingTheChannelAsReadForgetsWhatWasSkipped() async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            _ = try await arriveUnseen(40, proof, session, channel)
+            _ = try await readThenArriveUnseen(40, proof, session, channel)
             try await OpenAccount(session).markRead(channelId: channel)
             try await session.withDrawnConversation(channel, at: .newest) { window, _ in
                 try await eventually { window.reading != nil }
@@ -140,7 +160,7 @@ import Testing
     func aJumpBackFromUnderAPanelReadsNothingOnTheWay() async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            let new = try await arriveUnseen(24, proof, session, channel)
+            let new = try await readThenArriveUnseen(24, proof, session, channel)
             try await withVisit(session, channel) { visit, screen in
                 try await eventually { visit.stage?.window.catchUp?.remaining == 14 }
                 let window = try #require(visit.stage?.window)
@@ -160,7 +180,7 @@ import Testing
     func aJumpAheadFromUnderAPanelSkipsWhatLiesBetween() async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            let new = try await arriveUnseen(24, proof, session, channel)
+            let new = try await readThenArriveUnseen(24, proof, session, channel)
             let old = try proof.messageIds(server: .primary, channel: 0).dropLast(24 + 10).last
             try await withVisit(session, channel, at: .ifHere(try #require(old))) {
                 visit, screen in
@@ -171,6 +191,61 @@ import Testing
                 #expect(window.reading?.catchUp == nil && !visit.isAtNewest)
                 jump(to: new[12], from: visit, on: screen)
                 try await eventually { window.catchUp?.remaining == 12 }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func eachVisitSkipsWhatCameAfterTheOneBefore() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            try await withUnread(in: channel, of: session) { unread in
+                try await withVisit(session, channel) { visit, _ in
+                    try await eventually { unread() == .exact(count: 0) }
+                    #expect(!visit.isBehind, "nobody skipped what was there before")
+                }
+                // More than the first rows hold.
+                let new = try await proof.publishMessages(server: .primary, channel: 0, count: 24)
+                try await eventually { unread() == .exact(count: 24) }
+                try await withVisit(session, channel) { visit, _ in
+                    try await eventually { visit.stage?.window.catchUp?.remaining == 14 }
+                    #expect(visit.wayDown == .clearsCatchUp)
+                    try await eventually { visit.newLine == new[0] }
+                }
+                try await withVisit(session, channel) { visit, _ in
+                    try await eventually { visit.stage?.window.catchUp?.remaining == 14 }
+                    #expect(visit.newLine == nil, "nothing came since the visit before")
+                }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theWayDownPassesNewMessagesThatTakeThePlaceOfTheSkippedOnes() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            let skipped = try await readThenArriveUnseen(24, proof, session, channel)
+            try await withVisit(session, channel) { visit, screen in
+                try await eventually { visit.stage?.window.catchUp?.remaining == 14 }
+                visit.goToOldestSkipped()
+                try await eventually { screen.place == .at(.message(skipped[0])) }
+                try await eventually { visit.stage?.window.catchUp?.remaining == 4 }
+
+                let new = try await proof.publishMessages(server: .primary, channel: 0, count: 25)
+                try await eventually {
+                    visit.wayDown?.firstNewId == new[0]
+                        && visit.stage?.window.timeline.messageIds.last == new.last
+                }
+                visit.goDown()
+                try await eventually { screen.place == .at(.message(new[0])) }
+                try await eventually { visit.wayDown == .newest }
+                visit.goDown()
+                try await eventually { visit.isAtNewest && visit.wayDown == .clearsCatchUp }
+                // The SDK keeps one block: what went by just now, and no longer the four from before.
+                try await eventually { visit.stage?.window.catchUp?.remaining == 5 }
+                #expect(visit.stage?.window.oldestSkipped == new[10])
+                visit.goDown()
+                try await eventually { !visit.isBehind && visit.wayDown == nil }
             }
         }
     }
@@ -189,7 +264,7 @@ import Testing
     func aWindowThatHasNotHeardThatAllWasReadFindsNothing() async throws {
         try await withProofServer { proof, session in
             let channel = proof.channelIds(server: .primary)[0]
-            _ = try await arriveUnseen(18, proof, session, channel)
+            _ = try await readThenArriveUnseen(18, proof, session, channel)
             try await session.withDrawnConversation(channel, at: .newest) { window, _ in
                 try await eventually { window.reading?.catchUp != nil }
                 try await session.withConversation(channelId: channel, config: .test) { late in
@@ -204,5 +279,11 @@ import Testing
                 }
             }
         }
+    }
+}
+
+extension WayDown {
+    fileprivate var firstNewId: String? {
+        if case .firstNew(let message) = self { message.id } else { nil }
     }
 }

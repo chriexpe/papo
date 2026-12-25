@@ -1,5 +1,5 @@
-//! Reading the cards of one conversation: which of them show less than there is, and the panel with all
-//! of one.
+//! Reading the cards of one conversation or of what a search found: which of them show less than there
+//! is, and the panel with all of one.
 
 import PapoModel
 import SwiftUI
@@ -8,7 +8,7 @@ import SwiftUI
 final class CardReader {
     /// Nil while the panel is closed.
     fileprivate var shown: LinkPreview?
-    /// The cards that offer "Read more". Only a card that was drawn is known.
+    /// The cards that have no room for all they say. Only a card that was drawn is known.
     private(set) var cutCards: Set<LinkPreview.ID> = []
 
     func open(_ preview: LinkPreview) { shown = preview }

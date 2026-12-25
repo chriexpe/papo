@@ -27,6 +27,10 @@ pub struct FfiProofSearchRequest {
     pub date_start: Option<String>,
     /// Last UTC day, `YYYY-MM-DD`.
     pub date_end: Option<String>,
+    /// What else a message must have, such as `link`.
+    pub has: Option<String>,
+    /// Whether a message must have a file.
+    pub contains_attachment: Option<bool>,
 }
 
 #[uniffi::export]
@@ -98,6 +102,34 @@ impl FfiProductionProof {
         .await
     }
 
+    /// Lets every search of the account find these messages, which the channel has already. As a
+    /// backend, the server tells only the words of each, and nothing of its files and its cards.
+    ///
+    /// # Errors
+    /// Returns invalid channel/message, or fixture closure or task failure.
+    pub async fn find_messages(
+        &self,
+        server: FfiProofServer,
+        channel: u32,
+        message_ids: Vec<String>,
+    ) -> Result<(), FfiError> {
+        let user = self
+            .registered_user(server)
+            .parse()
+            .map_err(|_| FfiError::InvalidInput)?;
+        self.with_server(server, move |server| async move {
+            let mut messages = Vec::with_capacity(message_ids.len());
+            for id in message_ids {
+                messages.push(server.message(&id).await.map_err(failure)?);
+            }
+            server
+                .set_search_results(user, found(channel, &messages))
+                .await
+                .map_err(failure)
+        })
+        .await
+    }
+
     /// Every request for search results since the last call, in order. Each page is one.
     ///
     /// # Errors
@@ -117,6 +149,8 @@ impl FfiProductionProof {
                     mention: request.mention,
                     date_start: request.date_start,
                     date_end: request.date_end,
+                    has: request.has,
+                    contains_attachment: request.contains_attachment,
                 })
                 .collect())
         })
@@ -267,6 +301,7 @@ mod tests {
             assert_eq!(asked[0].text.as_deref(), Some("bread"));
             assert_eq!(asked[0].date_start.as_deref(), Some("2026-01-02"));
             assert_eq!(asked[0].author, None);
+            assert_eq!(asked[0].has, None);
             assert_eq!(proof.take_search_requests(server).await?.len(), 0);
 
             proof.fail_next_search(server).await?;
@@ -285,8 +320,16 @@ mod tests {
             released?;
             assert_eq!(found?, 2);
 
-            proof.publish_found_messages(server, 1, 3).await?;
+            let published = proof.publish_found_messages(server, 1, 3).await?;
             assert_eq!(search(&surface, "butter").await?, 3);
+            proof
+                .find_messages(server, 1, published[..1].to_vec())
+                .await?;
+            assert_eq!(search(&surface, "has:link has:file").await?, 1);
+            let asked = proof.take_search_requests(server).await?;
+            let last = asked.last().ok_or("no search was asked for")?;
+            assert_eq!(last.has.as_deref(), Some("link"));
+            assert_eq!(last.contains_attachment, Some(true));
             Ok(())
         });
         proof.shutdown()?;

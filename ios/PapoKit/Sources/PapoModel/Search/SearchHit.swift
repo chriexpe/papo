@@ -3,6 +3,16 @@
 public import PapoFFI
 
 public struct SearchHit: Identifiable, Sendable {
+    /// How much of the message is known.
+    public enum Extent: Equatable, Sendable {
+        /// Its words, which are all that the server tells of what it finds. The rest may come.
+        case words
+        /// All of it, with its files and the cards of its links.
+        case whole
+        /// Its words, and the rest will not come.
+        case onlyWords
+    }
+
     /// The message's.
     public let id: String
     public let channelId: String
@@ -12,8 +22,11 @@ public struct SearchHit: Identifiable, Sendable {
     public let authorName: String?
     /// Where in its conversation it is, however far back.
     public let place: FfiHistoryCursor
+    public private(set) var extent = Extent.words
 
-    let message: FfiMessage
+    private(set) var message: FfiMessage
+    /// What the SDK finds the rest by.
+    let source: FfiSearchHit
 
     /// Nil for one that nothing can lead to.
     init?(_ hit: FfiSearchHit) {
@@ -26,6 +39,13 @@ public struct SearchHit: Identifiable, Sendable {
         authorName = found.authorUsername
         place = FfiHistoryCursor(createdAt: createdAt, id: id)
         self.message = found.message
+        source = hit
+    }
+
+    /// Nothing more is to be known after this. Nil when the message was not found.
+    mutating func settle(as whole: FfiMessage?) {
+        extent = whole == nil ? .onlyWords : .whole
+        if let whole { message = whole }
     }
 }
 

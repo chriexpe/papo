@@ -18,6 +18,7 @@ struct FoundCards: View {
         ForEach(found.hits) { hit in
             ResultCard(hit: hit, account: account, actions: actions) { open(hit) }
                 .onAppear { found.reached(hit) }
+                .onDisappear { found.left(hit) }
         }
         switch found.paging {
         case .idle: EmptyView()

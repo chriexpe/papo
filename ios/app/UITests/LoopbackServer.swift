@@ -79,10 +79,16 @@ final class LoopbackServer: Sendable {
 
     /// Every search finds the first messages that `author` now writes in the first channel, and enough
     /// follow to push them off the screen. Gives how the one begins that stands first in the results.
+    /// The one after it is a picture without words.
     func leaveSomethingToFind() async throws -> String {
-        let found = try await proof.publishFoundMessages(server: .primary, channel: 0, count: 3)
+        let older = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
+        let picture = try await proof.publishPictures(
+            server: .primary, channel: 0, pictures: [.drawn(1, .systemTeal)])
+        let newest = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
+        try await proof.findMessages(
+            server: .primary, channel: 0, messageIds: older + [picture] + newest)
         _ = try await proof.publishMessages(server: .primary, channel: 0, count: 10)
-        return try Self.beginning(ofMessage: found.last)
+        return try Self.beginning(ofMessage: newest.last)
     }
 
     func lastSearch() async throws -> FfiProofSearchRequest? {
@@ -101,8 +107,16 @@ final class LoopbackServer: Sendable {
 
     /// Others write this many messages in the first channel. Gives how the newest begins.
     func receiveMessages(_ count: UInt32) async throws -> String {
+        try await receiveSeveral(count).newest
+    }
+
+    /// As `receiveMessages`, and gives how the oldest of them begins too.
+    func receiveSeveral(_ count: UInt32) async throws -> (oldest: String, newest: String) {
         let messages = try await proof.publishMessages(server: .primary, channel: 0, count: count)
-        return try Self.beginning(ofMessage: messages.last)
+        return (
+            try Self.beginning(ofMessage: messages.first),
+            try Self.beginning(ofMessage: messages.last)
+        )
     }
 
     /// How the message with this ID begins, which ends with the number that the message says.

@@ -8,7 +8,7 @@ import SwiftUI
 final class ListMotion {
     /// Something else has the person's attention.
     var isHalted = false
-    /// A finger moves the list, or has just thrown it.
+    /// A finger moves the list or has just thrown it, or the list glides to a message.
     private(set) var isFlying = false
     /// Counts how often the list came to rest, or may show something else all the same.
     private(set) var rests = 0
@@ -21,11 +21,11 @@ final class ListMotion {
     /// Often the next swipe comes at once.
     private static let pause = Duration.milliseconds(120)
 
-    /// The list made a step, or was laid out anew. A step of its own, as when a message arrives, stops
-    /// nothing.
-    func listMoved(byHand isByHand: Bool, showing room: CGRect) {
+    /// The list made a step, or was laid out anew. A step that is not part of a flight, as when a
+    /// message arrives, stops nothing.
+    func listMoved(inFlight isInFlight: Bool, showing room: CGRect) {
         self.room = room
-        if isByHand {
+        if isInFlight {
             lastStep = .now
             if !isFlying { isFlying = true }
         }

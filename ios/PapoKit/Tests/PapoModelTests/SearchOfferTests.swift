@@ -11,12 +11,12 @@ import Testing
         try await withSearch { field in
             #expect(
                 field.search.offer
-                    == .filters([.from, .in, .mentions, .before, .after, .during]))
+                    == .filters([.from, .in, .has, .mentions, .before, .after, .during]))
             await field.type("bread")
             #expect(field.search.offer == nil)
         }
         try await withSearch(isDirect: true) { field in
-            #expect(field.search.offer == .filters([.from, .before, .after, .during]))
+            #expect(field.search.offer == .filters([.from, .has, .before, .after, .during]))
         }
     }
 
@@ -146,6 +146,35 @@ import Testing
             let asked = try #require(try await field.asked().last)
             #expect(asked.dateStart == "2025-01-01" && asked.dateEnd == "2025-12-31")
             #expect(asked.mention == field.member(0))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aLinkAndAFileCanBeAskedForTogether() async throws {
+        try await withSearch(language: .portuguese) { field in
+            field.search.begin(.has)
+            #expect(field.search.text == SearchText(typing: "tem:"))
+            await field.search.lookingUp?.value
+            guard case .values(let kinds, .has) = field.search.offer else {
+                Issue.record("nothing is offered")
+                return
+            }
+            #expect(kinds.map(\.value) == [.link, .file])
+            field.search.choose(kinds[0])
+            #expect(field.search.text.filters == [SettledFilter(keyword: .has, value: .link)])
+
+            await field.type("tem:arq")
+            field.search.submit()
+            await field.type("tem:link pão")
+            let both = [
+                SettledFilter(keyword: .has, value: .file),
+                SettledFilter(keyword: .has, value: .link),
+            ]
+            #expect(field.search.text == SearchText(filters: both, typing: "pão"))
+            try await field.answered()
+            let asked = try #require(try await field.asked().last)
+            #expect(asked.has == "link" && asked.containsAttachment == true)
+            #expect(asked.text == "pão")
         }
     }
 

@@ -316,8 +316,8 @@ public final class ConversationVisit {
             for await isReady in Observations({ window.isReady }) where isReady { break }
             try Task.checkCancellation()
             arrive(in: window, at: window.has(opening) ? opening : .newest)
-            async let counted: Void = countSkipped(in: window)
-            _ = await (followed, counted)
+            async let skipped: Void = followSkipped(in: window)
+            _ = await (followed, skipped)
         }
     }
 
@@ -334,7 +334,8 @@ public final class ConversationVisit {
         stage = Stage(window: window, opening: opening)
         isAtNewest = window.isLive && opening == .newest
         line = line.showing(
-            window.timeline.image?.rows ?? [], seesNewest: isAtNewest && isWatched)
+            window.timeline.image?.rows ?? [], seesNewest: isAtNewest && isWatched
+        ).orAbove(skipped: window.oldestSkipped, isBehind: isBehind)
         if isJump, case .message(let messageId) = opening { light.fall(on: messageId) }
     }
 
@@ -359,11 +360,12 @@ public final class ConversationVisit {
             { try await window.follow() }, while: { window.timeline.closedReason == nil })
     }
 
-    private func countSkipped(in window: ConversationWindow) async {
-        for await (isBehind, marks) in Observations({
-            (window.reading?.catchUp != nil, window.catchUp)
+    private func followSkipped(in window: ConversationWindow) async {
+        for await (isBehind, marks, oldest) in Observations({
+            (window.reading?.catchUp != nil, window.catchUp, window.oldestSkipped)
         }) {
             share.update(isBehind: isBehind, marks)
+            line = line.orAbove(skipped: oldest, isBehind: isBehind)
         }
     }
 

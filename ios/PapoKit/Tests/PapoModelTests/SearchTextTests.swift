@@ -47,8 +47,13 @@ import Testing
         #expect(filters(during, to: [before, lia, after]) == [lia, during])
         #expect(filters(before, to: [during]) == [before])
 
-        let text = SearchText(filters: [before, after, during])
-        #expect(text.raw == "before:2026 after:2025-03 during:2025-11-21 ")
+        let link = SettledFilter(keyword: .has, value: .link)
+        let file = SettledFilter(keyword: .has, value: .file)
+        #expect(filters(file, to: [link]) == [link, file])
+        #expect(filters(link, to: [link, file]) == [file, link])
+
+        let text = SearchText(filters: [before, after, during, link, file])
+        #expect(text.raw == "before:2026 after:2025-03 during:2025-11-21 has:link has:file ")
     }
 
     @Test func aFieldWithNothingButSpacesIsEmpty() {

@@ -22,10 +22,10 @@ extension AppModel {
 }
 
 extension MessageActions {
-    /// For a message that shows outside of its conversation. A `MessageMenu` that `mayOnlyBeCopied`
-    /// offers no more than this, so the rest is never asked for.
+    /// For a message that shows outside of its conversation, where `cards` reads those of its links. A
+    /// `MessageMenu` that `mayOnlyBeCopied` offers no more than this, so the rest is never asked for.
     static func leadingOut(
-        of account: OpenAccount, in model: AppModel, openURL: OpenURLAction
+        of account: OpenAccount, in model: AppModel, openURL: OpenURLAction, cards: CardReader
     ) -> MessageActions {
         MessageActions(
             allowed: { _ in nil },
@@ -34,7 +34,7 @@ extension MessageActions {
             openOriginal: { _ in },
             openPerson: { _ in },
             openLink: { url in model.openLink(url, with: openURL) },
-            cards: CardReader(),
+            cards: cards,
             saveVideos: { videos in model.saveVideos(videos, of: account) },
             share: { files in
                 model.sharing.share(files, of: account, outcomes: model.outcomes)

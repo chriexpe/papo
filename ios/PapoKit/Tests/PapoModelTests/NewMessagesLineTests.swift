@@ -27,4 +27,22 @@ import Testing
         #expect(
             opened.showing([row("1"), unread, own, row("3")], seesNewest: false).messageId == "3")
     }
+
+    @Test func itStandsAboveTheOldestSkippedMessageWhenTheMarkWasNotLoaded() {
+        let opened = NewMessagesLine().showing([row("8")], seesNewest: true)
+            .orAbove(skipped: nil, isBehind: false)
+        #expect(opened.messageId == nil)
+        let line = opened.orAbove(skipped: "3", isBehind: true)
+        #expect(line.messageId == "3")
+        // The oldest was read, and another one is the oldest that is left.
+        #expect(line.orAbove(skipped: "4", isBehind: true).messageId == "3")
+    }
+
+    @Test func whatWasSkippedOnAnEarlierVisitIsNotNew() {
+        let opened = NewMessagesLine().showing([row("8")], seesNewest: true)
+            .orAbove(skipped: "3", isBehind: true)
+        #expect(opened.messageId == nil)
+        #expect(opened.orAbove(skipped: "4", isBehind: true).messageId == nil)
+        #expect(opened.showing([unread, row("9")], seesNewest: false).messageId == "9")
+    }
 }

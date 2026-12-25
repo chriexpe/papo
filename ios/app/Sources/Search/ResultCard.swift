@@ -1,5 +1,5 @@
-//! One message that a search found: who wrote it, where and when, and how it begins. A tap goes there,
-//! and a hold offers what can be done with it from here.
+//! One message that a search found: who wrote it, where and when, how it begins, and what else it has. A
+//! tap goes there, and a hold offers what can be done with it from here.
 
 import PapoFFI
 import PapoModel
@@ -34,6 +34,10 @@ struct ResultCard: View {
                         .font(.caption)
                         .foregroundStyle(Color.papoMuted)
                     words(of: message).lineLimit(4).padding(.top, 2)
+                    if hit.extent == .whole, message.hasContents {
+                        ResultContents(message: message, account: account, reader: actions.cards)
+                            .padding(.top, 4)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -55,11 +59,20 @@ struct ResultCard: View {
     }
 
     @ViewBuilder private func words(of message: MessageRow) -> some View {
-        if let words = message.snippet?.words(among: account.people) {
+        if message.hasWords, let words = message.snippet?.words(among: account.people) {
             Text(verbatim: words)
-        } else {
-            // The server does not say what else is in what it found.
-            Text("This message has no text.").foregroundStyle(Color.papoMuted)
+        } else if !message.hasContents {
+            // What it has instead may still be on its way. Its line is kept for the reason why not.
+            Text("Open the message to see what is in it.")
+                .foregroundStyle(Color.papoMuted)
+                .opacity(hit.extent == .words ? 0 : 1)
         }
     }
+}
+
+extension MessageRow {
+    /// Whether it says something that no card stands for.
+    fileprivate var hasWords: Bool { !hidesText && !text.blocks.isEmpty }
+
+    fileprivate var hasContents: Bool { !attachments.isEmpty || !previews.isEmpty }
 }

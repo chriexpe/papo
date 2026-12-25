@@ -23,7 +23,7 @@ public enum SearchOffer: Equatable, Sendable {
     public struct Choice: Hashable, Sendable {
         public let value: SettledFilter.Value
         /// Of a person or channel, or the word for a date, such as "yesterday". Nil for somebody
-        /// without a name.
+        /// without a name, and for a link or file.
         public let name: String?
         public let username: String?
     }

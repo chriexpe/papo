@@ -154,8 +154,7 @@ public final class MessageSearch {
             offer = nil
             found.forget()
         } else if text.isEmpty {
-            // Files and links in the results come first: `has:` would show rows without them.
-            offer = .filters(searchOfferedFilters(scope: place).filter { $0 != .has })
+            offer = .filters(searchOfferedFilters(scope: place))
             found.forget()
         } else if let open {
             found.abandon()

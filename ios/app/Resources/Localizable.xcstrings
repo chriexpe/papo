@@ -1998,6 +1998,17 @@
         }
       }
     },
+    "file" : {
+      "comment" : "Kind of thing that a message has, after the filter has: in a search.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arquivo"
+          }
+        }
+      }
+    },
     "File name" : {
       "localizations" : {
         "pt-BR" : {
@@ -2299,6 +2310,17 @@
         }
       }
     },
+    "link" : {
+      "comment" : "Kind of thing that a message has, after the filter has: in a search.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "link"
+          }
+        }
+      }
+    },
     "Link copied" : {
       "comment" : "Said by VoiceOver after a copy.",
       "localizations" : {
@@ -2338,6 +2360,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pré-visualização de link, %@: %@"
+          }
+        }
+      }
+    },
+    "link, file" : {
+      "comment" : "What can follow the filter has: in a search.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "link, arquivo"
           }
         }
       }
@@ -3065,6 +3098,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Ajustes"
+          }
+        }
+      }
+    },
+    "Open the message to see what is in it." : {
+      "comment" : "In a search result, where the message has no text and its files could not be loaded.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra a mensagem para ver o que há nela."
           }
         }
       }
@@ -4370,16 +4414,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Isso não é um servidor Papo."
-          }
-        }
-      }
-    },
-    "This message has no text." : {
-      "localizations" : {
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta mensagem não tem texto."
           }
         }
       }

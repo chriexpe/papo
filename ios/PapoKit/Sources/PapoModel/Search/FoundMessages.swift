@@ -1,5 +1,6 @@
 //! What a search found: asking the server, the pages of its answer, and trying again. What is asked
-//! for, and when there is nothing to ask, is `MessageSearch`'s to say.
+//! for, and when there is nothing to ask, is `MessageSearch`'s to say. `WholeMessages` finds what the
+//! answer does not have.
 
 import Foundation
 public import Observation
@@ -71,6 +72,7 @@ public final class FoundMessages {
     @ObservationIgnored private(set) var asking: Task<Void, Never>?
     @ObservationIgnored private var isPausing = false
     @ObservationIgnored private var turning: Task<Void, Never>?
+    @ObservationIgnored private let wholeMessages = WholeMessages()
 
     private let session: FfiSession
     private let timeZone: FfiTimeZone
@@ -81,6 +83,10 @@ public final class FoundMessages {
     init(session: FfiSession, timeZone: TimeZone) {
         self.session = session
         self.timeZone = FfiTimeZone(timeZone)
+        wholeMessages.tell = { [weak self] id, message in
+            guard let index = self?.hits.firstIndex(where: { $0.id == id }) else { return }
+            self?.hits[index].settle(as: message)
+        }
     }
 
     // MARK: Asking
@@ -115,6 +121,7 @@ public final class FoundMessages {
         asked = nil
         answered = nil
         pages = nil
+        wholeMessages.stop()
         hits = []
         count = nil
         content = .nothing
@@ -143,6 +150,7 @@ public final class FoundMessages {
     /// The surface is about to go. What was found stays, for as long as its page is out of sight.
     func leave() {
         pages = nil
+        wholeMessages.stop()
         abandon()
     }
 
@@ -161,8 +169,10 @@ public final class FoundMessages {
                 pages.next = batch.next
                 self.pages = pages
                 answered = question
+                let last = hits
                 hits = []
-                add(batch)
+                wholeMessages.stop()
+                add(batch, foundOn: question.surface, after: last)
                 content = hits.isEmpty ? .noMatches : .hits
                 asking = nil
                 return
@@ -191,18 +201,35 @@ public final class FoundMessages {
         return batch
     }
 
-    private func add(_ batch: FfiSearchBatch) {
-        hits += batch.items.compactMap(SearchHit.init)
+    /// What was whole among the hits of the `last` answer stays so, or its files would go and come back.
+    private func add(
+        _ batch: FfiSearchBatch, foundOn surface: FfiSearch, after last: [SearchHit] = []
+    ) {
+        let whole = Dictionary(
+            last.lazy.filter { $0.extent == .whole }.map { ($0.id, $0.message) },
+            uniquingKeysWith: { first, _ in first })
+        var new = batch.items.compactMap(SearchHit.init)
+        for index in new.indices {
+            if let message = whole[new[index].id] { new[index].settle(as: message) }
+        }
+        hits += new
         count = hits.isEmpty ? nil : batch.count
+        wholeMessages.look(for: new.filter { $0.extent == .words }, on: surface)
     }
 
     // MARK: Paging
 
-    /// This hit came on the screen.
+    /// This hit came on the screen. It is `left` as often as it is reached.
     public func reached(_ hit: SearchHit) {
+        wholeMessages.appeared(hit.id)
         guard paging == .idle, hits.suffix(Self.ahead).contains(where: { $0.id == hit.id })
         else { return }
         loadMore()
+    }
+
+    /// This hit went from the screen.
+    public func left(_ hit: SearchHit) {
+        wholeMessages.disappeared(hit.id)
     }
 
     /// Gets the next page, also after it failed. Not while other hits are about to come.
@@ -215,7 +242,7 @@ public final class FoundMessages {
                 try Task.checkCancellation()
                 let batch = try await rows(of: pages.results.append(page: page), in: pages)
                 self.pages?.next = batch.next
-                add(batch)
+                add(batch, foundOn: pages.surface)
                 paging = .idle
             } catch  where Task.isCancelled {
                 // Something else was asked for.

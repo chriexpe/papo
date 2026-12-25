@@ -61,7 +61,7 @@ private struct FilterRow: View {
         OfferRow(name: SearchLanguage.shown.spelling(of: keyword), choose: choose) {
             Image(decorative: keyword.icon).foregroundStyle(Color.papoMuted)
         } detail: {
-            if let hint = keyword.hint { Text(hint) }
+            Text(keyword.hint)
         }
         .accessibilityIdentifier("search-filter")
     }
@@ -74,19 +74,23 @@ private struct ChoiceRow: View {
     let choose: () -> Void
 
     var body: some View {
-        let name = choice.name ?? String(localized: "Someone")
+        let name = choice.name ?? choice.value.words(in: account)
         OfferRow(name: name, choose: choose) {
             switch choice.value {
             case .person(let id):
                 Tile(name: name, size: 32, picture: .userAvatar(user: id), account: account)
             case .channel, .date:
                 Image(decorative: keyword.icon).foregroundStyle(Color.papoMuted)
+            case .link:
+                Image(decorative: "link").foregroundStyle(Color.papoMuted)
+            case .file:
+                Image(decorative: "file").foregroundStyle(Color.papoMuted)
             }
         } detail: {
             switch choice.value {
             case .person:
                 if let username = choice.username { Text(verbatim: "@\(username)") }
-            case .channel:
+            case .channel, .link, .file:
                 EmptyView()
             case .date(let date):
                 Text(verbatim: date.words)

@@ -42,7 +42,6 @@ public final class ConversationVisit {
             guard isWatched != oldValue else { return }
             if !isWatched {
                 stage?.window.readingInterrupted()
-                // The app may not come back from the background.
                 keeper.saveNow()
             }
             reportDrawn()
@@ -120,9 +119,7 @@ public final class ConversationVisit {
     }
 
     /// Opens the conversation again after it did not open, or was closed.
-    public func retry() {
-        reopen(at: nil)
-    }
+    public func retry() { reopen(at: nil) }
 
     /// Call it when the conversation is listed again after it was not. A direct one that somebody
     /// closed comes back with the next message.

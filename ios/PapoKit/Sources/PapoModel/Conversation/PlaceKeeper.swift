@@ -61,7 +61,8 @@ final class PlaceKeeper {
         }
     }
 
-    /// Without waiting, since the reader leaves. What has begun is finished also when nobody waits.
+    /// Without waiting, since the reader leaves, or the app, which may not come back from the
+    /// background. What has begun is finished also when nobody waits.
     func saveNow() {
         resting?.cancel()
         resting = nil

@@ -88,7 +88,11 @@ final class LinkSheet: UIHostingController<LinkQuestion> {
         self.rootView.sheet = UIKitSheet(
             measured: { [weak self] height in self?.fit(height) },
             close: { [weak self] in self?.dismiss(animated: true) })
-        sheetPresentationController?.detents = [.custom { [weak self] _ in self?.height }]
+        sheetPresentationController?.detents = [
+            .custom { [weak self] room in
+                self.map { min($0.height, room.maximumDetentValue) }
+            }
+        ]
         sheetPresentationController?.prefersGrabberVisible = true
     }
 

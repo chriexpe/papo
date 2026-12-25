@@ -35,6 +35,14 @@ private struct PeoplePanel: View {
     private var account: OpenAccount { people.account }
 
     var body: some View {
+        panel
+            // The account can be signed out under the panel, and comes back as another one.
+            .onChange(of: model.open[account.id] === account) { _, isOpen in
+                if !isOpen { close() }
+            }
+    }
+
+    @ViewBuilder private var panel: some View {
         if let person = people.person {
             Panel(title: Text(verbatim: account.people.shownName(of: person))) { profile(person) }
         } else {
@@ -59,10 +67,7 @@ private struct PeoplePanel: View {
             account: account, userId: person, isTalking: person == people.talkingTo, close: close)
     }
 
-    private var server: String {
-        let saved = model.accounts.servers.first { $0.id == account.id.serverId }
-        return saved.map { model.face(of: $0).name } ?? ""
-    }
+    private var server: String { model.serverName(of: account.id) ?? "" }
 }
 
 extension People {

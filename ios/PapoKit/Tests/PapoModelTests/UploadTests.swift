@@ -59,6 +59,25 @@ import Testing
         }
     }
 
+    /// A small photo is sent within moments, and the row may be a step behind.
+    @Test(.timeLimit(.minutes(1)))
+    func aRowThatIsReadLateStillKnowsItsPicture() async throws {
+        let photo = PickedFile(name: "photo.png", bytes: .png)
+        try await withUpload([photo]) { session, hold, unsent in
+            let operation = try #require(unsent()?.pending)
+            let item = FfiTimelineItem.localEcho(
+                id: operation.id, operation: operation, reply: nil)
+            let reader = TimelineRowReader(session)
+            let before = await reader.rows([item])
+            hold.release()
+            try await eventually { unsent() == nil }
+            let after = await reader.rows([item])
+            #expect(before[0].message?.unsentAttachments.map(\.kind) == [.image])
+            #expect(
+                after[0].message?.unsentAttachments == before[0].message?.unsentAttachments)
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func aStoppedMessageKeepsItsFilesAndCanBeSentAgain() async throws {
         // More than the way to the server holds: what has left already cannot be called back.

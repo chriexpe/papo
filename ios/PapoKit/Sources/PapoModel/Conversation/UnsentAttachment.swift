@@ -17,26 +17,54 @@ public struct UnsentAttachment: Equatable, Sendable {
     public var isPicture: Bool { kind == .image || kind == .gif }
 }
 
-extension FfiSession {
+/// Looks into the files of the messages in one window, once for each message. Its row is read again
+/// whenever it moves on, and the last time can be after the server took the message, when its files
+/// are gone from here.
+actor UnsentFiles {
+    private let session: FfiSession
+    /// By the message's local ID. The files never change once the SDK has them.
+    private var known: [String: [UnsentAttachment]] = [:]
+
+    init(_ session: FfiSession) {
+        self.session = session
+    }
+
     /// The files of a message that was written here, in order. Empty for any other operation.
-    func unsentAttachments(of operation: FfiOperation) async -> [UnsentAttachment] {
-        guard case .message(let message) = operation.kind else { return [] }
+    func files(of operation: FfiOperation) async -> [UnsentAttachment] {
+        guard case .message(let message) = operation.kind, !message.attachments.isEmpty
+        else { return [] }
+        if let files = known[operation.id] { return files }
         var files: [UnsentAttachment] = []
+        var hasAll = true
         for (index, file) in message.attachments.enumerated() {
-            if let held = await unsentFile(index, of: operation.id) {
-                let showing = await showing(held, named: file.filename)
-                files.append(
-                    UnsentAttachment(
-                        name: file.filename, kind: showing.kind, size: showing.size,
-                        sizeBytes: try? held.sizeBytes()))
+            if let held = await session.unsentFile(index, of: operation.id) {
+                files.append(await session.unsentAttachment(held, named: file.filename))
             } else {
-                let kind = attachmentKind(mime: "", fileName: file.filename, sizeBytes: nil)
-                files.append(
-                    UnsentAttachment(
-                        name: file.filename, kind: kind, size: .unknown, sizeBytes: nil))
+                hasAll = false
+                files.append(UnsentAttachment(named: file.filename))
             }
         }
+        if hasAll { known[operation.id] = files }
         return files
+    }
+}
+
+extension UnsentAttachment {
+    /// A file that the SDK does not have, of which only the name is known.
+    fileprivate init(named name: String) {
+        self.init(
+            name: name, kind: attachmentKind(mime: "", fileName: name, sizeBytes: nil),
+            size: .unknown, sizeBytes: nil)
+    }
+}
+
+extension FfiSession {
+    fileprivate func unsentAttachment(
+        _ file: FfiStagedAttachment, named name: String
+    ) async -> UnsentAttachment {
+        let showing = await showing(file, named: name)
+        return UnsentAttachment(
+            name: name, kind: showing.kind, size: showing.size, sizeBytes: try? file.sizeBytes())
     }
 
     /// All bytes of a picture in a message that was written here. Nil once the server has the
@@ -47,7 +75,7 @@ extension FfiSession {
     }
 
     /// Nil while it is still being copied, and after the message was sent.
-    private func unsentFile(_ index: Int, of localId: String) async -> FfiStagedAttachment? {
+    fileprivate func unsentFile(_ index: Int, of localId: String) async -> FfiStagedAttachment? {
         let captured = try? await outgoing().captureAttachment(
             localId: localId, index: UInt32(clamping: index))
         guard case .snapshot(let snapshot) = captured?.payload else { return nil }

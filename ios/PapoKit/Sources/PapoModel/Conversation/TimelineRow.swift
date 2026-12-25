@@ -27,14 +27,16 @@ public struct TimelineRow: Identifiable, Sendable {
     func isUnchanged(since other: TimelineRow) -> Bool { handover === other.handover }
 }
 
-/// Makes one session's rows.
+/// Makes the rows of one window.
 struct TimelineRowReader: Sendable {
     private let session: FfiSession
     private let userId: String
+    private let unsentFiles: UnsentFiles
 
     init(_ session: FfiSession) {
         self.session = session
         userId = session.account().userId
+        unsentFiles = UnsentFiles(session)
     }
 
     @concurrent
@@ -61,7 +63,7 @@ struct TimelineRowReader: Sendable {
                     id: id, message: message, content: content, reply: reply, pending: pending,
                     userId: userId, attention: attention))
         case .localEcho(_, let operation, let reply):
-            let files = await session.unsentAttachments(of: operation)
+            let files = await unsentFiles.files(of: operation)
             return MessageRow(unsent: operation, files: files, reply: reply, userId: userId)
                 .map(TimelineRow.Content.message) ?? .marker
         case .date(let day, _):

@@ -1945,6 +1945,17 @@
         }
       }
     },
+    "file" : {
+      "comment" : "Kind of thing that a message has, after the filter has: in a search.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arquivo"
+          }
+        }
+      }
+    },
     "File name" : {
       "localizations" : {
         "pt-BR" : {
@@ -2215,6 +2226,17 @@
         }
       }
     },
+    "link" : {
+      "comment" : "Kind of thing that a message has, after the filter has: in a search.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "link"
+          }
+        }
+      }
+    },
     "Link copied" : {
       "comment" : "Said by VoiceOver after a copy.",
       "localizations" : {
@@ -2254,6 +2276,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pré-visualização de link, %@: %@"
+          }
+        }
+      }
+    },
+    "link, file" : {
+      "comment" : "What can follow the filter has: in a search.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "link, arquivo"
           }
         }
       }

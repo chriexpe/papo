@@ -11,6 +11,10 @@ public struct SettledFilter: Hashable, Identifiable, Sendable {
         case person(String)
         case channel(String)
         case date(FfiSearchDate)
+        /// A link in the words.
+        case link
+        /// A file of any kind, such as a picture.
+        case file
     }
 
     public let keyword: FfiSearchKeyword
@@ -27,13 +31,16 @@ public struct SettledFilter: Hashable, Identifiable, Sendable {
             case .person(let id), .channel(let id), .date(.day(let id)): id
             case .date(.month(let year, let month)): String(format: "%04d-%02d", year, month)
             case .date(.year(let year)): String(format: "%04d", year)
+            case .link: "link"
+            case .file: "file"
             }
         return SearchLanguage.english.spelling(of: keyword) + value
     }
 
     /// Whether a search takes only one of the two.
     fileprivate func rulesOut(_ other: SettledFilter) -> Bool {
-        if keyword == other.keyword { return true }
+        // A message can have more than one thing.
+        if keyword == other.keyword { return keyword != .has || value == other.value }
         guard case .date = value, case .date = other.value else { return false }
         return keyword == .during || other.keyword == .during
     }
@@ -46,7 +53,9 @@ extension SettledFilter.Value {
         case .person(let id): self = .person(id)
         case .channel(let id): self = .channel(id)
         case .date(let date): self = .date(date)
-        case .empty, .link, .file, .ambiguous, .unknown, .unavailable: return nil
+        case .link: self = .link
+        case .file: self = .file
+        case .empty, .ambiguous, .unknown, .unavailable: return nil
         }
     }
 }

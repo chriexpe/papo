@@ -12,14 +12,13 @@ extension SearchLanguage {
 }
 
 extension FfiSearchKeyword {
-    /// What comes after it. Nil for the one that is never offered: the cards cannot show what else a
-    /// message has.
-    var hint: LocalizedStringKey? {
+    /// What comes after it.
+    var hint: LocalizedStringKey {
         switch self {
         case .from, .mentions: "a person"
         case .in: "a channel"
         case .before, .after, .during: "a date: yesterday, 2d, 11/21, nov"
-        case .has: nil
+        case .has: "link, file"
         }
     }
 
@@ -27,7 +26,7 @@ extension FfiSearchKeyword {
         switch self {
         case .from: "user"
         case .in: "hash"
-        case .has: "search"
+        case .has: "paperclip"
         case .mentions: "at"
         case .before, .after, .during: "calendar"
         }
@@ -42,7 +41,7 @@ extension SettledFilter {
 }
 
 extension SettledFilter.Value {
-    fileprivate func words(in account: OpenAccount) -> String {
+    func words(in account: OpenAccount) -> String {
         switch self {
         case .person(let id):
             account.people.name(of: id) ?? String(localized: "Someone")
@@ -50,6 +49,10 @@ extension SettledFilter.Value {
             "#" + (account.channels.channels.first { $0.id == id }?.name ?? "")
         case .date(let date):
             date.words
+        case .link:
+            String(localized: "link")
+        case .file:
+            String(localized: "file")
         }
     }
 }

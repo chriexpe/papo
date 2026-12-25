@@ -11,6 +11,10 @@ packages:
   ChatLayout:
     url: https://github.com/ekazaev/ChatLayout
     exactVersion: 2.5.2
+# The settings that are not for everybody to see. One that is set below as well would not count there.
+configFiles:
+  Debug: Papo.xcconfig
+  Release: Papo.xcconfig
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -34,6 +38,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: papo.app
         # Replaces what XcodeGen presets; there is no icon yet.
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        INFOPLIST_FILE: Info.plist
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_CFBundleDisplayName: Papo

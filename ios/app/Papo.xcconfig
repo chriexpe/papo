@@ -1,0 +1,8 @@
+// What someone who builds the app can add of their own. Everything else is in project.yml.
+
+// GIPHY's key, without which the app cannot search for GIFs, and says so. To give one, write this
+// line with the key into Private.xcconfig beside this file, which git leaves out. Not on the command
+// line: xcodebuild repeats that in its log.
+PAPO_GIPHY_API_KEY =
+
+#include? "Private.xcconfig"

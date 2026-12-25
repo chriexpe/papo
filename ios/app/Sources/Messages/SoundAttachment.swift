@@ -10,6 +10,7 @@ struct SoundAttachment: View {
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
+    @Environment(\.playsMedia) private var playsMedia
     @State private var covers = PictureCovers()
 
     var body: some View {
@@ -26,7 +27,7 @@ struct SoundAttachment: View {
             FileCard(attachment: attachment, account: account, identifier: identifier)
                 // Again once there is a connection, without which the file may not come.
                 .task(id: account.facts.connection == .online) {
-                    guard attachment.isSoundToAskAbout else { return }
+                    guard isAsking else { return }
                     await model.sound.files.ask(about: attachment, of: account)
                 }
         }
@@ -36,9 +37,15 @@ struct SoundAttachment: View {
 
     private var answer: SoundFiles.Answer? { id.flatMap { model.sound.files.answers[$0] } }
 
+    /// Whether it may still turn into a player. Not where nobody can play it: a panel of pinned
+    /// messages would load every sound in it.
+    private var isAsking: Bool {
+        playsMedia && attachment.isSoundToAskAbout && answer != .refused
+    }
+
     /// Says why it is a file: a test has to know whether there still can be a player.
     private var identifier: String {
         if answer == .refused { return "sound-refused" }
-        return attachment.isSoundToAskAbout ? "sound-asking" : "message-file"
+        return isAsking ? "sound-asking" : "message-file"
     }
 }

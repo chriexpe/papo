@@ -14,6 +14,7 @@ struct SoundCard: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.messageId) private var messageId
+    @Environment(\.playsMedia) private var playsMedia
     @State private var waveform: FfiWaveform?
 
     var body: some View {
@@ -39,7 +40,13 @@ struct SoundCard: View {
         // Again once there is a connection, without which the file may not come.
         .task(id: account.facts.connection == .online) {
             guard waveform == nil else { return }
-            waveform = await model.sound.files.waveform(
+            let files = model.sound.files
+            guard playsMedia else {
+                // A sound that is only shown again is not worth its file.
+                waveform = files.drawnWaveform(of: id)
+                return
+            }
+            waveform = await files.waveform(
                 of: sound, lengthSeconds: lengthSeconds, account: account)
         }
     }

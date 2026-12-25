@@ -41,14 +41,17 @@ final class SoundFiles {
     /// iOS said that it plays this one, and then did not.
     func refuse(_ id: AttachmentID) { answers[id] = .refused }
 
+    /// The drawing of a sound that was drawn before.
+    func drawnWaveform(of id: AttachmentID) -> FfiWaveform? {
+        try? waveforms.get(account: id.account, attachmentId: id.attachment)
+    }
+
     /// Nil for a sound that is too long to be drawn, and when it cannot be had now.
     func waveform(
         of sound: FfiAttachment, lengthSeconds: Double, account: OpenAccount
     ) async -> FfiWaveform? {
         guard let id = AttachmentID(sound, of: account) else { return nil }
-        if let known = try? waveforms.get(account: id.account, attachmentId: id.attachment) {
-            return known
-        }
+        if let drawn = drawnWaveform(of: id) { return drawn }
         guard WaveformSketch.isDrawn(lengthSeconds: lengthSeconds),
             let file = try? await file(of: sound, account: account),
             let waveform = try? await file.waveform(lengthSeconds: lengthSeconds)

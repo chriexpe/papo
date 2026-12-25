@@ -78,8 +78,8 @@ struct ConversationActions {
                 pins.setPinned(isPinned, message, telling: model.outcomes)
             },
             reactions: reactions.actions(
-                of: account, with: person, allowances: allowances, standing: standing,
-                outcomes: model.outcomes),
+                of: account, with: person, in: { visit.stage?.window }, allowances: allowances,
+                standing: standing, outcomes: model.outcomes),
             changeAgain: { operation in unsent.changeAgain(operation.id) },
             gapNotice: { gap in
                 let isOnline = account.facts.connection == .online

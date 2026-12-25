@@ -62,10 +62,12 @@ public final class Outbox {
 
 extension [FfiOperation] {
     /// The SDK keeps the order within a channel: what is queued after a message that did not go
-    /// waits until the person decides about that one, however long the app runs.
+    /// waits until the person decides about that one, however long the app runs. An outdated change
+    /// asks for no decision: `dropOutdatedChanges` is about to forget it, and the rest goes then.
     fileprivate var holdWork: Bool {
+        let outdated = Set(outdatedChanges.map(\.id))
         var heldUp: Set<String> = []
-        for operation in self {
+        for operation in self where !outdated.contains(operation.id) {
             switch operation.state {
             case .preparing, .sending:
                 return true

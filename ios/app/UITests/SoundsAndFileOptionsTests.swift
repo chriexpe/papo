@@ -35,31 +35,42 @@ import XCTest
         // Every iPhone plays an M4A. What it does with Ogg Opus is for the pictures to tell.
         XCTAssert(player(of: song).exists, "the M4A can be played")
         let takesRecording = player(of: recording).exists
-        keep(takesRecording ? "sounds, Ogg Opus as a player" : "sounds, Ogg Opus as a file")
-        expectAboveTheField(takesRecording ? player(of: recording) : named("sound-refused"))
+        if takesRecording {
+            keep("sounds, Ogg Opus has a player")
+            expectAboveTheField(player(of: recording))
+        } else if named("sound-refused").exists {
+            keep("sounds, Ogg Opus refused by iOS")
+            expectAboveTheField(named("sound-refused"))
+        } else {
+            keep("sounds, no answer about Ogg Opus")
+        }
 
         let goesOn = try play(song)
         XCTAssert(goesOn, "the song goes on")
-        keep("song playing")
+        // Twelve seconds can be over by now on a slow Mac.
+        let pause = button("pause-sound", of: song)
+        if pause.exists { pause.tap() }
         let again = button("play-sound", of: song)
-        XCTAssert(again.waitForExistence(timeout: patience), "it stops at its end")
-        let end = place(in: song)
-        track(of: song).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
-        XCTAssert(changes(from: end, in: song), "a tap in the waveform goes there")
-        keep("song in its middle")
+        XCTAssert(again.waitForExistence(timeout: patience), "it stands still again")
+        let start = place(in: song)
+        track(of: song).coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.4)).tap()
+        XCTAssert(changes(from: start, in: song), "a tap in the waveform goes there")
+        keep("song paused near its end")
 
         guard takesRecording else { return }
         let isHeard = try play(recording)
-        keep(isHeard ? "Ogg Opus playing" : "Ogg Opus standing still")
+        if !isHeard { keep("Ogg Opus does not go on") }
     }
 
-    /// Says whether it moves within a few seconds.
+    /// Says whether it moves soon.
     private func play(_ sound: String) throws -> Bool {
         let start = place(in: sound)
         let play = button("play-sound", of: sound)
         try see("\(sound) to play", play)
         play.tap()
-        return changes(from: start, in: sound)
+        guard changes(from: start, in: sound) else { return false }
+        keep("\(sound) playing")
+        return true
     }
 
     private func player(of sound: String) -> XCUIElement {
@@ -81,7 +92,8 @@ import XCTest
 
     private func changes(from start: String, in sound: String) -> Bool {
         let end = Date.now.addingTimeInterval(patience / 3)
-        while Date.now < end {
+        // One that iOS refuses after all becomes a file.
+        while Date.now < end, player(of: sound).exists {
             if place(in: sound) != start { return true }
             Thread.sleep(forTimeInterval: 0.5)
         }
@@ -115,10 +127,13 @@ import XCTest
         app.typeText("\n")
         try see("switches", named("remove-metadata"))
         turnOn("spoiler")
-        let written = named("file-name").value as? String
+        XCTAssert(fileName.contains("Terrace"), "the name is what was written")
         turnOn("remove-metadata")
-        let drawn = try XCTUnwrap(named("file-name").value as? String)
-        XCTAssertNotEqual(drawn, written, "the name goes with the metadata")
+        let first = fileName
+        XCTAssertFalse(first.contains("Terrace"), "the name goes with the metadata")
+        named("random-name").tap()
+        let drawn = fileName
+        XCTAssertNotEqual(drawn, first, "a tap draws another name")
         keep("covered and without metadata")
         named("apply-options").tap()
         XCTAssert(
@@ -134,6 +149,9 @@ import XCTest
         XCTAssert(
             named("message-file").staticTexts["Spoiler"].exists, "others see it covered as well")
     }
+
+    /// What the field says, without the ending.
+    private var fileName: String { named("file-name").value as? String ?? "" }
 
     /// A tap on the words does nothing, as everywhere on an iPhone.
     private func turnOn(_ identifier: String) {

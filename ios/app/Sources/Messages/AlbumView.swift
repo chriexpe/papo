@@ -7,27 +7,31 @@ import SwiftUI
 
 struct AlbumView: View {
     let pictures: [MessageMedia]
+    /// Which of them it shows. The viewer leads to all.
+    var part: Range<Int>?
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
     @State private var covers = PictureCovers()
 
     var body: some View {
-        AlbumRoom(count: pictures.count) { cell, album, box in
+        let part = part ?? pictures.indices
+        AlbumRoom(count: part.count) { cell, album, box in
+            let index = part.lowerBound + cell
             if album.counts(in: cell) {
                 AlbumRest(
-                    picture: pictures[cell], more: album.more, box: box, covers: covers,
+                    picture: pictures[index], more: album.more, box: box, covers: covers,
                     account: account
                 ) { place in
-                    open(album.picture(tapped: cell), nil, place)
+                    open(part.lowerBound + album.picture(tapped: cell), nil, place)
                 }
             } else {
                 ReceivedPicture(
-                    picture: pictures[cell],
-                    name: pictures[cell].name(at: cell, of: pictures.count), box: box,
+                    picture: pictures[index],
+                    name: pictures[index].name(at: index, of: pictures.count), box: box,
                     covers: covers, account: account
                 ) { image, place in
-                    open(cell, image, place)
+                    open(index, image, place)
                 }
             }
         }

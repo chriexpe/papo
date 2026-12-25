@@ -12,7 +12,7 @@ struct AttachmentView: View {
     var body: some View {
         switch attachment.showing {
         case .picture:
-            MessagePicture(picture: .file(attachment), account: account)
+            MessagePicture(pictures: [.file(attachment)], account: account)
         case .video:
             VideoAttachment(attachment: attachment, account: account)
         case .sound:

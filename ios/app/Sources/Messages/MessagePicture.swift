@@ -5,22 +5,27 @@ import PapoFFI
 import PapoModel
 import SwiftUI
 
-/// The only one of its message or page, in a room of its own shape.
+/// One picture by itself, from which the viewer leads to the others.
 struct MessagePicture: View {
-    let picture: MessageMedia
+    let pictures: [MessageMedia]
+    var index = 0
+    /// Whether its row gives it a tile, instead of a room of its own shape.
+    var isTile = false
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
     @State private var covers = PictureCovers()
 
     var body: some View {
-        PictureRoom(size: picture.size) { box in
+        PictureRoom(size: pictures[index].size, isTile: isTile) { box in
             ReceivedPicture(
-                picture: picture, name: picture.name(), box: box, covers: covers, account: account
+                picture: pictures[index],
+                name: pictures[index].name(at: index, of: pictures.count), box: box,
+                covers: covers, account: account
             ) { image, place in
                 PictureViewer.show(
                     PictureViewer.Showing(
-                        pictures: [picture], first: 0, preview: image, place: place,
+                        pictures: pictures, first: index, preview: image, place: place,
                         covers: covers, account: account),
                     model: model)
             }
@@ -66,7 +71,7 @@ struct ReceivedPicture: View {
                 DrawnPicture(image: image, fit: box.fit)
                     .background { ScreenPlace(mark: place) }
                     .overlay(alignment: .bottomLeading) {
-                        if picture.kind == .gif { GifBadge() }
+                        if picture.kind == .gif { PictureBadge { Text("GIF") } }
                     }
             }
             .buttonStyle(.plain)
@@ -79,14 +84,19 @@ struct ReceivedPicture: View {
     }
 }
 
-private struct GifBadge: View {
+/// Words on a corner of a picture.
+struct PictureBadge<Words: View>: View {
+    @ViewBuilder let words: Words
+
     var body: some View {
-        Text("GIF")
+        words
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.white)
+            .lineLimit(1)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(.black.opacity(0.6), in: .rect(cornerRadius: 6, style: .continuous))
             .padding(8)
+            .allowsHitTesting(false)
     }
 }

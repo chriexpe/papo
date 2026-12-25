@@ -22,7 +22,7 @@ extension FfiAttachmentKind {
 
 extension MessageMedia {
     /// What VoiceOver calls the picture at this place among those of its message or page.
-    func name(at index: Int = 0, of count: Int = 1) -> String {
+    func name(at index: Int, of count: Int) -> String {
         let name = kind.pictureName(at: index, of: count)
         guard case .page(let picture) = self, let words = picture.altText else { return name }
         return "\(name): \(words)"

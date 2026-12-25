@@ -34,13 +34,13 @@ struct VideoAttachment: View {
         {
             wayOut
         } else if isMine, model.video.failure == .passing {
-            retry
+            PlaybackRetry(action: play)
         } else {
             VideoPoster(
                 attachment: attachment, account: account, isWaiting: !isMine, play: play
             )
             .overlay {
-                if isMine { screen }
+                if isMine { PlayingScreen(video: model.video) }
             }
         }
     }
@@ -49,28 +49,6 @@ struct VideoAttachment: View {
 
     private func play() {
         if let playable { model.video.play(playable, from: account.session) }
-    }
-
-    private var screen: some View {
-        VideoScreen(video: model.video)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(model.video.isPlaying ? "video-playing" : "video-still")
-    }
-
-    private var retry: some View {
-        Button(action: play) {
-            VStack(spacing: 4) {
-                Image(decorative: "rotate")
-                Text("Playback failed. Tap to retry.").font(.subheadline)
-            }
-            .multilineTextAlignment(.center)
-            .foregroundStyle(Color.papoMuted)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("video-retry")
     }
 
     /// Quick Look shows the file by its name and can save or share it, for an app that plays it.
@@ -107,12 +85,7 @@ private struct VideoPoster: View {
                 if let poster {
                     VideoPicture(image: poster)
                 }
-                if isWaiting {
-                    Image("play")
-                        .foregroundStyle(Color.papoOnTint)
-                        .frame(width: 56, height: 56)
-                        .background(.tint, in: .circle)
-                }
+                if isWaiting { PlayDisc() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)

@@ -6,16 +6,19 @@ import PapoModel
 import SwiftUI
 
 struct AddServerForm: View {
+    /// There is no server yet, and nothing else on the page says what this is.
+    var welcomes = false
     let added: (_ serverId: String) -> Void
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        AddServerSteps(client: model.client, added: added)
+        AddServerSteps(client: model.client, welcomes: welcomes, added: added)
     }
 }
 
 private struct AddServerSteps: View {
+    let welcomes: Bool
     let added: (_ serverId: String) -> Void
 
     @Environment(AppModel.self) private var model
@@ -24,7 +27,10 @@ private struct AddServerSteps: View {
     @FocusState private var isTyping: Bool
     @State private var connecting: Task<Void, Never>?
 
-    init(client: FfiClient, added: @escaping (_ serverId: String) -> Void) {
+    init(
+        client: FfiClient, welcomes: Bool, added: @escaping (_ serverId: String) -> Void
+    ) {
+        self.welcomes = welcomes
         self.added = added
         _adding = State(wrappedValue: AddingServer(client: client))
     }
@@ -39,6 +45,7 @@ private struct AddServerSteps: View {
 
     private var address: some View {
         FormColumn {
+            if welcomes { Welcome() }
             VStack(alignment: .leading, spacing: 8) {
                 FormField(name: "Server address") {
                     isTyping = true

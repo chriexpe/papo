@@ -24,7 +24,7 @@ struct ChatsScreen: View {
         case .loading:
             Color.clear.screenColour(.papoSidebar)
         case .noServer:
-            AddServerForm { model.shown.show($0) }
+            AddServerForm(welcomes: true) { model.shown.show($0) }
                 .screenColour(.papoSidebar)
         case .signIn(let server, let account):
             SignInForm(server: server, account: account)

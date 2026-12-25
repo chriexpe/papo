@@ -716,6 +716,17 @@
         }
       }
     },
+    "Good conversations\nstart here." : {
+      "comment" : "The line break is meant: two short lines, in the middle of the page",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boas conversas\ncomeçam aqui."
+          }
+        }
+      }
+    },
     "Hidden spoiler. Tap to reveal." : {
       "localizations" : {
         "pt-BR" : {
@@ -1724,6 +1735,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sua conta será a dona dele."
+          }
+        }
+      }
+    },
+    "Your server. Your community." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu servidor. Sua comunidade."
           }
         }
       }

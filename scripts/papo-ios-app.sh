@@ -87,8 +87,29 @@ sample_app() {
     done
 }
 
+# Runs the tests of one class ($3) on a device ($1) in one look ($2). They start from an app that has
+# saved nothing yet: the server that another class signed in at is gone.
+run_test_class() {
+    local device=$1 look=$2 class=$3 sampling status=0
+    local bundle=$out/$look-$class.xcresult
+    xcrun simctl uninstall "$device" papo.app || true
+    sample_app "$result/$look-$class.sample.txt" &
+    sampling=$!
+    rm -rf "$bundle"
+    xcodebuild test-without-building "${project[@]}" -resultBundlePath "$bundle" \
+        "-only-testing:PapoUITests/$class" \
+        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
+    # It is sampled for as long as it runs, which can be longer than its test.
+    xcrun simctl terminate "$device" papo.app || true
+    wait "$sampling" || true
+    # What there is of these is wanted most after a failure.
+    xcrun xcresulttool export attachments --path "$bundle" \
+        --output-path "$result/$look/$class" || status=1
+    return "$status"
+}
+
 run_tests() {
-    local device recording sampling look status=0
+    local device recording look tests status=0
     device=$(find_iphone)
     project_arguments "$device"
     rm -rf "$result"
@@ -102,22 +123,15 @@ run_tests() {
     touch "$out/started"
     for look in light dark; do
         xcrun simctl ui "$device" appearance "$look"
-        # The tests start from an app that has saved nothing yet.
-        xcrun simctl uninstall "$device" papo.app || true
         xcrun simctl io "$device" recordVideo --codec h264 --force "$result/$look.mp4" &
         recording=$!
-        sample_app "$result/$look.sample.txt" &
-        sampling=$!
-        rm -rf "$out/$look.xcresult"
-        xcodebuild test-without-building "${project[@]}" -resultBundlePath "$out/$look.xcresult" \
-            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
+        mkdir -p "$result/$look"
+        for tests in ios/app/UITests/*Tests.swift; do
+            run_test_class "$device" "$look" "$(basename "$tests" .swift)" || status=1
+        done
         # simctl writes the file's index only when it is interrupted.
         kill -INT "$recording" || status=1
         wait "$recording" || true
-        wait "$sampling" || true
-        # What there is of these is wanted most after a failure.
-        xcrun xcresulttool export attachments --path "$out/$look.xcresult" \
-            --output-path "$result/$look" || status=1
     done
     find "$HOME/Library/Logs/DiagnosticReports" -name 'Papo*' -newer "$out/started" \
         -exec cp {} "$result/crashes/" \; || true

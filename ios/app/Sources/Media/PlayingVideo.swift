@@ -130,6 +130,8 @@ final class PlayingVideo: NSObject {
             let mayWorkLater = await stream.reader.mayWorkLater
             guard stream === self.stream else { return }
             failure = mayWorkLater ? .passing : .lasting
+            // Other apps get the sound back, also while it still fills the screen.
+            player?.pause()
             // Whoever opens the file instead needs its download.
             stream.close()
         }

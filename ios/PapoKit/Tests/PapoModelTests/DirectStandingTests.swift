@@ -17,7 +17,7 @@ import Testing
             let (account, member) = try await direct.account(of: session)
             try await eventually { direct.ids == ids }
             let standing = DirectStanding(of: account, channelId: ids[0])
-            let following = Task { await standing.follow(member) }
+            let following = Task { await standing.follow(member, in: direct.list) }
             try await body(standing, direct, account, member)
             following.cancel()
             await following.value
@@ -42,6 +42,18 @@ import Testing
             try await withStanding(proof, session) { standing, _, _, member in
                 try await eventually { standing.barrier(with: member) == .refused }
                 try await proof.disconnectGateway(server: .primary)
+                try await eventually { standing.barrier(with: member) == nil }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageFromThemEndsARefusal() async throws {
+        try await withProofServer { proof, session in
+            try await proof.refuseNextDirectLookup(server: .primary, member: 1)
+            try await withStanding(proof, session) { standing, _, _, member in
+                try await eventually { standing.barrier(with: member) == .refused }
+                _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 1)
                 try await eventually { standing.barrier(with: member) == nil }
             }
         }
@@ -91,7 +103,7 @@ import Testing
         try await withProofServer { proof, session in
             let standing = DirectStanding(
                 of: OpenAccount(session), channelId: proof.channelIds(server: .primary)[0])
-            await standing.follow(nil)
+            await standing.follow(nil, in: DirectList())
             #expect(standing.barrier(with: nil) == nil)
         }
     }

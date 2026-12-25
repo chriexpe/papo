@@ -37,15 +37,32 @@ public final class DirectStanding {
         return isRefused ? .refused : nil
     }
 
-    /// Asks the server now, on every new connection and after every unblock, until the task is
-    /// cancelled. There is nothing to ask about a channel.
-    public func follow(_ person: String?) async {
+    /// What decides whether to ask the server.
+    private struct Occasion: Equatable {
+        let canAsk: Bool
+        /// When the latest message came, or nil while the conversation is not listed. A refusal can
+        /// be over when it changes: the person writes again.
+        let activity: String?
+    }
+
+    /// Asks the server now, on every new connection, after every unblock, and after a refusal when
+    /// something happens in the conversation, until the task is cancelled. `list` is the one that has
+    /// the conversation. There is nothing to ask about a channel.
+    public func follow(_ person: String?, in list: DirectList) async {
         guard let person else { return }
-        for await canAsk in Observations({
-            self.account.facts.connection == .online && !self.account.blocks.contains(person)
-        }) where canAsk {
-            await ask()
+        var last: Occasion?
+        for await occasion in Observations({ self.occasion(with: person, in: list) }) {
+            let isPossibleAgain = last?.canAsk != true
+            let mayBeOver = isRefused && last?.activity != occasion.activity
+            last = occasion
+            if occasion.canAsk, isPossibleAgain || mayBeOver { await ask() }
         }
+    }
+
+    private func occasion(with person: String, in list: DirectList) -> Occasion {
+        Occasion(
+            canAsk: account.facts.connection == .online && !account.blocks.contains(person),
+            activity: list[account.id, channelId]?.activityAt)
     }
 
     /// What was known stays when the server does not answer.

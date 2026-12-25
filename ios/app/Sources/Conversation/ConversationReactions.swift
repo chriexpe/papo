@@ -20,12 +20,16 @@ final class ConversationReactions {
     fileprivate var person: String?
     fileprivate let pictures = QuickPictures()
 
+    /// `standing` is that of the conversation with `person`, who is nil in a channel.
     func actions(
-        of account: OpenAccount, allowances: MessageAllowances, outcomes: Outcomes
+        of account: OpenAccount, with person: String?, allowances: MessageAllowances,
+        standing: DirectStanding, outcomes: Outcomes
     ) -> ReactionActions {
         ReactionActions(
             quick: { [pictures] in pictures.reactions(of: account) },
-            mayToggle: allowances.mayToggle,
+            mayToggle: { reaction in
+                standing.barrier(with: person) == nil && allowances.mayToggle(reaction)
+            },
             toggle: { emoji, message in
                 Task {
                     do {

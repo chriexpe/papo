@@ -96,7 +96,7 @@ struct ConversationPage: View {
             .messageDeletion($deleting, in: channelId, of: account)
             .messageReactions(
                 reactions, in: channelId, of: account, window: visit.stage?.window,
-                actions: actions.reactions, talkingTo: subject?.person
+                actions: actions.reactions, talkingTo: listed?.person
             )
             .pinnedMessages(
                 pins, in: subject, isGone: !content.canBeWrittenIn, of: account, actions: actions
@@ -106,7 +106,7 @@ struct ConversationPage: View {
             .peoplePanel($people)
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
-            .task(id: subject?.person) { await standing.follow(subject?.person) }
+            .task(id: subject?.person) { await standing.follow(subject?.person, in: model.direct) }
             .onChange(of: listed, initial: true) {
                 if let listed { subject = listed }
             }
@@ -324,7 +324,8 @@ struct ConversationPage: View {
                 pins.setPinned(isPinned, message, telling: model.outcomes)
             },
             reactions: reactions.actions(
-                of: account, allowances: allowances, outcomes: model.outcomes),
+                of: account, with: subject?.person, allowances: allowances, standing: standing,
+                outcomes: model.outcomes),
             changeAgain: { operation in changeAgain(operation.id) },
             gapNotice: { [visit, account] gap in
                 let isOnline = account.facts.connection == .online
@@ -338,8 +339,7 @@ struct ConversationPage: View {
 
     /// Without somebody, everyone on the server.
     private func showPeople(_ person: String? = nil) {
-        people = PeopleShown(
-            account: account, person: person, talkingTo: subject?.person)
+        people = PeopleShown(account: account, person: person, talkingTo: listed?.person)
     }
 
     /// Gives the field the focus. `subject` is what is written about from now on. VoiceOver would not

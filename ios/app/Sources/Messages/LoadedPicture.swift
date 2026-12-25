@@ -82,14 +82,14 @@ struct LoadedPicture<Content: View>: View {
 }
 
 extension OpenAccount {
-    /// The same picture's versions, no larger than they are drawn.
+    /// Versions of the same picture, which has this `size`, no larger than they are drawn.
     func requests(
-        for sources: [FfiMediaSource], in box: PictureBox, scale: CGFloat
+        for sources: [FfiMediaSource], of size: FfiMediaSize, in box: PictureBox, scale: CGFloat
     ) -> [Pictures.Request] {
         sources.map { source in
             Pictures.Request(
                 account: id, source: source, revision: pictureChanges.revision(of: source),
-                maxPixels: Int(max(box.size.width, box.size.height) * scale))
+                maxPixels: box.longerSide(of: size, scale: scale))
         }
     }
 }

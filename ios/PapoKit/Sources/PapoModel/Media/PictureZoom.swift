@@ -2,6 +2,7 @@
 //! And when a finger that pulls it down closes the viewer. Following the fingers is the app's.
 
 public import Foundation
+public import PapoFFI
 
 #if canImport(CoreGraphics)
     // Sizes can be compared only with this. On Linux, Foundation has it.
@@ -25,7 +26,10 @@ public struct PictureZoom: Equatable, Sendable {
         let across = room.width / picture.width
         let down = room.height / picture.height
         let fit = min(across, down)
-        fitted = CGSize(width: picture.width * fit, height: picture.height * fit)
+        // Never a hair larger than the room, or a finger could move the whole picture in it.
+        fitted = CGSize(
+            width: min(picture.width * fit, room.width),
+            height: min(picture.height * fit, room.height))
         closer = fit > 0 ? min(max(max(across, down) / fit, 2), Self.most) : 1
         self.room = room
     }
@@ -48,11 +52,26 @@ public struct PictureZoom: Equatable, Sendable {
             height: size.height)
     }
 
-    /// The longer side in pixels to decode a picture to once it is enlarged. Sixteen million pixels take
-    /// 64 MB, and a photo from another camera can have ten times as many.
-    public static func sharpestSide(of picture: CGSize) -> Int {
-        let longer = max(picture.width, picture.height, 1)
-        let shorter = max(min(picture.width, picture.height), 1)
+    /// How the fitted picture has to be shrunk and moved from the middle of the room to cover `frame`,
+    /// where the row draws it.
+    public func covering(_ frame: CGRect) -> (scale: CGFloat, moved: CGSize) {
+        guard fitted.width > 0, fitted.height > 0 else { return (1, .zero) }
+        return (
+            max(frame.width / fitted.width, frame.height / fitted.height),
+            CGSize(width: frame.midX - room.width / 2, height: frame.midY - room.height / 2)
+        )
+    }
+
+    /// The longer side in pixels to decode a picture of this shape to once it is enlarged. Sixteen
+    /// million pixels take 64 MB, and a photo from another camera can have ten times as many.
+    public static func sharpestSide(of picture: FfiMediaSize) -> Int {
+        let sides: (UInt32, UInt32) =
+            switch picture {
+            case .exact(let width, let height), .shape(let width, let height): (width, height)
+            case .unknown: (1, 1)
+            }
+        let longer = Double(max(sides.0, sides.1, 1))
+        let shorter = Double(max(min(sides.0, sides.1), 1))
         return Int((16_000_000 * longer / shorter).squareRoot())
     }
 }
@@ -79,4 +98,7 @@ public struct PictureDrag: Equatable, Sendable {
     public var cover: Double {
         1 - Double(min(max(moved.height / 400, 0), 1))
     }
+
+    /// The picture gets a little smaller on the way, as a sign that it is about to go.
+    public var scale: CGFloat { 0.8 + 0.2 * cover }
 }

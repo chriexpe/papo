@@ -14,7 +14,7 @@ struct FileCard: View {
 
     var body: some View {
         FileCardLayout(
-            name: name,
+            name: attachment.fileName,
             kind: attachment.hiddenUntilRevealed
                 ? attachment.coverWords : attachment.kind.cardWords,
             size: attachment.sizeBytes.map { Text($0, format: .byteCount(style: .file)) }
@@ -43,12 +43,8 @@ struct FileCard: View {
         .buttonStyle(.plain)
         .foregroundStyle(.tint)
         .disabled(opening.isLoading)
-        .accessibilityLabel("Open \(name)")
+        .accessibilityLabel("Open \(attachment.fileName)")
         .accessibilityIdentifier("open-file")
-    }
-
-    private var name: String {
-        attachment.originalFileName ?? String(localized: "Unnamed")
     }
 }
 

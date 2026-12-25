@@ -1,58 +1,80 @@
-//! A picture that someone attached. A tap shows it as it was sent, in Apple's Quick Look, where a
-//! GIF also moves: in the row it stands still.
+//! A picture that someone attached. A tap shows it in the viewer, where a GIF also moves: in the row it
+//! stands still.
 
 import PapoFFI
 import PapoModel
 import SwiftUI
 
+/// The only one of its message, in a room of its own shape.
 struct AttachmentPicture: View {
     let attachment: FfiAttachment
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
-    @Environment(\.displayScale) private var scale
-    @State private var isRevealed = false
-    @State private var opening = FileOpening()
+    @State private var covers = PictureCovers()
 
     var body: some View {
         PictureRoom(size: attachment.mediaSize) { box in
-            if attachment.hiddenUntilRevealed, !isRevealed {
-                PictureNote(icon: "eye-off", words: attachment.coverWords, button: "Show media") {
-                    isRevealed = true
-                }
-            } else {
-                LoadedPicture(
-                    requests: account.requests(
-                        for: attachment.pictures(in: box, scale: scale), in: box, scale: scale),
-                    account: account
-                ) { phase in
-                    view(phase, fit: box.fit)
-                }
+            ReceivedPicture(
+                attachment: attachment, name: attachment.pictureName(), box: box,
+                covers: covers, account: account
+            ) { image, place in
+                PictureViewer.show(
+                    PictureViewer.Showing(
+                        pictures: [attachment], first: 0, preview: image, place: place,
+                        covers: covers, account: account),
+                    model: model)
             }
         }
-        .onDisappear { opening.cancel() }
+    }
+}
+
+/// What a row shows in the room of a picture: its cover, the picture, or that it cannot be had.
+struct ReceivedPicture: View {
+    let attachment: FfiAttachment
+    /// What VoiceOver calls it.
+    let name: String
+    let box: PictureBox
+    let covers: PictureCovers
+    let account: OpenAccount
+    let open: (_ image: UIImage, _ place: ScreenPlace.Mark) -> Void
+
+    @Environment(\.displayScale) private var scale
+    @State private var place = ScreenPlace.Mark()
+
+    var body: some View {
+        if covers.hide(attachment) {
+            PictureNote(icon: "eye-off", words: attachment.coverWords, button: "Show media") {
+                covers.lift(attachment)
+            }
+        } else {
+            LoadedPicture(
+                requests: account.requests(
+                    for: attachment.pictures(in: box, scale: scale), of: attachment.mediaSize,
+                    in: box, scale: scale),
+                account: account
+            ) { phase in
+                view(phase)
+            }
+        }
     }
 
-    private var kind: LocalizedStringKey { attachment.kind == .gif ? "GIF" : "Image" }
-
-    @ViewBuilder private func view(_ phase: PicturePhase, fit: FfiMediaFit) -> some View {
+    @ViewBuilder private func view(_ phase: PicturePhase) -> some View {
         switch phase {
         case .loading:
             ProgressView()
         case .shown(let image):
             Button {
-                opening.open(attachment, of: account, problems: model.outcomes)
+                open(image, place)
             } label: {
-                DrawnPicture(image: image, fit: fit)
+                DrawnPicture(image: image, fit: box.fit)
+                    .background { ScreenPlace(mark: place) }
                     .overlay(alignment: .bottomLeading) {
                         if attachment.kind == .gif { GifBadge() }
                     }
-                    .overlay {
-                        if opening.isLoading { OpeningCover() }
-                    }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(kind)
+            .accessibilityLabel(name)
             .accessibilityIdentifier("message-picture")
         case .failed(let retry):
             PictureNote(
@@ -70,14 +92,5 @@ private struct GifBadge: View {
             .padding(.vertical, 2)
             .background(.black.opacity(0.6), in: .rect(cornerRadius: 6, style: .continuous))
             .padding(8)
-    }
-}
-
-private struct OpeningCover: View {
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.35)
-            ProgressView().tint(.white)
-        }
     }
 }

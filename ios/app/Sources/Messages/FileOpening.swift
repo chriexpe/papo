@@ -40,19 +40,15 @@ final class FileOpening {
     }
 }
 
-/// Apple's own viewer over everything else. No row presents it, because rows come and go. It
-/// deletes the file when it closes.
+/// Apple's own viewer over everything else. It deletes the file when it closes.
 private final class FilePreview: QLPreviewController, QLPreviewControllerDataSource,
     QLPreviewControllerDelegate
 {
     private let file: AttachmentFile
 
     static func show(_ file: AttachmentFile) {
-        let window = UIApplication.shared.connectedScenes
-            .lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-        guard var top = window?.rootViewController else { return file.remove() }
-        while let above = top.presentedViewController { top = above }
-        top.present(FilePreview(file), animated: true)
+        guard let page = UIViewController.onTop else { return file.remove() }
+        page.present(FilePreview(file), animated: true)
     }
 
     private init(_ file: AttachmentFile) {

@@ -97,6 +97,17 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "comment" : "A picture among those of its message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld"
+          }
+        }
+      }
+    },
     "%lld online" : {
       "comment" : "People",
       "localizations" : {
@@ -1045,6 +1056,17 @@
         }
       }
     },
+    "GIF %lld of %lld" : {
+      "comment" : "A picture among those of its message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GIF %1$lld de %2$lld"
+          }
+        }
+      }
+    },
     "Go to first new message" : {
       "localizations" : {
         "pt-BR" : {
@@ -1135,6 +1157,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Imagem"
+          }
+        }
+      }
+    },
+    "Image %lld of %lld" : {
+      "comment" : "A picture among those of its message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem %1$lld de %2$lld"
           }
         }
       }

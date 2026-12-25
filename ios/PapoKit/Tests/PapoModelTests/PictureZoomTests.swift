@@ -1,4 +1,5 @@
 import Foundation
+import PapoFFI
 import Testing
 
 @testable import PapoModel
@@ -41,10 +42,19 @@ import Testing
         #expect(area == CGRect(x: 0, y: 100, width: 200, height: 400))
     }
 
+    @Test func thePictureComesFromWhereTheRowDrawsIt() {
+        let zoom = PictureZoom(picture: CGSize(width: 2, height: 1), room: room)
+        // A square cell, which cuts off the sides of a wide picture.
+        let start = zoom.covering(CGRect(x: 100, y: 500, width: 100, height: 100))
+        #expect(start.scale == 0.5 && start.moved == CGSize(width: -50, height: 150))
+        let nowhere = PictureZoom(picture: .zero, room: .zero)
+        #expect(nowhere.covering(CGRect(x: 0, y: 0, width: 9, height: 9)).scale == 1)
+    }
+
     @Test func aHugePictureIsDecodedToWhatMemoryAllows() {
-        #expect(PictureZoom.sharpestSide(of: CGSize(width: 4000, height: 4000)) == 4000)
-        #expect(PictureZoom.sharpestSide(of: CGSize(width: 100, height: 400)) == 8000)
-        #expect(PictureZoom.sharpestSide(of: .zero) == 4000)
+        #expect(PictureZoom.sharpestSide(of: .shape(widthPx: 384, heightPx: 384)) == 4000)
+        #expect(PictureZoom.sharpestSide(of: .exact(widthPx: 100, heightPx: 400)) == 8000)
+        #expect(PictureZoom.sharpestSide(of: .unknown) == 4000)
     }
 
     @Test func onlyAPullDownOnAWholePictureBeginsToClose() {

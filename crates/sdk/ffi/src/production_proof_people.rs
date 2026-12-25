@@ -181,16 +181,8 @@ impl FfiProductionProof {
         &self,
         server: FfiProofServer,
     ) -> Result<(), FfiError> {
-        self.with_server(server, |server| async move {
-            let problem = serde_json::json!({
-                "type": "/errors/dm-blocked", "title": "Blocked", "status": 403,
-            });
-            server
-                .queue_operation_response("POST", "/dms", 403, problem)
-                .await
-                .map_err(failure)
-        })
-        .await
+        self.refuse_next_as_blocked(server, "POST", "/dms".into())
+            .await
     }
 }
 

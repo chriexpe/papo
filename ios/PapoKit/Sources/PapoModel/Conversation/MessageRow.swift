@@ -144,13 +144,10 @@ extension MessageRow {
     }
 
     /// What the message says, on one line and without what its spoilers hide, or what it is when it
-    /// says nothing. Reads the whole text again, so it is not for every row. Nil when only this
-    /// device has the message.
+    /// says nothing. An edit that is still on its way counts already, as in the row. Reads the whole
+    /// text again, so it is not for every row. Nil when only this device has the message.
     public var snippet: FfiSnippet? {
-        message.map { message in
-            let source = message.snapshot().content ?? ""
-            return message.snippet(content: parseMessageContent(source: source))
-        }
+        message.map { $0.snippet(content: parseMessageContent(source: wireText)) }
     }
 
     /// Whether this message goes on in the group of `previous`, the message right above it, and so

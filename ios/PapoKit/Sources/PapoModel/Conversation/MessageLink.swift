@@ -29,5 +29,7 @@ extension URL {
     /// The host. A mail address has none and stands for itself.
     fileprivate var place: String { host() ?? path() }
 
-    fileprivate var rest: String { path() + (query().map { "?" + $0 } ?? "") }
+    fileprivate var rest: String {
+        path() + (query().map { "?" + $0 } ?? "") + (fragment().map { "#" + $0 } ?? "")
+    }
 }

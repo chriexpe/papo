@@ -70,6 +70,24 @@ import Testing
         }
     }
 
+    /// The row shows the new text already, and whoever hears it summed up is to hear the same.
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageIsSummedUpWithAnEditThatIsOnItsWay() async throws {
+        try await withRows { proof, session, state in
+            let id = try #require(newest(state)?.id)
+            try await proof.setGatewayAvailable(server: .primary, available: false)
+            try await proof.disconnectGateway(server: .primary)
+            try await session.edit(
+                messageId: id, channelId: proof.channelIds(server: .primary)[0], text: "corrected")
+            try await eventually { newest(state)?.edit == .underWay }
+            guard case .text(let parts)? = newest(state)?.snippet else {
+                Issue.record("A message with text is summed up with its text.")
+                return
+            }
+            #expect(parts.words(MentionNames(names: [:], nobody: ""), spoiler: "…") == "corrected")
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func anEditOnTheServerChangesTheRow() async throws {
         try await withRows { proof, _, state in

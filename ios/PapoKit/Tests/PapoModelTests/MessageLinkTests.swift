@@ -26,6 +26,8 @@ import Testing
         let links = links(
             in: "https://papo.example/a?b=1 https://papo.example/c https://other.example/d")
         #expect(links.map(\.name) == ["papo.example/a?b=1", "papo.example/c", "other.example"])
+        let sections = self.links(in: "https://papo.example/a#one https://papo.example/a#two")
+        #expect(sections.map(\.name) == ["papo.example/a#one", "papo.example/a#two"])
     }
 
     @Test func aLinkInASpoilerIsLeftOut() {

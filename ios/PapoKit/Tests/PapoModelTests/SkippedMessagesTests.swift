@@ -123,6 +123,58 @@ import Testing
         }
     }
 
+    /// Goes to a message while something covers the others: the search with the keyboard up, or a
+    /// panel. Both go in the same step, before the list has moved. It may even tell once more what it
+    /// shows where it still is, now with room for eight rows.
+    private func jump(
+        to messageId: String, from visit: ConversationVisit, on screen: VisitScreen
+    ) {
+        visit.isWatched = false
+        screen.rowsThatFit = 6
+        visit.goToOriginal(messageId)
+        screen.rowsThatFit = 8
+        visit.isWatched = true
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aJumpBackFromUnderAPanelReadsNothingOnTheWay() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            let new = try await arriveUnseen(24, proof, session, channel)
+            try await withVisit(session, channel) { visit, screen in
+                try await eventually { visit.stage?.window.catchUp?.remaining == 14 }
+                let window = try #require(visit.stage?.window)
+                let all = window.timeline.messageIds
+                let first = try #require(all.firstIndex(of: new[0]))
+                jump(to: all[first - 12], from: visit, on: screen)
+                try await eventually { screen.place == .at(.message(all[first - 12])) }
+
+                // Only what shows then is read.
+                screen.scroll(to: .at(.message(new[0])))
+                try await eventually { window.catchUp?.remaining == 14 - 8 }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aJumpAheadFromUnderAPanelSkipsWhatLiesBetween() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            let new = try await arriveUnseen(24, proof, session, channel)
+            let old = try proof.messageIds(server: .primary, channel: 0).dropLast(24 + 10).last
+            try await withVisit(session, channel, at: .ifHere(try #require(old))) {
+                visit, screen in
+                try await eventually {
+                    screen.hasDrawn && visit.stage?.window.timeline.messageIds.last == new.last
+                }
+                let window = try #require(visit.stage?.window)
+                #expect(window.reading?.catchUp == nil && !visit.isAtNewest)
+                jump(to: new[12], from: visit, on: screen)
+                try await eventually { window.catchUp?.remaining == 12 }
+            }
+        }
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func clearingForgetsWhatWasSkipped() async throws {
         try await withSkipped(18) { window, _, _ in

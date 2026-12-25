@@ -25,6 +25,8 @@ struct ConversationPage: View {
     @State private var subject: ConversationSubject?
     @State private var topicShown = false
     @State private var headerHeight = ConversationTitle.room
+    /// Another page lies over this one, or something that took it out of the window.
+    @State private var isOutOfSight = false
     /// Something was presented over the page.
     @State private var isObscured = false
     @State private var unconfirmed: UnconfirmedMessage?
@@ -40,6 +42,7 @@ struct ConversationPage: View {
     @FocusState private var isWriting: Bool
     @State private var panel = ComposerPanel()
     @State private var suggestions: Suggestions?
+    @State private var suggestionsHeight: CGFloat = 0
 
     init(account: OpenAccount, channelId: String, message: ConversationGoal?) {
         self.account = account
@@ -65,6 +68,9 @@ struct ConversationPage: View {
 
     /// Whether every channel and direct conversation of the account is known.
     private var isListComplete: Bool { account.channels.isLoaded && account.badges.isComplete }
+
+    /// What keeps the two people of a direct conversation from writing to each other.
+    private var barrier: DirectStanding.Barrier? { standing.barrier(with: subject?.person) }
 
     private var trouble: ConnectionTrouble? { account.facts.connection.trouble }
 
@@ -97,14 +103,25 @@ struct ConversationPage: View {
             }
             .peoplePanel($people)
             .readsCards(cards, of: account)
-            .task { await visit.stay() }
-            .task { await model.keepFollowing { try await allowances.follow() } }
-            .task(id: subject?.person) { await standing.follow(subject?.person, in: model.direct) }
+            .pageTask { await visit.stay() }
+            .pageTask { await model.keepFollowing { try await allowances.follow() } }
+            .pageTask(id: subject?.person) {
+                await standing.follow(subject?.person, in: model.direct)
+            }
             .onChange(of: listed, initial: true) {
                 if let listed { subject = listed }
             }
             .onChange(of: listed == nil) { _, isGone in
                 if !isGone { visit.listedAgain() }
+            }
+            // Told at once: SwiftUI may wait with what else follows until the page is back.
+            .onAppear {
+                isOutOfSight = false
+                visit.isWatched = isWatched
+            }
+            .onDisappear {
+                isOutOfSight = true
+                visit.isWatched = false
             }
             .onChange(of: isWatched, initial: true) { visit.isWatched = isWatched }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
@@ -116,7 +133,8 @@ struct ConversationPage: View {
 
     /// Whether the reader can see messages arrive.
     private var isWatched: Bool {
-        phase == .active && !isObscured && !panel.isTall && !search.isOpen
+        phase == .active && !isOutOfSight && !isObscured && !panel.isTall
+            && !search.isOpen
     }
 
     // MARK: Layers
@@ -139,7 +157,13 @@ struct ConversationPage: View {
                         if let composer, let suggestions {
                             SuggestionPanel(
                                 suggestions: suggestions, composer: composer, account: account,
-                                isWriting: isWriting && content.canBeWrittenIn)
+                                isWriting: isWriting && content.canBeWrittenIn
+                            )
+                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                proxy.size.height
+                            } action: { height in
+                                suggestionsHeight = height
+                            }
                         }
                     }
                     // Over the messages, which come with the composer, as does a tall panel.
@@ -162,7 +186,7 @@ struct ConversationPage: View {
 
     @ViewBuilder private func notice(_ content: ConversationContent) -> some View {
         // When the two cannot write to each other, the bar in the field's place says so.
-        let isBarred = standing.barrier(with: subject?.person) != nil
+        let isBarred = barrier != nil
         if content == .messages || isBarred && (content == .empty || !content.canBeWrittenIn) {
             Color.clear.allowsHitTesting(false)
         } else {
@@ -175,7 +199,7 @@ struct ConversationPage: View {
     /// Also there when nothing can be written, because the messages hang on it.
     private func foot(_ content: ConversationContent, on page: GeometryProxy) -> some View {
         VStack(spacing: 0) {
-            if let person = subject?.person, let barrier = standing.barrier(with: person) {
+            if let person = subject?.person, let barrier {
                 BlockedBar(
                     barrier: barrier, person: person, name: subject?.name ?? "", account: account)
             } else if let composer, content.canBeWrittenIn {
@@ -222,7 +246,8 @@ struct ConversationPage: View {
                     stage, image,
                     covered: MessageList.Covered(
                         top: titleEnd - top, bottom: behind,
-                        unfolded: max(0, headerHeight - ConversationTitle.room)))
+                        unfolded: max(0, headerHeight - ConversationTitle.room),
+                        offered: isSuggesting ? suggestionsHeight : 0))
             }
             .id(ObjectIdentifier(stage.window))
         }
@@ -234,11 +259,13 @@ struct ConversationPage: View {
         MessageList(
             content: MessageList.Content(image: image, newLine: visit.newLine),
             opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
-            covered: covered, lit: visit.lit, target: target, account: account,
-            actions: actions,
+            covered: covered, lit: visit.lit,
+            // With a bar in the field's place nothing says what the light is for, or ends it.
+            target: barrier == nil ? target : nil,
+            account: account, actions: actions,
             answers: MessageList.Answers(
-                drew: { image, shown, atEnd in
-                    visit.drew(image, shown, atEnd: atEnd, in: stage.window)
+                drew: { image, shown, atEnd, made in
+                    visit.drew(image, shown, atEnd: atEnd, after: made, in: stage.window)
                 },
                 movedByHand: {
                     visit.movedByHand()
@@ -286,9 +313,11 @@ struct ConversationPage: View {
 
     // MARK: Actions
 
-    /// What the title unfolded would lie over the message that this goes to.
+    /// What the title unfolded would lie over the message that this goes to, as would a tall panel,
+    /// also over the way there. A low one leaves the messages where they are.
     private func go(_ travel: () -> Void) {
         withAnimation(reducesMotion ? .smooth : .bouncy(duration: 0.45)) { topicShown = false }
+        panel.resize(toTall: false)
         travel()
     }
 
@@ -309,59 +338,14 @@ struct ConversationPage: View {
     }
 
     private var actions: MessageActions {
-        MessageActions(
-            allowed: { [allowances, pins, standing, person = subject?.person] message in
-                guard standing.barrier(with: person) == nil else { return nil }
-                return allowances.actions(for: message, pinned: pins.messages.holds(message.id))
-            },
-            reply: { message in
-                composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
-                startWriting(saying: message.asOriginal?.wordsWhenAnswered(by: account))
-            },
-            edit: { message in
-                composer?.startEditing(message)
-                startWriting(saying: String(localized: "Editing message"))
-            },
-            openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
-            openPerson: showPeople,
-            openLink: { url in
-                openURL(url) { isOpened in
-                    guard !isOpened else { return }
-                    model.outcomes.report(String(localized: "Couldn’t open this link."))
-                }
-            },
-            cards: cards,
-            saveVideos: { videos in
-                model.outcomes.confirm(String(localized: "Saving…"))
-                PictureSaving().save(
-                    videos.map(MessageMedia.file), of: account, outcomes: model.outcomes)
-            },
-            share: { model.sharing.share($0, of: account, outcomes: model.outcomes) },
-            sendAgain: { operation in
-                switch operation.resending {
-                case .safe: unsent.sendAgain(operation.id, accepting: .safe)
-                case .mayDuplicate: unconfirmed = UnconfirmedMessage(id: operation.id)
-                // It went, or could not go any more, while its menu was open.
-                case nil: break
-                }
-            },
-            discard: { operation in unsent.discard(operation.id) },
-            delete: { message in deleting = message },
-            setPinned: { isPinned, message in
-                pins.setPinned(isPinned, message, telling: model.outcomes)
-            },
-            reactions: reactions.actions(
-                of: account, with: subject?.person, allowances: allowances, standing: standing,
-                outcomes: model.outcomes),
-            changeAgain: { operation in unsent.changeAgain(operation.id) },
-            gapNotice: { [visit, account] gap in
-                let isOnline = account.facts.connection == .online
-                return visit.stage?.window.notice(at: gap, isOnline: isOnline) ?? .none
-            },
-            showsLoading: { [visit] direction in
-                visit.stage?.window.showsLoading(direction) ?? true
-            },
-            retryGap: { gap in visit.stage?.window.retry(gap) })
+        ConversationActions(
+            account: account, person: subject?.person, composer: composer, visit: visit,
+            allowances: allowances, standing: standing, pins: pins, reactions: reactions,
+            cards: cards, model: model,
+            page: ConversationActions.Page(
+                go: go, showPerson: showPeople, startWriting: startWriting,
+                delete: { deleting = $0 }, sendTwice: { unconfirmed = $0 }, openURL: openURL)
+        ).ofMessages
     }
 
     /// Without somebody, everyone on the server.

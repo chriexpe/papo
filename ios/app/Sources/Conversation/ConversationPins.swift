@@ -65,7 +65,7 @@ private struct PinnedMessagesPanel: ViewModifier {
         @Bindable var pins = pins
         content
             // One that is gone would only be asked for again and again. It can come back.
-            .task(id: isGone) {
+            .pageTask(id: isGone) {
                 guard !isGone else { return }
                 await model.keepFollowing { try await pins.messages.follow() }
             }

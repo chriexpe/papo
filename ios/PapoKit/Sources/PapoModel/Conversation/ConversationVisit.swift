@@ -27,7 +27,7 @@ public final class ConversationVisit {
     public private(set) var failedJourney: Journey?
 
     /// The message a jump landed on, for a moment.
-    public private(set) var lit: String?
+    public var lit: String? { light.messageId }
     /// The message that the "New messages" line stands above.
     public var newLine: String? { line.messageId }
     /// Of the most messages that were skipped at once, how many are left; nil while that is unknown.
@@ -49,6 +49,7 @@ public final class ConversationVisit {
     private var failure: (any Error)?
     private var line = NewMessagesLine()
     private var share = CatchUpShare()
+    private let light = LandingLight()
     /// Whether ↓ led to the first new message already, since the reader last moved the list.
     private var sawFirstNew = false
 
@@ -67,7 +68,6 @@ public final class ConversationVisit {
     @ObservationIgnored private var staying: Task<Void, Never>?
     /// Opens the window that comes next, or looks for its place.
     @ObservationIgnored private var travelling: Task<Void, Never>?
-    @ObservationIgnored private var lighting: Task<Void, Never>?
 
     /// Opens at the message `goal` first, and lights it. Without one, or when it cannot be found, at
     /// the newest message. One that is only looked for on this device, without a connection, is
@@ -93,8 +93,8 @@ public final class ConversationVisit {
                 self.connectionChanged(isOnline: status.state == .online)
             }
         }
-        for task in [travelling, staying, lighting] { task?.cancel() }
-        lit = nil
+        for task in [travelling, staying] { task?.cancel() }
+        light.goOut()
     }
 
     private func connectionChanged(isOnline: Bool) {
@@ -155,14 +155,18 @@ public final class ConversationVisit {
     public var isBehind: Bool { stage?.window.reading?.catchUp != nil }
 
     /// The list of `window` drew `image` and shows these rows of it. `atEnd` says that nothing is
-    /// below them. A list that another one replaced a moment ago is not listened to.
+    /// below them, and `made` is the last move that led it there.
+    ///
+    /// A list that another one replaced a moment ago is not listened to, nor one that has yet to hear
+    /// of the last move: what it shows would count as where the reader scrolled from.
     ///
     /// Call it for every image that is drawn and whenever other rows show, but not while the list is
     /// on its way somewhere: what flies past is not read.
     public func drew(
-        _ image: TimelineImage, _ shown: ShownRows, atEnd: Bool, in window: ConversationWindow
+        _ image: TimelineImage, _ shown: ShownRows, atEnd: Bool, after made: ListMove?,
+        in window: ConversationWindow
     ) {
-        guard window === stage?.window else { return }
+        guard window === stage?.window, made == move else { return }
         drawn = (image, shown)
         isAtNewest = atEnd && window.isLive
         if isAtNewest { sawFirstNew = false }
@@ -260,7 +264,7 @@ public final class ConversationVisit {
         if rows.contains(where: { $0.id == .message(messageId) }) {
             cancelJourney()
             send(to: .message(messageId))
-            light(messageId)
+            light.fall(on: messageId)
         } else {
             open(place, at: .message(messageId), as: journey)
         }
@@ -268,16 +272,10 @@ public final class ConversationVisit {
 
     private func send(to place: ListPlace) {
         stage?.window.readingInterrupted()
+        // The list tells where it is once it is there. The rows it leaves would count as read when
+        // what covers them goes in this step, and as where the reader scrolled from.
+        drawn = nil
         move = ListMove(place: place, number: (move?.number ?? 0) + 1)
-    }
-
-    private func light(_ messageId: String) {
-        lighting?.cancel()
-        lit = messageId
-        lighting = Task {
-            guard (try? await Task.sleep(for: .milliseconds(1800))) != nil else { return }
-            lit = nil
-        }
     }
 
     // MARK: Windows
@@ -337,7 +335,7 @@ public final class ConversationVisit {
         isAtNewest = window.isLive && opening == .newest
         line = line.showing(
             window.timeline.image?.rows ?? [], seesNewest: isAtNewest && isWatched)
-        if isJump, case .message(let messageId) = opening { light(messageId) }
+        if isJump, case .message(let messageId) = opening { light.fall(on: messageId) }
     }
 
     /// Without a journey nobody waits for it: the conversation is opening, or the reader came to the
@@ -379,17 +377,5 @@ public final class ConversationVisit {
             try? await follow()
             try? await Task.sleep(for: .milliseconds(500))
         }
-    }
-}
-
-extension ConversationWindow {
-    /// Whether it can take the place of another window without anything missing for a moment.
-    fileprivate var isReady: Bool {
-        timeline.closedReason != nil || (timeline.image != nil && reading != nil)
-    }
-
-    fileprivate func has(_ place: ListPlace) -> Bool {
-        guard case .message(let messageId) = place else { return true }
-        return timeline.image?.rows.contains { $0.id == .message(messageId) } == true
     }
 }

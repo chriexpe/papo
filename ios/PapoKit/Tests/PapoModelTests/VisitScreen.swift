@@ -4,8 +4,8 @@ import PapoFFI
 
 @testable import PapoModel
 
-/// Stands in for the list on screen: it shows ten rows, opens where the visit says, and goes where
-/// it is sent at once.
+/// Stands in for the list on screen: it opens where the visit says, and goes where it is sent at
+/// once.
 @MainActor
 final class VisitScreen {
     enum Place: Equatable {
@@ -18,6 +18,11 @@ final class VisitScreen {
         didSet { draw() }
     }
 
+    /// How many rows it shows. Fewer with a keyboard under them.
+    var rowsThatFit = 10 {
+        didSet { draw() }
+    }
+
     /// Whether the list opened. Scrolling it before that leads nowhere.
     var hasDrawn: Bool { drawnRevision != nil }
 
@@ -27,7 +32,8 @@ final class VisitScreen {
     private let visit: ConversationVisit
     private var window: ConversationWindow?
     private var drawnRevision: Int?
-    private var moves = 0
+    /// The last one that it made.
+    private var made: ListMove?
 
     init(_ visit: ConversationVisit) {
         self.visit = visit
@@ -46,10 +52,10 @@ final class VisitScreen {
                 if stage.window !== window {
                     window = stage.window
                     drawnRevision = nil
-                    moves = 0
+                    made = nil
                     place = .at(stage.opening)
-                } else if let move = visit.move, move.number > moves {
-                    moves = move.number
+                } else if let move = visit.move, move != made {
+                    made = move
                     place = .at(move.place)
                 } else if window?.timeline.image?.revision != drawnRevision {
                     draw()
@@ -67,16 +73,20 @@ final class VisitScreen {
         let first =
             switch place {
             case .oldest: 0
-            case .at(.newest): max(0, count - 10)
+            case .at(.newest): max(0, count - rowsThatFit)
             case .at(.message(let id)):
-                min(image.rows.firstIndex { $0.id == .message(id) } ?? 0, max(0, count - 10))
+                min(
+                    image.rows.firstIndex { $0.id == .message(id) } ?? 0,
+                    max(0, count - rowsThatFit))
             }
         let places = image.rows.enumerated().map { index, row in
             RowPlace(index: index, id: row.id, top: Double(index), bottom: Double(index + 1))
         }
         let shown = ShownRows(
-            of: places, visible: Double(first)..<Double(first + 10), covered: 0)
-        visit.drew(image, shown, atEnd: first + 10 >= count, in: window)
+            of: places, visible: Double(first)..<Double(first + rowsThatFit), coveredAbove: 0,
+            coveredBelow: 0)
+        visit.drew(
+            image, shown, atEnd: first + rowsThatFit >= count, after: made, in: window)
     }
 }
 

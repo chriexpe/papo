@@ -5,6 +5,8 @@ import UIKit
 
 final class CoverWatch {
     private weak var page: UIViewController?
+    /// Where the page is, or was. What fills the whole screen takes the page out of it.
+    private weak var window: UIWindow?
     /// Called with the first look and whenever it changes.
     private let changed: (_ isObscured: Bool) -> Void
     private var wasObscured: Bool?
@@ -15,10 +17,11 @@ final class CoverWatch {
     }
 
     private var isObscured: Bool {
-        page?.viewIfLoaded?.window?.rootViewController?.presentedViewController != nil
+        window?.rootViewController?.presentedViewController != nil
     }
 
     func look() {
+        if let window = page?.viewIfLoaded?.window { self.window = window }
         let isObscured = isObscured
         guard isObscured != wasObscured else { return }
         wasObscured = isObscured

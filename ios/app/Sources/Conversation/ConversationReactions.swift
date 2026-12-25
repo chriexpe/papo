@@ -5,26 +5,30 @@ import PapoFFI
 import PapoModel
 import SwiftUI
 
+private var refusal: String { String(localized: "Couldn’t react to the message.") }
+
 @Observable
 final class ConversationReactions {
     fileprivate struct Shown: Identifiable {
-        let message: MessageRow
+        let held: HeldMessage
         let emoji: FfiReactionEmoji
 
-        var id: String { message.id }
+        var id: String { held.id }
     }
 
     /// Whose people the panel shows; nil while it is closed.
     fileprivate var shown: Shown?
     /// What the emoji chosen in the panel with all of them is for; nil while that is closed.
-    fileprivate var choosing: MessageRow?
+    fileprivate var choosing: HeldMessage?
     /// Whose profile shows in the panel; nil while it shows its list.
     fileprivate var person: String?
     fileprivate let pictures = QuickPictures()
 
-    /// `standing` is that of the conversation with `person`, who is nil in a channel.
+    /// `standing` is that of the conversation with `person`, who is nil in a channel. `window` gives the
+    /// one on the screen.
     func actions(
-        of account: OpenAccount, with person: String?, allowances: MessageAllowances,
+        of account: OpenAccount, with person: String?,
+        in window: @escaping () -> ConversationWindow?, allowances: MessageAllowances,
         standing: DirectStanding, outcomes: Outcomes
     ) -> ReactionActions {
         ReactionActions(
@@ -33,15 +37,17 @@ final class ConversationReactions {
                 standing.barrier(with: person) == nil && allowances.mayToggle(reaction)
             },
             toggle: { emoji, message in
-                outcomes.tellIfRefused {
+                outcomes.attempt(orReport: refusal) {
                     try await account.session.toggleReaction(emoji, on: message)
                 }
             },
-            choose: { [weak self] message in self?.choosing = message },
+            choose: { [weak self] message in
+                self?.choosing = HeldMessage(message, in: window())
+            },
             view: { [weak self] message, emoji in
                 guard let emoji = emoji ?? message.reactions.first?.emoji else { return }
                 self?.person = nil
-                self?.shown = Shown(message: message, emoji: emoji)
+                self?.shown = Shown(held: HeldMessage(message, in: window()), emoji: emoji)
             })
     }
 }
@@ -76,16 +82,15 @@ private struct MessageReactions: ViewModifier {
         content
             .sheet(item: $reactions.shown) { shown in
                 ReactorsPanel(
-                    row: current(shown.message) ?? shown.message, emoji: shown.emoji,
-                    account: account, actions: actions, person: $reactions.person,
-                    talkingTo: talkingTo
+                    row: shown.held.row(in: window), emoji: shown.emoji, account: account,
+                    actions: actions, person: $reactions.person, talkingTo: talkingTo
                 ) { reactions.shown = nil }
             }
-            .sheet(item: $reactions.choosing) { message in
+            .sheet(item: $reactions.choosing) { held in
                 ReactionEmojiPanel(account: account) { emoji in
                     reactions.choosing = nil
-                    let message = current(message) ?? message
-                    model.outcomes.tellIfRefused {
+                    let message = held.row(in: window)
+                    model.outcomes.attempt(orReport: refusal) {
                         try await account.session.addReaction(emoji, on: message)
                     }
                 }
@@ -93,11 +98,11 @@ private struct MessageReactions: ViewModifier {
             .onChange(of: nobodyIsLeft) { _, nobodyIsLeft in
                 if nobodyIsLeft { reactions.shown = nil }
             }
-            .onChange(of: reactions.choosing.map(isGone) ?? false) { _, isGone in
+            .onChange(of: reactions.choosing?.isGone(from: window) ?? false) { _, isGone in
                 if isGone { reactions.choosing = nil }
             }
             .onChange(of: account.ownReactions.refusals[channelId]) {
-                model.outcomes.reportRefusedReaction()
+                model.outcomes.report(refusal)
             }
             .task(id: reactions.pictures.needed(by: account, scale: scale)) {
                 await reactions.pictures.prepare(
@@ -105,38 +110,10 @@ private struct MessageReactions: ViewModifier {
             }
     }
 
-    /// Nil when the message is not in the window any more.
-    private func current(_ message: MessageRow) -> MessageRow? {
-        window?.timeline.image?.rows.lazy.compactMap(\.message).first { $0.id == message.id }
-    }
-
-    /// Whether the message is gone, or the whole conversation. Not while it is read again.
-    private func isGone(_ message: MessageRow) -> Bool {
-        guard let timeline = window?.timeline else { return false }
-        guard timeline.closedReason == nil else { return true }
-        return timeline.image != nil && current(message) == nil
-    }
-
     /// Whether the panel of those who reacted has nothing left to be about. Not while somebody looks
     /// at a profile, who then comes back to an empty list.
     private var nobodyIsLeft: Bool {
-        guard reactions.person == nil, let shown = reactions.shown else { return false }
-        return isGone(shown.message) || current(shown.message)?.reactions.isEmpty == true
-    }
-}
-
-extension Outcomes {
-    fileprivate func tellIfRefused(_ change: @escaping () async throws -> Void) {
-        Task {
-            do {
-                try await change()
-            } catch {
-                reportRefusedReaction()
-            }
-        }
-    }
-
-    fileprivate func reportRefusedReaction() {
-        report(String(localized: "Couldn’t react to the message."))
+        guard reactions.person == nil, let held = reactions.shown?.held else { return false }
+        return held.isGone(from: window) || held.row(in: window).reactions.isEmpty
     }
 }

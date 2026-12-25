@@ -87,12 +87,32 @@ import XCTest
     private func answerWithASwipe(_ message: XCUIElement) throws {
         swipe(message, from: 0.8, to: 0.4)
         try see("answering", named("reply-bar"))
+        try lookAgain(at: message)
         named("send").tap()
         try see("answer sent", named("open-original"))
         XCTAssert(named("reply-bar").waitForNonExistence(timeout: patience), "the reply ends")
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the answer arrives")
         keep("answer arrived")
+    }
+
+    /// Reads what is answered once more, from an emoji search that lies over it.
+    private func lookAgain(at message: XCUIElement) throws {
+        named("emoji").tap()
+        let search = named("emoji-search")
+        try see("every emoji while answering", search)
+        search.tap()
+        expect("a search pulls the panel over the message") {
+            search.frame.minY < message.frame.maxY
+        }
+        keep("emoji search over the message")
+        named("reply-bar").tap()
+        expect("the panel makes room for the message") {
+            search.frame.minY > message.frame.maxY
+        }
+        try see("message that is answered", message)
+        named("emoji").tap()
+        XCTAssert(search.waitForNonExistence(timeout: patience), "the panel closes")
     }
 
     /// Moves a finger along the first line of `message`, between two parts of the screen's width.

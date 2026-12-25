@@ -564,6 +564,16 @@
         }
       }
     },
+    "Block" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear"
+          }
+        }
+      }
+    },
     "Busy" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -860,6 +870,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para adicionar %lld arquivos."
+          }
+        }
+      }
+    },
+    "Couldn’t block them." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para bloquear."
           }
         }
       }
@@ -1164,6 +1184,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para trocar de conta."
+          }
+        }
+      }
+    },
+    "Couldn’t unblock them." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para desbloquear."
           }
         }
       }
@@ -2318,6 +2348,16 @@
         }
       }
     },
+    "Profile" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil"
+          }
+        }
+      }
+    },
     "Queued · saved on this device" : {
       "localizations" : {
         "pt-BR" : {
@@ -3041,6 +3081,26 @@
         }
       }
     },
+    "Unblock" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear"
+          }
+        }
+      }
+    },
+    "Unblock %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear %@"
+          }
+        }
+      }
+    },
     "Unencrypted connection." : {
       "localizations" : {
         "pt-BR" : {
@@ -3166,17 +3226,6 @@
         }
       }
     },
-    "View profile" : {
-      "comment" : "Said by VoiceOver",
-      "localizations" : {
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver perfil"
-          }
-        }
-      }
-    },
     "View reactions" : {
       "localizations" : {
         "pt-BR" : {
@@ -3245,6 +3294,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você já adicionou %@."
+          }
+        }
+      }
+    },
+    "You blocked %@." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você bloqueou %@."
+          }
+        }
+      }
+    },
+    "You can’t message %@." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você não pode mandar mensagem para %@."
           }
         }
       }

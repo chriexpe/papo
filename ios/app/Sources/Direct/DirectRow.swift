@@ -1,5 +1,5 @@
 //! One direct conversation in Direct's list: who it is with, and what was not read yet. A tap opens
-//! it, and one on the picture the person's profile.
+//! it, and one on the picture the person's profile. Holding it offers what can be done about them.
 
 import PapoFFI
 import PapoModel
@@ -29,15 +29,31 @@ struct DirectRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("direct-row")
-        .accessibilityActions {
-            if let account { Button("View profile") { showProfile(account) } }
-        }
+        .accessibilityActions { offers(account) }
         .overlay(alignment: .leading) {
             if let account {
                 // As high as the row, and as far as the name.
                 Color.clear
                     .frame(width: 62)
                     .leading(to: conversation.userId) { _ in showProfile(account) }
+            }
+        }
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 14, style: .continuous))
+        .contextMenu { offers(account) }
+    }
+
+    /// Whoever is blocked leaves the list at once, so nobody is unblocked here.
+    @ViewBuilder private func offers(_ account: OpenAccount?) -> some View {
+        if let account {
+            Button {
+                showProfile(account)
+            } label: {
+                Label("Profile", image: "user")
+            }
+            Button {
+                model.setBlocked(true, conversation.userId, by: account)
+            } label: {
+                Label("Block", image: "block")
             }
         }
     }

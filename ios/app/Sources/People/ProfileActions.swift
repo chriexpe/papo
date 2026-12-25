@@ -1,4 +1,5 @@
-//! What a profile offers: writing to the person, and their username for someone else.
+//! What a profile offers: writing to the person, their username for someone else, and blocking them.
+//! What went wrong is said here: the pill that says such things elsewhere lies under the panel.
 
 import PapoFFI
 import PapoModel
@@ -8,25 +9,30 @@ struct ProfileActions: View {
     let account: OpenAccount
     let userId: String
     let username: String
-    let canTalk: Bool
+    /// Whether their direct conversation is under the panel already.
+    let isTalking: Bool
     let close: () -> Void
 
     @Environment(AppModel.self) private var model
-    /// Opens the conversation. It ends with the page: whoever went on does not want to land there.
-    @State private var opening: Task<Void, Never>?
-    @State private var problem: FeedbackLine?
+    @State private var opener = ConversationOpener()
+    @State private var blockProblem: FeedbackLine?
     @State private var isCopied = false
 
+    private var isYou: Bool { userId == account.id.userId }
+    private var isBlocked: Bool { account.blocks.contains(userId) }
+
     var body: some View {
+        // The server refuses a message to somebody whom the account blocks.
+        let canTalk = !isTalking && !isYou && !isBlocked
         VStack(alignment: .leading, spacing: 0) {
             if canTalk {
                 Button(action: talk) {
                     ActionRow(icon: "chat", name: Text("Message @\(username)")) {
-                        if opening != nil { ProgressView() }
+                        if opener.person != nil { ProgressView() }
                     }
                 }
                 .buttonStyle(.plain)
-                .disabled(opening != nil)
+                .disabled(opener.person != nil)
                 .accessibilityIdentifier("message-person")
                 .blockRow(isLast: false)
             }
@@ -37,40 +43,64 @@ struct ProfileActions: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("copy-username")
-            .blockRow(isFirst: !canTalk)
-            if let problem {
-                FeedbackLineView(line: problem, tryAgain: talk)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 10)
+            .blockRow(isFirst: !canTalk, isLast: isYou)
+            if !isYou { block.blockRow(isFirst: false) }
+            if let problem = opener.problem {
+                line(problem, tryAgain: talk)
+            }
+            if let blockProblem {
+                line(blockProblem, tryAgain: changeBlock)
             }
         }
-        .onDisappear { opening?.cancel() }
+        .onDisappear { opener.cancel() }
         .task(id: isCopied) {
             guard isCopied, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
             isCopied = false
         }
     }
 
+    /// Acts at once: it can be taken back in the same place.
+    private var block: some View {
+        let isChanging = account.blocks.isChanging(userId)
+        return Button(action: changeBlock) {
+            ActionRow(
+                icon: "block",
+                name: isBlocked
+                    ? Text("Unblock").foregroundStyle(Color.papoLink) : Text("Block")
+            ) {
+                if isChanging { ProgressView() }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(isChanging)
+        .accessibilityIdentifier(isBlocked ? "unblock-person" : "block-person")
+    }
+
+    private func line(_ problem: FeedbackLine, tryAgain: @escaping () -> Void) -> some View {
+        FeedbackLineView(line: problem, tryAgain: tryAgain)
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+    }
+
     private func talk() {
-        problem = nil
-        opening = Task {
-            defer { opening = nil }
+        opener.open(with: userId, of: account, in: model, close: close)
+    }
+
+    /// Goes on when the panel closes: the person decided it.
+    private func changeBlock() {
+        let blocks = !isBlocked
+        blockProblem = nil
+        Task {
             do {
-                let channelId = try await model.direct.open(with: userId, from: account.session)
-                close()
-                model.navigation.open(.conversation(account: account.id, channelId: channelId))
-            } catch is CancellationError {
-                // The person went on.
-            } catch OpeningDirectFailure.refused {
-                problem = FeedbackLine(text: "You can’t message them.")
+                try await model.direct.setBlocked(blocks, userId, by: account)
             } catch {
-                problem = FeedbackLine(
-                    text: "Couldn’t open the conversation.", action: .tryAgain)
+                blockProblem = FeedbackLine(
+                    text: blocks ? "Couldn’t block them." : "Couldn’t unblock them.",
+                    action: .tryAgain)
             }
         }
     }
 
-    /// Said in the row itself: the pill that says such things elsewhere lies under the panel.
     private func copy() {
         UIPasteboard.general.string = username
         isCopied = true

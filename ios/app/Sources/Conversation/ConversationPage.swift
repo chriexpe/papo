@@ -20,6 +20,7 @@ struct ConversationPage: View {
 
     @State private var visit: ConversationVisit
     @State private var allowances: MessageAllowances
+    @State private var standing: DirectStanding
     /// The channel or person as last listed: they keep their name on screen after they are gone.
     @State private var subject: ConversationSubject?
     @State private var topicShown = false
@@ -51,6 +52,7 @@ struct ConversationPage: View {
                 session: account.session, channelId: channelId, at: message))
         _allowances = State(
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
+        _standing = State(initialValue: DirectStanding(of: account, channelId: channelId))
         _pins = State(initialValue: ConversationPins(of: account, channelId: channelId))
     }
 
@@ -58,7 +60,7 @@ struct ConversationPage: View {
         if let channel = account.channels.channels.first(where: { $0.id == channelId }) {
             return .channel(channel)
         }
-        return model.direct[account.id, channelId].map { .person(name: $0.shownName) }
+        return model.direct[account.id, channelId].map(ConversationSubject.init)
     }
 
     /// Whether every channel and direct conversation of the account is known.
@@ -94,7 +96,7 @@ struct ConversationPage: View {
             .messageDeletion($deleting, in: channelId, of: account)
             .messageReactions(
                 reactions, in: channelId, of: account, window: visit.stage?.window,
-                actions: actions.reactions
+                actions: actions.reactions, talkingTo: subject?.person
             )
             .pinnedMessages(
                 pins, in: subject, isGone: !content.canBeWrittenIn, of: account, actions: actions
@@ -104,6 +106,7 @@ struct ConversationPage: View {
             .peoplePanel($people)
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
+            .task(id: subject?.person) { await standing.follow(subject?.person) }
             .onChange(of: listed, initial: true) {
                 if let listed { subject = listed }
             }
@@ -151,7 +154,9 @@ struct ConversationPage: View {
     }
 
     @ViewBuilder private func notice(_ content: ConversationContent) -> some View {
-        if content == .messages {
+        // When the two cannot write to each other, the bar in the field's place says so.
+        let isBarred = standing.barrier(with: subject?.person) != nil
+        if content == .messages || (isBarred && !content.canBeWrittenIn) {
             Color.clear.allowsHitTesting(false)
         } else {
             ConversationNotice(content: content, subject: subject) { visit.retry() }
@@ -161,7 +166,10 @@ struct ConversationPage: View {
     /// Also there when nothing can be written, because the messages hang on it.
     private func foot(_ content: ConversationContent) -> some View {
         VStack(spacing: 0) {
-            if let composer, content.canBeWrittenIn {
+            if let person = subject?.person, let barrier = standing.barrier(with: person) {
+                BlockedBar(
+                    barrier: barrier, person: person, name: subject?.name ?? "", account: account)
+            } else if let composer, content.canBeWrittenIn {
                 ComposerBar(
                     composer: composer, prompt: subject?.prompt ?? "", typing: typing,
                     isWriting: $isWriting, target: $target
@@ -278,8 +286,9 @@ struct ConversationPage: View {
 
     private var actions: MessageActions {
         MessageActions(
-            allowed: { [allowances, pins] message in
-                allowances.actions(for: message, pinned: pins.messages.holds(message.id))
+            allowed: { [allowances, pins, standing, person = subject?.person] message in
+                guard standing.barrier(with: person) == nil else { return nil }
+                return allowances.actions(for: message, pinned: pins.messages.holds(message.id))
             },
             reply: { message in
                 composer?.answer(message, notifying: account.replyDefault.notifiesAuthor)
@@ -330,8 +339,7 @@ struct ConversationPage: View {
     /// Without somebody, everyone on the server.
     private func showPeople(_ person: String? = nil) {
         people = PeopleShown(
-            account: account, person: person,
-            talkingTo: model.direct[account.id, channelId]?.userId)
+            account: account, person: person, talkingTo: subject?.person)
     }
 
     /// Gives the field the focus. `subject` is what is written about from now on. VoiceOver would not

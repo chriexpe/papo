@@ -1,5 +1,5 @@
-//! Opening the direct conversation with someone, from their profile. The server opens it or brings
-//! back one that was closed; it can show once the list has it.
+//! Opening the direct conversation with someone. The server opens it or brings back one that was
+//! closed; it can show once the list has it.
 
 import Observation
 public import PapoFFI
@@ -68,7 +68,8 @@ extension DirectList {
 }
 
 extension FfiError {
-    fileprivate var isBlocked: Bool {
+    /// Whether the server refused because one of the two blocks the other.
+    var isBlocked: Bool {
         if case .Request(.problem(_, .directMessageBlocked)) = self { true } else { false }
     }
 }

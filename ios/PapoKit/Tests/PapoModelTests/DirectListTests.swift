@@ -7,35 +7,6 @@ import Testing
 // One after another: each holds a server and a client, and a process may open only so many files.
 @MainActor
 @Suite(.serialized) struct DirectListTests {
-    /// Everything that Direct looks at, followed as the app does.
-    @MainActor
-    private struct Direct {
-        let accounts: Accounts
-        let list = DirectList()
-        let open = OpenAccounts()
-
-        var content: DirectContent { list.content(of: accounts, open: open) }
-        var ids: [String] { list.conversations.map(\.channelId) }
-        var count: String? { list.badge(open: open).count }
-    }
-
-    private func withDirect(
-        _ proof: FfiProductionProof, body: @MainActor (Direct) async throws -> Void
-    ) async throws {
-        let direct = Direct(accounts: Accounts(client: try proof.client()))
-        #expect(direct.content == .loading)
-        let saved = Task { try await direct.accounts.follow() }
-        let opening = Task { await direct.open.follow(direct.accounts) }
-        let listing = Task { await direct.list.follow(direct.accounts) }
-        try await body(direct)
-        listing.cancel()
-        await listing.value
-        opening.cancel()
-        await opening.value
-        saved.cancel()
-        try await saved.value
-    }
-
     // MARK: The list
 
     @Test(.timeLimit(.minutes(1)))

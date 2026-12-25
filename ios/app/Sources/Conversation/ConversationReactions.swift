@@ -47,12 +47,12 @@ extension View {
     /// Shows and tells what `reactions` cannot by itself. `window` is the one on the screen.
     func messageReactions(
         _ reactions: ConversationReactions, in channelId: String, of account: OpenAccount,
-        window: ConversationWindow?, actions: ReactionActions
+        window: ConversationWindow?, actions: ReactionActions, talkingTo: String?
     ) -> some View {
         modifier(
             MessageReactions(
                 reactions: reactions, channelId: channelId, account: account, window: window,
-                actions: actions))
+                actions: actions, talkingTo: talkingTo))
     }
 }
 
@@ -62,6 +62,8 @@ private struct MessageReactions: ViewModifier {
     let account: OpenAccount
     let window: ConversationWindow?
     let actions: ReactionActions
+    /// The other person of a direct conversation, whose profile needs no way to it.
+    let talkingTo: String?
 
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var scale
@@ -73,7 +75,7 @@ private struct MessageReactions: ViewModifier {
                 ReactorsPanel(
                     row: current(shown.message) ?? shown.message, emoji: shown.emoji,
                     account: account, actions: actions, person: $reactions.person,
-                    talkingTo: model.direct[account.id, channelId]?.userId
+                    talkingTo: talkingTo
                 ) { reactions.shown = nil }
             }
             .onChange(of: nobodyIsLeft) { _, nobodyIsLeft in

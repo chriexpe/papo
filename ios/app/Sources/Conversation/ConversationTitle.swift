@@ -73,7 +73,7 @@ struct ConversationTitle: View {
     private var words: some View {
         Group {
             switch subject {
-            case .person(let name):
+            case .person(_, let name):
                 Text("Direct conversation with \(Text(verbatim: name)).")
             case .channel(let channel) where channel.topic?.isEmpty == false:
                 Text(verbatim: channel.topic ?? "")

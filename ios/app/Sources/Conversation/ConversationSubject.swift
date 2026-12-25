@@ -5,13 +5,22 @@ import SwiftUI
 
 enum ConversationSubject: Equatable {
     case channel(FfiChannelItem)
-    case person(name: String)
+    case person(id: String, name: String)
+
+    init(_ conversation: FfiDirectMessageItem) {
+        self = .person(id: conversation.userId, name: conversation.shownName)
+    }
 
     var name: String {
         switch self {
         case .channel(let channel): channel.name ?? ""
-        case .person(let name): name
+        case .person(_, let name): name
         }
+    }
+
+    /// Whom a direct conversation is with.
+    var person: String? {
+        if case .person(let id, _) = self { id } else { nil }
     }
 
     /// In the empty text field.

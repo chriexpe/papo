@@ -86,8 +86,9 @@ try {
     }
     # Apply the same Windows parser minimum to test installers and releases.
     foreach ($parser in 'qtdemux','h264parse') {
-        & $probe --exists --atleast-version=1.28.9 $parser
-        if ($LASTEXITCODE) { throw "Staged $parser requires GStreamer 1.28.9 or newer" }
+        & $probe --exists --atleast-version=1.28.10 $parser
+        if ($LASTEXITCODE) { throw "Staged $parser requires GStreamer 1.28.10 or newer" }
+        Write-Output "Staged $parser passed the GStreamer 1.28.10 minimum version check"
     }
 } finally {
     foreach ($name in $original.Keys) { [Environment]::SetEnvironmentVariable($name, $original[$name]) }

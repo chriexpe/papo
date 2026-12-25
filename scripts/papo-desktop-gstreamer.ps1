@@ -1,8 +1,8 @@
 # Install the same MSVC runtime and headers for the Windows check and release jobs.
 # The development installation includes the runtime, plugins and pkg-config.
 $ErrorActionPreference = 'Stop'
-$version = '1.28.9'
-$sha256 = 'ce4008705e8c6fe92803535b82fb3d6551e183f438e6ef26682ac4d0aca61076'
+$version = '1.28.10'
+$sha256 = '7c43ad886d746267f818e84aeaddafca1f7d41099a35ef0762b7bef181d3df11'
 $name = "gstreamer-1.0-msvc-x86_64-$version.exe"
 $setup = Join-Path $env:RUNNER_TEMP $name
 $root = Join-Path $env:RUNNER_TEMP 'gstreamer'

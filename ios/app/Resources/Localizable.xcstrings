@@ -678,6 +678,16 @@
         }
       }
     },
+    "Animate GIFs and emoji" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animar GIFs e emojis"
+          }
+        }
+      }
+    },
     "APP" : {
       "comment" : "Badge after the name of an app that posted a message",
       "localizations" : {
@@ -1675,6 +1685,16 @@
         }
       }
     },
+    "Couldn’t save this setting." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar este ajuste."
+          }
+        }
+      }
+    },
     "Couldn’t save this video. Try again." : {
       "localizations" : {
         "pt-BR" : {
@@ -1858,6 +1878,16 @@
         }
       }
     },
+    "Description when opening a channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descrição ao abrir o canal"
+          }
+        }
+      }
+    },
     "Direct" : {
       "comment" : "A place in the bar below, and its title: the direct messages",
       "localizations" : {
@@ -2004,6 +2034,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Encerra a sessão de @%@ neste aparelho."
+          }
+        }
+      }
+    },
+    "Enter to send" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter para enviar"
           }
         }
       }
@@ -2320,6 +2360,17 @@
         }
       }
     },
+    "In the card" : {
+      "comment" : "How a link is drawn whose card shows below it",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cartão"
+          }
+        }
+      }
+    },
     "In the conversation" : {
       "localizations" : {
         "pt-BR" : {
@@ -2436,6 +2487,16 @@
         }
       }
     },
+    "Links that have a card" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links que têm cartão"
+          }
+        }
+      }
+    },
     "Load more people" : {
       "localizations" : {
         "pt-BR" : {
@@ -2452,6 +2513,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregar notificações anteriores"
+          }
+        }
+      }
+    },
+    "Loading" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando"
           }
         }
       }
@@ -2568,6 +2639,16 @@
         }
       }
     },
+    "Media" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mídia"
+          }
+        }
+      }
+    },
     "Media unavailable" : {
       "localizations" : {
         "pt-BR" : {
@@ -2596,6 +2677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mencionar %@"
+          }
+        }
+      }
+    },
+    "Mention when replying" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mencionar ao responder"
           }
         }
       }
@@ -2841,6 +2932,17 @@
         }
       }
     },
+    "New replies start with @ on. Follows your account on %@." : {
+      "comment" : "The server's name",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novas respostas começam com @ ligado. Segue sua conta em %@."
+          }
+        }
+      }
+    },
     "No channel description yet." : {
       "localizations" : {
         "pt-BR" : {
@@ -2942,6 +3044,16 @@
         }
       }
     },
+    "Not connected" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem conexão"
+          }
+        }
+      }
+    },
     "Not met yet" : {
       "comment" : "VoiceOver, for the rule under a new password",
       "localizations" : {
@@ -3035,6 +3147,16 @@
         }
       }
     },
+    "Off, a GIF moves only when you open it" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligado, um GIF só se move quando você o abre"
+          }
+        }
+      }
+    },
     "Offline" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -3074,6 +3196,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ligado"
+          }
+        }
+      }
+    },
+    "One line" : {
+      "comment" : "How a link is drawn whose card shows below it",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma linha"
           }
         }
       }
@@ -4201,6 +4334,16 @@
         }
       }
     },
+    "Shows for six seconds" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aparece por seis segundos"
+          }
+        }
+      }
+    },
     "Sign in" : {
       "localizations" : {
         "pt-BR" : {
@@ -4280,6 +4423,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Algo deu errado."
+          }
+        }
+      }
+    },
+    "Space for videos you’ve watched. Bigger videos still play." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaço para vídeos que você assistiu. Vídeos maiores ainda tocam."
           }
         }
       }
@@ -4394,6 +4547,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os GIFs que você envia aparecem aqui."
+          }
+        }
+      }
+    },
+    "The keyboard’s return key sends" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tecla de retorno do teclado envia"
           }
         }
       }
@@ -4797,6 +4960,16 @@
         }
       }
     },
+    "Video storage" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Armazenamento de vídeos"
+          }
+        }
+      }
+    },
     "View reactions" : {
       "localizations" : {
         "pt-BR" : {
@@ -4817,12 +4990,12 @@
         }
       }
     },
-    "What shows while you read" : {
+    "When writing" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O que aparece durante a leitura"
+            "value" : "Ao escrever"
           }
         }
       }
@@ -4838,12 +5011,33 @@
         }
       }
     },
+    "Whole" : {
+      "comment" : "How a link is drawn whose card shows below it",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inteiro"
+          }
+        }
+      }
+    },
     "Without metadata" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem metadados"
+          }
+        }
+      }
+    },
+    "Writing, reading, media" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escrita, leitura, mídia"
           }
         }
       }

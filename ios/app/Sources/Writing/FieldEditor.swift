@@ -21,6 +21,9 @@ final class FieldEditor: NSObject {
         let looks: Looks
     }
 
+    /// What the return key does in place of breaking the line. Nil when it breaks it.
+    var returned: (() -> Void)?
+
     private weak var view: WritingView?
     private var composer: Composer?
     private var looks: Looks?
@@ -113,6 +116,18 @@ final class FieldEditor: NSObject {
 }
 
 extension FieldEditor: UITextViewDelegate {
+    /// The return key arrives here as the line break that it would write. A break inside a longer text
+    /// was pasted, and one that an input method asks for ends its word.
+    func textView(
+        _ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String
+    ) -> Bool {
+        guard text == "\n", !isShowing, let returned, let view, view.markedTextRange == nil,
+            !view.isBreakingLine
+        else { return true }
+        returned()
+        return false
+    }
+
     func textViewDidChange(_ textView: UITextView) {
         guard !isShowing, let view, let composer else { return }
         let undoing = view.undoManager

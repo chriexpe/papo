@@ -11,6 +11,8 @@ struct ConversationPage: View {
     private let channelId: String
     /// Nil once the session is closed, just before the page goes.
     private let composer: Composer?
+    /// Whether the page was opened for one message, which nothing should lie over.
+    private let isForMessage: Bool
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -47,6 +49,7 @@ struct ConversationPage: View {
     init(account: OpenAccount, channelId: String, message: ConversationGoal?) {
         self.account = account
         self.channelId = channelId
+        isForMessage = message != nil
         composer = try? account.composers.composer(for: channelId)
         _visit = State(
             initialValue: ConversationVisit(
@@ -88,6 +91,7 @@ struct ConversationPage: View {
                 Color.clear.frame(height: ConversationTitle.room)
             }
             .shaded(by: search)
+            .descriptionOnOpening(of: subject, isWanted: showsDescription, isShown: $topicShown)
             .overlay(alignment: .top) { header }
             .screenColour(.papoContent)
             .askingToSendTwice($unconfirmed) { unsent.sendAgain($0, accepting: .mayDuplicate) }
@@ -136,6 +140,8 @@ struct ConversationPage: View {
         phase == .active && !isOutOfSight && !isObscured && !panel.isTall
             && !search.isOpen
     }
+
+    private var showsDescription: Bool { model.settings.showsDescription && !isForMessage }
 
     // MARK: Layers
 

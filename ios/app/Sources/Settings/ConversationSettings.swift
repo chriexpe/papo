@@ -1,18 +1,53 @@
-//! The settings of the conversations.
+//! The settings of the conversations: what writing does, what shows while one is read, and what is made
+//! of the media and the links in it.
 
 import PapoModel
 import SwiftUI
 
 struct ConversationSettings: View {
+    let account: OpenAccount
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var settings = model.settings
         SettingsPage(name: SettingsPlace.conversations.name) {
+            Section("When writing") {
+                Toggle(isOn: $settings.sendsOnReturn) { SettingsLabel(.sendsOnReturn) }
+                    .settingsRow(.sendsOnReturn)
+                ReplyMentionRow(account: account).settingsRow(.mentionsWhenReplying)
+            }
             Section("In the conversation") {
                 Toggle(isOn: $settings.showsHourglass) { SettingsLabel(.showsHourglass) }
                     .settingsRow(.showsHourglass)
+                Toggle(isOn: $settings.showsDescription) { SettingsLabel(.showsDescription) }
+                    .settingsRow(.showsDescription)
             }
+            Section("Media") {
+                Toggle(isOn: $settings.animatesPictures) { SettingsLabel(.animatesPictures) }
+                    .settingsRow(.animatesPictures)
+                SettingsChoice(setting: .videoSpace, value: $settings.videoSpace) { $0.name }
+                SettingsChoice(setting: .cardLinks, value: $settings.cardLinks) { $0.name }
+            }
+        }
+    }
+}
+
+extension VideoSpace {
+    fileprivate var name: String {
+        switch self {
+        case .none: String(localized: "Off")
+        case .quarter, .half, .whole: Int64(bytes).formatted(.byteCount(style: .memory))
+        }
+    }
+}
+
+extension CardLinks {
+    fileprivate var name: String {
+        switch self {
+        case .whole: String(localized: "Whole")
+        case .oneLine: String(localized: "One line")
+        case .inCard: String(localized: "In the card")
         }
     }
 }

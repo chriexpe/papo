@@ -9,21 +9,40 @@ import Testing
 
     @Test func startsWithTheDefaults() throws {
         try withStore { store in
-            #expect(DeviceSettings(store: store).showsHourglass)
+            let settings = DeviceSettings(store: store)
+            #expect(settings.showsHourglass && settings.opensAtNewest && settings.animatesPictures)
+            #expect(!settings.sendsOnReturn && !settings.showsDescription)
+            #expect(settings.cardLinks == .inCard)
+            // The SDK's own, which it starts with.
+            #expect(settings.videoSpace.bytes == 512 * 1024 * 1024)
         }
     }
 
     @Test func aChoiceOutlivesTheApp() throws {
         try withStore { store in
-            DeviceSettings(store: store).showsHourglass = false
-            #expect(!DeviceSettings(store: store).showsHourglass)
+            let before = DeviceSettings(store: store)
+            before.showsHourglass = false
+            before.opensAtNewest = false
+            before.animatesPictures = false
+            before.sendsOnReturn = true
+            before.showsDescription = true
+            before.videoSpace = .none
+            before.cardLinks = .oneLine
+            let after = DeviceSettings(store: store)
+            #expect(!after.showsHourglass && !after.opensAtNewest && !after.animatesPictures)
+            #expect(after.sendsOnReturn && after.showsDescription)
+            #expect(after.videoSpace == .none && after.cardLinks == .oneLine)
         }
     }
 
     @Test func somethingElseUnderTheNameIsNoChoice() throws {
         try withStore { store in
             store.set("no", forKey: "settings.showsHourglass")
-            #expect(DeviceSettings(store: store).showsHourglass)
+            store.set("sideways", forKey: "settings.cardLinks")
+            store.set(300, forKey: "settings.videoSpaceMegabytes")
+            let settings = DeviceSettings(store: store)
+            #expect(settings.showsHourglass && settings.cardLinks == .inCard)
+            #expect(settings.videoSpace == .half)
         }
     }
 

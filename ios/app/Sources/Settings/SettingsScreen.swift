@@ -29,7 +29,7 @@ struct SettingsScreen: View {
     @ViewBuilder private func page(_ account: OpenAccount) -> some View {
         switch place {
         case .you: YouPage(account: account)
-        case .conversations: ConversationSettings()
+        case .conversations: ConversationSettings(account: account)
         }
     }
 }

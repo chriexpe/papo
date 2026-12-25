@@ -12,16 +12,22 @@ struct MessageField: View {
     /// What it says while it is empty.
     private let hint: String
     @Binding private var isWriting: Bool
+    /// What the return key does in place of breaking the line. Nil when it breaks it.
+    private let returned: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var editor = FieldEditor()
     private var squares = EmojiSquares()
 
-    init(composer: Composer, account: OpenAccount, hint: String, isWriting: Binding<Bool>) {
+    init(
+        composer: Composer, account: OpenAccount, hint: String, isWriting: Binding<Bool>,
+        returned: (() -> Void)?
+    ) {
         self.composer = composer
         self.account = account
         self.hint = hint
         _isWriting = isWriting
+        self.returned = returned
     }
 
     var body: some View {
@@ -33,7 +39,7 @@ struct MessageField: View {
             // A name stays one until its picture is there.
             shown: ShownText(of: composer.text, drawing: named.filter { pictures[$0.id] != nil }),
             looks: FieldEditor.Looks(fonts: fonts, pictures: pictures), hint: hint,
-            isWriting: $isWriting
+            isWriting: $isWriting, returned: returned
         )
         .overlay(alignment: .leading) {
             if composer.text.text.isEmpty { placeholder }
@@ -71,11 +77,15 @@ private struct WritingRoom: UIViewRepresentable {
     let looks: FieldEditor.Looks
     let hint: String
     @Binding var isWriting: Bool
+    let returned: (() -> Void)?
 
     func makeUIView(context: Context) -> WritingView { editor.makeView() }
 
     func updateUIView(_ view: WritingView, context: Context) {
         view.accessibilityLabel = hint
+        editor.returned = returned
+        let finishing: UIReturnKeyType = composer.edit == nil ? .send : .done
+        view.nameReturnKey(returned == nil ? .default : finishing)
         editor.show(shown, of: composer, in: looks, isWriting: $isWriting)
     }
 

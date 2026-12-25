@@ -31,13 +31,13 @@ public struct LinkCard: Sendable {
     /// When it was written, for a post.
     public let publishedAt: Date?
     public let footer: String?
-    /// Where the link leads, which the message's text leaves out then.
-    public let address: FfiCardAddress?
+    /// Where the link leads. See `beside`.
+    public private(set) var address: FfiCardAddress?
     /// What VoiceOver calls the page.
     public let spokenTitle: String?
     /// Those that the card has something for, from top to bottom. `more` is among them where the card
     /// may have to offer the rest: whether it does depends on its room.
-    public let parts: [Part]
+    public private(set) var parts: [Part]
 
     let source: FfiLinkCard
 
@@ -118,6 +118,16 @@ extension LinkCard {
             quoteFirst: details.mediaFromQuote, isUnderPicture: head == .onPicture
         )
         .filter { filled[$0] ?? true }
+    }
+
+    /// The card as it shows below a text that draws its link like this. Only one that leaves the link
+    /// out needs the card to say where that leads.
+    public func beside(_ links: CardLinks) -> LinkCard {
+        guard links != .inCard else { return self }
+        var card = self
+        card.address = nil
+        card.parts.removeAll { $0 == .address }
+        return card
     }
 
     /// Whether the card holds more than the row shows, given what of it had no room.

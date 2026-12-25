@@ -31,10 +31,9 @@ struct MovingEmoji: View {
     let account: OpenAccount
     let motion: EmojiMotion
 
-    @Environment(\.accessibilityPlayAnimatedImages) private var playsImages
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @AnimatesPictures private var animates
 
-    private var moves: Bool { playsImages && !reducesMotion && !motion.isPaused }
+    private var moves: Bool { animates && !motion.isPaused }
 
     var body: some View {
         MovingImage(

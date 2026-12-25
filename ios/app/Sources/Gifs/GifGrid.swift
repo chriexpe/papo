@@ -57,8 +57,7 @@ private struct GifTile: View {
     let pick: () -> Void
 
     @Environment(\.displayScale) private var scale
-    @Environment(\.accessibilityPlayAnimatedImages) private var playsImages
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @AnimatesPictures private var animates
     @State private var isSeen = false
 
     var body: some View {
@@ -102,7 +101,7 @@ private struct GifTile: View {
     }
 
     private var imageMotion: ImageMotion {
-        guard playsImages, !reducesMotion, isSeen else { return .still }
+        guard animates, isSeen else { return .still }
         return motion.isPaused ? .paused : .moving
     }
 }

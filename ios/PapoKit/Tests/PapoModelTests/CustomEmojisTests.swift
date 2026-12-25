@@ -20,7 +20,7 @@ import Testing
                 let id = try #require(state.messageIds.last)
                 try await proof.editMessage(server: .primary, id: id, content: ":cat:")
                 @MainActor func shown() -> MessageText? {
-                    state.image?.rows.last { $0.id == .message(id) }?.message?.text
+                    state.image?.rows.last { $0.id == .message(id) }?.message?.text[.whole]
                 }
                 try await eventually { shown()?.isLargeEmoji == true }
 

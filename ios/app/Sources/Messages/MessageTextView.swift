@@ -52,6 +52,8 @@ struct MessageBlocks: View {
         switch block {
         case .paragraph(let runs):
             paragraph(runs)
+        case .oneLine(let runs):
+            paragraph(runs).lineLimit(1)
         case .heading(let level, let runs):
             paragraph(runs)
                 .font(Self.headingFont(level))

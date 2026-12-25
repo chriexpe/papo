@@ -11,6 +11,8 @@ struct ResultCard: View {
     let actions: MessageActions
     let open: () -> Void
 
+    @Environment(AppModel.self) private var model
+
     private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
     var body: some View {
@@ -59,7 +61,9 @@ struct ResultCard: View {
     }
 
     @ViewBuilder private func words(of message: MessageRow) -> some View {
-        if message.hasWords, let words = message.snippet?.words(among: account.people) {
+        if message.hasWords(beside: model.settings.cardLinks),
+            let words = message.snippet?.words(among: account.people)
+        {
             Text(verbatim: words)
         } else if !message.hasContents {
             // What it has instead may still be on its way. Its line is kept for the reason why not.
@@ -71,8 +75,10 @@ struct ResultCard: View {
 }
 
 extension MessageRow {
-    /// Whether it says something that no card stands for.
-    fileprivate var hasWords: Bool { !hidesText && !text.blocks.isEmpty }
+    /// Whether there are words to show, when links with a card are drawn like this.
+    fileprivate func hasWords(beside links: CardLinks) -> Bool {
+        !hidesText && !text[links].blocks.isEmpty
+    }
 
     fileprivate var hasContents: Bool { !attachments.isEmpty || !previews.isEmpty }
 }

@@ -79,9 +79,18 @@ final class AppModel {
         async let direct: Void = direct.follow(self.accounts)
         async let shown: Void = shown.restore()
         async let search: Void = search.follow()
+        async let videoSpace: Void = followVideoSpace()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
-        _ = await (accounts, badges, open, direct, shown, search, leaving)
+        _ = await (accounts, badges, open, direct, shown, search, videoSpace, leaving)
+    }
+
+    /// Gives the videos that were played the room that the person chose, now and whenever it changes.
+    private func followVideoSpace() async {
+        for await space in Observations({ self.settings.videoSpace }) {
+            // It counts from then on, also when the videos that are too many cannot be deleted now.
+            try? await client.setVideoSpace(bytes: space.bytes)
+        }
     }
 
     /// Starts again from what is known then when following fails.

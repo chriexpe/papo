@@ -43,6 +43,11 @@ import Testing
         #expect(paragraph(text("[a link](javascript:alert)")).allSatisfy { $0.link == nil })
     }
 
+    @Test func nobodyCanWriteALinkThatOpensAProfile() throws {
+        let person = try #require(PersonLink.url(to: "ana"))
+        #expect(paragraph(text("[a link](\(person))")).allSatisfy { $0.link == nil })
+    }
+
     @Test func linesThatLookTheSameAreOneRun() {
         let runs = paragraph(text("a\nb\n**c**\nd"))
         #expect(runs.map(\.content) == [.text("a\nb\n"), .text("c"), .text("\nd")])

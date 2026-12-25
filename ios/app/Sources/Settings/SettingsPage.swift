@@ -58,6 +58,11 @@ extension View {
             listRowBackground(Color.papoRow)
         }
     }
+
+    /// A row that brings its own ground, or needs none.
+    func bareRow() -> some View {
+        listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+    }
 }
 
 private struct SettingsGround: View {

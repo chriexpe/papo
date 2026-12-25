@@ -13,6 +13,15 @@ public enum TypingLine: Equatable, Sendable {
     case one(name: String)
     /// Every name, in alphabetical order.
     case several(names: String)
+
+    /// Of one person, whose words are empty when they have none.
+    public init(name: String, phrase: String?) {
+        if let phrase, !phrase.isEmpty {
+            self = .phrase(name: name, phrase)
+        } else {
+            self = .one(name: name)
+        }
+    }
 }
 
 /// Whoever types in the conversations of one exact session. Another session gets a fresh object.
@@ -32,8 +41,7 @@ public final class Typing {
             return .several(names: sorted.joined(separator: ", "))
         }
         // Someone who took their words back has empty ones.
-        if let phrase = first.phrase, !phrase.isEmpty { return .phrase(name: names[0], phrase) }
-        return .one(name: names[0])
+        return TypingLine(name: names[0], phrase: first.phrase)
     }
 
     /// Follows them until the session ends or the task is cancelled. Nobody types after that.

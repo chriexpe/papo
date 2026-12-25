@@ -3,7 +3,7 @@
 import Foundation
 public import PapoFFI
 
-public enum ProfileText: CaseIterable, Sendable {
+public enum ProfileText: CaseIterable, Identifiable, Sendable {
     /// Shows in place of the username.
     case displayName
     /// Stands beside their presence.
@@ -11,6 +11,8 @@ public enum ProfileText: CaseIterable, Sendable {
     case about
     /// Follows their name while they type.
     case typingPhrase
+
+    public var id: Self { self }
 
     public var limit: TextLimit {
         switch self {

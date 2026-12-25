@@ -10,6 +10,8 @@ struct ProfileCard: View {
     /// Nil until it was read. The rest of the card is known before.
     let facts: FfiProfileItem?
     let account: OpenAccount
+    /// Whether a tap leads further, which the card then shows.
+    var isWay = false
 
     private static let pictureSide: CGFloat = 64
 
@@ -24,14 +26,14 @@ struct ProfileCard: View {
                         picture
                             .background { rim }
                             .padding(.top, -Self.pictureSide / 2)
-                        words
+                        wordsAndWay
                     }
                     .padding([.horizontal, .bottom], 14)
                 }
             } else {
                 HStack(spacing: 14) {
                     picture
-                    words
+                    wordsAndWay
                 }
                 .padding(14)
             }
@@ -58,6 +60,16 @@ struct ProfileCard: View {
         RoundedRectangle(cornerRadius: Self.pictureSide * 0.32 + 3, style: .continuous)
             .fill(Color.papoRow)
             .padding(-3)
+    }
+
+    private var wordsAndWay: some View {
+        HStack(spacing: 8) {
+            words
+            if isWay {
+                Spacer(minLength: 0)
+                Image(decorative: "chevron-right").foregroundStyle(Color.papoMuted)
+            }
+        }
     }
 
     private var words: some View {

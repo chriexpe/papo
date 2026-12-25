@@ -53,11 +53,11 @@ private struct PillOverField: ViewModifier {
     }
 }
 
-private struct TypingPill: View {
+struct TypingPill: View {
     let line: TypingLine
 
     var body: some View {
-        words
+        Text(verbatim: line.words)
             .font(.footnote)
             .foregroundStyle(Color.papoMuted)
             // Every name is there, on as many lines as that takes.
@@ -68,12 +68,14 @@ private struct TypingPill: View {
             .allowsHitTesting(false)
             .accessibilityIdentifier("typing")
     }
+}
 
-    private var words: Text {
-        switch line {
-        case .phrase(let name, let phrase): Text(verbatim: "\(name) \(phrase)")
-        case .one(let name): Text("\(name) is typing…")
-        case .several(let names): Text("\(names) are typing…")
+extension TypingLine {
+    var words: String {
+        switch self {
+        case .phrase(let name, let phrase): "\(name) \(phrase)"
+        case .one(let name): String(localized: "\(name) is typing…")
+        case .several(let names): String(localized: "\(names) are typing…")
         }
     }
 }

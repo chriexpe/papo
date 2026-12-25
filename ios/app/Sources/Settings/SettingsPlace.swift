@@ -3,11 +3,12 @@
 import Foundation
 
 enum SettingsPlace: Hashable {
-    case you, conversations
+    case you, profile, conversations
 
     var name: String {
         switch self {
         case .you: String(localized: "You")
+        case .profile: String(localized: "Profile")
         case .conversations: String(localized: "Conversations")
         }
     }
@@ -15,16 +16,25 @@ enum SettingsPlace: Hashable {
 
 /// One row of a page. Each is on its page as `settingsRow`, which the search needs to find it.
 enum Setting: Hashable, CaseIterable {
+    case presence
+    case displayName, statusMessage, about, typingPhrase
     case showsHourglass
 
     var place: SettingsPlace {
         switch self {
+        case .presence: .you
+        case .displayName, .statusMessage, .about, .typingPhrase: .profile
         case .showsHourglass: .conversations
         }
     }
 
     var name: String {
         switch self {
+        case .presence: String(localized: "Presence")
+        case .displayName: String(localized: "Display name")
+        case .statusMessage: String(localized: "Status message")
+        case .about: String(localized: "About you")
+        case .typingPhrase: String(localized: "Typing phrase")
         case .showsHourglass: String(localized: "Unread hourglass")
         }
     }
@@ -32,6 +42,8 @@ enum Setting: Hashable, CaseIterable {
     /// What it does, under the name. Nil where the name says it all.
     var line: String? {
         switch self {
+        case .presence: String(localized: "Available, away or busy")
+        case .displayName, .statusMessage, .about, .typingPhrase: nil
         case .showsHourglass: String(localized: "Blocks of skipped messages")
         }
     }

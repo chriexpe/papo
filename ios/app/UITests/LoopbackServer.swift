@@ -53,6 +53,12 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 3)
     }
 
+    /// Gives the server an emoji of its own, a GIF. The app hears of it when it signs in.
+    func addEmoji(_ gif: Data, named name: String) async throws {
+        try await proof.setEmojis(
+            server: .primary, emojis: [FfiProofEmoji(name: name, format: "gif", image: gif)])
+    }
+
     /// Another member sends these in one message without words, now the newest of the first channel.
     func receivePictures(_ pictures: [FfiProofPicture]) async throws {
         _ = try await proof.publishPictures(server: .primary, channel: 0, pictures: pictures)

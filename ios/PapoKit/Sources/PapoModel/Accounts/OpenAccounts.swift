@@ -21,6 +21,7 @@ public final class OpenAccount: Identifiable {
     public let outbox = Outbox()
     public let quickReactions = QuickReactions()
     public let ownReactions = OwnReactions()
+    public let typing = Typing()
     public let composers: Composers
 
     init(_ session: FfiSession) {
@@ -43,8 +44,9 @@ public final class OpenAccount: Identifiable {
         async let outbox: Void = keepFollowing { try await self.outbox.follow(session) }
         async let quick: Void = keepFollowing { try await self.quickReactions.follow(session) }
         async let reactions: Void = keepFollowing { try await self.ownReactions.follow(session) }
+        async let typing: Void = keepFollowing { try await self.typing.follow(session) }
         _ = await (facts, channels, people, pictures, emojis, badges, replies, changes, outbox)
-        _ = await (quick, reactions)
+        _ = await (quick, reactions, typing)
     }
 
     fileprivate var isSending: Bool {

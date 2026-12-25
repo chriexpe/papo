@@ -156,8 +156,8 @@ struct ConversationPage: View {
         VStack(spacing: 0) {
             if let composer, content.canBeWrittenIn {
                 ComposerBar(
-                    composer: composer, prompt: subject?.prompt ?? "", isWriting: $isWriting,
-                    target: $target
+                    composer: composer, prompt: subject?.prompt ?? "", typing: typing,
+                    isWriting: $isWriting, target: $target
                 ) {
                     ComposerSubject(
                         composer: composer, account: account, window: visit.stage?.window,
@@ -168,6 +168,13 @@ struct ConversationPage: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 1)
+    }
+
+    /// Not during a jump, whose pill is in the same place.
+    private var typing: TypingLine? {
+        guard visit.journey == nil else { return nil }
+        return account.typing.line(
+            in: channelId, among: account.people, nobody: String(localized: "Someone"))
     }
 
     private var marks: CatchUpMarks? { visit.stage?.window.catchUp }

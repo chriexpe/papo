@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ are typing…" : {
+      "comment" : "Two or more names, joined by commas",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ estão digitando…"
+          }
+        }
+      }
+    },
     "%@ is over the %@ limit." : {
       "comment" : "A file's name, then a size such as 100 MB",
       "localizations" : {
@@ -8,6 +19,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ passa do limite de %2$@."
+          }
+        }
+      }
+    },
+    "%@ is typing…" : {
+      "comment" : "A person's name",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está digitando…"
           }
         }
       }

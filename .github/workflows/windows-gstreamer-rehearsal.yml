@@ -1,0 +1,35 @@
+name: Windows GStreamer rehearsal
+
+# Temporary branch-only test of the release's exact Windows packaging job.
+# No publication job or write permissions.
+on:
+  push:
+    branches: ['rehearsal/windows-gstreamer-1.28.10']
+permissions:
+  contents: read
+jobs:
+  desktop-windows:
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: papo-windows-release
+      - name: Install GStreamer MSVC x64
+        shell: pwsh
+        run: ./scripts/papo-desktop-gstreamer.ps1
+      - name: Build and verify Windows installer
+        shell: pwsh
+        env:
+          PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
+        run: ./scripts/papo-desktop-windows.ps1 -TestInstall
+      - uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: error
+          name: papo-windows-x86_64
+          path: |
+            target/windows/Papo-*-windows-x86_64.exe
+            target/windows/Papo-*-windows-x86_64.exe.sha256

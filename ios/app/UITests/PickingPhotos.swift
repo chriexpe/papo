@@ -1,0 +1,36 @@
+//! Apple's photo picker inside the app's panel, and the files that come from it, for the journeys that
+//! send some.
+
+import XCTest
+
+extension Journey {
+    /// Opens the panel over the whole screen. At half height the picker's own buttons can lie over the
+    /// first photos.
+    func openPhotoPanel() throws {
+        named("attach").tap()
+        try see("photo panel", named("panel-close"))
+        XCTAssert(photo(0).waitForExistence(timeout: patience), "the picker shows photos")
+        app.navigationBars["Photos and videos"]
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(
+                forDuration: 0.1,
+                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        keep("photos to pick from")
+    }
+
+    /// One in Apple's picker. Another journey leaves a video there, which is none.
+    private func photo(_ index: Int) -> XCUIElement {
+        app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo,"))
+            .element(boundBy: index)
+    }
+
+    /// iOS 26 can call the photos untouchable although nothing covers them: another process draws them.
+    func pickPhoto(_ index: Int) {
+        photo(index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    /// A file of the message being written.
+    func tile(_ index: Int) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "attachment").element(boundBy: index)
+    }
+}

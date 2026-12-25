@@ -63,6 +63,12 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishVideo(server: .primary, channel: 0)
     }
 
+    /// Another member sends two sounds of twelve seconds in one message, a song as an M4A and one that
+    /// Papo recorded, which is Ogg Opus.
+    func receiveSounds() async throws {
+        _ = try await proof.publishSounds(server: .primary, channel: 0)
+    }
+
     /// Somebody writes in the first channel, and two others react to that. Gives how the message
     /// begins. From then on the server keeps reactions, the account's too.
     func receiveMessage(reactedWith glyph: String) async throws -> String {

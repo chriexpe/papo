@@ -16,13 +16,9 @@ import XCTest
         named("channel-row").tap()
         try see("conversation", message(server.newestMessage))
 
-        named("attach").tap()
-        try see("photo panel", named("panel-close"))
-        XCTAssert(photo(0).waitForExistence(timeout: patience), "the picker shows photos")
-        pullUpPanel()
-        keep("photos to pick from")
-        touch(photo(0))
-        touch(photo(1))
+        try openPhotoPanel()
+        pickPhoto(0)
+        pickPhoto(1)
         try see("two photos picked", named("add-photos"))
         named("add-photos").tap()
         try see("two photos in the message", tile(1))
@@ -42,30 +38,5 @@ import XCTest
         // This server does not say what kind of file it was given, so the photo shows as a file.
         try see("photo arrived", named("message-file"))
         expectAboveTheField(named("message-file"))
-    }
-
-    /// Over the whole screen. At half height the picker's own buttons can lie over the first photos.
-    private func pullUpPanel() {
-        app.navigationBars["Photos and videos"]
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(
-                forDuration: 0.1,
-                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
-    }
-
-    /// One in Apple's picker. Another journey leaves a video there, which is none.
-    private func photo(_ index: Int) -> XCUIElement {
-        app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo,"))
-            .element(boundBy: index)
-    }
-
-    /// iOS 26 can call the photos untouchable although nothing covers them: another process draws them.
-    private func touch(_ photo: XCUIElement) {
-        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-    }
-
-    /// A file of the message being written.
-    private func tile(_ index: Int) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: "attachment").element(boundBy: index)
     }
 }

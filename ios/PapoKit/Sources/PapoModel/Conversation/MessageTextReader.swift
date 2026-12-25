@@ -14,6 +14,25 @@ extension MessageText {
         self.init(blocks: read)
     }
 
+    /// The text beside a card, with the lines that the SDK wants cut at the width there is.
+    init(_ text: FfiCardText) {
+        let read = MessageText(text.blocks)
+        let cut = Set(text.singleLines.compactMap(Int.init(exactly:)))
+        // Too many pieces became one paragraph, which holds more than a link.
+        guard !cut.isEmpty, read.blocks.count == text.blocks.count else {
+            self = read
+            return
+        }
+        self.init(
+            blocks: zip(read.blocks.indices, read.blocks).map { index, block in
+                if case .paragraph(let runs) = block, cut.contains(index) {
+                    .oneLine(runs)
+                } else {
+                    block
+                }
+            })
+    }
+
     private init(blocks: [Block]) {
         let runs = blocks.flatMap(\.runs)
         self.blocks = blocks
@@ -49,7 +68,7 @@ extension MessageText.Block {
     /// The runs of the block and of those in it.
     fileprivate var runs: [MessageText.Run] {
         switch self {
-        case .paragraph(let runs), .heading(_, let runs): runs
+        case .paragraph(let runs), .oneLine(let runs), .heading(_, let runs): runs
         case .quote(let blocks): blocks.flatMap(\.runs)
         case .list(let items): items.flatMap { $0.blocks.flatMap(\.runs) }
         case .table(let header, let rows): (header + rows.joined()).flatMap(\.runs)

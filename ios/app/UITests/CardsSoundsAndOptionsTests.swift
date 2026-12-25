@@ -29,7 +29,7 @@ import XCTest
 
     // MARK: Cards
 
-    /// Never touches a card itself, which leaves the app for the page.
+    /// Never touches a card itself, which asks whether to leave the app for the page.
     private func lookAtCards(from server: LoopbackServer) async {
         await goOn { try await lookAtAPost(from: server) }
         await goOn { try await readALongPost(from: server) }
@@ -89,8 +89,8 @@ import XCTest
         let plays = named("video-playing").waitForExistence(timeout: patience)
         keep("clip playing in its card")
         XCTAssert(plays, "the clip plays")
-        // Had the card taken the tap, its page would now be open in another app.
-        if !plays { app.activate() }
+        // Had the card taken the tap, the question whether to open its page would lie over the rest.
+        if !plays, named("confirmation-cancel").exists { named("confirmation-cancel").tap() }
     }
 
     /// As many at a time as the screen has room for.

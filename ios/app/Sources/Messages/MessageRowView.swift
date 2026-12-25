@@ -18,6 +18,8 @@ struct MessageRowView: View {
     /// does.
     var showsDay = false
 
+    @Environment(AppModel.self) private var model
+
     private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
     var body: some View {
@@ -49,7 +51,7 @@ struct MessageRowView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, highlight == nil ? 1 : 6)
         .accessibilityActions { if let menu { MessageSpokenActions(menu: menu) } }
-        .peopleInText(open: actions?.openPerson)
+        .peopleInText(open: actions?.openPerson) { model.openLink($0, of: account.id) }
         .environment(\.messageId, row.lastingId)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(highlight?.colour ?? .clear, in: shape)
@@ -61,9 +63,10 @@ struct MessageRowView: View {
         if let reply = row.reply {
             ReplyBox(reply: reply, people: account.people, open: actions?.openOriginal)
         }
-        if !row.hidesText, !row.text.blocks.isEmpty {
+        let text = row.text[model.settings.cardLinks]
+        if !row.hidesText, !text.blocks.isEmpty {
             MessageTextView(
-                text: row.text, names: names, account: account, leadsToPeople: actions != nil)
+                text: text, names: names, account: account, leadsToPeople: actions != nil)
         }
         if continuesGroup, row.isEdited {
             EditedLine(sentAt: row.sentAt)

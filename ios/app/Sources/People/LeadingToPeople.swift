@@ -25,13 +25,14 @@ extension View {
         }
     }
 
-    /// Opens the people named in the text inside, and leaves every other link to iOS.
-    func peopleInText(open: ((_ userId: String) -> Void)?) -> some View {
+    /// Opens the people named in the text inside, and hands every other link to `openLink`.
+    func peopleInText(
+        open: ((_ userId: String) -> Void)?, openLink: @escaping (_ link: URL) -> Void
+    ) -> some View {
         environment(
             \.openURL,
             OpenURLAction { url in
-                guard let userId = PersonLink.userId(in: url) else { return .systemAction }
-                open?(userId)
+                if let userId = PersonLink.userId(in: url) { open?(userId) } else { openLink(url) }
                 return .handled
             })
     }

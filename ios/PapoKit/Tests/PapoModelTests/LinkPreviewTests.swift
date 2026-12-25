@@ -26,7 +26,7 @@ import Testing
                 #expect(card.fields.map(\.label) == ["first"])
                 #expect(card.textLines == 2 && card.quoteLines == 3)
                 #expect(first.page == nil && card.address == nil && card.site.host == nil)
-                #expect(!row.hidesText && !row.text.blocks.isEmpty)
+                #expect(!row.hidesText && !row.text[.inCard].blocks.isEmpty)
 
                 following.cancel()
                 try await following.value

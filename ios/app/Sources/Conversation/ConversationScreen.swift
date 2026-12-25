@@ -8,7 +8,7 @@ import SwiftUI
 struct ConversationScreen: View {
     let account: FfiAccountId
     let channelId: String
-    /// The one it opens at, or nil for the newest.
+    /// The one it opens at. Without one the person's setting counts.
     let message: ConversationGoal?
 
     @Environment(AppModel.self) private var model
@@ -17,8 +17,11 @@ struct ConversationScreen: View {
         ZStack {
             if let account = model.open[account] {
                 // An account that signs in again is another one, with another session.
-                ConversationPage(account: account, channelId: channelId, message: message)
-                    .id(ObjectIdentifier(account))
+                ConversationPage(
+                    account: account, channelId: channelId, message: message,
+                    opensAtNewest: model.settings.opensAtNewest
+                )
+                .id(ObjectIdentifier(account))
             } else {
                 WithoutAccount(account: account, ground: .papoContent)
             }

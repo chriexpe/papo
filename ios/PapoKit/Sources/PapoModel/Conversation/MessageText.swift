@@ -15,6 +15,8 @@ public struct MessageText: Hashable, Sendable {
 
     public indirect enum Block: Hashable, Sendable {
         case paragraph([Run])
+        /// A paragraph that is cut where its first line ends.
+        case oneLine([Run])
         /// From 1, the largest, to 6.
         case heading(level: Int, [Run])
         case quote([Block])

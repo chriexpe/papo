@@ -10,7 +10,7 @@ struct CardPanel: View {
     let page: URL?
     let account: OpenAccount
 
-    @Environment(\.openURL) private var openURL
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Panel(title: card.site.name.map { Text(verbatim: $0) } ?? Text("Link preview")) {
@@ -29,6 +29,8 @@ struct CardPanel: View {
             }
         }
     }
+
+    private func open(_ link: URL) { model.openLink(link, of: account.id) }
 
     /// Where the page is, and what can be done with it.
     private var heading: some View {
@@ -51,7 +53,7 @@ struct CardPanel: View {
                     CopyButton(
                         icon: "link", label: "Copy link", done: "Link copied",
                         words: page.absoluteString)
-                    IconButton("external", "Open in browser") { openURL(page) }
+                    IconButton("external", "Open in browser") { open(page) }
                 }
             }
         }
@@ -66,7 +68,7 @@ struct CardPanel: View {
                 .font(.title3.weight(.semibold))
                 .textSelection(.enabled)
         case .byline: Text(verbatim: card.byline ?? "").foregroundStyle(Color.papoMuted)
-        case .text: SelectableText(words: LinkCard.linked(card.text ?? ""))
+        case .text: SelectableText(words: LinkCard.linked(card.text ?? ""), open: open)
         case .fields: CardFields(fields: card.fields, lines: nil)
         case .quote:
             if let quote = card.quote {

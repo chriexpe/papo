@@ -1,4 +1,4 @@
-//! The way to Papo's own page in iOS's Settings.
+//! The way to Papo's own page in iOS's Settings, which is the one way out of Papo that is no link.
 
 import SwiftUI
 

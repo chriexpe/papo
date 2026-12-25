@@ -11,6 +11,9 @@ final class WritingView: UITextView {
 
     private var laidOutSize = CGSize.zero
 
+    /// Shift and Return on a keyboard with keys, which break the line in any case.
+    private(set) var isBreakingLine = false
+
     init() {
         super.init(frame: .zero, textContainer: nil)
         backgroundColor = .clear
@@ -91,6 +94,29 @@ final class WritingView: UITextView {
         } else {
             scrollRangeToVisible(selectedRange)
         }
+    }
+
+    // MARK: - The return key
+
+    /// What the keyboard writes on its return key, also while it is open.
+    func nameReturnKey(_ type: UIReturnKeyType) {
+        guard returnKeyType != type else { return }
+        returnKeyType = type
+        if isFirstResponder { reloadInputViews() }
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        let command = UIKeyCommand(
+            input: "\r", modifierFlags: .shift, action: #selector(breakLine))
+        // Else the text view takes it for the return key alone.
+        command.wantsPriorityOverSystemBehavior = true
+        return (super.keyCommands ?? []) + [command]
+    }
+
+    @objc private func breakLine() {
+        isBreakingLine = true
+        insertText("\n")
+        isBreakingLine = false
     }
 
     // MARK: - The pasteboard

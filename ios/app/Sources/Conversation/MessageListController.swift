@@ -6,6 +6,7 @@
 //! is drawn.
 
 import ChatLayout
+import PapoFFI
 import PapoModel
 import SwiftUI
 import UIKit
@@ -167,7 +168,7 @@ final class MessageListController: UIViewController {
 
     /// The end, when the message that the list should open at is gone.
     private var openingPlace: ListPlace {
-        if case .message(let id) = opening, index(of: id) == nil { .newest } else { opening }
+        if let id = opening.messageId, index(of: id) == nil { .newest } else { opening }
     }
 
     /// At once and without the way there. ChatLayout measures the rows of that place in this call,
@@ -180,22 +181,26 @@ final class MessageListController: UIViewController {
             target = ChatLayoutPositionSnapshot(indexPath: path(at: rows.count - 1), edge: .bottom)
         case .message(let id):
             guard let index = index(of: id) else { return }
-            target = ChatLayoutPositionSnapshot(
-                indexPath: path(at: index), edge: .top,
-                // ChatLayout counts from below the room above the rows.
-                offset: covered.unfolded - Self.roomAboveRows)
+            target = top(ofRow: index, at: covered.unfolded)
+        case .left(let position):
+            guard let index = index(of: position.messageId) else { return }
+            target = top(ofRow: index, at: CGFloat(position.offsetUnits))
         }
         list.stopScrollingAndZooming()
         UIView.performWithoutAnimation { layout.restoreContentOffset(with: target) }
     }
 
+    /// `depth` is counted from where the list begins to show.
+    private func top(ofRow index: Int, at depth: CGFloat) -> ChatLayoutPositionSnapshot {
+        ChatLayoutPositionSnapshot(
+            indexPath: path(at: index), edge: .top,
+            // ChatLayout counts from below the room above the rows.
+            offset: depth - Self.roomAboveRows)
+    }
+
     /// As `place(at:)`, but shows the end of the way there where it can.
     private func go(to place: ListPlace) {
-        let row =
-            switch place {
-            case .newest: rows.indices.last
-            case .message(let id): index(of: id)
-            }
+        let row = if let id = place.messageId { index(of: id) } else { rows.indices.last }
         let glides = hasArrived && !UIAccessibility.isReduceMotionEnabled
         let start = glides ? glide.start : nil
         self.place(at: place)
@@ -338,16 +343,24 @@ final class MessageListController: UIViewController {
         // A place that the list is about to leave would count as where the reader scrolled from, and
         // what goes by on the way as read.
         guard changesUnderWay == 0, nextMove == nil, !glide.isUnderWay else { return }
+        let places = shownPlaces
         let report = Report(
-            revision: content.image.revision, shown: shownRows, atEnd: isAtEnd)
-        guard report != reported else { return }
-        reported = report
-        answers.drew(content.image, report.shown, report.atEnd, move)
+            revision: content.image.revision, shown: shownRows(of: places), atEnd: isAtEnd)
+        if report != reported {
+            reported = report
+            answers.drew(content.image, report.shown, report.atEnd, move)
+        }
+        answers.stands(
+            FfiReadingPosition(of: places, visible: visible, coveredAbove: covered.unfolded), move)
     }
 
-    private var shownRows: ShownRows {
+    private var visible: Range<Double> {
         let visible = layout.visibleBounds
-        let places = (layout.layoutAttributesForElements(in: visible) ?? [])
+        return visible.minY..<max(visible.minY, visible.maxY)
+    }
+
+    private var shownPlaces: [RowPlace] {
+        (layout.layoutAttributesForElements(in: layout.visibleBounds) ?? [])
             .filter { rows.indices.contains($0.indexPath.item) }
             .sorted { $0.indexPath < $1.indexPath }
             .map { row in
@@ -355,9 +368,14 @@ final class MessageListController: UIViewController {
                     index: row.indexPath.item, id: rows[row.indexPath.item].row.id,
                     top: row.frame.minY, bottom: row.frame.maxY)
             }
-        return ShownRows(
-            of: places, visible: visible.minY..<max(visible.minY, visible.maxY),
-            coveredAbove: covered.unfolded, coveredBelow: covered.offered)
+    }
+
+    private var shownRows: ShownRows { shownRows(of: shownPlaces) }
+
+    private func shownRows(of places: [RowPlace]) -> ShownRows {
+        ShownRows(
+            of: places, visible: visible, coveredAbove: covered.unfolded,
+            coveredBelow: covered.offered)
     }
 
     private func index(of messageId: String) -> Int? {

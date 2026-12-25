@@ -178,6 +178,8 @@ mod production_proof_push;
 #[cfg(feature = "integration-proof")]
 mod production_proof_reactions;
 #[cfg(feature = "integration-proof")]
+mod production_proof_reply_default;
+#[cfg(feature = "integration-proof")]
 mod production_proof_search;
 #[cfg(feature = "integration-proof")]
 mod production_proof_seed;

@@ -58,7 +58,10 @@ struct YouPage: View {
         }
         Section("App") {
             link(
-                .conversations, line: String(localized: "What shows while you read"), icon: "chat")
+                .conversations, line: String(localized: "Writing, reading, media"), icon: "chat")
+            link(.general, line: String(localized: "Language, links"), icon: "gear")
+            link(
+                .diagnostics, line: String(localized: "Connection, cache, version"), icon: "pulse")
         }
     }
 

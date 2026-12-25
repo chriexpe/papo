@@ -16,8 +16,7 @@ public struct MessageRow: Identifiable, Sendable {
     /// The text, with an edit that is still on its way already in it. For copying: `text` is what
     /// the row shows of it.
     public let blocks: [FfiBlock]
-    /// The text without the links that a card stands for.
-    public private(set) var text = MessageText([])
+    public private(set) var text = RowText()
     public private(set) var previews: [LinkPreview] = []
     /// The links in `blocks`, those that a card stands for among them.
     public private(set) var links: [MessageLink] = []
@@ -93,7 +92,7 @@ extension MessageRow {
         sentAt = view.createdAt.flatMap(Date.init(serverTime:))
         self.isEdited = isEdited
         blocks = content.blocks()
-        text = MessageText(content.blocks(besideCardsOf: message) ?? blocks)
+        text = RowText(blocks, of: content, in: message)
         previews = message.previews()
         links = blocks.links
         hidesText = view.hidesText
@@ -123,8 +122,7 @@ extension MessageRow {
         isEdited = false
         let content = parseMessageContent(source: outgoing.content)
         blocks = content.blocks()
-        text = MessageText(
-            operation.message.flatMap(content.blocks(besideCardsOf:)) ?? blocks)
+        text = RowText(blocks, of: content, in: operation.message)
         previews = operation.message?.previews() ?? []
         links = blocks.links
         hidesText = view?.hidesText ?? false
@@ -165,13 +163,6 @@ extension MessageRow {
         else { return false }
         // Either way round: an unsent message carries this device's clock, not the server's.
         return abs(sentAt.timeIntervalSince(before)) < 5 * 60
-    }
-}
-
-extension FfiContent {
-    /// The text without the links that a card stands for. Nil when the message has no such card.
-    fileprivate func blocks(besideCardsOf message: FfiMessage) -> [FfiBlock]? {
-        cardText(message: message, display: .inCard)?.blocks
     }
 }
 

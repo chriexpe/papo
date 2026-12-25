@@ -68,7 +68,7 @@ public final class ConversationWindow {
     }
 
     func has(_ place: ListPlace) -> Bool {
-        guard case .message(let messageId) = place else { return true }
+        guard let messageId = place.messageId else { return true }
         return timeline.image?.rows.contains { $0.id == .message(messageId) } == true
     }
 

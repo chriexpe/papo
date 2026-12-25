@@ -3,6 +3,7 @@
 //! `ConversationVisit`'s. Rows are drawn in `Messages`, and `MessageListController` keeps them in
 //! place.
 
+import PapoFFI
 import PapoModel
 import SwiftUI
 
@@ -39,6 +40,8 @@ struct MessageList: UIViewControllerRepresentable {
         /// every image, whenever other rows show, and where a move ends. `made` is the last of those.
         let drew:
             (_ image: TimelineImage, _ shown: ShownRows, _ atEnd: Bool, _ made: ListMove?) -> Void
+        /// It stands there. Comes after `drew`, with every step of a finger as well.
+        let stands: (_ position: FfiReadingPosition?, _ made: ListMove?) -> Void
         /// The reader started to drag it.
         let movedByHand: () -> Void
         /// The reader tapped it, also on something that answers by itself.

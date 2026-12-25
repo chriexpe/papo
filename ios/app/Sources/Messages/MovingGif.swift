@@ -15,12 +15,11 @@ struct MovingGif: View {
     let account: OpenAccount
 
     @Environment(\.listMotion) private var list
-    @Environment(\.accessibilityPlayAnimatedImages) private var playsImages
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @AnimatesPictures private var animates
     @State private var isSeen = false
 
     private var canMove: Bool {
-        list != nil && playsImages && !reducesMotion && !gif.isTooLargeToMove
+        list != nil && animates && !gif.isTooLargeToMove
     }
 
     private var motion: ImageMotion {

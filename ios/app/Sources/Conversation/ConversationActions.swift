@@ -17,7 +17,6 @@ struct ConversationActions {
         let delete: (_ message: MessageRow) -> Void
         /// Asks before it sends one again that may have arrived.
         let sendTwice: (_ message: UnconfirmedMessage) -> Void
-        let openURL: OpenURLAction
     }
 
     let account: OpenAccount
@@ -51,7 +50,7 @@ struct ConversationActions {
             },
             openOriginal: { messageId in page.go { visit.goToOriginal(messageId) } },
             openPerson: page.showPerson,
-            openLink: { url in model.openLink(url, with: page.openURL) },
+            openLink: { url in model.openLink(url, of: account.id) },
             cards: cards,
             saveVideos: { videos in model.saveVideos(videos, of: account) },
             share: { model.sharing.share($0, of: account, outcomes: model.outcomes) },

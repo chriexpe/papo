@@ -33,7 +33,10 @@ struct SettingsScreen: View {
         case .blockedPeople: BlockedPeopleSettings(account: account)
         case .sessions: SessionSettings(account: account)
         case .profile: ProfileSettings(account: account)
-        case .conversations: ConversationSettings()
+        case .conversations: ConversationSettings(account: account)
+        case .general: GeneralSettings(account: account.id)
+        case .trustedDomains: TrustedDomains()
+        case .diagnostics: DiagnosticsPage(account: account, client: model.client)
         }
     }
 }

@@ -13,7 +13,7 @@ import Testing
         let pictures = (0..<pictures).map { FfiProofPicture.test("\($0).png") }
         try await withCard(kind, pictures: pictures) { _, row in
             // The card stands for the link, which was all that the message said.
-            #expect(row.text.blocks.isEmpty)
+            #expect(row.text[.inCard].blocks.isEmpty)
             try body(#require(row.previews.first?.card))
         }
     }

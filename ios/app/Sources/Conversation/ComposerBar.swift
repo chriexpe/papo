@@ -24,6 +24,8 @@ struct ComposerBar<Subject: View>: View {
     /// A message went off.
     let sent: () -> Void
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             subject
@@ -32,18 +34,16 @@ struct ComposerBar<Subject: View>: View {
             }
             HStack(alignment: .bottom, spacing: 0) {
                 MessageField(
-                    composer: composer, account: account, hint: hint, isWriting: isWriting)
+                    composer: composer, account: account, hint: hint, isWriting: isWriting,
+                    returned: returned)
                 EmojiButton(
                     panel: panel, isWriting: isWriting, offersGifs: composer.edit == nil)
                 if let edit = composer.edit {
-                    SaveButton(isReady: edit.canBeSaved, isSaving: edit.isSaving) {
-                        composer.saveEdit()
-                    }
+                    SaveButton(
+                        isReady: edit.canBeSaved, isSaving: edit.isSaving, action: finish)
                 } else {
-                    SendButton(isReady: composer.canSend, isSending: composer.isSending) {
-                        composer.send()
-                        sent()
-                    }
+                    SendButton(
+                        isReady: composer.canSend, isSending: composer.isSending, action: finish)
                 }
             }
             .padding(.leading, 16)
@@ -56,6 +56,22 @@ struct ComposerBar<Subject: View>: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .onChange(of: composer.target, initial: true) { _, messageId in target = messageId }
+    }
+
+    /// What the return key does in place of breaking the line.
+    private var returned: (() -> Void)? {
+        model.settings.sendsOnReturn ? { finish() } : nil
+    }
+
+    /// Sends what is written, or saves the edit. The return key can ask for it when there is nothing
+    /// to send, or while it is on its way.
+    private func finish() {
+        if composer.edit != nil {
+            composer.saveEdit()
+        } else if composer.canSend {
+            composer.send()
+            sent()
+        }
     }
 
     /// An edit does not need to say where its message is, and with files a message needs no words.

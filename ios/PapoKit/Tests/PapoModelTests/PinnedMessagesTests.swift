@@ -123,7 +123,7 @@ import Testing
                 await board.pins.refresh()
                 return board.ids == [old]
             }
-            #expect(board.pins.messages?.first?.text.blocks.isEmpty == false)
+            #expect(board.pins.messages?.first?.text[.inCard].blocks.isEmpty == false)
         }
     }
 

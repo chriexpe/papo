@@ -37,6 +37,11 @@ import Testing
         #expect(row("hello").menu(allowed: .only()) == row("hello").menu(allowed: nil))
     }
 
+    @Test func whoReactedIsOfferedAfterEverythingToCopy() {
+        let menu = row("").menu(allowed: .only(viewReactions: true))
+        #expect(menu == [[.offer(.copyId), .offer(.viewReactions)]])
+    }
+
     /// The line under it offers to try again. A second deletion would wait behind the first.
     @Test func aDeletionThatFailedIsNotOfferedAnew() {
         let failed = FfiOperation(
@@ -113,9 +118,11 @@ import Testing
 
 extension FfiMessageActions {
     fileprivate static func only(
-        reply: Bool = false, edit: Bool = false, delete: FfiDeleteAs? = nil
+        reply: Bool = false, edit: Bool = false, viewReactions: Bool = false,
+        delete: FfiDeleteAs? = nil
     ) -> FfiMessageActions {
         FfiMessageActions(
-            reply: reply, edit: edit, react: false, viewReactions: false, pin: nil, delete: delete)
+            reply: reply, edit: edit, react: false, viewReactions: viewReactions, pin: nil,
+            delete: delete)
     }
 }

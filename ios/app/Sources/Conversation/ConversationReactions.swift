@@ -1,5 +1,5 @@
-//! The reactions to the messages of one conversation: what its menus can do about them, and saying so
-//! when one did not go.
+//! The reactions to the messages of one conversation: what its rows and menus can do about them, the
+//! panel that shows who reacted, and saying so when one did not go.
 
 import PapoFFI
 import PapoModel
@@ -7,11 +7,23 @@ import SwiftUI
 
 @Observable
 final class ConversationReactions {
+    fileprivate struct Shown: Identifiable {
+        let message: MessageRow
+        let emoji: FfiReactionEmoji
+
+        var id: String { message.id }
+    }
+
+    /// Whose people the panel shows; nil while it is closed.
+    fileprivate var shown: Shown?
     fileprivate let pictures = QuickPictures()
 
-    func actions(of account: OpenAccount, outcomes: Outcomes) -> ReactionActions {
+    func actions(
+        of account: OpenAccount, allowances: MessageAllowances, outcomes: Outcomes
+    ) -> ReactionActions {
         ReactionActions(
             quick: { [pictures] in pictures.reactions(of: account) },
+            mayToggle: allowances.mayToggle,
             toggle: { emoji, message in
                 Task {
                     do {
@@ -20,17 +32,24 @@ final class ConversationReactions {
                         outcomes.reportRefusedReaction()
                     }
                 }
+            },
+            view: { [weak self] message, emoji in
+                guard let emoji = emoji ?? message.reactions.first?.emoji else { return }
+                self?.shown = Shown(message: message, emoji: emoji)
             })
     }
 }
 
 extension View {
-    /// Does what `reactions` cannot by itself: gets its pictures, and tells of what was refused.
+    /// Shows and tells what `reactions` cannot by itself. `window` is the one on the screen.
     func messageReactions(
-        _ reactions: ConversationReactions, in channelId: String, of account: OpenAccount
+        _ reactions: ConversationReactions, in channelId: String, of account: OpenAccount,
+        window: ConversationWindow?, actions: ReactionActions
     ) -> some View {
         modifier(
-            MessageReactions(reactions: reactions, channelId: channelId, account: account))
+            MessageReactions(
+                reactions: reactions, channelId: channelId, account: account, window: window,
+                actions: actions))
     }
 }
 
@@ -38,12 +57,23 @@ private struct MessageReactions: ViewModifier {
     let reactions: ConversationReactions
     let channelId: String
     let account: OpenAccount
+    let window: ConversationWindow?
+    let actions: ReactionActions
 
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var scale
 
     func body(content: Content) -> some View {
+        @Bindable var reactions = reactions
         content
+            .sheet(item: $reactions.shown) { shown in
+                ReactorsPanel(
+                    row: current(shown.message) ?? shown.message, emoji: shown.emoji,
+                    account: account, actions: actions)
+            }
+            .onChange(of: nobodyIsLeft) { _, nobodyIsLeft in
+                if nobodyIsLeft { reactions.shown = nil }
+            }
             .onChange(of: account.ownReactions.refusals[channelId]) {
                 model.outcomes.reportRefusedReaction()
             }
@@ -51,6 +81,17 @@ private struct MessageReactions: ViewModifier {
                 await reactions.pictures.prepare(
                     for: account, from: model.pictures, scale: scale)
             }
+    }
+
+    /// Nil when the message is not in the window any more.
+    private func current(_ message: MessageRow) -> MessageRow? {
+        window?.timeline.image?.rows.lazy.compactMap(\.message).first { $0.id == message.id }
+    }
+
+    /// Whether the message that the panel is about is gone, or its last reaction.
+    private var nobodyIsLeft: Bool {
+        guard let shown = reactions.shown, window?.timeline.image != nil else { return false }
+        return current(shown.message)?.reactions.isEmpty ?? true
     }
 }
 

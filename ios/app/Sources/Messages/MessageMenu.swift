@@ -42,6 +42,8 @@ struct MessageMenu {
             copy(row.markdown(in: account.session))
         case .copyId:
             copy(row.id)
+        case .viewReactions:
+            actions.reactions.view(row, nil)
         case .discard:
             if let unsent = row.pending { actions.discard(unsent) }
         case .delete:
@@ -65,6 +67,7 @@ extension MessageOffer {
         case .copyLink: String(localized: "Copy link")
         case .copyMarkdown: String(localized: "Copy as Markdown")
         case .copyId: String(localized: "Copy ID")
+        case .viewReactions: String(localized: "View reactions")
         case .discard: String(localized: "Discard")
         case .delete: String(localized: "Delete message")
         }
@@ -79,6 +82,7 @@ extension MessageOffer {
         case .openLink: "external"
         case .copyMarkdown: "markdown"
         case .copyId: "id"
+        case .viewReactions: "smile"
         case .discard, .delete: "trash"
         }
     }

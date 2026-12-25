@@ -282,6 +282,16 @@
         }
       }
     },
+    "Add my reaction" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar minha reação"
+          }
+        }
+      }
+    },
     "Add server" : {
       "localizations" : {
         "pt-BR" : {
@@ -700,6 +710,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível carregar estas mensagens"
+          }
+        }
+      }
+    },
+    "Couldn’t load who reacted." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para carregar quem reagiu."
           }
         }
       }
@@ -1211,6 +1231,16 @@
         }
       }
     },
+    "Load more people" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar mais pessoas"
+          }
+        }
+      }
+    },
     "Loading earlier unread messages…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1227,6 +1257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando mensagens"
+          }
+        }
+      }
+    },
+    "Loading who reacted" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando quem reagiu"
           }
         }
       }
@@ -1623,6 +1663,16 @@
         }
       }
     },
+    "Reactions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reações"
+          }
+        }
+      }
+    },
     "Reconnecting…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1651,6 +1701,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remover %@"
+          }
+        }
+      }
+    },
+    "Remove my reaction" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar minha reação"
           }
         }
       }
@@ -1755,6 +1815,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar novamente"
+          }
+        }
+      }
+    },
+    "Retry loading reactions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tentar carregar as reações de novo"
           }
         }
       }
@@ -2332,6 +2402,16 @@
         }
       }
     },
+    "View reactions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver reações"
+          }
+        }
+      }
+    },
     "Voice channel" : {
       "localizations" : {
         "pt-BR" : {
@@ -2368,6 +2448,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ontem"
+          }
+        }
+      }
+    },
+    "You" : {
+      "comment" : "The account’s own line in a list of people",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você"
           }
         }
       }

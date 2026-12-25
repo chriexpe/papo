@@ -1,5 +1,5 @@
-//! What a message's menu can do about the reactions to it. The conversation it is in carries that
-//! out.
+//! What a message's chips and its menu can do about the reactions to it. The conversation it is in
+//! carries that out.
 
 import PapoFFI
 import PapoModel
@@ -9,8 +9,14 @@ struct ReactionActions {
     /// What a menu offers first, the most used one at the front. Only those that can be drawn.
     let quick: () -> [QuickReaction]
 
+    /// Whether the account may take part in a reaction that is there, or leave it.
+    let mayToggle: (_ reaction: MessageRow.Reaction) -> Bool
+
     /// Adds the account's reaction, or takes it back. Does nothing where that is not allowed.
     let toggle: (_ emoji: FfiReactionEmoji, _ message: MessageRow) -> Void
+
+    /// Shows who reacted with this emoji, or with the first one there is.
+    let view: (_ message: MessageRow, _ emoji: FfiReactionEmoji?) -> Void
 }
 
 struct QuickReaction: Identifiable {

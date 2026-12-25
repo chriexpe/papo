@@ -75,7 +75,7 @@ struct MessageRowView: View {
 
     @ViewBuilder private func aftermath(_ menu: MessageMenu) -> some View {
         if !row.reactions.isEmpty {
-            ReactionChips(reactions: row.reactions, account: account)
+            ReactionChips(row: row, account: account, actions: menu.actions.reactions)
         }
         if let state = row.sendState {
             SendStateLine(state: state, resending: row.resending) {

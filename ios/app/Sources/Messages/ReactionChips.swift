@@ -1,24 +1,64 @@
-//! What people reacted with, and how many did. Only to look at in this version.
+//! What people reacted with under a message, and how many did. A tap on one joins in or takes the own
+//! reaction back, and a hold shows who reacted.
 
 import PapoFFI
 import PapoModel
 import SwiftUI
 
 struct ReactionChips: View {
-    let reactions: [MessageRow.Reaction]
+    let row: MessageRow
     let account: OpenAccount
+    let actions: ReactionActions
 
     var body: some View {
-        FlowLayout(spacing: 6) {
-            ForEach(reactions, id: \.self) { reaction in
-                ReactionChip(reaction: reaction, account: account)
+        FlowLayout(spacing: ReactionChip.gap) {
+            ForEach(row.reactions, id: \.emoji) { reaction in
+                ReactionChip(reaction: reaction, row: row, account: account, actions: actions)
             }
         }
     }
 }
 
 private struct ReactionChip: View {
+    static let gap: CGFloat = 6
+
     let reaction: MessageRow.Reaction
+    let row: MessageRow
+    let account: OpenAccount
+    let actions: ReactionActions
+
+    @State private var isPressed = false
+
+    var body: some View {
+        ReactionLabel(reaction: reaction, isMarked: reaction.isOwn, account: account)
+            .opacity(isPressed || isWaiting ? 0.5 : 1)
+            .accessibilityHidden(true)
+            .overlay {
+                ReactionControl(
+                    name: reaction.spoken(for: account), hint: hint, isOwn: reaction.isOwn,
+                    tap: { actions.toggle(reaction.emoji, row) },
+                    hold: { actions.view(row, reaction.emoji) },
+                    press: { isPressed = $0 }
+                )
+                // A little larger than it looks, up to the ones beside it.
+                .padding(-Self.gap / 2)
+            }
+    }
+
+    /// The count stays the server's until it has the change.
+    private var isWaiting: Bool { account.ownReactions.isWaiting(reaction.emoji, on: row.id) }
+
+    /// Nil where a tap does nothing.
+    private var hint: String? {
+        actions.mayToggle(reaction)
+            ? reaction.emoji.nameOfToggling(isOwn: reaction.isOwn, for: account) : nil
+    }
+}
+
+/// An emoji and how many reacted with it.
+struct ReactionLabel: View {
+    let reaction: MessageRow.Reaction
+    let isMarked: Bool
     let account: OpenAccount
 
     @ScaledMetric(relativeTo: .title3) private var pictureSide: CGFloat = 22
@@ -27,18 +67,15 @@ private struct ReactionChip: View {
         HStack(spacing: 6) {
             emoji
             Text(reaction.count, format: .number)
-                .font(.subheadline.weight(reaction.isOwn ? .semibold : .regular))
+                .font(.subheadline.weight(isMarked ? .semibold : .regular))
                 .monospacedDigit()
         }
-        .foregroundStyle(reaction.isOwn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+        .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         .padding(.horizontal, 10)
         .frame(minHeight: 34)
         .background(
-            reaction.isOwn ? Color.papoSelected : .papoTile,
-            in: .rect(cornerRadius: 16, style: .continuous)
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
+            isMarked ? Color.papoSelected : .papoTile,
+            in: .rect(cornerRadius: 16, style: .continuous))
     }
 
     @ViewBuilder private var emoji: some View {
@@ -47,12 +84,14 @@ private struct ReactionChip: View {
         case .custom(let id): EmojiPicture(emojiId: id, side: pictureSide, account: account)
         }
     }
+}
 
-    private var spoken: Text {
-        let name = reaction.emoji.name(for: account)
-        return reaction.isOwn
-            ? Text("\(name), \(reaction.count), including you")
-            : Text(verbatim: "\(name), \(reaction.count)")
+extension MessageRow.Reaction {
+    /// The emoji, how many reacted with it, and whether the account did.
+    func spoken(for account: OpenAccount) -> String {
+        let name = emoji.name(for: account)
+        return isOwn
+            ? String(localized: "\(name), \(count), including you") : "\(name), \(count)"
     }
 }
 

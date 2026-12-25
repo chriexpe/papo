@@ -88,7 +88,10 @@ struct ConversationPage: View {
                 ) { sendAgain(message.id, accepting: .mayDuplicate) }
             }
             .messageDeletion($deleting, in: channelId, of: account)
-            .messageReactions(reactions, in: channelId, of: account)
+            .messageReactions(
+                reactions, in: channelId, of: account, window: visit.stage?.window,
+                actions: actions.reactions
+            )
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
             .onChange(of: listed, initial: true) {
@@ -276,7 +279,8 @@ struct ConversationPage: View {
             },
             discard: { operation in discard(operation.id) },
             delete: { message in deleting = message },
-            reactions: reactions.actions(of: account, outcomes: model.outcomes),
+            reactions: reactions.actions(
+                of: account, allowances: allowances, outcomes: model.outcomes),
             changeAgain: { operation in changeAgain(operation.id) },
             gapNotice: { [visit, account] gap in
                 let isOnline = account.facts.connection == .online

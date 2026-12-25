@@ -17,6 +17,8 @@ public enum MessageOffer: Hashable, Sendable {
     case copyMarkdown
     /// Copies the server's ID of the message.
     case copyId
+    /// Shows who reacted.
+    case viewReactions
     /// Deletes an unsent message from this device.
     case discard
     /// Deletes a message for everyone.
@@ -57,7 +59,8 @@ extension MessageRow {
         return [
             (allowed?.reply == true ? [.offer(.reply)] : [])
                 + (allowed?.edit == true ? [.offer(.edit)] : []) + copyingText,
-            links.map(MessageMenuEntry.link) + copyingMarkdown + [.offer(.copyId)],
+            links.map(MessageMenuEntry.link) + copyingMarkdown + [.offer(.copyId)]
+                + (allowed?.viewReactions == true ? [.offer(.viewReactions)] : []),
             canBeDeleted ? [.offer(.delete)] : [],
         ]
     }

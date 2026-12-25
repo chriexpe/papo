@@ -106,6 +106,9 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
         .onChange(of: isWriting.wrappedValue && keyboard > 0) { _, isTyping in
             if isTyping { panel.state = .closed }
         }
+        // The composer goes while a conversation is closed. A panel that stayed open would come back
+        // with it, and until then a tall one would pass for lying on the messages.
+        .onDisappear { panel.close() }
         .task(id: panel.isOpen && isWriting.wrappedValue) { await closeWithoutKeyboard() }
         .task(id: panel.isOpen) { await fill() }
     }

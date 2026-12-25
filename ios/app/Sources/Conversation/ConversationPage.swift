@@ -155,6 +155,8 @@ struct ConversationPage: View {
             Color.clear.allowsHitTesting(false)
         } else {
             ConversationNotice(content: content, subject: subject) { visit.retry() }
+                .contentShape(.rect)
+                .onTapGesture(perform: panel.close)
         }
     }
 

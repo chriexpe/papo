@@ -77,18 +77,19 @@ private struct PlaceStack<Root: View>: View {
     @ViewBuilder let root: Root
 
     @Environment(AppModel.self) private var model
+    @State private var swipeBack = SwipeBackRule()
 
     var body: some View {
         @Bindable var navigation = model.navigation
         NavigationStack(path: $navigation[pagesOver: place]) {
             root
-                .background(SwipeBack())
+                .background(SwipeBack(rule: swipeBack))
                 // The place decides, not the page: then the bar returns together with the place.
                 .toolbarVisibility(
                     navigation[pagesOver: place].isEmpty ? .visible : .hidden, for: .tabBar
                 )
                 .navigationDestination(for: Page.self) { page in
-                    screen(page).background(SwipeBack())
+                    screen(page).background(SwipeBack(rule: swipeBack))
                 }
         }
     }

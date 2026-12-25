@@ -20,20 +20,29 @@ extension SdkListEdit: Sendable where Item: Sendable {}
 
 extension SdkListEdit {
     /// The same edit of a list that holds `other(item)` for each item.
-    func map<Other>(_ other: (Item) -> Other) -> SdkListEdit<Other> {
+    func map<Other>(_ other: (Item) async -> Other) async -> SdkListEdit<Other> {
         switch self {
-        case .append(let items): .append(items.map(other))
+        case .append(let items): .append(await items.mapInOrder(other))
         case .clear: .clear
-        case .pushFront(let item): .pushFront(other(item))
-        case .pushBack(let item): .pushBack(other(item))
+        case .pushFront(let item): .pushFront(await other(item))
+        case .pushBack(let item): .pushBack(await other(item))
         case .popFront: .popFront
         case .popBack: .popBack
-        case .insert(let index, let item): .insert(index, other(item))
-        case .set(let index, let item): .set(index, other(item))
+        case .insert(let index, let item): .insert(index, await other(item))
+        case .set(let index, let item): .set(index, await other(item))
         case .remove(let index): .remove(index)
         case .truncate(let length): .truncate(length)
-        case .reset(let items): .reset(items.map(other))
+        case .reset(let items): .reset(await items.mapInOrder(other))
         }
+    }
+}
+
+extension Sequence {
+    /// As `map`, one element after the other.
+    func mapInOrder<Other>(_ other: (Element) async -> Other) async -> [Other] {
+        var others: [Other] = []
+        for element in self { others.append(await other(element)) }
+        return others
     }
 }
 

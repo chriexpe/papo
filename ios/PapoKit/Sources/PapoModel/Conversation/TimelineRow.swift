@@ -27,31 +27,33 @@ public struct TimelineRow: Identifiable, Sendable {
     func isUnchanged(since other: TimelineRow) -> Bool { handover === other.handover }
 }
 
-/// Makes one session's rows.
+/// Makes the rows of one window.
 struct TimelineRowReader: Sendable {
     private let session: FfiSession
     private let userId: String
+    private let unsentFiles: UnsentFiles
 
     init(_ session: FfiSession) {
         self.session = session
         userId = session.account().userId
+        unsentFiles = UnsentFiles(session)
     }
 
     @concurrent
     func rows(_ items: [FfiTimelineItem]) async -> [TimelineRow] {
-        items.map(row)
+        await items.mapInOrder(row)
     }
 
     @concurrent
     func edits(_ diffs: [FfiTimelineDiff]) async -> [SdkListEdit<TimelineRow>] {
-        diffs.map { $0.listEdit.map(row) }
+        await diffs.mapInOrder { await $0.listEdit.map(row) }
     }
 
-    private func row(_ item: FfiTimelineItem) -> TimelineRow {
-        TimelineRow(id: item.rowID, content: content(item))
+    private func row(_ item: FfiTimelineItem) async -> TimelineRow {
+        TimelineRow(id: item.rowID, content: await content(item))
     }
 
-    private func content(_ item: FfiTimelineItem) -> TimelineRow.Content {
+    private func content(_ item: FfiTimelineItem) async -> TimelineRow.Content {
         switch item {
         case .message(let id, let message, let content, let reply, let pending):
             // Refused only once the session is closed, when nothing needs to stand out.
@@ -61,7 +63,8 @@ struct TimelineRowReader: Sendable {
                     id: id, message: message, content: content, reply: reply, pending: pending,
                     userId: userId, attention: attention))
         case .localEcho(_, let operation, let reply):
-            return MessageRow(unsent: operation, reply: reply, userId: userId)
+            let files = await unsentFiles.files(of: operation)
+            return MessageRow(unsent: operation, files: files, reply: reply, userId: userId)
                 .map(TimelineRow.Content.message) ?? .marker
         case .date(let day, _):
             return .day(day)

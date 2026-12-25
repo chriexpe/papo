@@ -20,13 +20,20 @@ extension FfiSession {
         // Copying a large picture takes a while, and holds up its thread.
         return try await runBlocking {
             defer { media.release() }
-            let length = try media.info().lengthBytes
-            var data = Data(capacity: Int(length))
-            for offset in stride(from: 0, to: length, by: Int(chunkBytes)) {
-                let rest = min(chunkBytes, length - offset)
-                data.append(try media.read(offsetBytes: offset, lengthBytes: UInt32(rest)))
+            return try wholeData(lengthBytes: try media.info().lengthBytes) { offset, count in
+                try media.read(offsetBytes: offset, lengthBytes: count)
             }
-            return data
         }
     }
+}
+
+/// Puts together what the SDK gives piece by piece. `read` takes an offset and a length in bytes.
+func wholeData(
+    lengthBytes: UInt64, read: (UInt64, UInt32) throws -> Data
+) rethrows -> Data {
+    var data = Data(capacity: Int(lengthBytes))
+    for offset in stride(from: 0, to: lengthBytes, by: Int(chunkBytes)) {
+        data.append(try read(offset, UInt32(min(chunkBytes, lengthBytes - offset))))
+    }
+    return data
 }

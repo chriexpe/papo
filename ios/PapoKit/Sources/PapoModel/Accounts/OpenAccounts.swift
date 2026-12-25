@@ -18,6 +18,7 @@ public final class OpenAccount: Identifiable {
     public let emojis = CustomEmojis()
     public let badges = ConversationBadges()
     public let replyDefault = ReplyDefault()
+    public let outbox = Outbox()
     public let composers: Composers
 
     init(_ session: FfiSession) {
@@ -37,7 +38,15 @@ public final class OpenAccount: Identifiable {
         async let badges: Void = keepFollowing { try await self.badges.follow(session) }
         async let replies: Void = keepFollowing { try await self.replyDefault.follow(session) }
         async let changes: Void = keepFollowing { try await session.dropOutdatedChanges() }
-        _ = await (facts, channels, people, pictures, emojis, badges, replies, changes)
+        async let outbox: Void = keepFollowing { try await self.outbox.follow(session) }
+        _ = await (facts, channels, people, pictures, emojis, badges, replies, changes, outbox)
+    }
+
+    fileprivate var isSending: Bool {
+        switch facts.connection {
+        case .online, .connecting: outbox.hasWork
+        case .backoff, .offline, .unsupported: false
+        }
     }
 
     /// Starts again from the current state when following fails: a list that stopped changing would
@@ -76,6 +85,13 @@ public final class OpenAccounts {
         for account in byId.values {
             await account.composers.saveNow()
         }
+    }
+
+    /// Returns once no message waits any more that could be sent now, or when the task is cancelled.
+    public func finishSending() async {
+        for account in byId.values { try? await account.outbox.catchUp(with: account.session) }
+        let sending = Observations { self.byId.values.contains(where: \.isSending) }
+        for await isSending in sending where !isSending { return }
     }
 
     private func show(_ sessions: [FfiAccountId: FfiSession]) {

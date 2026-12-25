@@ -13,17 +13,14 @@ struct FileCard: View {
     @State private var opening = FileOpening()
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(decorative: "file").foregroundStyle(Color.papoMuted)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: name).font(.subheadline.weight(.medium))
-                details.font(.caption).foregroundStyle(Color.papoMuted)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        FileCardLayout(
+            name: name,
+            kind: attachment.hiddenUntilRevealed
+                ? attachment.coverWords : attachment.kind.cardWords,
+            size: attachment.sizeBytes.map { Text($0, format: .byteCount(style: .file)) }
+        ) {
             openButton
         }
-        .padding(12)
-        .background(Color.papoTile, in: .rect(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("message-file")
         .onDisappear { opening.cancel() }
@@ -53,28 +50,62 @@ struct FileCard: View {
     private var name: String {
         attachment.originalFileName ?? String(localized: "Unnamed")
     }
+}
 
-    /// What it is, unless it is an ordinary file; and its size where the server knows it.
+extension FfiAttachmentKind {
+    /// Nil for an ordinary file.
+    var cardWords: LocalizedStringKey? {
+        switch self {
+        case .video: "Video"
+        case .audio: "Audio"
+        case .file, .image, .gif: nil
+        }
+    }
+}
+
+/// A file's card, as high for one that is still being sent as for the same one on the server.
+struct FileCardLayout<Control: View>: View {
+    let name: String
+    /// What it is. Nil for an ordinary file.
+    let kind: LocalizedStringKey?
+    /// Nil when nobody knows it.
+    let size: Text?
+    /// How much of it went up, from 0 to 1, as a line along the lower edge. Nil draws none.
+    var share: Double?
+    @ViewBuilder let button: Control
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(decorative: "file").foregroundStyle(Color.papoMuted)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: name).font(.subheadline.weight(.medium))
+                details.font(.caption).foregroundStyle(Color.papoMuted)
+            }
+            // Also where there is no button.
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            button
+        }
+        .padding(12)
+        .background(Color.papoTile)
+        .overlay(alignment: .bottomLeading) {
+            if let share {
+                Rectangle()
+                    .fill(.tint)
+                    .frame(height: 2)
+                    .scaleEffect(x: share, anchor: .leading)
+                    .animation(.linear(duration: 0.1), value: share)
+            }
+        }
+        .clipShape(.rect(cornerRadius: 14, style: .continuous))
+    }
+
     private var details: some View {
         HStack(spacing: 4) {
             if let kind {
                 Text(kind)
-                if attachment.sizeBytes != nil {
-                    Text(verbatim: "·").accessibilityHidden(true)
-                }
+                if size != nil { Text(verbatim: "·").accessibilityHidden(true) }
             }
-            if let bytes = attachment.sizeBytes {
-                Text(bytes, format: .byteCount(style: .file))
-            }
-        }
-    }
-
-    private var kind: LocalizedStringKey? {
-        if attachment.hiddenUntilRevealed { return attachment.coverWords }
-        return switch attachment.kind {
-        case .video: "Video"
-        case .audio: "Audio"
-        case .file, .image, .gif: nil
+            size
         }
     }
 }

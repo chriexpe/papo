@@ -23,8 +23,10 @@ public final class Composer {
 
     public let channelId: String
     public private(set) var draft = MessageDraft()
-    /// What went wrong last, until the text changes.
+    /// What went wrong last, until the message changes.
     public private(set) var problem: Problem?
+    /// Why a file was left out last, until the message changes.
+    public private(set) var attachmentProblem: AttachmentProblem?
     /// Whether a message is on its way into the outbox. One goes at a time, so none overtakes.
     public private(set) var isSending = false
     /// The message being edited, which the field shows instead of the draft.
@@ -69,20 +71,24 @@ public final class Composer {
     }
 
     /// Reads the stored draft into a field that has no text, keeping a reply that was chosen
-    /// meanwhile. Does nothing once that succeeded.
+    /// meanwhile. The stored files come back in any case. Does nothing once that succeeded.
     private func loadOnce() async throws {
         guard !isLoaded else { return }
         let stored = try await drafts.load()?.body.message
         let text = try stored.map { try session.decodeComposerMentions(wire: $0.content) }
         guard !isLoaded else { return }
         isLoaded = true
-        guard let stored, let text, !draft.hasContent else { return }
-        var restored = MessageDraft(stored, text: text)
-        // What sending a stored draft leaves behind.
-        guard !restored.text.text.isEmpty || restored.reply != nil else { return }
-        restored.reply = draft.reply ?? restored.reply
-        draft = restored
-        if sequence != 0 { changed() }
+        guard let stored, let text else { return }
+        let restored = MessageDraft(stored, text: text)
+        let bringsText = !restored.text.text.isEmpty || restored.reply != nil
+        // Neither is what sending a stored draft leaves behind.
+        guard !restored.attachments.isEmpty || (bringsText && !draft.hasText) else { return }
+        if !draft.hasText {
+            draft.text = restored.text
+            draft.reply = draft.reply ?? restored.reply
+        }
+        draft.attachments = restored.attachments + draft.attachments
+        if sequence != 0 { checkAttachments() }
     }
 
     /// Changes the text: what the field holds now, a new caret, a picked suggestion.
@@ -94,15 +100,68 @@ public final class Composer {
         let isChange = isNewText || text.mentions != draft.text.mentions
         draft.text = text
         guard isChange else { return }
-        problem = nil
-        changed()
-        if isNewText, draft.hasContent { reportTyping() }
+        edited()
+        if isNewText, draft.hasText { reportTyping() }
     }
 
     /// Answers a message, or stops answering one.
     public func reply(to reply: MessageDraft.Reply?) {
         guard draft.reply != reply else { return }
         draft.reply = reply
+        changed()
+    }
+
+    // MARK: Files
+
+    /// How many more files the message can take.
+    public var attachmentRoom: Int {
+        max(0, Int(messageAttachmentLimit()) - draft.attachments.count)
+    }
+
+    /// Whether the message can take another file, before the person looks for one. When it cannot,
+    /// `attachmentProblem` says so.
+    public func beginAttaching() -> Bool {
+        guard attachmentRoom > 0 else {
+            attachmentProblem = .tooMany
+            return false
+        }
+        return true
+    }
+
+    /// Puts a file into the message, which can be sent before the file is there. `load` fetches
+    /// it. It is called `name` until then, also in a message that is sent earlier, so `name` must
+    /// not be empty and should have the file's usual ending.
+    public func attach(name: String, load: @escaping @Sendable () async throws -> PickedFile) {
+        guard beginAttaching() else { return }
+        let file = DraftAttachment(name: name)
+        draft.attachments.append(file)
+        attachmentProblem = nil
+        edited()
+        file.copy(in: session, load: load) { file in
+            // One that is sent or held is no part of what is written now.
+            guard self.draft.attachments.contains(where: { $0 === file }) else { return }
+            self.checkAttachments()
+        }
+    }
+
+    /// Takes a file out again.
+    public func remove(_ file: DraftAttachment) {
+        guard let index = draft.attachments.firstIndex(where: { $0 === file }) else { return }
+        draft.attachments.remove(at: index)
+        file.cancel()
+        attachmentProblem = nil
+        edited()
+    }
+
+    /// Leaves out the files that cannot go with the message, which shows only once they are
+    /// fetched, and stores the others.
+    private func checkAttachments() {
+        let (files, problem) = draft.attachments.fitting()
+        for file in draft.attachments where !files.contains(where: { $0 === file }) {
+            file.cancel()
+        }
+        draft.attachments = files
+        attachmentProblem = problem?.added(to: attachmentProblem) ?? attachmentProblem
         changed()
     }
 
@@ -122,6 +181,7 @@ public final class Composer {
         // Taking the message empties the stored draft in the same step.
         hasUnsavedChanges = false
         problem = nil
+        attachmentProblem = nil
         isSending = true
         sending = Task {
             // Sending empties the stored draft, so this is the last moment to read it.
@@ -134,9 +194,11 @@ public final class Composer {
     /// Hands `sent` to the outbox and says whether it is in there. Nil when that cannot be told
     /// now, which never allows sending it again.
     func admit(_ sent: SentDraft) async -> FfiAdmissionOutcome? {
+        // One of its files will not come, so the outbox never hears of the message.
+        guard let message = try? sent.draft.message(in: session) else { return .notAdmitted }
         do {
             try await drafts.send(
-                sequence: sent.sequence, localId: sent.localId, message: sent.draft.message,
+                sequence: sent.sequence, localId: sent.localId, message: message,
                 atUs: .unixMicrosecondsNow)
             return .admitted
         } catch FfiComposerError.Rejected(disposition: .notAdmitted, reason: _) {
@@ -150,11 +212,11 @@ public final class Composer {
     func settle(_ sent: SentDraft, _ outcome: FfiAdmissionOutcome?) {
         switch outcome {
         case .admitted:
-            return
+            sent.leaveToOutbox()
         case .notAdmitted where sequence == sent.sequence:
             problem = .notQueued
             draft = sent.draft
-            changed()
+            checkAttachments()
         case .notAdmitted:
             problem = .notQueued
             held.append(sent)
@@ -182,11 +244,18 @@ public final class Composer {
         // Another send may have gone wrong meanwhile.
         if held.count == returning.count { problem = nil }
         guard !returning.isEmpty else { return }
+        let files = returning.flatMap(\.draft.attachments) + draft.attachments
+        // The SDK cannot tell: a stored draft leaves out what is still being copied.
+        guard files.fitOneMessage else {
+            problem = .notRestored
+            return
+        }
 
         let before = draft
         for sent in returning.reversed() { draft.text.prepend(sent.draft.text) }
         draft.reply = before.reply ?? returning.lazy.compactMap(\.draft.reply).first
-        changed()
+        draft.attachments = files
+        checkAttachments()
         autosave?.cancel()
         let restored = sequence
         do {
@@ -206,6 +275,8 @@ public final class Composer {
     /// Forgets the held messages.
     public func discardHeld() {
         guard !isRestoring, !held.isEmpty else { return }
+        // It may have one of them after all.
+        for sent in held { sent.leaveToOutbox() }
         held.removeAll()
         problem = nil
     }
@@ -216,7 +287,9 @@ public final class Composer {
         var returning: [SentDraft] = []
         for sent in held {
             switch try await session.outgoing().reconcileAdmission(localId: sent.localId) {
-            case .admitted: held.removeAll { $0.localId == sent.localId }
+            case .admitted:
+                sent.leaveToOutbox()
+                held.removeAll { $0.localId == sent.localId }
             case .notAdmitted: returning.append(sent)
             }
         }
@@ -232,6 +305,12 @@ public final class Composer {
         await saving?.value
         autosave?.cancel()
         if hasUnsavedChanges { try? await store() }
+    }
+
+    /// The person changed the message, so what went wrong with sending it is no longer about it.
+    private func edited() {
+        problem = nil
+        changed()
     }
 
     /// Stores the draft once the writing pauses. A save the SDK refuses is tried again after the
@@ -281,4 +360,10 @@ struct SentDraft: Sendable {
     let localId: String
     /// The change that emptied the field.
     let sequence: UInt64
+
+    /// For a message that does not come back into the field.
+    @MainActor
+    func leaveToOutbox() {
+        for file in draft.attachments { file.leaveToOutbox() }
+    }
 }

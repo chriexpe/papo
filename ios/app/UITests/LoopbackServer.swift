@@ -38,6 +38,20 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishDirectMessages(server: .primary, member: 1, count: 3)
     }
 
+    /// Somebody writes in the first channel, and two others react to that. Gives how the message
+    /// begins. From then on the server keeps reactions, the account's too.
+    func receiveMessage(reactedWith glyph: String) async throws -> String {
+        try await proof.keepReactions(server: .primary)
+        let messages = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
+        for member: UInt32 in [1, 2] {
+            try await proof.react(
+                server: .primary, member: member, messageId: messages[0],
+                emoji: .unicode(glyph: glyph), add: true)
+        }
+        // The SDK counts from there what comes after the messages of the start.
+        return "Message 1000000:"
+    }
+
     func shutDown() throws {
         try proof.shutdown()
     }

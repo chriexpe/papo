@@ -261,7 +261,7 @@ struct ConversationPage: View {
             opening: stage.opening, followsNewest: stage.window.isLive, move: visit.move,
             covered: covered, lit: visit.lit,
             // With a bar in the field's place nothing says what the light is for, or ends it.
-            target: barrier == nil ? target : nil,
+            target: barrier == nil ? target : nil, isWatched: isWatched && !panel.isOpen,
             account: account, actions: actions,
             answers: MessageList.Answers(
                 drew: { image, shown, atEnd, made in

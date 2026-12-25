@@ -1,5 +1,5 @@
 //! A picture that someone attached, or that a page has whose card shows. A tap shows it in the viewer,
-//! where a GIF also moves: in the row it stands still.
+//! which leads to the others of the same message.
 
 import PapoFFI
 import PapoModel
@@ -68,11 +68,7 @@ struct ReceivedPicture: View {
             Button {
                 open(image, place)
             } label: {
-                DrawnPicture(image: image, fit: box.fit)
-                    .background { ScreenPlace(mark: place) }
-                    .overlay(alignment: .bottomLeading) {
-                        if picture.kind == .gif { PictureBadge { Text("GIF") } }
-                    }
+                drawn(image).background { ScreenPlace(mark: place) }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(name)
@@ -80,6 +76,14 @@ struct ReceivedPicture: View {
         case .failed(let retry):
             PictureNote(
                 icon: "image-off", words: "Image unavailable", button: "Retry", action: retry)
+        }
+    }
+
+    @ViewBuilder private func drawn(_ image: UIImage) -> some View {
+        if picture.kind == .gif {
+            MovingGif(gif: picture, still: image, fit: box.fit, place: place, account: account)
+        } else {
+            DrawnPicture(image: image, fit: box.fit)
         }
     }
 }

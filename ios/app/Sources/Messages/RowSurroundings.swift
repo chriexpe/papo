@@ -11,6 +11,10 @@ private nonisolated struct PlaysMediaKey: EnvironmentKey {
     static let defaultValue = true
 }
 
+private nonisolated struct ListMotionKey: EnvironmentKey {
+    static let defaultValue: ListMotion? = nil
+}
+
 extension EnvironmentValues {
     /// The message whose row this is, by its lasting ID. Nil outside of one.
     nonisolated var messageId: String? {
@@ -22,5 +26,11 @@ extension EnvironmentValues {
     nonisolated var playsMedia: Bool {
         get { self[PlaysMediaKey.self] }
         set { self[PlaysMediaKey.self] = newValue }
+    }
+
+    /// When what is in the list may move. Nil outside of one, where nothing does.
+    nonisolated var listMotion: ListMotion? {
+        get { self[ListMotionKey.self] }
+        set { self[ListMotionKey.self] = newValue }
     }
 }

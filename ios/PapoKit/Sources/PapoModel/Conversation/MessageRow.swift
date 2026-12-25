@@ -4,7 +4,7 @@
 public import Foundation
 public import PapoFFI
 
-public struct MessageRow: Sendable {
+public struct MessageRow: Identifiable, Sendable {
     /// The server's ID, or the local one of a message the server does not have.
     public let id: String
     public let author: FfiAuthorIdentity
@@ -141,6 +141,16 @@ extension MessageRow {
         pending = operation
         message = operation.message
         writer = .account(userId)
+    }
+
+    /// What the message says, on one line and without what its spoilers hide, or what it is when it
+    /// says nothing. Reads the whole text again, so it is not for every row. Nil when only this
+    /// device has the message.
+    public var snippet: FfiSnippet? {
+        message.map { message in
+            let source = message.snapshot().content ?? ""
+            return message.snippet(content: parseMessageContent(source: source))
+        }
     }
 
     /// Whether this message goes on in the group of `previous`, the message right above it, and so

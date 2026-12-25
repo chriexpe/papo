@@ -56,6 +56,21 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aMessageSummedUpKeepsWhatItsSpoilersHide() async throws {
+        try await withRows { proof, _, state in
+            let id = try #require(newest(state)?.id)
+            try await proof.editMessage(server: .primary, id: id, content: "it ends ||badly||")
+            try await eventually { newest(state)?.isEdited == true }
+            guard case .text(let parts)? = newest(state)?.snippet else {
+                Issue.record("A message with text is summed up with its text.")
+                return
+            }
+            let words = parts.words(MentionNames(names: [:], nobody: ""), spoiler: "…")
+            #expect(words.hasPrefix("it ends ") && !words.contains("badly"))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func anEditOnTheServerChangesTheRow() async throws {
         try await withRows { proof, _, state in
             let before = try #require(newest(state))

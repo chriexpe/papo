@@ -516,6 +516,16 @@
         }
       }
     },
+    "Couldn’t delete the message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para apagar a mensagem."
+          }
+        }
+      }
+    },
     "Couldn’t load these messages" : {
       "localizations" : {
         "pt-BR" : {
@@ -667,6 +677,49 @@
         }
       }
     },
+    "Delete" : {
+      "comment" : "The button that deletes a message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar"
+          }
+        }
+      }
+    },
+    "Delete message" : {
+      "comment" : "A message's menu",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar mensagem"
+          }
+        }
+      }
+    },
+    "Delete this message?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar esta mensagem?"
+          }
+        }
+      }
+    },
+    "Deleting" : {
+      "comment" : "VoiceOver, for a message that is being deleted",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagando"
+          }
+        }
+      }
+    },
     "Delivery unconfirmed · tap to retry" : {
       "localizations" : {
         "pt-BR" : {
@@ -693,6 +746,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descartar mensagem não enviada"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "comment" : "Under a message that could not be deleted: leaves it as it is",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispensar"
           }
         }
       }
@@ -1595,6 +1659,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta mensagem pode já ter chegado. Enviá-la de novo pode publicá-la duas vezes."
+          }
+        }
+      }
+    },
+    "This removes the message for everyone. You can’t undo it." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mensagem some para todos. Não dá para desfazer."
           }
         }
       }

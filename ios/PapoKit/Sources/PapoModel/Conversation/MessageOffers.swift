@@ -3,6 +3,7 @@
 //! Names, icons and carrying it out are the screen's.
 
 public import Foundation
+public import PapoFFI
 
 public enum MessageOffer: Hashable, Sendable {
     /// Sends an unsent message again.
@@ -16,6 +17,8 @@ public enum MessageOffer: Hashable, Sendable {
     case copyId
     /// Deletes an unsent message from this device.
     case discard
+    /// Deletes a message for everyone.
+    case delete
 }
 
 public enum MessageMenuEntry: Hashable, Sendable {
@@ -29,9 +32,10 @@ extension MessageLink {
 }
 
 extension MessageRow {
-    /// The groups of the menu, none of them empty.
-    public var menu: [[MessageMenuEntry]] {
-        let groups = isUnsent ? menuOfUnsent : menuOfSent
+    /// The groups of the menu, none of them empty. `allowed` is what the account may do with the
+    /// message, by `MessageAllowances`; copying needs no permission.
+    public func menu(allowed: FfiMessageActions?) -> [[MessageMenuEntry]] {
+        let groups = isUnsent ? menuOfUnsent : menuOfSent(allowed)
         return groups.filter { !$0.isEmpty }
     }
 
@@ -45,13 +49,25 @@ extension MessageRow {
         ]
     }
 
-    private var menuOfSent: [[MessageMenuEntry]] {
+    private func menuOfSent(_ allowed: FfiMessageActions?) -> [[MessageMenuEntry]] {
         let copyingMarkdown: [MessageMenuEntry] = blocks.isEmpty ? [] : [.offer(.copyMarkdown)]
+        // A deletion that failed is tried again under the message. Another one would wait for it.
+        let canBeDeleted = allowed?.allowsDeleting == true && deletion == nil
         return [
             copyingText,
             links.map(MessageMenuEntry.link) + copyingMarkdown + [.offer(.copyId)],
+            canBeDeleted ? [.offer(.delete)] : [],
         ]
     }
 
     private var copyingText: [MessageMenuEntry] { blocks.isEmpty ? [] : [.offer(.copyText)] }
+}
+
+extension FfiMessageActions {
+    fileprivate var allowsDeleting: Bool {
+        switch delete {
+        case .author, .moderator: true
+        case .unsupported, nil: false
+        }
+    }
 }

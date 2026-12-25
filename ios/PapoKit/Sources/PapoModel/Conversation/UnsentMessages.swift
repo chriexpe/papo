@@ -36,7 +36,7 @@ extension FfiSession {
         try await outgoing().retry(localId: localId, decision: decision)
     }
 
-    /// Deletes an unsent message from this device.
+    /// Forgets on this device what did not go: an unsent message, or a deletion that failed.
     public func discardUnsent(localId: String) async throws {
         try await outgoing().discard(localId: localId)
     }

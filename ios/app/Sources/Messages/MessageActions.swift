@@ -2,8 +2,12 @@
 
 import Foundation
 import PapoFFI
+import PapoModel
 
 struct MessageActions {
+    /// What the account may do with a message. Nil for one that the server does not have.
+    let allowed: (_ message: MessageRow) -> FfiMessageActions?
+
     /// Goes to the message that the row answers, by its server ID.
     let openOriginal: (_ messageId: String) -> Void
 
@@ -14,8 +18,14 @@ struct MessageActions {
     /// then appear twice, whoever gets this does.
     let sendAgain: (_ operation: FfiOperation) -> Void
 
-    /// Deletes an unsent message from this device.
+    /// Forgets on this device what did not go: an unsent message, or a deletion that failed.
     let discard: (_ operation: FfiOperation) -> Void
+
+    /// Asks whether to delete a message for everyone, and deletes it on a yes.
+    let delete: (_ message: MessageRow) -> Void
+
+    /// Tries a deletion that failed again.
+    let deleteAgain: (_ operation: FfiOperation) -> Void
 
     /// Loads the messages missing at this place again.
     let retryGap: (_ gap: FfiHistoryGap) -> Void

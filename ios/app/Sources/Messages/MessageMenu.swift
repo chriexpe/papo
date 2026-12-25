@@ -10,8 +10,15 @@ struct MessageMenu {
     let names: MentionNames
     let account: OpenAccount
     let actions: MessageActions
+    let groups: [[MessageMenuEntry]]
 
-    var groups: [[MessageMenuEntry]] { row.menu }
+    init(row: MessageRow, names: MentionNames, account: OpenAccount, actions: MessageActions) {
+        self.row = row
+        self.names = names
+        self.account = account
+        self.actions = actions
+        groups = row.menu(allowed: actions.allowed(row))
+    }
 
     func take(_ offer: MessageOffer) {
         switch offer {
@@ -29,6 +36,8 @@ struct MessageMenu {
             copy(row.id)
         case .discard:
             if let unsent = row.pending { actions.discard(unsent) }
+        case .delete:
+            actions.delete(row)
         }
     }
 
@@ -47,6 +56,7 @@ extension MessageOffer {
         case .copyMarkdown: String(localized: "Copy as Markdown")
         case .copyId: String(localized: "Copy ID")
         case .discard: String(localized: "Discard")
+        case .delete: String(localized: "Delete message")
         }
     }
 
@@ -57,11 +67,11 @@ extension MessageOffer {
         case .openLink: "external"
         case .copyMarkdown: "markdown"
         case .copyId: "id"
-        case .discard: "trash"
+        case .discard, .delete: "trash"
         }
     }
 
-    fileprivate var isDestructive: Bool { self == .discard }
+    fileprivate var isDestructive: Bool { self == .discard || self == .delete }
 }
 
 /// The ⋯ in the heading of a group. A message that goes on in the group is held instead.

@@ -3,13 +3,15 @@
 
 import SwiftUI
 
-struct Confirmation: View {
+struct Confirmation<Subject: View>: View {
     /// Both already in the person's language: they may name a server or a person, whose text must
     /// not be read as Markdown.
     let question: String
     let detail: String
     let action: LocalizedStringKey
     let confirm: () -> Void
+    /// Shows what will be lost, where words alone do not say which one it is.
+    @ViewBuilder let subject: Subject
 
     @Environment(\.dismiss) private var dismiss
     @State private var height: CGFloat = 200
@@ -19,6 +21,7 @@ struct Confirmation: View {
         ScrollView {
             VStack(spacing: 16) {
                 Text(verbatim: question).font(.headline).accessibilityAddTraits(.isHeader)
+                subject
                 Text(verbatim: detail).font(.subheadline).foregroundStyle(Color.papoMuted)
                 HStack(spacing: 8) {
                     button(name: "Cancel", colour: .primary) {}
@@ -58,5 +61,14 @@ struct Confirmation: View {
                 .foregroundStyle(colour)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+}
+
+extension Confirmation where Subject == EmptyView {
+    init(
+        question: String, detail: String, action: LocalizedStringKey,
+        confirm: @escaping () -> Void
+    ) {
+        self.init(question: question, detail: detail, action: action, confirm: confirm) {}
     }
 }

@@ -17,7 +17,7 @@ import Testing
     @Test func aMessageOffersToCopyItsTextEachLinkAndItsID() {
         let row = row("see https://a.example")
         #expect(
-            row.menu == [
+            row.menu(allowed: nil) == [
                 [.offer(.copyText)],
                 [.link(row.links[0]), .offer(.copyMarkdown), .offer(.copyId)],
             ])
@@ -25,7 +25,24 @@ import Testing
     }
 
     @Test func aMessageWithoutTextOffersOnlyItsID() {
-        #expect(row("").menu == [[.offer(.copyId)]])
+        #expect(row("").menu(allowed: nil) == [[.offer(.copyId)]])
+    }
+
+    @Test func deletingComesLastWhereItIsAllowed() {
+        #expect(row("hello").menu(allowed: .deleting(.author)).last == [.offer(.delete)])
+        #expect(row("hello").menu(allowed: .deleting(.moderator)).last == [.offer(.delete)])
+        let nothingAllowed = row("hello").menu(allowed: .deleting(nil))
+        #expect(nothingAllowed == row("hello").menu(allowed: nil))
+    }
+
+    /// The line under it offers to try again. A second deletion would wait behind the first.
+    @Test func aDeletionThatFailedIsNotOfferedAnew() {
+        let failed = FfiOperation(
+            id: "2", channelId: "3", kind: .delete(target: .remote(id: "1")), state: .failed,
+            attempts: 1, dependsOn: nil, failure: nil, messageId: nil, historyProjected: false,
+            message: nil, createdAtUs: 0)
+        let menu = row("hello", pending: failed).menu(allowed: .deleting(.author))
+        #expect(!menu.contains([.offer(.delete)]))
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -41,7 +58,7 @@ import Testing
                 composer.editText { $0.edit(to: "hello https://a.example") }
                 composer.send()
                 try await eventually { newest()?.sendState == .sending }
-                #expect(newest()?.menu == [[.offer(.copyText)]])
+                #expect(newest()?.menu(allowed: nil) == [[.offer(.copyText)]])
                 hold.release()
                 try await eventually { newest().map { $0.isOwn && $0.pending == nil } ?? false }
 
@@ -50,8 +67,8 @@ import Testing
                 composer.reply(to: .init(messageId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab"))
                 composer.send()
                 try await eventually { newest()?.sendState == .refused }
-                #expect(
-                    newest()?.menu == [[.offer(.retry), .offer(.copyText)], [.offer(.discard)]])
+                let again: [MessageMenuEntry] = [.offer(.retry), .offer(.copyText)]
+                #expect(newest()?.menu(allowed: nil) == [again, [.offer(.discard)]])
                 await composer.saveNow()
             }
         }
@@ -89,5 +106,12 @@ import Testing
         try await withProofServer { _, session in
             #expect(row("old", pending: edit).markdown(in: session) == "_new_")
         }
+    }
+}
+
+extension FfiMessageActions {
+    fileprivate static func deleting(_ delete: FfiDeleteAs?) -> FfiMessageActions {
+        FfiMessageActions(
+            reply: false, edit: false, react: false, viewReactions: false, pin: nil, delete: delete)
     }
 }

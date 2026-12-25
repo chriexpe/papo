@@ -19,6 +19,7 @@ struct ConversationPage: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     @State private var visit: ConversationVisit
+    @State private var allowances: MessageAllowances
     /// The channel as it was last listed: it keeps its name on screen after it is gone.
     @State private var channel: FfiChannelItem?
     @State private var topicShown = false
@@ -26,6 +27,8 @@ struct ConversationPage: View {
     /// Something was presented over the page.
     @State private var isObscured = false
     @State private var unconfirmed: Unconfirmed?
+    /// While the person decides whether to delete it.
+    @State private var deleting: MessageRow?
 
     /// A message that may have arrived, while the person decides whether to send it again.
     private struct Unconfirmed: Identifiable {
@@ -39,6 +42,8 @@ struct ConversationPage: View {
         composer = try? account.composers.composer(for: channelId)
         _visit = State(
             initialValue: ConversationVisit(session: account.session, channelId: channelId))
+        _allowances = State(
+            initialValue: MessageAllowances(session: account.session, channelId: channelId))
     }
 
     private var listed: FfiChannelItem? {
@@ -75,7 +80,9 @@ struct ConversationPage: View {
                     action: "Send it again"
                 ) { sendAgain(message.id, accepting: .mayDuplicate) }
             }
+            .messageDeletion($deleting, in: channelId, of: account)
             .task { await visit.stay() }
+            .task { await allowances.follow() }
             .onChange(of: listed, initial: true) {
                 if let listed { channel = listed }
             }
@@ -226,6 +233,7 @@ struct ConversationPage: View {
 
     private var actions: MessageActions {
         MessageActions(
+            allowed: allowances.actions,
             openOriginal: { messageId in go { visit.goToOriginal(messageId) } },
             openLink: { url in
                 openURL(url) { isOpened in
@@ -242,6 +250,8 @@ struct ConversationPage: View {
                 }
             },
             discard: { operation in discard(operation.id) },
+            delete: { message in deleting = message },
+            deleteAgain: { operation in deleteAgain(operation.id) },
             retryGap: { gap in visit.stage?.window.retry(gap) })
     }
 
@@ -259,6 +269,16 @@ struct ConversationPage: View {
         Task {
             do {
                 try await account.session.discardUnsent(localId: localId)
+            } catch {
+                model.outcomes.report(String(localized: "Something went wrong."))
+            }
+        }
+    }
+
+    private func deleteAgain(_ localId: String) {
+        Task {
+            do {
+                try await account.session.deleteAgain(localId: localId)
             } catch {
                 model.outcomes.report(String(localized: "Something went wrong."))
             }

@@ -7,12 +7,13 @@ import SwiftUI
 struct ReplyBox: View {
     let reply: MessageRow.Reply
     let people: People
-    let open: (_ messageId: String) -> Void
+    /// Nil where it leads nowhere.
+    let open: ((_ messageId: String) -> Void)?
 
     @ScaledMetric(relativeTo: .subheadline) private var iconSide: CGFloat = 16
 
     var body: some View {
-        if let id = reply.messageId, reply.canBeOpened {
+        if let open, let id = reply.messageId, reply.canBeOpened {
             Button {
                 open(id)
             } label: {
@@ -40,25 +41,9 @@ struct ReplyBox: View {
 
     private var words: String {
         switch reply.original {
-        case .known(_, _, let snippet): words(of: snippet)
+        case .known(_, _, let snippet): snippet.words(among: people) ?? Self.unknown
         case .deleted: String(localized: "Original message deleted")
         case .unknown: Self.unknown
-        }
-    }
-
-    private func words(of snippet: FfiSnippet) -> String {
-        switch snippet {
-        case .text(let parts):
-            parts.words(
-                people.names(of: parts.mentioned, nobody: String(localized: "@unknown")),
-                spoiler: "▮▮▮")
-        case .gif: String(localized: "GIF")
-        case .image: String(localized: "Image")
-        case .video: String(localized: "Video")
-        case .audio: String(localized: "Audio")
-        case .file(let name): name
-        case .link(let title, let domain): title ?? domain ?? Self.unknown
-        case .empty: Self.unknown
         }
     }
 
@@ -68,5 +53,24 @@ struct ReplyBox: View {
 extension MessageRow.Reply {
     fileprivate var canBeOpened: Bool {
         if case .deleted = original { false } else { true }
+    }
+}
+
+extension FfiSnippet {
+    /// Nil when there is nothing to say.
+    func words(among people: People) -> String? {
+        switch self {
+        case .text(let parts):
+            parts.words(
+                people.names(of: parts.mentioned, nobody: String(localized: "@unknown")),
+                spoiler: "▮▮▮")
+        case .gif: String(localized: "GIF")
+        case .image: String(localized: "Image")
+        case .video: String(localized: "Video")
+        case .audio: String(localized: "Audio")
+        case .file(let name): name
+        case .link(let title, let domain): title ?? domain
+        case .empty: nil
+        }
     }
 }

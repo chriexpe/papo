@@ -26,7 +26,7 @@ struct ConversationPage: View {
     @State private var headerHeight = ConversationTitle.room
     /// Something was presented over the page.
     @State private var isObscured = false
-    @State private var unconfirmed: Unconfirmed?
+    @State private var unconfirmed: UnconfirmedMessage?
     /// While the person decides whether to delete it.
     @State private var deleting: MessageRow?
     @State private var reactions = ConversationReactions()
@@ -36,12 +36,6 @@ struct ConversationPage: View {
     @State private var people: PeopleShown?
     @FocusState private var isWriting: Bool
     @State private var panel = ComposerPanel()
-
-    /// A message that may have arrived, while the person decides whether to send it again.
-    private struct Unconfirmed: Identifiable {
-        /// The outbox's name for it.
-        let id: String
-    }
 
     init(account: OpenAccount, channelId: String, message: String?) {
         self.account = account
@@ -82,16 +76,7 @@ struct ConversationPage: View {
             }
             .overlay(alignment: .top) { header }
             .screenColour(.papoContent)
-            .sheet(item: $unconfirmed) { message in
-                Confirmation(
-                    question: String(localized: "Send it again?"),
-                    detail: String(
-                        localized:
-                            "This message may already have arrived. Sending it again could post it twice."
-                    ),
-                    action: "Send it again"
-                ) { sendAgain(message.id, accepting: .mayDuplicate) }
-            }
+            .askingToSendTwice($unconfirmed) { sendAgain($0, accepting: .mayDuplicate) }
             .messageDeletion($deleting, in: channelId, of: account)
             .messageReactions(
                 reactions, in: channelId, of: account, window: visit.stage?.window,
@@ -314,7 +299,7 @@ struct ConversationPage: View {
             sendAgain: { operation in
                 switch operation.resending {
                 case .safe: sendAgain(operation.id, accepting: .safe)
-                case .mayDuplicate: unconfirmed = Unconfirmed(id: operation.id)
+                case .mayDuplicate: unconfirmed = UnconfirmedMessage(id: operation.id)
                 // It went, or could not go any more, while its menu was open.
                 case nil: break
                 }
@@ -352,45 +337,27 @@ struct ConversationPage: View {
     }
 
     private func sendAgain(_ localId: String, accepting: FfiOperation.Resending) {
-        Task {
-            do {
-                try await account.session.sendAgain(localId: localId, accepting: accepting)
-            } catch {
-                model.outcomes.report(String(localized: "Could not queue message"))
-            }
+        model.outcomes.attempt(orReport: String(localized: "Could not queue message")) {
+            try await account.session.sendAgain(localId: localId, accepting: accepting)
         }
     }
 
     private func discard(_ localId: String) {
-        Task {
-            do {
-                try await account.session.discardUnsent(localId: localId)
-            } catch {
-                model.outcomes.report(String(localized: "Something went wrong."))
-            }
+        model.outcomes.attempt(orReport: String(localized: "Something went wrong.")) {
+            try await account.session.discardUnsent(localId: localId)
         }
     }
 
     private func changeAgain(_ localId: String) {
-        Task {
-            do {
-                try await account.session.changeAgain(localId: localId)
-            } catch {
-                model.outcomes.report(String(localized: "Something went wrong."))
-            }
+        model.outcomes.attempt(orReport: String(localized: "Something went wrong.")) {
+            try await account.session.changeAgain(localId: localId)
         }
     }
 
     private func tellFailedJourney() {
         guard let journey = visit.failedJourney else { return }
         visit.forgetFailedJourney()
-        let problem =
-            switch journey {
-            case .original: String(localized: "Couldn’t open original message")
-            case .pinned: String(localized: "Couldn’t open the pinned message")
-            case .new, .oldestSkipped: String(localized: "Couldn’t load these messages")
-            }
-        model.outcomes.report(problem)
+        model.outcomes.report(journey.failure)
     }
 }
 

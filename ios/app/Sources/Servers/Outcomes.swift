@@ -31,6 +31,17 @@ final class Outcomes {
         tell(Outcome(text: problem, isProblem: true, remedy: retry.map(Remedy.retry)))
     }
 
+    /// Carries out what something that closes asked for, and says `problem` when it fails.
+    func attempt(orReport problem: String, _ change: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await change()
+            } catch {
+                report(problem)
+            }
+        }
+    }
+
     /// For what iOS keeps from the app until the person allows it in the Settings.
     func reportRefusal(_ problem: String) {
         tell(Outcome(text: problem, isProblem: true, remedy: .openSettings))

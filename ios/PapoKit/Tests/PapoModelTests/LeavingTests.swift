@@ -12,7 +12,7 @@ import Testing
     ) async throws {
         try await withProof(secrets: secrets) { proof in
             let session = try await proof.login(server: .primary)
-            try await proof.waitOnline(session: session)
+            try await session.online()
             let accounts = Accounts(client: try proof.client())
             let following = Task { try await accounts.follow() }
             try await eventually { accounts.sessions[session.account()] != nil }

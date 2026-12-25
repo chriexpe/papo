@@ -62,7 +62,7 @@ func withProofServer(
 ) async throws {
     try await withProof(messages: messages) { proof in
         let session = try await proof.login(server: .primary)
-        try await proof.waitOnline(session: session)
+        try await session.online()
         try await body(proof, session)
     }
 }
@@ -102,6 +102,17 @@ extension FfiProofHold {
 }
 
 extension FfiSession {
+    /// Waits until the account is online, and fails instead of hanging when it never is.
+    @MainActor
+    func online(line: Int = #line) async throws {
+        var status: FfiConnectionStatus?
+        let following = Task { try await follow(observeConnection()) { status = $0 } }
+        defer { following.cancel() }
+        try await eventually(line: line) {
+            status?.state == .online && status?.generation == generation()
+        }
+    }
+
     /// Lends one raw SDK window to `body`, for what a whole conversation would hide.
     @MainActor
     func withTimeline(

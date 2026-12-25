@@ -9,7 +9,7 @@ import Testing
     func aNewMessageMarksItsServerUntilAllIsRead() async throws {
         try await withProofServer { proof, session in
             let otherSession = try await proof.login(server: .secondary)
-            try await proof.waitOnline(session: otherSession)
+            try await otherSession.online()
             let server = session.account().serverId
             let other = otherSession.account().serverId
             let badges = ServerBadges()

@@ -291,7 +291,7 @@ import Testing
     private func readUpToANewMessage(
         _ proof: FfiProductionProof, _ session: FfiSession, _ channel: String
     ) async throws {
-        try await proof.waitOnline(session: session)
+        try await session.online()
         let list = ChannelList()
         let listing = Task { try await list.follow(session) }
         try await withVisit(session, channel) { visit, screen in

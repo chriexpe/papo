@@ -48,8 +48,7 @@ private struct MessageDeletion: ViewModifier {
     }
 }
 
-/// The message to look at once more. Nothing in it can be tapped, and VoiceOver reads it as one. A
-/// long one scrolls by itself, so that the buttons stay in view.
+/// The message to look at once more. A long one scrolls by itself, so that the buttons stay in view.
 private struct MessageToLose: View {
     let message: MessageRow
     let account: OpenAccount
@@ -61,12 +60,7 @@ private struct MessageToLose: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         ScrollView {
-            MessageRowView(row: message, continuesGroup: false, account: account, actions: nil)
-                .environment(\.playsVideos, false)
-                .padding(.vertical, 6)
-                .allowsHitTesting(false)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: spoken))
+            LoneMessage(message: message, account: account)
                 .accessibilityIdentifier("message-to-delete")
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height
@@ -78,14 +72,5 @@ private struct MessageToLose: View {
         .frame(height: min(height, Self.mostHeight))
         .background(Color.papoRow, in: shape)
         .clipShape(shape)
-        // The panel centres its own words.
-        .multilineTextAlignment(.leading)
-        .tint(.papoLink)
-    }
-
-    private var spoken: String {
-        let author = account.people.author(of: message).shownName
-        let words = message.snippet?.words(among: account.people)
-        return [author, words].compactMap(\.self).joined(separator: ", ")
     }
 }

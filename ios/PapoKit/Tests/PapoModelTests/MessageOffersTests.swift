@@ -61,6 +61,27 @@ import Testing
         #expect(row("hello").menu(allowed: .only()) == row("hello").menu(allowed: nil))
     }
 
+    @Test func pinningStandsBeforeCopyingAndTurnsIntoUnpinning() {
+        let menu = row("hello").menu(allowed: .only(edit: true, pin: .pin))
+        #expect(menu.first == [.offer(.edit), .offer(.pin), .offer(.copyText)])
+        #expect(row("").menu(allowed: .only(pin: .unpin)).first == [.offer(.unpin)])
+        #expect(row("hello").menu(allowed: .only(pin: .unsupported)).first == [.offer(.copyText)])
+    }
+
+    @Test func amongPinsAMessageCanBeUnpinnedAndCopied() {
+        let allowed = FfiMessageActions.only(
+            reply: true, edit: true, viewReactions: true, pin: .unpin, delete: .author)
+        #expect(
+            row("hello").menu(allowed: allowed.amongPins) == [
+                [.offer(.unpin), .offer(.copyText)], [.offer(.copyMarkdown), .offer(.copyId)],
+            ])
+    }
+
+    @Test func whoReactedIsOfferedAfterEverythingToCopy() {
+        let menu = row("").menu(allowed: .only(viewReactions: true))
+        #expect(menu == [[.offer(.copyId), .offer(.viewReactions)]])
+    }
+
     /// The line under it offers to try again. A second deletion would wait behind the first.
     @Test func aDeletionThatFailedIsNotOfferedAnew() {
         let failed = FfiOperation(
@@ -137,9 +158,11 @@ import Testing
 
 extension FfiMessageActions {
     fileprivate static func only(
-        reply: Bool = false, edit: Bool = false, delete: FfiDeleteAs? = nil
+        reply: Bool = false, edit: Bool = false, viewReactions: Bool = false,
+        pin: FfiPinChange? = nil, delete: FfiDeleteAs? = nil
     ) -> FfiMessageActions {
         FfiMessageActions(
-            reply: reply, edit: edit, react: false, viewReactions: false, pin: nil, delete: delete)
+            reply: reply, edit: edit, react: false, viewReactions: viewReactions, pin: pin,
+            delete: delete)
     }
 }

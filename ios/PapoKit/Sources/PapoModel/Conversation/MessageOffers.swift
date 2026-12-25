@@ -10,6 +10,9 @@ public enum MessageOffer: Hashable, Sendable {
     case retry
     case reply
     case edit
+    /// For everyone in the conversation, as is the way back.
+    case pin
+    case unpin
     case copyText
     case openLink(URL)
     case copyLink(URL)
@@ -19,6 +22,8 @@ public enum MessageOffer: Hashable, Sendable {
     case copyMarkdown
     /// Copies the server's ID of the message.
     case copyId
+    /// Shows who reacted.
+    case viewReactions
     /// Deletes an unsent message from this device.
     case discard
     /// Deletes a message for everyone.
@@ -60,10 +65,19 @@ extension MessageRow {
         let canBeDeleted = allowed?.allowsDeleting == true && deletion == nil
         return [
             (allowed?.reply == true ? [.offer(.reply)] : [])
-                + (allowed?.edit == true ? [.offer(.edit)] : []) + copyingText,
-            links.map(MessageMenuEntry.link) + savingVideos + copyingMarkdown + [.offer(.copyId)],
+                + (allowed?.edit == true ? [.offer(.edit)] : []) + pinning(allowed) + copyingText,
+            links.map(MessageMenuEntry.link) + savingVideos + copyingMarkdown + [.offer(.copyId)]
+                + (allowed?.viewReactions == true ? [.offer(.viewReactions)] : []),
             canBeDeleted ? [.offer(.delete)] : [],
         ]
+    }
+
+    private func pinning(_ allowed: FfiMessageActions?) -> [MessageMenuEntry] {
+        switch allowed?.pin {
+        case .pin: [.offer(.pin)]
+        case .unpin: [.offer(.unpin)]
+        case .unsupported, nil: []
+        }
     }
 
     private var copyingText: [MessageMenuEntry] { blocks.isEmpty ? [] : [.offer(.copyText)] }
@@ -84,6 +98,13 @@ extension FfiAttachment {
 }
 
 extension FfiMessageActions {
+    /// What is left of it in the panel of pinned messages: all else goes on in the conversation or in
+    /// a panel of its own.
+    public var amongPins: FfiMessageActions {
+        FfiMessageActions(
+            reply: false, edit: false, react: false, viewReactions: false, pin: pin, delete: nil)
+    }
+
     fileprivate var allowsDeleting: Bool {
         switch delete {
         case .author, .moderator: true

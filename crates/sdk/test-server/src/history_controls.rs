@@ -295,7 +295,10 @@ impl TestServer {
     }
 }
 
-fn validate_selector(emoji_id: Option<&str>, unicode: Option<&str>) -> Result<(), Error> {
+pub(crate) fn validate_selector(
+    emoji_id: Option<&str>,
+    unicode: Option<&str>,
+) -> Result<(), Error> {
     match (emoji_id, unicode) {
         (Some(id), None) => {
             uuid(id)?;

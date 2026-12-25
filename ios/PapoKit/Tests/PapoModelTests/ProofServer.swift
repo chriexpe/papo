@@ -33,6 +33,7 @@ actor MemorySecretStore: FfiSecretStore {
 @MainActor
 func withProof(
     messages: UInt32 = 80,
+    members: UInt32 = 8,
     secrets: any FfiSecretStore = MemorySecretStore(),
     directory: URL = FileManager.default.temporaryDirectory
         .appendingPathComponent("papo-kit-\(UUID().uuidString)"),
@@ -44,7 +45,7 @@ func withProof(
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
 
-    let config = FfiProofConfig(messagesPerChannel: messages, members: 8, channels: 3)
+    let config = FfiProofConfig(messagesPerChannel: messages, members: members, channels: 3)
     let proof = try await runBlocking {
         try FfiProductionProof.open(directory: directory.path, config: config, store: secrets)
     }
@@ -62,9 +63,10 @@ func withProof(
 @MainActor
 func withProofServer(
     messages: UInt32 = 80,
+    members: UInt32 = 8,
     body: @MainActor (FfiProductionProof, FfiSession) async throws -> Void
 ) async throws {
-    try await withProof(messages: messages) { proof in
+    try await withProof(messages: messages, members: members) { proof in
         let session = try await proof.login(server: .primary)
         try await session.online()
         try await body(proof, session)

@@ -9,6 +9,8 @@ struct ComposerBar<Subject: View>: View {
     let composer: Composer
     /// What the empty field says, in the person's language.
     let prompt: String
+    /// Who else is typing.
+    let typing: TypingLine?
     let isWriting: FocusState<Bool>.Binding
     /// Set to the message that what is written is about, for the list to light it.
     @Binding var target: String?
@@ -59,6 +61,7 @@ struct ComposerBar<Subject: View>: View {
             ComposerNotes(composer: composer)
         }
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
+        .typingPill(typing)
         .attachButton(for: composer)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

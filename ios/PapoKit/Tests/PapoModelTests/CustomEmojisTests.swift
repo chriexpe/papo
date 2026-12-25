@@ -37,6 +37,7 @@ import Testing
                 #expect(emoji.name == "cat")
                 #expect(try await !session.pictureData(emoji.source).isEmpty)
                 #expect(emojis["nothing"] == nil)
+                #expect(MessageText(emojis.parse(":cat:").blocks()).isLargeEmoji)
                 reading.cancel()
                 try await reading.value
             }

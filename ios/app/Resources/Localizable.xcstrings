@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ are typing…" : {
+      "comment" : "Two or more names, joined by commas",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ estão digitando…"
+          }
+        }
+      }
+    },
     "%@ is over the %@ limit." : {
       "comment" : "A file's name, then a size such as 100 MB",
       "localizations" : {
@@ -8,6 +19,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ passa do limite de %2$@."
+          }
+        }
+      }
+    },
+    "%@ is typing…" : {
+      "comment" : "A person's name",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está digitando…"
           }
         }
       }
@@ -330,6 +352,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar conta"
+          }
+        }
+      }
+    },
+    "Add my reaction" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar minha reação"
           }
         }
       }
@@ -757,12 +789,32 @@
         }
       }
     },
+    "Couldn’t load the pinned messages." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para carregar as mensagens fixadas."
+          }
+        }
+      }
+    },
     "Couldn’t load these messages" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível carregar estas mensagens"
+          }
+        }
+      }
+    },
+    "Couldn’t load who reacted." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para carregar quem reagiu."
           }
         }
       }
@@ -798,6 +850,16 @@
         }
       }
     },
+    "Couldn’t open the pinned message" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível abrir a mensagem fixada"
+          }
+        }
+      }
+    },
     "Couldn’t open this file. Try again." : {
       "localizations" : {
         "pt-BR" : {
@@ -818,6 +880,16 @@
         }
       }
     },
+    "Couldn’t pin the message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para fixar a mensagem."
+          }
+        }
+      }
+    },
     "Couldn’t play this video" : {
       "comment" : "In place of a video that the iPhone can never play.",
       "localizations" : {
@@ -825,6 +897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível reproduzir este vídeo"
+          }
+        }
+      }
+    },
+    "Couldn’t react to the message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para reagir à mensagem."
           }
         }
       }
@@ -915,6 +997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para trocar de conta."
+          }
+        }
+      }
+    },
+    "Couldn’t unpin the message." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para desafixar a mensagem."
           }
         }
       }
@@ -1181,6 +1273,17 @@
         }
       }
     },
+    "Goes to the message in the conversation" : {
+      "comment" : "VoiceOver hint of a pinned message",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vai para a mensagem na conversa"
+          }
+        }
+      }
+    },
     "Good conversations\nstart here." : {
       "comment" : "The line break is meant: two short lines, in the middle of the page",
       "localizations" : {
@@ -1287,6 +1390,16 @@
         }
       }
     },
+    "Important messages can be pinned here for everyone in this conversation." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagens importantes podem ser fixadas aqui para todos nesta conversa."
+          }
+        }
+      }
+    },
     "Invalid address." : {
       "localizations" : {
         "pt-BR" : {
@@ -1339,6 +1452,16 @@
         }
       }
     },
+    "Load more people" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar mais pessoas"
+          }
+        }
+      }
+    },
     "Loading earlier unread messages…" : {
       "localizations" : {
         "pt-BR" : {
@@ -1355,6 +1478,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando mensagens"
+          }
+        }
+      }
+    },
+    "Loading pinned messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando mensagens fixadas"
+          }
+        }
+      }
+    },
+    "Loading who reacted" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando quem reagiu"
           }
         }
       }
@@ -1521,6 +1664,16 @@
         }
       }
     },
+    "No pinned messages yet" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma mensagem fixada ainda"
+          }
+        }
+      }
+    },
     "No “#” in the address." : {
       "localizations" : {
         "pt-BR" : {
@@ -1668,6 +1821,16 @@
         }
       }
     },
+    "Opening pinned message…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrindo mensagem fixada…"
+          }
+        }
+      }
+    },
     "Opens the original message" : {
       "comment" : "VoiceOver, what a tap does",
       "localizations" : {
@@ -1752,6 +1915,38 @@
         }
       }
     },
+    "Pin" : {
+      "comment" : "In a message's menu: pins it for everyone in the conversation",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixar"
+          }
+        }
+      }
+    },
+    "Pinned" : {
+      "comment" : "Said for a moment after a message was pinned",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem fixada"
+          }
+        }
+      }
+    },
+    "Pinned messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagens fixadas"
+          }
+        }
+      }
+    },
     "Play video" : {
       "comment" : "VoiceOver: the button on a video's first picture.",
       "localizations" : {
@@ -1780,6 +1975,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Na fila · salva neste aparelho"
+          }
+        }
+      }
+    },
+    "React with %@" : {
+      "comment" : "For VoiceOver: %@ is an emoji, or the name of one of the server’s",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reagir com %@"
+          }
+        }
+      }
+    },
+    "Reactions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reações"
           }
         }
       }
@@ -1816,6 +2032,16 @@
         }
       }
     },
+    "Remove my reaction" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar minha reação"
+          }
+        }
+      }
+    },
     "Remove server" : {
       "localizations" : {
         "pt-BR" : {
@@ -1842,6 +2068,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tire o usuário e a senha do endereço."
+          }
+        }
+      }
+    },
+    "Remove your %@ reaction" : {
+      "comment" : "For VoiceOver: %@ is an emoji, or the name of one of the server’s",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar sua reação %@"
           }
         }
       }
@@ -1905,6 +2142,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar novamente"
+          }
+        }
+      }
+    },
+    "Retry loading reactions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tentar carregar as reações de novo"
           }
         }
       }
@@ -2476,6 +2723,28 @@
         }
       }
     },
+    "Unpin" : {
+      "comment" : "In the menu of a pinned message: takes its pin away for everyone",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desafixar"
+          }
+        }
+      }
+    },
+    "Unpinned" : {
+      "comment" : "Said for a moment after a message's pin was taken away",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem desafixada"
+          }
+        }
+      }
+    },
     "Unread" : {
       "localizations" : {
         "pt-BR" : {
@@ -2537,6 +2806,16 @@
         }
       }
     },
+    "View reactions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver reações"
+          }
+        }
+      }
+    },
     "Voice channel" : {
       "localizations" : {
         "pt-BR" : {
@@ -2573,6 +2852,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ontem"
+          }
+        }
+      }
+    },
+    "You" : {
+      "comment" : "The account’s own line in a list of people",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você"
           }
         }
       }

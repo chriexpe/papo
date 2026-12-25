@@ -154,11 +154,14 @@ mod production_proof_hold;
 mod production_proof_owned_gifs;
 #[cfg(feature = "integration-proof")]
 mod production_proof_pictures;
+mod production_proof_pins;
 /// Initial provisioning controls on the existing explicit integration fixture.
 #[cfg(feature = "integration-proof")]
 pub mod production_proof_provisioning;
 #[cfg(feature = "integration-proof")]
 mod production_proof_push;
+#[cfg(feature = "integration-proof")]
+mod production_proof_reactions;
 #[cfg(feature = "integration-proof")]
 mod production_proof_search;
 #[cfg(feature = "integration-proof")]
@@ -167,6 +170,7 @@ mod production_proof_seed;
 mod production_proof_services;
 #[cfg(feature = "integration-proof")]
 mod production_proof_video;
+mod production_proof_typing;
 pub mod provisioning;
 pub mod provisioning_records;
 pub mod reaction_records;

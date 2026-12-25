@@ -140,6 +140,16 @@ impl History {
             .collect()
     }
 
+    /// When this message was pinned, in nanoseconds since 1970.
+    pub(crate) fn pinned_at(&self, id: Uuid) -> Option<i128> {
+        self.pins.get(&id).copied()
+    }
+
+    /// The time of the latest pin of all channels, in nanoseconds since 1970.
+    pub(crate) fn newest_pin(&self) -> Option<i128> {
+        self.pins.values().max().copied()
+    }
+
     pub(crate) fn pin(&mut self, id: Uuid, pinned_at: Option<i128>) -> Result<bool, Error> {
         if !self.contains(id) {
             return Err(Error::Configuration);

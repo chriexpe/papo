@@ -15,6 +15,7 @@ public final class ConversationVisit {
         case new
         /// The message that a reply answers.
         case original
+        case pinned
         case oldestSkipped
     }
 
@@ -206,6 +207,13 @@ public final class ConversationVisit {
         go(to: messageId, orOpen: .messageId(messageId), as: .original)
     }
 
+    /// Goes to a message that `PinnedMessages` has, however far back it is.
+    public func goToPinned(_ message: MessageRow) {
+        guard let createdAt = message.message?.snapshot().createdAt else { return }
+        let cursor = FfiHistoryCursor(createdAt: createdAt, id: message.id)
+        go(to: message.id, orOpen: .message(cursor), as: .pinned)
+    }
+
     /// Goes to the oldest message the reader skipped, and loads the history before it if need be.
     public func goToOldestSkipped() {
         guard let window = stage?.window else { return }
@@ -225,8 +233,13 @@ public final class ConversationVisit {
         }
     }
 
-    /// Stays where the reader is.
+    /// Stays where the reader is, which is at the newest message when nothing shows yet.
     public func cancelJourney() {
+        stopTravelling()
+        if stage == nil { open(.newest, at: .newest) }
+    }
+
+    private func stopTravelling() {
         travelling?.cancel()
         travelling = nil
         journey = nil
@@ -237,7 +250,11 @@ public final class ConversationVisit {
     }
 
     private func go(to messageId: String, orOpen place: ConversationPlace, as journey: Journey) {
-        guard let rows = stage?.window.timeline.image?.rows else { return }
+        guard let rows = stage?.window.timeline.image?.rows else {
+            // Pins can be there before the messages are, and when those did not open.
+            failure = nil
+            return open(place, at: .message(messageId), as: journey)
+        }
         if rows.contains(where: { $0.id == .message(messageId) }) {
             cancelJourney()
             send(to: .message(messageId))
@@ -273,7 +290,7 @@ public final class ConversationVisit {
     private func travel(
         as journey: Journey?, _ body: @escaping @MainActor () async throws -> Void
     ) {
-        cancelJourney()
+        stopTravelling()
         failedJourney = nil
         self.journey = journey
         travelling = Task {
@@ -319,10 +336,15 @@ public final class ConversationVisit {
     /// Without a journey nobody waits for it: the conversation is opening, or the reader came to the
     /// newest message on foot and is asked nothing.
     private func gaveUp(_ error: any Error) {
+        let failed = journey
         travelling = nil
-        failedJourney = journey
         journey = nil
-        if stage == nil { failure = error }
+        if stage == nil {
+            // One message that cannot be shown does not keep the conversation from opening.
+            if failed == nil { failure = error } else { open(.newest, at: .newest) }
+        }
+        // Last, since setting out again forgets it.
+        failedJourney = failed
     }
 
     private func follow(_ window: ConversationWindow) async {

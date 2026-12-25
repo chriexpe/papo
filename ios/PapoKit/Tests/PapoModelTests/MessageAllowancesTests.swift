@@ -65,10 +65,10 @@ import Testing
                 composer.editText { $0.edit(to: "hello") }
                 composer.send()
                 try await eventually { newest()?.sendState == .sending }
-                #expect(newest().flatMap(allowances.actions(for:)) == nil)
+                #expect(newest().flatMap { allowances.actions(for: $0) } == nil)
                 hold.release()
                 try await eventually { newest().map { $0.isOwn && $0.pending == nil } ?? false }
-                #expect(newest().flatMap(allowances.actions(for:))?.delete == .author)
+                #expect(newest().flatMap { allowances.actions(for: $0) }?.delete == .author)
                 await composer.saveNow()
             }
         }

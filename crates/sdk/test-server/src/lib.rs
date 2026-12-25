@@ -26,6 +26,9 @@
 //! [`TestServer::seed_messages`] silently seeds exact wire messages; mutation controls
 //! update REST state and deliver pinned event shapes to readable accounts. Own reactions
 //! are account-scoped; message payloads have no invented pin flag or deletion tombstone.
+//! [`TestServer::keep_reactions`] makes reaction requests change them, and serves who reacted;
+//! without it they are accepted and change nothing. `POST` and `DELETE
+//! /channels/{id}/messages/{id}/pin` change the pins, for everyone who may read the channel.
 //! [`TestServer::set_channel_readable`] scripts an authorization result, not a role/DM
 //! permission engine. Existing raw event controls deliberately bypass that filtering.
 //! It is not a JWT implementation, expiring-session simulator or voice server.
@@ -57,7 +60,9 @@ mod operation_requests;
 pub use message_requests::OutgoingRequestCounts;
 pub use message_upload::{ReceivedAttachment, ReceivedUpload, UploadThrottle};
 mod members;
+mod pins;
 mod presence;
+mod reactions;
 mod read_marks;
 mod read_requests;
 mod request;
@@ -67,6 +72,7 @@ mod rest_hold;
 mod server;
 mod server_setup;
 mod session_controls;
+mod typing;
 mod video;
 mod voice;
 mod voice_ws;
@@ -77,6 +83,7 @@ pub use config::{Config, Failure, GatewayStep, RestStep};
 pub use history_seed::HistorySeed;
 pub use media::{MediaRequest, MediaTestServer};
 pub use member_requests::MemberRequestCounts;
+pub use reactions::ReactionRequest;
 pub use read_requests::ReadRequestCounts;
 pub use rest_hold::RestHold;
 pub use server::TestServer;

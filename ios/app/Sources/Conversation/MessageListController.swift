@@ -336,12 +336,15 @@ extension MessageListController: UICollectionViewDelegate {
         lookSoon()
     }
 
-    /// UIKit's own hold menu: with SwiftUI's, the list would not know that one is open.
+    /// UIKit's own hold menu: with SwiftUI's, the list would not know that one is open. A reaction
+    /// under the message has a hold of its own.
     func collectionView(
         _ collectionView: UICollectionView, contextMenuConfigurationForItemsAt paths: [IndexPath],
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
         guard let path = paths.first, rows.indices.contains(path.item),
+            let cell = collectionView.cellForItem(at: path),
+            !cell.answersHold(at: collectionView.convert(point, to: cell)),
             let menu = answers.menu(rows[path.item].row)
         else { return nil }
         let configuration = UIContextMenuConfiguration(actionProvider: { _ in menu })

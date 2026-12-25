@@ -10,14 +10,22 @@ struct MessageMenu {
     let names: MentionNames
     let account: OpenAccount
     let actions: MessageActions
+    /// The first row, `ReactionPalette`, is not among them.
     let groups: [[MessageMenuEntry]]
+    let mayReact: Bool
 
-    init(row: MessageRow, names: MentionNames, account: OpenAccount, actions: MessageActions) {
+    /// `isAmongPins` is for the panel of pinned messages, where less can be done with one.
+    init(
+        row: MessageRow, names: MentionNames, account: OpenAccount, actions: MessageActions,
+        isAmongPins: Bool = false
+    ) {
         self.row = row
         self.names = names
         self.account = account
         self.actions = actions
-        groups = row.menu(allowed: actions.allowed(row))
+        let allowed = isAmongPins ? actions.allowed(row)?.amongPins : actions.allowed(row)
+        groups = row.menu(allowed: allowed)
+        mayReact = allowed?.react == true
     }
 
     func take(_ offer: MessageOffer) {
@@ -28,6 +36,10 @@ struct MessageMenu {
             actions.reply(row)
         case .edit:
             actions.edit(row)
+        case .pin:
+            actions.setPinned(true, row)
+        case .unpin:
+            actions.setPinned(false, row)
         case .copyText:
             copy(MessageText.copied(row.blocks, names))
         case .openLink(let url):
@@ -40,6 +52,8 @@ struct MessageMenu {
             copy(row.markdown(in: account.session))
         case .copyId:
             copy(row.id)
+        case .viewReactions:
+            actions.reactions.view(row, nil)
         case .discard:
             if let unsent = row.pending { actions.discard(unsent) }
         case .delete:
@@ -58,6 +72,8 @@ extension MessageOffer {
         case .retry: String(localized: "Retry")
         case .reply: String(localized: "Reply")
         case .edit: String(localized: "Edit")
+        case .pin: String(localized: "Pin")
+        case .unpin: String(localized: "Unpin")
         case .copyText: String(localized: "Copy text")
         case .openLink: String(localized: "Open link")
         case .copyLink: String(localized: "Copy link")
@@ -65,6 +81,7 @@ extension MessageOffer {
             videos.count == 1 ? String(localized: "Save video") : String(localized: "Save videos")
         case .copyMarkdown: String(localized: "Copy as Markdown")
         case .copyId: String(localized: "Copy ID")
+        case .viewReactions: String(localized: "View reactions")
         case .discard: String(localized: "Discard")
         case .delete: String(localized: "Delete message")
         }
@@ -75,11 +92,13 @@ extension MessageOffer {
         case .retry: "rotate"
         case .reply: "reply"
         case .edit: "edit"
+        case .pin, .unpin: "pin"
         case .copyText, .copyLink: "copy"
         case .openLink: "external"
         case .saveVideos: "download"
         case .copyMarkdown: "markdown"
         case .copyId: "id"
+        case .viewReactions: "smile"
         case .discard, .delete: "trash"
         }
     }
@@ -110,6 +129,7 @@ struct MessageMenuItems: View {
     let menu: MessageMenu
 
     var body: some View {
+        ReactionPalette(menu: menu)
         ForEach(menu.groups, id: \.self) { group in
             Section {
                 ForEach(group, id: \.self) { entry in item(entry) }
@@ -154,6 +174,8 @@ struct MessageSpokenActions: View {
                 }
             }
         }
+        // Last, which is the first on the way back: the others would be five steps further off.
+        ReactionSpokenActions(menu: menu)
     }
 
     private func button(_ offer: MessageOffer, name: String) -> some View {
@@ -175,10 +197,11 @@ extension UIMenu {
             of: message.text.mentioned, nobody: String(localized: "@unknown"))
         let menu = MessageMenu(row: message, names: names, account: account, actions: actions)
         guard !menu.groups.isEmpty else { return nil }
-        return UIMenu(
-            children: menu.groups.map { group in
-                UIMenu(options: .displayInline, children: group.map(menu.element))
-            })
+        var parts = menu.groups.map { group in
+            UIMenu(options: .displayInline, children: group.map(menu.element))
+        }
+        if let palette = menu.palette { parts.insert(palette, at: 0) }
+        return UIMenu(children: parts)
     }
 }
 

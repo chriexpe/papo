@@ -9,17 +9,25 @@ public import PapoFFI
 @Observable
 public final class CustomEmojis {
     private var byId: [String: FfiCustomEmoji] = [:]
+    private var catalog: FfiEmojiCatalog?
 
     public init() {}
 
     /// Nil when the server has no such emoji, or the SDK does not know them yet.
     public subscript(id: String) -> FfiCustomEmoji? { byId[id] }
 
+    /// A message's text as written, with the names that mean one of these emoji found in it. For a
+    /// message that comes without its parsed text.
+    func parse(_ text: String) -> FfiContent {
+        catalog?.parse(source: text) ?? parseMessageContent(source: text)
+    }
+
     /// Follows the session's emoji until it ends or the task is cancelled. When the server cannot
     /// list them, the last ones stay.
     public func follow(_ session: FfiSession) async throws {
         try await PapoModel.follow(try await session.observeEmojiCatalog()) { update in
             guard case .ready(let catalog) = update else { return }
+            self.catalog = catalog
             byId = Dictionary(
                 catalog.snapshot().emojis.map { ($0.id, $0) },
                 uniquingKeysWith: { first, _ in first })

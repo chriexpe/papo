@@ -48,6 +48,35 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishVideo(server: .primary, channel: 0)
     }
 
+    /// Somebody writes in the first channel, and two others react to that. Gives how the message
+    /// begins. From then on the server keeps reactions, the account's too.
+    func receiveMessage(reactedWith glyph: String) async throws -> String {
+        try await proof.keepReactions(server: .primary)
+        let messages = try await proof.publishMessages(server: .primary, channel: 0, count: 1)
+        for member: UInt32 in [1, 2] {
+            try await proof.react(
+                server: .primary, member: member, messageId: messages[0],
+                emoji: .unicode(glyph: glyph), add: true)
+        }
+        // The SDK counts from there what comes after the messages of the start.
+        return "Message 1000000:"
+    }
+
+    /// Lets the account pin messages. Somebody pinned one of the first in the first channel already.
+    /// Gives how that one begins.
+    func keepPins() async throws -> String {
+        let early = 4
+        try await proof.letAccountPin(server: .primary)
+        let messages = try proof.messageIds(server: .primary, channel: 0)
+        try await proof.setPinned(server: .primary, messageId: messages[early], isPinned: true)
+        return "Message \(early):"
+    }
+
+    /// Somebody begins to type in the first channel, or stops.
+    func setTyping(_ isTyping: Bool) async throws {
+        try await proof.setTyping(server: .primary, channel: 0, member: 1, isTyping: isTyping)
+    }
+
     func shutDown() throws {
         try proof.shutdown()
     }

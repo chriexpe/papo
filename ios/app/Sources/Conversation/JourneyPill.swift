@@ -28,6 +28,7 @@ struct JourneyPill: View {
         switch journey {
         case .new: "Loading messages"
         case .original: "Opening original message…"
+        case .pinned: "Opening pinned message…"
         case .oldestSkipped: "Loading earlier unread messages…"
         }
     }

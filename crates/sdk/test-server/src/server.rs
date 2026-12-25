@@ -50,6 +50,7 @@ pub(crate) struct State {
     pub(crate) edits: u32,
     /// Edits are answered without `content` and `edited_at`.
     pub(crate) sparse_edit_receipts: bool,
+    pub(crate) reactions: crate::reactions::Reactions,
     pub(crate) notification_search: crate::notification_search::NotificationSearch,
     pub(crate) media: crate::encoded_media::Media,
     pub(crate) operations: crate::operation_requests::Operations,
@@ -117,6 +118,7 @@ impl TestServer {
             silent_outgoing: false,
             edits: 0,
             sparse_edit_receipts: false,
+            reactions: crate::reactions::Reactions::default(),
             notification_search: crate::notification_search::NotificationSearch::default(),
             media: crate::encoded_media::Media::default(),
             operations: crate::operation_requests::Operations::default(),

@@ -1,5 +1,5 @@
 //! What the pill at the top of a conversation holds: the way back, the name of the channel or person,
-//! and what it is about, which unfolds over the messages.
+//! the buttons of what belongs to it, and what it is about, which unfolds over the messages.
 
 import SwiftUI
 
@@ -10,6 +10,8 @@ struct ConversationTitle: View {
     /// Nil until the account's channels and direct conversations are known.
     let subject: ConversationSubject?
     @Binding var topicShown: Bool
+    /// Nil for a conversation that is gone.
+    let showPins: (() -> Void)?
     let back: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
@@ -20,6 +22,10 @@ struct ConversationTitle: View {
                 IconButton("chevron-left", "Back", action: back)
                     .accessibilityIdentifier("back")
                 title
+                if let showPins {
+                    IconButton("pin", "Pinned messages", action: showPins)
+                        .accessibilityIdentifier("pins")
+                }
             }
             .padding(.horizontal, 5)
             .frame(minHeight: 54)

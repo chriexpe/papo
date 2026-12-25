@@ -19,7 +19,7 @@ extension FfiSession {
     /// Gives what the outbox holds, oldest first, now and after every change of it. An upload that
     /// comes along changes nothing here: the SDK tells of that several times a second.
     @MainActor
-    fileprivate func followOutbox(
+    func followOutbox(
         _ apply: @MainActor ([FfiOperation]) async throws -> Void
     ) async throws {
         let changes = try await outgoing().observeChanges()

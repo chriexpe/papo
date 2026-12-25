@@ -37,14 +37,19 @@ public final class MessageAllowances {
         if known != capabilities { capabilities = known }
     }
 
+    /// Whether the account may take back this reaction, when it is its own, or else join it.
+    public func mayToggle(_ reaction: MessageRow.Reaction) -> Bool {
+        (reaction.isOwn ? capabilities?.removeReaction : capabilities?.addReaction) ?? false
+    }
+
     /// Nil for a message that the server does not have. While the permissions are not known, only
-    /// deleting an own message is allowed.
-    public func actions(for row: MessageRow) -> FfiMessageActions? {
+    /// deleting an own message is allowed. While it is not known whether the message is pinned,
+    /// `pinned` is nil, and it can be neither pinned nor unpinned.
+    public func actions(for row: MessageRow, pinned: Bool? = nil) -> FfiMessageActions? {
         guard !row.isUnsent, let message = row.message else { return nil }
         // One that nobody answered may be gone already.
         let isBeingDeleted = row.deletion != nil && row.pending?.state != .failed
-        // Whether the channel's pins hold it is not known here, which offers neither way.
         return try? message.actions(
-            userId: userId, deleting: isBeingDeleted, pinned: nil, capabilities: capabilities)
+            userId: userId, deleting: isBeingDeleted, pinned: pinned, capabilities: capabilities)
     }
 }

@@ -30,7 +30,11 @@ extension FfiSession {
         body: @MainActor (ConversationWindow) async throws -> Result
     ) async throws -> Result {
         try await withReleased(
-            open: { try await openWhenAllowed(channelId: channelId, at: place, config: config) },
+            open: {
+                try await whenAllowed(channelId: channelId) {
+                    try await open(channelId: channelId, at: place, config: config)
+                }
+            },
             release: { $0.window.release() },
             body: { opened in
                 try await body(
@@ -40,16 +44,18 @@ extension FfiSession {
         )
     }
 
-    private func openWhenAllowed(
-        channelId: String, at place: ConversationPlace, config: FfiTimelineConfig
-    ) async throws -> OpenedWindow {
+    /// Opens something of a conversation, waiting and starting over as `withConversation` says.
+    @MainActor
+    func whenAllowed<Opened: Sendable>(
+        channelId: String, open: @MainActor () async throws -> Opened
+    ) async throws -> Opened {
         // Subscribed before the first attempt, so that no change between the two is missed.
         let access = try observeCapabilities(channelId: channelId)
         defer { access.cancel() }
         while true {
             let connection = generation()
             do {
-                return try await open(channelId: channelId, at: place, config: config)
+                return try await open()
             } catch FfiTimelineError.History(.unverified), FfiTimelineError.History(.accessUnknown)
             {
                 guard try await access.nextUnlessCancelled() != nil else {

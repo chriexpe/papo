@@ -11,6 +11,9 @@ struct MessageRowView: View {
     /// Nil where the message shows by itself: without what can be done with it, what became of it,
     /// and what others made of it.
     let actions: MessageActions?
+    /// Whether the heading says on which day it was sent. In a conversation a line between the days
+    /// does.
+    var showsDay = false
 
     private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
@@ -46,7 +49,8 @@ struct MessageRowView: View {
 
     private func heading(_ author: MessageAuthor, _ menu: MessageMenu?) -> some View {
         HStack(spacing: 8) {
-            MessageHeading(author: author, sentAt: row.sentAt, isEdited: row.isEdited)
+            MessageHeading(
+                author: author, sentAt: row.sentAt, isEdited: row.isEdited, showsDay: showsDay)
             if let menu, !menu.groups.isEmpty { MessageMenuButton(menu: menu) }
         }
     }
@@ -69,7 +73,7 @@ struct MessageRowView: View {
 
     @ViewBuilder private func aftermath(_ menu: MessageMenu) -> some View {
         if !row.reactions.isEmpty {
-            ReactionChips(reactions: row.reactions, account: account)
+            ReactionChips(row: row, account: account, actions: menu.actions.reactions)
         }
         if let state = row.sendState {
             SendStateLine(state: state, resending: row.resending) {

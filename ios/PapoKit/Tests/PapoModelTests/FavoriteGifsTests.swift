@@ -55,6 +55,8 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aGifFromGiphyIsKeptByItsIdAndOneFromElsewhereAsACopy() async throws {
         try await withCard(.giphyGif, pictures: [.gif("wave.gif")]) { session, row in
+            // The GIF shows, and not its link.
+            #expect(row.hidesText)
             guard case .picture(let picture) = row.previews[0].shown else {
                 throw NeverHappened(line: #line)
             }

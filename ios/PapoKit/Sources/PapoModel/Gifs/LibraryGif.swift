@@ -22,6 +22,34 @@ public enum LibraryGif: Identifiable, Hashable, Sendable {
         }
     }
 
+    /// What GIPHY calls it, or the name of the file.
+    public var title: String {
+        switch self {
+        case .giphy(let gif): gif.title
+        case .own(let gif): gif.title
+        }
+    }
+
+    /// What to load to draw it in a tile, moving. GIPHY has a smaller one for that.
+    public var tileSource: FfiMediaSource {
+        switch self {
+        case .giphy(let gif): .external(url: gif.previewUrl.isEmpty ? gif.url : gif.previewUrl)
+        case .own(let gif): .ownedGif(id: gif.id)
+        }
+    }
+
+    /// Only its shape: the tile's file can be smaller. Unknown where GIPHY did not say.
+    public var size: FfiMediaSize {
+        let sizes: [(width: UInt32, height: UInt32)] =
+            switch self {
+            case .giphy(let gif):
+                [(gif.previewWidth, gif.previewHeight), (gif.width, gif.height)]
+            case .own(let gif): [(gif.width, gif.height)]
+            }
+        return sizes.first { $0.width > 0 && $0.height > 0 }
+            .map { .shape(widthPx: $0.width, heightPx: $0.height) } ?? .unknown
+    }
+
     /// Nil for what is no GIF.
     init?(_ item: FfiExpressionItem) {
         if let gif = item.gif {

@@ -162,15 +162,23 @@ import XCTest
                     format: "identifier != %@ AND (label CONTAINS[c] %@ OR label ==[c] 'close')",
                     "video-whole-screen", "full screen")
             ).firstMatch
-        let isThere = closing.waitForExistence(timeout: 5)
+        func place() -> CGRect? { closing.waitForExistence(timeout: 5) ? closing.frame : nil }
+        var button = place()
         keep("video over the whole screen")
-        if !isThere {
+        if button == nil {
             // The player hides its buttons after a while.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            _ = closing.waitForExistence(timeout: 5)
+            button = place()
             keep("buttons over the whole screen")
         }
-        if closing.exists { closing.tap() } else { app.swipeDown() }
+        guard let button else { return app.swipeDown() }
+        // By its place, since it may be hidden again by now. The first tap only brings it back then.
+        let attach = named("attach")
+        for _ in 1...2 where !attach.isHittable {
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: button.midX, dy: button.midY)).tap()
+            _ = attach.wait(for: \.isHittable, toEqual: true, timeout: 5)
+        }
     }
 
     private func lookForAFile() throws {

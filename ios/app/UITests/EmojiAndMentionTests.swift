@@ -34,7 +34,8 @@ import XCTest
         try takeSuggestions()
 
         try answerWithASwipe(newest)
-        swipe(newest, from: 0.3, to: 0.95)
+        // At speed: iOS takes a page back that somebody only pulled halfway and let go of.
+        swipe(newest, from: 0.1, to: 0.95, velocity: .fast)
         try see("channels after the swipe back", named("channel-row"))
     }
 
@@ -118,12 +119,16 @@ import XCTest
     }
 
     /// Moves a finger along the first line of `message`, between two parts of the screen's width.
-    private func swipe(_ message: XCUIElement, from start: CGFloat, to end: CGFloat) {
+    private func swipe(
+        _ message: XCUIElement, from start: CGFloat, to end: CGFloat,
+        velocity: XCUIGestureVelocity = .default
+    ) {
         let line = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: 0, dy: message.frame.minY + 10))
         let width = app.frame.width
         line.withOffset(CGVector(dx: width * start, dy: 0)).press(
-            forDuration: 0.05, thenDragTo: line.withOffset(CGVector(dx: width * end, dy: 0)))
+            forDuration: 0.05, thenDragTo: line.withOffset(CGVector(dx: width * end, dy: 0)),
+            withVelocity: velocity, thenHoldForDuration: 0)
     }
 
     private var written: String { named("message").value as? String ?? "" }

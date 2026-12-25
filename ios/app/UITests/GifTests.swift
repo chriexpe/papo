@@ -33,7 +33,14 @@ import XCTest
         let star = named("gif-star", labelled: "Add to favorites")
         try see("star of the GIF", star)
         let before = gifs.firstMatch.screenshot().pngRepresentation
-        expect("the GIF moves") { gifs.firstMatch.screenshot().pngRepresentation != before }
+        // Its images come round every 0.8 seconds, and looks that are as far apart would all meet the
+        // same one.
+        var pause: TimeInterval = 0
+        expect("the GIF moves") {
+            pause += 0.1
+            Thread.sleep(forTimeInterval: pause)
+            return gifs.firstMatch.screenshot().pngRepresentation != before
+        }
         star.tap()
         XCTAssert(favorite.waitForExistence(timeout: patience), "the star is on")
         XCTAssertFalse(named("viewer-close").exists, "the picture did not take the tap")

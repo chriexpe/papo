@@ -1,4 +1,5 @@
-//! The room of one picture in a row: as large as the picture will be, whatever is in it now.
+//! The room of one picture in a row: as large as the picture will be, or a tile that its row lays out,
+//! whatever is in it now.
 
 import PapoFFI
 import PapoModel
@@ -6,13 +7,19 @@ import SwiftUI
 
 struct PictureRoom<Content: View>: View {
     let size: FfiMediaSize
+    /// Whether it takes the room that it is offered, which the picture then fills.
+    var isTile = false
     @ViewBuilder let content: (PictureBox) -> Content
 
     var body: some View {
-        PictureLayout(size: size) {
+        PictureLayout(size: isTile ? nil : size) {
             GeometryReader { room in
-                content(PictureBox(size, columnWidth: room.size.width))
-                    .frame(width: room.size.width, height: room.size.height)
+                content(
+                    isTile
+                        ? PictureBox(size: room.size, fit: .fill)
+                        : PictureBox(size, columnWidth: room.size.width)
+                )
+                .frame(width: room.size.width, height: room.size.height)
             }
         }
         .background(Color.papoTile)
@@ -21,10 +28,12 @@ struct PictureRoom<Content: View>: View {
 }
 
 private nonisolated struct PictureLayout: Layout {
-    let size: FfiMediaSize
+    /// The picture's. Nil for a tile.
+    let size: FfiMediaSize?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        PictureBox(size, columnWidth: proposal.width ?? .infinity).size
+        size.map { PictureBox($0, columnWidth: proposal.width ?? .infinity).size }
+            ?? proposal.replacingUnspecifiedDimensions()
     }
 
     func placeSubviews(

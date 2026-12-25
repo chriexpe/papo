@@ -27,9 +27,9 @@ final class StreamedAsset: NSObject {
         asset.resourceLoader.setDelegate(self, queue: .main)
     }
 
-    /// A video of a message that the server has.
-    convenience init(_ id: String, type: UTType, of session: FfiSession) {
-        self.init(MediaReader(.attachment(id: id), of: session), type: type)
+    /// A video that the server has.
+    convenience init(_ video: PlayableVideo, from session: FfiSession) {
+        self.init(MediaReader(video.source, of: session), type: video.type)
     }
 
     /// Until then its download holds up every other player of the same file.
@@ -93,8 +93,4 @@ extension UTType {
         ]
         return types.lazy.compactMap(\.self).first { !$0.isDynamic } ?? .mpeg4Movie
     }
-}
-
-extension FfiAttachment {
-    var videoType: UTType { .video(mimeType: mimeType, fileName: originalFileName ?? "") }
 }

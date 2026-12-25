@@ -74,6 +74,11 @@ extension Composer.Problem {
         switch self {
         case .notQueued:
             String(localized: "Could not queue message")
+        case .metadataStays:
+            String(
+                localized:
+                    "Couldn’t remove the metadata of a file. Turn that off in its options, or take it out."
+            )
         case .unsettled:
             String(localized: "It’s not clear whether your message was queued")
         case .notRestored:

@@ -30,6 +30,7 @@ struct ConversationPage: View {
     /// While the person decides whether to delete it.
     @State private var deleting: MessageRow?
     @State private var reactions = ConversationReactions()
+    @State private var cards = CardReader()
     @State private var pins: ConversationPins
     /// The message that what is written is about.
     @State private var target: String?
@@ -102,6 +103,7 @@ struct ConversationPage: View {
                 go { visit.goToPinned(message) }
             }
             .peoplePanel($people)
+            .readsCards(cards, of: account)
             .task { await visit.stay() }
             .task { await model.keepFollowing { try await allowances.follow() } }
             .onChange(of: listed, initial: true) {
@@ -115,7 +117,7 @@ struct ConversationPage: View {
             }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
             .onDisappear {
-                model.video.close()
+                model.closeMedia()
                 Task { await composer?.saveNow() }
             }
     }
@@ -297,10 +299,13 @@ struct ConversationPage: View {
                     model.outcomes.report(String(localized: "Couldn’t open this link."))
                 }
             },
+            cards: cards,
             saveVideos: { videos in
                 model.outcomes.confirm(String(localized: "Saving…"))
-                PictureSaving().save(videos, of: account, outcomes: model.outcomes)
+                PictureSaving().save(
+                    videos.map(MessageMedia.file), of: account, outcomes: model.outcomes)
             },
+            share: { model.sharing.share($0, of: account, outcomes: model.outcomes) },
             sendAgain: { operation in
                 switch operation.resending {
                 case .safe: sendAgain(operation.id, accepting: .safe)

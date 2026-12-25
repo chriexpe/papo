@@ -93,12 +93,11 @@ extension OpenAccount {
         }
     }
 
-    /// Those that show an attached picture sharply in `box`.
+    /// Those that show a picture of a message sharply in `box`.
     func requests(
-        for picture: FfiAttachment, in box: PictureBox, scale: CGFloat
+        for picture: MessageMedia, in box: PictureBox, scale: CGFloat
     ) -> [Pictures.Request] {
         requests(
-            for: picture.pictures(in: box, scale: scale), of: picture.mediaSize, in: box,
-            scale: scale)
+            for: picture.pictures(in: box, scale: scale), of: picture.size, in: box, scale: scale)
     }
 }

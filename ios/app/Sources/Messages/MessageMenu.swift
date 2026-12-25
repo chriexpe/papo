@@ -24,7 +24,9 @@ struct MessageMenu {
         self.account = account
         self.actions = actions
         let allowed = isAmongPins ? actions.allowed(row)?.amongPins : actions.allowed(row)
-        groups = row.menu(allowed: allowed)
+        // Read only for a row with cards, because whoever reads it is drawn again with each new one.
+        let mayBeCut = !isAmongPins && !row.previews.isEmpty
+        groups = row.menu(allowed: allowed, cutCards: mayBeCut ? actions.cards.cutCards : [])
         mayReact = allowed?.react == true
     }
 
@@ -42,12 +44,16 @@ struct MessageMenu {
             actions.setPinned(false, row)
         case .copyText:
             copy(MessageText.copied(row.blocks, names))
+        case .readCard(let id):
+            if let card = row.previews.first(where: { $0.id == id }) { actions.cards.open(card) }
         case .openLink(let url):
             actions.openLink(url)
         case .copyLink(let url):
             copy(url.absoluteString)
         case .saveVideos(let videos):
             actions.saveVideos(videos)
+        case .shareVideos(let files), .shareSounds(let files):
+            actions.share(files)
         case .copyMarkdown:
             copy(row.markdown(in: account.session))
         case .copyId:
@@ -75,10 +81,17 @@ extension MessageOffer {
         case .pin: String(localized: "Pin")
         case .unpin: String(localized: "Unpin")
         case .copyText: String(localized: "Copy text")
+        case .readCard: String(localized: "Preview")
         case .openLink: String(localized: "Open link")
         case .copyLink: String(localized: "Copy link")
         case .saveVideos(let videos):
             videos.count == 1 ? String(localized: "Save video") : String(localized: "Save videos")
+        case .shareVideos(let videos):
+            videos.count == 1
+                ? String(localized: "Share video") : String(localized: "Share videos")
+        case .shareSounds(let sounds):
+            sounds.count == 1
+                ? String(localized: "Share audio file") : String(localized: "Share audio files")
         case .copyMarkdown: String(localized: "Copy as Markdown")
         case .copyId: String(localized: "Copy ID")
         case .viewReactions: String(localized: "View reactions")
@@ -87,15 +100,20 @@ extension MessageOffer {
         }
     }
 
-    fileprivate var icon: String {
+    /// Apple's own where Papo has none.
+    fileprivate var image: UIImage? { UIImage(named: icon) ?? UIImage(systemName: icon) }
+
+    private var icon: String {
         switch self {
         case .retry: "rotate"
         case .reply: "reply"
         case .edit: "edit"
         case .pin, .unpin: "pin"
         case .copyText, .copyLink: "copy"
+        case .readCard: "doc.text.magnifyingglass"
         case .openLink: "external"
         case .saveVideos: "download"
+        case .shareVideos, .shareSounds: "square.and.arrow.up"
         case .copyMarkdown: "markdown"
         case .copyId: "id"
         case .viewReactions: "smile"
@@ -154,7 +172,11 @@ struct MessageMenuItems: View {
         Button(role: offer.isDestructive ? .destructive : nil) {
             menu.take(offer)
         } label: {
-            Label(offer.name, image: offer.icon)
+            Label {
+                Text(verbatim: offer.name)
+            } icon: {
+                offer.image.map(Image.init(uiImage:))
+            }
         }
     }
 }
@@ -218,7 +240,7 @@ extension MessageMenu {
 
     private func action(_ offer: MessageOffer) -> UIAction {
         UIAction(
-            title: offer.name, image: UIImage(named: offer.icon),
+            title: offer.name, image: offer.image,
             attributes: offer.isDestructive ? .destructive : []
         ) { _ in take(offer) }
     }

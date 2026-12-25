@@ -141,6 +141,8 @@ pub mod presentation_media;
 #[cfg(feature = "integration-proof")]
 pub mod production_proof;
 #[cfg(feature = "integration-proof")]
+mod production_proof_card_pages;
+#[cfg(feature = "integration-proof")]
 mod production_proof_clock;
 #[cfg(feature = "integration-proof")]
 mod production_proof_controls;
@@ -152,6 +154,8 @@ mod production_proof_embed_authoring;
 mod production_proof_hold;
 #[cfg(feature = "integration-proof")]
 mod production_proof_inbox;
+#[cfg(feature = "integration-proof")]
+mod production_proof_link_cards;
 #[cfg(feature = "integration-proof")]
 mod production_proof_owned_gifs;
 #[cfg(feature = "integration-proof")]
@@ -173,6 +177,8 @@ mod production_proof_search;
 mod production_proof_seed;
 #[cfg(feature = "integration-proof")]
 mod production_proof_services;
+#[cfg(feature = "integration-proof")]
+mod production_proof_sounds;
 #[cfg(feature = "integration-proof")]
 mod production_proof_typing;
 #[cfg(feature = "integration-proof")]

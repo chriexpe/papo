@@ -17,6 +17,8 @@ final class AppModel {
     let navigation = Navigation()
     let pictures = Pictures()
     let video = PlayingVideo()
+    let sound = SoundPlayer()
+    let sharing = FileSharing()
 
     init(client: FfiClient) {
         self.client = client
@@ -27,6 +29,14 @@ final class AppModel {
     /// The account that Chats shows; nil while it restores and when it has to sign in.
     var shownAccount: OpenAccount? {
         shown.account.flatMap { open[$0.id] }
+    }
+
+    /// What was started in a conversation ends with it.
+    func closeMedia() {
+        video.close()
+        sound.close()
+        sound.files.removeAll()
+        sharing.cancel()
     }
 
     /// Follows the client for as long as the app shows it.

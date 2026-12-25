@@ -7,7 +7,7 @@ import PapoModel
 import SwiftUI
 
 struct ViewerPage: View {
-    let picture: FfiAttachment
+    let picture: MessageMedia
     /// What VoiceOver calls it.
     let name: String
     let isCurrent: Bool
@@ -48,7 +48,7 @@ struct ViewerPage: View {
         }
     }
 
-    private var isCovered: Bool { covers.hide(picture) }
+    private var isCovered: Bool { covers.covered(picture) != nil }
 
     private var isLookedAtClosely: Bool { isCurrent && isEnlarged && picture.kind == .image }
 
@@ -73,9 +73,9 @@ struct ViewerPage: View {
     }
 
     @ViewBuilder private func note(_ phase: PicturePhase) -> some View {
-        if isCovered {
-            words(icon: "eye-off", picture.coverWords, button: "Show media") {
-                covers.lift(picture)
+        if let covered = covers.covered(picture) {
+            words(icon: "eye-off", covered.coverWords, button: "Show media") {
+                covers.lift(covered)
             }
         } else if image(phase) == nil {
             if case .failed(let retry) = phase {
@@ -97,17 +97,17 @@ struct ViewerPage: View {
     }
 
     private func sharpen() async {
-        guard let id = picture.id else { return }
-        let data = try? await account.session.pictureData(.attachment(id: id))
+        guard let original = picture.original else { return }
+        let data = try? await account.session.pictureData(original)
         // Kept only here: in the common store it would push out everything that the rows draw.
         let image = await Pictures.decode(
-            data, maxPixels: PictureZoom.sharpestSide(of: picture.mediaSize))
+            data, maxPixels: PictureZoom.sharpestSide(of: picture.size))
         if !Task.isCancelled { sharpest = image }
     }
 
     private func move() async {
-        guard let id = picture.id,
-            let data = try? await account.session.pictureData(.attachment(id: id))
+        guard let original = picture.original,
+            let data = try? await account.session.pictureData(original)
         else { return }
         for await image in Pictures.images(of: data) { moving = image }
     }

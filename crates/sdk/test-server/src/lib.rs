@@ -72,6 +72,7 @@ mod rest_hold;
 mod server;
 mod server_setup;
 mod session_controls;
+mod sound;
 mod typing;
 mod video;
 mod voice;
@@ -88,6 +89,7 @@ pub use read_requests::ReadRequestCounts;
 pub use rest_hold::RestHold;
 pub use server::TestServer;
 pub use server_setup::SetupRequestCounts;
+pub use sound::{SOUND_M4A, SOUND_OGG};
 pub use video::{VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
 pub use voice::{RecordedVoiceCommand, VoiceFault};
 

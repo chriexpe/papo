@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite struct LinkPreviewTests {
     @Test(.timeLimit(.minutes(1)))
-    func aCardThatAnAppWroteShowsAllItsWords() async throws {
+    func aCardThatAnAppWroteLeadsNowhere() async throws {
         try await withProof { proof in
             let id = try await proof.prepareEmbedAuthoring(
                 server: .primary, channel: 0, scenario: .editable)
@@ -21,11 +21,11 @@ import Testing
 
                 let first = try #require(row.previews.first)
                 let card = try #require(first.card)
-                #expect(card.title == "first custom" && card.source == ["author"])
+                #expect(card.title == "first custom" && card.head == .site(author: "author"))
                 // The other field has no value to show.
                 #expect(card.fields.map(\.label) == ["first"])
-                #expect(first.page == nil && card.address == nil)
-                #expect(card.textLines == nil && card.quoteLines == nil)
+                #expect(card.textLines == 2 && card.quoteLines == 3)
+                #expect(first.page == nil && card.address == nil && card.site.host == nil)
                 #expect(!row.hidesText && !row.text.blocks.isEmpty)
 
                 following.cancel()

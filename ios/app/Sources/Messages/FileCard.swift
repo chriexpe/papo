@@ -1,5 +1,5 @@
-//! A file that someone attached, or a sound, which this version has no player for. Open downloads it and
-//! shows it in Apple's Quick Look, from where it can be saved or shared.
+//! A file that someone attached, or a sound that this iPhone does not play. Open downloads it and shows
+//! it in Apple's Quick Look, from where it can be saved or shared.
 
 import PapoFFI
 import PapoModel
@@ -8,6 +8,7 @@ import SwiftUI
 struct FileCard: View {
     let attachment: FfiAttachment
     let account: OpenAccount
+    var identifier = "message-file"
 
     @Environment(AppModel.self) private var model
     @State private var opening = FileOpening()
@@ -22,13 +23,13 @@ struct FileCard: View {
             openButton
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("message-file")
+        .accessibilityIdentifier(identifier)
         .onDisappear { opening.cancel() }
     }
 
     private var openButton: some View {
         Button {
-            opening.open(attachment, of: account, problems: model.outcomes)
+            opening.open(.file(attachment), of: account, problems: model.outcomes)
         } label: {
             Text("Open")
                 .font(.subheadline.weight(.semibold))

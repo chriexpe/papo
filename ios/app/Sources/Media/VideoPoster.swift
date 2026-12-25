@@ -10,13 +10,13 @@ extension Pictures {
     /// The one of `video`, which is what `request` stands for. Nil when it cannot be had now. Ends as
     /// soon as its task is cancelled, since the download holds up the player.
     func poster(
-        _ request: Request, of video: FfiAttachment, from session: FfiSession
+        _ request: Request, of video: PlayableVideo, from session: FfiSession
     ) async -> UIImage? {
         if let poster = decoded(request) { return poster }
         // A row that flies past is not worth a download.
         try? await Task.sleep(for: .milliseconds(200))
-        guard let id = video.id, !Task.isCancelled else { return nil }
-        let stream = StreamedAsset(id, type: video.videoType, of: session)
+        guard !Task.isCancelled else { return nil }
+        let stream = StreamedAsset(video, from: session)
         let poster = await stream.firstPicture(maxPixels: request.maxPixels)
         if let poster { keep(poster, for: request) }
         return poster

@@ -1,4 +1,4 @@
-//! Several pictures of one message, side by side in one room. The last cell counts those that have no
+//! Several pictures of one message or page, side by side in one room. The last cell counts those that have no
 //! cell, and a tap on any of them shows all of them in the viewer.
 
 import PapoFFI
@@ -6,28 +6,32 @@ import PapoModel
 import SwiftUI
 
 struct AlbumView: View {
-    let pictures: [FfiAttachment]
+    let pictures: [MessageMedia]
+    /// Which of them it shows. The viewer leads to all.
+    var part: Range<Int>?
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
     @State private var covers = PictureCovers()
 
     var body: some View {
-        AlbumRoom(count: pictures.count) { cell, album, box in
+        let part = part ?? pictures.indices
+        AlbumRoom(count: part.count) { cell, album, box in
+            let index = part.lowerBound + cell
             if album.counts(in: cell) {
                 AlbumRest(
-                    picture: pictures[cell], more: album.more, box: box, covers: covers,
+                    picture: pictures[index], more: album.more, box: box, covers: covers,
                     account: account
                 ) { place in
-                    open(album.picture(tapped: cell), nil, place)
+                    open(part.lowerBound + album.picture(tapped: cell), nil, place)
                 }
             } else {
                 ReceivedPicture(
-                    attachment: pictures[cell],
-                    name: pictures[cell].kind.pictureName(at: cell, of: pictures.count), box: box,
+                    picture: pictures[index],
+                    name: pictures[index].name(at: index, of: pictures.count), box: box,
                     covers: covers, account: account
                 ) { image, place in
-                    open(cell, image, place)
+                    open(index, image, place)
                 }
             }
         }
@@ -44,7 +48,7 @@ struct AlbumView: View {
 
 /// The cell that counts the pictures without one, over a picture of its own.
 private struct AlbumRest: View {
-    let picture: FfiAttachment
+    let picture: MessageMedia
     let more: Int
     let box: PictureBox
     let covers: PictureCovers
@@ -60,7 +64,7 @@ private struct AlbumRest: View {
         } label: {
             ZStack {
                 // A covered one is uncovered in the viewer: there is no room for the question here.
-                if !covers.hide(picture) {
+                if covers.covered(picture) == nil {
                     LoadedPicture(
                         requests: account.requests(for: picture, in: box, scale: scale),
                         account: account

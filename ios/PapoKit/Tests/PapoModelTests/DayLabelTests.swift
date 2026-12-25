@@ -23,6 +23,15 @@ import Testing
         #expect(DayLabel(day: -1, now: now, calendar: west) == .yesterday)
     }
 
+    @Test func aMomentIsOnTheDayThatItWasForTheReader() throws {
+        // Ten minutes before midnight in Greenwich, and so already the next day further east.
+        let late = Date(timeIntervalSince1970: 86_400 - 600)
+        #expect(
+            DayLabel(of: late, now: now, calendar: try calendar(secondsEast: 0)) == .yesterday)
+        #expect(
+            DayLabel(of: late, now: now, calendar: try calendar(secondsEast: 3600)) == .today)
+    }
+
     @Test func otherDaysAreTheirDateWhateverTheTimeZone() throws {
         for hours in [-11, 0, 13] {
             let calendar = try calendar(secondsEast: hours * 3600)

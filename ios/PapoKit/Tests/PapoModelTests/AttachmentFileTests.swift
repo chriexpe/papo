@@ -99,4 +99,17 @@ import Testing
             }
         }
     }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [FfiProofLinkCard.post, .article])
+    func aPictureOfAPageBecomesAFileThatSaysWhatItIs(page: FfiProofLinkCard) async throws {
+        try await withCard(page, pictures: [.test("a.webp", mimeType: "image/webp")]) {
+            session, row in
+            let picture = try #require(row.previews.first?.card?.pictures.first)
+            try await withFolder { folder in
+                let file = try await session.file(of: .page(picture), in: folder)
+                #expect(file.url.lastPathComponent == "image.webp")
+                #expect(try Data(contentsOf: file.url) == .png)
+            }
+        }
+    }
 }

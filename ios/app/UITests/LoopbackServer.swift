@@ -63,6 +63,20 @@ final class LoopbackServer: Sendable {
         _ = try await proof.publishVideo(server: .primary, channel: 0)
     }
 
+    /// Another member sends two sounds of twelve seconds in one message, a song as an M4A and one that
+    /// Papo recorded, which is Ogg Opus.
+    func receiveSounds() async throws {
+        _ = try await proof.publishSounds(server: .primary, channel: 0)
+    }
+
+    /// Another member sends the link of a page of this kind, with its card. A post shows all
+    /// `pictures`, any other page the first one.
+    func receiveLink(to page: FfiProofLinkCard, pictures: [FfiProofPicture] = []) async throws {
+        _ = try await proof.publishLinkCard(
+            server: .primary, channel: 0, card: page, pictures: pictures,
+            face: FfiProofPicture.drawn(0, .systemBlue).bytes)
+    }
+
     /// Somebody writes in the first channel, and two others react to that. Gives how the message
     /// begins. From then on the server keeps reactions, the account's too.
     func receiveMessage(reactedWith glyph: String) async throws -> String {

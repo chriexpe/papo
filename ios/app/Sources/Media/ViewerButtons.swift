@@ -5,7 +5,7 @@ import PapoModel
 import SwiftUI
 
 struct ViewerButtons: View {
-    let picture: FfiAttachment
+    let picture: MessageMedia
     /// Nothing is done with a picture that the person has not seen.
     let isCovered: Bool
     let account: OpenAccount
@@ -20,7 +20,9 @@ struct ViewerButtons: View {
             FileButton(label: "Share", isBusy: sharing.isLoading) {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 19))
             } action: {
-                sharing.open(picture, of: account, problems: model.outcomes, in: ShareSheet.show)
+                sharing.open(picture, of: account, problems: model.outcomes) { file in
+                    ShareSheet.show([file])
+                }
             }
             .disabled(isCovered)
             .accessibilityIdentifier("viewer-share")
@@ -38,7 +40,7 @@ struct ViewerButtons: View {
         .frame(minHeight: 54)
         .glassEffect(.regular, in: .capsule)
         // Its sheet would come up over a picture that nobody shared.
-        .onChange(of: picture.id) { sharing.cancel() }
+        .onChange(of: picture.original) { sharing.cancel() }
         .onDisappear { sharing.cancel() }
     }
 }
@@ -64,28 +66,4 @@ private struct FileButton<Icon: View>: View {
         .disabled(isBusy)
         .accessibilityLabel(label)
     }
-}
-
-/// Apple's own sheet, which also copies the file or puts it into Files. `ShareLink` cannot be used:
-/// it wants the file before the tap, and never says when it can be deleted.
-///
-/// The file goes with the sheet. What the sheet itself says of its end comes too early, when
-/// something was tried in it and given up, or not at all, when the viewer closes under it.
-private final class ShareSheet: UIActivityViewController {
-    private let file: AttachmentFile
-
-    static func show(_ file: AttachmentFile) {
-        guard let page = UIViewController.onTop else { return file.remove() }
-        page.present(ShareSheet(file), animated: true)
-    }
-
-    private init(_ file: AttachmentFile) {
-        self.file = file
-        super.init(activityItems: [file.url], applicationActivities: nil)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not made from a nib") }
-
-    deinit { file.remove() }
 }

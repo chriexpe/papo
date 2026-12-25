@@ -13,7 +13,7 @@ final class PictureSaving {
 
     /// Goes on when whoever asked for it goes away. What became of it goes to `outcomes`, since it
     /// cannot be seen here.
-    func save(_ media: [FfiAttachment], of account: OpenAccount, outcomes: Outcomes) {
+    func save(_ media: [MessageMedia], of account: OpenAccount, outcomes: Outcomes) {
         guard !isSaving else { return }
         isSaving = true
         Task {
@@ -23,7 +23,7 @@ final class PictureSaving {
     }
 
     private func add(
-        _ media: [FfiAttachment], of account: OpenAccount, outcomes: Outcomes
+        _ media: [MessageMedia], of account: OpenAccount, outcomes: Outcomes
     ) async {
         // Before anything is downloaded for nothing. Papo only ever adds to the photos.
         guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else {
@@ -31,10 +31,8 @@ final class PictureSaving {
             return
         }
         for (index, item) in media.enumerated() {
-            guard let id = item.id else { continue }
             do {
-                let file = try await account.session.attachmentFile(
-                    id: id, name: item.originalFileName ?? "", in: .temporaryDirectory)
+                let file = try await account.session.file(of: item, in: .temporaryDirectory)
                 defer { file.remove() }
                 try await Self.add(file.url, isVideo: item.kind == .video, mimeType: item.mimeType)
             } catch {
@@ -67,7 +65,7 @@ final class PictureSaving {
     }
 }
 
-extension FfiAttachment {
+extension MessageMedia {
     fileprivate var savingProblem: String {
         kind == .video
             ? String(localized: "Couldn’t save this video. Try again.")

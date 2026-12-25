@@ -1,95 +1,74 @@
 //! One file of the message being written: its picture or what it is, its name and size, and the
-//! button that takes it out again.
+//! button that takes it out again. A tap opens its options, whose marks stand beside the size.
 
-import PapoFFI
 import PapoModel
 import SwiftUI
 
 struct AttachmentTile: View {
     let file: DraftAttachment
     let composer: Composer
+    let openOptions: () -> Void
 
-    @Environment(\.displayScale) private var scale
     /// Grows with the text, since the name and the size have one line each.
     @ScaledMetric(relativeTo: .caption) private var textWidth = drawnWidth
-    @State private var face = Face.waiting
-
-    private enum Face {
-        /// Until the file is there and was looked into.
-        case waiting
-        case picture(UIImage)
-        case icon
-    }
 
     /// Up to the usual text size. A tile gets no more than twice as wide.
     private static let drawnWidth: CGFloat = 104
 
     private var width: CGFloat { min(max(textWidth, Self.drawnWidth), 2 * Self.drawnWidth) }
 
-    /// The longer side of an upright photo that is as wide as the tile.
-    private var pictureSide: CGFloat { width * 1.5 }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            drawnFace
-                .frame(width: width, height: 72)
-            words
+        Button(action: openOptions) {
+            VStack(alignment: .leading, spacing: 0) {
+                face
+                    .frame(width: width, height: 72)
+                words
+            }
+            .frame(width: width)
+            .contentShape(.rect)
         }
-        .frame(width: width)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        // The SDK looks into a file only once it has all of it.
+        .disabled(!file.isThere)
+        .accessibilityHint("Opens the attachment’s options")
         .accessibilityIdentifier("attachment")
         .background(Color.papoTile)
         .clipShape(.rect(cornerRadius: 14, style: .continuous))
         .overlay(alignment: .topTrailing) { removeButton }
-        .task(id: isThere) {
-            guard isThere else { return }
-            let picture = await Pictures.decode(
-                composer.pictureData(of: file), maxPixels: Int(pictureSide * scale))
-            face = picture.map(Face.picture) ?? .icon
-        }
     }
 
-    private var isThere: Bool {
-        if case .ready = file.state { true } else { false }
-    }
-
-    @ViewBuilder private var drawnFace: some View {
-        switch face {
-        case .waiting:
-            ProgressView()
-        case .picture(let image):
-            DrawnPicture(image: image, fit: .fill)
-                .accessibilityElement()
-                .accessibilityLabel("Image")
-        case .icon:
-            icon.foregroundStyle(Color.papoMuted)
-        }
-    }
-
-    @ViewBuilder private var icon: some View {
-        switch file.kindByName {
-        case .video: Image("camera").accessibilityLabel("Video")
-        case .audio: Image("speaker").accessibilityLabel("Audio")
-        case .image, .gif, .file: Image(decorative: "file")
+    @ViewBuilder private var face: some View {
+        if file.options.isSpoiler {
+            // The size line says it.
+            Image(decorative: "eye-off").foregroundStyle(Color.papoMuted)
+        } else {
+            // An upright photo that is as wide as the tile.
+            AttachmentFace(file: file, composer: composer, pictureSide: width * 1.5)
         }
     }
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: file.name).font(.caption).truncationMode(.middle)
-            // Keeps its line while the size is unknown, so that the field does not grow once more.
-            Text(verbatim: size ?? " ")
-                .font(.caption2)
-                .foregroundStyle(Color.papoMuted)
-                .accessibilityHidden(size == nil)
+            HStack(spacing: 4) {
+                // Keeps its line while the size is unknown, so that the field does not grow once more.
+                Text(verbatim: file.size ?? " ").accessibilityHidden(file.size == nil)
+                if file.options.isSpoiler { mark("eye-off", "Spoiler") }
+                if file.options.removesMetadata { mark("shield", "Without metadata") }
+            }
+            .font(.caption2)
+            .foregroundStyle(Color.papoMuted)
         }
         .lineLimit(1)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
     }
 
-    private var size: String? {
-        file.sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
+    private func mark(_ icon: String, _ label: LocalizedStringKey) -> some View {
+        Image(icon)
+            .resizable()
+            .frame(width: 12, height: 12)
+            .accessibilityLabel(label)
     }
 
     private var removeButton: some View {

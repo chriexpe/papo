@@ -71,10 +71,12 @@ extension FfiMediaSize {
 }
 
 extension FfiAttachment {
-    /// How a row shows it. This version has no player for sounds, so they are files too.
+    /// How a row shows it.
     public enum Showing: Equatable, Sendable {
         case picture
         case video
+        /// A file too, until this device says that it plays it.
+        case sound
         case file
         /// The server gives it to nobody.
         case blocked
@@ -85,7 +87,8 @@ extension FfiAttachment {
         return switch kind {
         case .image, .gif: .picture
         case .video: .video
-        case .audio, .file: .file
+        case .audio: .sound
+        case .file: .file
         }
     }
 

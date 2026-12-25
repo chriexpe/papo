@@ -74,7 +74,7 @@ struct MessageRowView: View {
         }
         MessageFilesView(row: row, account: account)
         ForEach(row.previews) { preview in
-            LinkPreviewView(preview: preview, account: account)
+            LinkPreviewView(preview: preview, account: account, reader: actions?.cards)
         }
     }
 

@@ -1,4 +1,5 @@
-//! An attachment as a file of its own on this device, for showing it outside Papo's own views.
+//! An attachment, or a picture of a page, as a file of its own on this device, for showing it outside
+//! Papo's own views.
 
 public import Foundation
 public import PapoFFI
@@ -16,7 +17,7 @@ public struct AttachmentFile: Equatable, Sendable {
     public func remove() { try? FileManager.default.removeItem(at: folder) }
 }
 
-/// Why an attachment did not become a file.
+/// Why something did not become a file.
 public enum AttachmentFileError: Error, Equatable {
     case failed(FfiSaveFailure)
     /// The account signed out meanwhile.
@@ -29,12 +30,39 @@ extension FfiSession {
     public func attachmentFile(
         id: String, name: String, in parent: URL
     ) async throws -> AttachmentFile {
+        try await newFile(named: name, in: parent) { try saveAttachment(id: id, target: $0) }
+    }
+
+    /// As `attachmentFile`, for whatever a message shows.
+    public func file(of media: MessageMedia, in parent: URL) async throws -> AttachmentFile {
+        switch media {
+        case .file(let attachment):
+            guard let id = attachment.id else { throw AttachmentFileError.failed(.gone) }
+            return try await attachmentFile(
+                id: id, name: attachment.originalFileName ?? "", in: parent)
+        case .page(let picture):
+            return try await newFile(named: picture.fileName, in: parent) { target in
+                switch picture.source {
+                case .embedPicture(let page, let id):
+                    try saveEmbedPicture(embed: page, picture: id, target: target)
+                case .embedImage(let page, let revision):
+                    try saveEmbedImage(id: page, revision: revision, target: target)
+                default:
+                    throw AttachmentFileError.failed(.gone)
+                }
+            }
+        }
+    }
+
+    /// `save` starts the download into the target it is given.
+    private func newFile(
+        named name: String, in parent: URL, _ save: (FfiSaveTarget) throws -> FfiMediaSave
+    ) async throws -> AttachmentFile {
         let folder = parent.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         do {
             // The SDK makes a safe file name out of what the sender called it.
-            let save = try saveAttachment(
-                id: id, target: .folder(folder: folder.path(percentEncoded: false), name: name))
+            let save = try save(.folder(folder: folder.path(percentEncoded: false), name: name))
             defer { save.release() }
             let path = try await save.finished()
             return AttachmentFile(url: URL(filePath: path), folder: folder)
@@ -42,6 +70,14 @@ extension FfiSession {
             try? FileManager.default.removeItem(at: folder)
             throw error
         }
+    }
+}
+
+extension FfiCardPicture {
+    /// The server tells no name. Other apps go by the ending to know what the file is.
+    fileprivate var fileName: String {
+        let ending = mime?.split(separator: "/").last?.prefix { $0 != "+" }
+        return ending.map { "image.\($0)" } ?? "image"
     }
 }
 

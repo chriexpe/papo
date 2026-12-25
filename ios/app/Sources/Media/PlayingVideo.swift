@@ -10,11 +10,6 @@ import SwiftUI
 
 @Observable
 final class PlayingVideo: NSObject {
-    struct ID: Hashable {
-        let account: FfiAccountId
-        let attachment: String
-    }
-
     enum Failure {
         /// It can be tried again.
         case passing
@@ -23,7 +18,7 @@ final class PlayingVideo: NSObject {
     }
 
     /// Which one it is. Nil while there is none.
-    private(set) var id: ID?
+    private(set) var video: PlayableVideo?
     /// Why it stopped for good. It waits to be played again or closed then.
     private(set) var failure: Failure?
     /// False while it stands still, by whomever.
@@ -40,36 +35,31 @@ final class PlayingVideo: NSObject {
     /// Whether it goes on by itself once a row shows it again.
     @ObservationIgnored private var goesOn = false
     @ObservationIgnored private var leaving: Task<Void, Never>?
-    @ObservationIgnored private var silence: Task<Void, Never>?
     /// Where those that were left before their end go on, for as long as the app runs.
-    @ObservationIgnored private var places: [ID: CMTime] = [:]
+    @ObservationIgnored private var places: [PlayableVideo: CMTime] = [:]
 
     /// Whether it is this one, playing or not.
-    func isAbout(_ video: FfiAttachment, of account: OpenAccount) -> Bool {
-        id != nil && id == ID(video, of: account)
+    func isAbout(_ video: PlayableVideo?) -> Bool {
+        video != nil && video == self.video
     }
 
     /// Plays this one, where it was left, and ends the one before. Also tries a failed one again.
-    func play(_ video: FfiAttachment, of account: OpenAccount) {
-        guard let id = ID(video, of: account) else { return }
+    func play(_ video: PlayableVideo, from session: FfiSession) {
         close()
-        let stream = StreamedAsset(
-            id.attachment, type: video.videoType, of: account.session)
+        let stream = StreamedAsset(video, from: session)
         let item = AVPlayerItem(asset: stream.asset)
         let player = AVPlayer(playerItem: item)
-        (self.id, self.stream, self.item, self.player) = (id, stream, item, player)
+        (self.video, self.stream, self.item, self.player) = (video, stream, item, player)
         watch(player, item)
-        if let place = places[id] { player.seek(to: place) }
-        PlayingSound.prepare()
+        if let place = places[video] { player.seek(to: place) }
+        PlayingSound.begin(self)
         player.play()
     }
-
-    func pause() { player?.pause() }
 
     /// Ends it and lets go of its download, for which every other player of the file waits. Not while
     /// it fills the screen: the row under it may go then.
     func close() {
-        guard id != nil, !isFullScreen else { return }
+        guard video != nil, !isFullScreen else { return }
         if failure == nil { keepPlace() }
         player?.pause()
         page?.player = nil
@@ -77,20 +67,20 @@ final class PlayingVideo: NSObject {
         stream?.close()
         leaving?.cancel()
         breakWatch.map(NotificationCenter.default.removeObserver)
-        (id, failure, isPlaying, goesOn) = (nil, nil, false, false)
+        (video, failure, isPlaying, goesOn) = (nil, nil, false, false)
         (player, item, stream, page) = (nil, nil, nil, nil)
         (watches, breakWatch) = ([], nil)
-        fallSilent()
+        PlayingSound.end(self)
     }
 
     /// Remembers where to go on, which is nowhere at the start and at the end.
     private func keepPlace() {
-        guard let id, let player, let item else { return }
+        guard let video, let player, let item else { return }
         let place = player.currentTime()
         let hasBegun = place.isNumeric && place > .zero
         // One that ended before it could begin still goes on where it was left before.
         guard hasBegun || item.status == .readyToPlay else { return }
-        places[id] = hasBegun && place < item.duration ? place : nil
+        places[video] = hasBegun && place < item.duration ? place : nil
     }
 
     // MARK: - What the player does
@@ -117,7 +107,7 @@ final class PlayingVideo: NSObject {
         guard let player, let item else { return }
         if item.status == .failed { fail(item) }
         isPlaying = player.timeControlStatus == .playing
-        if isStanding { fallSilent() } else { silence?.cancel() }
+        if isStanding { PlayingSound.end(self) } else { PlayingSound.begin(self) }
     }
 
     /// Whether the person or the player stopped it. Not while it waits for its download.
@@ -135,15 +125,6 @@ final class PlayingVideo: NSObject {
             player?.pause()
             // Nobody reads it any more.
             stream.close()
-        }
-    }
-
-    /// Not at once: a finger that moves along the video also stops it.
-    private func fallSilent() {
-        silence?.cancel()
-        silence = Task {
-            try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { await PlayingSound.giveBack() }
         }
     }
 
@@ -198,11 +179,13 @@ final class PlayingVideo: NSObject {
     }
 }
 
-extension PlayingVideo.ID {
-    /// Nil for one that the server gives to nobody.
-    fileprivate init?(_ video: FfiAttachment, of account: OpenAccount) {
-        guard let id = video.id else { return nil }
-        self.init(account: account.id, attachment: id)
+extension PlayingVideo: SoundSource {
+    var soundMode: AVAudioSession.Mode { .moviePlayback }
+
+    /// Not even its own row lets it go on by itself then.
+    func pause() {
+        goesOn = false
+        player?.pause()
     }
 }
 

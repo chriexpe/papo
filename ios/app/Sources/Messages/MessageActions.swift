@@ -23,8 +23,14 @@ struct MessageActions {
     /// Opens a link from a menu, which has closed by then and cannot say that it did not work.
     let openLink: (_ url: URL) -> Void
 
+    /// Which cards of links show less than there is, and all of one.
+    let cards: CardReader
+
     /// Puts videos of a message among the person's photos.
     let saveVideos: (_ videos: [FfiAttachment]) -> Void
+
+    /// Hands files of a message to Apple's sheet, together.
+    let share: (_ files: [FfiAttachment]) -> Void
 
     /// Sends an unsent message again. The row does not ask first: where `resending` says that it may
     /// then appear twice, whoever gets this does.

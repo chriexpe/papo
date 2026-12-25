@@ -31,8 +31,9 @@ import Testing
         #expect(row("").menu(allowed: nil) == [[.offer(.copyId)]])
     }
 
-    /// Photos takes no WebM, and pictures are saved from their viewer.
-    @Test func videosAreSavedTogetherWherePhotosTakesThem() {
+    /// Photos takes no WebM and no sounds. Pictures are saved from their viewer, and an ordinary file is
+    /// opened.
+    @Test func whatPhotosTakesIsSavedAndEverythingElseThatPlaysIsShared() {
         func file(
             _ mimeType: String, _ kind: FfiAttachmentKind, name: String? = nil
         ) -> FfiAttachment {
@@ -45,10 +46,19 @@ import Testing
         let films = [
             file("video/mp4", .video), file("application/octet-stream", .video, name: "Film.MOV"),
         ]
-        let others = [file("video/webm", .video), file("image/png", .image)]
+        let webM = file("video/webm", .video)
+        let sounds = [
+            file("application/ogg", .audio), file("video/mp4", .audio, name: "Song.m4a"),
+        ]
+        let others = [file("image/png", .image), file("application/pdf", .file)]
         #expect(
-            row("", attachments: [films[0], others[0], others[1], films[1]]).menu(allowed: nil)
-                == [[.offer(.saveVideos(films)), .offer(.copyId)]])
+            row("", attachments: [films[0], sounds[0], others[0], webM, films[1], sounds[1]])
+                .menu(allowed: nil) == [
+                    [
+                        .offer(.saveVideos(films)), .offer(.shareVideos([webM])),
+                        .offer(.shareSounds(sounds)), .offer(.copyId),
+                    ]
+                ])
         #expect(row("", attachments: others).menu(allowed: nil) == [[.offer(.copyId)]])
     }
 

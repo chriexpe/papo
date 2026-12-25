@@ -119,6 +119,17 @@
         }
       }
     },
+    "%lld min read" : {
+      "comment" : "How long reading an article takes, in minutes.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min de leitura"
+          }
+        }
+      }
+    },
     "%lld more images" : {
       "comment" : "Those of an album that have no cell of their own. Also stands in “Uploading %@”",
       "localizations" : {
@@ -440,6 +451,16 @@
         }
       }
     },
+    "Apply" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar"
+          }
+        }
+      }
+    },
     "At least %lld mentions" : {
       "comment" : "For VoiceOver",
       "localizations" : {
@@ -522,12 +543,33 @@
         }
       }
     },
+    "Attachment options" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opções do anexo"
+          }
+        }
+      }
+    },
     "Audio" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Áudio"
+          }
+        }
+      }
+    },
+    "Audio, %@" : {
+      "comment" : "VoiceOver: a sound in a message, by its file name",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Áudio, %@"
           }
         }
       }
@@ -564,6 +606,16 @@
         }
       }
     },
+    "Blurred until someone reveals it" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desfocado até alguém revelar"
+          }
+        }
+      }
+    },
     "Busy" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -571,6 +623,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocupado"
+          }
+        }
+      }
+    },
+    "by %@" : {
+      "comment" : "Who wrote a post in a community.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "por %@"
           }
         }
       }
@@ -906,6 +969,16 @@
         }
       }
     },
+    "Couldn’t get the file. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível obter o arquivo. Tente novamente."
+          }
+        }
+      }
+    },
     "Couldn’t load notifications" : {
       "localizations" : {
         "pt-BR" : {
@@ -1047,6 +1120,16 @@
         }
       }
     },
+    "Couldn’t play this sound. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível reproduzir este áudio. Tente novamente."
+          }
+        }
+      }
+    },
     "Couldn’t play this video" : {
       "comment" : "In place of a video that the iPhone can never play.",
       "localizations" : {
@@ -1074,6 +1157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para ler %@."
+          }
+        }
+      }
+    },
+    "Couldn’t remove the metadata of a file. Turn that off in its options, or take it out." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível remover os metadados de um arquivo. Desative isso nas opções dele ou retire o arquivo."
           }
         }
       }
@@ -1400,6 +1493,16 @@
         }
       }
     },
+    "File name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do arquivo"
+          }
+        }
+      }
+    },
     "GIF" : {
       "localizations" : {
         "pt-BR" : {
@@ -1606,6 +1709,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensagens mais novas"
+          }
+        }
+      }
+    },
+    "Link copied" : {
+      "comment" : "Said by VoiceOver after a copy.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link copiado"
+          }
+        }
+      }
+    },
+    "Link preview" : {
+      "comment" : "The title of the panel with all of a link's card, where nobody says whose page it is.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualização de link"
           }
         }
       }
@@ -1908,6 +2033,16 @@
         }
       }
     },
+    "New random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro nome aleatório"
+          }
+        }
+      }
+    },
     "No channel description yet." : {
       "localizations" : {
         "pt-BR" : {
@@ -2074,6 +2209,36 @@
         }
       }
     },
+    "Only the picture, under a random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só a imagem, com um nome aleatório"
+          }
+        }
+      }
+    },
+    "Only the sound, under a random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só o som, com um nome aleatório"
+          }
+        }
+      }
+    },
+    "Only the video, under a random name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só o vídeo, com um nome aleatório"
+          }
+        }
+      }
+    },
     "Open" : {
       "comment" : "Opens a server that was added before",
       "localizations" : {
@@ -2092,6 +2257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir %@"
+          }
+        }
+      }
+    },
+    "Open in browser" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir no navegador"
           }
         }
       }
@@ -2144,6 +2319,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrindo mensagem fixada…"
+          }
+        }
+      }
+    },
+    "Opens the attachment’s options" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre as opções do anexo"
           }
         }
       }
@@ -2207,6 +2392,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Senha"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
           }
         }
       }
@@ -2275,6 +2470,16 @@
         }
       }
     },
+    "Play" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduzir"
+          }
+        }
+      }
+    },
     "Play video" : {
       "comment" : "VoiceOver: the button on a video's first picture.",
       "localizations" : {
@@ -2293,6 +2498,49 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A reprodução falhou. Toque para tentar novamente."
+          }
+        }
+      }
+    },
+    "Position" : {
+      "comment" : "VoiceOver: where a sound stands",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posição"
+          }
+        }
+      }
+    },
+    "Preparing…" : {
+      "comment" : "A file is on its way to Apple's sheet for sharing",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando…"
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "comment" : "In a message's menu: shows all of a link's card in a panel.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualizar"
+          }
+        }
+      }
+    },
+    "Preview shortened. Open the original to read the full text." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévia abreviada. Abra o original para ler o texto completo."
           }
         }
       }
@@ -2328,6 +2576,26 @@
         }
       }
     },
+    "Read more" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler mais"
+          }
+        }
+      }
+    },
+    "Read the whole post by %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler a publicação inteira de %@"
+          }
+        }
+      }
+    },
     "Reconnecting…" : {
       "localizations" : {
         "pt-BR" : {
@@ -2356,6 +2624,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remover %@"
+          }
+        }
+      }
+    },
+    "Remove metadata" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover metadados"
           }
         }
       }
@@ -2661,6 +2939,16 @@
         }
       }
     },
+    "Server previews are limited to 1024 px by default." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por padrão, as prévias do servidor são limitadas a 1024 px."
+          }
+        }
+      }
+    },
     "Servers" : {
       "localizations" : {
         "pt-BR" : {
@@ -2688,6 +2976,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compartilhar"
+          }
+        }
+      }
+    },
+    "Share audio file" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar arquivo de áudio"
+          }
+        }
+      }
+    },
+    "Share audio files" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar arquivos de áudio"
+          }
+        }
+      }
+    },
+    "Share video" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar vídeo"
+          }
+        }
+      }
+    },
+    "Share videos" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar vídeos"
           }
         }
       }
@@ -2848,6 +3176,17 @@
         }
       }
     },
+    "Text copied" : {
+      "comment" : "Said by VoiceOver after a copy.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto copiado"
+          }
+        }
+      }
+    },
     "That name is taken." : {
       "localizations" : {
         "pt-BR" : {
@@ -2986,6 +3325,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta versão do Papo não consegue mostrar esta mensagem."
+          }
+        }
+      }
+    },
+    "This video can’t play here." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo não pode tocar aqui."
           }
         }
       }
@@ -3172,6 +3521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Canal de voz"
+          }
+        }
+      }
+    },
+    "Without metadata" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem metadados"
           }
         }
       }

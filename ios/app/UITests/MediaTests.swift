@@ -128,7 +128,13 @@ import XCTest
         XCTAssert(
             attach.wait(for: \.isHittable, toEqual: false, timeout: patience),
             "the video fills the screen")
+        turnThePhone()
         leaveTheWholeScreen()
+        expect("the app is upright again, however the phone is held", within: patience) {
+            app.frame.height > app.frame.width
+        }
+        // The next look must not be at a page that is about to turn.
+        XCUIDevice.shared.orientation = .portrait
         XCTAssert(
             attach.wait(for: \.isHittable, toEqual: true, timeout: patience),
             "the video goes back into its row")
@@ -137,6 +143,15 @@ import XCTest
         }
         XCTAssert(picture(3, in: "message-picture").exists, "what was uncovered stays so")
         keep("video in its row again")
+    }
+
+    /// The app itself stays upright, so that only the video can answer to it.
+    private func turnThePhone() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        expect("the video turns with the phone", within: patience) {
+            app.frame.width > app.frame.height
+        }
+        keep("video across the screen")
     }
 
     private func leaveTheWholeScreen() {

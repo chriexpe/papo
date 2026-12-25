@@ -10,6 +10,17 @@ extension UIViewController {
             .lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
     }
 
+    /// The app's own pages and all that was presented over them, from the lowest to the highest.
+    static var allOverPages: [UIViewController] {
+        var all: [UIViewController] = []
+        var next = pages
+        while let controller = next {
+            all.append(controller)
+            next = controller.presentedViewController
+        }
+        return all
+    }
+
     /// Whether something was presented over them, also while it comes in or goes away.
     static var coversPages: Bool { pages?.presentedViewController != nil }
 

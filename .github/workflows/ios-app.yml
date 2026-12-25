@@ -32,7 +32,8 @@ jobs:
           - xcode: Xcode_27.2
             runner: xcode-27
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    # The walks take an hour and a half on a busy machine, after half an hour of building.
+    timeout-minutes: 180
     env:
       DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
     steps:

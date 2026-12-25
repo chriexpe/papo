@@ -183,23 +183,11 @@ import XCTest
             .systemTeal, .systemIndigo, .systemOrange, .systemGreen, .systemPink, .systemBrown,
         ]
         return colours.enumerated().map { index, colour in
-            let isTall = index == 3
-            let size = CGSize(width: isTall ? 400 : 600, height: isTall ? 600 : 400)
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let bytes = UIGraphicsImageRenderer(size: size, format: format).pngData { context in
-                colour.setFill()
-                context.fill(CGRect(origin: .zero, size: size))
-                NSString(string: "\(index + 1)").draw(
-                    at: CGPoint(x: 40, y: 20),
-                    withAttributes: [
-                        .font: UIFont.systemFont(ofSize: 280), .foregroundColor: UIColor.white,
-                    ])
-            }
-            return FfiProofPicture(
-                name: "Picture \(index + 1).png", mimeType: "image/png",
-                widthPx: UInt32(size.width), heightPx: UInt32(size.height), spoiler: index == 2,
-                bytes: bytes)
+            .drawn(
+                index + 1, colour,
+                size: index == 3
+                    ? CGSize(width: 400, height: 600) : CGSize(width: 600, height: 400),
+                spoiler: index == 2)
         }
     }
 }

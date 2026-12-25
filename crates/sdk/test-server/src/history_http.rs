@@ -4,6 +4,7 @@ use papo_api::wire::{Message, MessageListResponse, PinnedMessageList};
 use serde_json::{Value, json};
 
 use crate::{
+    direct_history::may_use,
     history_query::HistoryQuery,
     response::{Reply, problem},
     server::State,
@@ -45,10 +46,10 @@ pub(crate) fn handle(
     } else {
         None
     };
-    if !state.resources.channels.contains_key(channel) {
+    if !state.resources.holds_messages(channel) {
         return Some(problem(404, "not-found", path));
     }
-    if !state.history.readable(user, channel) {
+    if !may_use(&state.resources, &state.history, user, channel) {
         return Some(problem(403, "forbidden", path));
     }
     if parsed.as_ref().is_some_and(|query| query.invalid_last_id) {

@@ -1,4 +1,4 @@
-//! Owns channel-list history/read summaries; leaves authoritative resources, ordering and permission policy outside.
+//! Owns channel-list history/read summaries and the last-message record; leaves authoritative resources, ordering and permission policy outside.
 
 use papo_api::wire::{ChannelLastMessage, Message};
 use serde_json::{Value, json};
@@ -47,8 +47,8 @@ fn list(resources: &Resources, history: &History, user: &str) -> Reply {
     Reply::json(200, json!({"channels": channels}))
 }
 
-fn summary(resources: &Resources, message: &Message) -> Value {
-    let mut value = json!(ChannelLastMessage {
+pub(crate) fn last_message(resources: &Resources, message: &Message) -> ChannelLastMessage {
+    ChannelLastMessage {
         id: message.id.clone(),
         content: message.content.clone(),
         author_id: message.author_id.clone(),
@@ -58,7 +58,11 @@ fn summary(resources: &Resources, message: &Message) -> Value {
             .and_then(|id| resources.profiles.get(id))
             .and_then(|profile| profile.username.clone()),
         created_at: message.created_at.clone(),
-    });
+    }
+}
+
+fn summary(resources: &Resources, message: &Message) -> Value {
+    let mut value = json!(last_message(resources, message));
     // Go emits these nullable keys even though generated OpenAPI records omit None.
     for field in ["content", "author_id", "author_username"] {
         if value.get(field).is_none() {

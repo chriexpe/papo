@@ -218,7 +218,8 @@ impl TestServer {
             .is_some()
     }
 
-    /// Replaces one account's visible DMs and emits `dm_update` only to that account.
+    /// Replaces one account's visible DMs and emits `dm_update` only to that account. From then
+    /// on each holds messages; see [`Self::seed_messages`] and [`Self::publish_message`].
     /// Removing a DM from this snapshot has no synthetic deletion event.
     /// # Errors
     /// Returns [`Error::Configuration`] if a typed event cannot be encoded.
@@ -232,7 +233,9 @@ impl TestServer {
             emit(
                 &state,
                 Some(user_id),
-                KnownEvent::DMUpdate(Box::new(DMUpdateEvent { dm: dm.clone() })),
+                KnownEvent::DMUpdate(Box::new(DMUpdateEvent {
+                    dm: crate::direct_history::row(&state, user_id, dm),
+                })),
             )?;
         }
         state.resources.dms.insert(user_id.to_owned(), dms);
@@ -249,7 +252,7 @@ impl TestServer {
             .insert(user_id.to_owned(), users);
     }
 
-    /// Replaces one account's channel read mark, returned by `GET /channels` only to that account.
+    /// Replaces one account's channel or DM read mark, listed only to that account.
     /// The timestamp is retained verbatim; no history ordering or read-advance policy is evaluated.
     /// # Errors
     /// Returns [`Error::Configuration`] if the channel does not exist or the message UUID is invalid.
@@ -261,9 +264,7 @@ impl TestServer {
         read_at: &str,
     ) -> Result<(), Error> {
         let mut state = self.state.lock().await;
-        if !state.resources.channels.contains_key(channel_id)
-            || Uuid::parse_str(message_id).is_err()
-        {
+        if !state.resources.holds_messages(channel_id) || Uuid::parse_str(message_id).is_err() {
             return Err(Error::Configuration);
         }
         state.resources.read_marks.insert(

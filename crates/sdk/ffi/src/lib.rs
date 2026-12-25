@@ -145,6 +145,8 @@ mod production_proof_clock;
 #[cfg(feature = "integration-proof")]
 mod production_proof_controls;
 #[cfg(feature = "integration-proof")]
+mod production_proof_direct;
+#[cfg(feature = "integration-proof")]
 mod production_proof_embed_authoring;
 #[cfg(feature = "integration-proof")]
 mod production_proof_hold;

@@ -194,7 +194,7 @@ import Testing
             composer.attach(megabytes: 32)
             try await eventually { composer.hasItsFiles }
             composer.send()
-            try await hold.waitStarted()
+            try await hold.started()
             try await eventually { window.newestMessage?.sendState == .sending }
             #expect(window.newestMessage?.menu(allowed: nil).isEmpty == true)
 
@@ -219,7 +219,7 @@ import Testing
             composer.editText { $0.edit(to: "look") }
             try await eventually { composer.hasItsFiles }
             composer.send()
-            try await hold.waitStarted()
+            try await hold.started()
             #expect(try await proof.deleteMessage(server: .primary, id: original.id))
             hold.release()
             try await eventually { window.newestMessage?.sendState == .refused }

@@ -78,10 +78,11 @@ import XCTest
             .matching(NSPredicate(format: "label BEGINSWITH %@", beginning)).firstMatch
     }
 
-    /// Checks that a message shows to its lower end. iOS finds one behind the field touchable as well.
-    func expectAboveTheField(_ message: XCUIElement) {
-        XCTAssertLessThan(
-            message.frame.maxY, named("message").frame.minY, "the message is above the field")
+    /// Checks that the newest message, of which `part` is the lowest part, ends right above the field.
+    /// iOS finds one behind the field touchable as well.
+    func expectAboveTheField(_ part: XCUIElement) {
+        let gap = named("message").frame.minY - part.frame.maxY
+        XCTAssert((0...60).contains(gap), "the message ends \(gap) points above the field")
         XCTAssertFalse(named("way-down").exists, "the list is at its end")
     }
 

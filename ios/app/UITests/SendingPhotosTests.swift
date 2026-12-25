@@ -19,8 +19,7 @@ import XCTest
         named("attach").tap()
         try see("photo panel", named("panel-close"))
         XCTAssert(photo(0).waitForExistence(timeout: patience), "the picker shows photos")
-        // At half height the picker's own buttons can lie over the first row.
-        app.navigationBars["Photos and videos"].swipeUp()
+        pullUpPanel()
         try see("photos to pick from", photo(0))
         photo(0).tap()
         photo(1).tap()
@@ -43,6 +42,15 @@ import XCTest
         // This server does not say what kind of file it was given, so the photo shows as a file.
         try see("photo arrived", named("message-file"))
         expectAboveTheField(named("message-file"))
+    }
+
+    /// Over the whole screen. At half height the picker's own buttons can lie over the first photos.
+    private func pullUpPanel() {
+        app.navigationBars["Photos and videos"]
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(
+                forDuration: 0.1,
+                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
     }
 
     /// One in Apple's picker, which names its cells differently from one iOS to the next.

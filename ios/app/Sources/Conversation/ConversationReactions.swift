@@ -1,5 +1,5 @@
 //! The reactions to the messages of one conversation: what its rows and menus can do about them, the
-//! panel that shows who reacted, and saying so when one did not go.
+//! panel that shows who reacted and the one with every emoji, and saying so when one did not go.
 
 import PapoFFI
 import PapoModel
@@ -16,6 +16,8 @@ final class ConversationReactions {
 
     /// Whose people the panel shows; nil while it is closed.
     fileprivate var shown: Shown?
+    /// What the emoji chosen in the panel with all of them is for; nil while that is closed.
+    fileprivate var choosing: MessageRow?
     fileprivate let pictures = QuickPictures()
 
     func actions(
@@ -25,14 +27,11 @@ final class ConversationReactions {
             quick: { [pictures] in pictures.reactions(of: account) },
             mayToggle: allowances.mayToggle,
             toggle: { emoji, message in
-                Task {
-                    do {
-                        try await account.session.toggleReaction(emoji, on: message)
-                    } catch {
-                        outcomes.reportRefusedReaction()
-                    }
+                outcomes.tellIfRefused {
+                    try await account.session.toggleReaction(emoji, on: message)
                 }
             },
+            choose: { [weak self] message in self?.choosing = message },
             view: { [weak self] message, emoji in
                 guard let emoji = emoji ?? message.reactions.first?.emoji else { return }
                 self?.shown = Shown(message: message, emoji: emoji)
@@ -71,8 +70,20 @@ private struct MessageReactions: ViewModifier {
                     row: current(shown.message) ?? shown.message, emoji: shown.emoji,
                     account: account, actions: actions)
             }
+            .sheet(item: $reactions.choosing) { message in
+                ReactionEmojiPanel(account: account) { emoji in
+                    reactions.choosing = nil
+                    let message = current(message) ?? message
+                    model.outcomes.tellIfRefused {
+                        try await account.session.addReaction(emoji, on: message)
+                    }
+                }
+            }
             .onChange(of: nobodyIsLeft) { _, nobodyIsLeft in
                 if nobodyIsLeft { reactions.shown = nil }
+            }
+            .onChange(of: reactions.choosing.map(isGone) ?? false) { _, isGone in
+                if isGone { reactions.choosing = nil }
             }
             .onChange(of: account.ownReactions.refusals[channelId]) {
                 model.outcomes.reportRefusedReaction()
@@ -88,17 +99,31 @@ private struct MessageReactions: ViewModifier {
         window?.timeline.image?.rows.lazy.compactMap(\.message).first { $0.id == message.id }
     }
 
-    /// Whether the message that the panel is about is gone, or its last reaction, or the whole
-    /// conversation.
-    private var nobodyIsLeft: Bool {
-        guard let shown = reactions.shown, let timeline = window?.timeline else { return false }
+    /// Whether the message is gone, or the whole conversation. Not while it is read again.
+    private func isGone(_ message: MessageRow) -> Bool {
+        guard let timeline = window?.timeline else { return false }
         guard timeline.closedReason == nil else { return true }
-        guard timeline.image != nil else { return false }
-        return current(shown.message)?.reactions.isEmpty ?? true
+        return timeline.image != nil && current(message) == nil
+    }
+
+    /// Whether the panel of those who reacted has nothing left to be about.
+    private var nobodyIsLeft: Bool {
+        guard let shown = reactions.shown else { return false }
+        return isGone(shown.message) || current(shown.message)?.reactions.isEmpty == true
     }
 }
 
 extension Outcomes {
+    fileprivate func tellIfRefused(_ change: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await change()
+            } catch {
+                reportRefusedReaction()
+            }
+        }
+    }
+
     fileprivate func reportRefusedReaction() {
         report(String(localized: "Couldn’t react to the message."))
     }

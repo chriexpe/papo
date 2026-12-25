@@ -45,6 +45,35 @@ import Testing
         #expect(draft.wireText.contains(ana))
     }
 
+    @Test func emojiGoInAtTheCaretOneAfterAnother() {
+        var draft = draft("ab")
+        draft.select(1..<1)
+        draft.put("👩‍👩‍👧")
+        draft.put("🇧🇷")
+        draft.put(":cat:")
+        #expect(draft.text == "a👩‍👩‍👧🇧🇷:cat:b")
+        let end = "a👩‍👩‍👧🇧🇷:cat:".utf16.count
+        #expect(draft.selectionUtf16 == end..<end)
+    }
+
+    @Test func anEmojiTakesThePlaceOfWhatIsSelected() {
+        var draft = draft("a 🇧🇷 b")
+        draft.select(2..<6)
+        draft.put("🦀")
+        #expect(draft.text == "a 🦀 b")
+        #expect(draft.selectionUtf16 == 4..<4)
+    }
+
+    @Test func anEmojiBesideAMentionLeavesIt() {
+        var draft = DraftText()
+        draft.mention(userId: ana, name: "Ana", replacing: 0..<0)
+        draft.put("🦀")
+        draft.select(0..<0)
+        draft.put("🦀")
+        #expect(draft.text == "🦀@Ana 🦀")
+        #expect(covered(draft) == ["@Ana"])
+    }
+
     @Test func removingOneOfTwoEqualNamesRemovesTheOneThatWasSelected() {
         for (selection, left) in [(0..<5, sam), (5..<10, ana)] {
             var draft = DraftText(

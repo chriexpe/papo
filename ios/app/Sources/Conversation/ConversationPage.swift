@@ -26,7 +26,7 @@ struct ConversationPage: View {
     @State private var headerHeight = ConversationTitle.room
     /// Something was presented over the page.
     @State private var isObscured = false
-    @State private var unconfirmed: Unconfirmed?
+    @State private var unconfirmed: UnconfirmedMessage?
     /// While the person decides whether to delete it.
     @State private var deleting: MessageRow?
     @State private var reactions = ConversationReactions()
@@ -36,12 +36,8 @@ struct ConversationPage: View {
     @State private var target: String?
     @State private var people: PeopleShown?
     @FocusState private var isWriting: Bool
-
-    /// A message that may have arrived, while the person decides whether to send it again.
-    private struct Unconfirmed: Identifiable {
-        /// The outbox's name for it.
-        let id: String
-    }
+    @State private var panel = ComposerPanel()
+    @State private var suggestions: Suggestions?
 
     init(account: OpenAccount, channelId: String, message: String?) {
         self.account = account
@@ -53,6 +49,7 @@ struct ConversationPage: View {
         _allowances = State(
             initialValue: MessageAllowances(session: account.session, channelId: channelId))
         _pins = State(initialValue: ConversationPins(of: account, channelId: channelId))
+        _suggestions = State(initialValue: composer.map { Suggestions(for: $0, of: account) })
     }
 
     private var listed: ConversationSubject? {
@@ -82,16 +79,7 @@ struct ConversationPage: View {
             }
             .overlay(alignment: .top) { header }
             .screenColour(.papoContent)
-            .sheet(item: $unconfirmed) { message in
-                Confirmation(
-                    question: String(localized: "Send it again?"),
-                    detail: String(
-                        localized:
-                            "This message may already have arrived. Sending it again could post it twice."
-                    ),
-                    action: "Send it again"
-                ) { sendAgain(message.id, accepting: .mayDuplicate) }
-            }
+            .askingToSendTwice($unconfirmed) { sendAgain($0, accepting: .mayDuplicate) }
             .messageDeletion($deleting, in: channelId, of: account)
             .messageReactions(
                 reactions, in: channelId, of: account, window: visit.stage?.window,
@@ -112,15 +100,16 @@ struct ConversationPage: View {
             .onChange(of: listed == nil) { _, isGone in
                 if !isGone { visit.listedAgain() }
             }
-            .onChange(of: phase == .active && !isObscured, initial: true) { _, isWatched in
-                visit.isWatched = isWatched
-            }
+            .onChange(of: isWatched, initial: true) { visit.isWatched = isWatched }
             .onChange(of: visit.failedJourney) { tellFailedJourney() }
             .onDisappear {
                 model.closeMedia()
                 Task { await composer?.saveNow() }
             }
     }
+
+    /// Whether the reader can see messages arrive.
+    private var isWatched: Bool { phase == .active && !isObscured && !panel.isTall }
 
     // MARK: Layers
 
@@ -132,11 +121,22 @@ struct ConversationPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
                         // A pin can be on its way before there are messages.
-                        if content == .messages || visit.journey != nil { ways }
+                        if content == .messages || visit.journey != nil, !panel.isTall,
+                            !isSuggesting
+                        {
+                            ways
+                        }
                     }
-                    // Over the messages, which come with the composer.
-                    .zIndex(1)
-                foot(content)
+                    .overlay(alignment: .bottom) {
+                        if let composer, let suggestions {
+                            SuggestionPanel(
+                                suggestions: suggestions, composer: composer, account: account,
+                                isWriting: isWriting && content.canBeWrittenIn)
+                        }
+                    }
+                    // Over the messages, which come with the composer, as does a tall panel.
+                    .zIndex(panel.isTall ? 0 : 1)
+                foot(content, on: page)
                     .background { Halo(edge: .bottom, strength: marks?.below ?? 0) }
                     .background {
                         if content == .messages { BottomFade(colour: .papoContent) }
@@ -157,16 +157,18 @@ struct ConversationPage: View {
             Color.clear.allowsHitTesting(false)
         } else {
             ConversationNotice(content: content, subject: subject) { visit.retry() }
+                .contentShape(.rect)
+                .onTapGesture(perform: panel.close)
         }
     }
 
     /// Also there when nothing can be written, because the messages hang on it.
-    private func foot(_ content: ConversationContent) -> some View {
+    private func foot(_ content: ConversationContent, on page: GeometryProxy) -> some View {
         VStack(spacing: 0) {
             if let composer, content.canBeWrittenIn {
                 ComposerBar(
                     composer: composer, prompt: subject?.prompt ?? "", typing: typing,
-                    isWriting: $isWriting, target: $target
+                    isWriting: $isWriting, target: $target, panel: panel
                 ) {
                     ComposerSubject(
                         composer: composer, account: account, window: visit.stage?.window,
@@ -174,14 +176,21 @@ struct ConversationPage: View {
                 } sent: {
                     visit.goToNewest()
                 }
+                .composerPanel(panel, on: page, isWriting: $isWriting, name: "Emoji") {
+                    ComposerEmoji(
+                        composer: composer, account: account, panel: panel, isSearching: $0)
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 1)
     }
 
-    /// Not during a jump, whose pill is in the same place.
+    /// Whether something is offered over the field, where the ways and who types are otherwise.
+    private var isSuggesting: Bool { suggestions?.offered.isEmpty == false }
+
+    /// Not during a jump, whose pill is in the same place, nor under a panel, which is there too.
     private var typing: TypingLine? {
-        guard visit.journey == nil else { return nil }
+        guard visit.journey == nil, !panel.isOpen, !isSuggesting else { return nil }
         return account.typing.line(
             in: channelId, among: account.people, nobody: String(localized: "Someone"))
     }
@@ -213,7 +222,11 @@ struct ConversationPage: View {
                 drew: { image, shown, atEnd in
                     visit.drew(image, shown, atEnd: atEnd, in: stage.window)
                 },
-                movedByHand: visit.movedByHand,
+                movedByHand: {
+                    visit.movedByHand()
+                    panel.close()
+                },
+                tapped: panel.close,
                 obscured: { isObscured in
                     self.isObscured = isObscured
                     // At once: what the list draws next is under a sheet already.
@@ -309,7 +322,7 @@ struct ConversationPage: View {
             sendAgain: { operation in
                 switch operation.resending {
                 case .safe: sendAgain(operation.id, accepting: .safe)
-                case .mayDuplicate: unconfirmed = Unconfirmed(id: operation.id)
+                case .mayDuplicate: unconfirmed = UnconfirmedMessage(id: operation.id)
                 // It went, or could not go any more, while its menu was open.
                 case nil: break
                 }
@@ -347,45 +360,27 @@ struct ConversationPage: View {
     }
 
     private func sendAgain(_ localId: String, accepting: FfiOperation.Resending) {
-        Task {
-            do {
-                try await account.session.sendAgain(localId: localId, accepting: accepting)
-            } catch {
-                model.outcomes.report(String(localized: "Could not queue message"))
-            }
+        model.outcomes.attempt(orReport: String(localized: "Could not queue message")) {
+            try await account.session.sendAgain(localId: localId, accepting: accepting)
         }
     }
 
     private func discard(_ localId: String) {
-        Task {
-            do {
-                try await account.session.discardUnsent(localId: localId)
-            } catch {
-                model.outcomes.report(String(localized: "Something went wrong."))
-            }
+        model.outcomes.attempt(orReport: String(localized: "Something went wrong.")) {
+            try await account.session.discardUnsent(localId: localId)
         }
     }
 
     private func changeAgain(_ localId: String) {
-        Task {
-            do {
-                try await account.session.changeAgain(localId: localId)
-            } catch {
-                model.outcomes.report(String(localized: "Something went wrong."))
-            }
+        model.outcomes.attempt(orReport: String(localized: "Something went wrong.")) {
+            try await account.session.changeAgain(localId: localId)
         }
     }
 
     private func tellFailedJourney() {
         guard let journey = visit.failedJourney else { return }
         visit.forgetFailedJourney()
-        let problem =
-            switch journey {
-            case .original: String(localized: "Couldn’t open original message")
-            case .pinned: String(localized: "Couldn’t open the pinned message")
-            case .new, .oldestSkipped: String(localized: "Couldn’t load these messages")
-            }
-        model.outcomes.report(problem)
+        model.outcomes.report(journey.failure)
     }
 }
 

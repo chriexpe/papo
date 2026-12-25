@@ -23,6 +23,11 @@ final class MessageListRows: NSObject {
         all = rows
         self.makeRow = makeRow
     }
+
+    /// Nil for another kind of row.
+    func message(at path: IndexPath) -> MessageRow? {
+        all.indices.contains(path.item) ? all[path.item].row.message : nil
+    }
 }
 
 extension MessageListRows: UICollectionViewDataSource, ChatLayoutDelegate {

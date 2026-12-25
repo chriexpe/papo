@@ -30,18 +30,33 @@ extension FfiSession {
     /// while an earlier change of the same one waits for the server. Throws `ReactionNotAllowed`, or
     /// what kept the outbox from taking it; asking again is safe.
     public func toggleReaction(_ emoji: FfiReactionEmoji, on row: MessageRow) async throws {
+        try await changeReaction(emoji, on: row) { isOwn in !isOwn }
+    }
+
+    /// Adds a reaction to a message, and leaves it there when it is the account's already. Otherwise
+    /// as `toggleReaction`.
+    public func addReaction(_ emoji: FfiReactionEmoji, on row: MessageRow) async throws {
+        try await changeReaction(emoji, on: row) { _ in true }
+    }
+
+    /// `wanted` says from whether the reaction is the account's whether it shall be.
+    private func changeReaction(
+        _ emoji: FfiReactionEmoji, on row: MessageRow, _ wanted: (_ isOwn: Bool) -> Bool
+    ) async throws {
         guard !row.isUnsent, let message = row.message,
             let channelId = message.snapshot().channelId
         else { return }
         // Read now, since the row may have been drawn before the last change arrived.
         let shown = try await messagePresentation(message: message, pinned: nil)
         let chip = shown.reactions.first { $0.emoji == emoji }
-        guard chip?.waiting != true else { return }
+        let isOwn = chip?.mine == true
+        let isWanted = wanted(isOwn)
+        guard chip?.waiting != true, isWanted != isOwn else { return }
         guard chip?.canToggle ?? shown.actions.react else { throw ReactionNotAllowed() }
         _ = try await reactions().set(
             intent: FfiReactionIntent(
                 channelId: channelId, message: .remote(id: row.id), emoji: emoji,
-                add: chip?.mine != true, localId: UUID().uuidString.lowercased(),
+                add: isWanted, localId: UUID().uuidString.lowercased(),
                 atUs: .unixMicrosecondsNow))
     }
 }

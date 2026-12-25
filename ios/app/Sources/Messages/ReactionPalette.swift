@@ -1,13 +1,13 @@
 //! The first row of a message's menu: the account's most used reactions, those that are there already
-//! marked. For SwiftUI's menus, for the one that UIKit opens on a hold, and for VoiceOver.
+//! marked, and the way to every other emoji. For SwiftUI's menus, for the one that UIKit opens on a
+//! hold, and for VoiceOver.
 
 import PapoFFI
 import PapoModel
 import SwiftUI
 
 extension MessageMenu {
-    /// Empty where the account may not react.
-    fileprivate var quickReactions: [QuickReaction] { mayReact ? actions.reactions.quick() : [] }
+    fileprivate var quickReactions: [QuickReaction] { actions.reactions.quick() }
 
     fileprivate func isOwn(_ quick: QuickReaction) -> Bool {
         row.reactions.contains { $0.emoji == quick.emoji && $0.isOwn }
@@ -17,17 +17,23 @@ extension MessageMenu {
         actions.reactions.toggle(quick.emoji, row)
     }
 
-    /// Nil when there is nothing to choose from.
+    fileprivate func chooseReaction() {
+        actions.reactions.choose(row)
+    }
+
+    /// Nil where the account may not react.
     var palette: UIMenu? {
-        let reactions = quickReactions
-        guard !reactions.isEmpty else { return nil }
-        return UIMenu(
-            options: [.displayInline, .displayAsPalette],
-            children: reactions.map { quick in
-                UIAction(
-                    title: quick.name, image: quick.picture, state: isOwn(quick) ? .on : .off
-                ) { _ in toggle(quick) }
-            })
+        guard mayReact else { return nil }
+        var reactions = quickReactions.map { quick in
+            UIAction(title: quick.name, image: quick.picture, state: isOwn(quick) ? .on : .off) {
+                _ in toggle(quick)
+            }
+        }
+        reactions.append(
+            UIAction(
+                title: String(localized: "More emoji"), image: UIImage(named: "smile-wink-plus")
+            ) { _ in chooseReaction() })
+        return UIMenu(options: [.displayInline, .displayAsPalette], children: reactions)
     }
 }
 
@@ -36,10 +42,9 @@ struct ReactionPalette: View {
     let menu: MessageMenu
 
     var body: some View {
-        let reactions = menu.quickReactions
-        if !reactions.isEmpty {
+        if menu.mayReact {
             ControlGroup {
-                ForEach(reactions) { quick in
+                ForEach(menu.quickReactions) { quick in
                     Toggle(
                         isOn: Binding {
                             menu.isOwn(quick)
@@ -54,6 +59,11 @@ struct ReactionPalette: View {
                         }
                     }
                 }
+                Button {
+                    menu.chooseReaction()
+                } label: {
+                    Label("More emoji", image: "smile-wink-plus")
+                }
             }
             .controlGroupStyle(.palette)
             // A palette would stay open, as for choosing several.
@@ -67,14 +77,17 @@ struct ReactionSpokenActions: View {
     let menu: MessageMenu
 
     var body: some View {
-        ForEach(menu.quickReactions) { quick in
-            Button {
-                menu.toggle(quick)
-            } label: {
-                Text(
-                    verbatim: quick.emoji.nameOfToggling(
-                        isOwn: menu.isOwn(quick), for: menu.account))
+        if menu.mayReact {
+            ForEach(menu.quickReactions) { quick in
+                Button {
+                    menu.toggle(quick)
+                } label: {
+                    Text(
+                        verbatim: quick.emoji.nameOfToggling(
+                            isOwn: menu.isOwn(quick), for: menu.account))
+                }
             }
+            Button("More emoji") { menu.chooseReaction() }
         }
     }
 }

@@ -196,7 +196,7 @@ struct MessageSpokenActions: View {
                 }
             }
         }
-        // Last, which is the first on the way back: the others would be five steps further off.
+        // Last, which is the first on the way back: the others would be six steps further off.
         ReactionSpokenActions(menu: menu)
     }
 

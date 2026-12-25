@@ -233,6 +233,47 @@
         }
       }
     },
+    "%lld suggestions" : {
+      "comment" : "VoiceOver says how many people or emoji are offered over the message field",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suggestion"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld suggestions"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sugestão"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sugestões"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld unread messages" : {
       "comment" : "VoiceOver, for the number on a direct conversation",
       "localizations" : {
@@ -336,6 +377,16 @@
         }
       }
     },
+    "Activities" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atividades"
+          }
+        }
+      }
+    },
     "Activity" : {
       "comment" : "The place that lists the notifications.",
       "localizations" : {
@@ -409,6 +460,26 @@
         }
       }
     },
+    "Add to favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar aos favoritos"
+          }
+        }
+      }
+    },
+    "Added to favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionado aos favoritos"
+          }
+        }
+      }
+    },
     "All" : {
       "comment" : "In Activity: every notification, beside Mentions and Direct.",
       "localizations" : {
@@ -436,6 +507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Já tem uma conta? Entre"
+          }
+        }
+      }
+    },
+    "Animals and nature" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animais e natureza"
           }
         }
       }
@@ -711,6 +792,16 @@
         }
       }
     },
+    "Clear search" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar busca"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "pt-BR" : {
@@ -876,6 +967,16 @@
         }
       }
     },
+    "Copy name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar nome"
+          }
+        }
+      }
+    },
     "Copy server address" : {
       "localizations" : {
         "pt-BR" : {
@@ -923,6 +1024,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para adicionar %lld arquivos."
+          }
+        }
+      }
+    },
+    "Couldn’t change the favorite." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para mudar o favorito."
           }
         }
       }
@@ -1482,6 +1593,26 @@
         }
       }
     },
+    "Favorite emoji stay in your quick reactions." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emojis favoritos ficam nas suas reações rápidas."
+          }
+        }
+      }
+    },
+    "Favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoritos"
+          }
+        }
+      }
+    },
     "File" : {
       "comment" : "In the menu of the button that attaches files: opens Apple's file browser.",
       "localizations" : {
@@ -1499,6 +1630,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nome do arquivo"
+          }
+        }
+      }
+    },
+    "Flags" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandeiras"
+          }
+        }
+      }
+    },
+    "Food and drink" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comida e bebida"
+          }
+        }
+      }
+    },
+    "Frequently used" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usados com frequência"
           }
         }
       }
@@ -1992,6 +2153,16 @@
         }
       }
     },
+    "More emoji" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais emojis"
+          }
+        }
+      }
+    },
     "Name your server" : {
       "localizations" : {
         "pt-BR" : {
@@ -2059,6 +2230,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma mensagem direta ainda"
+          }
+        }
+      }
+    },
+    "No emoji match “%@”" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum emoji para “%@”"
           }
         }
       }
@@ -2140,6 +2321,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notificações a mostrar"
+          }
+        }
+      }
+    },
+    "Notify everyone in this channel" : {
+      "comment" : "Under @everyone, among those who can be mentioned",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificar todos neste canal"
+          }
+        }
+      }
+    },
+    "Objects" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetos"
           }
         }
       }
@@ -2628,6 +2830,16 @@
         }
       }
     },
+    "Remove from favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover dos favoritos"
+          }
+        }
+      }
+    },
     "Remove metadata" : {
       "localizations" : {
         "pt-BR" : {
@@ -2685,6 +2897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tirar sua reação %@"
+          }
+        }
+      }
+    },
+    "Removed from favorites" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removido dos favoritos"
           }
         }
       }
@@ -2859,6 +3081,16 @@
         }
       }
     },
+    "Search emoji" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar emoji"
+          }
+        }
+      }
+    },
     "Send" : {
       "localizations" : {
         "pt-BR" : {
@@ -2915,6 +3147,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Endereço do servidor"
+          }
+        }
+      }
+    },
+    "Server emoji" : {
+      "comment" : "Under the name of an emoji that only this server has",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emoji do servidor"
           }
         }
       }
@@ -3126,6 +3369,16 @@
         }
       }
     },
+    "Smileys and people" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carinhas e pessoas"
+          }
+        }
+      }
+    },
     "Someone" : {
       "localizations" : {
         "pt-BR" : {
@@ -3152,6 +3405,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spoiler"
+          }
+        }
+      }
+    },
+    "Suggestions" : {
+      "comment" : "The list over the message field while an @ or a : is typed, for VoiceOver",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugestões"
+          }
+        }
+      }
+    },
+    "Symbols" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Símbolos"
           }
         }
       }
@@ -3355,6 +3629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muitas tentativas. Espere um pouco."
+          }
+        }
+      }
+    },
+    "Travel and places" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viagens e lugares"
           }
         }
       }

@@ -46,7 +46,7 @@ public final class Suggestions {
 
     private func find(for text: DraftText) -> [Suggestion] {
         guard let analysis = text.analysis else { return [] }
-        let people = analysis.mention.map { findPeople(called: $0.text) } ?? []
+        let people = analysis.mentionOutsideCode.map { findPeople(called: $0.text) } ?? []
         guard people.isEmpty, let query = analysis.emojiOutsideCode else { return people }
         return emojis.find(query.text, limit: Self.mostEmoji)
             .map { .emoji($0.emoji, name: $0.name) }
@@ -76,10 +76,10 @@ extension DraftText {
         guard let analysis else { return }
         switch suggestion {
         case .person(let userId, let name, _):
-            guard let query = analysis.mention else { return }
+            guard let query = analysis.mentionOutsideCode else { return }
             mention(userId: userId, name: name, replacing: query.range.utf16)
         case .everyone:
-            guard let query = analysis.mention else { return }
+            guard let query = analysis.mentionOutsideCode else { return }
             // The server finds these words by itself.
             insert("@everyone", replacing: query.range.utf16)
         case .emoji(let emoji, let name):
@@ -99,15 +99,22 @@ extension FfiReactionEmoji {
 }
 
 extension FfiComposerAnalysis {
+    /// Nil inside code, where a mention would show as the ID that it is sent as.
+    fileprivate var mentionOutsideCode: FfiComposerQuery? {
+        mention.flatMap { isInCode($0) ? nil : $0 }
+    }
+
     /// Nil inside code, where a name in colons stays what it is.
     fileprivate var emojiOutsideCode: FfiComposerQuery? {
-        guard let emoji else { return nil }
-        let isInCode = preview.contains { span in
+        emoji.flatMap { isInCode($0) ? nil : $0 }
+    }
+
+    private func isInCode(_ query: FfiComposerQuery) -> Bool {
+        preview.contains { span in
             switch span.kind {
-            case .code, .codeBlock: span.range.utf16.overlaps(emoji.range.utf16)
+            case .code, .codeBlock: span.range.utf16.overlaps(query.range.utf16)
             default: false
             }
         }
-        return isInCode ? nil : emoji
     }
 }

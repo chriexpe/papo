@@ -86,6 +86,21 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func nobodyIsOfferedInsideCode() async throws {
+        try await withWriter { writer in
+            writer.write("run @member-00002")
+            let chosen = try #require(writer.suggestions.offered.first)
+            for (text, rest) in [("run `@member-00002", "`"), ("```\n@member-00002", "")] {
+                writer.write(text, before: rest)
+                #expect(writer.suggestions.offered.isEmpty, "\(text)")
+                // Everyone would read the person's ID there.
+                writer.suggestions.take(chosen)
+                #expect(writer.composer.text.wireText == text + rest)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aChosenPersonTakesThePlaceOfWhatWasTyped() async throws {
         try await withWriter { writer in
             writer.write("ask @member-00002", before: " about it")

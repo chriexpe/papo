@@ -80,10 +80,17 @@ import XCTest
 
     private func playAClip(from server: LoopbackServer) async throws {
         try await server.receiveLink(to: .clip, pictures: [.drawn(5, .systemGreen)])
-        try see("post with a clip", named("card-clip"))
-        named("card-clip").tap()
-        XCTAssert(named("video-playing").waitForExistence(timeout: patience), "the clip plays")
+        let clip = named("card-clip")
+        XCTAssert(clip.waitForExistence(timeout: patience), "a post with a clip has a card")
+        keep("post with a clip")
+        // XCTest never called it touchable on iOS 26, though it was on the screen and in the tree. Why is
+        // not known. This touches the screen in that place, as a finger does.
+        clip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let plays = named("video-playing").waitForExistence(timeout: patience)
         keep("clip playing in its card")
+        XCTAssert(plays, "the clip plays")
+        // Had the card taken the tap, its page would now be open in another app.
+        if !plays { app.activate() }
     }
 
     /// As many at a time as the screen has room for.

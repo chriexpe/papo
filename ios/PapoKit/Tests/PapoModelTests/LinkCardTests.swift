@@ -124,4 +124,39 @@ import Testing
             #expect(largest.width <= 180 && largest.height <= 320)
         }
     }
+
+    // MARK: - Reading all of it
+
+    @Test(.timeLimit(.minutes(1)))
+    func everyPictureOfAPostIsThereToRead() async throws {
+        try await withParts(of: .post, pictures: 6) { card in
+            #expect(card.pictures.count == 6)
+            #expect(card.pictureGroups == [0..<4, 4..<6])
+        }
+        try await withParts(of: .article) { card in #expect(card.pictures.count == 1) }
+        // Its picture only announces the video.
+        try await withParts(of: .video) { card in #expect(card.pictureGroups.isEmpty) }
+    }
+
+    @Test func addressesInAPagesWordsAreLinks() {
+        let words = LinkCard.linked("Olá 👋 https://a.example/log, and nothing else")
+        let links = words.runs.compactMap(\.link)
+        #expect(links == [URL(string: "https://a.example/log")])
+        #expect(String(words.characters) == "Olá 👋 https://a.example/log, and nothing else")
+        #expect(LinkCard.linked("nothing").runs.allSatisfy { $0.link == nil })
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theMenuOfALinkLeadsToItsCardOnlyWhereThatOneIsCut() async throws {
+        try await withCard(.post) { _, row in
+            let card = try #require(row.previews.first)
+            func link(_ cutCards: Set<LinkPreview.ID>) throws -> MessageLink {
+                let entries = row.menu(allowed: nil, cutCards: cutCards).joined()
+                return try #require(
+                    entries.compactMap { if case .link(let link) = $0 { link } else { nil } }.first)
+            }
+            #expect(try link([]).offers.count == 2)
+            #expect(try link([card.id]).offers.first == .readCard(card.id))
+        }
+    }
 }

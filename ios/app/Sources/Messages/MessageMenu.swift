@@ -24,7 +24,7 @@ struct MessageMenu {
         self.account = account
         self.actions = actions
         let allowed = isAmongPins ? actions.allowed(row)?.amongPins : actions.allowed(row)
-        groups = row.menu(allowed: allowed)
+        groups = row.menu(allowed: allowed, cutCards: isAmongPins ? [] : actions.cards.cutCards)
         mayReact = allowed?.react == true
     }
 
@@ -42,6 +42,8 @@ struct MessageMenu {
             actions.setPinned(false, row)
         case .copyText:
             copy(MessageText.copied(row.blocks, names))
+        case .readCard(let id):
+            if let card = row.previews.first(where: { $0.id == id }) { actions.cards.open(card) }
         case .openLink(let url):
             actions.openLink(url)
         case .copyLink(let url):
@@ -77,6 +79,7 @@ extension MessageOffer {
         case .pin: String(localized: "Pin")
         case .unpin: String(localized: "Unpin")
         case .copyText: String(localized: "Copy text")
+        case .readCard: String(localized: "Preview")
         case .openLink: String(localized: "Open link")
         case .copyLink: String(localized: "Copy link")
         case .saveVideos(let videos):
@@ -105,6 +108,7 @@ extension MessageOffer {
         case .edit: "edit"
         case .pin, .unpin: "pin"
         case .copyText, .copyLink: "copy"
+        case .readCard: "doc.text.magnifyingglass"
         case .openLink: "external"
         case .saveVideos: "download"
         case .shareVideos, .shareSounds: "square.and.arrow.up"

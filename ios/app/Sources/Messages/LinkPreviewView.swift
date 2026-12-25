@@ -8,11 +8,13 @@ import SwiftUI
 struct LinkPreviewView: View {
     let preview: LinkPreview
     let account: OpenAccount
+    /// Shows what a card has no room for. Nil where nothing can be opened.
+    let reader: CardReader?
 
     var body: some View {
         switch preview.shown {
         case .card(let card):
-            LinkCardView(preview: preview, card: card, account: account)
+            LinkCardView(preview: preview, card: card, account: account, reader: reader)
         case .picture(let picture):
             MessagePicture(pictures: [.page(picture)], account: account)
         }

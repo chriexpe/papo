@@ -8,6 +8,8 @@ public struct MessageLink: Hashable, Sendable {
     /// Whom it leads to, whatever the message calls it: its host, and the rest of its address too
     /// where several links of the message lead to that host.
     public let name: String
+    /// The card that stands for it, where that one shows less than there is to read.
+    public internal(set) var card: LinkPreview.ID?
 }
 
 extension [FfiBlock] {

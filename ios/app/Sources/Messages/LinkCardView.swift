@@ -1,5 +1,5 @@
-//! The card of a link in its row. A tap on it opens the page, and a tap on a picture shows the picture.
-//! What is on the card, and where, is the model's to say.
+//! The card of a link in its row. A tap on it opens the page, a tap on a picture shows the picture, and
+//! "Read more" opens what had no room. What is on the card, and where, is the model's to say.
 
 import PapoFFI
 import PapoModel
@@ -9,12 +9,13 @@ struct LinkCardView: View {
     let preview: LinkPreview
     let card: LinkCard
     let account: OpenAccount
+    let reader: CardReader?
 
     @Environment(\.openURL) private var openURL
     @ScaledMetric(relativeTo: .subheadline) private var narrowestWords: CGFloat = 120
 
     var body: some View {
-        CardLayout(card: card, narrowestWords: narrowestWords, opensMore: false) {
+        CardLayout(card: card, narrowestWords: narrowestWords, opensMore: reader != nil) {
             ForEach(card.parts, id: \.self) { part in
                 pieces(of: part)
             }
@@ -77,7 +78,7 @@ struct LinkCardView: View {
             quote(lines: card.quoteLines).words(.quote)
             quote(lines: card.quoteLines + 1).measured(.withMore(.quote))
         case .more:
-            EmptyView()
+            more.piece(.more)
         case .media:
             CardMediaView(card: card, page: preview.page, account: account).piece(.media)
         case .published:
@@ -108,6 +109,15 @@ struct LinkCardView: View {
     @ViewBuilder private func quote(lines: Int) -> some View {
         if let quote = card.quote { CardQuote(quote: quote, lines: lines) }
     }
+
+    /// Is only there with the room that the layout gives it.
+    private var more: some View {
+        ViewThatFits(in: .vertical) {
+            ReadMoreButton(card: card) { reader?.open(preview) }
+                .onAppear { reader?.tellCut(preview) }
+            Color.clear.frame(width: 0, height: 0)
+        }
+    }
 }
 
 extension View {
@@ -121,4 +131,34 @@ extension View {
 extension FfiCardKind {
     /// Whether the title is what the page is about, and not only its name.
     fileprivate var isHeadline: Bool { self == .communityPost || self == .article }
+}
+
+/// Lies over the cut text as well, which is easier to hit.
+private struct ReadMoreButton: View {
+    let card: LinkCard
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 2) {
+                Text("Read more").font(.subheadline.weight(.medium))
+                Image(decorative: "chevron-right").resizable().frame(width: 16, height: 16)
+            }
+            .foregroundStyle(Color.papoLink)
+            .frame(minHeight: 28)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .contentShape(.rect.inset(by: -8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken)
+        .accessibilityIdentifier("read-more")
+    }
+
+    private var spoken: Text {
+        if case .author(let author) = card.head {
+            Text("Read the whole post by \(author.name)")
+        } else {
+            Text("Read more")
+        }
+    }
 }

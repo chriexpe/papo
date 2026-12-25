@@ -1713,6 +1713,28 @@
         }
       }
     },
+    "Link copied" : {
+      "comment" : "Said by VoiceOver after a copy.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link copiado"
+          }
+        }
+      }
+    },
+    "Link preview" : {
+      "comment" : "The title of the panel with all of a link's card, where nobody says whose page it is.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualização de link"
+          }
+        }
+      }
+    },
     "Link preview, %@" : {
       "localizations" : {
         "pt-BR" : {
@@ -2502,6 +2524,27 @@
         }
       }
     },
+    "Preview" : {
+      "comment" : "In a message's menu: shows all of a link's card in a panel.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualizar"
+          }
+        }
+      }
+    },
+    "Preview shortened. Open the original to read the full text." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévia abreviada. Abra o original para ler o texto completo."
+          }
+        }
+      }
+    },
     "Queued · saved on this device" : {
       "localizations" : {
         "pt-BR" : {
@@ -2529,6 +2572,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reações"
+          }
+        }
+      }
+    },
+    "Read more" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler mais"
+          }
+        }
+      }
+    },
+    "Read the whole post by %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler a publicação inteira de %@"
           }
         }
       }
@@ -2876,6 +2939,16 @@
         }
       }
     },
+    "Server previews are limited to 1024 px by default." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por padrão, as prévias do servidor são limitadas a 1024 px."
+          }
+        }
+      }
+    },
     "Servers" : {
       "localizations" : {
         "pt-BR" : {
@@ -3099,6 +3172,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tarefa a fazer"
+          }
+        }
+      }
+    },
+    "Text copied" : {
+      "comment" : "Said by VoiceOver after a copy.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto copiado"
           }
         }
       }

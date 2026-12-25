@@ -245,7 +245,11 @@ public final class ConversationVisit {
     }
 
     private func go(to messageId: String, orOpen place: ConversationPlace, as journey: Journey) {
-        guard let rows = stage?.window.timeline.image?.rows else { return }
+        guard let rows = stage?.window.timeline.image?.rows else {
+            // Pins can be there before the messages are, and when those did not open.
+            failure = nil
+            return open(place, at: .message(messageId), as: journey)
+        }
         if rows.contains(where: { $0.id == .message(messageId) }) {
             cancelJourney()
             send(to: .message(messageId))

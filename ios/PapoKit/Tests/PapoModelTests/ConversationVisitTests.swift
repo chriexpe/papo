@@ -213,6 +213,29 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aPinnedMessageOpensWhileTheNewestOnesAreStillOnTheirWay() async throws {
+        try await withProofServer { proof, session in
+            let channel = proof.channelIds(server: .primary)[0]
+            let far = try proof.messageIds(server: .primary, channel: 0)[5]
+            try await proof.setPinned(server: .primary, messageId: far, isPinned: true)
+            let pins = PinnedMessages(of: OpenAccount(session), channelId: channel)
+            let following = Task { try await pins.follow() }
+            try await eventually { pins.messages?.isEmpty == false }
+
+            try await withVisit(session, channel) { visit, screen in
+                // The visit starts to open.
+                await Task.yield()
+                #expect(visit.stage == nil)
+                visit.goToPinned(try #require(pins.messages?.first))
+                try await eventually { screen.place == .at(.message(far)) }
+                #expect(visit.stage?.opening == .message(far) && visit.lit == far)
+            }
+            following.cancel()
+            try await following.value
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func readingOnFromAFarPlaceLeadsBackToTheLiveMessages() async throws {
         try await withFarHistory { visit, screen, all in
             visit.goToOriginal(all[60])

@@ -20,6 +20,7 @@ pub mod auth;
 pub mod av_error;
 pub mod background;
 pub mod badges;
+pub mod call_ending;
 pub mod call_errors;
 pub mod call_layout;
 pub mod call_native;

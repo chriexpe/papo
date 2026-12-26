@@ -25,7 +25,6 @@ use papo_sdk_ui::{ActiveCallView, CallView, ClientCall, Talkers, VoiceCapability
 use rune::machine::Effects;
 
 pub(crate) mod control;
-mod ending;
 mod events;
 #[cfg(test)]
 pub(crate) mod fixtures;
@@ -40,8 +39,8 @@ mod voice;
 mod volumes;
 pub(crate) mod watch;
 
-pub(crate) use ending::{Ending, Retry, Setback};
 pub(crate) use events::{Control, Effect, Event, PushToTalkInput};
+pub(crate) use papo_sdk_ui::{AfterCall as Ending, CallRetry as Retry, CallSetback as Setback};
 pub(crate) use voice::{CallNotice, VoicePrefs};
 
 /// What the shell keeps of the client's call and of the rooms it can see.

@@ -13,10 +13,35 @@ struct CallPage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var person: CallPersonShown?
     @State private var footHeight: CGFloat = 0
+    /// The picture that has the screen for itself.
+    @State private var alone: FfiTileKey?
+
+    @Environment(\.verticalSizeClass) private var heightClass
 
     var body: some View {
         Group {
-            if isHere, !model.call.videos.tiles.isEmpty { stage } else { room }
+            if let alone, showsPictures {
+                CallAlone(tile: alone) { self.alone = nil }
+            } else if showsPictures, heightClass == .compact {
+                CallSideways(
+                    account: account, place: place, stage: sides.stage, open: show,
+                    showAlone: { alone = $0 })
+            } else {
+                upright
+            }
+        }
+        .screenGround(.content)
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .callPersonPanel($person, of: account)
+        .turnsWithThePhone(showsPictures)
+        .onChange(of: model.call.videos.tiles) { _, tiles in
+            if let alone, !tiles.contains(alone) { self.alone = nil }
+        }
+    }
+
+    private var upright: some View {
+        Group {
+            if showsPictures { stage } else { room }
         }
         .safeAreaBar(edge: .top) { header }
         .safeAreaBar(edge: .bottom) {
@@ -30,18 +55,17 @@ struct CallPage: View {
                 }
         }
         .talkButtonClears(footHeight)
-        .screenGround(.content)
-        .toolbarVisibility(.hidden, for: .navigationBar)
-        .callPersonPanel($person, of: account)
     }
+
+    private func show(_ person: FfiCallPerson) { self.person = CallPersonShown(person: person) }
 
     /// While somebody shows something.
     private var stage: some View {
         VStack(spacing: CallStage.gap) {
             CallCaption(place: place)
-            CallStageView(account: account, place: place, stage: sides.stage) {
-                person = CallPersonShown(person: $0)
-            }
+            CallStageView(
+                account: account, place: place, stage: sides.stage, open: show,
+                showAlone: { alone = $0 })
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -56,9 +80,7 @@ struct CallPage: View {
                     if people.isEmpty {
                         if access != .unknown, !isHere { nobody }
                     } else {
-                        CallRoom(people: people, account: account) {
-                            person = CallPersonShown(person: $0)
-                        }
+                        CallRoom(people: people, account: account, open: show)
                     }
                     Spacer(minLength: 0)
                 }
@@ -73,6 +95,9 @@ struct CallPage: View {
     private var place: CallPlace { sides.place }
 
     private var isHere: Bool { model.call.place == place }
+
+    /// Somebody shows something.
+    private var showsPictures: Bool { isHere && !model.call.videos.tiles.isEmpty }
 
     private var access: FfiVoiceCapability { account.rooms.access(to: place.channelId) }
 

@@ -1,14 +1,20 @@
 //! Which way up the app may be: upright, as Info.plist says, and any way that the phone is held while a
-//! video fills the screen. The lock in Control Center is iOS's own and goes before this.
+//! video fills the screen or a call shows pictures. The lock in Control Center is iOS's own and goes before this.
 
+import SwiftUI
 import UIKit
 
 enum ScreenTurning {
     /// The video that fills the screen, or did last.
     static weak var video: PlayingVideo?
 
+    /// The page of a call with pictures is in front.
+    fileprivate static var showsCall = false {
+        didSet { if showsCall != oldValue { update() } }
+    }
+
     fileprivate static var allowed: UIInterfaceOrientationMask {
-        video?.mayTurn == true ? .allButUpsideDown : .portrait
+        showsCall || video?.mayTurn == true ? .allButUpsideDown : .portrait
     }
 
     /// Has UIKit ask again, which it does not do by itself. It turns the screen when the phone is held
@@ -17,6 +23,14 @@ enum ScreenTurning {
         for controller in UIViewController.allOverPages {
             controller.setNeedsUpdateOfSupportedInterfaceOrientations()
         }
+    }
+}
+
+extension View {
+    /// For a page of a call. The screen is upright again as soon as the page goes.
+    func turnsWithThePhone(_ mayTurn: Bool) -> some View {
+        onChange(of: mayTurn, initial: true) { _, mayTurn in ScreenTurning.showsCall = mayTurn }
+            .onDisappear { ScreenTurning.showsCall = false }
     }
 }
 

@@ -20,21 +20,27 @@ public final class CallStage {
         public var shapes: [FfiTileKey: Double]
         /// In points, with the room for the faces.
         public var room: CGSize
+        /// Whether something else is always beside the faces, so that their row stays without them.
+        public var keepsFacesRow: Bool
         /// How many pictures the server sends at once.
         public var received: Int
 
         @MainActor
         public init(
             people: [FfiCallPerson], videos: CallVideos, shapes: [FfiTileKey: Double],
-            room: CGSize, received: Int
+            room: CGSize, keepsFacesRow: Bool, received: Int
         ) {
             (self.people, self.shapes) = (people, shapes)
-            (self.room, self.received) = (room, received)
+            (self.room, self.keepsFacesRow, self.received) = (room, keepsFacesRow, received)
             (tiles, featured, pinned) = (videos.tiles, videos.featured, videos.pinned)
         }
 
-        init(people: [FfiCallPerson], featured: FfiTileKey?, room: CGSize) {
+        init(
+            people: [FfiCallPerson], featured: FfiTileKey?, room: CGSize,
+            keepsFacesRow: Bool = false
+        ) {
             (self.people, self.featured, self.room) = (people, featured, room)
+            self.keepsFacesRow = keepsFacesRow
             (tiles, shapes, received) = (people.flatMap(\.tiles), [:], 6)
         }
     }
@@ -57,8 +63,10 @@ public final class CallStage {
     public static let gap = 8.0
     /// The height of the row of faces.
     public static let facesHeight = 40.0
-    /// Of the places under the large one, and how many there are.
+    /// Of the places under the large one, or beside it in a room that is wider than high, and how many
+    /// there are.
     private static let underHeight = 132.0
+    private static let besideWidth = 200.0
     private static let underCount = 2
     /// Side by side as long as every place is this high.
     private static let comfortableHeight = 120.0
@@ -98,7 +106,7 @@ public final class CallStage {
         if prefersSideBySide(facts), let tiles = sideBySide(facts) {
             let faces = facts.people.filter { !tiles.contains($0.ownTile) }
             let frames = Self.frames(
-                of: tiles, facts, in: Self.room(facts.room, hasFaces: !faces.isEmpty))
+                of: tiles, facts, in: Self.room(facts, hasFaces: !faces.isEmpty))
             set(places: places(tiles, frames, facts), spotlit: nil, faces: faces)
         } else if let large = large(facts) {
             arrange(facts, around: large)
@@ -160,7 +168,7 @@ public final class CallStage {
     }
 
     private func height(of tiles: [FfiTileKey], _ facts: Facts, hasFaces: Bool) -> Double {
-        Self.frames(of: tiles, facts, in: Self.room(facts.room, hasFaces: hasFaces))
+        Self.frames(of: tiles, facts, in: Self.room(facts, hasFaces: hasFaces))
             .map { Double($0.height) }.min() ?? 0
     }
 
@@ -182,18 +190,41 @@ public final class CallStage {
             earners(facts, without: large), facts, room: min(Self.underCount, facts.received - 1))
         let shown = [large] + under
         let faces = facts.people.filter { !shown.contains($0.ownTile) }
-        let room = Self.room(facts.room, hasFaces: !faces.isEmpty)
-        let underRoom = under.isEmpty ? 0 : Self.underHeight + Self.gap
+        let room = Self.room(facts, hasFaces: !faces.isEmpty)
+        let frames =
+            facts.room.width > facts.room.height
+            ? Self.frames(of: large, beside: under, facts, in: room)
+            : Self.frames(of: large, over: under, facts, in: room)
+        set(places: places(shown, frames, facts), spotlit: large, faces: faces)
+    }
+
+    private static func frames(
+        of large: FfiTileKey, over under: [FfiTileKey], _ facts: Facts, in room: CGSize
+    ) -> [CGRect] {
+        let underRoom = under.isEmpty ? 0 : underHeight + gap
         let largeRoom = CGSize(width: room.width, height: max(0, room.height - underRoom))
-        var frames = Self.frames(of: [large], facts, in: largeRoom)
+        var frames = frames(of: [large], facts, in: largeRoom)
         let height = frames.first?.height ?? 0
         // Both against each other in the middle, so that no bars come between them.
         let top = ((room.height - height - underRoom) / 2).rounded(.down)
         frames = frames.map { $0.offsetBy(dx: 0, dy: top - $0.minY) }
         let lower = Self.frames(
-            of: under, facts, in: CGSize(width: room.width, height: Self.underHeight))
-        frames += lower.map { $0.offsetBy(dx: 0, dy: top + height + Self.gap) }
-        set(places: places(shown, frames, facts), spotlit: large, faces: faces)
+            of: under, facts, in: CGSize(width: room.width, height: underHeight))
+        return frames + lower.map { $0.offsetBy(dx: 0, dy: top + height + gap) }
+    }
+
+    private static func frames(
+        of large: FfiTileKey, beside others: [FfiTileKey], _ facts: Facts, in room: CGSize
+    ) -> [CGRect] {
+        let besideRoom = others.isEmpty ? 0 : besideWidth + gap
+        let largeRoom = CGSize(width: max(0, room.width - besideRoom), height: room.height)
+        var frames = frames(of: [large], facts, in: largeRoom)
+        let width = frames.first?.width ?? 0
+        let left = ((room.width - width - besideRoom) / 2).rounded(.down)
+        frames = frames.map { $0.offsetBy(dx: left - $0.minX, dy: 0) }
+        let right = Self.frames(
+            of: others, facts, in: CGSize(width: besideWidth, height: room.height))
+        return frames + right.map { $0.offsetBy(dx: left + width + gap, dy: 0) }
     }
 
     // MARK: Places
@@ -266,9 +297,9 @@ public final class CallStage {
         if self.faces != faces { self.faces = faces }
     }
 
-    private static func room(_ room: CGSize, hasFaces: Bool) -> CGSize {
-        let faces = hasFaces ? facesHeight + gap : 0
-        return CGSize(width: room.width, height: max(0, room.height - faces))
+    private static func room(_ facts: Facts, hasFaces: Bool) -> CGSize {
+        let faces = hasFaces || facts.keepsFacesRow ? facesHeight + gap : 0
+        return CGSize(width: facts.room.width, height: max(0, facts.room.height - faces))
     }
 
     private static func frames(of tiles: [FfiTileKey], _ facts: Facts, in room: CGSize) -> [CGRect]

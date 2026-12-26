@@ -44,6 +44,31 @@ import Testing
         #expect(stage.faces.count == 3 && stage.faces.last?.isYou == true)
     }
 
+    @Test func inAWideRoomTheOthersAreBesideTheLargeOneAndTheirFacesUnderIt() throws {
+        let people =
+            [person(1, screen: true)] + (2...4).map { person($0, camera: true) }
+            + [person(5, you: true)]
+        let screen = FfiTileKey(userId: people[0].userId, kind: .screen)
+        var facts = facts(people, featured: screen)
+        facts.room = CGSize(width: 760, height: 380)
+        stage.arrange(facts)
+        #expect(stage.spotlit == screen && stage.places.count == 3)
+        let large = try #require(stage.places.first)
+        #expect(stage.places.dropFirst().allSatisfy { $0.frame.minX >= large.frame.maxX })
+        let whole = CGRect(x: 0, y: 0, width: 760, height: 380 - CallStage.facesHeight)
+        #expect(stage.places.allSatisfy { whole.contains($0.frame) })
+    }
+
+    @Test func theRowOfFacesStaysFreeWhereSomethingElseIsBesideThem() {
+        let people = [person(1, camera: true), person(2, camera: true)]
+        var facts = facts(people, featured: people[0].ownTile)
+        facts.keepsFacesRow = true
+        stage.arrange(facts)
+        #expect(stage.faces.isEmpty)
+        let end = facts.room.height - CallStage.facesHeight
+        #expect(stage.places.allSatisfy { $0.frame.maxY <= end })
+    }
+
     @Test func theOwnCameraAloneIsShownAndIsNeverTheLargeOne() {
         let people = [person(1), person(2, you: true, camera: true)]
         stage.arrange(facts(people, featured: nil))

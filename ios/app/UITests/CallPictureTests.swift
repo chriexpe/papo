@@ -23,6 +23,7 @@ import XCTest
         try await seeCamerasSideBySide(on: server)
         try await makeOneLarge(on: server)
         try await seeAScreen(on: server)
+        try await fillTheScreen()
         try await readBesideAScreenAndACamera(on: server)
         try await leaveTheAppAndComeBack()
         try await seeManyPeople(on: server)
@@ -82,6 +83,29 @@ import XCTest
             self.row("call-tile", saying: "sharing a screen").isSelected
         }
         try await settle("a screen is large")
+    }
+
+    private func fillTheScreen() async throws {
+        let upright = app.frame.size
+        named("call-fullscreen").tap()
+        try see("a picture alone", named("call-alone-close"))
+        XCTAssert(
+            named("call-alone-close").waitForNonExistence(timeout: 10), "what lies over it goes")
+        try await settle("a picture alone, with nothing over it")
+        named("call-alone").tap()
+        try see("what lay over it again", named("call-alone-close"))
+        named("call-alone-close").tap()
+        try see("the call as before", named("call-pin"))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        expect("the call lies on its side", within: patience) {
+            self.app.frame.width > upright.width && self.named("call-leave").exists
+        }
+        try await settle("the call on its side")
+        XCTAssertFalse(named("call-caption").exists, "there is nothing but the call")
+        XCUIDevice.shared.orientation = .portrait
+        expect("it is upright again", within: patience) { self.app.frame.size == upright }
+        try see("the call upright again", named("call-caption"))
     }
 
     /// The screen comes by itself, and a camera when it is asked for.

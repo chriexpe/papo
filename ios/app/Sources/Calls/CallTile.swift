@@ -14,6 +14,8 @@ struct CallTile: View {
     let press: () -> Void
     /// Opens the panel about the person.
     let open: () -> Void
+    /// Has the picture alone on the screen.
+    let showAlone: () -> Void
 
     @Environment(AppModel.self) private var model
 
@@ -49,7 +51,15 @@ struct CallTile: View {
         .accessibilityAction(named: "View profile and volume", open)
         .accessibilityIdentifier("call-tile")
         .overlay(alignment: .topTrailing) {
-            if isLarge { CallPinButton(tile: place.id) }
+            if isLarge {
+                HStack(spacing: -8) {
+                    CallPinButton(tile: place.id)
+                    Button(action: showAlone) { CallChipButtonFace(icon: "fullscreen") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Full screen")
+                        .accessibilityIdentifier("call-fullscreen")
+                }
+            }
         }
     }
 

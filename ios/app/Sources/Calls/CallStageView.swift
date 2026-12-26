@@ -9,8 +9,12 @@ struct CallStageView: View {
     let account: OpenAccount
     let place: CallPlace
     let stage: CallStage
+    /// How wide what stands beside the faces is, at the end of their row.
+    var besideFaces: CGFloat = 0
     /// Opens the panel about one person.
     let open: (FfiCallPerson) -> Void
+    /// Has the picture alone on the screen.
+    let showAlone: (FfiTileKey) -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
@@ -23,7 +27,7 @@ struct CallStageView: View {
                     CallTile(
                         place: tile, isLarge: tile.id == stage.spotlit, account: account,
                         press: { withAnimation(.callMotion) { stage.press(tile.id) } },
-                        open: { open(tile.person) }
+                        open: { open(tile.person) }, showAlone: { showAlone(tile.id) }
                     )
                     .frame(width: tile.frame.width, height: tile.frame.height)
                     .offset(x: tile.frame.minX, y: tile.frame.minY)
@@ -33,7 +37,9 @@ struct CallStageView: View {
                     CallFaces(people: stage.faces, account: account, open: open) {
                         showsPeople = true
                     }
-                    .frame(width: room.size.width, height: CallStage.facesHeight)
+                    .frame(
+                        width: max(0, room.size.width - besideFaces), height: CallStage.facesHeight
+                    )
                     .offset(y: room.size.height - CallStage.facesHeight)
                 }
             }
@@ -52,7 +58,8 @@ struct CallStageView: View {
     private func facts(in room: CGSize) -> CallStage.Facts {
         CallStage.Facts(
             people: model.call.people.people, videos: model.call.videos,
-            shapes: model.callPictures.shapes, room: room, received: CallPictures.received)
+            shapes: model.callPictures.shapes, room: room, keepsFacesRow: besideFaces > 0,
+            received: CallPictures.received)
     }
 
     /// Nobody looks while the app is in the background.

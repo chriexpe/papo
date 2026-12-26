@@ -41,13 +41,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Papo uses the microphone so that the others in a call hear you."
+            "value" : "Papo uses the microphone for the voice messages that you record and so that the others in a call hear you."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Papo usa o microfone para que as outras pessoas da chamada ouçam você."
+            "value" : "O Papo usa o microfone para as mensagens de voz que você grava e para que as outras pessoas da chamada ouçam você."
           }
         }
       }

@@ -18,8 +18,10 @@ struct PlaceScreen<Title: View, Content: View>: View {
 
 extension View {
     /// The top pill of a place, for the list that scrolls under it.
-    func placeBar(@ViewBuilder title: () -> some View) -> some View {
-        safeAreaBar(edge: .top) { TopPill { title() } }
+    func placeBar(
+        showsCall: Bool = true, @ViewBuilder title: () -> some View
+    ) -> some View {
+        safeAreaBar(edge: .top) { TopPill(showsCall: showsCall) { title() } }
             .movesWithCall()
             .screenGround(.sidebar)
             .toolbarVisibility(.hidden, for: .navigationBar)

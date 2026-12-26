@@ -1,5 +1,5 @@
-//! The running call folded into the title of a conversation, while older messages are read or
-//! something is written: who talks, and the microphone. A tap brings its row back.
+//! The running call folded into the title of a page, and of a conversation while older messages are
+//! read or something is written: who talks, and the microphone. A tap brings its row back.
 
 import PapoFFI
 import PapoModel

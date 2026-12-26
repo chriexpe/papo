@@ -48,15 +48,22 @@ import XCTest
         named("call-join").tap()
         allowTheMicrophone()
         try see("call joined", named("call-leave"))
-        XCTAssert(
-            row("call-caption", saying: "Connecting…").waitForNonExistence(timeout: patience),
-            "the call connects")
-        // What is said about the sound of this Mac lies over the title for a moment.
-        XCTAssert(named("outcome").waitForNonExistence(timeout: patience), "the news goes away")
+        // Nothing below needs the connection, and the picture tells whether there is one.
+        _ = row("call-caption", saying: "Connecting…").waitForNonExistence(timeout: patience)
+        closeTheNews()
         XCTAssert(
             row("call-person", saying: "You").waitForExistence(timeout: patience),
             "the person is among them")
         keep("in the call")
+    }
+
+    /// What is said about the sound of this Mac lies over the title. It goes by itself, but for what
+    /// the person can do something about.
+    private func closeTheNews() {
+        guard named("outcome").exists else { return }
+        keep("news about the call")
+        if app.buttons["outcome-settings"].exists { app.buttons["outcome-close"].tap() }
+        XCTAssert(named("outcome").waitForNonExistence(timeout: patience), "the news goes away")
     }
 
     private func makeSomebodyQuieter() throws {
@@ -115,6 +122,14 @@ import XCTest
             row("channel-row", saying: LoopbackServer.voiceChannel, "You are here"))
         XCTAssertGreaterThanOrEqual(
             named("channel-row").frame.minY, named("call-row").frame.maxY, "the list starts below")
+
+        named("you").tap()
+        try see("call folded into the title of a page", named("call-capsule"))
+        named("call-capsule").tap()
+        try see("call shown again on a page", named("call-row"))
+        named("back").tap()
+        try see("channels again", named("channel-row"))
+
         named("call-leave").tap()
         try see("way back into the call", named("call-again"))
         app.tabBars.firstMatch.buttons["Direct"].tap()

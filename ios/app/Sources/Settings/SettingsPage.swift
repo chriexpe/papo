@@ -18,7 +18,7 @@ struct SettingsPage<Content: View>: View {
             List { content }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
-                .placeBar { PageTitle(name: name) }
+                .pageBar(name)
                 .environment(\.litSetting, lit)
                 .task { await lightSought(in: list) }
         }
@@ -37,6 +37,8 @@ struct SettingsPage<Content: View>: View {
 /// What the top pill says on a page: its name after the way back.
 struct PageTitle: View {
     let name: String
+    /// Brings back the call's row where it is folded in here.
+    let unfoldCall: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
 
@@ -51,9 +53,12 @@ struct PageTitle: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("settings-title")
+            if let unfoldCall {
+                CallCapsule(unfold: unfoldCall).transition(.blurReplace)
+            }
         }
         .padding(.leading, 5)
-        .padding(.trailing, 14)
+        .padding(.trailing, unfoldCall == nil ? 14 : 7)
     }
 }
 

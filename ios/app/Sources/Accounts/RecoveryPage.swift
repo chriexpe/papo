@@ -19,7 +19,7 @@ struct RecoveryPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .placeBar { PageTitle(name: String(localized: "Recovery link")) }
+        .pageBar(String(localized: "Recovery link"))
         .onChange(of: model.recoveryRequest, initial: true) { _, request in
             guard let request else { return }
             model.recoveryRequest = nil

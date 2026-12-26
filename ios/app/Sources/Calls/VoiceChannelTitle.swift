@@ -34,6 +34,10 @@ struct VoiceChannelTitle<Tools: View>: View {
         }
         .padding(.horizontal, 5)
         .frame(minHeight: 54)
+        // Not on the button, which goes with the last person.
+        .sheet(isPresented: $showsPeople) {
+            CallPeoplePanel(account: account, place: sides.place) { showsPeople = false }
+        }
     }
 
     private var count: Int {
@@ -59,8 +63,5 @@ struct VoiceChannelTitle<Tools: View>: View {
         .accessibilityLabel("People in the call")
         .accessibilityValue(Text(count, format: .number))
         .accessibilityIdentifier("call-people")
-        .sheet(isPresented: $showsPeople) {
-            CallPeoplePanel(account: account, place: sides.place) { showsPeople = false }
-        }
     }
 }

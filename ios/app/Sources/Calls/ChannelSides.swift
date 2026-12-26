@@ -78,13 +78,23 @@ private struct SidedPage: View {
 struct SidePicker: View {
     let sides: ChannelSides
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
+        // The words of Apple's control beside each other grow no further than this.
+        if textSize.isAccessibilitySize {
+            choice.pickerStyle(.menu)
+        } else {
+            choice.pickerStyle(.segmented)
+        }
+    }
+
+    private var choice: some View {
         @Bindable var sides = sides
-        Picker("Side of the channel", selection: $sides.shown) {
+        return Picker("Side of the channel", selection: $sides.shown) {
             Text("Chat").tag(ChannelSides.Side.chat)
             Text("Call").tag(ChannelSides.Side.call)
         }
-        .pickerStyle(.segmented)
         .labelsHidden()
         .accessibilityIdentifier("channel-side")
     }

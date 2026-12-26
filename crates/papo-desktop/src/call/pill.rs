@@ -8,10 +8,9 @@
 //! on every server and account. The round trip is the card's alone: a pill that doesn't show it
 //! doesn't change with it.
 
-use papo_sdk::{
-    AccountId, CallAttemptId, CallPhase, CallWarning, ConnectionQuality, MediaTransportState, Uuid,
-};
-use papo_sdk_ui::{ActiveCallView, VoiceCapability};
+use papo_sdk::{AccountId, CallAttemptId, Uuid};
+pub(crate) use papo_sdk_ui::CallTrouble as Problem;
+use papo_sdk_ui::VoiceCapability;
 
 use super::shown::Person;
 use super::{CallState, Ending, Retry};
@@ -64,44 +63,6 @@ pub(crate) struct PillCall {
     /// The stage's layout chosen on this device: the view button shows it while the call is
     /// shown here.
     pub(crate) stage_layout: crate::call_arrangement::CallLayout,
-}
-
-/// What is wrong with a call under way, as its pill says it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Problem {
-    /// Not connected yet: "Connecting…" with the ring.
-    Connecting,
-    /// Connected, then the connection dropped and is coming back: "Reconnecting…" in `warning`.
-    Reconnecting,
-    /// Connected, but voice is likely breaking up or lagging (the SDK's connection quality):
-    /// "Weak connection" in `warning`, without the ring: nothing is coming back.
-    Weak,
-}
-
-impl Problem {
-    /// What is wrong with `active` now, the strongest first: not connected yet, then the
-    /// connection coming back, then a weak one. The pill and the stage say the same.
-    pub(crate) fn of(active: &ActiveCallView) -> Option<Problem> {
-        if active.phase != CallPhase::Connected {
-            Some(Problem::Connecting)
-        } else if active.transport == MediaTransportState::Disconnected
-            || active.warnings.contains(&CallWarning::IceDisconnected)
-        {
-            Some(Problem::Reconnecting)
-        } else if active.connection_quality == Some(ConnectionQuality::Weak) {
-            Some(Problem::Weak)
-        } else {
-            None
-        }
-    }
-
-    /// Whether the ring goes with it: while something is under way.
-    pub(crate) fn ringed(self) -> bool {
-        match self {
-            Self::Connecting | Self::Reconnecting => true,
-            Self::Weak => false,
-        }
-    }
 }
 
 /// The pill of a call that ended.

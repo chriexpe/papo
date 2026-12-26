@@ -84,7 +84,7 @@ pub(crate) fn slot_count(call: &PillCall) -> Option<usize> {
 pub(super) fn body_pt(call: &PillCall, parts: Parts, slot_pt: f32) -> f32 {
     let name = if parts.name { slot_pt } else { 0.0 };
     // A problem's line replaces the talkers; only a ringed one has an icon before it.
-    let lead = if call.problem.is_some_and(Problem::ringed) {
+    let lead = if call.problem.is_some_and(Problem::is_under_way) {
         PILL_CALL_ICON_PT
     } else if call.problem.is_none() && parts.talkers {
         talkers_pt(call.talkers.len())
@@ -146,7 +146,7 @@ fn body(
     look: &Look,
 ) -> El {
     let mut inner: Vec<El> = Vec::new();
-    if let Some(problem) = call.problem.filter(|problem| problem.ringed()) {
+    if let Some(problem) = call.problem.filter(|problem| problem.is_under_way()) {
         inner.push(
             icon(&SPINNER, PILL_CALL_ICON_PT)
                 .color(problem_colour(problem, look))

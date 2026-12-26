@@ -24,6 +24,7 @@ pub mod call_ending;
 pub mod call_errors;
 pub mod call_layout;
 pub mod call_native;
+pub mod call_people;
 pub mod call_service;
 pub mod call_settings;
 pub mod call_slots;

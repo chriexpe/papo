@@ -123,7 +123,7 @@ fn controls(call: &PillCall, prefix: &str, look: &Look) -> Vec<El> {
 fn call_line(call: &PillCall, shown: &ShownAccountPill<'_>, look: &Look) -> El {
     if let Some(problem) = call.problem {
         let colour = problem_colour(problem, look);
-        let ring = problem.ringed().then(|| {
+        let ring = problem.is_under_way().then(|| {
             icon(&SPINNER, ACCOUNT_CALL_SPINNER_PT)
                 .color(colour)
                 .looping(LoopSpec::rotation(SPINNER_PERIOD_S))

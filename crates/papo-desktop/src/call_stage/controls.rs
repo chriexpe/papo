@@ -49,7 +49,7 @@ pub(super) fn status(problem: Problem, look: &Look) -> El {
         .mr(look.space(SPACE_SM))
         .center_y()
         .role("status")
-        .children(problem.ringed().then(|| {
+        .children(problem.is_under_way().then(|| {
             icon(&SPINNER, ROW_ICON_PT)
                 .color(colour)
                 .looping(LoopSpec::rotation(SPINNER_PERIOD_S))

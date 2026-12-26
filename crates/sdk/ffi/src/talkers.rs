@@ -6,7 +6,7 @@ use crate::{
 };
 use papo_sdk_ui as ui;
 use std::{
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Instant,
 };
 
@@ -62,6 +62,11 @@ pub enum FfiSpoke {
 pub struct FfiTalkers {
     pub(crate) inner: Mutex<ui::Talkers>,
 }
+impl FfiTalkers {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, ui::Talkers> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 #[uniffi::export]
 impl FfiTalkers {
     /// Creates an independent shared speaking-history reducer for one native presentation.
@@ -75,29 +80,20 @@ impl FfiTalkers {
     /// Applies exact active-call facts to the shared speaking and recent-speaker reducer.
     pub fn observe_active(&self, active: &Arc<FfiActiveCallView>) -> FfiTalkerView {
         let now = Instant::now();
-        let mut native = self
-            .inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut native = self.lock();
         native.observe(&active.inner, now);
         view(&native, now)
     }
     /// Applies exact voice-room facts; the shared reducer resets when the followed room changes.
     pub fn observe_room(&self, room: &Arc<FfiVoiceRoomView>) -> FfiTalkerView {
         let now = Instant::now();
-        let mut native = self
-            .inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut native = self.lock();
         native.observe_room(&room.inner, now);
         view(&native, now)
     }
     /// Computes the current monotonic presentation, including updated redraw delays.
     pub fn snapshot(&self) -> FfiTalkerView {
-        let native = self
-            .inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let native = self.lock();
         view(&native, Instant::now())
     }
     /// Returns the shared speaking state and elapsed age for one person.
@@ -106,10 +102,7 @@ impl FfiTalkers {
     /// Returns `FfiError::InvalidInput` if the person identifier is not a UUID.
     pub fn spoke(&self, user_id: &str) -> Result<FfiSpoke, FfiError> {
         let user = parse_uuid(user_id)?;
-        let native = self
-            .inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let native = self.lock();
         let now = Instant::now();
         let age = |since: Instant| {
             u64::try_from(now.saturating_duration_since(since).as_millis()).unwrap_or(u64::MAX)
@@ -126,9 +119,7 @@ impl FfiTalkers {
     /// Returns `FfiError::InvalidInput` if the person identifier is not a UUID.
     pub fn arrival(&self, user_id: &str) -> Result<Option<u64>, FfiError> {
         Ok(self
-            .inner
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .arrival(parse_uuid(user_id)?)
             .map(|at| at as u64))
     }

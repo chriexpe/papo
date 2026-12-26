@@ -6,84 +6,15 @@
 use std::sync::Arc;
 
 use papo_sdk::{AccountId, CameraTransmission, LocalAudio, ScreenTransmission, ServerId, Uuid};
-use papo_sdk_ui::{ActiveCallView, Talkers, VoiceCapability};
+use papo_sdk_ui::{ActiveCallView, Talkers, VoiceCapability, in_list_order};
+pub(crate) use papo_sdk_ui::{CallPerson as Person, PersonAudio};
 
 use super::pill::Problem;
 use super::{CallState, Setback};
 
-/// One person in a room.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent facts of a person (you, talking, camera, sharing), not a mode"
-)]
-pub(crate) struct Person {
-    pub(crate) user: Uuid,
-    /// Their nickname, else username, once the account's resources name them.
-    pub(crate) name: Option<String>,
-    /// It is you ("You" on the stage).
-    pub(crate) you: bool,
-    /// Their talking ring shows (held 300 ms after the voice, never on a muted person).
-    pub(crate) talking: bool,
-    /// Whether they can be heard, and hear.
-    pub(crate) audio: PersonAudio,
-    /// Their camera is on (yours: as you asked; others': as the server announces it). Only in
-    /// the call you are in: outside it nobody's video shows (§17.2).
-    pub(crate) camera: bool,
-    /// They share their screen (yours: as you asked, starting or sent; others': as the server
-    /// announces it). Only in the call you are in.
-    pub(crate) sharing: bool,
-}
-
-/// `people` in the people list's order (§17.12), which the call card keeps too: those talking
-/// first, then A–Z by name (case aside), anyone without a name before them; ties by ID.
-pub(crate) fn listed(mut people: Vec<Person>) -> Vec<Person> {
-    people.sort_by_cached_key(|person| {
-        (
-            !person.talking,
-            person.name.as_deref().map(str::to_lowercase),
-            person.user,
-        )
-    });
-    people
-}
-
 /// Whether you share your screen in the call `people` are in.
 pub(crate) fn you_share(people: &[Person]) -> bool {
     people.iter().any(|person| person.you && person.sharing)
-}
-
-/// Whether a person can be heard and hear the call, as far as is known.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PersonAudio {
-    /// Their microphone is on, or not known to be off (cold presence, B-039).
-    Heard,
-    /// Their microphone is off.
-    MicOff,
-    /// Their sound is off, so their microphone is too: yours only, as the server doesn't carry
-    /// anyone else's (B-040).
-    SoundOff,
-}
-
-impl PersonAudio {
-    /// Their microphone is off (also while their sound is).
-    pub(crate) fn mic_off(self) -> bool {
-        self != PersonAudio::Heard
-    }
-
-    /// Their sound is off.
-    pub(crate) fn sound_off(self) -> bool {
-        self == PersonAudio::SoundOff
-    }
-
-    /// Someone else's, from the server's microphone flag.
-    fn of_device(muted: bool) -> PersonAudio {
-        if muted {
-            PersonAudio::MicOff
-        } else {
-            PersonAudio::Heard
-        }
-    }
 }
 
 /// A call channel's stage.
@@ -228,83 +159,27 @@ impl CallState {
     /// Who is in `channel`'s room as `account` sees it, others first and you last; the call's
     /// own view while you are in it.
     pub(crate) fn people(&self, account: AccountId, channel: Uuid) -> Vec<Person> {
-        let mut people: Vec<Person> = if let Some(active) = self.active_on(account, channel) {
-            let ringed = self.talkers.ringed(self.now);
-            let audio = active.settings.audio;
-            active
-                .participants
-                .iter()
-                .map(|participant| {
-                    let you = participant.user == account.user();
-                    Person {
-                        user: participant.user,
-                        name: participant
-                            .nickname
-                            .clone()
-                            .or_else(|| participant.username.clone()),
-                        you,
-                        talking: ringed.contains(&participant.user),
-                        audio: match (you, audio) {
-                            (true, LocalAudio::SoundOff { .. }) => PersonAudio::SoundOff,
-                            (true, _) => PersonAudio::of_device(audio.mic_muted()),
-                            (false, _) => PersonAudio::of_device(
-                                participant.device.is_some_and(|device| device.muted),
-                            ),
-                        },
-                        camera: if you {
-                            active.settings.camera_on
-                        } else {
-                            participant.device.is_some_and(|device| device.camera_on)
-                        },
-                        sharing: if you {
-                            active.screen_share.is_some()
-                        } else {
-                            participant
-                                .device
-                                .is_some_and(|device| device.screen_sharing)
-                        },
-                    }
-                })
-                .collect()
-        } else {
-            let Some(room) = self
-                .account(account)
-                .and_then(|view| view.rooms.get(&channel))
-            else {
-                return Vec::new();
-            };
-            let ringed = self
-                .room_talkers
-                .get(&(account, channel))
-                .map(|talkers| talkers.ringed(self.now))
-                .unwrap_or_default();
-            room.participants
-                .iter()
-                .map(|participant| Person {
-                    user: participant.user,
-                    name: participant
-                        .nickname
-                        .clone()
-                        .or_else(|| participant.username.clone()),
-                    you: participant.user == account.user(),
-                    talking: ringed.contains(&participant.user),
-                    audio: PersonAudio::of_device(
-                        participant.device.is_some_and(|device| device.muted),
-                    ),
-                    camera: false,
-                    sharing: false,
-                })
-                .collect()
+        if let Some(active) = self.active_on(account, channel) {
+            return active.people(&self.talkers.ringed(self.now));
+        }
+        let Some(room) = self
+            .account(account)
+            .and_then(|view| view.rooms.get(&channel))
+        else {
+            return Vec::new();
         };
-        // Stable: nobody moves while talking; you go last, as the strip shows you.
-        people.sort_by_key(|person| person.you);
-        people
+        let ringed = self
+            .room_talkers
+            .get(&(account, channel))
+            .map(|talkers| talkers.ringed(self.now))
+            .unwrap_or_default();
+        room.people(account.user(), &ringed)
     }
 
     /// Who is in `channel`'s room as `account` sees it, in the people list's order
-    /// ([`listed`]), or in the order held while the pointer is on a list (newcomers after).
+    /// ([`in_list_order`]), or in the order held while the pointer is on a list (newcomers after).
     pub(crate) fn listed(&self, account: AccountId, channel: Uuid) -> Vec<Person> {
-        let mut people = listed(self.people(account, channel));
+        let mut people = in_list_order(self.people(account, channel));
         if let Some(held) = &self.held_order {
             // Stable: those not in the held order keep the list's order, after it.
             people.sort_by_key(|person| {

@@ -10,6 +10,10 @@ extension Color {
     static var papoContent: Color { Look.drawn.colours.content }
     static var papoRow: Color { Look.drawn.colours.row }
     static var papoTile: Color { Look.drawn.colours.tile }
+    /// Behind a field or a group of rows that can stand in a panel. The colours of the look are made for
+    /// the ground of a screen, and in the dark a tile has nearly the grey of a panel's glass. This one
+    /// lets through what is behind it.
+    static let papoField = Color(uiColor: .tertiarySystemFill)
     static var papoMuted: Color { Look.drawn.colours.muted }
     static var papoLink: Color { Look.drawn.colours.link }
     static var papoSelected: Color { Look.drawn.colours.selected }

@@ -67,7 +67,7 @@ struct ProfileTextPanel: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(minHeight: 50)
-        .background(Color.papoTile.opacity(0.6), in: .rect(cornerRadius: 24, style: .continuous))
+        .background(Color.papoField, in: .rect(cornerRadius: 24, style: .continuous))
         .contentShape(.rect(cornerRadius: 24, style: .continuous))
         // The text itself is lower than a finger needs.
         .onTapGesture { isTyping = true }

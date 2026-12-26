@@ -57,7 +57,7 @@ struct NewMessagePanel: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 50)
-        .background(Color.papoTile.opacity(0.6), in: .capsule)
+        .background(Color.papoField, in: .capsule)
         .contentShape(.capsule)
         // The text itself is lower than a finger needs.
         .onTapGesture { isSearching = true }

@@ -102,7 +102,7 @@ struct AttachmentOptionsPanel: View {
             }
         }
         .padding(.horizontal, 16)
-        .background(Color.papoTile.opacity(0.6), in: .rect(cornerRadius: 24, style: .continuous))
+        .background(Color.papoField, in: .rect(cornerRadius: 24, style: .continuous))
     }
 
     private var removesMetadata: Binding<Bool> {

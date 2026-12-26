@@ -19,7 +19,7 @@ struct FormField<Input: View>: View {
             HStack(spacing: 8) { input }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 50)
-                .background(Color.papoTile.opacity(0.6), in: .capsule)
+                .background(Color.papoField, in: .capsule)
                 .contentShape(.capsule)
                 .onTapGesture(perform: focus)
         }

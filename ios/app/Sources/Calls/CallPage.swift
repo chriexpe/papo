@@ -7,10 +7,9 @@ import SwiftUI
 
 struct CallPage: View {
     let account: OpenAccount
-    let place: CallPlace
+    let sides: ChannelSides
 
     @Environment(AppModel.self) private var model
-    @Environment(ChannelSides.self) private var sides: ChannelSides?
     @Environment(\.dismiss) private var dismiss
     @State private var person: CallPersonShown?
 
@@ -46,6 +45,8 @@ struct CallPage: View {
         .callPersonPanel($person, of: account)
     }
 
+    private var place: CallPlace { sides.place }
+
     private var isHere: Bool { model.call.place == place }
 
     private var access: FfiVoiceCapability { account.rooms.access(to: place.channelId) }
@@ -58,9 +59,7 @@ struct CallPage: View {
         VStack(spacing: 0) {
             // What the row says of this call is on the page already.
             TopPill(showsCall: !isHere && model.call.phase != .over(place)) {
-                if let sides {
-                    VoiceChannelTitle(account: account, sides: sides, back: { dismiss() }) {}
-                }
+                VoiceChannelTitle(account: account, sides: sides, back: { dismiss() }) {}
             }
             if let trouble = account.facts.connection.trouble {
                 ConnectionPill(trouble: trouble) {
@@ -95,7 +94,9 @@ private struct CallCaption: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if trouble != nil, trouble != .weak { ProgressView().controlSize(.small) }
+            if trouble != nil, trouble != .weak {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+            }
             words
         }
         .font(.subheadline)

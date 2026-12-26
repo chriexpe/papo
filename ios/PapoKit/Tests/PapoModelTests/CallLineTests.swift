@@ -34,6 +34,20 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func whoTalksInTheCallIsShownFirst() async throws {
+        try await withCall { call, _, place, proof in
+            try await proof.seat(2)
+            try await proof.seat(3)
+            await call.join(place, with: .speaking)
+            try await eventually { call.people.people.count == 3 }
+            #expect(call.people.people.last?.isYou == true)
+            try await proof.talkInVoice(server: .primary, members: [3])
+            try await eventually { call.people.recent.first?.name?.hasSuffix("3") == true }
+            #expect(call.people.recent.first?.isTalking == true)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func whatIsWrongWithACallComesBeforeWhoIsInIt() async throws {
         try await withCall { call, device, place, proof in
             #expect(call.line == nil && call.place == nil)

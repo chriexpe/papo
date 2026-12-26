@@ -12,15 +12,6 @@ public enum CallLine: Equatable {
 }
 
 extension RunningCall {
-    /// The voice channel that the person is in or on the way to.
-    public var place: CallPlace? {
-        switch standing {
-        case .starting(let place): place
-        case .running(let call): call.place
-        case .none, .over: nil
-        }
-    }
-
     /// Nil without a call.
     public var line: CallLine? {
         switch standing {

@@ -29,8 +29,9 @@ private struct CallNews: ViewModifier {
                 // Connecting is what the person just asked for.
                 if let trouble, trouble != .connecting { speak(trouble.words) }
             }
-            .onChange(of: model.call.phase) {
-                if case .over(_, let after) = model.call.standing, let setback = after.setback {
+            .onChange(of: model.call.phase) { before, _ in
+                // Another call may go on that the person did not get away from.
+                if case .on(let place) = before, let setback = model.call.after(place)?.setback {
                     speak(setback.words)
                 }
             }

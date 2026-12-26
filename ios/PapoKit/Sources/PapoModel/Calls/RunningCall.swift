@@ -36,8 +36,12 @@ public final class RunningCall {
     /// What is wrong with the call that runs.
     public private(set) var trouble: FfiCallTrouble?
 
-    private var asked: CallPlace?
-    private var running: FfiActiveCallData?
+    /// The voice channel that the person is in or on the way to. It changes with the call alone, and
+    /// not with everything that is known about it.
+    public private(set) var place: CallPlace?
+
+    private var asked: CallPlace? { didSet { updatePlace() } }
+    private var running: FfiActiveCallData? { didSet { updatePlace() } }
     private var past: (place: CallPlace, after: FfiAfterCall)?
 
     private let client: FfiClient
@@ -198,6 +202,11 @@ public final class RunningCall {
         let trouble = call.flatMap { callTrouble(active: $0) }
         if self.trouble != trouble { self.trouble = trouble }
         if let call { people.show(call) } else { people.clear() }
+    }
+
+    private func updatePlace() {
+        let place = asked ?? running?.place
+        if self.place != place { self.place = place }
     }
 
     private func settle() {

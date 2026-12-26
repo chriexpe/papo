@@ -57,7 +57,7 @@ private struct SidedPage: View {
     var body: some View {
         ZStack {
             if isVoice, sides.shown == .call {
-                CallPage(account: account, place: sides.place)
+                CallPage(account: account, sides: sides)
             } else {
                 ConversationPage(
                     account: account, channelId: sides.place.channelId,

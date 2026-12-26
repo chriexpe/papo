@@ -30,6 +30,8 @@ public final class Composer {
     public private(set) var problem: Problem?
     /// Why a file was left out last, until the message changes.
     public private(set) var attachmentProblem: AttachmentProblem?
+    /// Why the last voice message is not in it, or ended early, until the message changes.
+    public internal(set) var recordingProblem: RecordingProblem?
     /// Whether a message is on its way into the outbox. One goes at a time, so none overtakes.
     public private(set) var isSending = false
     /// The message being edited, which the field shows instead of the draft.
@@ -157,6 +159,19 @@ public final class Composer {
         }
     }
 
+    /// Puts a voice message into the message, unless that is full, which `attachmentProblem` says then.
+    /// It stays as it was recorded even when new files are to go without their metadata: there is none
+    /// that Papo did not write, and other apps know it by its name for one that can be played.
+    func attach(_ recording: FfiStagedAttachment, recordedAs name: String) -> Bool {
+        guard beginAttaching() else { return false }
+        let file = DraftAttachment(recording, recordedAs: name)
+        draft.attachments.append(file)
+        attachmentProblem = nil
+        edited()
+        checkAttachments()
+        return draft.attachments.contains { $0 === file }
+    }
+
     /// Takes a file out again.
     public func remove(_ file: DraftAttachment) {
         guard let index = draft.attachments.firstIndex(where: { $0 === file }) else { return }
@@ -196,6 +211,7 @@ public final class Composer {
         hasUnsavedChanges = false
         problem = nil
         attachmentProblem = nil
+        recordingProblem = nil
         isSending = true
         let before = sending
         sending = Task {
@@ -342,6 +358,7 @@ public final class Composer {
     /// The person changed the message, so what went wrong with sending it is no longer about it.
     func edited() {
         problem = nil
+        recordingProblem = nil
         changed()
     }
 

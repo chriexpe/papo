@@ -213,6 +213,7 @@ struct ConversationPage: View {
             } else if let composer, content.canBeWrittenIn {
                 ComposerBar(
                     composer: composer, account: account, prompt: subject?.prompt ?? "",
+                    place: subject?.place ?? "",
                     typing: typing, typingMovesMessages: typingMovesMessages,
                     isWriting: $isWriting, target: $target, panel: panel
                 ) {

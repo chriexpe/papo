@@ -16,11 +16,15 @@ struct ComposerNotes: View {
             if let filesProblem {
                 line(filesProblem).accessibilityIdentifier("attachment-problem")
             }
+            if let recordingProblem {
+                line(recordingProblem).accessibilityIdentifier("recording-problem")
+            }
             if composer.heldCount > 0, composer.edit == nil { held }
         }
         // It stands beside the field, where the focus stays.
         .onChange(of: problem) { if let problem { speak(problem) } }
         .onChange(of: filesProblem) { if let filesProblem { speak(filesProblem) } }
+        .onChange(of: recordingProblem) { if let recordingProblem { speak(recordingProblem) } }
     }
 
     private func line(_ problem: String) -> some View {
@@ -46,6 +50,11 @@ struct ComposerNotes: View {
     /// Why a file of the draft was left out. An edit has no files, so it waits until that ends.
     private var filesProblem: String? {
         composer.edit == nil ? composer.attachmentProblem?.words : nil
+    }
+
+    /// What became of the last voice message. An edit has none.
+    private var recordingProblem: String? {
+        composer.edit == nil ? composer.recordingProblem?.words : nil
     }
 
     private var held: some View {

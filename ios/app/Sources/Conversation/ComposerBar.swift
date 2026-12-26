@@ -1,5 +1,6 @@
 //! The field a message is written in, on glass, with its files above it, what went wrong with the
-//! last one below it, and the button that attaches files beside it.
+//! last one below it, and the button that attaches files beside it. A voice message is recorded in the
+//! field's place.
 //! What is written, stored and sent is `Composer`'s.
 
 import PapoModel
@@ -10,6 +11,8 @@ struct ComposerBar<Subject: View>: View {
     let account: OpenAccount
     /// What the empty field says, in the person's language.
     let prompt: String
+    /// What the conversation is called.
+    let place: String
     /// Who else is typing.
     let typing: TypingLine?
     /// Whether the messages may move for the pill that says so.
@@ -25,6 +28,13 @@ struct ComposerBar<Subject: View>: View {
     let sent: () -> Void
 
     @Environment(AppModel.self) private var model
+    /// Whether the person was writing when the recording began.
+    @State private var wroteBefore = false
+
+    /// An edit ends it, but takes the field at once.
+    private var isRecording: Bool {
+        composer.edit == nil && model.voice.isRecording(in: composer)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -33,17 +43,20 @@ struct ComposerBar<Subject: View>: View {
                 AttachmentTray(composer: composer)
             }
             HStack(alignment: .bottom, spacing: 0) {
-                MessageField(
-                    composer: composer, account: account, hint: hint, isWriting: isWriting,
-                    returned: returned)
-                EmojiButton(
-                    panel: panel, isWriting: isWriting, offersGifs: composer.edit == nil)
+                if isRecording {
+                    RecorderField(recorder: model.voice)
+                } else {
+                    MessageField(
+                        composer: composer, account: account, hint: hint, isWriting: isWriting,
+                        returned: returned)
+                    EmojiButton(
+                        panel: panel, isWriting: isWriting, offersGifs: composer.edit == nil)
+                }
                 if let edit = composer.edit {
                     SaveButton(
                         isReady: edit.canBeSaved, isSaving: edit.isSaving, action: finish)
                 } else {
-                    SendButton(
-                        isReady: composer.canSend, isSending: composer.isSending, action: finish)
+                    ComposerSlot(composer: composer, send: finish, record: record)
                 }
             }
             .padding(.leading, 16)
@@ -56,6 +69,22 @@ struct ComposerBar<Subject: View>: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .onChange(of: composer.target, initial: true) { _, messageId in target = messageId }
+        .onChange(of: isRecording) { _, isRecording in
+            if isRecording { panel.close() } else if wroteBefore { isWriting.wrappedValue = true }
+        }
+        .onChange(of: composer.edit == nil) { _, isDraft in
+            if !isDraft, model.voice.isRecording(in: composer) { model.voice.stop() }
+        }
+        .onDisappear {
+            wroteBefore = false
+            model.voice.leave(composer)
+        }
+    }
+
+    /// The keyboard goes with the field, and comes back with it for whoever was writing.
+    private func record() {
+        wroteBefore = isWriting.wrappedValue
+        model.record(in: composer, called: place)
     }
 
     /// What the return key does in place of breaking the line.

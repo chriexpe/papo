@@ -29,11 +29,15 @@ final class AppModel {
     private let callSession = CallSession()
     /// How loud everybody is in a call, for this iPhone.
     let volumes: CallVolumes
+    let voice: VoiceRecorder
+    private let recordingSession = RecordingSession()
     /// What the recovery page opens with, until it takes it.
     var recoveryRequest: RecoveryRequest?
 
     /// The app went to the background since it was last in front. Control Center only covers it.
-    @ObservationIgnored private var wasAway = false
+    @ObservationIgnored private(set) var wasAway = false
+    /// Says what the person could not see happen while they were away, once they are back.
+    @ObservationIgnored var tellOnReturn: (() -> Void)?
 
     init(client: FfiClient, settings: DeviceSettings, searchesGifs: Bool) {
         self.client = client
@@ -48,6 +52,8 @@ final class AppModel {
         call = RunningCall(client: client, device: callSession)
         volumes = CallVolumes(client: client)
         callSession.call = call
+        voice = VoiceRecorder(device: recordingSession, isInCall: { [call] in call.isUnderway })
+        recordingSession.recorder = voice
         provider.leadsOut = { [weak self] page in self?.openLink(page, of: nil) }
     }
 
@@ -76,10 +82,14 @@ final class AppModel {
             accounts.reconnectAll()
             if wasAway { Task { await activity.reload() } }
             wasAway = false
+            tellOnReturn?()
+            tellOnReturn = nil
         case .background:
             wasAway = true
             provider.pause()
-            BackgroundTime.finish { [open] in
+            voice.leave()
+            BackgroundTime.finish { [open, voice] in
+                await voice.ended()
                 await open.saveDrafts()
                 await open.finishSending()
             }

@@ -15,6 +15,8 @@ struct ConversationSettings: View {
             Section("When writing") {
                 Toggle(isOn: $settings.sendsOnReturn) { SettingsLabel(.sendsOnReturn) }
                     .settingsRow(.sendsOnReturn)
+                Toggle(isOn: $settings.offersVoiceMessages) { SettingsLabel(.voiceMessages) }
+                    .settingsRow(.voiceMessages)
                 ReplyMentionRow(account: account).settingsRow(.mentionsWhenReplying)
             }
             Section("In the conversation") {

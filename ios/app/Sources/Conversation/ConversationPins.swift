@@ -83,10 +83,3 @@ private struct PinnedMessagesPanel: ViewModifier {
             }
     }
 }
-
-extension ConversationSubject {
-    /// As it is called away from its own page.
-    fileprivate var place: String {
-        if case .channel(let channel) = self, channel.kind == .text { "#\(name)" } else { name }
-    }
-}

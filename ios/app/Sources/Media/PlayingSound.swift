@@ -1,5 +1,5 @@
 //! The iPhone's sound, of which the app has one: whose it is while the app plays something that a
-//! person started, what changes while a call has it, and when other apps get it back.
+//! person started, what changes while a call or a recording has it, and when other apps get it back.
 
 import AVFoundation
 
@@ -21,6 +21,9 @@ enum PlayingSound {
     private static var isGivenBack = true
     /// A call has it. What the app plays meanwhile is heard beside the call and by its rules.
     private static var isInCall = false
+    /// A voice message is being recorded, or its microphone is not closed yet. The rules change under it
+    /// for nobody: it could lose the microphone, and all that it heard.
+    private static weak var recording: RecordingSession?
 
     /// `next` plays or is about to. Whatever of the app played before stands still, and what other apps
     /// play falls silent when it begins. It can be heard with the silent switch on too, because
@@ -32,7 +35,7 @@ enum PlayingSound {
         // Before the last one stops, whose end would otherwise be taken for the end of all sound.
         (source, isGivenBack) = (next, false)
         if last !== next { last?.pause() }
-        if !isInCall { SoundRules.play(next.soundMode) }
+        if !isInCall, recording == nil { SoundRules.play(next.soundMode) }
     }
 
     /// `last` stands still or is gone. Others do not get the sound at once: a finger that moves along a
@@ -44,8 +47,32 @@ enum PlayingSound {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             isGivenBack = true
-            if !isInCall { await SoundRules.giveBack() }
+            if !isInCall, recording == nil { await SoundRules.giveBack() }
         }
+    }
+
+    /// `next` is about to open the microphone. What the app plays stands still, and so does what other
+    /// apps play. False when iOS does not give the sound, or a call has it. `endRecording` follows in
+    /// any case.
+    static func beginRecording(_ next: RecordingSession) async -> Bool {
+        guard !isInCall else { return false }
+        recording = next
+        let last = source
+        (source, isGivenBack) = (next, false)
+        // The last recording leaves itself here. To pause it would end the one that begins.
+        if last !== next { last?.pause() }
+        silence?.cancel()
+        // It may be handing the sound on right now, which would take it from the microphone.
+        await silence?.value
+        return await SoundRules.startRecording()
+    }
+
+    /// The microphone is closed. Whatever ended the recording by playing goes on by its own rules.
+    static func endRecording(_ last: RecordingSession) {
+        guard recording === last else { return }
+        recording = nil
+        if source === last { isGivenBack = true }
+        if !isInCall { handOn() }
     }
 
     /// A call is about to open the microphone and the speaker. What the app plays stands still, and so
@@ -54,6 +81,7 @@ enum PlayingSound {
         guard !isInCall else { return }
         isInCall = true
         source?.pause()
+        await recording?.makeWayForCall()
         silence?.cancel()
         // It may be handing the sound on right now, which would take it from the call.
         await silence?.value
@@ -64,6 +92,11 @@ enum PlayingSound {
     static func endCall() {
         guard isInCall else { return }
         isInCall = false
+        handOn()
+    }
+
+    /// To what the app plays, or to other apps.
+    private static func handOn() {
         silence?.cancel()
         let mode = isGivenBack ? nil : source?.soundMode
         silence = Task {

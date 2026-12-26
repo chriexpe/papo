@@ -67,6 +67,9 @@ public final class RunningCall {
         return .none
     }
 
+    /// Whether there is a call, or one is on its way. The microphone is for it alone then.
+    public var isUnderway: Bool { asked != nil || running != nil }
+
     /// What there is to say about the last attempt to be in this call. It is there also while the
     /// call goes on that the person did not get away from.
     public func after(_ place: CallPlace) -> FfiAfterCall? {

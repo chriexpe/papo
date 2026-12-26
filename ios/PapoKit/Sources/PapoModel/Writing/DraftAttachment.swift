@@ -37,6 +37,13 @@ public final class DraftAttachment: Identifiable {
         options = AttachmentOptions(name: name.asFileName)
     }
 
+    /// A voice message, which the SDK has already.
+    init(_ recording: FfiStagedAttachment, recordedAs name: String) {
+        options = AttachmentOptions(name: name.asFileName)
+        sizeBytes = try? recording.sizeBytes()
+        state = .ready(recording)
+    }
+
     /// A file of a stored draft. It has failed when the SDK no longer has it.
     init(stored: FfiOutgoingAttachment) {
         options = AttachmentOptions(stored)

@@ -72,6 +72,8 @@ private struct MenuOverlay: UIViewRepresentable {
         control.tap = tap
         control.press = press
         control.showsMenuAsPrimaryAction = tap == nil
+        control.isEnabled = context.environment.isEnabled
+        control.accessibilityTraits = control.isEnabled ? .button : [.button, .notEnabled]
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: MenuControl, context: Context)
@@ -91,7 +93,6 @@ private final class MenuControl: UIControl {
         super.init(frame: .zero)
         isContextMenuInteractionEnabled = true
         isAccessibilityElement = true
-        accessibilityTraits = .button
         addAction(UIAction { [weak self] _ in self?.tap?() }, for: .touchUpInside)
     }
 
@@ -111,6 +112,7 @@ private final class MenuControl: UIControl {
     override func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
+        guard isEnabled else { return nil }
         let menu = menu?()
         let configuration = UIContextMenuConfiguration(actionProvider: { _ in menu })
         configuration.preferredMenuElementOrder = .fixed

@@ -12,7 +12,7 @@ import Testing
             let settings = DeviceSettings(store: store)
             #expect(settings.showsHourglass && settings.opensAtNewest && settings.animatesPictures)
             #expect(!settings.sendsOnReturn && !settings.showsDescription)
-            #expect(!settings.anonymizesAttachments)
+            #expect(!settings.anonymizesAttachments && settings.offersVoiceMessages)
             #expect(settings.cardLinks == .inCard)
             // The SDK's own, which it starts with.
             #expect(settings.videoSpace.bytes == 512 * 1024 * 1024)
@@ -25,6 +25,7 @@ import Testing
             before.showsHourglass = false
             before.opensAtNewest = false
             before.animatesPictures = false
+            before.offersVoiceMessages = false
             before.sendsOnReturn = true
             before.showsDescription = true
             before.anonymizesAttachments = true
@@ -33,6 +34,7 @@ import Testing
             let after = DeviceSettings(store: store)
             #expect(!after.showsHourglass && !after.opensAtNewest && !after.animatesPictures)
             #expect(after.sendsOnReturn && after.showsDescription && after.anonymizesAttachments)
+            #expect(!after.offersVoiceMessages)
             #expect(after.videoSpace == .none && after.cardLinks == .oneLine)
         }
     }

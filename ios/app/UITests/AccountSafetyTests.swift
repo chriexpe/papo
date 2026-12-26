@@ -18,6 +18,8 @@ import XCTest
         app.launch()
         try signIn(at: server)
 
+        // The name stands over the first message of several, and this one begins anew.
+        _ = try await server.receiveMessages(1)
         try blockSomebodyAndMakeThemALink()
         try see("your picture in the pill", named("you"))
         named("you").tap()

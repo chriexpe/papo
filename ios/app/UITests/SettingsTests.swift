@@ -42,7 +42,8 @@ import XCTest
         named("back").tap()
         try see("what was found, again", found)
         named("settings-search-clear").tap()
-        try see("everything again", row("settings-place", saying: "Conversations"))
+        // The keyboard still covers what is further down.
+        try see("everything again", row("settings-place", saying: "Privacy and security"))
     }
 
     private var hourglass: XCUIElement {

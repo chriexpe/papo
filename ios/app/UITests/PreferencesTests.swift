@@ -132,6 +132,11 @@ import XCTest
     }
 
     private func comeBackToAPlace() throws {
+        // Without the keyboard, which would not be there either after coming back.
+        named("back").tap()
+        try see("channels without the keyboard", named("channel-row"))
+        named("channel-row").tap()
+        try see("the newest message once more", message("Sent by the return key"))
         for _ in 1...3 { app.swipeDown() }
         try see("further up", named("way-down"))
         // It may still roll.

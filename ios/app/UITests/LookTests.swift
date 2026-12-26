@@ -80,7 +80,10 @@ import XCTest
 
     /// Opens the menu of the row that shows `now`, and takes `choice` in it.
     private func pick(_ choice: String, in now: String) throws {
-        app.buttons.containing(now).tap()
+        let row = app.buttons.containing(now)
+        // On the smallest iPhone it is further down.
+        if !row.isHittable || row.frame.maxY > app.frame.height - 60 { app.swipeUp() }
+        row.tap()
         try see("choices with " + choice, app.buttons[choice])
         app.buttons[choice].tap()
         XCTAssert(app.buttons.containing(choice).waitForExistence(timeout: patience), choice)

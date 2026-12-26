@@ -162,21 +162,24 @@ import XCTest
                     format: "identifier != %@ AND (label CONTAINS[c] %@ OR label ==[c] 'close')",
                     "video-whole-screen", "full screen")
             ).firstMatch
-        func place() -> CGRect? { closing.waitForExistence(timeout: 5) ? closing.frame : nil }
-        var button = place()
+        func room() -> CGRect? { closing.waitForExistence(timeout: 5) ? closing.frame : nil }
+        var button = room()
         keep("video over the whole screen")
         if button == nil {
             // The player hides its buttons after a while.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            button = place()
+            button = room()
             keep("buttons over the whole screen")
         }
         guard let button else { return app.swipeDown() }
-        // By its place, since it may be hidden again by now. The first tap only brings it back then.
+        // By its place, since it may be hidden again by now.
         let attach = named("attach")
-        for _ in 1...2 where !attach.isHittable {
-            app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: button.midX, dy: button.midY)).tap()
+        let place = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: button.midX, dy: button.midY))
+        for _ in 1...3 where !attach.isHittable {
+            place.tap()
+            // Hidden buttons only came back, and are gone again after three seconds.
+            if !attach.isHittable, closing.isHittable { place.tap() }
             _ = attach.wait(for: \.isHittable, toEqual: true, timeout: 5)
         }
     }

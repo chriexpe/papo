@@ -91,11 +91,7 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
             }
         }
         .onChange(of: inset, initial: true) { leastInset = min(leastInset, inset) }
-        .onChange(of: keyboard) {
-            if isWriting.wrappedValue, PanelRoom.isKeyboard(keyboard) {
-                usualKeyboard = keyboard
-            }
-        }
+        .task(id: keyboard) { await noteKeyboard() }
         .onChange(of: isSearching) {
             if isSearching { panel.resize(toTall: true) }
         }
@@ -169,6 +165,14 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
                     }
             )
             .accessibilityHidden(true)
+    }
+
+    /// Notes how high the keyboard is once it rests. On its way out it can be a little lower while the
+    /// field still counts as written in.
+    private func noteKeyboard() async {
+        guard PanelRoom.isKeyboard(keyboard) else { return }
+        guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
+        if isWriting.wrappedValue { usualKeyboard = keyboard }
     }
 
     /// With a hardware keyboard none comes to take the panel's place.

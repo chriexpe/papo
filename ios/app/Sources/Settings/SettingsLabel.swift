@@ -25,6 +25,8 @@ struct SettingsLabel: View {
                     Text(verbatim: line).font(.subheadline).foregroundStyle(Color.papoMuted)
                 }
             }
+            // A menu would centre it.
+            .multilineTextAlignment(.leading)
         }
     }
 }

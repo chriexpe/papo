@@ -90,8 +90,13 @@ import XCTest
     /// Waits for what no element's own waiting covers, such as a motion.
     func expect(_ what: String, within seconds: TimeInterval = 20, _ isSo: () -> Bool) {
         let end = Date.now.addingTimeInterval(seconds)
-        while !isSo(), Date.now < end { Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssert(isSo(), what)
+        var came = isSo()
+        while !came, Date.now < end {
+            Thread.sleep(forTimeInterval: 0.5)
+            came = isSo()
+        }
+        // Not asked once more: what moves can look as before by then.
+        XCTAssert(came, what)
     }
 
     /// Checks that the newest message, of which `part` is the lowest part, ends right above the field.

@@ -13,7 +13,7 @@ import XCTest
         try signIn(at: server)
 
         try openVoiceSettings()
-        XCTAssert(choice("Input mode").label.contains("Voice activity"), "speaking is enough")
+        XCTAssert(has("Voice activity", chosen: "Input mode"), "speaking is enough")
         XCTAssertFalse(row("setting-slider", saying: "Release delay").exists)
         try testMicrophone()
         try choosePushToTalk()
@@ -25,7 +25,7 @@ import XCTest
         app.terminate()
         app.launch()
         try openVoiceSettings()
-        XCTAssert(choice("Input mode").label.contains("Push to talk"), "the mode is kept")
+        XCTAssert(has("Push to talk", chosen: "Input mode"), "the mode is kept")
         goToTheEnd()
         try see("kept settings", joinsSilent)
         XCTAssertEqual(joinsSilent.value as? String, "1", "calls still begin without microphone")
@@ -58,7 +58,7 @@ import XCTest
         delay.adjust(toNormalizedSliderPosition: 0.8)
         expect("the delay is longer") { delay.value as? String != "200 ms" }
         choose("Left", for: "Button side")
-        expect("the button goes to the left") { choice("Button side").label.contains("Left") }
+        expect("the button goes to the left") { has("Left", chosen: "Button side") }
         keep("button on the left")
     }
 
@@ -97,6 +97,12 @@ import XCTest
     /// The row of a setting with a menu, which also says what is chosen.
     private func choice(_ setting: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", setting)).firstMatch
+    }
+
+    /// iOS may say it as part of the row's name or as its value.
+    private func has(_ name: String, chosen setting: String) -> Bool {
+        let row = choice(setting)
+        return row.label.contains(name) || (row.value as? String)?.contains(name) == true
     }
 
     private var joinsSilent: XCUIElement { app.switches["Join with the microphone off"] }

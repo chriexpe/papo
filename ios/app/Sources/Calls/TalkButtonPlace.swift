@@ -1,5 +1,5 @@
-//! How far up `TalkButton` has to be so that it lies over no button of the page under it. A page with
-//! something down there says how high that is.
+//! Where `TalkButton` is: how far up it has to be so that it lies over no button of the page under it,
+//! and that it stays there while it is held. A page with something down there says how high that is.
 
 import SwiftUI
 
@@ -10,6 +10,10 @@ final class TalkButtonPlace {
     fileprivate var heights: [UUID: CGFloat] = [:]
 
     var clearance: CGFloat { heights.values.max() ?? 0 }
+
+    /// Not nil while the button is held: how high it was when that began, so that it does not run away
+    /// from the finger. Only the keyboard, when it goes, takes it along.
+    var heldHeight: CGFloat?
 }
 
 extension View {

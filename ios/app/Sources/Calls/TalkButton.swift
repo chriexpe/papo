@@ -1,5 +1,6 @@
-//! The button that is held to talk, which floats over every screen while a call waits for it. It is one
-//! for the whole app, outside the pages, so that a hold goes on while a page under it scrolls or goes.
+//! The button that is held to talk, which floats over every screen while a call waits for it. It is
+//! outside the pages, so that a hold goes on while a page under it scrolls or goes. What UIKit puts over
+//! the whole app needs one of its own; all of them share the hold, which `TalkButtonPlace` keeps.
 
 import PapoModel
 import SwiftUI
@@ -7,9 +8,6 @@ import SwiftUI
 struct TalkButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
-    /// While it is held, how high it was when that began: it does not run away from the finger. Only
-    /// the keyboard, when it goes, takes it along.
-    @State private var heldHeight: CGFloat?
 
     private static let size: CGFloat = 64
     /// Clear of the tab bar, and of the field of the search over it.
@@ -18,7 +16,7 @@ struct TalkButton: View {
     var body: some View {
         let talking = model.call.talking
         GeometryReader { screen in
-            let height = heldHeight ?? height(on: screen.size)
+            let height = place.heldHeight ?? height(on: screen.size)
             ZStack {
                 if let talking {
                     face(isSending: talking == .sending)
@@ -38,13 +36,15 @@ struct TalkButton: View {
         .onDisappear { lose() }
     }
 
+    private var place: TalkButtonPlace { model.talkButton }
+
     private var corner: Alignment {
         model.settings.voice.talkSide == .left ? .bottomLeading : .bottomTrailing
     }
 
     /// Over whatever the page has down there, and never up in the title.
     private func height(on screen: CGSize) -> CGFloat {
-        let wanted = max(Self.usualHeight, model.talkButton.clearance + 12)
+        let wanted = max(Self.usualHeight, place.clearance + 12)
         return max(0, min(wanted, screen.height - Self.size - 70))
     }
 
@@ -69,25 +69,29 @@ struct TalkButton: View {
             press: { press(at: height) }, letGo: letGo, lose: lose,
             toggle: {
                 // The engine ends a hold by itself when it loses the microphone.
-                if heldHeight != nil, talking == .sending { letGo() } else { press(at: height) }
+                if place.heldHeight != nil, talking == .sending {
+                    letGo()
+                } else {
+                    press(at: height)
+                }
             })
     }
 
     private func press(at height: CGFloat) {
-        heldHeight = height
+        place.heldHeight = height
         model.call.holdToTalk()
     }
 
     private func letGo() {
-        guard heldHeight != nil else { return }
-        heldHeight = nil
+        guard place.heldHeight != nil else { return }
+        place.heldHeight = nil
         model.call.letGoOfTalk()
     }
 
     /// Nobody let go, so nothing more is sent, not even for the release delay.
     private func lose() {
-        guard heldHeight != nil else { return }
-        heldHeight = nil
+        guard place.heldHeight != nil else { return }
+        place.heldHeight = nil
         model.call.loseHoldOfTalk()
     }
 }

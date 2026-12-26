@@ -18,7 +18,8 @@ extension RunningCall {
         }
     }
 
-    /// Changes only what is different, because each change can open the microphone anew.
+    /// Changes only what is different, because each change can open the microphone anew. What the call
+    /// refuses is still different at the next change, and is tried again with it.
     private func adopt(_ wanted: FfiCallSettings) {
         guard let call = client.activeCall() else { return }
         let current = call.snapshot().settings

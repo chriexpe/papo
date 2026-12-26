@@ -144,9 +144,10 @@ enum Setting: Hashable, CaseIterable {
         case .displayName, .statusMessage, .about, .typingPhrase, .blockedPeople, .sessions,
             .changePassword, .signOut, .theme, .accent, .background, .messageSpacing,
             .groupsMessages, .textSize, .mentionsWhenReplying, .showsTimes, .showsAvatars,
-            .cardLinks, .inputVolume, .testsMicrophone, .inputMode, .noiseSuppression, .noiseLevel,
-            .echoCancellation, .testSound, .joinsWithoutMicrophone, .trustedDomains, .connection,
-            .reconnect, .mediaCache, .version:
+            .cardLinks, .trustedDomains, .connection, .reconnect, .mediaCache, .version:
+            nil
+        case .inputVolume, .testsMicrophone, .inputMode, .noiseSuppression, .noiseLevel,
+            .echoCancellation, .testSound, .joinsWithoutMicrophone:
             nil
         }
     }

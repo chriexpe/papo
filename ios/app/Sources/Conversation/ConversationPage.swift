@@ -172,7 +172,11 @@ struct ConversationPage: View {
                                 suggestions: suggestions, composer: composer, account: account,
                                 isWriting: isWriting && content.canBeWrittenIn
                             )
-                            .onHeightChange { suggestionsHeight = $0 }
+                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                proxy.size.height
+                            } action: { height in
+                                suggestionsHeight = height
+                            }
                         }
                     }
                     // Over the messages, which come with the composer, as does a tall panel.

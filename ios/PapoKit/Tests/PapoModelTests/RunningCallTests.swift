@@ -7,7 +7,7 @@ import Testing
 
 /// An iPhone that keeps count of what a call asks of it.
 @MainActor
-private final class CountingDevice: CallDevice {
+final class CountingDevice: CallDevice {
     var letsUseMicrophone = true
     private(set) var hasSound = false
     private(set) var asked = 0
@@ -166,7 +166,7 @@ private final class CountingDevice: CallDevice {
 }
 
 extension FfiCallSettings {
-    fileprivate static var speaking: FfiCallSettings {
+    static var speaking: FfiCallSettings {
         var settings = defaultCallSettings()
         settings.audio = .live
         return settings
@@ -174,13 +174,13 @@ extension FfiCallSettings {
 }
 
 extension RunningCall {
-    fileprivate var data: FfiActiveCallData? {
+    var data: FfiActiveCallData? {
         if case .running(let data) = standing { data } else { nil }
     }
 }
 
 @MainActor
-private func withCall(
+func withCall(
     _ body:
         @MainActor (RunningCall, CountingDevice, CallPlace, FfiProductionProof) async throws -> Void
 ) async throws {

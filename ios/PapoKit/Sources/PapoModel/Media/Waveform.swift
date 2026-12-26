@@ -53,8 +53,8 @@ public struct WaveformBars: Equatable, Sendable {
     /// One for each bar, within the room.
     public let frames: [CGRect]
 
-    private static let width: CGFloat = 2
-    private static let gap: CGFloat = 2
+    static let width: CGFloat = 2
+    static let gap: CGFloat = 2
 
     /// Without a waveform, and where the sound is silent, a bar is only as high as it is wide: a flat
     /// line.

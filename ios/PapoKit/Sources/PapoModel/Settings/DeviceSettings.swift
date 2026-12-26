@@ -13,6 +13,11 @@ public final class DeviceSettings {
     /// Whether the keyboard's return key sends what is written, instead of breaking the line.
     public var sendsOnReturn: Bool { didSet { keep(sendsOnReturn, as: .sendsOnReturn) } }
 
+    /// Whether an empty field has the microphone beside it that records a voice message.
+    public var offersVoiceMessages: Bool {
+        didSet { keep(offersVoiceMessages, as: .offersVoiceMessages) }
+    }
+
     /// Whether a conversation opens at its newest message, and not where the person left it.
     public var opensAtNewest: Bool { didSet { keep(opensAtNewest, as: .opensAtNewest) } }
 
@@ -51,6 +56,7 @@ public final class DeviceSettings {
     /// do those of the ways to draw a link.
     private enum Key: String {
         case sendsOnReturn = "settings.sendsOnReturn"
+        case offersVoiceMessages = "settings.offersVoiceMessages"
         case opensAtNewest = "settings.opensAtNewest"
         case showsHourglass = "settings.showsHourglass"
         case anonymizesAttachments = "settings.anonymizesAttachments"
@@ -68,6 +74,7 @@ public final class DeviceSettings {
     public init(store: UserDefaults = .standard) {
         self.store = store
         sendsOnReturn = store.choice(Key.sendsOnReturn.rawValue) ?? false
+        offersVoiceMessages = store.choice(Key.offersVoiceMessages.rawValue) ?? true
         opensAtNewest = store.choice(Key.opensAtNewest.rawValue) ?? true
         showsHourglass = store.choice(Key.showsHourglass.rawValue) ?? true
         anonymizesAttachments = store.choice(Key.anonymizesAttachments.rawValue) ?? false

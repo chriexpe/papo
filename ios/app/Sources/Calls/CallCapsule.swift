@@ -20,8 +20,9 @@ struct CallCapsule: View {
                             .frame(width: 18, height: 18)
                             .foregroundStyle(Color.papoAvailable)
                     } else {
+                        // One, so that the title beside it keeps its room when others join in.
                         CallTalkers(
-                            people: talking, most: 2, size: 20,
+                            people: talking, most: 1, size: 20,
                             account: model.call.place.flatMap { model.open[$0.account] })
                     }
                 }
@@ -43,5 +44,5 @@ struct CallCapsule: View {
         .fixedSize()
     }
 
-    private var talking: [FfiCallPerson] { model.call.people.recent.filter(\.isTalking) }
+    private var talking: [FfiCallPerson] { model.call.talkers.filter(\.isTalking) }
 }

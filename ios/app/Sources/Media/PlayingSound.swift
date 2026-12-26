@@ -25,8 +25,8 @@ enum PlayingSound {
     /// that and by its rules.
     private static var talkers: Set<Talker> = []
     private static var isInCall: Bool { !talkers.isEmpty }
-    /// Ends once the call's rules are in force.
-    private static var callRules: Task<Void, Never>?
+    /// Ends once the call's rules are in force, or with false when iOS refused them.
+    private static var callRules: Task<Bool, Never>?
     /// A voice message is being recorded, or its microphone is not closed yet. The rules change under it
     /// for nobody: it could lose the microphone, and all that it heard.
     private static weak var recording: RecordingSession?
@@ -89,8 +89,10 @@ enum PlayingSound {
     }
 
     /// A call is about to open the microphone and the speaker, or a test of them. What the app plays
-    /// stands still, and so does what other apps play. A recording ends first.
-    static func beginCall(for talker: Talker = .call) async {
+    /// stands still, and so does what other apps play. A recording ends first. False when iOS does not
+    /// give the sound, as during a phone call.
+    @discardableResult
+    static func beginCall(for talker: Talker = .call) async -> Bool {
         let isFirst = !isInCall
         if talkers.insert(talker).inserted { source?.pause() }
         if isFirst {
@@ -100,28 +102,34 @@ enum PlayingSound {
             callRules = Task { [recording] in
                 await recording?.makeWayForCall()
                 await last?.value
-                await SoundRules.startCall()
+                return await SoundRules.startCall()
             }
         }
-        await callRules?.value
+        return await callRules?.value ?? false
     }
 
     /// The call is over, or the test. When it was the last one, what the app played beside it goes on by
     /// its own rules.
     static func endCall(for talker: Talker = .call) {
         guard talkers.remove(talker) != nil, !isInCall else { return }
-        // The engine closes a test's microphone a moment later, and often the next test follows.
-        handOn(after: talker == .test ? .seconds(1) : .zero)
+        handOn()
     }
 
-    /// To what the app plays, or to other apps.
-    private static func handOn(after delay: Duration = .zero) {
+    /// A call took the sound again after iOS had it, and was left at the same moment.
+    static func callIsGone() {
+        if !isInCall, recording == nil { handOn() }
+    }
+
+    /// To what the app plays, or to other apps. Those wait a moment: the engine may still close its
+    /// microphone, the next test may follow, or the person plays something, which would stop again if
+    /// the sound went just then.
+    private static func handOn() {
         silence?.cancel()
         let mode = plays ? source?.soundMode : nil
         if mode == nil { isGivenBack = true }
         silence = Task { [callRules] in
-            await callRules?.value
-            if mode == nil { try? await Task.sleep(for: delay) }
+            _ = await callRules?.value
+            if mode == nil { try? await Task.sleep(for: .seconds(1)) }
             guard !Task.isCancelled else { return }
             if let mode { SoundRules.play(mode) } else { await SoundRules.giveBack() }
         }
@@ -145,12 +153,18 @@ enum SoundRules {
     ///
     /// Without company the first time, so that music stops. In company from then on: a video that the
     /// person opens in another app is heard beside the call, where it would otherwise end its sound.
+    /// False while iOS has the sound for something else, such as a phone call.
     @concurrent
-    nonisolated static func startCall() async {
+    nonisolated static func startCall() async -> Bool {
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playAndRecord, mode: .videoChat)
-        try? session.setActive(true)
+        do {
+            try session.setCategory(.playAndRecord, mode: .videoChat)
+            try session.setActive(true)
+        } catch {
+            return false
+        }
         try? session.setCategory(.playAndRecord, mode: .videoChat, options: .mixWithOthers)
+        return true
     }
 
     /// After iOS took the sound for something else, such as a phone call, or lost all of its own.

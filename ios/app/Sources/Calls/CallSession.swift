@@ -12,6 +12,8 @@ final class CallSession: CallDevice {
     weak var call: RunningCall?
 
     private var news: [any NSObjectProtocol] = []
+    /// A call runs or begins.
+    private var isNeeded = false
     /// iOS has the sound for something else.
     private var isTaken = false
     /// Where the sound came out when it was last looked at.
@@ -22,15 +24,19 @@ final class CallSession: CallDevice {
     }
 
     func takeSound() async {
-        await PlayingSound.beginCall()
+        isNeeded = true
+        let hasSound = await PlayingSound.beginCall()
+        // The person may have left meanwhile, and nobody would end this any more.
+        guard isNeeded else { return }
         outputs = Self.currentOutputs()
         if news.isEmpty { listen() }
+        if !hasSound { lose() }
     }
 
     func giveSoundBack() {
         news.forEach(NotificationCenter.default.removeObserver)
         news = []
-        isTaken = false
+        (isNeeded, isTaken) = (false, false)
         PlayingSound.endCall()
     }
 
@@ -77,7 +83,9 @@ final class CallSession: CallDevice {
 
     private func resume() {
         Task {
-            guard await SoundRules.resumeCall(), isTaken else { return }
+            guard await SoundRules.resumeCall() else { return }
+            guard isNeeded else { return PlayingSound.callIsGone() }
+            guard isTaken else { return }
             isTaken = false
             papo_ios_hold_speaker(false)
             call?.soundCameBack()

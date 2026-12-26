@@ -89,6 +89,24 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func thePeopleOfOneCallDoNotShowInTheNext() async throws {
+        try await withCall { call, device, place, proof in
+            await call.join(place, with: .speaking)
+            try await eventually { call.people.people.count == 1 }
+            #expect(call.people(in: place, of: VoiceRooms()) === call.people)
+
+            let next = CallPlace(
+                account: place.account, channelId: proof.channelIds(server: .primary)[0])
+            device.whileTakingSound = {
+                #expect(call.standing == .starting(next))
+                #expect(call.people(in: next, of: VoiceRooms()) == nil)
+                #expect(call.talkers.isEmpty)
+            }
+            await call.join(next, with: .speaking)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func withoutTheMicrophoneThePersonOnlyListens() async throws {
         try await withCall { call, device, place, _ in
             device.letsUseMicrophone = false

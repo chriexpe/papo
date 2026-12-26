@@ -21,10 +21,13 @@ extension RunningCall {
         }
     }
 
+    /// Who talks in the call, or did a moment ago. Those of the last call say nothing about the next.
+    public var talkers: [FfiCallPerson] { isStarting ? [] : people.recent }
+
     /// Who is in a voice channel. The call itself knows more of its people than the channel does.
     /// Nil when nobody is known to be there.
     public func people(in place: CallPlace, of rooms: VoiceRooms) -> CallPeople? {
-        if self.place == place, !people.people.isEmpty { return people }
+        if self.place == place, !isStarting, !people.people.isEmpty { return people }
         return rooms[place.channelId]
     }
 }

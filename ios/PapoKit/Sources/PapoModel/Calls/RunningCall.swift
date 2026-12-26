@@ -67,6 +67,10 @@ public final class RunningCall {
         return .none
     }
 
+    /// Whether the call that the person asked for is still on its way. The one before may go on until
+    /// then, and `people` are still its.
+    public var isStarting: Bool { asked != nil }
+
     /// Whether there is a call, or one is on its way. The microphone is for it alone then.
     public var isUnderway: Bool { asked != nil || running != nil }
 

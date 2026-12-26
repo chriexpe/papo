@@ -96,7 +96,7 @@ private struct CallSummary: View {
             Text("Call in \(model.channelName(of: place)), \(line.words)"))
     }
 
-    private var recent: [FfiCallPerson] { model.call.people.recent }
+    private var recent: [FfiCallPerson] { model.call.talkers }
 }
 
 /// Said until the person moves on, or closes it when something went wrong.

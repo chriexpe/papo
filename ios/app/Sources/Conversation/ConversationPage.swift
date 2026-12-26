@@ -157,14 +157,15 @@ struct ConversationPage: View {
                 notice(content)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
-                        // A pin can be on its way before there are messages.
-                        if content == .messages || visit.journey != nil, !panel.isTall,
-                            !isSuggesting
-                        {
-                            ways
-                                .onHeightChange { waysHeight = $0 }
-                                .onDisappear { waysHeight = 0 }
+                        VStack(spacing: 0) {
+                            // A pin can be on its way before there are messages.
+                            if content == .messages || visit.journey != nil, !panel.isTall,
+                                !isSuggesting
+                            {
+                                ways
+                            }
                         }
+                        .onHeightChange { waysHeight = $0 }
                     }
                     .overlay(alignment: .bottom) {
                         if let composer, let suggestions {

@@ -31,6 +31,9 @@ final class AppModel {
     let volumes: CallVolumes
     let voice: VoiceRecorder
     private let recordingSession = RecordingSession()
+    /// What the engine does with the microphone on this iPhone.
+    @ObservationIgnored private(set) lazy var audioSupport = client.audioSupport()
+    let talkButton = TalkButtonPlace()
     /// What the recovery page opens with, until it takes it.
     var recoveryRequest: RecoveryRequest?
 
@@ -63,7 +66,7 @@ final class AppModel {
     }
 
     /// What a call is joined with.
-    var callSettings: FfiCallSettings { defaultCallSettings() }
+    var callSettings: FfiCallSettings { settings.voice.call }
 
     /// What was started in a conversation ends with it. `EndingMedia` says when.
     func closeMedia() {
@@ -108,11 +111,12 @@ final class AppModel {
         async let call: Void = keepFollowing { try await self.call.follow() }
         async let volumes: Void = keepFollowing { try await self.volumes.follow() }
         async let callNotices: Void = keepFollowing { try await self.followCallNotices() }
+        async let voicePrefs: Void = self.call.follow(self.settings)
         async let videoSpace: Void = followVideoSpace()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
         _ = await (accounts, badges, open, direct, shown, search, call, videoSpace, leaving)
-        _ = await (volumes, callNotices)
+        _ = await (volumes, callNotices, voicePrefs)
     }
 
     /// Gives the videos that were played the room that the person chose, now and whenever it changes.

@@ -6,6 +6,7 @@ enum SettingsPlace: Hashable {
     case you, profile, privacy, blockedPeople, sessions
     case appearance, background, highlights
     case conversations, general, trustedDomains, diagnostics
+    case voice
 
     var name: String {
         switch self {
@@ -21,6 +22,7 @@ enum SettingsPlace: Hashable {
         case .general: String(localized: "General")
         case .trustedDomains: String(localized: "Trusted domains")
         case .diagnostics: String(localized: "Diagnostics")
+        case .voice: String(localized: "Voice and video")
         }
     }
 }
@@ -33,6 +35,9 @@ enum Setting: Hashable, CaseIterable {
     case sendsOnReturn, voiceMessages, mentionsWhenReplying
     case opensAtNewest, showsTimes, showsAvatars, showsHourglass, showsDescription
     case animatesPictures, videoSpace, cardLinks
+    case inputVolume, microphoneLevel, testsMicrophone, inputMode, automaticSensitivity, sensitivity
+    case releaseDelay, talkSide, noiseSuppression, noiseLevel, echoCancellation
+    case outputVolume, testSound, joinsWithoutMicrophone
     case language, confirmsLinks, trustedDomains
     case connection, reconnect, mediaCache, clearMediaCache, version
 
@@ -47,6 +52,10 @@ enum Setting: Hashable, CaseIterable {
             .showsAvatars, .showsHourglass, .showsDescription, .animatesPictures, .videoSpace,
             .cardLinks:
             .conversations
+        case .inputVolume, .microphoneLevel, .testsMicrophone, .inputMode, .automaticSensitivity,
+            .sensitivity, .releaseDelay, .talkSide, .noiseSuppression, .noiseLevel,
+            .echoCancellation, .outputVolume, .testSound, .joinsWithoutMicrophone:
+            .voice
         case .language, .confirmsLinks, .trustedDomains: .general
         case .connection, .reconnect, .mediaCache, .clearMediaCache, .version: .diagnostics
         }
@@ -84,6 +93,20 @@ enum Setting: Hashable, CaseIterable {
         case .animatesPictures: String(localized: "Animate GIFs and emoji")
         case .videoSpace: String(localized: "Video storage")
         case .cardLinks: String(localized: "Links that have a card")
+        case .inputVolume: String(localized: "Input volume")
+        case .microphoneLevel: String(localized: "Level")
+        case .testsMicrophone: String(localized: "Test microphone")
+        case .inputMode: String(localized: "Input mode")
+        case .automaticSensitivity: String(localized: "Automatic sensitivity")
+        case .sensitivity: String(localized: "Sensitivity")
+        case .releaseDelay: String(localized: "Release delay")
+        case .talkSide: String(localized: "Button side")
+        case .noiseSuppression: String(localized: "Noise suppression")
+        case .noiseLevel: String(localized: "Noise suppression level")
+        case .echoCancellation: String(localized: "Echo cancellation")
+        case .outputVolume: String(localized: "Output volume")
+        case .testSound: String(localized: "Play a test sound")
+        case .joinsWithoutMicrophone: String(localized: "Join with the microphone off")
         case .language: String(localized: "Language")
         case .confirmsLinks: String(localized: "Confirm external links")
         case .trustedDomains: SettingsPlace.trustedDomains.name
@@ -112,6 +135,12 @@ enum Setting: Hashable, CaseIterable {
         case .animatesPictures: String(localized: "Off, a GIF moves only when you open it")
         case .videoSpace:
             String(localized: "Space for videos you’ve watched. Bigger videos still play.")
+        case .microphoneLevel: String(localized: "Speak to see it move.")
+        case .automaticSensitivity: String(localized: "Papo decides when you are speaking.")
+        case .sensitivity: String(localized: "Sound under the mark is not sent.")
+        case .releaseDelay: String(localized: "Keeps the mic open after you let go.")
+        case .talkSide: String(localized: "Hold to talk floats on this edge during calls.")
+        case .outputVolume: String(localized: "For one person’s own volume, tap them in a call.")
         case .language: String(localized: "Opens iPhone’s Settings")
         case .confirmsLinks: String(localized: "Ask before opening a site")
         case .clearMediaCache: String(localized: "Media will download again")
@@ -119,6 +148,9 @@ enum Setting: Hashable, CaseIterable {
             .changePassword, .signOut, .theme, .accent, .background, .messageSpacing,
             .groupsMessages, .textSize, .mentionsWhenReplying, .showsTimes, .showsAvatars,
             .cardLinks, .trustedDomains, .connection, .reconnect, .mediaCache, .version:
+            nil
+        case .inputVolume, .testsMicrophone, .inputMode, .noiseSuppression, .noiseLevel,
+            .echoCancellation, .testSound, .joinsWithoutMicrophone:
             nil
         }
     }

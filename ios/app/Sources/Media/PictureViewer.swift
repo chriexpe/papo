@@ -50,7 +50,8 @@ struct PictureViewer: View {
             .ignoresSafeArea()
             marks.opacity(isOpen && drag == PictureDrag() ? 1 : 0)
         }
-        // The app's own one lies under the viewer.
+        // The app's own ones lie under the viewer.
+        .overlay { TalkButton() }
         .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
         // Nothing can be meant for what is about to go.
         .allowsHitTesting(isOpen)

@@ -12,6 +12,7 @@ struct CallPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var person: CallPersonShown?
+    @State private var footHeight: CGFloat = 0
 
     var body: some View {
         GeometryReader { room in
@@ -39,7 +40,13 @@ struct CallPage: View {
             CallFoot(place: place, access: access)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { height in
+                    footHeight = height
+                }
         }
+        .talkButtonClears(footHeight)
         .screenGround(.content)
         .toolbarVisibility(.hidden, for: .navigationBar)
         .callPersonPanel($person, of: account)

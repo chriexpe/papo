@@ -72,7 +72,7 @@ import XCTest
         let volume = app.sliders["call-person-volume"]
         try see("volume of a person", volume)
         volume.adjust(toNormalizedSliderPosition: 0.25)
-        turn("call-person-mute", to: "1")
+        turn(app.switches["call-person-mute"].firstMatch, to: "1")
         named("call-person-profile").tap()
         try see("profile inside the panel", named("copy-username"))
         closePanel()
@@ -85,7 +85,7 @@ import XCTest
     private func turnTheSoundOffAndOn() throws {
         named("call-sound").tap()
         try see("sound of the call", named("call-sound-switch"))
-        turn("call-sound-switch", to: "0")
+        turn(app.switches["call-sound-switch"].firstMatch, to: "0")
         closePanel()
         let microphone = named("call-microphone")
         expect("without sound nobody is heard") { microphone.label == "Turn on microphone" }
@@ -137,12 +137,5 @@ import XCTest
             named("call-over").waitForNonExistence(timeout: patience),
             "whoever goes on does not read it any more")
         keep("direct after the call")
-    }
-
-    /// The middle of the row is its name, which turns nothing.
-    private func turn(_ identifier: String, to value: String) {
-        let control = app.switches[identifier].firstMatch
-        control.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        expect("\(identifier) is \(value)") { control.value as? String == value }
     }
 }

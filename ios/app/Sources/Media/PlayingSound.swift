@@ -19,17 +19,30 @@ enum PlayingSound {
     private static var silence: Task<Void, Never>?
     /// Other apps have it, and iOS may have used it in its own way since, as its camera does.
     private static var isGivenBack = true
-    /// A call has it. What the app plays meanwhile is heard beside the call and by its rules.
-    private static var isInCall = false
+    /// The source plays at this moment. It may also stand still beside a call that goes on.
+    private static var plays = false
+    /// Who has it as a call does, with the microphone. What the app plays meanwhile is heard beside
+    /// that and by its rules.
+    private static var talkers: Set<Talker> = []
+    private static var isInCall: Bool { !talkers.isEmpty }
+    /// Ends once the call's rules are in force.
+    private static var callRules: Task<Void, Never>?
     /// A voice message is being recorded, or its microphone is not closed yet. The rules change under it
     /// for nobody: it could lose the microphone, and all that it heard.
     private static weak var recording: RecordingSession?
+
+    enum Talker {
+        case call
+        /// The tests in the settings.
+        case test
+    }
 
     /// `next` plays or is about to. Whatever of the app played before stands still, and what other apps
     /// play falls silent when it begins. It can be heard with the silent switch on too, because
     /// somebody asked for it.
     static func begin(_ next: any SoundSource) {
         silence?.cancel()
+        plays = true
         let last = source
         guard last !== next || isGivenBack else { return }
         // Before the last one stops, whose end would otherwise be taken for the end of all sound.
@@ -42,6 +55,7 @@ enum PlayingSound {
     /// video also stops it.
     static func end(_ last: any SoundSource) {
         guard source === last else { return }
+        plays = false
         silence?.cancel()
         silence = Task {
             try? await Task.sleep(for: .seconds(1))
@@ -58,7 +72,7 @@ enum PlayingSound {
         guard !isInCall else { return false }
         recording = next
         let last = source
-        (source, isGivenBack) = (next, false)
+        (source, isGivenBack, plays) = (next, false, false)
         // The last recording leaves itself here. To pause it would end the one that begins.
         if last !== next { last?.pause() }
         silence?.cancel()
@@ -71,35 +85,44 @@ enum PlayingSound {
     static func endRecording(_ last: RecordingSession) {
         guard recording === last else { return }
         recording = nil
-        if source === last { isGivenBack = true }
         if !isInCall { handOn() }
     }
 
-    /// A call is about to open the microphone and the speaker. What the app plays stands still, and so
-    /// does what other apps play.
-    static func beginCall() async {
-        guard !isInCall else { return }
-        isInCall = true
-        source?.pause()
-        await recording?.makeWayForCall()
-        silence?.cancel()
-        // It may be handing the sound on right now, which would take it from the call.
-        await silence?.value
-        await SoundRules.startCall()
+    /// A call is about to open the microphone and the speaker, or a test of them. What the app plays
+    /// stands still, and so does what other apps play. A recording ends first.
+    static func beginCall(for talker: Talker = .call) async {
+        let isFirst = !isInCall
+        if talkers.insert(talker).inserted { source?.pause() }
+        if isFirst {
+            // It may be handing the sound on right now, which would take it from the call.
+            let last = silence
+            last?.cancel()
+            callRules = Task { [recording] in
+                await recording?.makeWayForCall()
+                await last?.value
+                await SoundRules.startCall()
+            }
+        }
+        await callRules?.value
     }
 
-    /// The call is over. What the app played beside it goes on by its own rules.
-    static func endCall() {
-        guard isInCall else { return }
-        isInCall = false
-        handOn()
+    /// The call is over, or the test. When it was the last one, what the app played beside it goes on by
+    /// its own rules.
+    static func endCall(for talker: Talker = .call) {
+        guard talkers.remove(talker) != nil, !isInCall else { return }
+        // The engine closes a test's microphone a moment later, and often the next test follows.
+        handOn(after: talker == .test ? .seconds(1) : .zero)
     }
 
     /// To what the app plays, or to other apps.
-    private static func handOn() {
+    private static func handOn(after delay: Duration = .zero) {
         silence?.cancel()
-        let mode = isGivenBack ? nil : source?.soundMode
-        silence = Task {
+        let mode = plays ? source?.soundMode : nil
+        if mode == nil { isGivenBack = true }
+        silence = Task { [callRules] in
+            await callRules?.value
+            if mode == nil { try? await Task.sleep(for: delay) }
+            guard !Task.isCancelled else { return }
             if let mode { SoundRules.play(mode) } else { await SoundRules.giveBack() }
         }
     }

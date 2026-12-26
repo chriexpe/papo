@@ -61,6 +61,8 @@ struct YouPage: View {
                 .appearance, line: String(localized: "Theme, colours and spacing"), icon: "palette")
             link(
                 .conversations, line: String(localized: "Writing, reading, media"), icon: "chat")
+            link(
+                .voice, line: String(localized: "Microphone, speaker and calls"), icon: "mic")
             link(.general, line: String(localized: "Language, links"), icon: "gear")
             link(
                 .diagnostics, line: String(localized: "Connection, cache, version"), icon: "pulse")
@@ -77,8 +79,9 @@ struct YouPage: View {
 
     @ViewBuilder private var hits: some View {
         let found = Setting.allCases.filter { setting in
-            settingMatches(
-                query, in: [setting.name, setting.line ?? "", setting.place.name])
+            setting.isShown(in: model)
+                && settingMatches(
+                    query, in: [setting.name, setting.line ?? "", setting.place.name])
         }
         Section {
             if found.isEmpty {

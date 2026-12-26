@@ -15,6 +15,11 @@
 			</array>
 		</dict>
 	</array>
+	<!-- A call goes on while the person is in another app or the iPhone is locked. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>giphyApiKey</key>
 	<string>$(PAPO_GIPHY_API_KEY)</string>
 	<!-- Without it iOS offers a language for Papo only to somebody who has set several on the iPhone. -->

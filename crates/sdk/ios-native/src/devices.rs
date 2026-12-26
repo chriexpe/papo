@@ -1,8 +1,19 @@
 //! The iOS host's call devices: Core Audio for the microphone and the speaker, `AVFoundation` for
 //! the camera. The audio session, its route and the permissions are Swift's.
-use gstreamer::{Element, ElementFactory, prelude::*};
-use papo_call::MediaDevices;
-use papo_sdk::CameraFacing;
+use gstreamer::{Element, ElementFactory, State, glib::WeakRef, prelude::*};
+use papo_call::{AudioDeviceId, DeviceChoice, MediaDevices};
+use papo_sdk::{AudioDeviceKind, CameraFacing};
+use std::sync::{
+    LazyLock, Mutex, PoisonError,
+    atomic::{AtomicU64, Ordering},
+};
+
+/// Counts the ways that iOS sent the sound since the app started. To the engine each is a device of
+/// its own, so that it opens the microphone and the speaker anew and learns the new room's echo.
+static SOUND_WAY: AtomicU64 = AtomicU64::new(0);
+
+/// The speaker that a call opened last.
+static SPEAKER: LazyLock<Mutex<WeakRef<Element>>> = LazyLock::new(Mutex::default);
 
 /// The devices `papo_ios_native_services` gives papo-call's one media factory.
 pub struct IosDevices;
@@ -13,7 +24,25 @@ impl MediaDevices for IosDevices {
     }
 
     fn speaker(&self) -> Option<Element> {
-        audio_device("osxaudiosink")
+        let speaker = audio_device("osxaudiosink")?;
+        *SPEAKER.lock().unwrap_or_else(PoisonError::into_inner) = speaker.downgrade();
+        Some(speaker)
+    }
+
+    fn chosen(&self, _kind: AudioDeviceKind) -> DeviceChoice {
+        let way = SOUND_WAY.load(Ordering::Acquire);
+        DeviceChoice::Listed {
+            id: AudioDeviceId::from_stored(way.to_string()),
+            listing: way,
+            selection: 0,
+        }
+    }
+
+    fn open_chosen(&self, kind: AudioDeviceKind, _way: &AudioDeviceId) -> Option<Element> {
+        match kind {
+            AudioDeviceKind::Microphone => self.microphone(),
+            AudioDeviceKind::Speaker => self.speaker(),
+        }
     }
 
     fn camera(&self, facing: CameraFacing) -> Option<Element> {
@@ -27,6 +56,26 @@ impl MediaDevices for IosDevices {
             camera.set_property_from_str("position", position);
         }
         Some(camera)
+    }
+}
+
+/// The sound goes another way from now on. The engine looks when it hears that devices changed.
+pub fn sound_moved() {
+    SOUND_WAY.fetch_add(1, Ordering::AcqRel);
+}
+
+/// Stops the running call's speaker while iOS has the sound, or starts it again. iOS stops the unit
+/// under it and never starts it by itself, and the call's sound would wait for it forever.
+pub fn hold_speaker(is_held: bool) {
+    let speaker = SPEAKER.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(speaker) = speaker.upgrade() {
+        let state = if is_held {
+            State::Paused
+        } else {
+            State::Playing
+        };
+        // A speaker that does not start again is silent, as it would be without this.
+        let _ = speaker.set_state(state);
     }
 }
 

@@ -61,6 +61,19 @@ pub extern "C" fn papo_ios_native_services() -> u64 {
     .unwrap_or(0)
 }
 
+/// The sound of calls goes another way than before, as after headphones were connected. Call it
+/// before the call hears that its devices changed.
+#[unsafe(no_mangle)]
+pub extern "C" fn papo_ios_sound_moved() {
+    devices::sound_moved();
+}
+
+/// Stops the running call's speaker while iOS has the sound, or starts it again.
+#[unsafe(no_mangle)]
+pub extern "C" fn papo_ios_hold_speaker(is_held: bool) {
+    let _ = catch_unwind(|| devices::hold_speaker(is_held));
+}
+
 /// Returns an owned `FfiVideoDestination` handle, which the generated Swift converter lifts exactly
 /// once, for the camera or the screen of `user` in `call`; 0 when `user` is no UUID. It takes over
 /// `call`, an owned `FfiCall` handle from the generated converter, and `screen`, which is released

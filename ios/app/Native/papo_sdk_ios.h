@@ -13,6 +13,14 @@ bool papo_ios_initialize(void);
 /// An owned FfiNativeServices handle, to lift exactly once, or 0 when media is unavailable.
 uint64_t papo_ios_native_services(void);
 
+/// The sound of calls goes another way than before, as after headphones were connected. Call it
+/// before FfiCall.devicesChanged.
+void papo_ios_sound_moved(void);
+
+/// Stops the running call's speaker while iOS has the sound, or starts it again: iOS stops what plays
+/// under it and never starts it by itself.
+void papo_ios_hold_speaker(bool is_held);
+
 /// What a picture of a call is: its size, and how its numbers mean colours.
 typedef struct {
     /// Never 0.

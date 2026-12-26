@@ -1,0 +1,39 @@
+//! Which pages of the server's settings an account may open. The server decides again on every change.
+
+public import Observation
+public import PapoFFI
+
+/// One page of what can be changed about a server.
+public enum ManagingPage: CaseIterable, Sendable {
+    case general
+
+    func isAllowed(by rights: FfiServerCapabilities) -> Bool {
+        switch self {
+        case .general: rights.manageServer
+        }
+    }
+}
+
+/// The rights of one exact session.
+@MainActor
+@Observable
+public final class ServerRights {
+    /// In the order in which they are listed. Without a connection those of before, so that a page
+    /// stays open while it comes back.
+    public private(set) var pages: [ManagingPage] = []
+
+    init() {}
+
+    /// Follows the session until it ends or the task is cancelled.
+    func follow(_ session: FfiSession) async throws {
+        let rights = session.observeAccountCapabilities()
+        update(rights.snapshot().server)
+        try await PapoModel.follow(rights) { self.update($0.server) }
+    }
+
+    private func update(_ state: FfiServerCapabilitiesState) {
+        guard case .available(let rights) = state else { return }
+        let pages = ManagingPage.allCases.filter { $0.isAllowed(by: rights) }
+        if self.pages != pages { self.pages = pages }
+    }
+}

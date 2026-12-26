@@ -11,19 +11,23 @@ use std::{collections::BTreeMap, pin::Pin, sync::Arc};
 mod capability;
 mod client_call;
 mod ending;
+mod people;
 mod slots;
 mod spotlight;
 mod talkers;
+mod trouble;
 mod views;
 
 pub use capability::VoiceCapability;
 pub use client_call::{ClientCall, ClientCallService, ClientCallSubscription};
 pub use ending::{AfterCall, CallRetry, CallSetback};
+pub use people::{CallPerson, PersonAudio, in_list_order};
 pub use slots::{
     CallSlots, Contender, Placed, SLOT_SWAP_HOLD, SlotKind, VOICE_SLOT_HOLD, VoiceHold, voice_hold,
 };
 pub use spotlight::{Spotlight, TileKey};
 pub use talkers::{MAX_RECENT_TALKERS, RECENT_TALKER_WINDOW, Spoke, TALKING_RING_HOLD, Talkers};
+pub use trouble::CallTrouble;
 pub use views::{
     ActiveCallView, CallParticipantItem, CallParticipantKey, CallView, ParticipantVideoBinding,
     RoomParticipantItem, VoiceRoomView,

@@ -164,7 +164,10 @@ fn a_problem_replaces_the_talkers_and_the_name() {
     }
     state.step(Event::ClientPosted(Some(call.clone())), t0);
     assert_eq!(call_pill(&state, None).problem, Some(Problem::Weak));
-    assert!(!Problem::Weak.ringed(), "nothing is under way: no ring");
+    assert!(
+        !Problem::Weak.is_under_way(),
+        "nothing is under way: no ring"
+    );
     if let ClientCall::Active(view) = &mut call {
         view.connection_quality = Some(ConnectionQuality::Good);
     }

@@ -35,8 +35,14 @@ private final class CountingDevice: CallDevice {
             try await eventually { call.data?.place == place }
             #expect(device.hasSound)
             #expect(call.after(place) == nil)
+            try await eventually { call.people.people.count == 1 }
+            #expect(call.people.people.first?.isYou == true)
+            // The proof's engine never reaches anybody.
+            #expect(call.trouble == .connecting)
 
             call.leave()
+            #expect(call.people.people.isEmpty)
+            #expect(call.trouble == nil)
             try await eventually { call.after(place)?.retry == .rejoin }
             #expect(call.after(place)?.setback == nil)
             #expect(!device.hasSound)

@@ -189,7 +189,12 @@ fn leaving_forgets_someone_and_a_new_attempt_starts_over() {
 }
 
 /// A watched room on `channel` where `talking` are selected and `muted` are muted.
-fn room(channel: u128, people: &[u128], talking: &[u128], muted: &[u128]) -> VoiceRoomView {
+pub(in crate::calls) fn room(
+    channel: u128,
+    people: &[u128],
+    talking: &[u128],
+    muted: &[u128],
+) -> VoiceRoomView {
     VoiceRoomView {
         channel: user(channel),
         participants: people

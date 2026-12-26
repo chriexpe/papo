@@ -29,6 +29,7 @@ import XCTest
         try see("channels again", named("channel-row"))
         named("channel-row").tap()
         try sendWithTheReturnKey()
+        try findTheGifsBesideTheEmoji()
         try comeBackToAPlace()
     }
 
@@ -96,6 +97,9 @@ import XCTest
         let sends = app.switches["Enter to send, The keyboard’s return key sends"]
         try see("conversations", sends)
         turn(sends, to: "1")
+        turn(
+            app.switches["Separate GIF button, Beside the emoji button, not inside its panel"],
+            to: "0")
         turn(app.switches["Open at the newest message, Off, you return where you left"], to: "0")
         app.swipeUp()
         keep("media")
@@ -129,6 +133,17 @@ import XCTest
         keep("return key that sends")
         app.typeText("\n")
         try see("sent message", message("Sent by the return key"))
+    }
+
+    private func findTheGifsBesideTheEmoji() throws {
+        XCTAssertFalse(named("gifs").exists, "one button for both")
+        named("emoji").tap()
+        let part = app.buttons["GIFs"]
+        try see("panel with two parts", part)
+        part.tap()
+        try see("GIFs in the panel of the emoji", named("gif-list"))
+        named("emoji").tap()
+        XCTAssert(part.waitForNonExistence(timeout: patience), "the panel closes")
     }
 
     private func comeBackToAPlace() throws {

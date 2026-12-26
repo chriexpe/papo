@@ -18,6 +18,11 @@ public final class DeviceSettings {
         didSet { keep(offersVoiceMessages, as: .offersVoiceMessages) }
     }
 
+    /// Whether GIFs have a button of their own in the field, and not a place in the emoji's panel.
+    public var separatesGifButton: Bool {
+        didSet { keep(separatesGifButton, as: .separatesGifButton) }
+    }
+
     /// Whether a conversation opens at its newest message, and not where the person left it.
     public var opensAtNewest: Bool { didSet { keep(opensAtNewest, as: .opensAtNewest) } }
 
@@ -60,6 +65,7 @@ public final class DeviceSettings {
     private enum Key: String {
         case sendsOnReturn = "settings.sendsOnReturn"
         case offersVoiceMessages = "settings.offersVoiceMessages"
+        case separatesGifButton = "settings.separatesGifButton"
         case opensAtNewest = "settings.opensAtNewest"
         case showsHourglass = "settings.showsHourglass"
         case anonymizesAttachments = "settings.anonymizesAttachments"
@@ -79,6 +85,7 @@ public final class DeviceSettings {
         self.store = store
         sendsOnReturn = store.choice(Key.sendsOnReturn.rawValue) ?? false
         offersVoiceMessages = store.choice(Key.offersVoiceMessages.rawValue) ?? true
+        separatesGifButton = store.choice(Key.separatesGifButton.rawValue) ?? true
         opensAtNewest = store.choice(Key.opensAtNewest.rawValue) ?? true
         showsHourglass = store.choice(Key.showsHourglass.rawValue) ?? true
         anonymizesAttachments = store.choice(Key.anonymizesAttachments.rawValue) ?? false

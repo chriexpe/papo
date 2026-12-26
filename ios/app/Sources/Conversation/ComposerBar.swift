@@ -20,7 +20,7 @@ struct ComposerBar<Subject: View>: View {
     let isWriting: Binding<Bool>
     /// Set to the message that what is written is about, for the list to light it.
     @Binding var target: String?
-    /// The panel over this, with every emoji.
+    /// The panel over this, with every emoji and GIFs.
     let panel: ComposerPanel
     /// What stands over the field.
     @ViewBuilder let subject: Subject
@@ -46,11 +46,16 @@ struct ComposerBar<Subject: View>: View {
                 if isRecording {
                     RecorderField(recorder: model.voice)
                 } else {
-                    MessageField(
-                        composer: composer, account: account, hint: hint, isWriting: isWriting,
-                        returned: returned)
-                    EmojiButton(
-                        panel: panel, isWriting: isWriting, offersGifs: composer.edit == nil)
+                    let choice = model.pickerChoice(for: composer)
+                    FieldWithButtons(
+                        makesRoom: choice == .apart,
+                        breaksLine: composer.text.text.contains(where: \.isNewline)
+                    ) {
+                        MessageField(
+                            composer: composer, account: account, hint: hint,
+                            isWriting: isWriting, returned: returned)
+                        PickerButtons(panel: panel, isWriting: isWriting, choice: choice)
+                    }
                 }
                 if let edit = composer.edit {
                     SaveButton(

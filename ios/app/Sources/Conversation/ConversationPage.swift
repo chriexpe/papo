@@ -232,7 +232,7 @@ struct ConversationPage: View {
                 }
                 .composerPanel(
                     panel, on: page, isWriting: $isWriting,
-                    name: composer.edit == nil ? "Emoji and GIFs" : "Emoji"
+                    name: model.pickerName(for: composer, at: panel.part)
                 ) {
                     ComposerPicker(
                         composer: composer, account: account, panel: panel, isSearching: $0,

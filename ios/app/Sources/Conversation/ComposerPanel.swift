@@ -8,6 +8,8 @@ import SwiftUI
 @Observable
 final class ComposerPanel {
     fileprivate var state = PanelRoom.Panel.closed
+    /// What it shows, of the things it has.
+    var part = PickerPart.emoji
 
     var isOpen: Bool { state != .closed }
     /// Whether it lies on the messages.
@@ -15,7 +17,10 @@ final class ComposerPanel {
 
     fileprivate static let motion = Animation.smooth(duration: 0.35)
 
-    func open() {
+    /// Shows another part at once when it is open already, as high as it is.
+    func open(at part: PickerPart) {
+        self.part = part
+        guard !isOpen else { return }
         withAnimation(Self.motion) { state = .low }
     }
 

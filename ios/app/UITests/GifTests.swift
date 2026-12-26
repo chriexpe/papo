@@ -27,6 +27,8 @@ import XCTest
         app.typeText("Later")
         try sendTheFavorite()
         try lookAtTheOnesSentLately()
+        try changeBetweenTheButtons()
+        try writeMoreThanALine()
     }
 
     private func keepTheGif() throws {
@@ -68,15 +70,33 @@ import XCTest
         recent.tap()
         expect("the other list shows") { recent.isSelected }
         try see("GIFs sent lately", tile)
-        named("emoji").tap()
+        named("gifs").tap()
         XCTAssert(tile.waitForNonExistence(timeout: patience), "the panel closes")
     }
 
-    private func openTheGifs() throws {
+    private func changeBetweenTheButtons() throws {
+        try openTheGifs()
         named("emoji").tap()
-        let part = app.buttons["GIFs"]
-        try see("panel with two parts", part)
-        part.tap()
+        try see("emoji in the place of the GIFs", named("emoji-search"))
+        XCTAssertFalse(tile.exists, "one shows at a time")
+        named("emoji").tap()
+        XCTAssert(named("emoji-search").waitForNonExistence(timeout: patience), "it closes")
+    }
+
+    private func writeMoreThanALine() throws {
+        let (field, button) = (named("message"), named("gifs"))
+        XCTAssertLessThan(button.frame.minY, field.frame.maxY, "one line is beside the buttons")
+        write(" than the words that fit into one line beside the two buttons", in: field)
+        expect("the buttons go under a longer text") {
+            button.frame.minY >= field.frame.maxY - 1
+        }
+        keep("buttons under a longer text")
+        XCTAssert(app.keyboards.firstMatch.exists, "the keyboard stays")
+    }
+
+    private func openTheGifs() throws {
+        named("gifs").tap()
+        try see("panel with GIFs", named("gif-list"))
     }
 
     /// Those in messages.

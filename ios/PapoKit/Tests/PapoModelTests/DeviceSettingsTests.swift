@@ -13,7 +13,7 @@ import Testing
             #expect(settings.showsHourglass && settings.opensAtNewest && settings.animatesPictures)
             #expect(!settings.sendsOnReturn && !settings.showsDescription)
             #expect(!settings.anonymizesAttachments && settings.offersVoiceMessages)
-            #expect(settings.cardLinks == .inCard)
+            #expect(settings.cardLinks == .inCard && settings.separatesGifButton)
             // The SDK's own, which it starts with.
             #expect(settings.videoSpace.bytes == 512 * 1024 * 1024)
         }
@@ -26,6 +26,7 @@ import Testing
             before.opensAtNewest = false
             before.animatesPictures = false
             before.offersVoiceMessages = false
+            before.separatesGifButton = false
             before.sendsOnReturn = true
             before.showsDescription = true
             before.anonymizesAttachments = true
@@ -34,7 +35,7 @@ import Testing
             let after = DeviceSettings(store: store)
             #expect(!after.showsHourglass && !after.opensAtNewest && !after.animatesPictures)
             #expect(after.sendsOnReturn && after.showsDescription && after.anonymizesAttachments)
-            #expect(!after.offersVoiceMessages)
+            #expect(!after.offersVoiceMessages && !after.separatesGifButton)
             #expect(after.videoSpace == .none && after.cardLinks == .oneLine)
         }
     }

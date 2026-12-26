@@ -32,7 +32,7 @@ enum Setting: Hashable, CaseIterable {
     case presence, photo, banner, displayName, statusMessage, about, typingPhrase
     case blockedPeople, anonymizesAttachments, sessions, changePassword, signOut
     case theme, accent, background, highlights, messageSpacing, groupsMessages, textSize
-    case sendsOnReturn, voiceMessages, mentionsWhenReplying
+    case sendsOnReturn, voiceMessages, separatesGifButton, mentionsWhenReplying
     case opensAtNewest, showsTimes, showsAvatars, showsHourglass, showsDescription
     case animatesPictures, videoSpace, cardLinks
     case inputVolume, microphoneLevel, testsMicrophone, inputMode, automaticSensitivity, sensitivity
@@ -48,9 +48,9 @@ enum Setting: Hashable, CaseIterable {
         case .blockedPeople, .anonymizesAttachments, .sessions, .changePassword, .signOut: .privacy
         case .theme, .accent, .background, .highlights, .messageSpacing, .groupsMessages, .textSize:
             .appearance
-        case .sendsOnReturn, .voiceMessages, .mentionsWhenReplying, .opensAtNewest, .showsTimes,
-            .showsAvatars, .showsHourglass, .showsDescription, .animatesPictures, .videoSpace,
-            .cardLinks:
+        case .sendsOnReturn, .voiceMessages, .separatesGifButton, .mentionsWhenReplying,
+            .opensAtNewest, .showsTimes, .showsAvatars, .showsHourglass, .showsDescription,
+            .animatesPictures, .videoSpace, .cardLinks:
             .conversations
         case .inputVolume, .microphoneLevel, .testsMicrophone, .inputMode, .automaticSensitivity,
             .sensitivity, .releaseDelay, .talkSide, .noiseSuppression, .noiseLevel,
@@ -84,6 +84,7 @@ enum Setting: Hashable, CaseIterable {
         case .textSize: String(localized: "Text size")
         case .sendsOnReturn: String(localized: "Enter to send")
         case .voiceMessages: String(localized: "Voice messages")
+        case .separatesGifButton: String(localized: "Separate GIF button")
         case .mentionsWhenReplying: String(localized: "Mention when replying")
         case .opensAtNewest: String(localized: "Open at the newest message")
         case .showsTimes: String(localized: "Show times")
@@ -129,6 +130,7 @@ enum Setting: Hashable, CaseIterable {
         case .highlights: String(localized: "Colours of mentions and replies")
         case .sendsOnReturn: String(localized: "The keyboard’s return key sends")
         case .voiceMessages: String(localized: "The mic beside an empty message field")
+        case .separatesGifButton: String(localized: "Beside the emoji button, not inside its panel")
         case .opensAtNewest: String(localized: "Off, you return where you left")
         case .showsHourglass: String(localized: "Blocks of skipped messages")
         case .showsDescription: String(localized: "Shows for six seconds")

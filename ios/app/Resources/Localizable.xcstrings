@@ -1272,6 +1272,16 @@
         }
       }
     },
+    "Beside the emoji button, not inside its panel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao lado do botão de emojis, e não dentro do painel dele"
+          }
+        }
+      }
+    },
     "Block" : {
       "localizations" : {
         "pt-BR" : {
@@ -6449,6 +6459,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sensibilidade"
+          }
+        }
+      }
+    },
+    "Separate GIF button" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botão de GIF separado"
           }
         }
       }

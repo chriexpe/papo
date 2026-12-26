@@ -17,6 +17,8 @@ struct ConversationSettings: View {
                     .settingsRow(.sendsOnReturn)
                 Toggle(isOn: $settings.offersVoiceMessages) { SettingsLabel(.voiceMessages) }
                     .settingsRow(.voiceMessages)
+                Toggle(isOn: $settings.separatesGifButton) { SettingsLabel(.separatesGifButton) }
+                    .settingsRow(.separatesGifButton)
                 ReplyMentionRow(account: account).settingsRow(.mentionsWhenReplying)
             }
             Section("In the conversation") {

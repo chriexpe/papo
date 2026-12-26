@@ -6,6 +6,7 @@ import SwiftUI
 
 struct Channels: View {
     let account: OpenAccount
+    let openPerson: (PeopleShown) -> Void
 
     var body: some View {
         let sections = account.channels.channels.sections
@@ -28,6 +29,10 @@ struct Channels: View {
             }
             ForEach(section.channels, id: \.id) { channel in
                 ChannelRow(account: account, channel: channel)
+                if channel.kind == .voice {
+                    VoiceChannelPeople(
+                        account: account, channel: channel, openPerson: openPerson)
+                }
             }
         }
     }

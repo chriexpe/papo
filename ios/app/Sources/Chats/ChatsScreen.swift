@@ -10,12 +10,14 @@ struct ChatsScreen: View {
     /// What `standing` is about.
     @State private var followed: Subject?
     @State private var sheet: ServerSheet?
+    @State private var people: PeopleShown?
 
     var body: some View {
         // One view whatever is in it, so that a change of content closes no sheet.
         ZStack { content }
             .toolbarVisibility(.hidden, for: .navigationBar)
             .serverSheet($sheet)
+            .peoplePanel($people)
             .task(id: subject) { await followStanding() }
     }
 
@@ -40,7 +42,7 @@ struct ChatsScreen: View {
             PlaceList {
                 ServerTitle(face: model.face(of: server), sheet: $sheet)
             } content: {
-                Channels(account: account)
+                Channels(account: account) { people = $0 }
             }
             // Another account's list starts at its top.
             .id(account.id)

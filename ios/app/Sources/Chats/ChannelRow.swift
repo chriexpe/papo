@@ -1,6 +1,5 @@
-//! A channel in Chats. A tap opens it at its messages, also a voice channel, which is a channel like
-//! any other with a call besides. A swipe and holding it offer the same: marking it as read, and
-//! muting it.
+//! A channel in Chats. A tap opens it: a text channel at its messages, and a voice channel at its call,
+//! which nobody joins by that. A swipe and holding it offer the same: marking it as read, and muting it.
 
 import PapoFFI
 import PapoModel
@@ -50,10 +49,10 @@ struct ChannelRow: View {
 
     private var content: some View {
         Row(
-            name: channel.name ?? String(localized: "Unnamed"), line: channel.topic ?? "",
+            name: channel.name ?? String(localized: "Unnamed"), line: line,
             unread: hasUnread && !isMuted, colour: .primary.opacity(isMuted ? 0.55 : 1)
         ) {
-            ChannelIcon(kind: channel.kind)
+            ChannelIcon(kind: channel.kind, isHere: isHere)
         } mark: {
             if isMuted {
                 Image(decorative: "bell-off")
@@ -61,10 +60,36 @@ struct ChannelRow: View {
                     .frame(width: 18, height: 18)
                     .foregroundStyle(Color.papoMuted)
                     .spoken(as: "Muted")
+            } else if channel.badge.count == nil, peopleInCall > 0 {
+                Text(peopleInCall, format: .number)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.papoMuted)
+                    .accessibilityLabel("\(peopleInCall) in the call")
             } else {
                 UnreadMark(badge: channel.badge)
             }
         }
+        .background(
+            isHere ? Color.papoSelected : .clear, in: .rect(cornerRadius: 14, style: .continuous))
+    }
+
+    private var place: CallPlace { CallPlace(account: account.id, channelId: channel.id) }
+
+    /// Whether the person is in its call.
+    private var isHere: Bool { model.call.place == place }
+
+    private var peopleInCall: Int {
+        guard channel.kind == .voice else { return 0 }
+        return model.call.people(in: place, of: account.rooms)?.people.count ?? 0
+    }
+
+    private var line: String {
+        if isHere { return String(localized: "You are here") }
+        if let topic = channel.topic, !topic.isEmpty { return topic }
+        // Without a connection nobody knows.
+        let isKnown = account.rooms.access(to: channel.id) != .unknown
+        guard channel.kind == .voice, isKnown, peopleInCall == 0 else { return "" }
+        return String(localized: "Nobody’s in the call")
     }
 
     @ViewBuilder private var spokenActions: some View {
@@ -87,6 +112,8 @@ struct ChannelRow: View {
 
 struct ChannelIcon: View {
     let kind: FfiChannelKind
+    /// Whether the person is in its call.
+    var isHere = false
 
     var body: some View {
         if kind == .voice {
@@ -98,7 +125,7 @@ struct ChannelIcon: View {
 
     private func tile(_ image: Image) -> some View {
         image
-            .foregroundStyle(Color.papoMuted)
+            .foregroundStyle(isHere ? Color.papoAvailable : .papoMuted)
             .frame(width: 44, height: 44)
             .background(Color.papoTile, in: .rect(cornerRadius: 14, style: .continuous))
     }

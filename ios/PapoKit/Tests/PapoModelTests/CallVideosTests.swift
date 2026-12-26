@@ -41,4 +41,27 @@ import Testing
             #expect(call.videos.featured?.kind == .screen)
         }
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aScreenShowsBesideMessagesByItselfAndACameraWhenAskedFor() async throws {
+        try await withCall { call, _, place, proof in
+            let videos = call.videos
+            try await proof.seat(2, showsCamera: true)
+            await call.join(place, with: .speaking)
+            try await eventually { videos.featured != nil }
+            #expect(videos.besideMessages == nil)
+            videos.unfoldBesideMessages()
+            #expect(videos.besideMessages == videos.featured)
+            videos.foldBesideMessages()
+            #expect(videos.besideMessages == nil)
+
+            try await proof.seat(3, sharesScreen: true)
+            try await eventually { videos.besideMessages?.kind == .screen }
+            videos.foldBesideMessages()
+            #expect(videos.besideMessages == nil)
+            // The next screen is another matter.
+            try await proof.seat(4, sharesScreen: true)
+            try await eventually { videos.besideMessages?.kind == .screen }
+        }
+    }
 }

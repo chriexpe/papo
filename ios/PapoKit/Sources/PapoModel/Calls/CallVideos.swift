@@ -16,6 +16,11 @@ public final class CallVideos {
     /// What the person holds on to. Nobody who talks takes its place.
     public private(set) var pinned: FfiTileKey?
 
+    /// The person asked for the one that stands out while they read.
+    private var isAskedFor = false
+    /// The screen that they want away while they read.
+    private var folded: FfiTileKey?
+
     @ObservationIgnored let talkers: FfiTalkers
     private let client: FfiClient
     @ObservationIgnored private let spotlight = FfiSpotlight()
@@ -39,6 +44,22 @@ public final class CallVideos {
     public func pin(_ tile: FfiTileKey?) {
         pinned = tile
         look()
+    }
+
+    /// The one that shows over a conversation: a screen by itself until it is folded away, a camera only
+    /// when the person asked for it.
+    public var besideMessages: FfiTileKey? {
+        guard let featured else { return nil }
+        let comesByItself = featured.kind == .screen && featured != folded
+        return isAskedFor || comesByItself ? featured : nil
+    }
+
+    public func unfoldBesideMessages() {
+        (isAskedFor, folded) = (true, nil)
+    }
+
+    public func foldBesideMessages() {
+        (isAskedFor, folded) = (false, featured)
     }
 
     /// Has the server send these to a place that shows them, for as long as it says nothing else. What
@@ -75,6 +96,8 @@ public final class CallVideos {
         if !tiles.isEmpty { tiles = [] }
         if pinned != nil { pinned = nil }
         if featured != nil { featured = nil }
+        if isAskedFor { isAskedFor = false }
+        if folded != nil { folded = nil }
     }
 
     private func look() {

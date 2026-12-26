@@ -51,7 +51,7 @@ private struct RunningCallRow: View {
             .padding(.trailing, 7)
             .frame(minHeight: CallRow.height)
             if isUnfolded {
-                CallActions(place: place) {
+                CallActions {
                     withAnimation(.callMotion) { isUnfolded = false }
                 }
                 .transition(.blurReplace)

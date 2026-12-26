@@ -3194,6 +3194,16 @@
         }
       }
     },
+    "Fold the video away" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recolher o vídeo"
+          }
+        }
+      }
+    },
     "Follow the system" : {
       "comment" : "A theme that is light or dark as the iPhone is",
       "localizations" : {
@@ -6858,6 +6868,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar horários"
+          }
+        }
+      }
+    },
+    "Show video" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar vídeo"
           }
         }
       }

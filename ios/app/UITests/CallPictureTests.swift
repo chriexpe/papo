@@ -23,6 +23,7 @@ import XCTest
         try await seeCamerasSideBySide(on: server)
         try await makeOneLarge(on: server)
         try await seeAScreen(on: server)
+        try await readBesideAScreenAndACamera(on: server)
         try await seeManyPeople(on: server)
         try showThemselves()
         named("call-leave").tap()
@@ -80,6 +81,31 @@ import XCTest
             self.row("call-tile", saying: "sharing a screen").isSelected
         }
         try await settle("a screen is large")
+    }
+
+    /// The screen comes by itself, and a camera when it is asked for.
+    private func readBesideAScreenAndACamera(on server: LoopbackServer) async throws {
+        app.buttons["Chat"].firstMatch.tap()
+        try see("a screen over the messages", named("call-video"))
+        try await settle("a screen over the messages, with its picture")
+        write("I can see it", in: named("message"))
+        try await settle("a screen while something is written")
+        named("call-video-fold").tap()
+        XCTAssert(named("call-video").waitForNonExistence(timeout: patience), "it folds away")
+        named("call-capsule").tap()
+        try see("the row of the call", named("call-row"))
+
+        try await server.seat(3, showsCamera: true)
+        XCTAssertFalse(named("call-video").exists, "a camera does not come by itself")
+        named("call-row").tap()
+        try see("what can be done about the call", named("call-show-video"))
+        named("call-show-video").tap()
+        try see("a camera over the messages", named("call-video"))
+        try await settle("a camera over the messages, with its picture")
+        named("call-video").tap()
+        try see("back at the call", named("call-camera"))
+        try await server.seat(3, showsCamera: true, sharesScreen: true)
+        try see("the screen again", row("call-tile", saying: "sharing a screen"))
     }
 
     private func seeManyPeople(on server: LoopbackServer) async throws {

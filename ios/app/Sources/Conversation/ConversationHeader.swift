@@ -1,6 +1,7 @@
 //! What lies over the top of a conversation: the pill with its title, out of which its search grows,
 //! and under it the call that runs and why its server cannot be reached.
 
+import PapoFFI
 import PapoModel
 import SwiftUI
 
@@ -35,6 +36,24 @@ struct ConversationHeader: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            top
+            // Lies over the messages without covering more of them than itself.
+            if let video, video.kind == .camera {
+                CallCameraCard(tile: video)
+                    .padding(.trailing, 12)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .transition(.blurReplace)
+            }
+        }
+        .animation(.callMotion, value: video)
+        .environment(\.showsCallVideo, true)
+    }
+
+    /// What of the call shows here, unless the search has the room.
+    private var video: FfiTileKey? { search.isOpen ? nil : model.call.videos.besideMessages }
+
+    private var top: some View {
+        VStack(spacing: 0) {
             // The search fills the room down to the keyboard.
             TopPill(showsCall: !isCallFolded && !search.isOpen) {
                 if search.isOpen, let subject {
@@ -43,21 +62,13 @@ struct ConversationHeader: View {
                         open: openHit
                     )
                     .transition(.blurReplace)
-                } else if let sides {
-                    VoiceChannelTitle(
-                        account: account, sides: sides, unfoldCall: unfoldCall, back: back
-                    ) {
-                        ConversationTools(
-                            showSearch: canBeSearched ? { showSearch() } : nil,
-                            showPins: isGone ? nil : showPins, showPeople: showPeople)
-                    }
-                    .transition(.blurReplace)
                 } else {
-                    ConversationTitle(
-                        subject: subject, topicShown: $topicShown, unfoldCall: unfoldCall,
-                        showSearch: canBeSearched ? { showSearch() } : nil,
-                        showPins: isGone ? nil : showPins, showPeople: showPeople, back: back
-                    )
+                    VStack(spacing: 0) {
+                        title
+                        if let video, video.kind == .screen {
+                            CallScreenInPill(tile: video).transition(.blurReplace)
+                        }
+                    }
                     .transition(.blurReplace)
                 }
             }
@@ -81,6 +92,23 @@ struct ConversationHeader: View {
         }
         .onChange(of: isAway) {
             if !isAway { isCallReopened = false }
+        }
+    }
+
+    @ViewBuilder private var title: some View {
+        if let sides {
+            VoiceChannelTitle(
+                account: account, sides: sides, unfoldCall: unfoldCall, back: back
+            ) {
+                ConversationTools(
+                    showSearch: canBeSearched ? { showSearch() } : nil,
+                    showPins: isGone ? nil : showPins, showPeople: showPeople)
+            }
+        } else {
+            ConversationTitle(
+                subject: subject, topicShown: $topicShown, unfoldCall: unfoldCall,
+                showSearch: canBeSearched ? { showSearch() } : nil,
+                showPins: isGone ? nil : showPins, showPeople: showPeople, back: back)
         }
     }
 

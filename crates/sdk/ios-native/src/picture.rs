@@ -4,7 +4,7 @@
 
 use papo_call::{ColourMatrix, ColourRange, CpuVideoDestination, CpuVideoFrameLease, Nv12Planes};
 use papo_ffi::{call_native::FfiVideoDestination, calls::FfiCall};
-use papo_sdk::{VideoDestinationId, VideoTarget};
+use papo_sdk::{Uuid, VideoDestinationId, VideoKind, VideoTarget};
 use std::{
     ffi::c_void,
     ptr,
@@ -73,6 +73,16 @@ impl Drop for Screen {
 pub fn for_call(call: &FfiCall, target: VideoTarget, screen: Screen) -> Arc<FfiVideoDestination> {
     let (native, released) = destination(target, screen);
     FfiVideoDestination::for_call(native, call.native_handle(), released)
+}
+
+/// A destination for the camera while it is tested outside of a call, released as `for_call`'s is.
+pub fn for_preview(screen: Screen) -> Arc<FfiVideoDestination> {
+    let target = VideoTarget {
+        participant: Uuid::nil(),
+        kind: VideoKind::Camera,
+    };
+    let (native, released) = destination(target, screen);
+    FfiVideoDestination::for_preview(native, released)
 }
 
 fn destination(
@@ -190,7 +200,7 @@ fn copied_rows(
 mod tests {
     use super::*;
     use gstreamer as gst;
-    use papo_sdk::{Uuid, VideoDestination, VideoKind};
+    use papo_sdk::VideoDestination;
     use std::sync::atomic::{AtomicBool, AtomicUsize};
 
     const WIDTH: usize = 4;

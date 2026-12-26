@@ -17,7 +17,7 @@ pub use call_proof::papo_ios_call_proof;
 
 #[cfg(feature = "integration-proof")]
 use papo_ffi::production_proof::{FfiProductionProof, FfiProofServer};
-use papo_ffi::{FfiNativeServices, calls::FfiCall};
+use papo_ffi::{FfiNativeServices, call_native::FfiVideoDestination, calls::FfiCall};
 use papo_sdk::{VideoKind, VideoTarget};
 use std::{
     ffi::{CStr, c_char},
@@ -107,17 +107,22 @@ pub unsafe extern "C" fn papo_ios_call_picture(
                 VideoKind::Camera
             },
         };
-        let destination = picture::for_call(&call, target, screen);
-        Some(
-            <papo_ffi::call_native::FfiVideoDestination as FfiConverterArc<papo_ffi::UniFfiTag>>::lower(
-                destination,
-            )
-            .as_raw(),
-        )
+        Some(lowered(picture::for_call(&call, target, screen)))
     }))
     .ok()
     .flatten()
     .unwrap_or(0)
+}
+
+/// Returns an owned `FfiVideoDestination` handle, as `papo_ios_call_picture` does, for a test of the
+/// camera outside of a call.
+#[unsafe(no_mangle)]
+pub extern "C" fn papo_ios_preview_picture(screen: picture::Screen) -> u64 {
+    catch_unwind(AssertUnwindSafe(|| lowered(picture::for_preview(screen)))).unwrap_or(0)
+}
+
+fn lowered(destination: Arc<FfiVideoDestination>) -> u64 {
+    <FfiVideoDestination as FfiConverterArc<papo_ffi::UniFfiTag>>::lower(destination).as_raw()
 }
 
 /// Has this image's media answer the calls of the proof's primary server until it shuts down.

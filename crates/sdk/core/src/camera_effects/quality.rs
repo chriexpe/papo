@@ -19,7 +19,7 @@ pub enum CameraEffectQuality {
 
 impl Default for CameraEffectQuality {
     fn default() -> Self {
-        if cfg!(target_os = "android") {
+        if cfg!(any(target_os = "android", target_os = "ios")) {
             Self::Light
         } else {
             Self::Auto
@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn missing_or_corrupt_preferences_use_the_platform_default() {
-        let default = if cfg!(target_os = "android") {
+        let default = if cfg!(any(target_os = "android", target_os = "ios")) {
             Quality::Light
         } else {
             Quality::Auto

@@ -1,6 +1,7 @@
-//! A person sets how calls hear them: tests the microphone and the speaker, turns to push to talk,
-//! finds it all as they left it when the app starts anew, and holds the button in a call. Whether anything is heard is not for here: the
-//! Macs that run this may have no microphone and no speaker.
+//! A person sets how calls see and hear them: picks a background, tests the camera, the microphone and
+//! the speaker, turns to push to talk, finds it all as they left it when the app starts anew, and holds
+//! the button in a call. Whether anything is heard is not for here: the Macs that run this may have no
+//! microphone and no speaker.
 
 import XCTest
 
@@ -14,6 +15,9 @@ import XCTest
         try signIn(at: server)
 
         try openVoiceSettings()
+        try chooseABackground()
+        try testCamera()
+        scroll(to: choice("Input mode"), isBelow: true)
         XCTAssert(has("Voice activity", chosen: "Input mode"), "speaking is enough")
         XCTAssertFalse(row("setting-slider", saying: "Release delay").exists)
         try testMicrophone()
@@ -26,6 +30,8 @@ import XCTest
         app.terminate()
         app.launch()
         try openVoiceSettings()
+        expect("the background is kept") { self.backdrop("Dusk").isSelected }
+        scroll(to: choice("Input mode"), isBelow: true)
         XCTAssert(has("Push to talk", chosen: "Input mode"), "the mode is kept")
         goToTheEnd()
         try see("kept settings", joinsSilent)
@@ -63,8 +69,37 @@ import XCTest
         named("you").tap()
         try see("you", row("settings-place", saying: "Voice and video"))
         row("settings-place", saying: "Voice and video").tap()
-        try see("voice and video", choice("Input mode"))
+        try see("voice and video", named("test-camera"))
     }
+
+    private func chooseABackground() throws {
+        let hills = backdrop("Hills")
+        try see("backgrounds of the camera", hills)
+        expect("there is none at first") { self.backdrop("Off").isSelected }
+        hills.tap()
+        expect("Hills is chosen") { hills.isSelected && !self.backdrop("Off").isSelected }
+        backdrop("Blur").tap()
+        let strength = row("setting-slider", saying: "Blur strength")
+        XCTAssert(strength.waitForExistence(timeout: patience), "the blur has a strength")
+        scroll(to: strength, isBelow: true)
+        strength.adjust(toNormalizedSliderPosition: 0.9)
+        expect("it is stronger") { strength.value as? String != "55%" }
+        keep("a strong blur")
+        backdrop("Dusk").tap()
+        XCTAssert(strength.waitForNonExistence(timeout: patience), "only the blur has one")
+    }
+
+    /// A Mac has no camera for the iPhone it plays.
+    private func testCamera() throws {
+        let test = named("test-camera")
+        if !test.isHittable { scroll(to: test) }
+        test.tap()
+        allowTheCamera()
+        try see("the camera did not start", named("feedback"))
+        XCTAssertEqual(test.label.hasPrefix("Test camera"), true, "it can be tried again")
+    }
+
+    private func backdrop(_ name: String) -> XCUIElement { named("backdrop", labelled: name) }
 
     private func testMicrophone() throws {
         let test = named("test-microphone")
@@ -75,7 +110,8 @@ import XCTest
         keep("microphone is tested")
         test.tap()
         expect("the test is over") { test.label == "Test microphone" }
-        XCTAssertFalse(named("feedback").exists, "nothing went wrong")
+        XCTAssertFalse(
+            row("feedback", saying: "microphone").exists, "nothing went wrong")
     }
 
     private func choosePushToTalk() throws {
@@ -100,7 +136,7 @@ import XCTest
 
     /// How many rows there are depends on what the engine has on this Mac.
     private func goToTheEnd() {
-        for _ in 1...4 where !(joinsSilent.exists && joinsSilent.isHittable) { app.swipeUp() }
+        for _ in 1...6 where !(joinsSilent.exists && joinsSilent.isHittable) { app.swipeUp() }
     }
 
     /// It is offered only while its row is there.

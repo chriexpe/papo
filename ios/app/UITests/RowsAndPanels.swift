@@ -34,6 +34,23 @@ extension Journey {
         expect("\(control.label) is \(value)") { control.value as? String == value }
     }
 
+    /// Moves the page until `element` is a little below the middle. The finger stands still before it lets
+    /// go, so that the page stays there. `isBelow` is where to look for it while its row is too far away
+    /// to exist.
+    func scroll(to element: XCUIElement, isBelow: Bool = false) {
+        let goal = app.frame.height * 0.55
+        for _ in 1...12 {
+            let way = element.exists ? goal - element.frame.midY : isBelow ? -300 : 300
+            if abs(way) < 40 { return }
+            let start = app.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: way > 0 ? 0.3 : 0.65))
+            let end = start.withOffset(CGVector(dx: 0, dy: min(max(way, -300), 300)))
+            start.press(
+                forDuration: 0.05, thenDragTo: end, withVelocity: .default,
+                thenHoldForDuration: 0.2)
+        }
+    }
+
     func closePanel() {
         named("panel-close").tap()
         XCTAssert(

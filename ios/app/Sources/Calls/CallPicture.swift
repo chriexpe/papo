@@ -16,20 +16,49 @@ final class CallPicture {
     private(set) var isStuck = false
 
     @ObservationIgnored let layer = AVSampleBufferDisplayLayer()
-    @ObservationIgnored private var destination: FfiVideoDestination?
+    @ObservationIgnored private(set) var destination: FfiVideoDestination?
     @ObservationIgnored private var frames: CallFrames?
     /// The place in the app that has it, also while the window over other apps shows it.
     @ObservationIgnored private weak var home: CallPictureView.Holder?
     @ObservationIgnored private var isFloating = false
-    private let call: FfiCall
-    private let tile: FfiTileKey
-    private let isOwn: Bool
+    /// Whether it is somebody's camera, which comes over the network and never stands still.
+    @ObservationIgnored private var isAlwaysMoving = false
+    @ObservationIgnored private var unbind: () -> Void = {}
+
+    /// Of a test of the camera outside of a call. Nil when the engine has no place for it.
+    init?() {
+        guard open(papo_ios_preview_picture) else { return nil }
+    }
 
     /// Nil when the call is over.
     ///
     /// The own camera's picture comes from the camera itself, and not over the network.
     init?(of tile: FfiTileKey, isOwn: Bool, in call: FfiCall) {
-        (self.tile, self.isOwn, self.call) = (tile, isOwn, call)
+        let isOpen = open { screen in
+            tile.userId.withCString { user in
+                papo_ios_call_picture(
+                    FfiConverterTypeFfiCall_lower(call), user, tile.kind == .screen, screen)
+            }
+        }
+        guard isOpen, let destination else { return nil }
+        do {
+            if isOwn {
+                try call.bindLocalPreview(destination: destination)
+                unbind = { try? call.unbindLocalPreview() }
+            } else {
+                try call.bindVideo(
+                    userId: tile.userId, kind: tile.kind, destination: destination)
+                unbind = { try? call.unbindVideo(userId: tile.userId, kind: tile.kind) }
+            }
+        } catch {
+            destination.release()
+            return nil
+        }
+        isAlwaysMoving = !isOwn && tile.kind == .camera
+    }
+
+    /// Has the engine make a destination that draws on the layer.
+    private func open(_ make: (PapoScreen) -> UInt64) -> Bool {
         layer.videoGravity = .resizeAspect
         let frames = CallFrames(renderer: layer.sampleBufferRenderer) { [weak self] size in
             Task { @MainActor [weak self] in
@@ -37,36 +66,19 @@ final class CallPicture {
                 if self?.destination != nil { self?.size = size }
             }
         }
-        let handle = tile.userId.withCString { user in
-            papo_ios_call_picture(
-                FfiConverterTypeFfiCall_lower(call), user, tile.kind == .screen, frames.screen)
-        }
+        let handle = make(frames.screen)
         guard handle != 0,
             let destination = try? FfiConverterTypeFfiVideoDestination_lift(handle)
-        else { return nil }
-        do {
-            if isOwn {
-                try call.bindLocalPreview(destination: destination)
-            } else {
-                try call.bindVideo(
-                    userId: tile.userId, kind: tile.kind, destination: destination)
-            }
-        } catch {
-            destination.release()
-            return nil
-        }
+        else { return false }
         (self.destination, self.frames) = (destination, frames)
+        return true
     }
 
     /// Nothing more arrives, and what showed goes.
     func close() {
         guard let destination else { return }
         self.destination = nil
-        if isOwn {
-            try? call.unbindLocalPreview()
-        } else {
-            try? call.unbindVideo(userId: tile.userId, kind: tile.kind)
-        }
+        unbind()
         destination.release()
         layer.sampleBufferRenderer.flush(removingDisplayedImage: true)
         size = nil
@@ -79,6 +91,12 @@ final class CallPicture {
         if floats || !isFloating { holder.hold(layer) }
     }
 
+    /// `holder` is on the screen again, as when the page over it went, and nobody asks again for it.
+    fileprivate func came(back holder: CallPictureView.Holder) {
+        home = holder
+        if !isFloating { holder.hold(layer) }
+    }
+
     fileprivate func letGo(floats: Bool) {
         guard floats else { return }
         isFloating = false
@@ -87,7 +105,7 @@ final class CallPicture {
 
     /// Keeps `isStuck` right until the task is cancelled, for as long as the server sends the picture.
     func watch() async {
-        guard !isOwn, tile.kind == .camera, let frames else { return }
+        guard isAlwaysMoving, let frames else { return }
         var (last, stillFor) = (frames.shown.load(ordering: .relaxed), 0)
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
@@ -116,6 +134,7 @@ struct CallPictureView: UIViewRepresentable {
         let shown = context.coordinator
         if shown.picture !== picture { shown.picture?.letGo(floats: floats) }
         (shown.picture, shown.floats) = (picture, floats)
+        holder.returning = floats ? nil : picture
         picture.layer.videoGravity = gravity
         picture.show(in: holder, floats: floats)
     }
@@ -132,6 +151,13 @@ struct CallPictureView: UIViewRepresentable {
 
     final class Holder: UIView {
         private weak var held: CALayer?
+        /// What it takes back when it is on the screen again. Another place may have had it meanwhile.
+        fileprivate weak var returning: CallPicture?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { returning?.came(back: self) }
+        }
 
         func hold(_ picture: CALayer) {
             guard picture.superlayer !== layer else { return }

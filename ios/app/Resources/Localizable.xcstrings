@@ -834,6 +834,16 @@
         }
       }
     },
+    "Add image…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar imagem…"
+          }
+        }
+      }
+    },
     "Add my reaction" : {
       "localizations" : {
         "pt-BR" : {
@@ -1196,6 +1206,16 @@
         }
       }
     },
+    "Automatic" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automática"
+          }
+        }
+      }
+    },
     "Automatic sensitivity" : {
       "localizations" : {
         "pt-BR" : {
@@ -1301,6 +1321,16 @@
         }
       }
     },
+    "Background quality" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualidade do fundo"
+          }
+        }
+      }
+    },
     "Banner" : {
       "comment" : "The wide picture of a profile",
       "localizations" : {
@@ -1368,6 +1398,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Azul"
+          }
+        }
+      }
+    },
+    "Blur" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desfoque"
+          }
+        }
+      }
+    },
+    "Blur strength" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intensidade do desfoque"
           }
         }
       }
@@ -1478,6 +1528,16 @@
         }
       }
     },
+    "Camera background" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fundo da câmera"
+          }
+        }
+      }
+    },
     "camera on" : {
       "comment" : "Said after the name of somebody in a call",
       "localizations" : {
@@ -1578,6 +1638,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conversas"
+          }
+        }
+      }
+    },
+    "Choose a JPEG, PNG or WebP image up to 8 MB." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma imagem JPEG, PNG ou WebP de até 8 MB."
           }
         }
       }
@@ -1997,6 +2067,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível colocar a mensagem na fila"
+          }
+        }
+      }
+    },
+    "Could not save this choice. Try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar. Tente de novo."
           }
         }
       }
@@ -2972,6 +3052,16 @@
         }
       }
     },
+    "Eight images saved. Remove an unused image to add another." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oito imagens salvas. Remova uma imagem que não esteja em uso para adicionar outra."
+          }
+        }
+      }
+    },
     "Ember" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -3256,6 +3346,16 @@
         }
       }
     },
+    "Full" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máxima"
+          }
+        }
+      }
+    },
     "Full screen" : {
       "localizations" : {
         "pt-BR" : {
@@ -3525,6 +3625,16 @@
         }
       }
     },
+    "Hills" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colinas"
+          }
+        }
+      }
+    },
     "Hold for more places to pick from." : {
       "comment" : "VoiceOver: a hint for the button that picks photos and videos. Its menu has files and the camera.",
       "localizations" : {
@@ -3594,6 +3704,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Imagem"
+          }
+        }
+      }
+    },
+    "Image %lld" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem %lld"
           }
         }
       }
@@ -3938,6 +4058,16 @@
         }
       }
     },
+    "Leave full screen" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sair da tela cheia"
+          }
+        }
+      }
+    },
     "Left" : {
       "comment" : "An edge of the screen",
       "localizations" : {
@@ -3977,6 +4107,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claro"
+          }
+        }
+      }
+    },
+    "Lighter" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leve"
+          }
+        }
+      }
+    },
+    "Lighter is easiest on the battery; Full looks best." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leve poupa mais a bateria; Máxima fica melhor."
           }
         }
       }
@@ -5733,6 +5883,16 @@
         }
       }
     },
+    "Preparing the background…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando o fundo…"
+          }
+        }
+      }
+    },
     "Preparing…" : {
       "comment" : "A file is on its way to Apple's sheet for sharing",
       "localizations" : {
@@ -5792,6 +5952,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Privacidade e segurança"
+          }
+        }
+      }
+    },
+    "Processed on this device. Parts of your surroundings may still show." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O processamento é local. Partes do ambiente ainda podem aparecer."
           }
         }
       }
@@ -7278,6 +7448,16 @@
         }
       }
     },
+    "Test camera" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testar a câmera"
+          }
+        }
+      }
+    },
     "Test microphone" : {
       "localizations" : {
         "pt-BR" : {
@@ -7357,6 +7537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para ligar a câmera."
+          }
+        }
+      }
+    },
+    "The camera turns on only while you test it here. Others see your picture the right way round." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A câmera só liga enquanto você testa aqui. Os outros veem a sua imagem do jeito certo."
           }
         }
       }
@@ -8082,6 +8272,26 @@
         }
       }
     },
+    "Video paused. Choose a background to try again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeo pausado. Escolha um fundo para tentar de novo."
+          }
+        }
+      }
+    },
+    "Video paused. Choose a different image." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeo pausado. Escolha outra imagem."
+          }
+        }
+      }
+    },
     "Video paused: weak connection" : {
       "localizations" : {
         "pt-BR" : {
@@ -8198,6 +8408,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conexão fraca"
+          }
+        }
+      }
+    },
+    "What others see" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que os outros veem"
           }
         }
       }

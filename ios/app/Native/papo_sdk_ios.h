@@ -62,6 +62,9 @@ typedef struct {
 /// destination's `release` returns, or before this returns 0.
 uint64_t papo_ios_call_picture(uint64_t call, const char *user, bool is_screen, PapoScreen screen);
 
+/// The same for a test of the camera outside of a call (FfiDeviceTests.testCamera).
+uint64_t papo_ios_preview_picture(PapoScreen screen);
+
 /// Runs the call engine on synthetic devices, blocking the thread for a minute at most.
 /// 0 on success; 1 media unavailable, 2 not started, 3 no microphone, offer or ICE candidate,
 /// 4 not released. Only in a library that holds the loopback server, as the app's tests have.

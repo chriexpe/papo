@@ -27,6 +27,7 @@ final class AppModel {
     let sharing = FileSharing()
     let call: RunningCall
     let callPictures = CallPictures()
+    let backdrops: CameraBackdrops
     private let callSession = CallSession()
     /// How loud everybody is in a call, for this iPhone.
     let volumes: CallVolumes
@@ -55,6 +56,7 @@ final class AppModel {
         navigation = Navigation(search: search)
         call = RunningCall(client: client, device: callSession)
         volumes = CallVolumes(client: client)
+        backdrops = CameraBackdrops(client: client)
         callSession.call = call
         voice = VoiceRecorder(device: recordingSession, isInCall: { [call] in call.isUnderway })
         recordingSession.recorder = voice
@@ -114,11 +116,12 @@ final class AppModel {
         async let callNotices: Void = keepFollowing { try await self.followCallNotices() }
         async let voicePrefs: Void = self.call.follow(self.settings)
         async let videoSpace: Void = followVideoSpace()
+        async let backdrops: Void = followBackdrops()
         async let callActivity: Void = followCallActivity()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
         _ = await (accounts, badges, open, direct, shown, search, call, videoSpace, leaving)
-        _ = await (volumes, callNotices, voicePrefs, callActivity)
+        _ = await (volumes, callNotices, voicePrefs, callActivity, backdrops)
     }
 
     /// Gives the videos that were played the room that the person chose, now and whenever it changes.
@@ -127,6 +130,11 @@ final class AppModel {
             // It counts from then on, also when the videos that are too many cannot be deleted now.
             try? await client.setVideoSpace(bytes: space.bytes)
         }
+    }
+
+    private func followBackdrops() async {
+        guard backdrops.isAvailable else { return }
+        await keepFollowing { try await self.backdrops.follow() }
     }
 
     /// Starts again from what is known then when following fails.

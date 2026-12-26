@@ -80,23 +80,6 @@ import XCTest
         try see("video with newer messages below it", picture(3, in: "message-picture"))
     }
 
-    /// Moves the messages until `element` is a little below the middle. The finger stands still before
-    /// it lets go, so that they stay there.
-    private func scroll(to element: XCUIElement) {
-        let goal = app.frame.height * 0.55
-        for _ in 1...12 {
-            // Not there while its row is too far away.
-            let way = element.exists ? goal - element.frame.midY : 300
-            if abs(way) < 40 { return }
-            let start = app.coordinate(
-                withNormalizedOffset: CGVector(dx: 0.5, dy: way > 0 ? 0.3 : 0.65))
-            let end = start.withOffset(CGVector(dx: 0, dy: min(max(way, -300), 300)))
-            start.press(
-                forDuration: 0.05, thenDragTo: end, withVelocity: .default,
-                thenHoldForDuration: 0.2)
-        }
-    }
-
     private func playTheVideo() throws {
         try see("video to play", named("video-poster"))
         named("video-poster").tap()

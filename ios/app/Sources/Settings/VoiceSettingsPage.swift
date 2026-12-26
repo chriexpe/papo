@@ -1,6 +1,7 @@
-//! The settings of calls on this iPhone: the microphone and what it sends, the speaker, and how a call
+//! The settings of calls on this iPhone: the camera, the microphone and what it sends, the speaker, and how a call
 //! is joined. The microphone opens only for a test that the person began, which ends with the page.
 
+import AVFoundation
 import PapoFFI
 import PapoModel
 import SwiftUI
@@ -11,15 +12,22 @@ struct VoiceSettingsPage: View {
     @Environment(\.scenePhase) private var phase
     /// Nil when the engine has no tests.
     @State private var check: SoundCheck?
+    @State private var cameraCheck: CameraCheck?
 
     init(model: AppModel) {
         self.model = model
-        _check = State(initialValue: model.client.deviceTests().map(SoundCheck.onThisIPhone))
+        let tests = model.client.deviceTests()
+        _check = State(initialValue: tests.map(SoundCheck.onThisIPhone))
+        _cameraCheck = State(
+            initialValue: tests.map {
+                CameraCheck(tests: $0) { await AVCaptureDevice.requestAccess(for: .video) }
+            })
     }
 
     var body: some View {
         @Bindable var settings = model.settings
         SettingsPage(name: SettingsPlace.voice.name) {
+            Section("Camera") { CameraRows(check: cameraCheck) }
             Section("Microphone") {
                 volume(.inputVolume, $settings.voice.call.inputVolumePercent)
                 if let check { MicrophoneTestRows(check: check, mark: settings.voice.threshold) }
@@ -39,7 +47,11 @@ struct VoiceSettingsPage: View {
         }
         .onChange(of: settings.voice.call, initial: true) { _, call in check?.adopt(call) }
         // Not when iOS only covers the app, as with its question about the microphone.
-        .onChange(of: phase) { if phase == .background { check?.stop() } }
+        .onChange(of: phase) {
+            guard phase == .background else { return }
+            check?.stop()
+            cameraCheck?.stop()
+        }
         .onDisappear { check?.stop() }
     }
 
@@ -106,6 +118,9 @@ extension Setting {
         let call = model.callSettings
         return switch self {
         case .microphoneLevel, .testsMicrophone, .testSound: model.client.deviceTests() != nil
+        case .testsCamera: model.client.deviceTests() != nil
+        case .cameraBackdrop, .cameraQuality: model.backdrops.isAvailable
+        case .blurStrength: model.backdrops.chosen == .blur
         case .noiseSuppression, .echoCancellation: model.audioSupport.processing
         case .noiseLevel: model.audioSupport.processing && call.noiseSuppression
         case .releaseDelay, .talkSide: call.input.mode == .pushToTalk

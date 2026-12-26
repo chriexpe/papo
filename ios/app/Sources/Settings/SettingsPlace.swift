@@ -35,6 +35,7 @@ enum Setting: Hashable, CaseIterable {
     case sendsOnReturn, voiceMessages, separatesGifButton, mentionsWhenReplying
     case opensAtNewest, showsTimes, showsAvatars, showsHourglass, showsDescription
     case animatesPictures, videoSpace, cardLinks
+    case testsCamera, cameraBackdrop, blurStrength, cameraQuality
     case inputVolume, microphoneLevel, testsMicrophone, inputMode, automaticSensitivity, sensitivity
     case releaseDelay, talkSide, noiseSuppression, noiseLevel, echoCancellation
     case outputVolume, testSound, joinsWithoutMicrophone
@@ -52,6 +53,7 @@ enum Setting: Hashable, CaseIterable {
             .opensAtNewest, .showsTimes, .showsAvatars, .showsHourglass, .showsDescription,
             .animatesPictures, .videoSpace, .cardLinks:
             .conversations
+        case .testsCamera, .cameraBackdrop, .blurStrength, .cameraQuality: .voice
         case .inputVolume, .microphoneLevel, .testsMicrophone, .inputMode, .automaticSensitivity,
             .sensitivity, .releaseDelay, .talkSide, .noiseSuppression, .noiseLevel,
             .echoCancellation, .outputVolume, .testSound, .joinsWithoutMicrophone:
@@ -94,6 +96,10 @@ enum Setting: Hashable, CaseIterable {
         case .animatesPictures: String(localized: "Animate GIFs and emoji")
         case .videoSpace: String(localized: "Video storage")
         case .cardLinks: String(localized: "Links that have a card")
+        case .testsCamera: String(localized: "Test camera")
+        case .cameraBackdrop: String(localized: "Camera background")
+        case .blurStrength: String(localized: "Blur strength")
+        case .cameraQuality: String(localized: "Background quality")
         case .inputVolume: String(localized: "Input volume")
         case .microphoneLevel: String(localized: "Level")
         case .testsMicrophone: String(localized: "Test microphone")
@@ -137,6 +143,16 @@ enum Setting: Hashable, CaseIterable {
         case .animatesPictures: String(localized: "Off, a GIF moves only when you open it")
         case .videoSpace:
             String(localized: "Space for videos you’ve watched. Bigger videos still play.")
+        case .testsCamera:
+            String(
+                localized:
+                    "The camera turns on only while you test it here. Others see your picture the right way round."
+            )
+        case .cameraBackdrop:
+            String(
+                localized: "Processed on this device. Parts of your surroundings may still show.")
+        case .cameraQuality:
+            String(localized: "Lighter is easiest on the battery; Full looks best.")
         case .microphoneLevel: String(localized: "Speak to see it move.")
         case .automaticSensitivity: String(localized: "Papo decides when you are speaking.")
         case .sensitivity: String(localized: "Sound under the mark is not sent.")
@@ -151,7 +167,8 @@ enum Setting: Hashable, CaseIterable {
             .groupsMessages, .textSize, .mentionsWhenReplying, .showsTimes, .showsAvatars,
             .cardLinks, .trustedDomains, .connection, .reconnect, .mediaCache, .version:
             nil
-        case .inputVolume, .testsMicrophone, .inputMode, .noiseSuppression, .noiseLevel,
+        case .blurStrength, .inputVolume, .testsMicrophone, .inputMode, .noiseSuppression,
+            .noiseLevel,
             .echoCancellation, .testSound, .joinsWithoutMicrophone:
             nil
         }

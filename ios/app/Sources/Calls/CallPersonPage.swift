@@ -1,5 +1,6 @@
 //! One person of a call: how loud they are for whoever uses this iPhone, and the ways to their profile
-//! and their messages. The own person has only the profile.
+//! and their messages. The own person has the profile and what stands behind them in
+//! the camera's picture.
 
 import PapoFFI
 import PapoModel
@@ -23,6 +24,15 @@ struct CallPersonPage: View {
                 if !person.isYou {
                     PersonVolumeRows(userId: person.userId, name: person.shownName)
                         .padding(.bottom, 14)
+                }
+                if person.isYou, model.backdrops.isAvailable {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Camera background").fontWeight(.medium)
+                        BackdropGrid(backdrops: model.backdrops)
+                    }
+                    .padding(14)
+                    .blockRow()
+                    .padding(.bottom, 14)
                 }
                 NavigationLink(value: person.userId) {
                     ActionRow(icon: "user", name: Text("View profile"))

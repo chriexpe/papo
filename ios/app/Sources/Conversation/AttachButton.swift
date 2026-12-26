@@ -13,16 +13,19 @@ struct AttachButton: View {
     @State private var camera = CameraCapture()
 
     var body: some View {
+        let isRecording = model.voice.isRecording(in: composer)
         MenuButton(
             name: String(localized: "Photos and videos"),
             hint: String(localized: "Hold for more places to pick from."), identifier: "attach",
             past: .top, menu: places, tap: pickPhotos
         ) {
             Image("image")
+                .foregroundStyle(isRecording ? Color.papoMuted : .primary)
                 .frame(width: 48, height: 48)
                 .overlay(alignment: .bottomTrailing) { HoldMark().padding(9) }
                 .glassEffect(.regular, in: .circle)
         }
+        .disabled(isRecording)
         .sheet(isPresented: $isPicking) {
             PhotoPanel(composer: composer)
         }

@@ -18,6 +18,11 @@ enum ConversationSubject: Equatable {
         }
     }
 
+    /// As it is called away from its own page.
+    var place: String {
+        if case .channel(let channel) = self, channel.kind == .text { "#\(name)" } else { name }
+    }
+
     /// Whom a direct conversation is with.
     var person: String? {
         if case .person(let id, _) = self { id } else { nil }

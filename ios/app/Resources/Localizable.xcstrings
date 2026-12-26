@@ -1906,6 +1906,16 @@
         }
       }
     },
+    "Couldn’t keep the recording." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para guardar a gravação."
+          }
+        }
+      }
+    },
     "Couldn’t load notifications" : {
       "localizations" : {
         "pt-BR" : {
@@ -2154,6 +2164,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para ler %@."
+          }
+        }
+      }
+    },
+    "Couldn’t record: no microphone found." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para gravar: nenhum microfone encontrado."
+          }
+        }
+      }
+    },
+    "Couldn’t record: the microphone is in use." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para gravar: o microfone está em uso."
           }
         }
       }
@@ -2598,6 +2628,16 @@
         }
       }
     },
+    "Discard the recording" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar a gravação"
+          }
+        }
+      }
+    },
     "Discard unsent message" : {
       "localizations" : {
         "pt-BR" : {
@@ -2901,6 +2941,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Procurar alguém"
+          }
+        }
+      }
+    },
+    "Finishing the recording" : {
+      "comment" : "Said by VoiceOver while the end of a voice message is written.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalizando a gravação"
           }
         }
       }
@@ -4315,6 +4366,16 @@
         }
       }
     },
+    "Nothing was recorded." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi gravado."
+          }
+        }
+      }
+    },
     "Notifications from your signed-in servers will appear here." : {
       "localizations" : {
         "pt-BR" : {
@@ -4752,6 +4813,17 @@
         }
       }
     },
+    "Papo can’t use the microphone." : {
+      "comment" : "After the person did not let Papo use the microphone. A button beside it opens iOS's Settings.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo não pode usar o microfone."
+          }
+        }
+      }
+    },
     "Papo couldn’t open its data on this device." : {
       "localizations" : {
         "pt-BR" : {
@@ -5156,6 +5228,48 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reconectando…"
+          }
+        }
+      }
+    },
+    "Record a voice message" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravar uma mensagem de voz"
+          }
+        }
+      }
+    },
+    "Recording stopped at the %@ limit." : {
+      "comment" : "The value is a size, such as 100 MB. The recording is kept.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravação parada no limite de %@."
+          }
+        }
+      }
+    },
+    "Recording stopped. The call is using the microphone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravação parada. A chamada está usando o microfone."
+          }
+        }
+      }
+    },
+    "Recording, %@" : {
+      "comment" : "Said by VoiceOver. The value is how long the recording is, such as 0:07.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravando, %@"
           }
         }
       }
@@ -6143,6 +6257,16 @@
         }
       }
     },
+    "Stop recording" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar a gravação"
+          }
+        }
+      }
+    },
     "Suggestions" : {
       "comment" : "The list over the message field while an @ or a : is typed, for VoiceOver",
       "localizations" : {
@@ -6298,12 +6422,42 @@
         }
       }
     },
+    "The last recording is still finishing. Try again in a moment." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A última gravação ainda está terminando. Tente de novo em instantes."
+          }
+        }
+      }
+    },
     "The link is ready." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "O link está pronto."
+          }
+        }
+      }
+    },
+    "The mic beside an empty message field" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O microfone ao lado do campo de mensagem vazio"
+          }
+        }
+      }
+    },
+    "The microphone stopped. The recording was discarded." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O microfone parou. A gravação foi descartada."
           }
         }
       }
@@ -6566,6 +6720,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esse servidor ainda não foi configurado."
+          }
+        }
+      }
+    },
+    "This system can’t record audio." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sistema não consegue gravar áudio."
           }
         }
       }
@@ -6898,6 +7062,16 @@
         }
       }
     },
+    "Voice messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagens de voz"
+          }
+        }
+      }
+    },
     "When writing" : {
       "localizations" : {
         "pt-BR" : {
@@ -7084,6 +7258,16 @@
         }
       }
     },
+    "You can’t record during a call." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não dá para gravar durante uma chamada."
+          }
+        }
+      }
+    },
     "You haven’t blocked anyone." : {
       "localizations" : {
         "pt-BR" : {
@@ -7122,6 +7306,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seus favoritos estão cheios. Remova um para adicionar outro."
+          }
+        }
+      }
+    },
+    "Your recording was kept in %@." : {
+      "comment" : "After the person left a conversation while recording. The value is a channel with its #, or a person's name.",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua gravação ficou em %@."
           }
         }
       }

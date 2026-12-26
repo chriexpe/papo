@@ -30,7 +30,7 @@ enum Setting: Hashable, CaseIterable {
     case presence, photo, banner, displayName, statusMessage, about, typingPhrase
     case blockedPeople, anonymizesAttachments, sessions, changePassword, signOut
     case theme, accent, background, highlights, messageSpacing, groupsMessages, textSize
-    case sendsOnReturn, mentionsWhenReplying
+    case sendsOnReturn, voiceMessages, mentionsWhenReplying
     case opensAtNewest, showsTimes, showsAvatars, showsHourglass, showsDescription
     case animatesPictures, videoSpace, cardLinks
     case language, confirmsLinks, trustedDomains
@@ -43,8 +43,9 @@ enum Setting: Hashable, CaseIterable {
         case .blockedPeople, .anonymizesAttachments, .sessions, .changePassword, .signOut: .privacy
         case .theme, .accent, .background, .highlights, .messageSpacing, .groupsMessages, .textSize:
             .appearance
-        case .sendsOnReturn, .mentionsWhenReplying, .opensAtNewest, .showsTimes, .showsAvatars,
-            .showsHourglass, .showsDescription, .animatesPictures, .videoSpace, .cardLinks:
+        case .sendsOnReturn, .voiceMessages, .mentionsWhenReplying, .opensAtNewest, .showsTimes,
+            .showsAvatars, .showsHourglass, .showsDescription, .animatesPictures, .videoSpace,
+            .cardLinks:
             .conversations
         case .language, .confirmsLinks, .trustedDomains: .general
         case .connection, .reconnect, .mediaCache, .clearMediaCache, .version: .diagnostics
@@ -73,6 +74,7 @@ enum Setting: Hashable, CaseIterable {
         case .groupsMessages: String(localized: "Group consecutive messages")
         case .textSize: String(localized: "Text size")
         case .sendsOnReturn: String(localized: "Enter to send")
+        case .voiceMessages: String(localized: "Voice messages")
         case .mentionsWhenReplying: String(localized: "Mention when replying")
         case .opensAtNewest: String(localized: "Open at the newest message")
         case .showsTimes: String(localized: "Show times")
@@ -103,6 +105,7 @@ enum Setting: Hashable, CaseIterable {
             String(localized: "Pictures, audio and video: only the media, under a random name")
         case .highlights: String(localized: "Colours of mentions and replies")
         case .sendsOnReturn: String(localized: "The keyboard’s return key sends")
+        case .voiceMessages: String(localized: "The mic beside an empty message field")
         case .opensAtNewest: String(localized: "Off, you return where you left")
         case .showsHourglass: String(localized: "Blocks of skipped messages")
         case .showsDescription: String(localized: "Shows for six seconds")

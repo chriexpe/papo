@@ -22,13 +22,20 @@ struct SendButton: View {
                 .disabled(!isReady)
                 .accessibilityLabel(isSending ? "Sending…" : "Send")
                 .accessibilityIdentifier("send")
-                .transition(arrival)
+                .transition(.composerFace(reducesMotion: reducesMotion))
             }
         }
-        .animation(.spring(response: 0.257, dampingFraction: 0.55), value: shows)
+        .animation(.composerFace, value: shows)
     }
+}
 
-    private var arrival: AnyTransition {
+extension Animation {
+    /// How the button at the end of the field takes another face.
+    static let composerFace = Animation.spring(response: 0.257, dampingFraction: 0.55)
+}
+
+extension AnyTransition {
+    static func composerFace(reducesMotion: Bool) -> AnyTransition {
         let fade = AnyTransition.opacity.animation(.easeOut(duration: 0.12))
         return reducesMotion ? fade : .scale(scale: 0.6).combined(with: fade)
     }

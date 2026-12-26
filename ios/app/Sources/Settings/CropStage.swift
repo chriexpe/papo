@@ -99,6 +99,8 @@ struct CropStage: View {
                 style: .continuous)
         }
         .fill(.black.opacity(0.55), style: FillStyle(eoFill: true))
+        // Else it is as large as the picture, which reaches over the stage, and does not fit the frame.
+        .frame(width: stage.width, height: stage.height)
     }
 
     // MARK: - Moving

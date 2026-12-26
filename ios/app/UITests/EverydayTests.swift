@@ -127,8 +127,8 @@ import XCTest
         // The name is at the beginning of the line.
         tap(author, right: 20, down: 10)
         try see("profile of whom they write to", named("profile"))
-        // At half height a profile with a banner and a status has no room for all that it offers.
-        named("profile").swipeUp()
+        // On a low screen a profile with a banner and a status has no room for all that it offers.
+        if !named("block-person").isHittable { named("profile").swipeUp() }
         try see("profile with Block", named("block-person"))
         named("block-person").tap()
         try see("profile with Unblock", named("unblock-person"))

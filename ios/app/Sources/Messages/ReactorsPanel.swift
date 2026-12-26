@@ -47,6 +47,7 @@ struct ReactorsPanel: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }
+            .setsPanelHeight()
             .scrollBounceBehavior(.basedOnSize)
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {

@@ -32,6 +32,7 @@ struct AttachmentOptionsPanel: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
             }
+            .setsPanelHeight()
             .scrollBounceBehavior(.basedOnSize)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

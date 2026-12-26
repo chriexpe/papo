@@ -60,6 +60,7 @@ struct PinsPanel: View {
             .padding([.horizontal, .bottom], 16)
             .animation(.smooth(duration: 0.25), value: messages.map(\.id))
         }
+        .setsPanelHeight()
         .scrollBounceBehavior(.basedOnSize)
     }
 }

@@ -20,8 +20,7 @@ struct ProfileTextPanel: View {
     }
 
     var body: some View {
-        // The keyboard is up at once, and leaves no room in a lower one.
-        Panel(title: Text(verbatim: entry.text.setting.name), detents: [.large]) {
+        Panel(title: Text(verbatim: entry.text.setting.name)) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     field
@@ -31,6 +30,7 @@ struct ProfileTextPanel: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
             }
+            .setsPanelHeight()
             .scrollBounceBehavior(.basedOnSize)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

@@ -20,7 +20,7 @@ struct PasswordPanel: View {
     }
 
     var body: some View {
-        Panel(title: "Change password", detents: [.large]) {
+        Panel(title: "Change password") {
             FormColumn {
                 Text(
                     "Only for @\(change.username) on \(server). Your other sessions will be signed out."

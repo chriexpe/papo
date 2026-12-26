@@ -89,7 +89,10 @@ import XCTest
     private func change(_ text: String, to words: String) throws {
         profileRow(text).tap()
         try see("panel of “\(text)”", named("profile-text"))
+        let top = named("panel-close").frame.minY
         write(words, in: named("profile-text"))
+        XCTAssertGreaterThan(
+            top, app.frame.height * 0.15, "the panel is only as high as its field")
         keep("“\(text)” written")
         named("save-text").tap()
         XCTAssert(

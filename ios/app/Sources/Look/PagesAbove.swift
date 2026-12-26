@@ -10,6 +10,9 @@ extension UIViewController {
             .lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
     }
 
+    /// How high the screen is that they fill.
+    static var pagesHeight: CGFloat { pages?.view.bounds.height ?? 0 }
+
     /// The app's own pages and all that was presented over them, from the lowest to the highest.
     static var allOverPages: [UIViewController] {
         var all: [UIViewController] = []

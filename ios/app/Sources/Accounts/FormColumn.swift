@@ -3,18 +3,22 @@
 
 import SwiftUI
 
-/// In the middle of the room there is, as long as it fits. Draws no background: the place or the
-/// panel around it has one.
+/// In the middle of the room there is, as long as it fits. A panel gives it just the room it needs.
+/// Draws no background: the place or the panel around it has one.
 struct FormColumn<Content: View>: View {
     @ViewBuilder let content: Content
+
+    @Environment(PanelPage.self) private var panel: PanelPage?
 
     var body: some View {
         GeometryReader { room in
             ScrollView {
                 VStack(spacing: 20) { content }
-                    .padding(24)
-                    .frame(maxWidth: .infinity, minHeight: room.size.height)
+                    .padding([.horizontal, .bottom], 24)
+                    .padding(.top, panel == nil ? 24 : 8)
+                    .frame(maxWidth: .infinity, minHeight: panel == nil ? room.size.height : nil)
             }
+            .setsPanelHeight()
             .scrollDismissesKeyboard(.interactively)
         }
     }

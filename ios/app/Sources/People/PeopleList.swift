@@ -30,6 +30,7 @@ struct PeopleList: View {
             .padding(.horizontal, 14)
             .padding(.bottom, 24)
         }
+        .setsPanelHeight()
     }
 
     private func rows(_ people: [FfiListedMember]) -> some View {

@@ -49,6 +49,7 @@ struct ProfilePage: View {
             .padding(.top, 4)
             .padding(.bottom, 24)
         }
+        .setsPanelHeight()
         .task { await profile.stay() }
     }
 }

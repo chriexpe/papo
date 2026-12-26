@@ -16,7 +16,6 @@ struct CardPanel: View {
         Panel(title: card.site.name.map { Text(verbatim: $0) } ?? Text("Link preview")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    heading
                     ForEach(card.parts, id: \.self) { part in section(part) }
                     if !card.hiddenFields.isEmpty {
                         CardFields(fields: card.hiddenFields, lines: nil)
@@ -28,35 +27,56 @@ struct CardPanel: View {
                 .padding(.vertical, 8)
             }
             .setsPanelHeight()
+            .toolbar {
+                ToolbarItem(placement: .principal) { heading }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Group { ways }.tint(.primary)
+                }
+            }
         }
     }
 
     private func open(_ link: URL) { model.openLink(link, of: account.id) }
 
-    /// Where the page is, and what can be done with it.
+    /// Whose page it is and where, in the place of the panel's title.
     private var heading: some View {
-        HStack(spacing: 12) {
-            if card.site.name != nil { SiteMark(site: card.site, side: 32, account: account) }
-            if let host = card.site.host {
-                Text(verbatim: host)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(Color.papoMuted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                if let text = card.copiedText {
-                    CopyButton(icon: "copy", label: "Copy text", done: "Text copied", words: text)
-                        .accessibilityIdentifier("copy-card-text")
+        HStack(spacing: 8) {
+            if card.site.name != nil { SiteMark(site: card.site, side: 28, account: account) }
+            VStack(alignment: .leading, spacing: 0) {
+                if let name = card.site.name {
+                    Text(verbatim: name).font(.subheadline.weight(.semibold))
                 }
-                if let page {
-                    CopyButton(
-                        icon: "link", label: "Copy link", done: "Link copied",
-                        words: page.absoluteString)
-                    IconButton("external", "Open in browser") { open(page) }
+                if card.site.name == nil, card.site.host == nil {
+                    Text("Link preview").font(.headline)
+                }
+                if let host = card.site.host {
+                    Text(verbatim: host)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(Color.papoMuted)
+                        .truncationMode(.middle)
                 }
             }
+            .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// What can be done with the page.
+    @ViewBuilder private var ways: some View {
+        if let text = card.copiedText {
+            CopyButton(icon: "copy", label: "Copy text", done: "Text copied", words: text)
+                .accessibilityIdentifier("copy-card-text")
+        }
+        if let page {
+            CopyButton(
+                icon: "link", label: "Copy link", done: "Link copied", words: page.absoluteString)
+            Button {
+                open(page)
+            } label: {
+                Image("external")
+            }
+            .accessibilityLabel("Open in browser")
         }
     }
 
@@ -132,7 +152,7 @@ struct CardPanel: View {
     }
 }
 
-/// Says for a moment that it copied.
+/// A button of the bar that says for a moment that it copied.
 private struct CopyButton: View {
     let icon: String
     let label: LocalizedStringKey
@@ -144,11 +164,14 @@ private struct CopyButton: View {
     @State private var copied: UUID?
 
     var body: some View {
-        IconButton(copied == nil ? icon : "check", label) {
+        Button {
             UIPasteboard.general.string = words
             copied = UUID()
             speak(String(localized: done))
+        } label: {
+            Image(copied == nil ? icon : "check")
         }
+        .accessibilityLabel(label)
         .task(id: copied) {
             guard copied != nil else { return }
             try? await Task.sleep(for: .seconds(1.5))

@@ -71,6 +71,14 @@ import XCTest
         try see("long post beside its picture", named("read-more"))
         named("read-more").tap()
         try see("all of the post", named("copy-card-text"))
+        for way in ["Copy text", "Copy link", "Open in browser"] {
+            let button = app.buttons[way].firstMatch
+            XCTAssert(
+                button.exists && app.frame.contains(button.frame), "\(way) has room in the bar")
+            XCTAssertEqual(
+                button.frame.midY, named("panel-close").frame.midY, accuracy: 4,
+                "\(way) is beside the way out")
+        }
         app.swipeUp()
         keep("end of the post")
         named("panel-close").tap()

@@ -7,13 +7,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Papo uses the camera for the photos that you send and for the one of your profile."
+            "value" : "Papo uses the camera for the photos that you send, for the one of your profile and so that the others in a call see you."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Papo usa a câmera para as fotos que você envia e para a do seu perfil."
+            "value" : "O Papo usa a câmera para as fotos que você envia, para a do seu perfil e para que as outras pessoas da chamada vejam você."
           }
         }
       }

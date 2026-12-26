@@ -1,5 +1,5 @@
-//! The microphone and the sound while a call runs: iOS's question about the one, and what iOS does
-//! with the other meanwhile. The rules of the sound, and who else of the app plays, are
+//! The microphone, the camera and the sound while a call runs: iOS's questions about the first two, and
+//! what iOS does with the sound meanwhile. The rules of the sound, and who else of the app plays, are
 //! `PlayingSound`'s.
 
 import AVFoundation
@@ -21,6 +21,10 @@ final class CallSession: CallDevice {
 
     func mayUseMicrophone() async -> Bool {
         await AVAudioApplication.requestRecordPermission()
+    }
+
+    func mayUseCamera() async -> Bool {
+        await AVCaptureDevice.requestAccess(for: .video)
     }
 
     func takeSound() async {

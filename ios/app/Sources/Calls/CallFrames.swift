@@ -4,6 +4,7 @@
 
 import AVFoundation
 import PapoNative
+import Synchronization
 
 nonisolated final class CallFrames: @unchecked Sendable {
     // Only the engine's thread gets here once it has them, and it asks for one thing at a time.
@@ -12,6 +13,9 @@ nonisolated final class CallFrames: @unchecked Sendable {
     private var format: CMVideoFormatDescription?
     /// The frame that is being filled, open for writing.
     private var filling: CVPixelBuffer?
+
+    /// How many pictures were shown so far.
+    let shown = Atomic<Int>(0)
 
     private let renderer: AVSampleBufferVideoRenderer
     private let tell: @Sendable (_ size: CGSize) -> Void
@@ -97,6 +101,7 @@ nonisolated final class CallFrames: @unchecked Sendable {
         // iOS throws away what it had when the app was in the background, and waits for this then.
         if renderer.status == .failed || renderer.requiresFlushToResumeDecoding { renderer.flush() }
         renderer.enqueue(sample)
+        shown.add(1, ordering: .relaxed)
     }
 
     /// Ends writing to the frame, also to one that the engine left half full.

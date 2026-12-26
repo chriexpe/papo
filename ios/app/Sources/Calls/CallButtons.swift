@@ -6,10 +6,10 @@ import PapoModel
 import SwiftUI
 
 /// An icon on a ground of its own. Off where on is expected is a washed red, and leaving the one
-/// solid red.
+/// solid red. On where off is expected has the accent.
 struct CallButtonFace: View {
     enum Kind {
-        case plain, off, leave
+        case plain, off, on, leave
     }
 
     let icon: String
@@ -27,15 +27,17 @@ struct CallButtonFace: View {
         switch kind {
         case .plain: .primary
         case .off: .papoDangerText
+        case .on: .papoOnTint
         case .leave: .white
         }
     }
 
-    private var ground: Color {
+    private var ground: AnyShapeStyle {
         switch kind {
-        case .plain: .papoTile
-        case .off: .papoDangerText.opacity(0.22)
-        case .leave: .papoDanger
+        case .plain: AnyShapeStyle(Color.papoTile)
+        case .off: AnyShapeStyle(Color.papoDangerText.opacity(0.22))
+        case .on: AnyShapeStyle(.tint)
+        case .leave: AnyShapeStyle(Color.papoDanger)
         }
     }
 }

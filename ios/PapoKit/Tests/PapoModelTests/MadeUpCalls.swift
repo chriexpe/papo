@@ -9,6 +9,7 @@ import PapoFFI
 @MainActor
 final class CountingDevice: CallDevice {
     var letsUseMicrophone = true
+    var letsUseCamera = true
     private(set) var hasSound = false
     private(set) var asked = 0
     var whileTakingSound: () -> Void = {}
@@ -17,6 +18,8 @@ final class CountingDevice: CallDevice {
         asked += 1
         return letsUseMicrophone
     }
+
+    func mayUseCamera() async -> Bool { letsUseCamera }
 
     func takeSound() async {
         hasSound = true

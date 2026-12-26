@@ -23,6 +23,16 @@
         }
       }
     },
+    "%@ is sharing a screen." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está compartilhando a tela."
+          }
+        }
+      }
+    },
     "%@ is talking · %lld here" : {
       "localizations" : {
         "pt-BR" : {
@@ -106,6 +116,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, opções deste servidor"
+          }
+        }
+      }
+    },
+    "%@’s screen" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tela de %@"
           }
         }
       }
@@ -241,6 +261,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld more, opens the people list" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld, abre a lista de pessoas"
           }
         }
       }
@@ -945,6 +975,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anonimizar novos anexos"
+          }
+        }
+      }
+    },
+    "Another app is using the camera." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro app está usando a câmera."
           }
         }
       }
@@ -3673,6 +3713,16 @@
         }
       }
     },
+    "iPhone’s Settings don’t let Papo use the camera." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os Ajustes do iPhone não permitem que o Papo use a câmera."
+          }
+        }
+      }
+    },
     "iPhone’s Settings don’t let Papo use the microphone. You can listen." : {
       "localizations" : {
         "pt-BR" : {
@@ -3736,12 +3786,32 @@
         }
       }
     },
+    "Join the call, microphone off, camera on" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar na chamada, microfone desligado, câmera ligada"
+          }
+        }
+      }
+    },
     "Join the call, microphone on" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrar na chamada, microfone ligado"
+          }
+        }
+      }
+    },
+    "Join the call, microphone on, camera on" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar na chamada, microfone ligado, câmera ligada"
           }
         }
       }
@@ -3762,6 +3832,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrar com o microfone desligado"
+          }
+        }
+      }
+    },
+    "Keep large" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter em destaque"
           }
         }
       }
@@ -5319,6 +5399,16 @@
         }
       }
     },
+    "Others in the call, %lld" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros na chamada, %lld"
+          }
+        }
+      }
+    },
     "Output volume" : {
       "localizations" : {
         "pt-BR" : {
@@ -6689,6 +6779,26 @@
         }
       }
     },
+    "Show everyone" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar todos"
+          }
+        }
+      }
+    },
+    "Show large" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar em destaque"
+          }
+        }
+      }
+    },
     "Show media" : {
       "localizations" : {
         "pt-BR" : {
@@ -6994,6 +7104,16 @@
         }
       }
     },
+    "Starting your camera…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligando a sua câmera…"
+          }
+        }
+      }
+    },
     "Starts and stops sending your voice" : {
       "comment" : "VoiceOver, about Hold to talk",
       "localizations" : {
@@ -7074,6 +7194,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pôr do sol"
+          }
+        }
+      }
+    },
+    "Switch camera" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trocar de câmera"
           }
         }
       }
@@ -7197,6 +7327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A chamada terminou de forma inesperada"
+          }
+        }
+      }
+    },
+    "The camera couldn’t start." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para ligar a câmera."
           }
         }
       }
@@ -7654,12 +7794,32 @@
         }
       }
     },
+    "Turn off camera" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligar a câmera"
+          }
+        }
+      }
+    },
     "Turn off microphone" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desligar o microfone"
+          }
+        }
+      }
+    },
+    "Turn on camera" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligar a câmera"
           }
         }
       }
@@ -7902,6 +8062,16 @@
         }
       }
     },
+    "Video paused: weak connection" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeo pausado: conexão fraca"
+          }
+        }
+      }
+    },
     "Video storage" : {
       "localizations" : {
         "pt-BR" : {
@@ -7918,6 +8088,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver perfil"
+          }
+        }
+      }
+    },
+    "View profile and volume" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver perfil e volume"
           }
         }
       }

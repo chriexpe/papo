@@ -23,7 +23,7 @@ public final class SoundCheck {
     public private(set) var problem: Problem?
 
     private let tests: any FfiDeviceTestsProtocol
-    private let device: any CallDevice
+    private let device: any SoundDevice
     @ObservationIgnored private var settings = defaultCallSettings()
     @ObservationIgnored private var microphone: FfiMicrophoneTest?
     @ObservationIgnored private var sound: FfiTestSound?
@@ -33,7 +33,7 @@ public final class SoundCheck {
     @ObservationIgnored private var hasSound = false
 
     /// Goes by the SDK's settings until it adopts the person's.
-    public init(tests: any FfiDeviceTestsProtocol, device: any CallDevice) {
+    public init(tests: any FfiDeviceTestsProtocol, device: any SoundDevice) {
         self.tests = tests
         self.device = device
     }

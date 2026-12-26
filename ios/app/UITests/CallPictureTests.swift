@@ -1,0 +1,109 @@
+//! Someone in a call where others show their camera and their screen: they see all of them, make one
+//! large, hold on to it, and try to show themselves. A Mac has no camera for the iPhone it plays.
+
+import XCTest
+
+@MainActor final class CallPictureTests: Journey {
+    private static let first = "member-00002"
+    private static let second = "member-00003"
+
+    /// Needs a device on which the app has saved nothing yet.
+    func testPicturesOfACallAreSeenAndArranged() async throws {
+        let server = try LoopbackServer()
+        defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
+        server.answerCalls()
+        try await server.seat(2, showsCamera: true)
+        try await server.seat(3)
+        try await server.seat(4)
+
+        app.launch()
+        try signIn(at: server)
+        try join()
+        try await seeTheOnlyCamera()
+        try await seeCamerasSideBySide(on: server)
+        try await makeOneLarge(on: server)
+        try await seeAScreen(on: server)
+        try await seeManyPeople(on: server)
+        try showThemselves()
+        named("call-leave").tap()
+        try see("after the call", named("call-join"))
+    }
+
+    private func join() throws {
+        try see("voice channel", row("channel-row", saying: LoopbackServer.voiceChannel))
+        row("channel-row", saying: LoopbackServer.voiceChannel).tap()
+        try see("camera off before joining", named("call-arrival-camera"))
+        named("call-join").tap()
+        allowTheMicrophone()
+        XCTAssert(named("call-leave").waitForExistence(timeout: patience), "the call is joined")
+        XCTAssert(
+            row("call-caption", saying: "Connecting…").waitForNonExistence(timeout: 60),
+            "the call connects, and only then are there pictures")
+    }
+
+    private func seeTheOnlyCamera() async throws {
+        try see("the only camera is large", tile(Self.first))
+        expect("it is the large one") { self.tile(Self.first).isSelected }
+        XCTAssert(row("call-face", saying: Self.second).exists, "the others are faces")
+        try await settle("camera with its picture")
+    }
+
+    private func seeCamerasSideBySide(on server: LoopbackServer) async throws {
+        try await server.seat(3, showsCamera: true)
+        try see("two cameras", tile(Self.second))
+        expect("nobody is large") { !self.tile(Self.first).isSelected }
+        try await server.talk(3)
+        XCTAssert(
+            row("call-tile", saying: Self.second, "speaking").waitForExistence(timeout: patience),
+            "who talks has a ring")
+        try await settle("two cameras side by side, one of them talks")
+    }
+
+    private func makeOneLarge(on server: LoopbackServer) async throws {
+        tile(Self.first).tap()
+        expect("the tapped one is large") { self.tile(Self.first).isSelected }
+        try await settle("the tapped one is large")
+        named("call-pin").tap()
+        expect("it is held") { self.named("call-pin").label == "Unpin" }
+        tile(Self.second).press(forDuration: 1)
+        try see("person of a picture", app.sliders["call-person-volume"])
+        closePanel()
+    }
+
+    /// What is held stays large, and a screen is large as soon as nothing is held.
+    private func seeAScreen(on server: LoopbackServer) async throws {
+        try await server.seat(3, showsCamera: true, sharesScreen: true)
+        try see("a screen beside the held camera", row("call-tile", saying: "sharing a screen"))
+        XCTAssert(tile(Self.first).isSelected, "the held one stays large")
+        named("call-pin").tap()
+        expect("the screen is large") {
+            self.row("call-tile", saying: "sharing a screen").isSelected
+        }
+        try await settle("a screen is large")
+    }
+
+    private func seeManyPeople(on server: LoopbackServer) async throws {
+        for member: UInt32 in 5...12 { try await server.seat(member, showsCamera: member < 8) }
+        try see("more people than fit", named("call-more-people"))
+        named("call-more-people").tap()
+        try see("everybody in the call", row("call-person-row", saying: Self.first))
+        closePanel()
+        row("call-tile", saying: "sharing a screen").tap()
+        try await settle("many pictures side by side")
+    }
+
+    private func showThemselves() throws {
+        named("call-camera").tap()
+        allowTheCamera()
+        try see("the camera did not start", named("outcome"))
+        expect("the camera is off again") { self.named("call-camera").label == "Turn on camera" }
+    }
+
+    private func tile(_ name: String) -> XCUIElement { row("call-tile", saying: name) }
+
+    /// The pictures come over the network and take their shape then, which moves the others.
+    private func settle(_ stop: String) async throws {
+        try await Task.sleep(for: .seconds(3))
+        keep(stop)
+    }
+}

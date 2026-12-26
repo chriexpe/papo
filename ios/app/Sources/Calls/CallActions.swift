@@ -1,4 +1,5 @@
-//! What a tap on the call's row unfolds: the sound of the call, and the way to its own page.
+//! What a tap on the call's row unfolds: the own camera, the sound of the call, and the way to
+//! its own page.
 
 import PapoModel
 import SwiftUI
@@ -13,6 +14,10 @@ struct CallActions: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
+            CallCameraButton { isOn in
+                tile(isOn ? "camera" : "camera-off", isOn ? .on : .plain, name: "Camera")
+            }
+            CallTurnCameraButton { tile("rotate", .plain, name: "Switch camera") }
             CallSoundButton { isOn in
                 tile(isOn ? "speaker" : "volume-off", isOn ? .plain : .off, name: "Sound")
             }

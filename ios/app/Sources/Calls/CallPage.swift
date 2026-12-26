@@ -15,6 +15,39 @@ struct CallPage: View {
     @State private var footHeight: CGFloat = 0
 
     var body: some View {
+        Group {
+            if isHere, !model.call.videos.tiles.isEmpty { stage } else { room }
+        }
+        .safeAreaBar(edge: .top) { header }
+        .safeAreaBar(edge: .bottom) {
+            CallFoot(place: place, access: access)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { height in
+                    footHeight = height
+                }
+        }
+        .talkButtonClears(footHeight)
+        .screenGround(.content)
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .callPersonPanel($person, of: account)
+    }
+
+    /// While somebody shows something.
+    private var stage: some View {
+        VStack(spacing: CallStage.gap) {
+            CallCaption(place: place)
+            CallStageView(account: account, place: place, stage: sides.stage) {
+                person = CallPersonShown(person: $0)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private var room: some View {
         GeometryReader { room in
             ScrollView {
                 VStack(spacing: 0) {
@@ -35,21 +68,6 @@ struct CallPage: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .safeAreaBar(edge: .top) { header }
-        .safeAreaBar(edge: .bottom) {
-            CallFoot(place: place, access: access)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.height
-                } action: { height in
-                    footHeight = height
-                }
-        }
-        .talkButtonClears(footHeight)
-        .screenGround(.content)
-        .toolbarVisibility(.hidden, for: .navigationBar)
-        .callPersonPanel($person, of: account)
     }
 
     private var place: CallPlace { sides.place }
@@ -132,80 +150,5 @@ private struct CallCaption: View {
             return nil
         }
         return trouble
-    }
-}
-
-/// The buttons of the call, or what the person arrives with and the way in.
-private struct CallFoot: View {
-    let place: CallPlace
-    let access: FfiVoiceCapability
-
-    @Environment(AppModel.self) private var model
-    /// Nil until the person says otherwise than their settings.
-    @State private var chosenToTalk: Bool?
-
-    var body: some View {
-        if model.call.place == place {
-            pill {
-                CallMicrophoneButton()
-                CallSoundButton { isOn in
-                    CallButtonFace(
-                        icon: isOn ? "speaker" : "volume-off", kind: isOn ? .plain : .off)
-                }
-                CallLeaveButton()
-            }
-        } else if access == .denied {
-            Text("You can’t join this call.")
-                .font(.subheadline)
-                .foregroundStyle(Color.papoMuted)
-                .frame(minHeight: 48)
-                .accessibilityIdentifier("call-denied")
-        } else {
-            pill {
-                microphone.frame(maxWidth: 96)
-                join
-            }
-        }
-    }
-
-    private func pill(@ViewBuilder buttons: () -> some View) -> some View {
-        HStack(spacing: 8) { buttons().frame(minHeight: 48) }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(8)
-            .glassEffect(.regular, in: .rect(cornerRadius: 32, style: .continuous))
-    }
-
-    private var arrivesTalking: Bool { chosenToTalk ?? (model.callSettings.audio == .live) }
-
-    private var microphone: some View {
-        Button {
-            chosenToTalk = !arrivesTalking
-        } label: {
-            CallButtonFace(
-                icon: arrivesTalking ? "mic" : "mic-off", kind: arrivesTalking ? .plain : .off)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(arrivesTalking ? "Turn off microphone" : "Turn on microphone")
-        .accessibilityIdentifier("call-arrival-microphone")
-    }
-
-    private var join: some View {
-        Button {
-            var settings = model.callSettings
-            settings.audio = arrivesTalking ? .live : .micOff
-            Task { await model.call.join(place, with: settings) }
-        } label: {
-            Text("Join")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Color.papoOnTint)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.tint, in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-            arrivesTalking ? "Join the call, microphone on" : "Join the call, microphone off"
-        )
-        .accessibilityIdentifier("call-join")
     }
 }

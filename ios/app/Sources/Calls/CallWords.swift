@@ -64,6 +64,8 @@ extension CallNotice {
             String(
                 localized:
                     "Automatic speech detection failed; your microphone is sending continuously.")
+        case .noCamera: String(localized: "The camera couldn’t start.")
+        case .cameraIsBusy: String(localized: "Another app is using the camera.")
         }
     }
 }

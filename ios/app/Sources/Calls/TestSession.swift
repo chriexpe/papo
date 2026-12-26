@@ -5,7 +5,7 @@ import AVFoundation
 import PapoFFI
 import PapoModel
 
-final class TestSession: CallDevice {
+final class TestSession: SoundDevice {
     /// Hears what becomes of its sound.
     fileprivate weak var check: SoundCheck?
 

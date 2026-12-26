@@ -13,10 +13,13 @@ final class ChannelSides {
 
     let place: CallPlace
     var shown: Side
+    /// How the call's pictures are arranged, which stays while the person reads.
+    let stage: CallStage
 
-    init(place: CallPlace, shown: Side) {
+    init(place: CallPlace, shown: Side, videos: CallVideos) {
         self.place = place
         self.shown = shown
+        stage = CallStage(of: videos)
     }
 }
 
@@ -26,12 +29,14 @@ struct ChannelPage: View {
     let channelId: String
     let message: ConversationGoal?
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         // Read here and not in the page below, which would be made anew with every change of a channel.
         let channel = account.channels.channels.first { $0.id == channelId }
         SidedPage(
             account: account, place: CallPlace(account: account.id, channelId: channelId),
-            message: message, isVoice: channel?.kind == .voice)
+            message: message, isVoice: channel?.kind == .voice, videos: model.call.videos)
     }
 }
 
@@ -46,12 +51,16 @@ private struct SidedPage: View {
     /// Coming back from the call leads to the newest message, or where the person left it.
     @State private var sawMessage = false
 
-    init(account: OpenAccount, place: CallPlace, message: ConversationGoal?, isVoice: Bool) {
+    init(
+        account: OpenAccount, place: CallPlace, message: ConversationGoal?, isVoice: Bool,
+        videos: CallVideos
+    ) {
         self.account = account
         self.message = message
         self.isVoice = isVoice
         _sides = State(
-            initialValue: ChannelSides(place: place, shown: message == nil ? .call : .chat))
+            initialValue: ChannelSides(
+                place: place, shown: message == nil ? .call : .chat, videos: videos))
     }
 
     var body: some View {

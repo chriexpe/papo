@@ -31,8 +31,12 @@ public final class RunningCall {
     /// The person wants to be heard and does not let the app use the microphone. The screen that
     /// tells them sets it back.
     public var missesMicrophone = false
+    /// The same of the camera, when the person wants to be seen.
+    public var missesCamera = false
     /// Who is in the call that runs.
     public let people = CallPeople()
+    /// What they show.
+    public let videos: CallVideos
     /// What is wrong with the call that runs.
     public private(set) var trouble: FfiCallTrouble?
 
@@ -58,6 +62,7 @@ public final class RunningCall {
     public init(client: FfiClient, device: any CallDevice) {
         self.client = client
         self.device = device
+        videos = CallVideos(client: client, talkers: people.talkers)
     }
 
     public var standing: Standing {
@@ -108,6 +113,10 @@ public final class RunningCall {
             settings.audio = .micOff
             missesMicrophone = true
         }
+        if settings.cameraOn, !(await device.mayUseCamera()) {
+            settings.cameraOn = false
+            missesCamera = true
+        }
         guard request == self.request else { return }
         hasSound = true
         await device.takeSound()
@@ -149,6 +158,24 @@ public final class RunningCall {
             return
         }
         try? client.activeCall()?.setMuted(muted: !on)
+    }
+
+    /// Shows the person to the others, or stops it.
+    public func setCamera(on: Bool) async {
+        // Whoever answers iOS's question may be in another call by then, and is not shown there.
+        guard let call = client.activeCall() else { return }
+        if on, !(await device.mayUseCamera()) {
+            missesCamera = true
+            return
+        }
+        try? call.setCamera(on: on)
+    }
+
+    /// From the camera at the front to the one at the back, or the other way.
+    public func turnCameraAround() {
+        guard let running else { return }
+        try? client.activeCall()?.setCameraFacing(
+            facing: running.settings.cameraFacing == .front ? .back : .front)
     }
 
     /// Turns off what the others say, and the microphone with it.
@@ -208,7 +235,13 @@ public final class RunningCall {
         running = call?.data()
         let trouble = call.flatMap { callTrouble(active: $0) }
         if self.trouble != trouble { self.trouble = trouble }
-        if let call { people.show(call) } else { people.clear() }
+        if let call {
+            people.show(call)
+            videos.show(call, people: people.people)
+        } else {
+            people.clear()
+            videos.clear()
+        }
     }
 
     private func updatePlace() {
@@ -224,7 +257,7 @@ public final class RunningCall {
 }
 
 /// One time that somebody was in a call, or tried to be.
-struct Attempt: Equatable {
+public struct Attempt: Equatable, Sendable {
     let account: FfiAccountId
     let number: UInt64
 }

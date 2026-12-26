@@ -1,4 +1,4 @@
-//! What a call says about the sound of this iPhone while it goes on. What is wrong with its
+//! What a call says about the sound and the camera of this iPhone while it goes on. What is wrong with its
 //! connection is `RunningCall.trouble`.
 
 public import PapoFFI
@@ -10,12 +10,17 @@ public enum CallNotice: CaseIterable, Sendable {
     case noProcessing
     /// The microphone sends all the time, and not only what is said.
     case noSpeechDetection
+    case noCamera
+    /// Another app has it.
+    case cameraIsBusy
 
     fileprivate init?(_ warning: FfiCallWarning) {
         switch warning {
         case .microphoneUnavailable: self = .noMicrophone
         case .audioProcessingUnavailable: self = .noProcessing
         case .speechDetectionUnavailable: self = .noSpeechDetection
+        case .cameraUnavailable: self = .noCamera
+        case .cameraBusy: self = .cameraIsBusy
         default: return nil
         }
     }

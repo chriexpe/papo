@@ -1,17 +1,21 @@
 //! The voice channel of the tests' server: who sits in it, who talks, and the side that answers when
-//! the app calls, which runs in the tests on a call engine of its own. Also iOS's question about the
-//! microphone, which comes before the first call.
+//! the app calls, which runs in the tests on a call engine of its own. Also iOS's questions about
+//! the microphone and the camera.
 
 import PapoFFI
 import PapoNative
 import XCTest
 
 extension Journey {
-    /// Answers iOS's own question about the microphone, which it asks only once on a device.
-    func allowTheMicrophone() {
+    func allowTheMicrophone() { allow("the microphone") }
+
+    func allowTheCamera() { allow("the camera") }
+
+    /// Answers iOS's own question about it, which it asks only once on a device.
+    private func allow(_ device: String) {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         guard allow.waitForExistence(timeout: 15) else { return }
-        keep("iOS asks for the microphone")
+        keep("iOS asks for \(device)")
         allow.tap()
     }
 }

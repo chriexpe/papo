@@ -66,10 +66,13 @@ import Testing
 }
 
 extension FfiProductionProof {
-    func seat(_ member: UInt32, isMuted: Bool = false) async throws {
+    func seat(
+        _ member: UInt32, isMuted: Bool = false, showsCamera: Bool = false,
+        sharesScreen: Bool = false
+    ) async throws {
         try await seatInVoice(
-            server: .primary, member: member, isMuted: isMuted, showsCamera: false,
-            sharesScreen: false)
+            server: .primary, member: member, isMuted: isMuted, showsCamera: showsCamera,
+            sharesScreen: sharesScreen)
     }
 }
 

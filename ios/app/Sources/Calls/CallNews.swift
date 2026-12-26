@@ -1,5 +1,5 @@
-//! What is said about a call once, wherever the person is: that iOS keeps the microphone from Papo,
-//! what is wrong with its sound, and for VoiceOver how it goes. How the last call ended is said until
+//! What is said about a call once, wherever the person is: that iOS keeps the microphone or the
+//! camera from Papo, what is wrong with either or with the sound, and for VoiceOver how it goes. How the last call ended is said until
 //! the person moves on.
 
 import PapoFFI
@@ -24,6 +24,12 @@ private struct CallNews: ViewModifier {
                     String(
                         localized:
                             "iPhone’s Settings don’t let Papo use the microphone. You can listen."))
+            }
+            .onChange(of: model.call.missesCamera) { _, isMissing in
+                guard isMissing else { return }
+                model.call.missesCamera = false
+                model.outcomes.reportRefusal(
+                    String(localized: "iPhone’s Settings don’t let Papo use the camera."))
             }
             .onChange(of: model.call.trouble) { _, trouble in
                 // Connecting is what the person just asked for.

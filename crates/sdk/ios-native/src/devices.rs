@@ -47,13 +47,17 @@ impl MediaDevices for IosDevices {
 
     fn camera(&self, facing: CameraFacing) -> Option<Element> {
         let camera = ElementFactory::make("avfvideosrc").build().ok()?;
-        // Only the iOS build of the element has the property.
+        // Only the iOS build of the element has the properties.
         if camera.has_property("position") {
             let position = match facing {
                 CameraFacing::Front => "front",
                 CameraFacing::Back => "back",
             };
             camera.set_property_from_str("position", position);
+        }
+        // The app is upright, and the element would send the picture lying on its side.
+        if camera.has_property("orientation") {
+            camera.set_property_from_str("orientation", "portrait");
         }
         Some(camera)
     }

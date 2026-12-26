@@ -23,6 +23,7 @@ struct RootView: View {
         .overlay { TalkButton() }
         .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
         .tellsCallNews()
+        .keepsCallPictures()
     }
 
     @ViewBuilder private func screen(_ place: Place) -> some View {

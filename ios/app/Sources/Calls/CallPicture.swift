@@ -11,37 +11,76 @@ import SwiftUI
 final class CallPicture {
     /// Width by height of the picture that shows. Nil before the first one.
     private(set) var size: CGSize?
+    /// It is somebody's camera and stopped where it is, as with a weak connection. A screen stands still
+    /// whenever nothing moves on it, and that says nothing.
+    private(set) var isStuck = false
 
     @ObservationIgnored let layer = AVSampleBufferDisplayLayer()
     @ObservationIgnored private var destination: FfiVideoDestination?
+    @ObservationIgnored private var frames: CallFrames?
     private let call: FfiCall
-    private let userId: String
-    private let kind: FfiVideoKind
+    private let tile: FfiTileKey
+    private let isOwn: Bool
 
-    init(of userId: String, kind: FfiVideoKind, in call: FfiCall) {
-        (self.userId, self.kind, self.call) = (userId, kind, call)
+    /// Nil when the call is over.
+    ///
+    /// The own camera's picture comes from the camera itself, and not over the network.
+    init?(of tile: FfiTileKey, isOwn: Bool, in call: FfiCall) {
+        (self.tile, self.isOwn, self.call) = (tile, isOwn, call)
         layer.videoGravity = .resizeAspect
         let frames = CallFrames(renderer: layer.sampleBufferRenderer) { [weak self] size in
-            Task { @MainActor [weak self] in self?.size = size }
+            Task { @MainActor [weak self] in
+                // The last one may arrive after the end.
+                if self?.destination != nil { self?.size = size }
+            }
         }
-        let handle = userId.withCString { user in
+        let handle = tile.userId.withCString { user in
             papo_ios_call_picture(
-                FfiConverterTypeFfiCall_lower(call), user, kind == .screen, frames.screen)
+                FfiConverterTypeFfiCall_lower(call), user, tile.kind == .screen, frames.screen)
         }
         guard handle != 0,
             let destination = try? FfiConverterTypeFfiVideoDestination_lift(handle)
-        else { return }
-        self.destination = destination
-        try? call.bindVideo(userId: userId, kind: kind, destination: destination)
+        else { return nil }
+        do {
+            if isOwn {
+                try call.bindLocalPreview(destination: destination)
+            } else {
+                try call.bindVideo(
+                    userId: tile.userId, kind: tile.kind, destination: destination)
+            }
+        } catch {
+            destination.release()
+            return nil
+        }
+        (self.destination, self.frames) = (destination, frames)
     }
 
     /// Nothing more arrives, and what showed goes.
     func close() {
-        try? call.unbindVideo(userId: userId, kind: kind)
-        destination?.release()
-        destination = nil
+        guard let destination else { return }
+        self.destination = nil
+        if isOwn {
+            try? call.unbindLocalPreview()
+        } else {
+            try? call.unbindVideo(userId: tile.userId, kind: tile.kind)
+        }
+        destination.release()
         layer.sampleBufferRenderer.flush(removingDisplayedImage: true)
         size = nil
+    }
+
+    /// Keeps `isStuck` right until the task is cancelled, for as long as the server sends the picture.
+    func watch() async {
+        guard !isOwn, tile.kind == .camera, let frames else { return }
+        var (last, stillFor) = (frames.shown.load(ordering: .relaxed), 0)
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            let now = frames.shown.load(ordering: .relaxed)
+            stillFor = now == last ? stillFor + 1 : 0
+            last = now
+            let isStuck = size != nil && stillFor >= 2
+            if self.isStuck != isStuck { self.isStuck = isStuck }
+        }
     }
 }
 
@@ -62,6 +101,8 @@ struct CallPictureView: UIViewRepresentable {
 
         func hold(_ picture: CALayer) {
             guard picture.superlayer !== layer else { return }
+            // A picture of a camera that went off and on again comes in place of the one before.
+            if held?.superlayer === layer { held?.removeFromSuperlayer() }
             held = picture
             layer.addSublayer(picture)
             setNeedsLayout()

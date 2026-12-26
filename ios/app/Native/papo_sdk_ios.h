@@ -13,6 +13,9 @@ bool papo_ios_initialize(void);
 /// An owned FfiNativeServices handle, to lift exactly once, or 0 when media is unavailable.
 uint64_t papo_ios_native_services(void);
 
+/// How many pictures a call receives at once.
+uint8_t papo_ios_received_pictures(void);
+
 /// The sound of calls goes another way than before, as after headphones were connected. Call it
 /// before FfiCall.devicesChanged.
 void papo_ios_sound_moved(void);

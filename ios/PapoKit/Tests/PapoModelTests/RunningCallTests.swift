@@ -122,6 +122,44 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func theCameraShowsThePersonOnlyIfThePersonLetsTheAppUseIt() async throws {
+        try await withCall { call, device, place, _ in
+            device.letsUseCamera = false
+            var settings = FfiCallSettings.speaking
+            settings.cameraOn = true
+            await call.join(place, with: settings)
+            try await eventually { call.data != nil }
+            #expect(call.missesCamera)
+            #expect(call.data?.settings.cameraOn == false)
+
+            call.missesCamera = false
+            await call.setCamera(on: true)
+            #expect(call.missesCamera)
+            #expect(call.videos.tiles.isEmpty)
+
+            device.letsUseCamera = true
+            await call.setCamera(on: true)
+            try await eventually { call.videos.tiles.count == 1 }
+            // It is theirs, so nobody makes it the large one.
+            #expect(call.videos.featured == nil)
+            await call.setCamera(on: false)
+            try await eventually { call.videos.tiles.isEmpty }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func theCameraTurnsAroundAndBack() async throws {
+        try await withCall { call, _, place, _ in
+            await call.join(place, with: .speaking)
+            try await eventually { call.data != nil }
+            call.turnCameraAround()
+            try await eventually { call.data?.settings.cameraFacing == .back }
+            call.turnCameraAround()
+            try await eventually { call.data?.settings.cameraFacing == .front }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func nobodyIsAskedForAMicrophoneThatStaysOff() async throws {
         try await withCall { call, device, place, _ in
             var silent = FfiCallSettings.speaking

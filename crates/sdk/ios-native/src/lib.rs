@@ -61,6 +61,12 @@ pub extern "C" fn papo_ios_native_services() -> u64 {
     .unwrap_or(0)
 }
 
+/// How many pictures a call receives at once.
+#[unsafe(no_mangle)]
+pub extern "C" fn papo_ios_received_pictures() -> u8 {
+    papo_call::ReceiveSlots::default().video
+}
+
 /// The sound of calls goes another way than before, as after headphones were connected. Call it
 /// before the call hears that its devices changed.
 #[unsafe(no_mangle)]

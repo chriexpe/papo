@@ -18,7 +18,7 @@ public final class CallPeople {
         case room(FfiVoiceRoomView, you: String)
     }
 
-    @ObservationIgnored private let talkers = FfiTalkers()
+    @ObservationIgnored let talkers = FfiTalkers()
     @ObservationIgnored private var source: Source?
     @ObservationIgnored private var nextLook: Task<Void, Never>?
 

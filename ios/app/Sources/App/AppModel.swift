@@ -26,6 +26,7 @@ final class AppModel {
     let sound = SoundPlayer()
     let sharing = FileSharing()
     let call: RunningCall
+    let callPictures = CallPictures()
     private let callSession = CallSession()
     /// How loud everybody is in a call, for this iPhone.
     let volumes: CallVolumes

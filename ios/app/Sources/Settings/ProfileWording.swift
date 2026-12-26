@@ -26,8 +26,13 @@ extension ProfileText {
     }
 }
 
-extension ProfileChange {
-    /// What to say when the server did not take it, or did not answer.
+typealias ProfileSaving = ChangeSaving<ProfileChange>
+
+extension ProfileChange: SavableChange {
+    func carryOut(for account: OpenAccount) async throws {
+        try await account.ownProfile.carryOut(self)
+    }
+
     var problem: LocalizedStringResource {
         switch self {
         case .presence: "Couldn’t change your presence."

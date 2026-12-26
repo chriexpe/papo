@@ -22,7 +22,7 @@ enum ProfilePicture {
     }
 
     /// The width for each of its height.
-    var shape: Double {
+    private var shape: Double {
         switch self {
         case .photo: 1
         case .banner: 3
@@ -30,14 +30,21 @@ enum ProfilePicture {
     }
 
     /// Of the frame it is cut in, whose corners are those that everybody sees.
-    func cornerRadius(ofWidth width: CGFloat) -> CGFloat {
+    private func cornerRadius(ofWidth width: CGFloat) -> CGFloat {
         switch self {
         case .photo: Tile.cornerRadius(ofSize: width)
         case .banner: ProfileCard.cornerRadius
         }
     }
 
-    func change(to picture: ChosenPicture, _ crop: PictureCrop) -> ProfileChange {
+    /// `save` gets what is asked of the server.
+    func use(save: @escaping (ProfileChange) -> Void) -> PictureUse {
+        PictureUse(name: setting.name, shape: shape, cornerRadius: cornerRadius) {
+            save(change(to: $0, $1))
+        }
+    }
+
+    private func change(to picture: ChosenPicture, _ crop: PictureCrop) -> ProfileChange {
         switch self {
         case .photo: .photo(picture, crop)
         case .banner: .banner(picture, crop)

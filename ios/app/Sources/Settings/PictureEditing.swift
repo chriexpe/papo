@@ -14,8 +14,7 @@ final class PictureEditing: Identifiable {
         var crop: PictureCrop
     }
 
-    /// What it becomes.
-    let picture: ProfilePicture
+    let use: PictureUse
     /// Nil until the picture is there.
     var opened: Opened?
     /// Why it cannot be opened.
@@ -24,9 +23,9 @@ final class PictureEditing: Identifiable {
     private let load: @Sendable () async throws -> PickedFile
 
     init(
-        _ picture: ProfilePicture, load: @escaping @Sendable () async throws -> PickedFile
+        for use: PictureUse, load: @escaping @Sendable () async throws -> PickedFile
     ) {
-        self.picture = picture
+        self.use = use
         self.load = load
     }
 
@@ -58,7 +57,7 @@ final class PictureEditing: Identifiable {
         guard let image = await Pictures.decode(file.bytes, maxPixels: Self.mostPixels) else {
             throw ChosenPictureProblem.unreadable
         }
-        let crop = PictureCrop(width: chosen.width, height: chosen.height, shape: picture.shape)
+        let crop = PictureCrop(width: chosen.width, height: chosen.height, shape: use.shape)
         return Opened(file: chosen, image: image, crop: crop)
     }
 

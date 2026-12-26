@@ -1,0 +1,68 @@
+//! The settings of a server: which one it is, and the way to every page that the account may open.
+
+import PapoModel
+import SwiftUI
+
+struct ManagingOverview: View {
+    let account: OpenAccount
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        SettingsPage(name: String(localized: "Server settings")) {
+            if let face = model.face(of: account.id) {
+                Section { ManagedServerCard(face: face).settingsRow() }
+            }
+            Section {
+                ForEach(account.rights.pages, id: \.self) { page in
+                    NavigationLink(value: Page.managing(page, account: account.id)) {
+                        SettingsLabel(page.name, line: page.line, icon: page.icon)
+                    }
+                    .settingsRow()
+                    .accessibilityIdentifier("managing-page")
+                }
+            }
+        }
+    }
+}
+
+private struct ManagedServerCard: View {
+    let face: ServerFace
+
+    var body: some View {
+        HStack(spacing: 14) {
+            face.tile(size: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: face.name).font(.headline).lineLimit(2)
+                Text(verbatim: line).font(.subheadline).foregroundStyle(Color.papoMuted)
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var line: String {
+        let access = face.account?.facts.server?.public.map(ServerAccess.init)?.name
+        return [access, face.people].compactMap(\.self).joined(separator: " · ")
+    }
+}
+
+extension ManagingPage {
+    var name: String {
+        switch self {
+        case .general: String(localized: "General")
+        }
+    }
+
+    fileprivate var line: String {
+        switch self {
+        case .general: String(localized: "Name, picture and server access")
+        }
+    }
+
+    fileprivate var icon: String {
+        switch self {
+        case .general: "gear"
+        }
+    }
+}

@@ -1,4 +1,4 @@
-//! Choosing a picture for a profile: Apple's photo picker, file browser or camera, and after that the
+//! Choosing a picture of a person or a server: Apple's photo picker, file browser or camera, and after that the
 //! page on which it is cut.
 
 import PapoModel
@@ -14,23 +14,23 @@ final class PicturePicking {
     fileprivate var editing: PictureEditing?
     fileprivate let camera = CameraCapture()
     /// What the open one is for.
-    @ObservationIgnored private var picture = ProfilePicture.photo
+    @ObservationIgnored private var use: PictureUse?
 
     /// It runs outside the app, so iOS asks for no permission.
-    func openPhotos(for picture: ProfilePicture) {
-        self.picture = picture
+    func openPhotos(for use: PictureUse) {
+        self.use = use
         // The same one again is a choice, too.
         photo = nil
         showsPhotos = true
     }
 
-    func openFiles(for picture: ProfilePicture) {
-        self.picture = picture
+    func openFiles(for use: PictureUse) {
+        self.use = use
         showsFiles = true
     }
 
-    func openCamera(for picture: ProfilePicture, outcomes: Outcomes) {
-        self.picture = picture
+    func openCamera(for use: PictureUse, outcomes: Outcomes) {
+        self.use = use
         Task {
             await camera.open(outcomes: outcomes) { [weak self] photo in
                 self?.edit { try PickedFile(taken: photo) }
@@ -39,7 +39,8 @@ final class PicturePicking {
     }
 
     fileprivate func edit(_ load: @escaping @Sendable () async throws -> PickedFile) {
-        let next = PictureEditing(picture, load: load)
+        guard let use else { return }
+        let next = PictureEditing(for: use, load: load)
         Task {
             // UIKit presents nothing while the page that it was chosen on goes away.
             while UIViewController.coversPages { try? await Task.sleep(for: .milliseconds(50)) }
@@ -49,19 +50,15 @@ final class PicturePicking {
 }
 
 extension View {
-    /// Shows the pages that `picking` opens. `save` gets the picture as the person cut it.
-    func picksPictures(
-        with picking: PicturePicking, for account: OpenAccount,
-        save: @escaping (ProfileChange) -> Void
-    ) -> some View {
-        modifier(PicturePages(picking: picking, account: account, save: save))
+    /// Shows the pages that `picking` opens.
+    func picksPictures(with picking: PicturePicking, for account: OpenAccount) -> some View {
+        modifier(PicturePages(picking: picking, account: account))
     }
 }
 
 private struct PicturePages: ViewModifier {
     let picking: PicturePicking
     let account: OpenAccount
-    let save: (ProfileChange) -> Void
 
     func body(content: Content) -> some View {
         @Bindable var picking = picking
@@ -84,7 +81,7 @@ private struct PicturePages: ViewModifier {
             }
             .camera($camera.isOpen, answering: camera)
             .fullScreenCover(item: $picking.editing) { editing in
-                PictureEditor(editing: editing, account: account, save: save)
+                PictureEditor(editing: editing, account: account)
             }
     }
 }

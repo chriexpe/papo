@@ -50,7 +50,7 @@ struct ProfileSettings: View {
         .sheet(item: $written) { text in
             ProfileTextPanel(entry: entry(of: text), account: account) { save(text, $0) }
         }
-        .picksPictures(with: picking, for: account) { saving.save($0, of: account, in: model) }
+        .picksPictures(with: picking, for: account)
     }
 
     /// Without a connection, too, the rows of the texts wait for what they say now.
@@ -84,8 +84,8 @@ struct ProfileSettings: View {
             Button {
                 written = text
             } label: {
-                ProfileRowLabel(
-                    setting: text.setting, line: line(of: text), icon: "edit",
+                ChangeRowLabel(
+                    name: text.setting.name, line: line(of: text), icon: "edit",
                     isChanging: account.ownProfile.isChanging(part))
             }
             .buttonStyle(.plain)

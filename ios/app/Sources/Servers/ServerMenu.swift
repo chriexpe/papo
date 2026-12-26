@@ -26,6 +26,14 @@ extension UIMenu {
                 UIAction(title: step.name, image: UIImage(named: step.icon)) { _ in move(step) }
             }
         }
+        // Left out where there is nothing that the person may change.
+        var managing: [UIMenuElement] = []
+        if let account = face.account, !account.rights.pages.isEmpty {
+            managing.append(
+                UIAction(
+                    title: String(localized: "Server settings"), image: UIImage(named: "gear")
+                ) { _ in model.navigation.open(.managing(nil, account: account.id)) })
+        }
         let address = UIAction(
             title: String(localized: "Copy server address"), subtitle: face.server.shortAddress,
             image: UIImage(named: "copy")
@@ -35,7 +43,8 @@ extension UIMenu {
             attributes: .destructive
         ) { _ in show(.remove(face.server, name: face.name)) }
         return UIMenu(
-            children: [everyday, moves, [address], [removal]].filter { !$0.isEmpty }.map { group in
+            children: [everyday, managing, moves, [address], [removal]].filter { !$0.isEmpty }.map {
+                group in
                 UIMenu(options: .displayInline, children: group)
             })
     }

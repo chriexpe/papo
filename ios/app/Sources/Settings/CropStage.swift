@@ -7,7 +7,7 @@ import SwiftUI
 struct CropStage: View {
     let image: UIImage
     /// What it becomes, which gives the frame its corners.
-    let picture: ProfilePicture
+    let use: PictureUse
     @Binding var crop: PictureCrop
 
     /// How far a finger went. Nil while none is down, also when iOS takes the touch away.
@@ -73,14 +73,14 @@ struct CropStage: View {
     private func frame(in stage: CGSize) -> CGRect {
         let room = CGSize(
             width: max(stage.width - 2 * Self.rim, 1), height: max(stage.height - 2 * Self.rim, 1))
-        let width = min(room.width, room.height * picture.shape)
-        let height = width / picture.shape
+        let width = min(room.width, room.height * use.shape)
+        let height = width / use.shape
         return CGRect(
             x: (stage.width - width) / 2, y: (stage.height - height) / 2, width: width,
             height: height)
     }
 
-    private func corners(_ frame: CGRect) -> CGFloat { picture.cornerRadius(ofWidth: frame.width) }
+    private func corners(_ frame: CGRect) -> CGFloat { use.cornerRadius(frame.width) }
 
     private func shownPicture(_ frameWidth: CGFloat) -> some View {
         let place = crop.placement(inFrameOfWidth: frameWidth)

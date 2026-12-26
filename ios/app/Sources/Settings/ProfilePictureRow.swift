@@ -20,7 +20,7 @@ struct ProfilePictureRow: View {
                 switch picture {
                 case .photo:
                     Menu {
-                        photoMenu
+                        PictureSources(picking: picking, use: use)
                     } label: {
                         label
                     }
@@ -41,35 +41,19 @@ struct ProfilePictureRow: View {
     }
 
     private var label: some View {
-        ProfileRowLabel(
-            setting: picture.setting, line: picture.setting.line, icon: "edit",
+        ChangeRowLabel(
+            name: picture.setting.name, line: picture.setting.line, icon: "edit",
             isChanging: account.ownProfile.isChanging(picture.part))
     }
 
-    private func openPhotos() { picking.openPhotos(for: picture) }
+    private func openPhotos() { picking.openPhotos(for: use) }
 
-    private var photosButton: some View {
-        Button(action: openPhotos) { Label("Photos", image: "image") }
-    }
-
-    @ViewBuilder private var photoMenu: some View {
-        photosButton
-        Button {
-            picking.openFiles(for: picture)
-        } label: {
-            Label("File", image: "file")
-        }
-        if CameraCapture.isAvailable {
-            Button {
-                picking.openCamera(for: picture, outcomes: model.outcomes)
-            } label: {
-                Label("Camera", image: "camera")
-            }
-        }
+    private var use: PictureUse {
+        picture.use { saving.save($0, of: account, in: model) }
     }
 
     @ViewBuilder private var bannerMenu: some View {
-        photosButton
+        Button(action: openPhotos) { Label("Photos", image: "image") }
         Section {
             // At once: it is undone the way it was done.
             Button(role: .destructive) {

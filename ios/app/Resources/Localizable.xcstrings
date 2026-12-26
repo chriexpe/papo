@@ -711,6 +711,17 @@
         }
       }
     },
+    "Access" : {
+      "comment" : "Who can join a server",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acesso"
+          }
+        }
+      }
+    },
     "Access expired. Enter the password again." : {
       "localizations" : {
         "pt-BR" : {
@@ -1005,6 +1016,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outro servidor"
+          }
+        }
+      }
+    },
+    "Anyone with the address can make an account" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem tiver o endereço pode criar uma conta"
           }
         }
       }
@@ -2284,6 +2305,16 @@
         }
       }
     },
+    "Couldn’t make the server public." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível tornar o servidor público."
+          }
+        }
+      }
+    },
     "Couldn’t mark it as read." : {
       "localizations" : {
         "pt-BR" : {
@@ -2542,6 +2573,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para guardar a senha neste aparelho."
+          }
+        }
+      }
+    },
+    "Couldn’t save the server password." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar a senha do servidor."
+          }
+        }
+      }
+    },
+    "Couldn’t save the server’s name." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar o nome do servidor."
+          }
+        }
+      }
+    },
+    "Couldn’t save the server’s picture." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar a imagem do servidor."
           }
         }
       }
@@ -4337,6 +4398,26 @@
         }
       }
     },
+    "Make %@ public?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tornar %@ público?"
+          }
+        }
+      }
+    },
+    "Make public" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tornar público"
+          }
+        }
+      }
+    },
     "Mark all as read" : {
       "localizations" : {
         "pt-BR" : {
@@ -4796,6 +4877,16 @@
         }
       }
     },
+    "Name, picture and server access" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome, imagem e acesso ao servidor"
+          }
+        }
+      }
+    },
     "Neutral" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -4803,6 +4894,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neutro"
+          }
+        }
+      }
+    },
+    "New accounts need the server password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novas contas precisam da senha do servidor"
           }
         }
       }
@@ -5956,6 +6057,17 @@
         }
       }
     },
+    "Private" : {
+      "comment" : "A server that only takes new accounts with its password",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privado"
+          }
+        }
+      }
+    },
     "Processed on this device. Parts of your surroundings may still show." : {
       "localizations" : {
         "pt-BR" : {
@@ -5972,6 +6084,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Perfil"
+          }
+        }
+      }
+    },
+    "Public" : {
+      "comment" : "A server that anyone can join",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Público"
           }
         }
       }
@@ -6306,6 +6429,16 @@
         }
       }
     },
+    "Removes the password and signs everyone out, you too." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove a senha e desconecta todos, você também."
+          }
+        }
+      }
+    },
     "Repeat password" : {
       "localizations" : {
         "pt-BR" : {
@@ -6524,6 +6657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salvo em Fotos"
+          }
+        }
+      }
+    },
+    "Saving signs everyone on %@ out, you too. Everyone signs in again with this password." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar desconecta todos em %@, você também. Todos entram de novo com esta senha."
           }
         }
       }
@@ -6794,12 +6937,32 @@
         }
       }
     },
+    "Server picture" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem do servidor"
+          }
+        }
+      }
+    },
     "Server previews are limited to 1024 px by default." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por padrão, as prévias do servidor são limitadas a 1024 px."
+          }
+        }
+      }
+    },
+    "Server settings" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurações do servidor"
           }
         }
       }
@@ -6841,6 +7004,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sessão …%@"
+          }
+        }
+      }
+    },
+    "Set; changing it signs everyone out" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Definida; trocá-la desconecta todos"
           }
         }
       }

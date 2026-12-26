@@ -40,13 +40,17 @@ enum Page: Hashable {
     case conversation(account: FfiAccountId, channelId: String, message: ConversationGoal? = nil)
     /// With the row that the search leads to.
     case settings(SettingsPlace, account: FfiAccountId, sought: Setting? = nil)
+    /// The settings of a server, at one of their pages or at the list of them.
+    case managing(ManagingPage?, account: FfiAccountId)
     /// The form for a recovery link. The link is not in here: `AppModel` hands it over.
     case recovery
 
     /// Whose page it is. Nil for one that needs no account.
     var account: FfiAccountId? {
         switch self {
-        case .conversation(let account, _, _), .settings(_, let account, _): account
+        case .conversation(let account, _, _), .settings(_, let account, _),
+            .managing(_, let account):
+            account
         case .recovery: nil
         }
     }

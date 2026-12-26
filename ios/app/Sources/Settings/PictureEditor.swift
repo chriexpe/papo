@@ -1,4 +1,4 @@
-//! Apple's full page over the app in which a picture of a profile is moved, enlarged and turned behind
+//! Apple's full page over the app in which a picture is moved, enlarged and turned behind
 //! its frame. It closes with Save; the row it came from says what becomes of it.
 
 import PapoModel
@@ -7,7 +7,6 @@ import SwiftUI
 struct PictureEditor: View {
     let editing: PictureEditing
     let account: OpenAccount
-    let save: (ProfileChange) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
@@ -17,7 +16,7 @@ struct PictureEditor: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // The same in both looks: it is about the picture.
                 .background { Color.black.ignoresSafeArea() }
-                .navigationTitle(Text(verbatim: editing.picture.setting.name))
+                .navigationTitle(Text(verbatim: editing.use.name))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -35,7 +34,7 @@ struct PictureEditor: View {
 
     private func saveButton(_ opened: PictureEditing.Opened) -> some View {
         Button(role: .confirm) {
-            save(editing.picture.change(to: opened.file, opened.crop))
+            editing.use.save(opened.file, opened.crop)
             dismiss()
         }
         .accessibilityLabel("Save")
@@ -47,7 +46,7 @@ struct PictureEditor: View {
         if let opened = Binding($editing.opened) {
             VStack(spacing: 0) {
                 CropStage(
-                    image: opened.wrappedValue.image, picture: editing.picture, crop: opened.crop)
+                    image: opened.wrappedValue.image, use: editing.use, crop: opened.crop)
                 CropControls(crop: opened.crop)
             }
         } else if let problem = editing.problem {

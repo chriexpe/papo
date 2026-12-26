@@ -2,15 +2,16 @@
 
 import SwiftUI
 
-struct SettingsChoice<Value: Hashable & CaseIterable>: View where Value.AllCases == [Value] {
+struct SettingsChoice<Value: Hashable>: View {
     let setting: Setting
     @Binding var value: Value
+    let choices: [Value]
     /// What the menu calls each of them, in the person's language.
     let name: (Value) -> String
 
     var body: some View {
         Picker(selection: $value) {
-            ForEach(Value.allCases, id: \.self) { choice in
+            ForEach(choices, id: \.self) { choice in
                 Text(verbatim: name(choice)).tag(choice)
             }
         } label: {
@@ -18,5 +19,12 @@ struct SettingsChoice<Value: Hashable & CaseIterable>: View where Value.AllCases
         }
         .pickerStyle(.menu)
         .settingsRow(setting)
+    }
+}
+
+extension SettingsChoice where Value: CaseIterable, Value.AllCases == [Value] {
+    /// All that there are.
+    init(setting: Setting, value: Binding<Value>, name: @escaping (Value) -> String) {
+        self.init(setting: setting, value: value, choices: Value.allCases, name: name)
     }
 }

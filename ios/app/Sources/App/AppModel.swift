@@ -27,6 +27,8 @@ final class AppModel {
     let sharing = FileSharing()
     let call: RunningCall
     private let callSession = CallSession()
+    /// What the engine does with the microphone on this iPhone.
+    @ObservationIgnored private(set) lazy var audioSupport = client.audioSupport()
     /// What the recovery page opens with, until it takes it.
     var recoveryRequest: RecoveryRequest?
 

@@ -1,5 +1,5 @@
-//! Finding a row by what it says, touching what has no element of its own, and closing a panel, for the
-//! journeys that go through lists of people and conversations.
+//! Finding a row by what it says, touching what has no element of its own, turning a switch, and closing
+//! a panel, for the journeys that go through lists.
 
 import XCTest
 
@@ -26,6 +26,12 @@ extension Journey {
     func tap(_ element: XCUIElement, right: CGFloat, down: CGFloat) {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
             .withOffset(CGVector(dx: right, dy: down)).tap()
+    }
+
+    /// Turns a switch of the settings. The middle of its row is its name, which turns nothing.
+    func turn(_ control: XCUIElement, to value: String) {
+        control.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expect("\(control.label) is \(value)") { control.value as? String == value }
     }
 
     func closePanel() {

@@ -154,10 +154,4 @@ import XCTest
         let moved = message(words).frame.minY - height
         XCTAssertLessThan(abs(moved), 2, "the message is just as far down")
     }
-
-    /// The middle of its row is its name, which turns nothing.
-    private func turn(_ control: XCUIElement, to value: String) {
-        control.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        expect("\(control.label) is \(value)") { control.value as? String == value }
-    }
 }

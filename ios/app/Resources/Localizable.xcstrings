@@ -100,6 +100,16 @@
         }
       }
     },
+    "%lld dB" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dB"
+          }
+        }
+      }
+    },
     "%lld mentions" : {
       "comment" : "VoiceOver, for the number on a channel or server",
       "localizations" : {
@@ -189,6 +199,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld ms" : {
+      "comment" : "Milliseconds",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ms"
           }
         }
       }
@@ -1093,6 +1114,16 @@
         }
       }
     },
+    "Automatic sensitivity" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensibilidade automática"
+          }
+        }
+      }
+    },
     "Available" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -1260,6 +1291,17 @@
         }
       }
     },
+    "Button side" : {
+      "comment" : "At which edge of the screen Hold to talk is",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lado do botão"
+          }
+        }
+      }
+    },
     "by %@" : {
       "comment" : "Who wrote a post in a community.",
       "localizations" : {
@@ -1277,6 +1319,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cache"
+          }
+        }
+      }
+    },
+    "Calls" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chamadas"
           }
         }
       }
@@ -2660,6 +2712,16 @@
         }
       }
     },
+    "Echo cancellation" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelamento de eco"
+          }
+        }
+      }
+    },
     "Edit" : {
       "comment" : "A message's menu",
       "localizations" : {
@@ -2936,6 +2998,16 @@
         }
       }
     },
+    "For one person’s own volume, tap them in a call." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para o volume de uma pessoa, toque nela numa chamada."
+          }
+        }
+      }
+    },
     "Forest" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -3205,6 +3277,17 @@
         }
       }
     },
+    "High" : {
+      "comment" : "Noise suppression level",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto"
+          }
+        }
+      }
+    },
     "Hold for more places to pick from." : {
       "comment" : "VoiceOver: a hint for the button that picks photos and videos. Its menu has files and the camera.",
       "localizations" : {
@@ -3212,6 +3295,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Segure para ver outras opções."
+          }
+        }
+      }
+    },
+    "Hold to talk floats on this edge during calls." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure para falar fica nesta borda durante as chamadas."
           }
         }
       }
@@ -3342,6 +3435,27 @@
         }
       }
     },
+    "Input mode" : {
+      "comment" : "Of the microphone: Voice activity or Push to talk",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de entrada"
+          }
+        }
+      }
+    },
+    "Input volume" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume de entrada"
+          }
+        }
+      }
+    },
     "Invalid address." : {
       "localizations" : {
         "pt-BR" : {
@@ -3390,6 +3504,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não dá para saber se sua mensagem entrou na fila"
+          }
+        }
+      }
+    },
+    "Join with the microphone off" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar com o microfone desligado"
+          }
+        }
+      }
+    },
+    "Keeps the mic open after you let go." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantém o microfone aberto depois que você solta."
           }
         }
       }
@@ -3445,12 +3579,34 @@
         }
       }
     },
+    "Left" : {
+      "comment" : "An edge of the screen",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esquerda"
+          }
+        }
+      }
+    },
     "Less vivid" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Menos vivo"
+          }
+        }
+      }
+    },
+    "Level" : {
+      "comment" : "How loud the microphone is, beside a meter",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nível"
           }
         }
       }
@@ -3647,6 +3803,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando quem reagiu"
+          }
+        }
+      }
+    },
+    "Low" : {
+      "comment" : "Noise suppression level",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixo"
           }
         }
       }
@@ -3895,6 +4062,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atendido"
+          }
+        }
+      }
+    },
+    "Microphone" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microfone"
+          }
+        }
+      }
+    },
+    "Microphone, speaker and calls" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microfone, alto-falante e chamadas"
+          }
+        }
+      }
+    },
+    "Moderate" : {
+      "comment" : "Noise suppression level",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderado"
           }
         }
       }
@@ -4242,6 +4440,26 @@
         }
       }
     },
+    "Noise suppression" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supressão de ruído"
+          }
+        }
+      }
+    },
+    "Noise suppression level" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nível de supressão de ruído"
+          }
+        }
+      }
+    },
     "Normal" : {
       "comment" : "Message spacing",
       "localizations" : {
@@ -4249,6 +4467,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Not available on this phone. Turn off to set a level by hand." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indisponível neste celular. Desligue para ajustar o nível manualmente."
           }
         }
       }
@@ -4720,6 +4948,16 @@
         }
       }
     },
+    "Output volume" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume de saída"
+          }
+        }
+      }
+    },
     "Papo can’t add to your photos." : {
       "comment" : "The person refused it. A button beside it opens iOS’s Settings",
       "localizations" : {
@@ -4752,12 +4990,32 @@
         }
       }
     },
+    "Papo can’t use the microphone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo não pode usar o microfone."
+          }
+        }
+      }
+    },
     "Papo couldn’t open its data on this device." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Papo não conseguiu abrir seus dados neste aparelho."
+          }
+        }
+      }
+    },
+    "Papo decides when you are speaking." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo decide quando você está falando."
           }
         }
       }
@@ -4928,6 +5186,16 @@
         }
       }
     },
+    "Play a test sound" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocar um som de teste"
+          }
+        }
+      }
+    },
     "Play video" : {
       "comment" : "VoiceOver: the button on a video's first picture.",
       "localizations" : {
@@ -5052,6 +5320,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Perfil"
+          }
+        }
+      }
+    },
+    "Push to talk" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apertar para falar"
           }
         }
       }
@@ -5186,6 +5464,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atualizar sessões"
+          }
+        }
+      }
+    },
+    "Release delay" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atraso ao soltar"
           }
         }
       }
@@ -5402,6 +5690,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar carregar as reações de novo"
+          }
+        }
+      }
+    },
+    "Right" : {
+      "comment" : "An edge of the screen",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direita"
           }
         }
       }
@@ -5704,6 +6003,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mídia sensível"
+          }
+        }
+      }
+    },
+    "Sensitivity" : {
+      "comment" : "Of the microphone",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensibilidade"
           }
         }
       }
@@ -6081,12 +6391,43 @@
         }
       }
     },
+    "Sound under the mark is not sent." : {
+      "comment" : "The mark is on the level meter",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O som abaixo da marca não é enviado."
+          }
+        }
+      }
+    },
     "Space for videos you’ve watched. Bigger videos still play." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espaço para vídeos que você assistiu. Vídeos maiores ainda tocam."
+          }
+        }
+      }
+    },
+    "Speak to see it move." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fale para ver o nível mudar."
+          }
+        }
+      }
+    },
+    "Speaker" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto-falante"
           }
         }
       }
@@ -6139,6 +6480,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fica silenciado até você reativar"
+          }
+        }
+      }
+    },
+    "Stop the test" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar o teste"
           }
         }
       }
@@ -6211,6 +6562,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Petróleo"
+          }
+        }
+      }
+    },
+    "Test microphone" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testar o microfone"
           }
         }
       }
@@ -6384,6 +6745,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O começo de uma boa conversa."
+          }
+        }
+      }
+    },
+    "The test sound couldn’t play." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para tocar o som de teste."
           }
         }
       }
@@ -6858,6 +7229,17 @@
         }
       }
     },
+    "Very high" : {
+      "comment" : "Noise suppression level",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muito alto"
+          }
+        }
+      }
+    },
     "Video" : {
       "localizations" : {
         "pt-BR" : {
@@ -6884,6 +7266,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver reações"
+          }
+        }
+      }
+    },
+    "Voice activity" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativação por voz"
+          }
+        }
+      }
+    },
+    "Voice and video" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voz e vídeo"
           }
         }
       }

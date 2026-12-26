@@ -34,6 +34,7 @@ struct SettingsScreen: View {
         case .sessions: SessionSettings(account: account)
         case .profile: ProfileSettings(account: account)
         case .conversations: ConversationSettings(account: account)
+        case .voice: VoiceSettingsPage(model: model)
         case .general: GeneralSettings(account: account.id)
         case .trustedDomains: TrustedDomains()
         case .diagnostics: DiagnosticsPage(account: account, client: model.client)

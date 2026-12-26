@@ -3299,6 +3299,16 @@
         }
       }
     },
+    "Hold to talk" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure para falar"
+          }
+        }
+      }
+    },
     "Hold to talk floats on this edge during calls." : {
       "localizations" : {
         "pt-BR" : {
@@ -4498,6 +4508,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ainda não atendido"
+          }
+        }
+      }
+    },
+    "Not sending" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem enviar"
           }
         }
       }
@@ -5977,6 +5997,16 @@
         }
       }
     },
+    "Sending your voice" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando a sua voz"
+          }
+        }
+      }
+    },
     "Sending…" : {
       "localizations" : {
         "pt-BR" : {
@@ -6449,6 +6479,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comece uma com “Nova mensagem” ou pelo perfil de alguém."
+          }
+        }
+      }
+    },
+    "Starts and stops sending your voice" : {
+      "comment" : "VoiceOver, about Hold to talk",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começa e para de enviar a sua voz"
           }
         }
       }

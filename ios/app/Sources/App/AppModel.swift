@@ -29,6 +29,7 @@ final class AppModel {
     private let callSession = CallSession()
     /// What the engine does with the microphone on this iPhone.
     @ObservationIgnored private(set) lazy var audioSupport = client.audioSupport()
+    let talkButton = TalkButtonPlace()
     /// What the recovery page opens with, until it takes it.
     var recoveryRequest: RecoveryRequest?
 

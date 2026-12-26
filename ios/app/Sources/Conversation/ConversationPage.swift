@@ -44,6 +44,8 @@ struct ConversationPage: View {
     @State private var panel = ComposerPanel()
     @State private var suggestions: Suggestions?
     @State private var suggestionsHeight: CGFloat = 0
+    @State private var waysHeight: CGFloat = 0
+    @State private var footHeight: CGFloat = 0
 
     init(
         account: OpenAccount, channelId: String, message: ConversationGoal?, opensAtNewest: Bool
@@ -96,6 +98,7 @@ struct ConversationPage: View {
             .descriptionOnOpening(of: subject, isWanted: showsDescription, isShown: $topicShown)
             .overlay(alignment: .top) { header }
             .screenGround(.content)
+            .talkButtonClears(footHeight + (isSuggesting ? suggestionsHeight : waysHeight))
             .askingToSendTwice($unconfirmed) { unsent.sendAgain($0, accepting: .mayDuplicate) }
             .messageDeletion($deleting, in: channelId, of: account)
             .messageReactions(
@@ -159,6 +162,8 @@ struct ConversationPage: View {
                             !isSuggesting
                         {
                             ways
+                                .onHeightChange { waysHeight = $0 }
+                                .onDisappear { waysHeight = 0 }
                         }
                     }
                     .overlay(alignment: .bottom) {
@@ -167,16 +172,13 @@ struct ConversationPage: View {
                                 suggestions: suggestions, composer: composer, account: account,
                                 isWriting: isWriting && content.canBeWrittenIn
                             )
-                            .onGeometryChange(for: CGFloat.self) { proxy in
-                                proxy.size.height
-                            } action: { height in
-                                suggestionsHeight = height
-                            }
+                            .onHeightChange { suggestionsHeight = $0 }
                         }
                     }
                     // Over the messages, which come with the composer, as does a tall panel.
                     .zIndex(panel.isTall ? 0 : 1)
                 foot(content, on: page)
+                    .onHeightChange { footHeight = $0 }
                     .background { Halo(edge: .bottom, strength: marks?.below ?? 0) }
                     .background {
                         if content == .messages { BottomFade(colour: .papoContent) }

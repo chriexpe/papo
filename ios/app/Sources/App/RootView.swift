@@ -20,6 +20,7 @@ struct RootView: View {
             }
         }
         .searchesPlaces(with: model.search)
+        .overlay { TalkButton() }
         .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
     }
 

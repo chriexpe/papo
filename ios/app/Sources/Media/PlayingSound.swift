@@ -59,7 +59,8 @@ enum PlayingSound {
         recording = next
         let last = source
         (source, isGivenBack) = (next, false)
-        last?.pause()
+        // The last recording leaves itself here. To pause it would end the one that begins.
+        if last !== next { last?.pause() }
         silence?.cancel()
         // It may be handing the sound on right now, which would take it from the microphone.
         await silence?.value

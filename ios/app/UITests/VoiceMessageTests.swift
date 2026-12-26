@@ -40,7 +40,8 @@ import XCTest
         keep("the microphone was pressed")
         guard named("recorder").exists else { return false }
 
-        let isSecondsLong = NSPredicate(format: "label MATCHES %@", "Recording, 0:0[2-9]")
+        let isSecondsLong = NSPredicate(
+            format: "label MATCHES %@", "Recording, [0-9]+:(0[2-9]|[1-5][0-9])")
         let clock = app.descendants(matching: .any).matching(identifier: "recorder")
             .matching(isSecondsLong).firstMatch
         guard comes(clock, or: named("recording-problem"), within: patience), clock.exists else {

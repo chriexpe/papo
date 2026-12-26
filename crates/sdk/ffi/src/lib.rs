@@ -20,6 +20,7 @@ pub mod auth;
 pub mod av_error;
 pub mod background;
 pub mod badges;
+pub mod call_ending;
 pub mod call_errors;
 pub mod call_layout;
 pub mod call_native;
@@ -192,6 +193,8 @@ mod production_proof_sounds;
 mod production_proof_typing;
 #[cfg(feature = "integration-proof")]
 mod production_proof_video;
+#[cfg(feature = "integration-proof")]
+mod production_proof_voice;
 pub mod provisioning;
 pub mod provisioning_records;
 pub mod reaction_records;

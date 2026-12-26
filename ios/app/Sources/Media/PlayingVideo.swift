@@ -62,6 +62,8 @@ final class PlayingVideo: NSObject {
         let stream = StreamedAsset(video, from: session)
         let item = AVPlayerItem(asset: stream.asset)
         let player = AVPlayer(playerItem: item)
+        // Papo goes on running there while a call does.
+        player.audiovisualBackgroundPlaybackPolicy = .pauses
         (self.video, self.messageId) = (video, messageId)
         (self.stream, self.item, self.player) = (stream, item, player)
         watch(player, item)

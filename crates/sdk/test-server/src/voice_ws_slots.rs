@@ -4,9 +4,9 @@
 use serde_json::{Value, json};
 
 use crate::{
-    presence::Presence,
     server::State,
-    voice::{VoiceFault, VoicePeer},
+    voice::VoiceFault,
+    voice_media::{VoiceCaller, VoiceMediaEvent},
 };
 
 fn voice_error(code: &str) -> Value {
@@ -69,7 +69,7 @@ pub(crate) fn handle_subscribe(
         .flatten()
         .any(|(pub_id, k, _)| pub_id == publisher_id && k == kind)
     {
-        emit_video_routes(&state.presence, channel_id, sub);
+        emit_video_routes(state, channel_id, user_id);
         return None;
     }
     let Some(index) = sub.video_slots.iter().position(Option::is_none) else {
@@ -79,7 +79,7 @@ pub(crate) fn handle_subscribe(
         return Some(voice_error("voice-room-full"));
     };
     sub.video_slots[index] = Some((publisher_id.to_owned(), kind.to_owned(), assignment_id));
-    emit_video_routes(&state.presence, channel_id, sub);
+    emit_video_routes(state, channel_id, user_id);
     None
 }
 
@@ -117,12 +117,21 @@ pub(crate) fn handle_unsubscribe(
         }
     }
     if changed {
-        emit_video_routes(&state.presence, channel_id, sub);
+        emit_video_routes(state, channel_id, user_id);
     }
     None
 }
 
-fn emit_video_routes(presence: &Presence, channel_id: &str, sub: &mut VoicePeer) {
+/// Tells the caller which picture is on which of its tracks, and the test's media as well.
+fn emit_video_routes(state: &mut State, channel_id: &str, user_id: &str) {
+    let Some(sub) = state
+        .voice
+        .rooms
+        .get_mut(channel_id)
+        .and_then(|room| room.peers.get_mut(user_id))
+    else {
+        return;
+    };
     sub.routes_revision = sub.routes_revision.saturating_add(1);
     let routes: Vec<Value> = sub
         .video_slots
@@ -138,7 +147,7 @@ fn emit_video_routes(presence: &Presence, channel_id: &str, sub: &mut VoicePeer)
             }))
         })
         .collect();
-    presence.emit_to_client(
+    state.presence.emit_to_client(
         &sub.client_id,
         json!({
             "type": "voice_video_routes",
@@ -148,4 +157,13 @@ fn emit_video_routes(presence: &Presence, channel_id: &str, sub: &mut VoicePeer)
             "routes": routes,
         }),
     );
+    let assignments = sub.video_slots.iter().map(|slot| {
+        slot.as_ref()
+            .and_then(|(_, _, assignment_id)| (*assignment_id).try_into().ok())
+    });
+    let pictures = VoiceMediaEvent::Pictures {
+        assignments: assignments.collect(),
+        caller: VoiceCaller::new(channel_id, sub),
+    };
+    state.voice.hand_over(pictures);
 }

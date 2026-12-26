@@ -25,6 +25,8 @@ final class AppModel {
     let provider = ProviderPlayer()
     let sound = SoundPlayer()
     let sharing = FileSharing()
+    let call: RunningCall
+    private let callSession = CallSession()
     /// What the recovery page opens with, until it takes it.
     var recoveryRequest: RecoveryRequest?
 
@@ -41,6 +43,8 @@ final class AppModel {
         search = PlaceSearch(
             accounts: accounts, open: open, direct: direct, shown: shown, language: .shown)
         navigation = Navigation(search: search)
+        call = RunningCall(client: client, device: callSession)
+        callSession.call = call
         provider.leadsOut = { [weak self] page in self?.openLink(page, of: nil) }
     }
 
@@ -85,10 +89,11 @@ final class AppModel {
         async let direct: Void = direct.follow(self.accounts)
         async let shown: Void = shown.restore()
         async let search: Void = search.follow()
+        async let call: Void = keepFollowing { try await self.call.follow() }
         async let videoSpace: Void = followVideoSpace()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
-        _ = await (accounts, badges, open, direct, shown, search, videoSpace, leaving)
+        _ = await (accounts, badges, open, direct, shown, search, call, videoSpace, leaving)
     }
 
     /// Gives the videos that were played the room that the person chose, now and whenever it changes.

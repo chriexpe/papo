@@ -10,6 +10,7 @@ use std::{collections::BTreeMap, pin::Pin, sync::Arc};
 
 mod capability;
 mod client_call;
+mod ending;
 mod slots;
 mod spotlight;
 mod talkers;
@@ -17,6 +18,7 @@ mod views;
 
 pub use capability::VoiceCapability;
 pub use client_call::{ClientCall, ClientCallService, ClientCallSubscription};
+pub use ending::{AfterCall, CallRetry, CallSetback};
 pub use slots::{
     CallSlots, Contender, Placed, SLOT_SWAP_HOLD, SlotKind, VOICE_SLOT_HOLD, VoiceHold, voice_hold,
 };

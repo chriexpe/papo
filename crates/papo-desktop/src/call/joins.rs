@@ -9,8 +9,7 @@ use papo_sdk::{AccountId, CallAttemptId, CallError, CallSettings, LocalAudio, Uu
 use papo_sdk_ui::{ClientCall, VoiceCapability};
 use rune::machine::Effects;
 
-use super::ending::Ending;
-use super::{CallState, Control, Effect, Joining, Refused};
+use super::{CallState, Control, Effect, Ending, Joining, Refused};
 
 impl CallState {
     /// Join pressed on `channel`'s stage, seen from `account`, with the stage's microphone.

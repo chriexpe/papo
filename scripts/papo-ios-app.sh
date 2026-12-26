@@ -3,7 +3,8 @@
 # XcodeGen and Rust with the target aarch64-apple-ios-sim. Nothing here runs on an iPhone.
 #
 # Usage: scripts/papo-ios-app.sh library|bindings|app|test <light|dark>
-#   library  build the SDK and the program that writes its Swift bindings
+#   library  build the SDK with its calls, and the program that writes its Swift bindings; needs what
+#            scripts/papo-ios-gstreamer.sh leaves
 #   bindings write those bindings into PapoKit
 #   app      generate the Xcode project, build the app and its tests, and compare the app's texts with
 #            its string catalog
@@ -17,16 +18,17 @@ minimum_ios=26.0
 out=$PWD/target/ios-app
 result=$out/result
 library_dir=$PWD/target/$rust_target/debug
-library=$library_dir/libpapo_ffi.a
+library=$library_dir/libpapo_sdk_ios.a
+gstreamer=$PWD/target/ios-gstreamer
 bindgen=target/debug/papo-sdk-bindgen
 # The release version, which the settings show.
 version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
 
 # The tests run the SDK's loopback server, so this library holds it; the app itself never starts it.
-# No GStreamer yet: this version has no calls.
 build_library() {
     IPHONEOS_DEPLOYMENT_TARGET=$minimum_ios \
-        cargo rustc --locked -p papo-ffi --features integration-proof --lib \
+        PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_LIBDIR=$gstreamer/pkgconfig \
+        cargo rustc --locked -p papo-sdk-ios-native --features integration-proof --lib \
         --target "$rust_target" --crate-type staticlib
     ls -lh "$library"
     cargo build --locked -p papo-ffi --features bindgen --bin papo-sdk-bindgen
@@ -77,7 +79,7 @@ sys.exit("no iPhone Simulator is installed")' "$1"
 project_arguments() {
     project=(-project ios/app/Papo.xcodeproj -scheme Papo -destination "id=$1"
         -derivedDataPath "$out/build" "PAPO_SDK_LIBRARY_DIR=$library_dir"
-        "MARKETING_VERSION=$version")
+        "PAPO_GSTREAMER_DIR=$gstreamer" "MARKETING_VERSION=$version")
 }
 
 build_app() {
@@ -86,6 +88,7 @@ build_app() {
     # Built for all Simulators alike.
     project_arguments "$(find_iphone light)"
     xcodebuild build-for-testing "${project[@]}" -quiet
+    find "$out/build/Build/Products" -maxdepth 2 -name Papo.app -exec du -sh {} +
     python3 scripts/papo-ios-strings.py "$out/build" ios/app/Resources/Localizable.xcstrings
 }
 

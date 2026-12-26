@@ -34,7 +34,7 @@ final class LoopbackServer: Sendable {
     /// How the newest message of its first channel begins.
     let newestMessage: String
 
-    private let proof: FfiProductionProof
+    let proof: FfiProductionProof
 
     /// Blocks until the server answers.
     init() throws {

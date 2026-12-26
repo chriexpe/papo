@@ -58,20 +58,34 @@ private struct PlaceSearchField: ViewModifier {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .onSubmit(of: .search) { search.messages?.submit() }
-            .onChange(of: search.isShowing) { reopenOnTheWayBack() }
+            .task(id: search.isShowing) { await reopenOnTheWayBack() }
             .onChange(of: isFocused) { keepTheKeyboardAway() }
     }
 
     /// iOS opens the field only when the person chooses the tab. When the app goes back to it from
     /// something that was found, a closed field would be at the top of the screen, over the title.
-    private func reopenOnTheWayBack() {
-        isReopening = search.isShowing && !search.text.isEmpty
-        if isReopening { isOpen = true }
+    /// The field is never closed from here: with that iOS leaves the tab.
+    private func reopenOnTheWayBack() async {
+        guard search.isShowing, !search.text.isEmpty else { return }
+        defer { isReopening = false }
+        do {
+            // iOS takes no notice before the tab is on the screen.
+            try await Task.sleep(for: .milliseconds(100))
+            isReopening = true
+            isOpen = true
+            try await Task.sleep(for: .milliseconds(400))
+            // The caret opens a field that is still closed.
+            if isReopening { isFocused = true }
+            try await Task.sleep(for: .milliseconds(400))
+            if isReopening { isFocused = false }
+        } catch {
+            // The person went on to something else.
+        }
     }
 
     /// With the field iOS opens the keyboard, which would cover what the person comes back to.
     private func keepTheKeyboardAway() {
-        guard isReopening, isFocused else { return }
+        guard isReopening, isFocused, isOpen else { return }
         isReopening = false
         isFocused = false
     }

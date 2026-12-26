@@ -164,7 +164,9 @@ import XCTest
         named("back").tap()
         try see("channels at last", named("channel-row"))
         named("channel-row").tap()
-        try see("the place that was left", message(words))
+        // Not `see`: XCTest finds no point to touch on some long messages.
+        XCTAssert(message(words).waitForExistence(timeout: patience), "the message is there")
+        keep("the place that was left")
         XCTAssert(named("way-down").waitForExistence(timeout: patience), "it is not at the end")
         let moved = message(words).frame.minY - height
         XCTAssertLessThan(abs(moved), 2, "the message is just as far down")

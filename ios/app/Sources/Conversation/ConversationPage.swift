@@ -238,9 +238,12 @@ struct ConversationPage: View {
                         composer: composer, account: account, panel: panel, isSearching: $0,
                         sent: { visit.goToNewest() })
                 }
+            } else {
+                Color.clear.frame(height: 1)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 1)
+        // No least height here: with one, a foot that takes more than half the page is cut to that.
+        .frame(maxWidth: .infinity)
     }
 
     /// Whether something is offered over the field, where the ways and who types are otherwise.

@@ -45,7 +45,8 @@ import XCTest
 
     /// The Simulator's keyboard sometimes never comes, and the field loses the focus again after about
     /// twenty seconds. A person would tap once more. The picture tells how often that happens. The tap
-    /// is in the middle or at `place`, a part of the field's width and height.
+    /// is in the middle or at `place`, a part of the field's width and height. For a new password iOS
+    /// can offer one of its own in the keyboard's place, until that is closed.
     func write(_ text: String, in field: XCUIElement, at place: CGVector? = nil) {
         func tap() {
             guard let place else { return field.tap() }
@@ -55,7 +56,8 @@ import XCTest
         tap()
         if !keyboard.waitForExistence(timeout: patience / 3) {
             keep("no keyboard")
-            tap()
+            let isOffered = app.buttons["GenerateStrongPasswordButton"].exists
+            if isOffered { app.buttons["xmark"].firstMatch.tap() } else { tap() }
         }
         XCTAssert(keyboard.waitForExistence(timeout: patience), "the keyboard opens")
         app.typeText(text)

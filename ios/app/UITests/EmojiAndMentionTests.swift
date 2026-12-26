@@ -5,6 +5,9 @@
 import XCTest
 
 @MainActor final class EmojiAndMentionTests: Journey {
+    /// How far down the field reaches without a keyboard or a panel.
+    private var restingFieldEnd: CGFloat = 0
+
     /// Needs a device on which the app has saved nothing yet.
     func testAMessageIsAnsweredWithEmojiAndAMention() async throws {
         let server = try LoopbackServer()
@@ -21,6 +24,7 @@ import XCTest
         let newest = message(try await server.receiveMessage(reactedWith: "🎉"))
         let lowest = reaction("🎉, 2")
         try see("newest message", lowest)
+        restingFieldEnd = named("message").frame.maxY
 
         try react(to: newest)
         write("Soup ", in: named("message"))
@@ -104,6 +108,9 @@ import XCTest
         named("emoji").tap()
         let search = named("emoji-search")
         try see("every emoji while answering", search)
+        // As low as without the panel, whatever stands over it.
+        XCTAssertEqual(
+            named("message").frame.maxY, restingFieldEnd, accuracy: 1, "the field stays in place")
         search.tap()
         expect("a search pulls the panel over the message") {
             search.frame.minY < message.frame.maxY

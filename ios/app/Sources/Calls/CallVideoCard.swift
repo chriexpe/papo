@@ -89,30 +89,14 @@ private struct CallVideoCard: View {
         .accessibilityIdentifier("call-video")
         .overlay(alignment: .topLeading) {
             Button(action: fold) {
-                Image(decorative: "chevron-down")
-                    .resizable()
-                    .frame(width: 16, height: 16)
-                    .rotationEffect(.degrees(180))
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(
-                        .black.opacity(0.55), in: .rect(cornerRadius: 8, style: .continuous)
-                    )
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                CallChipButtonFace(icon: "chevron-down", turns: .degrees(180))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Fold the video away")
             .accessibilityIdentifier("call-video-fold")
         }
         .overlay(alignment: .bottomLeading) {
-            Text(verbatim: words)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .padding(.horizontal, 8)
-                .frame(minHeight: 20)
-                .background(.black.opacity(0.55), in: .rect(cornerRadius: 8, style: .continuous))
+            CallChip(words: words, isSmall: true)
                 .padding(6)
                 .accessibilityHidden(true)
         }
@@ -144,10 +128,8 @@ private struct CallVideoCard: View {
     }
 
     private var words: String {
-        let name =
-            model.call.videos.person(of: tile, in: model.call.people)?.shownName
-            ?? String(localized: "Someone")
-        return tile.kind == .screen ? String(localized: "\(name)’s screen") : name
+        let person = model.call.videos.person(of: tile, in: model.call.people)
+        return person.map(tile.words) ?? ""
     }
 
     private func fold() {

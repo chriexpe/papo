@@ -18,6 +18,9 @@ final class CallPicture {
     @ObservationIgnored let layer = AVSampleBufferDisplayLayer()
     @ObservationIgnored private var destination: FfiVideoDestination?
     @ObservationIgnored private var frames: CallFrames?
+    /// The place in the app that has it, also while the window over other apps shows it.
+    @ObservationIgnored private weak var home: CallPictureView.Holder?
+    @ObservationIgnored private var isFloating = false
     private let call: FfiCall
     private let tile: FfiTileKey
     private let isOwn: Bool
@@ -69,6 +72,19 @@ final class CallPicture {
         size = nil
     }
 
+    /// Shows in `holder` from now on. `floats` is whether that is the window over other apps, which goes
+    /// before every place in the app until it lets go.
+    fileprivate func show(in holder: CallPictureView.Holder, floats: Bool) {
+        if floats { isFloating = true } else { home = holder }
+        if floats || !isFloating { holder.hold(layer) }
+    }
+
+    fileprivate func letGo(floats: Bool) {
+        guard floats else { return }
+        isFloating = false
+        home?.hold(layer)
+    }
+
     /// Keeps `isStuck` right until the task is cancelled, for as long as the server sends the picture.
     func watch() async {
         guard !isOwn, tile.kind == .camera, let frames else { return }
@@ -84,16 +100,34 @@ final class CallPicture {
     }
 }
 
-/// Where a picture shows. The place that asked last has it.
+/// Where a picture shows. The place that asked last has it, and before all of them the window over
+/// other apps.
 struct CallPictureView: UIViewRepresentable {
     let picture: CallPicture
     var gravity = AVLayerVideoGravity.resizeAspect
+    /// Whether this is in the window over other apps.
+    var floats = false
 
     func makeUIView(context: Context) -> Holder { Holder() }
 
+    func makeCoordinator() -> Shown { Shown() }
+
     func updateUIView(_ holder: Holder, context: Context) {
+        let shown = context.coordinator
+        if shown.picture !== picture { shown.picture?.letGo(floats: floats) }
+        (shown.picture, shown.floats) = (picture, floats)
         picture.layer.videoGravity = gravity
-        holder.hold(picture.layer)
+        picture.show(in: holder, floats: floats)
+    }
+
+    static func dismantleUIView(_ holder: Holder, coordinator: Shown) {
+        coordinator.picture?.letGo(floats: coordinator.floats)
+    }
+
+    /// What the view showed last.
+    final class Shown {
+        fileprivate var picture: CallPicture?
+        fileprivate var floats = false
     }
 
     final class Holder: UIView {

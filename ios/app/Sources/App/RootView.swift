@@ -24,6 +24,7 @@ struct RootView: View {
         .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
         .tellsCallNews()
         .keepsCallPictures()
+        .floatsCallPicture()
     }
 
     @ViewBuilder private func screen(_ place: Place) -> some View {

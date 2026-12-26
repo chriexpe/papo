@@ -28,7 +28,7 @@ struct CallTile: View {
                     .task { await picture.watch() }
             }
             if !hasPicture { face }
-            if let news { chip(news.words, colour: news.colour) }
+            if let news { CallChip(words: news.words, colour: news.colour) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(hasPicture ? .black : Color.papoTile)
@@ -72,11 +72,6 @@ struct CallTile: View {
 
     // MARK: Words
 
-    private var words: String {
-        isScreen
-            ? String(localized: "\(person.shownName)’s screen") : person.shownName
-    }
-
     private var spoken: String {
         isScreen
             ? String(localized: "\(person.shownName) is sharing a screen.") : person.spoken
@@ -100,33 +95,16 @@ struct CallTile: View {
     /// Nothing covers the face in a low one.
     @ViewBuilder private var name: some View {
         if place.frame.height >= 80 || isScreen {
-            chip(
-                words, icon: isScreen ? "screen-share" : person.audio.offIcon,
+            CallChip(
+                words: place.id.words(for: person),
+                icon: isScreen ? "screen-share" : person.audio.offIcon,
+                iconColour: isScreen ? .white : .papoDangerText,
                 isSmall: place.frame.height < 140 && !isScreen
             )
             .padding(6)
         } else if let off = person.audio.offIcon {
             CallBadge(icon: off, side: 18).offset(x: -2, y: -6)
         }
-    }
-
-    private func chip(
-        _ words: String, icon: String? = nil, colour: Color = .white, isSmall: Bool = false
-    ) -> some View {
-        HStack(spacing: 4) {
-            if let icon {
-                Image(decorative: icon)
-                    .resizable()
-                    .frame(width: 14, height: 14)
-                    .foregroundStyle(isScreen ? colour : .papoDangerText)
-            }
-            Text(verbatim: words).lineLimit(1)
-        }
-        .font(isSmall ? .caption2.weight(.medium) : .caption.weight(.medium))
-        .foregroundStyle(colour)
-        .padding(.horizontal, 8)
-        .frame(minHeight: isSmall ? 20 : 24)
-        .background(.black.opacity(0.55), in: .rect(cornerRadius: 8, style: .continuous))
     }
 }
 
@@ -154,17 +132,7 @@ private struct CallPinButton: View {
         Button {
             model.call.videos.pin(isPinned ? nil : tile)
         } label: {
-            Image(decorative: "pin")
-                .resizable()
-                .frame(width: 16, height: 16)
-                .foregroundStyle(isPinned ? Color.papoOnTint : .white)
-                .frame(width: 28, height: 28)
-                .background(
-                    isPinned ? AnyShapeStyle(.tint) : AnyShapeStyle(.black.opacity(0.55)),
-                    in: .rect(cornerRadius: 8, style: .continuous)
-                )
-                .frame(width: 44, height: 44)
-                .contentShape(.rect)
+            CallChipButtonFace(icon: "pin", isOn: isPinned)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isPinned ? "Unpin" : "Keep large")

@@ -8,13 +8,13 @@ enum ScreenTurning {
     /// The video that fills the screen, or did last.
     static weak var video: PlayingVideo?
 
-    /// The page of a call with pictures is in front.
-    fileprivate static var showsCall = false {
-        didSet { if showsCall != oldValue { update() } }
+    /// The pages of calls with pictures that are on the screen. While one comes in place of another, both.
+    fileprivate static var calls: Set<UUID> = [] {
+        didSet { if calls.isEmpty != oldValue.isEmpty { update() } }
     }
 
     fileprivate static var allowed: UIInterfaceOrientationMask {
-        showsCall || video?.mayTurn == true ? .allButUpsideDown : .portrait
+        !calls.isEmpty || video?.mayTurn == true ? .allButUpsideDown : .portrait
     }
 
     /// Has UIKit ask again, which it does not do by itself. It turns the screen when the phone is held
@@ -29,8 +29,31 @@ enum ScreenTurning {
 extension View {
     /// For a page of a call. The screen is upright again as soon as the page goes.
     func turnsWithThePhone(_ mayTurn: Bool) -> some View {
-        onChange(of: mayTurn, initial: true) { _, mayTurn in ScreenTurning.showsCall = mayTurn }
-            .onDisappear { ScreenTurning.showsCall = false }
+        modifier(TurnsWithThePhone(mayTurn: mayTurn))
+    }
+}
+
+private struct TurnsWithThePhone: ViewModifier {
+    let mayTurn: Bool
+
+    @State private var page = UUID()
+    /// A covered page keeps its state and only disappears.
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { isShown = true }
+            .onDisappear {
+                isShown = false
+                ScreenTurning.calls.remove(page)
+            }
+            .onChange(of: isShown && mayTurn) { _, turns in
+                if turns {
+                    ScreenTurning.calls.insert(page)
+                } else {
+                    ScreenTurning.calls.remove(page)
+                }
+            }
     }
 }
 

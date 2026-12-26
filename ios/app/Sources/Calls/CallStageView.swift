@@ -17,7 +17,6 @@ struct CallStageView: View {
     let showAlone: (FfiTileKey) -> Void
 
     @Environment(AppModel.self) private var model
-    @Environment(\.scenePhase) private var phase
     @State private var showsPeople = false
 
     var body: some View {
@@ -46,10 +45,7 @@ struct CallStageView: View {
             .animation(.callMotion, value: stage.places.map(\.frame))
             .onChange(of: facts(in: room.size), initial: true) { _, facts in stage.arrange(facts) }
         }
-        .onChange(of: shown, initial: true) { _, shown in
-            model.call.videos.show(shown, in: stage)
-        }
-        .onDisappear { model.call.videos.show([], in: stage) }
+        .needsCallPictures(stage.places.map(\.id))
         .sheet(isPresented: $showsPeople) {
             CallPeoplePanel(account: account, place: place) { showsPeople = false }
         }
@@ -61,9 +57,6 @@ struct CallStageView: View {
             shapes: model.callPictures.shapes, room: room, keepsFacesRow: besideFaces > 0,
             received: CallPictures.received)
     }
-
-    /// Nobody looks while the app is in the background.
-    private var shown: [FfiTileKey] { phase == .background ? [] : stage.places.map(\.id) }
 }
 
 /// Whoever has no place, on one line. The last of too many says how many more there are, and leads to

@@ -22,6 +22,8 @@ public final class CallStage {
         public var room: CGSize
         /// Whether something else is always beside the faces, so that their row stays without them.
         public var keepsFacesRow: Bool
+        /// The call that they are in.
+        var attempt: Attempt?
         /// How many pictures the server sends at once.
         public var received: Int
 
@@ -33,6 +35,7 @@ public final class CallStage {
             (self.people, self.shapes) = (people, shapes)
             (self.room, self.keepsFacesRow, self.received) = (room, keepsFacesRow, received)
             (tiles, featured, pinned) = (videos.tiles, videos.featured, videos.pinned)
+            attempt = videos.attempt
         }
 
         init(
@@ -98,6 +101,8 @@ public final class CallStage {
     isolated deinit { nextLook?.cancel() }
 
     public func arrange(_ facts: Facts) {
+        // What the person chose was for the call before.
+        if let last = self.facts, last.attempt != facts.attempt { choice = .automatic }
         self.facts = facts
         nextLook?.cancel()
         guard !facts.tiles.isEmpty, facts.room.width > 0, facts.room.height > 0 else {

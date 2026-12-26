@@ -18,6 +18,7 @@ struct CallTile: View {
     let showAlone: () -> Void
 
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
 
     private static let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
 
@@ -27,7 +28,10 @@ struct CallTile: View {
                 CallPictureView(picture: picture)
                     .scaleEffect(x: isMirrored ? -1 : 1)
                     .opacity(picture.isStuck ? 0.45 : 1)
-                    .task { await picture.watch() }
+                    .task(id: phase == .background) {
+                        // None comes there.
+                        if phase != .background { await picture.watch() }
+                    }
             }
             if !hasPicture { face }
             if let news { CallChip(words: news.words, colour: news.colour) }

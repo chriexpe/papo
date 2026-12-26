@@ -59,14 +59,9 @@ private struct CallVideoCard: View {
     let tile: FfiTileKey
     let gravity: AVLayerVideoGravity
 
-    /// The one that the server sends the picture to.
-    private final class Viewer {}
-
     @Environment(AppModel.self) private var model
-    @Environment(\.scenePhase) private var phase
     /// Of the page under it, when that is a voice channel's.
     @Environment(ChannelSides.self) private var sides: ChannelSides?
-    @State private var viewer = Viewer()
 
     var body: some View {
         ZStack {
@@ -112,14 +107,8 @@ private struct CallVideoCard: View {
             }
         }
         .animation(.smooth(duration: 0.2), value: talking?.userId)
-        .onChange(of: shown, initial: true) { _, shown in
-            model.call.videos.show(shown, in: viewer)
-        }
-        .onDisappear { model.call.videos.show([], in: viewer) }
+        .needsCallPictures([tile])
     }
-
-    /// Nobody looks while the app is in the background.
-    private var shown: [FfiTileKey] { phase == .background ? [] : [tile] }
 
     /// Who talks and is not to be seen in the picture itself.
     private var talking: FfiCallPerson? {

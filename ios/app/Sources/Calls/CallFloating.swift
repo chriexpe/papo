@@ -14,6 +14,7 @@ extension View {
 
 private struct FloatsCallPicture: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
     @State private var window = CallWindow()
 
     func body(content: Content) -> some View {
@@ -23,6 +24,10 @@ private struct FloatsCallPicture: ViewModifier {
             .onChange(of: tile, initial: true) { _, tile in window.show(tile, of: model) }
             .onChange(of: tile.flatMap { model.callPictures.shapes[$0] }) { _, shape in
                 window.take(shape: shape)
+            }
+            // Coming back through the app's icon need not close it.
+            .onChange(of: phase) { _, phase in
+                if phase == .active { window.close() }
             }
     }
 }
@@ -50,8 +55,10 @@ private final class CallWindow: NSObject, AVPictureInPictureControllerDelegate {
     func show(_ tile: FfiTileKey?, of model: AppModel) {
         (self.tile, self.model) = (tile, model)
         if tile == nil {
-            controller?.stopPictureInPicture()
+            close()
             controller = nil
+            // Nobody tells any more that it closed.
+            empty()
         } else if controller == nil, AVPictureInPictureController.isPictureInPictureSupported() {
             let controller = AVPictureInPictureController(
                 contentSource: .init(
@@ -63,6 +70,8 @@ private final class CallWindow: NSObject, AVPictureInPictureControllerDelegate {
         }
         if isOpen { fill() }
     }
+
+    func close() { controller?.stopPictureInPicture() }
 
     /// `shape` is the width by the height of the picture.
     func take(shape: Double?) {

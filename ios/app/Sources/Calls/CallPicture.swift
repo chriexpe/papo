@@ -105,6 +105,7 @@ final class CallPicture {
 
     /// Keeps `isStuck` right until the task is cancelled, for as long as the server sends the picture.
     func watch() async {
+        isStuck = false
         guard isAlwaysMoving, let frames else { return }
         var (last, stillFor) = (frames.shown.load(ordering: .relaxed), 0)
         while !Task.isCancelled {
@@ -135,7 +136,7 @@ struct CallPictureView: UIViewRepresentable {
         if shown.picture !== picture { shown.picture?.letGo(floats: floats) }
         (shown.picture, shown.floats) = (picture, floats)
         holder.returning = floats ? nil : picture
-        picture.layer.videoGravity = gravity
+        holder.gravity = gravity
         picture.show(in: holder, floats: floats)
     }
 
@@ -150,7 +151,8 @@ struct CallPictureView: UIViewRepresentable {
     }
 
     final class Holder: UIView {
-        private weak var held: CALayer?
+        private weak var held: AVSampleBufferDisplayLayer?
+        fileprivate var gravity = AVLayerVideoGravity.resizeAspect
         /// What it takes back when it is on the screen again. Another place may have had it meanwhile.
         fileprivate weak var returning: CallPicture?
 
@@ -159,7 +161,8 @@ struct CallPictureView: UIViewRepresentable {
             if window != nil { returning?.came(back: self) }
         }
 
-        func hold(_ picture: CALayer) {
+        func hold(_ picture: AVSampleBufferDisplayLayer) {
+            picture.videoGravity = gravity
             guard picture.superlayer !== layer else { return }
             // A picture of a camera that went off and on again comes in place of the one before.
             if held?.superlayer === layer { held?.removeFromSuperlayer() }

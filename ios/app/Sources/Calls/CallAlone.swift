@@ -9,13 +9,8 @@ struct CallAlone: View {
     let tile: FfiTileKey
     let close: () -> Void
 
-    /// The one that the server sends the picture to.
-    private final class Viewer {}
-
     @Environment(AppModel.self) private var model
-    @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
-    @State private var viewer = Viewer()
     @State private var showsControls = true
     /// Counts the touches, each of which begins the three seconds anew.
     @State private var touches = 0
@@ -36,7 +31,11 @@ struct CallAlone: View {
         .accessibilityLabel(Text(verbatim: person.map(tile.words) ?? ""))
         .accessibilityIdentifier("call-alone")
         .overlay {
-            if showsControls || isSpoken { controls.transition(.opacity) }
+            // It stays there unseen: the panel of the sound would close with its button.
+            controls
+                .opacity(showsControls || isSpoken ? 1 : 0)
+                .allowsHitTesting(showsControls || isSpoken)
+                .accessibilityHidden(!showsControls && !isSpoken)
         }
         .overlay(alignment: .bottomTrailing) {
             // Nobody should wonder why they are not heard.
@@ -52,10 +51,7 @@ struct CallAlone: View {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { showsControls = false }
         }
-        .onChange(of: shown, initial: true) { _, shown in
-            model.call.videos.show(shown, in: viewer)
-        }
-        .onDisappear { model.call.videos.show([], in: viewer) }
+        .needsCallPictures([tile])
     }
 
     private var controls: some View {
@@ -84,7 +80,4 @@ struct CallAlone: View {
     }
 
     private var isMuted: Bool { model.call.settings.map { $0.audio != .live } ?? false }
-
-    /// Nobody looks while the app is in the background.
-    private var shown: [FfiTileKey] { phase == .background ? [] : [tile] }
 }

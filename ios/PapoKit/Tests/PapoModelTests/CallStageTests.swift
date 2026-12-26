@@ -112,6 +112,20 @@ import Testing
         #expect(stage.places.count + stage.faces.count == people.count)
     }
 
+    @Test func whatThePersonChoseEndsWithTheCall() {
+        let people = [person(1, camera: true), person(2, camera: true)]
+        var facts = facts(people, featured: people[0].ownTile)
+        let account = FfiAccountId(serverId: "server", userId: "me")
+        facts.attempt = Attempt(account: account, number: 1)
+        stage.arrange(facts)
+        stage.press(people[1].ownTile)
+        stage.arrange(facts)
+        #expect(stage.spotlit == people[1].ownTile)
+        facts.attempt = Attempt(account: account, number: 2)
+        stage.arrange(facts)
+        #expect(stage.spotlit == nil)
+    }
+
     @Test func noMoreGetAPlaceThanTheServerSends() {
         let people = (1...9).map { person($0, camera: true) } + [person(10, you: true)]
         var facts = facts(people, featured: people[0].ownTile)

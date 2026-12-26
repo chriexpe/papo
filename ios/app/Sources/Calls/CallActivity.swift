@@ -7,32 +7,59 @@ import Observation
 import PapoFFI
 import PapoModel
 
+/// The one that shows, for the two tasks that change it.
+private final class ShownCallCard {
+    var card: (place: CallPlace, id: String)?
+    var told: CallActivityAttributes.ContentState?
+
+    func end() async {
+        (card, told) = (nil, nil)
+        await CallCard.endAll()
+    }
+}
+
 extension AppModel {
     /// Keeps the card right for as long as the app runs.
     func followCallActivity() async {
+        let shown = ShownCallCard()
         CallCommands.onMicrophone = { [call] in await call.setMicrophone(on: $0) }
-        CallCommands.onLeave = { [call] in call.leave() }
+        // iOS may stop the app as soon as this returns: only the call kept it running.
+        CallCommands.onLeave = { [call] in
+            call.leave()
+            await shown.end()
+        }
         // One that the app left behind when it ended in the middle of a call.
-        await CallCard.endAll()
-        var card: (place: CallPlace, id: String)?
-        var told: CallActivityAttributes.ContentState?
+        await shown.end()
+        async let ending: Void = endCallCards(shown)
         for await (place, state) in Observations({ (self.call.place, self.callCardState) }) {
-            if let shown = card, shown.place != place {
-                await CallCard.endAll()
-                card = nil
-            }
-            if let place, card == nil || told != state {
-                told = state
-                if let card {
-                    await CallCard.update(card.id, to: state)
-                } else {
-                    card = CallCard.start(in: channelName(of: place), with: state).map {
-                        (place, $0)
-                    }
-                }
-            }
+            await tell(state, of: place, on: shown)
             // iOS keeps count of the changes and leaves some out when there are too many.
             try? await Task.sleep(for: .seconds(1))
+        }
+        await ending
+    }
+
+    /// At once and not with the next change, since the app may be in the background without a call now.
+    private func endCallCards(_ shown: ShownCallCard) async {
+        for await isOver in Observations({ self.call.place == nil }) where isOver {
+            BackgroundTime.finish { await shown.end() }
+        }
+    }
+
+    private func tell(
+        _ state: CallActivityAttributes.ContentState, of place: CallPlace?,
+        on shown: ShownCallCard
+    ) async {
+        if shown.card?.place != place { await shown.end() }
+        // The call may have ended meanwhile.
+        guard let place, place == call.place, shown.told != state else { return }
+        shown.told = state
+        if let card = shown.card {
+            await CallCard.update(card.id, to: state)
+        } else {
+            shown.card = CallCard.start(in: channelName(of: place), with: state).map {
+                (place, $0)
+            }
         }
     }
 

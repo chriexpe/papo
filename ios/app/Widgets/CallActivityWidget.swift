@@ -17,9 +17,9 @@ private struct CallActivityWidget: Widget {
             HStack(spacing: 12) {
                 CallSign().frame(width: 40, height: 40).background(.green.opacity(0.2), in: .circle)
                 CallWords(channel: context.attributes.channel, state: context.state)
-                Spacer(minLength: 0)
-                MicrophoneButton(isOn: context.state.isHeard)
-                LeaveButton()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                MicrophoneButton(isOn: context.state.isHeard).frame(width: 56)
+                LeaveButton().frame(width: 56)
             }
             .padding(16)
         } dynamicIsland: { context in

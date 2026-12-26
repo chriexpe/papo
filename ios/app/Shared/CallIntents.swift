@@ -6,11 +6,11 @@ import AppIntents
 @MainActor
 enum CallCommands {
     static var onMicrophone: ((_ isOn: Bool) async -> Void)?
-    static var onLeave: (() -> Void)?
+    static var onLeave: (() async -> Void)?
 
     static func setMicrophone(on isOn: Bool) async { await onMicrophone?(isOn) }
 
-    static func leave() { onLeave?() }
+    static func leave() async { await onLeave?() }
 }
 
 struct SetCallMicrophone: LiveActivityIntent {

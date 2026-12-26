@@ -55,7 +55,8 @@ impl MediaDevices for IosDevices {
             };
             camera.set_property_from_str("position", position);
         }
-        // The app is upright, and the element would send the picture lying on its side.
+        // As the app is nearly always. The element looks at it only when it opens, so the picture lies
+        // on its side for the others while the phone is held sideways.
         if camera.has_property("orientation") {
             camera.set_property_from_str("orientation", "portrait");
         }

@@ -129,8 +129,28 @@ import XCTest
         try await settle("a camera over the messages, with its picture")
         named("call-video").tap()
         try see("back at the call", named("call-camera"))
+        try await coverTheCameraAndComeBack()
         try await server.seat(3, showsCamera: true, sharesScreen: true)
         try see("the screen again", row("call-tile", saying: "sharing a screen"))
+    }
+
+    /// Two pages show the same picture, one over the other. What to look at: it moves in both, and in the
+    /// lower one again once the upper one is gone.
+    private func coverTheCameraAndComeBack() async throws {
+        named("back").tap()
+        try see("channels beside the call", row("channel-row", saying: LoopbackServer.emptyChannel))
+        row("channel-row", saying: LoopbackServer.emptyChannel).tap()
+        try see("a camera over another channel", named("call-video"))
+        try await settle("a camera over another channel, with its picture")
+        named("call-video").tap()
+        try see("the call over that channel", named("call-camera"))
+        try await settle("the call over that channel, with its picture")
+        named("back").tap()
+        try see("that channel again", named("call-video"))
+        try await settle("that channel again, with its picture")
+        named("back").tap()
+        row("channel-row", saying: LoopbackServer.voiceChannel).tap()
+        try see("the call from its own row", named("call-camera"))
     }
 
     /// The call goes on meanwhile. What iOS shows of it then is for the recording: the Simulator need not

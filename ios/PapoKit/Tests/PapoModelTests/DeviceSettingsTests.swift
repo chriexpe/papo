@@ -48,6 +48,16 @@ import Testing
         }
     }
 
+    @Test func whatWasChosenAboutCallsOutlivesTheApp() throws {
+        try withStore { store in
+            var chosen = VoiceSettings()
+            chosen.call.outputVolumePercent = 120
+            chosen.talkSide = .left
+            DeviceSettings(store: store).voice = chosen
+            #expect(DeviceSettings(store: store).voice == chosen)
+        }
+    }
+
     @Test func textIsNeverMoreStepsAwayThanCanBeChosen() throws {
         try withStore { store in
             #expect(DeviceSettings(store: store).textSizeSteps == 0)

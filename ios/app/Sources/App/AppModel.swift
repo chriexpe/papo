@@ -54,7 +54,7 @@ final class AppModel {
     }
 
     /// What a call is joined with.
-    var callSettings: FfiCallSettings { defaultCallSettings() }
+    var callSettings: FfiCallSettings { settings.voice.call }
 
     /// What was started in a conversation ends with it. `EndingMedia` says when.
     func closeMedia() {
@@ -93,10 +93,11 @@ final class AppModel {
         async let shown: Void = shown.restore()
         async let search: Void = search.follow()
         async let call: Void = keepFollowing { try await self.call.follow() }
+        async let voice: Void = self.call.follow(self.settings)
         async let videoSpace: Void = followVideoSpace()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
-        _ = await (accounts, badges, open, direct, shown, search, call, videoSpace, leaving)
+        _ = await (accounts, badges, open, direct, shown, search, call, voice, videoSpace, leaving)
     }
 
     /// Gives the videos that were played the room that the person chose, now and whenever it changes.

@@ -40,7 +40,7 @@ public final class RunningCall {
     private var running: FfiActiveCallData?
     private var past: (place: CallPlace, after: FfiAfterCall)?
 
-    private let client: FfiClient
+    let client: FfiClient
     private let device: any CallDevice
     /// Counts what the person asked for, so that what they asked before no longer counts.
     @ObservationIgnored private var request = 0
@@ -208,7 +208,7 @@ public final class RunningCall {
 }
 
 /// One time that somebody was in a call, or tried to be.
-private struct Attempt: Equatable {
+struct Attempt: Equatable {
     let account: FfiAccountId
     let number: UInt64
 }
@@ -216,7 +216,7 @@ private struct Attempt: Equatable {
 extension FfiActiveCallData {
     public var place: CallPlace { CallPlace(account: account, channelId: channelId) }
 
-    fileprivate var id: Attempt { Attempt(account: account, number: attempt) }
+    var id: Attempt { Attempt(account: account, number: attempt) }
 }
 
 extension FfiClientCallSubscription: SdkSubscription {}

@@ -47,6 +47,9 @@ public final class DeviceSettings {
     /// How a link is drawn whose card shows below the text.
     public var cardLinks: CardLinks { didSet { keep(cardLinks.rawValue, as: .cardLinks) } }
 
+    /// How the person is heard in calls, and hears them.
+    public var voice: VoiceSettings { didSet { keep(voice.stored, as: .voice) } }
+
     /// The names under which the choices are stored. They stay as they are once a version is out, as
     /// do those of the ways to draw a link.
     private enum Key: String {
@@ -61,6 +64,7 @@ public final class DeviceSettings {
         case appearance = "settings.appearance"
         case messages = "settings.messages"
         case textSizeSteps = "settings.textSizeSteps"
+        case voice = "settings.voice"
     }
 
     @ObservationIgnored private let store: UserDefaults
@@ -78,6 +82,7 @@ public final class DeviceSettings {
         cardLinks = store.choice(Key.cardLinks.rawValue).flatMap(CardLinks.init) ?? .inCard
         appearance = Appearance(stored: store.choice(Key.appearance.rawValue) ?? [:])
         messages = MessageLook(stored: store.choice(Key.messages.rawValue) ?? [:])
+        voice = VoiceSettings(stored: store.choice(Key.voice.rawValue) ?? [:])
         let most = Self.mostTextSizeSteps
         textSizeSteps = min(max(store.choice(Key.textSizeSteps.rawValue) ?? 0, -most), most)
     }

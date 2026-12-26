@@ -299,6 +299,7 @@ struct ConversationPage: View {
         ConversationHeader(
             account: account, subject: subject, search: search, actions: actions,
             topicShown: $topicShown, height: $headerHeight, isGone: !content.canBeWrittenIn,
+            isAway: !visit.isAtNewest || isWriting,
             showPins: { pins.showPanel() }, showPeople: { showPeople() }, openHit: open,
             back: { dismiss() })
     }

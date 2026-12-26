@@ -9,8 +9,9 @@ final class Outcomes {
         let id = UUID()
         /// Already in the person's language.
         let text: String
-        /// A problem stays until it is closed. Anything else goes by itself.
         let isProblem: Bool
+        /// How long it stays. Nil until it is closed.
+        var stay: Duration?
         var remedy: Remedy?
         /// What it says something of, where a newer change can make it out of date.
         var subject: AnyHashable?
@@ -26,9 +27,17 @@ final class Outcomes {
 
     /// Says that something was done which cannot be seen.
     func confirm(_ text: String) {
-        tell(Outcome(text: text, isProblem: false))
+        tell(Outcome(text: text, isProblem: false, stay: .seconds(2)))
     }
 
+    /// Says what is wrong with something that goes on all the same. A problem that the person can do
+    /// something about comes first.
+    func mention(_ problem: String) {
+        if case .some = current?.remedy { return }
+        tell(Outcome(text: problem, isProblem: true, stay: .seconds(4)))
+    }
+
+    /// Stays until it is closed.
     func report(
         _ problem: String, about subject: AnyHashable? = nil, retry: (() -> Void)? = nil
     ) {
@@ -88,8 +97,8 @@ struct OutcomePill: View {
                     .transition(motion)
                     // Again for one that takes the place of another.
                     .task(id: outcome.id) {
-                        guard !outcome.isProblem else { return }
-                        try? await Task.sleep(for: .seconds(2))
+                        guard let stay = outcome.stay else { return }
+                        try? await Task.sleep(for: stay)
                         outcomes.close(outcome)
                     }
             }

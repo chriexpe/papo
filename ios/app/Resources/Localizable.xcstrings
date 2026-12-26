@@ -23,6 +23,16 @@
         }
       }
     },
+    "%@ is talking · %lld here" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está falando · %lld aqui"
+          }
+        }
+      }
+    },
     "%@ is typing…" : {
       "comment" : "A person's name",
       "localizations" : {
@@ -100,6 +110,27 @@
         }
       }
     },
+    "%lld here" : {
+      "comment" : "How many are in a call, the person among them",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld aqui"
+          }
+        }
+      }
+    },
+    "%lld in the call" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld na chamada"
+          }
+        }
+      }
+    },
     "%lld mentions" : {
       "comment" : "VoiceOver, for the number on a channel or server",
       "localizations" : {
@@ -148,6 +179,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld min de leitura"
+          }
+        }
+      }
+    },
+    "%lld more" : {
+      "comment" : "People in a voice channel, after the first few",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld"
           }
         }
       }
@@ -1093,6 +1135,16 @@
         }
       }
     },
+    "Automatic speech detection failed; your microphone is sending continuously." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A detecção automática de fala falhou; seu microfone está transmitindo continuamente."
+          }
+        }
+      }
+    },
     "Available" : {
       "comment" : "Someone’s presence",
       "localizations" : {
@@ -1281,6 +1333,38 @@
         }
       }
     },
+    "Call" : {
+      "comment" : "The side of a voice channel with its call, beside Chat",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chamada"
+          }
+        }
+      }
+    },
+    "Call in %@, %@" : {
+      "comment" : "The channel, and what goes on, such as: Ana is talking · 3 here",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chamada em %@, %@"
+          }
+        }
+      }
+    },
+    "Call sound" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Som da chamada"
+          }
+        }
+      }
+    },
     "Camera" : {
       "comment" : "In the menu of the button that attaches files: takes a photo.",
       "localizations" : {
@@ -1288,6 +1372,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Câmera"
+          }
+        }
+      }
+    },
+    "camera on" : {
+      "comment" : "Said after the name of somebody in a call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "câmera ligada"
           }
         }
       }
@@ -1360,6 +1455,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Canais, pessoas e mensagens em %@, e todas as suas conversas diretas pelo nome."
+          }
+        }
+      }
+    },
+    "Chat" : {
+      "comment" : "The side of a voice channel with its messages, beside Call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversa"
           }
         }
       }
@@ -1840,6 +1946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para limpar o cache de mídia."
+          }
+        }
+      }
+    },
+    "Couldn’t connect" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para conectar"
           }
         }
       }
@@ -3173,6 +3289,16 @@
         }
       }
     },
+    "Hide call details" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar detalhes da chamada"
+          }
+        }
+      }
+    },
     "Hide channel description" : {
       "localizations" : {
         "pt-BR" : {
@@ -3362,6 +3488,16 @@
         }
       }
     },
+    "iPhone’s Settings don’t let Papo use the microphone. You can listen." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os Ajustes do iPhone não permitem que o Papo use o microfone. Você pode ouvir."
+          }
+        }
+      }
+    },
     "is typing…" : {
       "comment" : "After a name",
       "localizations" : {
@@ -3390,6 +3526,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não dá para saber se sua mensagem entrou na fila"
+          }
+        }
+      }
+    },
+    "Join" : {
+      "comment" : "Into a call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar"
+          }
+        }
+      }
+    },
+    "Join the call, microphone off" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar na chamada, microfone desligado"
+          }
+        }
+      }
+    },
+    "Join the call, microphone on" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar na chamada, microfone ligado"
+          }
+        }
+      }
+    },
+    "Join to start it. People here are told nothing until you do." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre para começar. Ninguém aqui é avisado até você entrar."
+          }
+        }
+      }
+    },
+    "Kept on this iPhone for every call" : {
+      "comment" : "How loud somebody is",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado neste iPhone para todas as chamadas"
           }
         }
       }
@@ -3441,6 +3629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deixe um recado…"
+          }
+        }
+      }
+    },
+    "Leave call" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sair da chamada"
           }
         }
       }
@@ -3647,6 +3845,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando quem reagiu"
+          }
+        }
+      }
+    },
+    "Lost the connection" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conexão caiu"
           }
         }
       }
@@ -3899,6 +4107,17 @@
         }
       }
     },
+    "microphone off" : {
+      "comment" : "Said after the name of somebody in a call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "microfone desligado"
+          }
+        }
+      }
+    },
     "Mono blue" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -4033,6 +4252,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Silenciar por"
+          }
+        }
+      }
+    },
+    "Mute for me" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silenciar para mim"
           }
         }
       }
@@ -4182,6 +4411,16 @@
         }
       }
     },
+    "No microphone found. You can listen." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum microfone encontrado. Você pode ouvir."
+          }
+        }
+      }
+    },
     "No one found" : {
       "localizations" : {
         "pt-BR" : {
@@ -4238,6 +4477,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem “?” no endereço."
+          }
+        }
+      }
+    },
+    "Nobody’s in the call" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguém na chamada"
+          }
+        }
+      }
+    },
+    "Noise suppression and echo cancellation are off for this call." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A supressão de ruído e o cancelamento de eco foram desligados nesta chamada."
           }
         }
       }
@@ -4374,6 +4633,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desligado"
+          }
+        }
+      }
+    },
+    "Off also turns your microphone off" : {
+      "comment" : "Under the switch for the sound of the call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligado também desliga seu microfone"
           }
         }
       }
@@ -4542,6 +4812,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir na mensagem mais nova"
+          }
+        }
+      }
+    },
+    "Open call" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir a chamada"
           }
         }
       }
@@ -4819,6 +5099,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pessoas em %@"
+          }
+        }
+      }
+    },
+    "People in the call" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas na chamada"
           }
         }
       }
@@ -5186,6 +5476,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atualizar sessões"
+          }
+        }
+      }
+    },
+    "Rejoin" : {
+      "comment" : "Into the call that the person left",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar"
           }
         }
       }
@@ -5861,6 +6162,17 @@
         }
       }
     },
+    "sharing their screen" : {
+      "comment" : "Said after the name of somebody in a call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "compartilhando a tela"
+          }
+        }
+      }
+    },
     "Show" : {
       "comment" : "Shows what is typed in a password field",
       "localizations" : {
@@ -5878,6 +6190,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar avatares"
+          }
+        }
+      }
+    },
+    "Show call details" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar detalhes da chamada"
           }
         }
       }
@@ -5945,6 +6267,17 @@
         }
       }
     },
+    "Show the call" : {
+      "comment" : "Where it is folded into the title",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar a chamada"
+          }
+        }
+      }
+    },
     "Show times" : {
       "localizations" : {
         "pt-BR" : {
@@ -5961,6 +6294,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aparece por seis segundos"
+          }
+        }
+      }
+    },
+    "Side of the channel" : {
+      "comment" : "Chat or Call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lado do canal"
           }
         }
       }
@@ -6081,12 +6425,55 @@
         }
       }
     },
+    "Sound" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Som"
+          }
+        }
+      }
+    },
+    "sound off" : {
+      "comment" : "Said after the name of somebody in a call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "som desligado"
+          }
+        }
+      }
+    },
+    "Sound output" : {
+      "comment" : "Where the sound of a call comes out, such as the iPhone's speaker",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saída de som"
+          }
+        }
+      }
+    },
     "Space for videos you’ve watched. Bigger videos still play." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espaço para vídeos que você assistiu. Vídeos maiores ainda tocam."
+          }
+        }
+      }
+    },
+    "speaking" : {
+      "comment" : "Said after the name of somebody in a call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "falando"
           }
         }
       }
@@ -6268,6 +6655,16 @@
         }
       }
     },
+    "The call ended unexpectedly" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A chamada terminou de forma inesperada"
+          }
+        }
+      }
+    },
     "The device that uses it has to sign in again. It may be this iPhone." : {
       "localizations" : {
         "pt-BR" : {
@@ -6444,6 +6841,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta conta foi banida do servidor."
+          }
+        }
+      }
+    },
+    "This call is full." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta chamada está cheia."
+          }
+        }
+      }
+    },
+    "This call was closed" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta chamada foi encerrada"
           }
         }
       }
@@ -6647,6 +7064,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar de novo"
+          }
+        }
+      }
+    },
+    "Turn off microphone" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligar o microfone"
+          }
+        }
+      }
+    },
+    "Turn on microphone" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligar o microfone"
           }
         }
       }
@@ -6878,6 +7315,16 @@
         }
       }
     },
+    "View profile" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver perfil"
+          }
+        }
+      }
+    },
     "View reactions" : {
       "localizations" : {
         "pt-BR" : {
@@ -6894,6 +7341,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Canal de voz"
+          }
+        }
+      }
+    },
+    "Volume" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume"
+          }
+        }
+      }
+    },
+    "Volume for %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume de %@"
+          }
+        }
+      }
+    },
+    "Weak connection" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexão fraca"
           }
         }
       }
@@ -7054,12 +7531,33 @@
         }
       }
     },
+    "You are here" : {
+      "comment" : "In this call",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você está aqui"
+          }
+        }
+      }
+    },
     "You blocked %@." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você bloqueou %@."
+          }
+        }
+      }
+    },
+    "You can’t join this call." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você não pode entrar nesta chamada."
           }
         }
       }
@@ -7090,6 +7588,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você não bloqueou ninguém."
+          }
+        }
+      }
+    },
+    "You left %@" : {
+      "comment" : "The voice channel",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você saiu de %@"
+          }
+        }
+      }
+    },
+    "You were removed from the call" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removeram você da chamada"
+          }
+        }
+      }
+    },
+    "Your access to this call changed" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu acesso a esta chamada mudou"
           }
         }
       }

@@ -17,6 +17,7 @@ struct SearchTab: View {
             // As `placeBar` in the other places, but with the navigation bar, empty as it is. The field
             // belongs to that bar, and Apple does not say what becomes of it without one.
             .safeAreaBar(edge: .top) { TopPill { PlaceName("Search") } }
+            .movesWithCall()
             .screenGround(.sidebar)
         }
     }

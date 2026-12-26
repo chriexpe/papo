@@ -21,6 +21,7 @@ struct RootView: View {
         }
         .searchesPlaces(with: model.search)
         .overlay(alignment: .top) { OutcomePill(outcomes: model.outcomes) }
+        .tellsCallNews()
     }
 
     @ViewBuilder private func screen(_ place: Place) -> some View {

@@ -27,6 +27,8 @@ final class AppModel {
     let sharing = FileSharing()
     let call: RunningCall
     private let callSession = CallSession()
+    /// How loud everybody is in a call, for this iPhone.
+    let volumes: CallVolumes
     /// What the recovery page opens with, until it takes it.
     var recoveryRequest: RecoveryRequest?
 
@@ -44,6 +46,7 @@ final class AppModel {
             accounts: accounts, open: open, direct: direct, shown: shown, language: .shown)
         navigation = Navigation(search: search)
         call = RunningCall(client: client, device: callSession)
+        volumes = CallVolumes(client: client)
         callSession.call = call
         provider.leadsOut = { [weak self] page in self?.openLink(page, of: nil) }
     }
@@ -93,10 +96,13 @@ final class AppModel {
         async let shown: Void = shown.restore()
         async let search: Void = search.follow()
         async let call: Void = keepFollowing { try await self.call.follow() }
+        async let volumes: Void = keepFollowing { try await self.volumes.follow() }
+        async let callNotices: Void = keepFollowing { try await self.followCallNotices() }
         async let videoSpace: Void = followVideoSpace()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
         _ = await (accounts, badges, open, direct, shown, search, call, videoSpace, leaving)
+        _ = await (volumes, callNotices)
     }
 
     /// Gives the videos that were played the room that the person chose, now and whenever it changes.

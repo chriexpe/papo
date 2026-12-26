@@ -10,6 +10,8 @@ struct ConversationTitle: View {
     /// Nil until the account's channels and direct conversations are known.
     let subject: ConversationSubject?
     @Binding var topicShown: Bool
+    /// Brings back the call's row where it is folded in here.
+    let unfoldCall: (() -> Void)?
     /// Nil for a conversation that is gone, as is `showPins`.
     let showSearch: (() -> Void)?
     let showPins: (() -> Void)?
@@ -32,8 +34,10 @@ struct ConversationTitle: View {
                     IconButton("members", "Community members", action: showPeople)
                         .accessibilityIdentifier("people")
                 }
-                if let showPins {
-                    row { more(showPins: showPins) }
+                if showPins != nil {
+                    row {
+                        ConversationTools(showPins: showPins, showPeople: showPeople)
+                    }
                 }
             }
             .padding(.horizontal, 5)
@@ -55,28 +59,15 @@ struct ConversationTitle: View {
             IconButton("chevron-left", "Back", action: back)
                 .accessibilityIdentifier("back")
             NameRoom(least: leastName) { title }
+            if let unfoldCall {
+                CallCapsule(unfold: unfoldCall).transition(.blurReplace)
+            }
             if let showSearch {
                 IconButton("search", "Search", action: showSearch)
                     .accessibilityIdentifier("open-search")
             }
             buttons()
         }
-    }
-
-    /// The buttons that gave way.
-    private func more(showPins: @escaping () -> Void) -> some View {
-        MenuButton(
-            name: String(localized: "More"), identifier: "more", past: .bottom,
-            menu: {
-                let pins = UIAction(
-                    title: String(localized: "Pinned messages"), image: UIImage(named: "pin"),
-                    handler: { _ in showPins() })
-                let people = UIAction(
-                    title: String(localized: "Community members"),
-                    image: UIImage(named: "members"), handler: { _ in showPeople() })
-                return UIMenu(children: [pins, people])
-            },
-            label: { Image(decorative: "more").frame(width: 44, height: 44) })
     }
 
     private var title: some View {

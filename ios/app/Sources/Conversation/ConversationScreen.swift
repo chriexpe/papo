@@ -17,11 +17,8 @@ struct ConversationScreen: View {
         ZStack {
             if let account = model.open[account] {
                 // An account that signs in again is another one, with another session.
-                ConversationPage(
-                    account: account, channelId: channelId, message: message,
-                    opensAtNewest: model.settings.opensAtNewest
-                )
-                .id(ObjectIdentifier(account))
+                ChannelPage(account: account, channelId: channelId, message: message)
+                    .id(ObjectIdentifier(account))
             } else {
                 WithoutAccount(account: account, ground: .content)
             }

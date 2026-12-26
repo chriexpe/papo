@@ -22,6 +22,9 @@ enum ScreenTurning {
 
 /// Whom iOS 26 asks. SwiftUI has nothing that would answer.
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    /// Swiping the app away in the middle of a call would leave the call's card on the lock screen.
+    func applicationWillTerminate(_ application: UIApplication) { CallCard.endAllNow() }
+
     func application(
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?

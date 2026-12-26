@@ -114,10 +114,11 @@ final class AppModel {
         async let callNotices: Void = keepFollowing { try await self.followCallNotices() }
         async let voicePrefs: Void = self.call.follow(self.settings)
         async let videoSpace: Void = followVideoSpace()
+        async let callActivity: Void = followCallActivity()
         // The app may have ended in the middle of a sign-out.
         async let leaving: Void? = try? client.finishLeaving()
         _ = await (accounts, badges, open, direct, shown, search, call, videoSpace, leaving)
-        _ = await (volumes, callNotices, voicePrefs)
+        _ = await (volumes, callNotices, voicePrefs, callActivity)
     }
 
     /// Gives the videos that were played the room that the person chose, now and whenever it changes.

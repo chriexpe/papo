@@ -37,6 +37,6 @@ replace "$bindings/papo_ffiFFI.modulemap" "$package/Sources/papo_ffiFFI/module.m
 
 swift_run swift format lint --strict --recursive --configuration ios/.swift-format \
     "$package/Package.swift" "$package/Sources/PapoModel" "$package/Tests" \
-    ios/app/Sources ios/app/UITests
+    ios/app/Sources ios/app/Shared ios/app/Widgets ios/app/UITests
 swift_run swift test --package-path "$package" --scratch-path "$out/swift" \
     -Xlinker "-L/papo/$out/lib" -Xlinker --allow-shlib-undefined "$@"

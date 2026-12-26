@@ -24,6 +24,7 @@ import XCTest
         try await makeOneLarge(on: server)
         try await seeAScreen(on: server)
         try await readBesideAScreenAndACamera(on: server)
+        try await leaveTheAppAndComeBack()
         try await seeManyPeople(on: server)
         try showThemselves()
         named("call-leave").tap()
@@ -106,6 +107,18 @@ import XCTest
         try see("back at the call", named("call-camera"))
         try await server.seat(3, showsCamera: true, sharesScreen: true)
         try see("the screen again", row("call-tile", saying: "sharing a screen"))
+    }
+
+    /// The call goes on meanwhile. What iOS shows of it then is for the recording: the Simulator need not
+    /// have a small window or a lock screen.
+    private func leaveTheAppAndComeBack() async throws {
+        XCUIDevice.shared.press(.home)
+        XCTAssert(app.wait(for: .runningBackground, timeout: patience), "the app is left")
+        try await settle("the call outside of the app")
+        app.activate()
+        try see("the call again", named("call-leave"))
+        XCTAssertFalse(row("call-caption", saying: "Reconnecting…").exists, "it went on")
+        try await settle("the call again, with its picture")
     }
 
     private func seeManyPeople(on server: LoopbackServer) async throws {

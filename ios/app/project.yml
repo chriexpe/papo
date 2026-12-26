@@ -21,6 +21,8 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     TARGETED_DEVICE_FAMILY: "1"
     GENERATE_INFOPLIST_FILE: "YES"
+    # iOS installs no extension without one, and wants the app's own.
+    CURRENT_PROJECT_VERSION: "1"
     # The script names the folders of two static libraries: the SDK with its calls, which PapoKit's
     # bindings call, and GStreamer, which the calls run on.
     PAPO_SDK_LIBRARY_DIR: ""
@@ -41,8 +43,9 @@ targets:
   Papo:
     type: application
     platform: iOS
-    sources: [Sources, Resources]
+    sources: [Sources, Shared, Resources]
     dependencies:
+      - target: PapoWidgets
       - package: PapoKit
       - package: ChatLayout
     settings:
@@ -54,6 +57,7 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_CFBundleDisplayName: Papo
+        INFOPLIST_KEY_NSSupportsLiveActivities: "YES"
         # Shown when iOS asks; Resources/InfoPlist.xcstrings has it in both languages.
         INFOPLIST_KEY_NSCameraUsageDescription: Papo uses the camera for the photos that you send, for the one of your profile and so that the others in a call see you.
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Papo connects to servers on your network.
@@ -62,6 +66,24 @@ targets:
         # The Simulator's keychain refuses an app that has no signature at all.
         CODE_SIGN_IDENTITY: "-"
         # Lets the script compare the app's texts with the catalog's.
+        SWIFT_EMIT_LOC_STRINGS: "YES"
+  # The card of a call on the lock screen. It has the app's texts and icons, and none of its libraries.
+  PapoWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+      - Resources/Assets.xcassets
+      - Resources/Localizable.xcstrings
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: papo.app.widgets
+        INFOPLIST_FILE: Widgets/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Papo
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        CODE_SIGN_IDENTITY: "-"
+        OTHER_LDFLAGS: ""
         SWIFT_EMIT_LOC_STRINGS: "YES"
   PapoUITests:
     type: bundle.ui-testing

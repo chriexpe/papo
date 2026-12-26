@@ -31,6 +31,10 @@ public final class RunningCall {
     /// The person wants to be heard and does not let the app use the microphone. The screen that
     /// tells them sets it back.
     public var missesMicrophone = false
+    /// Who is in the call that runs.
+    public let people = CallPeople()
+    /// What is wrong with the call that runs.
+    public private(set) var trouble: FfiCallTrouble?
 
     private var asked: CallPlace?
     private var running: FfiActiveCallData?
@@ -117,7 +121,8 @@ public final class RunningCall {
     public func leave() {
         request += 1
         left = running?.id ?? left
-        (asked, running) = (nil, nil)
+        asked = nil
+        run(nil)
         client.activeCall()?.leave()
         settle()
     }
@@ -164,18 +169,18 @@ public final class RunningCall {
     private func show(_ view: FfiClientCallView) {
         switch view {
         case .none, .unrecognized:
-            running = nil
+            run(nil)
         case .active(let call):
             let data = call.data()
             if data.id == left {
                 // It goes on as long as nothing took its place.
-                if asked != nil { running = data }
+                if asked != nil { run(call) }
             } else {
-                running = data
+                run(call)
                 if asked == data.place { asked = nil }
             }
         case .ended(let account, let number, let channelId, let reason):
-            running = nil
+            run(nil)
             let ended = Attempt(account: account, number: number)
             guard ended != lastEnd else { break }
             lastEnd = ended
@@ -186,6 +191,13 @@ public final class RunningCall {
             past = afterCall(reason: reason).map { (place, $0) }
         }
         settle()
+    }
+
+    private func run(_ call: FfiActiveCallView?) {
+        running = call?.data()
+        let trouble = call.flatMap { callTrouble(active: $0) }
+        if self.trouble != trouble { self.trouble = trouble }
+        if let call { people.show(call) } else { people.clear() }
     }
 
     private func settle() {

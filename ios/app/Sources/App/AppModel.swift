@@ -53,6 +53,9 @@ final class AppModel {
         shown.account.flatMap { open[$0.id] }
     }
 
+    /// What a call is joined with.
+    var callSettings: FfiCallSettings { defaultCallSettings() }
+
     /// What was started in a conversation ends with it. `EndingMedia` says when.
     func closeMedia() {
         video.close()

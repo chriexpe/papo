@@ -89,13 +89,19 @@ import Testing
                     server: .primary, sizeBytes: 20_000_000)
             else { throw NeverHappened(line: #line) }
             try await withFolder { folder in
-                let opening = Task {
-                    try await session.attachmentFile(id: id, name: "large", in: folder)
+                // A busy machine can write all of it before it hears that nobody wants it any more.
+                for _ in 1...5 {
+                    let opening = Task {
+                        try await session.attachmentFile(id: id, name: "large", in: folder)
+                    }
+                    try await eventually { !isEmpty(folder) }
+                    opening.cancel()
+                    guard let whole = try? await opening.value else {
+                        return #expect(isEmpty(folder))
+                    }
+                    whole.remove()
                 }
-                try await eventually { !isEmpty(folder) }
-                opening.cancel()
-                await #expect(throws: (any Error).self) { try await opening.value }
-                #expect(isEmpty(folder))
+                Issue.record("it was always faster")
             }
         }
     }

@@ -1,4 +1,4 @@
-//! What a call says about the sound and the camera of this iPhone while it goes on. What is wrong with its
+//! What a call says about the sound, the camera and the screen of this iPhone while it goes on. What is wrong with its
 //! connection is `RunningCall.trouble`.
 
 public import PapoFFI
@@ -13,6 +13,8 @@ public enum CallNotice: CaseIterable, Sendable {
     case noCamera
     /// Another app has it.
     case cameraIsBusy
+    /// The own screen does not get to the others.
+    case screenIsNotShared
 
     fileprivate init?(_ warning: FfiCallWarning) {
         switch warning {
@@ -21,6 +23,7 @@ public enum CallNotice: CaseIterable, Sendable {
         case .speechDetectionUnavailable: self = .noSpeechDetection
         case .cameraUnavailable: self = .noCamera
         case .cameraBusy: self = .cameraIsBusy
+        case .screenShareFailed: self = .screenIsNotShared
         default: return nil
         }
     }

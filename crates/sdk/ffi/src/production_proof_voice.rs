@@ -2,11 +2,29 @@
 //! image answers its calls with. Without that a call joins and never connects.
 
 use crate::{
+    call_native::FfiScreenSource,
     error::FfiError,
     production_proof::{FfiProductionProof, FfiProofServer},
 };
+use papo_sdk_ui::sdk;
 use papo_test_server::TestServer;
-use std::sync::Arc;
+use std::{any::Any, sync::Arc};
+
+/// A screen that nobody captures, for a share whose pictures don't matter.
+struct UnseenScreen;
+
+impl sdk::ScreenSource for UnseenScreen {
+    fn as_any(&self) -> &(dyn Any + Send + Sync) {
+        self
+    }
+}
+
+/// A screen to share in a call without any device.
+#[uniffi::export]
+#[must_use]
+pub fn proof_screen() -> Arc<FfiScreenSource> {
+    FfiScreenSource::from_native(Arc::new(UnseenScreen))
+}
 
 #[uniffi::export]
 impl FfiProductionProof {

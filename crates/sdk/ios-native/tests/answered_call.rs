@@ -1,21 +1,24 @@
 //! A call of the real engine against the test's own answering side, on this host's `GStreamer` and
 //! made-up devices: it connects, somebody is heard, their picture arrives, and the camera can be
-//! turned on afterwards. A failure here is the engine's or the answering side's, not iOS's.
+//! turned on and a screen shared afterwards. A failure here is the engine's or the answering side's, not iOS's.
 
 use gstreamer::{Buffer, Element, ElementFactory, prelude::*};
 use papo_api::wire::{LoginRequest, RegisterRequest};
-use papo_call::{CpuVideoDestination, GstreamerMediaFactory, MediaDevices, ReceiveSlots};
+use papo_call::{
+    CpuVideoDestination, GstreamerMediaFactory, HostScreen, MediaDevices, Nv12Planes, ReceiveSlots,
+    VideoColour, VideoRotation,
+};
 use papo_sdk::{
     CallHandle, CallPhase, CallSettings, CallSnapshot, CaptureState, Client, ClientConfig,
-    ConnectionState, DataRoot, LocalAudio, Session, UnixMicros, Uuid, VideoDestinationId,
-    VideoKind, VideoTarget, secret::test_store::ScriptedSecretStore,
+    ConnectionState, DataRoot, LocalAudio, ScreenTransmission, Session, UnixMicros, Uuid,
+    VideoDestinationId, VideoKind, VideoTarget, secret::test_store::ScriptedSecretStore,
 };
 use papo_test_server::{Config, TestServer};
 use std::{
     error::Error,
     sync::{
         Arc,
-        atomic::{AtomicU16, Ordering},
+        atomic::{AtomicBool, AtomicU16, Ordering},
     },
     time::Duration,
 };
@@ -173,9 +176,40 @@ async fn call(client: &Client, server: &TestServer, loudest: &AtomicU16) -> Resu
         now.camera_capture == CaptureState::Active && now.camera_transmission.is_some()
     })
     .await?;
+    share_a_screen(&call).await?;
     assert_eq!(call.snapshot().phase, CallPhase::Connected);
     call.leave();
     Ok(())
+}
+
+/// A phone's screen that is held sideways and shows nothing new after its first frame.
+async fn share_a_screen(call: &CallHandle) -> Result {
+    let released = Arc::new(AtomicBool::new(false));
+    let hears = Arc::clone(&released);
+    let (screen, frames) = HostScreen::frames(move || hears.store(true, Ordering::Release));
+    call.start_screen_share(Arc::new(screen))?;
+    let (luma, chroma) = (vec![90; 64 * 32], vec![128; 64 * 16]);
+    let frame = Nv12Planes {
+        size_px: [60, 32],
+        planes: [&luma, &chroma],
+        strides: [64, 64],
+        colour: VideoColour::from_caps_string("bt709"),
+    };
+    frames.push_nv12(&frame, VideoRotation::Right);
+    until(call, |now| {
+        now.screen_share == Some(ScreenTransmission::Sending)
+    })
+    .await?;
+    assert!(!released.load(Ordering::Acquire));
+    call.stop_screen_share()?;
+    until(call, |now| now.screen_share.is_none()).await?;
+    within(async {
+        while !released.load(Ordering::Acquire) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        Ok(())
+    })
+    .await
 }
 
 async fn sign_in(client: &Client, server: &TestServer) -> Result<Session> {

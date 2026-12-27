@@ -2,8 +2,9 @@
 //! ScreenCaptureKit, Android's `MediaProjection`), where no GStreamer element reads the screen
 //! itself.
 //!
-//! The host holds [`ScreenFrames`] and pushes each frame, of any size, as BGRA or RGBA (whichever
-//! its capture API hands out, so it never swaps bytes itself); the engine asks
+//! The host holds [`ScreenFrames`] and pushes each frame, of any size, as BGRA, RGBA or NV12
+//! (whichever its capture API hands out, so it never converts one itself; how each is read is
+//! `screen_pixels`'s); the engine asks
 //! the screen for a source element each time it opens a capture, and the newest one takes the
 //! frames from then on. A still screen sends nothing new, so the last frame goes again every
 //! [`KEEPALIVE`]: a capture opened on a still screen gets its first picture, and a receiver that
@@ -13,21 +14,20 @@
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
+use crate::{
+    BgraFrame, Nv12Planes, RgbaFrame, VideoRotation,
+    screen_pixels::{four_byte_sample, nv12_sample},
+};
 use gst::prelude::*;
 use gstreamer as gst;
 use gstreamer_app as app;
+use gstreamer_video::VideoFormat;
 
 /// How long a still screen goes without a frame before its last one is pushed again.
 const KEEPALIVE: Duration = Duration::from_secs(1);
 /// How often the keepalive looks: often enough that a still screen repeats close to
 /// [`KEEPALIVE`].
 const KEEPALIVE_LOOK: Duration = Duration::from_millis(250);
-/// Bytes in one BGRA pixel.
-const BYTES_PER_PIXEL: usize = 4;
-/// How long each frame is said to last: one frame at the most the call sends a second.
-/// `videorate` needs a duration on every buffer (GStreamer 1.24 aborts on one without), and a
-/// pushed frame has no rate of its own.
-const FRAME_DURATION: gst::ClockTime = gst::ClockTime::from_nseconds(1_000_000_000 / 30);
 
 /// The host's side of a frame-fed screen: where its frames go. Cloning shares the screen.
 #[derive(Clone)]
@@ -45,25 +45,6 @@ struct Feed {
     /// The screen was let go of: frames are refused and the keepalive ends, though the host
     /// may still hold its side a while.
     closed: bool,
-}
-
-/// A frame as the host has it: packed rows of BGRA, `bytes_per_row` apart (at least
-/// `width * 4`; a capture API pads its rows).
-#[derive(Clone, Copy, Debug)]
-pub struct BgraFrame<'a> {
-    pub width: u32,
-    pub height: u32,
-    pub bytes_per_row: usize,
-    pub pixels: &'a [u8],
-}
-
-/// A frame laid out as [`BgraFrame`], its pixels in RGBA order (Android's `RGBA_8888`).
-#[derive(Clone, Copy, Debug)]
-pub struct RgbaFrame<'a> {
-    pub width: u32,
-    pub height: u32,
-    pub bytes_per_row: usize,
-    pub pixels: &'a [u8],
 }
 
 impl ScreenFrames {
@@ -86,7 +67,12 @@ impl ScreenFrames {
     /// Pushes `frame` to the capture open now. Returns whether it was taken: not before a
     /// capture opens, and not when the frame's sizes don't hold its pixels.
     pub fn push(&self, frame: BgraFrame<'_>) -> bool {
-        self.push_rows(frame, "BGRA")
+        self.push_turned(frame, VideoRotation::Upright)
+    }
+
+    /// [`push`](Self::push) for a frame that `rotation` turns upright.
+    pub fn push_turned(&self, frame: BgraFrame<'_>, rotation: VideoRotation) -> bool {
+        self.push_sample(four_byte_sample(frame, VideoFormat::Bgra, rotation))
     }
 
     /// [`push`](Self::push) for a frame whose pixels are in RGBA order.
@@ -104,26 +90,23 @@ impl ScreenFrames {
             bytes_per_row,
             pixels,
         };
-        self.push_rows(rows, "RGBA")
+        self.push_sample(four_byte_sample(
+            rows,
+            VideoFormat::Rgba,
+            VideoRotation::Upright,
+        ))
     }
 
-    /// Pushes `frame`'s rows as raw video in GStreamer's `format`.
-    fn push_rows(&self, frame: BgraFrame<'_>, format: &str) -> bool {
-        let Some(packed) = packed_rows(frame) else {
+    /// [`push`](Self::push) for a frame of two planes that `rotation` turns upright.
+    pub fn push_nv12(&self, frame: &Nv12Planes<'_>, rotation: VideoRotation) -> bool {
+        self.push_sample(nv12_sample(frame, rotation))
+    }
+
+    /// `None` for a frame that can't be read.
+    fn push_sample(&self, sample: Option<gst::Sample>) -> bool {
+        let Some(sample) = sample else {
             return false;
         };
-        let caps = gst::Caps::builder("video/x-raw")
-            .field("format", format)
-            .field("width", i32::try_from(frame.width).unwrap_or(i32::MAX))
-            .field("height", i32::try_from(frame.height).unwrap_or(i32::MAX))
-            .field("framerate", gst::Fraction::new(0, 1))
-            .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
-            .build();
-        let mut buffer = gst::Buffer::from_mut_slice(packed);
-        if let Some(buffer) = buffer.get_mut() {
-            buffer.set_duration(FRAME_DURATION);
-        }
-        let sample = gst::Sample::builder().buffer(&buffer).caps(&caps).build();
         let mut feed = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
         if feed.closed {
             return false;
@@ -198,29 +181,6 @@ fn keep_alive(shared: &Weak<Mutex<Feed>>) {
     }
 }
 
-/// `frame`'s rows packed `width * 4` apart, as GStreamer's four-byte formats have them; `None`
-/// when its sizes are empty or don't fit its pixels.
-fn packed_rows(frame: BgraFrame<'_>) -> Option<Vec<u8>> {
-    let width = usize::try_from(frame.width).ok()?;
-    let height = usize::try_from(frame.height).ok()?;
-    let row = width.checked_mul(BYTES_PER_PIXEL)?;
-    if row == 0 || height == 0 || frame.bytes_per_row < row {
-        return None;
-    }
-    let needed = frame
-        .bytes_per_row
-        .checked_mul(height - 1)?
-        .checked_add(row)?;
-    if frame.pixels.len() < needed {
-        return None;
-    }
-    let mut packed = Vec::with_capacity(row.checked_mul(height)?);
-    for each in frame.pixels.chunks(frame.bytes_per_row).take(height) {
-        packed.extend_from_slice(&each[..row]);
-    }
-    Some(packed)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,24 +192,6 @@ mod tests {
             bytes_per_row,
             pixels,
         }
-    }
-
-    #[test]
-    fn padded_rows_are_packed_and_sizes_that_dont_fit_are_refused() {
-        // Two rows of one pixel, each padded to 8 bytes.
-        let pixels = [1, 2, 3, 4, 0, 0, 0, 0, 5, 6, 7, 8];
-        assert_eq!(
-            packed_rows(frame(1, 2, 8, &pixels)),
-            Some(vec![1, 2, 3, 4, 5, 6, 7, 8])
-        );
-        assert_eq!(packed_rows(frame(1, 2, 8, &pixels[..11])), None, "short");
-        assert_eq!(
-            packed_rows(frame(2, 1, 4, &pixels)),
-            None,
-            "rows narrower than the width"
-        );
-        assert_eq!(packed_rows(frame(0, 2, 8, &pixels)), None, "empty");
-        assert_eq!(packed_rows(frame(1, 0, 8, &pixels)), None, "empty");
     }
 
     #[test]

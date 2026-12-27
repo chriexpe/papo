@@ -34,6 +34,7 @@ mod opus_latency;
 mod pipeline;
 #[cfg(unix)]
 mod pipewire_camera;
+mod pixel_rotation;
 pub mod platform;
 mod publication;
 mod receive_audio;
@@ -44,6 +45,7 @@ mod round_trip;
 mod screen;
 mod screen_capture;
 mod screen_frames;
+mod screen_pixels;
 mod screen_source;
 mod send_chain;
 mod send_level;
@@ -83,8 +85,10 @@ pub use microphone_test::MicrophoneTest;
 pub use papo_sdk::{CameraTestEnd, MicrophoneTestSettings};
 #[cfg(unix)]
 pub use pipewire_camera::{CameraDevice, CameraDeviceId, list_cameras, open_camera};
+pub use pixel_rotation::VideoRotation;
 pub use platform::{DeviceChoice, MediaDevices};
-pub use screen_frames::{BgraFrame, RgbaFrame, ScreenFrames};
+pub use screen_frames::ScreenFrames;
+pub use screen_pixels::{BgraFrame, RgbaFrame};
 pub use screen_source::HostScreen;
 pub use slots::ReceiveSlots;
 pub use synthetic_camera::{
@@ -94,7 +98,7 @@ pub use synthetic_camera::{
 pub use test_session::DeviceTests;
 pub use test_sound::{TestSound, TestSoundUnavailable};
 pub use video_colour::{ColourMatrix, ColourRange, ColourTransfer, VideoColour};
-pub use video_pixels::{Nv12Planes, PackedBgra, PackedNv12, VideoPixelsError, VideoRotation};
+pub use video_pixels::{Nv12Planes, PackedBgra, PackedNv12, VideoPixelsError};
 #[cfg(target_os = "windows")]
 pub use windows_camera::{CameraDevice, CameraDeviceId, list_cameras, open_camera};
 

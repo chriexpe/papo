@@ -31,6 +31,11 @@ private struct CallNews: ViewModifier {
                 model.outcomes.reportRefusal(
                     String(localized: "iPhone’s Settings don’t let Papo use the camera."))
             }
+            .onChange(of: model.screenSharing.hasFailed) { _, hasFailed in
+                guard hasFailed else { return }
+                model.screenSharing.hasFailed = false
+                model.outcomes.mention(CallNotice.screenIsNotShared.words)
+            }
             .onChange(of: model.call.trouble) { _, trouble in
                 // Connecting is what the person just asked for.
                 if let trouble, trouble != .connecting { speak(trouble.words) }

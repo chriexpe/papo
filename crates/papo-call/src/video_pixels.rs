@@ -1,21 +1,10 @@
 //! Checked NV12 rows and packed CPU rotations. Rendering and GPU lifetime belong to the host.
 
-use crate::{ColourMatrix, ColourRange, CpuVideoFrame, VideoColour};
+use crate::{
+    ColourMatrix, ColourRange, CpuVideoFrame, VideoColour, VideoRotation,
+    pixel_rotation::{turned_place, turned_size},
+};
 use std::{error::Error, fmt};
-
-/// Clockwise rotation from source orientation to presentation orientation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum VideoRotation {
-    /// Preserve source orientation.
-    #[default]
-    Upright,
-    /// Rotate clockwise by one quarter turn.
-    Right,
-    /// Rotate by two quarter turns.
-    Down,
-    /// Rotate clockwise by three quarter turns.
-    Left,
-}
 
 /// A tightly packed Y plane and interleaved CbCr plane in source orientation.
 pub struct PackedNv12 {
@@ -59,15 +48,17 @@ impl fmt::Display for VideoPixelsError {
 
 impl Error for VideoPixelsError {}
 
-struct Plane<'a> {
+/// Rows of bytes, all of them known to be there.
+pub(crate) struct Plane<'a> {
     bytes: &'a [u8],
     stride: usize,
-    row_bytes: usize,
-    rows: usize,
+    pub row_bytes: usize,
+    pub rows: usize,
 }
 
 impl<'a> Plane<'a> {
-    fn new(
+    /// `rows` is not 0.
+    pub fn new(
         bytes: &'a [u8],
         stride: i32,
         row_bytes: usize,
@@ -91,7 +82,7 @@ impl<'a> Plane<'a> {
         })
     }
 
-    fn row(&self, row: usize) -> &[u8] {
+    pub fn row(&self, row: usize) -> &[u8] {
         let start = row * self.stride;
         &self.bytes[start..start + self.row_bytes]
     }
@@ -125,12 +116,17 @@ impl Nv12Planes<'_> {
     /// [`VideoPixelsError::InvalidLayout`] for empty sizes, short strides or planes;
     /// [`VideoPixelsError::OutputTooLarge`] when the packed planes can't be allocated.
     pub fn pack(&self) -> Result<PackedNv12, VideoPixelsError> {
-        let [y, uv] = checked_planes(self.size_px, self.planes, self.strides)?;
+        let [y, uv] = self.checked()?;
         Ok(PackedNv12 {
             size_px: self.size_px,
             colour: self.colour,
             planes: [y.packed()?, uv.packed()?],
         })
+    }
+
+    /// The two planes, once their rows are known to be there.
+    pub(crate) fn checked(&self) -> Result<[Plane<'_>; 2], VideoPixelsError> {
+        checked_planes(self.size_px, self.planes, self.strides)
     }
 }
 
@@ -206,22 +202,14 @@ impl CpuVideoFrame {
         let [y, uv] = self.checked_planes()?;
         let matrix = Conversion::new(self.colour)?;
         let [width, height] = [y.row_bytes, y.rows];
-        let [output_width, output_height] = match rotation {
-            VideoRotation::Upright | VideoRotation::Down => [width, height],
-            VideoRotation::Right | VideoRotation::Left => [height, width],
-        };
+        let [output_width, output_height] = turned_size([width, height], rotation);
         let mut bytes = allocate(output_width, output_height, 4)?;
         bytes.resize(output_width * output_height * 4, 0);
         for row in 0..height {
             let chroma = uv.row(row / 2);
             for (col, luma) in y.row(row).iter().copied().enumerate() {
                 let pair = col / 2 * 2;
-                let [x, y] = match rotation {
-                    VideoRotation::Upright => [col, row],
-                    VideoRotation::Right => [height - row - 1, col],
-                    VideoRotation::Down => [width - col - 1, height - row - 1],
-                    VideoRotation::Left => [row, width - col - 1],
-                };
+                let [x, y] = turned_place([col, row], [width, height], rotation);
                 let start = (y * output_width + x) * 4;
                 bytes[start..start + 4].copy_from_slice(&matrix.bgra(
                     luma,

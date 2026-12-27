@@ -63,6 +63,16 @@ targets:
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Papo connects to servers on your network.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Papo uses the microphone for the voice messages that you record and so that the others in a call hear you.
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Papo adds the images and videos that you save to your photos.
+        # ScreenCaptureKit is on the iPhone from iOS 27 on. An app that was built with it starts on iOS 26
+        # too, where it is linked to nothing. The Xcode of iOS 26 has none.
+        SCREEN_CAPTURE_CONDITION: HAS_SCREEN_CAPTURE
+        SCREEN_CAPTURE_CONDITION[sdk=iphoneos26*]: ""
+        SCREEN_CAPTURE_CONDITION[sdk=iphonesimulator26*]: ""
+        SCREEN_CAPTURE_LIBRARY: -weak_framework ScreenCaptureKit
+        SCREEN_CAPTURE_LIBRARY[sdk=iphoneos26*]: ""
+        SCREEN_CAPTURE_LIBRARY[sdk=iphonesimulator26*]: ""
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(SCREEN_CAPTURE_CONDITION)
+        OTHER_LDFLAGS: $(inherited) $(SCREEN_CAPTURE_LIBRARY)
         # The Simulator's keychain refuses an app that has no signature at all.
         CODE_SIGN_IDENTITY: "-"
         # Lets the script compare the app's texts with the catalog's.

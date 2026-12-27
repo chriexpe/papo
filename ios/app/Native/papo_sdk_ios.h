@@ -65,6 +65,44 @@ uint64_t papo_ios_call_picture(uint64_t call, const char *user, bool is_screen, 
 /// The same for a test of the camera outside of a call (FfiDeviceTests.testCamera).
 uint64_t papo_ios_preview_picture(PapoScreen screen);
 
+/// Who captures this iPhone's screen for a call.
+typedef struct {
+    void *context;
+    /// Nobody holds the screen any more: the share stopped, the call is over, or it was never shared.
+    /// Called once with `context`, on any thread. It must not wait.
+    void (*released)(void *context);
+} PapoScreenHost;
+
+/// A screen for a call. Its frames go to `frames`, from papo_ios_push_screen, until papo_ios_end_screen.
+typedef struct {
+    /// An owned FfiScreenSource handle, to lift exactly once, or 0.
+    uint64_t source;
+    void *frames;
+} PapoSharedScreen;
+
+/// One frame of the screen, as it is in memory.
+typedef struct {
+    /// Its size, and with two planes how its numbers mean colours.
+    PapoPicture picture;
+    /// How many quarter turns to the right make it upright: 0 to 3.
+    uint32_t quarter_turns;
+    /// BGRA pixels, or only their brightness when there is a second plane.
+    const uint8_t *pixels;
+    size_t stride_bytes;
+    /// Pairs of colours (Cb, Cr), half as high and wide, or NULL.
+    const uint8_t *chroma;
+    size_t chroma_stride_bytes;
+} PapoScreenFrame;
+
+/// A new screen, for FfiCall.startScreenShare.
+PapoSharedScreen papo_ios_share_screen(PapoScreenHost host);
+
+/// Copies one frame into the call. False when nothing takes it, as before the call does.
+bool papo_ios_push_screen(const void *frames, PapoScreenFrame frame);
+
+/// No more frames come. Once for each screen, after the last papo_ios_push_screen returned.
+void papo_ios_end_screen(void *frames);
+
 /// Runs the call engine on synthetic devices, blocking the thread for a minute at most.
 /// 0 on success; 1 media unavailable, 2 not started, 3 no microphone, offer or ICE candidate,
 /// 4 not released. Only in a library that holds the loopback server, as the app's tests have.

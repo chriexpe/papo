@@ -46,9 +46,17 @@ public final class CallStage {
             self.keepsFacesRow = keepsFacesRow
             (tiles, shapes, received) = (people.flatMap(\.tiles), [:], 6)
         }
+
+        /// Theirs is to be read, and needs the room.
+        fileprivate var showsScreenOfOthers: Bool {
+            tiles.contains { tile in
+                tile.kind == .screen && !people.contains { $0.isOwnScreen(tile) }
+            }
+        }
     }
 
-    /// One person's camera, or their picture while it is off, or their screen.
+    /// One person's camera, or their picture while it is off, or their screen. Of the own screen there is
+    /// no picture: it would show itself.
     public struct Place: Equatable, Identifiable {
         public let id: FfiTileKey
         public let person: FfiCallPerson
@@ -138,7 +146,7 @@ public final class CallStage {
         if facts.featured == nil { return true }
         if facts.pinned != nil { return false }
         return switch choice {
-        case .automatic: facts.tiles.count > 1 && !facts.tiles.contains { $0.kind == .screen }
+        case .automatic: facts.tiles.count > 1 && !facts.showsScreenOfOthers
         case .sideBySide: true
         case .oneLarge: false
         }

@@ -23,14 +23,10 @@ struct CallStageView: View {
         GeometryReader { room in
             ZStack(alignment: .topLeading) {
                 ForEach(stage.places) { tile in
-                    CallTile(
-                        place: tile, isLarge: tile.id == stage.spotlit, account: account,
-                        press: { withAnimation(.callMotion) { stage.press(tile.id) } },
-                        open: { open(tile.person) }, showAlone: { showAlone(tile.id) }
-                    )
-                    .frame(width: tile.frame.width, height: tile.frame.height)
-                    .offset(x: tile.frame.minX, y: tile.frame.minY)
-                    .transition(.opacity)
+                    picture(tile)
+                        .frame(width: tile.frame.width, height: tile.frame.height)
+                        .offset(x: tile.frame.minX, y: tile.frame.minY)
+                        .transition(.opacity)
                 }
                 if !stage.faces.isEmpty {
                     CallFaces(people: stage.faces, account: account, open: open) {
@@ -48,6 +44,17 @@ struct CallStageView: View {
         .needsCallPictures(stage.places.map(\.id))
         .sheet(isPresented: $showsPeople) {
             CallPeoplePanel(account: account, place: place) { showsPeople = false }
+        }
+    }
+
+    @ViewBuilder private func picture(_ tile: CallStage.Place) -> some View {
+        if tile.person.isOwnScreen(tile.id) {
+            CallOwnScreen()
+        } else {
+            CallTile(
+                place: tile, isLarge: tile.id == stage.spotlit, account: account,
+                press: { withAnimation(.callMotion) { stage.press(tile.id) } },
+                open: { open(tile.person) }, showAlone: { showAlone(tile.id) })
         }
     }
 

@@ -9929,6 +9929,16 @@
         }
       }
     },
+    "Share screen" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar a tela"
+          }
+        }
+      }
+    },
     "Share video" : {
       "localizations" : {
         "pt-BR" : {
@@ -10459,6 +10469,16 @@
         }
       }
     },
+    "Starting to share your screen…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começando a compartilhar a tela…"
+          }
+        }
+      }
+    },
     "Starting your camera…" : {
       "localizations" : {
         "pt-BR" : {
@@ -10528,6 +10548,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parar a gravação"
+          }
+        }
+      }
+    },
+    "Stop sharing" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar de compartilhar"
           }
         }
       }
@@ -12413,6 +12443,16 @@
         }
       }
     },
+    "Your screen couldn’t be shared." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para compartilhar a tela."
+          }
+        }
+      }
+    },
     "Your server. Your community." : {
       "localizations" : {
         "pt-BR" : {
@@ -12439,6 +12479,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seus canais de texto aparecerão aqui."
+          }
+        }
+      }
+    },
+    "You’re sharing your screen" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você está compartilhando a tela"
           }
         }
       }

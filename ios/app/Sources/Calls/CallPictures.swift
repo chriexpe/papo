@@ -1,5 +1,5 @@
 //! The pictures of the call that runs, one for each camera and each screen that somebody shows, for all
-//! the places that show them. Which of them the server sends is `CallVideos`'s.
+//! the places that show them. The own screen has none. Which of them the server sends is `CallVideos`'s.
 
 import PapoFFI
 import PapoModel
@@ -56,9 +56,10 @@ private struct KeepsCallPictures: ViewModifier {
     func body(content: Content) -> some View {
         let videos = model.call.videos
         content.onChange(of: Shown(attempt: videos.attempt, tiles: videos.tiles)) { _, shown in
-            let own = model.call.people.people.first(where: \.isYou)?.userId
+            let you = model.call.people.people.first(where: \.isYou)
             model.callPictures.keep(
-                shown.tiles, of: own, in: model.client.activeCall(), attempt: shown.attempt)
+                shown.tiles.filter { you?.isOwnScreen($0) != true }, of: you?.userId,
+                in: model.client.activeCall(), attempt: shown.attempt)
         }
     }
 }

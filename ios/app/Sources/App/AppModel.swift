@@ -29,6 +29,7 @@ final class AppModel {
     let callPictures = CallPictures()
     let backdrops: CameraBackdrops
     private let callSession = CallSession()
+    let screenSharing: ScreenSharing
     /// How loud everybody is in a call, for this iPhone.
     let volumes: CallVolumes
     let voice: VoiceRecorder
@@ -55,6 +56,7 @@ final class AppModel {
             accounts: accounts, open: open, direct: direct, shown: shown, language: .shown)
         navigation = Navigation(search: search)
         call = RunningCall(client: client, device: callSession)
+        screenSharing = ScreenSharing(client: client, capture: screenCapture())
         volumes = CallVolumes(client: client)
         backdrops = CameraBackdrops(client: client)
         callSession.call = call

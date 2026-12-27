@@ -1,4 +1,4 @@
-//! What a tap on the call's row unfolds: the video of the others, the own camera, the sound of the call, and the way to
+//! What a tap on the call's row unfolds: the video of the others, the own camera and screen, the sound of the call, and the way to
 //! its own page.
 
 import PapoModel
@@ -26,6 +26,11 @@ struct CallActions: View {
                 tile(isOn ? "camera" : "camera-off", isOn ? .on : .plain, name: "Camera")
             }
             CallTurnCameraButton { tile("rotate", .plain, name: "Switch camera") }
+            CallShareButton { isOn in
+                tile(
+                    "screen-share", isOn ? .on : .plain,
+                    name: isOn ? "Stop sharing" : "Share screen")
+            }
             CallSoundButton { isOn in
                 tile(isOn ? "speaker" : "volume-off", isOn ? .plain : .off, name: "Sound")
             }

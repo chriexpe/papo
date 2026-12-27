@@ -136,6 +136,11 @@ public final class CallVideos {
 }
 
 extension FfiCallPerson {
+    /// Whether `tile` is their own screen, of which nobody sends them a picture.
+    public func isOwnScreen(_ tile: FfiTileKey) -> Bool {
+        isYou && tile.userId == userId && tile.kind == .screen
+    }
+
     /// The place of their camera, which shows their picture while it is off.
     public var ownTile: FfiTileKey { FfiTileKey(userId: userId, kind: .camera) }
 

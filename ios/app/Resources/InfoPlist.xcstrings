@@ -68,6 +68,23 @@
           }
         }
       }
+    },
+    "NSScreenCaptureUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papo shows your screen to the others in a call while you share it."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Papo mostra a sua tela às outras pessoas da chamada enquanto você a compartilha."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

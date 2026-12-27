@@ -9,19 +9,26 @@ mod call_proof;
 mod devices;
 mod picture;
 mod plugins;
+mod screen;
 
 #[cfg(feature = "integration-proof")]
 pub use answering_side::answer_calls;
 #[cfg(feature = "integration-proof")]
 pub use call_proof::papo_ios_call_proof;
 
+use papo_call::ScreenFrames;
 #[cfg(feature = "integration-proof")]
 use papo_ffi::production_proof::{FfiProductionProof, FfiProofServer};
-use papo_ffi::{FfiNativeServices, call_native::FfiVideoDestination, calls::FfiCall};
+use papo_ffi::{
+    FfiNativeServices,
+    call_native::{FfiScreenSource, FfiVideoDestination},
+    calls::FfiCall,
+};
 use papo_sdk::{VideoKind, VideoTarget};
 use std::{
-    ffi::{CStr, c_char},
+    ffi::{CStr, c_char, c_void},
     panic::{AssertUnwindSafe, catch_unwind},
+    ptr,
     sync::{Arc, OnceLock},
 };
 use uniffi::{FfiConverterArc, Handle};
@@ -120,6 +127,64 @@ pub unsafe extern "C" fn papo_ios_call_picture(
 #[unsafe(no_mangle)]
 pub extern "C" fn papo_ios_preview_picture(screen: picture::Screen) -> u64 {
     catch_unwind(AssertUnwindSafe(|| lowered(picture::for_preview(screen)))).unwrap_or(0)
+}
+
+/// A screen that is to be shared, as [`papo_ios_share_screen`] gives it.
+#[repr(C)]
+pub struct SharedScreen {
+    /// An owned `FfiScreenSource` handle, which the generated Swift converter lifts exactly once, or 0.
+    pub source: u64,
+    /// Where its frames go: for `papo_ios_push_screen`, until `papo_ios_end_screen`.
+    pub frames: *mut c_void,
+}
+
+/// A new screen for a call, which `host` captures. `host` hears it once when nobody holds the screen
+/// any more, also when it was never shared.
+#[unsafe(no_mangle)]
+pub extern "C" fn papo_ios_share_screen(host: screen::Host) -> SharedScreen {
+    let shared = catch_unwind(AssertUnwindSafe(|| {
+        let (source, frames) = screen::shared(host);
+        SharedScreen {
+            source: <FfiScreenSource as FfiConverterArc<papo_ffi::UniFfiTag>>::lower(source)
+                .as_raw(),
+            frames: Box::into_raw(Box::new(frames)).cast(),
+        }
+    }));
+    shared.unwrap_or(SharedScreen {
+        source: 0,
+        frames: ptr::null_mut(),
+    })
+}
+
+/// Hands one frame to the call that the screen of `frames` is shared in, and copies it. False when
+/// nothing takes it: no call does yet or any more, or it can't be read.
+///
+/// # Safety
+/// `frames` comes from [`papo_ios_share_screen`] and was not ended. Each plane of `frame` has whole
+/// rows, and stays as it is until this returns.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn papo_ios_push_screen(frames: *const c_void, frame: screen::Frame) -> bool {
+    if frames.is_null() {
+        return false;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: The caller's contract, for both.
+        unsafe { screen::push(&*frames.cast::<ScreenFrames>(), &frame) }
+    }))
+    .unwrap_or(false)
+}
+
+/// No more frames come. The screen goes on showing its last one until the call lets go of it.
+///
+/// # Safety
+/// `frames` comes from [`papo_ios_share_screen`], is ended once, and nobody uses it any more.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn papo_ios_end_screen(frames: *mut c_void) {
+    if !frames.is_null() {
+        // SAFETY: The caller's contract.
+        let frames = unsafe { Box::from_raw(frames.cast::<ScreenFrames>()) };
+        let _ = catch_unwind(AssertUnwindSafe(|| drop(frames)));
+    }
 }
 
 fn lowered(destination: Arc<FfiVideoDestination>) -> u64 {

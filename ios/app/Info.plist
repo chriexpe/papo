@@ -15,10 +15,16 @@
 			</array>
 		</dict>
 	</array>
-	<!-- A call goes on while the person is in another app or the iPhone is locked. -->
+	<!-- iOS asks with it before the screen is shared in a call. Resources/InfoPlist.xcstrings has it in both
+	languages, and Xcode has no setting for it. -->
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Papo shows your screen to the others in a call while you share it.</string>
+	<!-- A call goes on while the person is in another app or the iPhone is locked, and so does the sharing
+	of the screen in it. -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>screen-capture</string>
 	</array>
 	<key>giphyApiKey</key>
 	<string>$(PAPO_GIPHY_API_KEY)</string>

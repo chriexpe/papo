@@ -20,6 +20,7 @@ struct CallFoot: View {
                 CallMicrophoneButton()
                 CallCameraButton()
                 CallTurnCameraButton { CallButtonFace(icon: "rotate") }
+                CallShareButton()
                 CallSoundButton { isOn in
                     CallButtonFace(
                         icon: isOn ? "speaker" : "volume-off", kind: isOn ? .plain : .off)

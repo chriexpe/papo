@@ -23,7 +23,8 @@ import XCTest
         try playTheVideo()
         try lookForAFile()
         // Last, because of what iOS asks then.
-        try keepTheVideo()
+        try keepTheVideo(named("video-still"))
+        // The file that was picked before lies beside it.
         try writeWithTheVideo()
     }
 
@@ -206,48 +207,6 @@ import XCTest
 
     private func leaveTheBrowser() {
         if wayOutOfTheBrowser.exists { wayOutOfTheBrowser.tap() } else { app.swipeDown() }
-    }
-
-    private func keepTheVideo() throws {
-        try choose("Save video", in: "menu of the video", of: named("video-still"))
-        allowPhotos()
-        // The news goes by itself after two seconds, so a slow Mac can miss it. A problem stays.
-        _ = app.staticTexts["Saved to Photos"].waitForExistence(timeout: patience / 3)
-        keep("video saved")
-        XCTAssertFalse(named("outcome-close").exists, "the video is saved")
-    }
-
-    /// The one that was just saved. The file that was picked before lies beside it.
-    private func writeWithTheVideo() throws {
-        try openPhotoPanel()
-        let video = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Video,"))
-            .firstMatch
-        XCTAssert(video.waitForExistence(timeout: patience), "the picker shows the video")
-        video.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        try see("video picked", named("add-photos"))
-        named("add-photos").tap()
-        XCTAssert(
-            row("attachment", saying: "Video, ", "second").waitForExistence(timeout: patience),
-            "the video shows its first picture, with its length")
-        try see("video in the message", named("attachment"))
-    }
-
-    private var isSaved: Bool { app.staticTexts["Saved to Photos"].exists }
-
-    /// iOS asks only as long as nobody has answered on this device.
-    private func allowPhotos() {
-        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        // The other one is "Don’t Allow", with a curly apostrophe or a straight one.
-        let allow = system.alerts.buttons
-            .matching(NSPredicate(format: "NOT label BEGINSWITH %@", "Don")).firstMatch
-        let end = Date.now.addingTimeInterval(patience)
-        while Date.now < end, !isSaved, !named("outcome-close").exists {
-            if allow.exists {
-                keep("may it add to the photos")
-                return allow.tap()
-            }
-            Thread.sleep(forTimeInterval: 0.5)
-        }
     }
 
     /// The picture at this place, counted from one, in a row or in the viewer.

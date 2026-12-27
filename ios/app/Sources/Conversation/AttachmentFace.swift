@@ -35,10 +35,10 @@ struct AttachmentFace: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: Subject(isThere: file.isThere, cut: cut)) {
+        .task(id: Subject(isThere: file.isThere, options: shown)) {
             guard file.isThere else { return }
             let preview = await AttachmentPreview(
-                of: file, cut: cut, in: composer, maxPixels: Int(pictureSide * scale))
+                of: file, with: shown, in: composer, maxPixels: Int(pictureSide * scale))
             guard !Task.isCancelled else { return }
             self.preview = preview
             isKnown = true
@@ -48,14 +48,21 @@ struct AttachmentFace: View {
     /// What another picture is drawn for.
     private struct Subject: Equatable {
         let isThere: Bool
-        let cut: PictureCut?
+        let pictureCut: PictureCut?
+        let startUs: UInt64?
+
+        init(isThere: Bool, options: AttachmentOptions) {
+            self.isThere = isThere
+            pictureCut = options.pictureCut
+            startUs = options.kept?.startUs
+        }
     }
 
-    private var cut: PictureCut? { (options ?? file.options).pictureCut }
+    private var shown: AttachmentOptions { options ?? file.options }
 
     /// What is left of a sound that is cut. None of one that goes as it is, which nobody heard yet.
     private func keptShares(_ lengthSeconds: Double) -> ClosedRange<Double> {
-        guard let kept = (options ?? file.options).soundCut, lengthSeconds > 0 else { return 0...0 }
+        guard let kept = shown.kept, lengthSeconds > 0 else { return 0...0 }
         let shares = [kept.startUs, kept.endUs].map {
             min(Double($0) / 1_000_000 / lengthSeconds, 1)
         }
@@ -117,7 +124,7 @@ extension DraftAttachment {
     /// nobody knows yet. Nil until the file was fetched.
     func size(with options: AttachmentOptions) -> String? {
         if let area = options.pictureCut?.area { return "\(area.width) × \(area.height)" }
-        if let kept = options.soundCut { return formatTrimTime(us: kept.lengthUs) }
+        if let kept = options.kept { return formatTrimTime(us: kept.lengthUs) }
         return sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
     }
 }

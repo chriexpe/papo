@@ -1,0 +1,70 @@
+//! A person cuts the beginning off a video before they send it. It is not encoded again, so it begins a
+//! little earlier than they asked for, which the page says.
+
+import XCTest
+
+@MainActor final class VideoEditingTests: Journey {
+    /// Needs a device on which the app has saved nothing yet.
+    func testTheBeginningOfAVideoIsCutOff() async throws {
+        let server = try LoopbackServer()
+        defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
+
+        app.launch()
+        try signIn(at: server)
+        try see("channels", named("channel-row"))
+        named("channel-row").tap()
+        try await server.receiveVideo()
+        try see("video", named("video-poster"))
+        try keepTheVideo(named("video-poster"))
+        try writeWithTheVideo()
+
+        try openEditor()
+        try cutTheBeginningOff()
+        listen()
+        named("save-edit").tap()
+        XCTAssert(named("trim-start").waitForNonExistence(timeout: patience), "the editor closes")
+        try see("options of the cut video", named("apply-options"))
+        named("apply-options").tap()
+        XCTAssert(
+            named("apply-options").waitForNonExistence(timeout: patience), "the panel closes")
+        try see("cut video in the message", tile(0))
+        XCTAssert(tile(0).label.contains("Trimmed"), "the tile says that it is cut")
+        named("send").tap()
+        // This server does not say what kind of file it was given, so the video shows as a file.
+        try see("cut video arrived", named("message-file"))
+    }
+
+    private func openEditor() throws {
+        XCTAssert(
+            tile(0).wait(for: \.isEnabled, toEqual: true, timeout: patience), "the video is there")
+        tile(0).tap()
+        try see("options of the video", named("edit-attachment"))
+        named("edit-attachment").tap()
+        try see("whole video", named("trim-start"))
+        XCTAssertFalse(named("trim-note").label.contains("→"), "nothing is cut yet")
+        XCTAssertFalse(named("cut-line").exists, "nothing is cut yet")
+    }
+
+    /// The video lasts fifteen seconds and can begin at every fifth.
+    private func cutTheBeginningOff() throws {
+        let start = named("trim-start").coordinate(
+            withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 160, dy: 0)))
+        expect("the beginning is cut off") { self.named("trim-note").label.contains("→") }
+        try see("where the video begins", named("cut-line"))
+        XCTAssert(
+            named("cut-line").label.contains("0:05"),
+            "it says where the video begins: \(named("cut-line").label)")
+        XCTAssert(named("cut-line").label.contains("keyframe"), "it says why")
+        keep("beginning cut off")
+    }
+
+    private func listen() {
+        named("play-kept").tap()
+        keep("kept part plays")
+        XCTAssert(app.buttons["Pause"].waitForExistence(timeout: patience), "it plays")
+        app.buttons["Pause"].tap()
+        XCTAssert(
+            app.buttons["Play the kept part"].waitForExistence(timeout: patience), "it stops")
+    }
+}

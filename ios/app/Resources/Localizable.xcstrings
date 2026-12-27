@@ -4315,6 +4315,16 @@
         }
       }
     },
+    "Edit video" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar vídeo"
+          }
+        }
+      }
+    },
     "Edit your profile" : {
       "comment" : "VoiceOver: what a tap on the own profile card leads to",
       "localizations" : {
@@ -5865,6 +5875,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregando quem reagiu"
+          }
+        }
+      }
+    },
+    "Lossless cut · %@ – %@" : {
+      "comment" : "The first and the last moment of a video that is cut without encoding it again",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corte sem perda · %1$@ – %2$@"
           }
         }
       }
@@ -9627,6 +9648,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Começa e para de enviar a sua voz"
+          }
+        }
+      }
+    },
+    "starts at the keyframe before your start" : {
+      "comment" : "Under the times of a video's cut, which begins a little earlier than asked for",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "começa no quadro-chave antes do seu início"
           }
         }
       }

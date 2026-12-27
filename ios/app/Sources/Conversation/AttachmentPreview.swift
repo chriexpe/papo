@@ -13,17 +13,21 @@ enum AttachmentPreview {
     case sound(FfiWaveform?, lengthSeconds: Double)
 
     /// Nil for a file of any other kind, and for one that this iPhone cannot read. `maxPixels` is the
-    /// longer side's, and `cut` is what is done to a picture.
+    /// longer side's. A picture is drawn as `options` cut it, and a film from where it begins then.
     init?(
-        of file: DraftAttachment, cut: PictureCut?, in composer: Composer, maxPixels: Int
+        of file: DraftAttachment, with options: AttachmentOptions, in composer: Composer,
+        maxPixels: Int
     ) async {
         let preview: Self? =
             switch file.kindByName {
-            case .video: await Self.film(file, in: composer, maxPixels: maxPixels)
+            case .video:
+                await Self.film(
+                    file, startUs: options.kept?.startUs ?? 0, in: composer, maxPixels: maxPixels)
             case .audio: await Self.sound(file, in: composer)
             // A picture can have any name.
             case .image, .gif, .file:
-                await Self.picture(file, cut: cut, in: composer, maxPixels: maxPixels)
+                await Self.picture(
+                    file, cut: options.pictureCut, in: composer, maxPixels: maxPixels)
             }
         guard let preview else { return nil }
         self = preview
@@ -47,13 +51,16 @@ enum AttachmentPreview {
     }
 
     private static func film(
-        _ file: DraftAttachment, in composer: Composer, maxPixels: Int
+        _ file: DraftAttachment, startUs: UInt64, in composer: Composer, maxPixels: Int
     ) async -> Self? {
         guard let film = composer.film(of: file) else { return nil }
         let stream = StreamedAsset(film, type: .video(fileName: file.name))
         let length = try? await stream.asset.load(.duration)
         // Closes the stream.
-        guard let picture = await stream.firstPicture(maxPixels: maxPixels) else { return nil }
+        guard
+            let picture = await stream.firstPicture(
+                at: CMTime(value: Int64(startUs), timescale: 1_000_000), maxPixels: maxPixels)
+        else { return nil }
         return .film(picture, lengthSeconds: length.flatMap { $0.isNumeric ? $0.seconds : nil })
     }
 

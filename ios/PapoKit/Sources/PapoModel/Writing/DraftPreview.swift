@@ -11,6 +11,8 @@ public enum AttachmentCutting: Sendable {
     case picture(widthPx: Int, heightPx: Int)
     /// What lies between two places of this grid.
     case sound(FfiTrimGrid)
+    /// What lies between two of its places, of which not every one can be its first.
+    case film(FilmCutting)
 }
 
 extension Composer {
@@ -31,7 +33,13 @@ extension Composer {
         case .image(let info) where !info.animated:
             return .picture(widthPx: Int(info.width), heightPx: Int(info.height))
         case .media(let info):
-            return info.trimming.map(AttachmentCutting.sound)
+            if let grid = info.trimming { return .sound(grid) }
+            // Its codecs have to be looked into, which takes longer.
+            guard file.kindByName == .video,
+                let inspection = try? await session.inspectExport(source: staged)
+            else { return nil }
+            return FilmCutting(inspection, edit: file.options.applied(to: defaultAttachmentEdit()))
+                .map(AttachmentCutting.film)
         case .image, .other, .unrecognized, nil:
             return nil
         }

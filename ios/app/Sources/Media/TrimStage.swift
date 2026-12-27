@@ -1,16 +1,18 @@
-//! A sound between its two handles: what is cut away is dimmed, and a finger moves the nearer handle or
-//! the playhead. Where they can go is `SoundTrim`'s.
+//! A sound or a film between its two handles: what is cut away is dimmed, and a finger moves the nearer handle or
+//! the playhead. Where they can go is `MediaTrim`'s.
 
 import PapoFFI
 import PapoModel
 import SwiftUI
 
-struct TrimStage: View {
-    let trim: SoundTrim
-    /// Nil draws a flat line.
-    let waveform: FfiWaveform?
+struct TrimStage<Content: View>: View {
+    let trim: MediaTrim
+    /// Where a film begins that cannot begin at the first handle. A dashed line stands there.
+    var earlierStartUs: UInt64?
     /// A finger came down.
     let touched: () -> Void
+    /// What is cut, drawn from its beginning to its end.
+    @ViewBuilder let content: Content
 
     @State private var grip: Grip?
     /// Tells also when iOS takes the touch away.
@@ -28,20 +30,20 @@ struct TrimStage: View {
         let snaps: Bool
     }
 
-    static let height: CGFloat = 168
-    private static let soundHeight: CGFloat = 76
+    static var contentHeight: CGFloat { 76 }
+    private static var height: CGFloat { 168 }
     /// Room for a handle at either end, clear of the edges of the screen.
-    private static let rim: CGFloat = 28
-    private static let handleSize = CGSize(width: 14, height: 44)
+    private static var rim: CGFloat { 28 }
+    private static var handleSize: CGSize { CGSize(width: 14, height: 44) }
     /// How far a finger may be from a handle.
-    private static let reach: CGFloat = 24
-    private static let snapping: CGFloat = 12
+    private static var reach: CGFloat { 24 }
+    private static var snapping: CGFloat { 12 }
 
     var body: some View {
         GeometryReader { stage in
             let width = max(stage.size.width - 2 * Self.rim, 1)
-            sound(width)
-                .frame(width: width, height: Self.soundHeight)
+            stageContent(width)
+                .frame(width: width, height: Self.contentHeight)
                 .position(x: stage.size.width / 2, y: stage.size.height / 2)
                 .contentShape(.rect)
                 .gesture(finger(width))
@@ -55,21 +57,20 @@ struct TrimStage: View {
 
     // MARK: - Drawing
 
-    private func sound(_ width: CGFloat) -> some View {
+    private func stageContent(_ width: CGFloat) -> some View {
         let kept = trim.keptShares
         let start = width * kept.lowerBound
         let end = width * kept.upperBound
         return ZStack(alignment: .topLeading) {
-            WaveformView(waveform: waveform, tinted: 0...1)
-                .tint(.white.opacity(0.85))
-                .accessibilityHidden(true)
+            content.accessibilityHidden(true)
             shade(from: 0, to: start)
             shade(from: end, to: width)
             RoundedRectangle(cornerRadius: 4)
                 .strokeBorder(.white, lineWidth: 2)
-                .frame(width: max(end - start, 0), height: Self.soundHeight)
+                .frame(width: max(end - start, 0), height: Self.contentHeight)
                 .offset(x: start)
                 .accessibilityHidden(true)
+            if let earlierStartUs { earlierStart(at: width * trim.share(of: earlierStartUs)) }
             playhead(at: width * trim.playheadShare)
             handle(.start, "Start", at: start)
             handle(.end, "End", at: end)
@@ -78,15 +79,25 @@ struct TrimStage: View {
 
     private func shade(from start: CGFloat, to end: CGFloat) -> some View {
         Color.black.opacity(0.55)
-            .frame(width: max(end - start, 0), height: Self.soundHeight)
+            .frame(width: max(end - start, 0), height: Self.contentHeight)
             .offset(x: start)
             .accessibilityHidden(true)
+    }
+
+    /// The page says it in words.
+    private func earlierStart(at place: CGFloat) -> some View {
+        Path { path in
+            path.move(to: CGPoint(x: place, y: 0))
+            path.addLine(to: CGPoint(x: place, y: Self.contentHeight))
+        }
+        .stroke(.white, style: StrokeStyle(lineWidth: 2, dash: [4, 4]))
+        .accessibilityHidden(true)
     }
 
     private func playhead(at place: CGFloat) -> some View {
         Capsule()
             .fill(.tint)
-            .frame(width: 2, height: Self.soundHeight + 20)
+            .frame(width: 2, height: Self.contentHeight + 20)
             .overlay(alignment: .top) {
                 Text(verbatim: formatTrimTime(us: trim.playheadUs))
                     .font(.caption2.monospacedDigit())
@@ -118,7 +129,7 @@ struct TrimStage: View {
             .frame(width: Self.handleSize.width, height: Self.handleSize.height)
             .offset(
                 x: place - Self.handleSize.width / 2,
-                y: (Self.soundHeight - Self.handleSize.height) / 2
+                y: (Self.contentHeight - Self.handleSize.height) / 2
             )
             .accessibilityElement()
             .accessibilityLabel(name)

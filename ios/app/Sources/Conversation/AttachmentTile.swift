@@ -55,7 +55,7 @@ struct AttachmentTile: View {
                 Text(verbatim: size ?? " ")
                     .accessibilityHidden(true, isEnabled: size == nil)
                 if file.options.pictureCut != nil { mark("crop", "Edited") }
-                if file.options.soundCut != nil { mark("cut", "Trimmed") }
+                if file.options.kept != nil { mark("cut", "Trimmed") }
                 if file.options.isSpoiler { mark("eye-off", "Spoiler") }
                 if file.options.removesMetadata { mark("shield", "Without metadata") }
             }

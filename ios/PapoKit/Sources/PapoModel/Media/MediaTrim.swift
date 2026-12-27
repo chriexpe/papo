@@ -1,5 +1,6 @@
-//! Which part of a sound is kept, while somebody tries it out: its two handles, and the playhead between
-//! or beside them. Where a handle can go is the SDK's; drawing and playing it are the app's.
+//! Which part of a sound or a film is kept, while somebody tries it out: its two handles, and the
+//! playhead between or beside them. Where a handle can go is the SDK's; drawing and playing it are the
+//! app's.
 
 import Foundation
 import Observation
@@ -7,7 +8,7 @@ public import PapoFFI
 
 @MainActor
 @Observable
-public final class SoundTrim {
+public final class MediaTrim {
     public private(set) var kept: FfiTrimRange
     public private(set) var playheadUs: UInt64
     public let durationUs: UInt64
@@ -15,7 +16,7 @@ public final class SoundTrim {
     /// Nothing tells SwiftUI of its changes, so what it says is copied after each.
     @ObservationIgnored private let selection: FfiTrimSelection
 
-    /// All of a sound that can be cut at `grid`, or what was kept of it before.
+    /// All of what can be cut at `grid`, or what was kept of it before.
     public init(grid: FfiTrimGrid, kept: FfiTrimRange?) {
         selection = FfiTrimSelection(grid: grid, opened: kept)
         self.kept = selection.kept()
@@ -23,17 +24,17 @@ public final class SoundTrim {
         durationUs = selection.durationUs()
     }
 
-    /// Nil when the sound goes as it is.
+    /// Nil when it goes as it is.
     public var cut: FfiTrimRange? { kept == whole ? nil : kept }
 
     private var whole: FfiTrimRange { FfiTrimRange(startUs: 0, endUs: durationUs) }
 
-    // MARK: Places, as shares of the whole sound from 0 to 1
+    // MARK: Places, as shares of the whole from 0 to 1
 
     public var keptShares: ClosedRange<Double> { share(of: kept.startUs)...share(of: kept.endUs) }
     public var playheadShare: Double { share(of: playheadUs) }
 
-    private func share(of time: UInt64) -> Double { Double(selection.shareOf(atUs: time)) }
+    public func share(of time: UInt64) -> Double { Double(selection.shareOf(atUs: time)) }
 
     /// The handle that a finger at `share` takes, which reaches as far as `reach`. Without one it moves
     /// the playhead.
@@ -57,7 +58,7 @@ public final class SoundTrim {
         return isNear
     }
 
-    /// By a tenth of a second, or as finely as the sound can be cut when that is coarser.
+    /// By a tenth of a second, or as finely as it can be cut when that is coarser.
     public func step(_ handle: FfiTrimHandle, back: Bool) {
         selection.nudge(handle: handle, stepUs: selection.handleStepUs(), back: back)
         look()
@@ -107,11 +108,12 @@ public final class SoundTrim {
         look()
     }
 
-    private func playerSeconds(_ time: UInt64) -> Double {
+    /// Where a player finds this time.
+    public func playerSeconds(_ time: UInt64) -> Double {
         Double(selection.playerMs(gridUs: time)) / 1000
     }
 
-    /// How large the kept part of a file of this size gets. The SDK copies what it keeps, so its size
+    /// How large the kept part of a sound of this size gets. The SDK copies what it keeps, so its size
     /// goes by its length but for what else is in the file.
     public func estimatedBytes(of sizeBytes: UInt64) -> UInt64 {
         guard durationUs > 0 else { return sizeBytes }

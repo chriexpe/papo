@@ -5,7 +5,7 @@ import Testing
 @testable import PapoModel
 
 @MainActor
-@Suite struct SoundTrimTests {
+@Suite struct MediaTrimTests {
     /// Runs `body` with a sound of ten seconds that can be cut at each of its samples.
     private func withSound(
         _ body: @MainActor (FfiSession, Composer, DraftAttachment, FfiTrimGrid) async throws -> Void
@@ -26,7 +26,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aFingerTakesTheNearerHandleOrThePlayhead() async throws {
         try await withSound { _, _, _, grid in
-            let trim = SoundTrim(grid: grid, kept: range(2, 8))
+            let trim = MediaTrim(grid: grid, kept: range(2, 8))
             #expect(trim.keptShares.lowerBound.rounded(2) == 0.2)
             #expect(trim.keptShares.upperBound.rounded(2) == 0.8)
             #expect(trim.handle(at: 0.22, reach: 0.05) == .start)
@@ -40,7 +40,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aHandleStopsAtAPlayheadThatIsNear() async throws {
         try await withSound { _, _, _, grid in
-            let trim = SoundTrim(grid: grid, kept: nil)
+            let trim = MediaTrim(grid: grid, kept: nil)
             trim.movePlayhead(toShare: 0.4)
             #expect(trim.move(.start, toShare: 0.42, reach: 0.03))
             #expect(trim.kept == range(4, 10))
@@ -55,7 +55,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aTypedTimeCountsWhenItIsOne() async throws {
         try await withSound { _, _, _, grid in
-            let trim = SoundTrim(grid: grid, kept: nil)
+            let trim = MediaTrim(grid: grid, kept: nil)
             #expect(trim.cut == nil)
             trim.set(.start, typed: "1,5")
             trim.set(.end, typed: "0:09")
@@ -73,7 +73,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func onlyWhatIsKeptIsPlayed() async throws {
         try await withSound { _, _, _, grid in
-            let trim = SoundTrim(grid: grid, kept: range(2, 8))
+            let trim = MediaTrim(grid: grid, kept: range(2, 8))
             #expect(trim.played == 2...8)
             trim.follow(playerSeconds: 5)
             #expect(trim.playheadUs == 5_000_000 && trim.played == 5...8)
@@ -91,10 +91,10 @@ import Testing
     func aSoundGoesCutAndCanBeCutOtherwiseUntilThen() async throws {
         try await withSound { session, composer, file, grid in
             var options = file.options
-            options.soundCut = range(2, 4)
+            options.kept = range(2, 4)
             composer.apply(options, to: file)
-            #expect(SoundTrim(grid: grid, kept: file.options.soundCut).kept == range(2, 4))
-            options.soundCut = range(2, 5)
+            #expect(MediaTrim(grid: grid, kept: file.options.kept).kept == range(2, 4))
+            options.kept = range(2, 5)
             composer.apply(options, to: file)
             let sent = try #require(await composer.sentFiles(in: session).first)
             #expect(sent.sizeBytes == Int64(Data.wav(seconds: 3).count))

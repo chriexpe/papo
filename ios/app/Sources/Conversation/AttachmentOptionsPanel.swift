@@ -120,7 +120,10 @@ struct AttachmentOptionsPanel: View {
                 cut: $options.pictureCut)
         case .sound(let grid):
             AttachmentSoundEditor(
-                file: file, composer: composer, grid: grid, cut: $options.soundCut)
+                file: file, composer: composer, grid: grid, cut: $options.kept)
+        case .film(let cutting):
+            AttachmentFilmEditor(
+                file: file, composer: composer, cutting: cutting, cut: $options.kept)
         case nil:
             EmptyView()
         }
@@ -139,6 +142,9 @@ struct AttachmentOptionsPanel: View {
                 case .sound:
                     Image(decorative: "cut")
                     Text("Trim audio")
+                case .film:
+                    Image(decorative: "cut")
+                    Text("Edit video")
                 }
                 Spacer()
                 Image(decorative: "chevron-right").foregroundStyle(Color.papoMuted)

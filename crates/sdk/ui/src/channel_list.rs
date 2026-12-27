@@ -1,8 +1,9 @@
 //! Account-scoped observable channel metadata; SDK owns resources, access and session lifecycle.
 //!
 //! Backend order is preserved exactly, including tied, absent or negative positions.
-//! No channels are invented, deduplicated or permission-filtered here. Permissions,
-//! capabilities, navigation and presentation belong to other layers. Unread state is an overlay
+//! No channels are invented, deduplicated or permission-filtered here. Who may do what in a channel is
+//! listed as the backend has it; evaluating that, capabilities, navigation and presentation belong to
+//! other layers. Unread state is an overlay
 //! from the SDK's durable read-point/coverage projection, never inferred from metadata timestamps.
 
 use std::{pin::Pin, sync::Arc};
@@ -10,9 +11,18 @@ use std::{pin::Pin, sync::Arc};
 use eyeball_im::VectorDiff;
 use futures_util::Stream;
 use imbl::Vector;
-use papo_sdk::{ChannelKind, Generation, Session, Uuid};
+use papo_sdk::{ChannelKind, Generation, Session, Uuid, permissions::ChannelGrants};
 
 use crate::channel_projection;
+
+/// What one role may do in a channel that lists it. Metadata, never an authorization.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ChannelRoleAccess {
+    /// Backend role identity.
+    pub role: Uuid,
+    /// What the role gets here. A bit that the backend left out is not granted.
+    pub grants: ChannelGrants,
+}
 
 /// Backend channel metadata with SDK-provided unread state, without inferred permissions.
 ///
@@ -40,6 +50,9 @@ pub struct ChannelListItem {
     /// This account's notification mode for the channel as the server holds it; none when the
     /// server sent none (it then notifies for mentions).
     pub notification_settings: Option<papo_sdk::BackendMode>,
+    /// The roles that the channel is limited to, in backend order. Without any the channel is open:
+    /// everyone reads, sends and joins, and deletes no one else's messages.
+    pub access: Vec<ChannelRoleAccess>,
 }
 
 /// One visible change to channel metadata, read state or badges.

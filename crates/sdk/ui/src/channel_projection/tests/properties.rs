@@ -31,6 +31,7 @@ fn expected(channels: &[Channel]) -> Vector<Arc<ChannelListItem>> {
                 unread: None,
                 badges: None,
                 notification_settings: None,
+                access: vec![],
             })
         })
         .collect()

@@ -9,7 +9,8 @@ mod administration_webhooks;
 pub use administration_webhooks::webhook_post_url;
 mod administration_channels;
 pub use administration_channels::{
-    ChannelMoveGroup, NewChannelRoleAccess, channel_move_group, new_channel_role_access,
+    ChannelMoveGroup, ChannelNeighbour, ChannelPlace, NewChannelRoleAccess, channel_move,
+    channel_move_group, new_channel_role_access,
 };
 mod avatar;
 pub use avatar::AvatarOwner;
@@ -193,7 +194,7 @@ pub use timeline_seek::CatchUpSeek;
 
 pub use channel_list::{
     ChannelListItem, ChannelListService, ChannelListStream, ChannelListSubscription,
-    ChannelListUpdate,
+    ChannelListUpdate, ChannelRoleAccess,
 };
 pub use server_list::{
     AccountListStream, AccountListSubscription, AccountListUpdate, ServerListService,

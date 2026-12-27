@@ -34,6 +34,37 @@ impl From<sdk::ChannelKind> for FfiChannelKind {
     }
 }
 
+/// What one role may do in a channel that lists it. Metadata, never an authorization.
+#[derive(Clone, uniffi::Record)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "four independent channel permissions"
+)]
+pub struct FfiChannelRoleAccess {
+    /// Backend role UUID.
+    pub role_id: String,
+    /// Read the channel.
+    pub read: bool,
+    /// Send messages.
+    pub send: bool,
+    /// Delete messages of others.
+    pub delete: bool,
+    /// Connect to voice.
+    pub voice: bool,
+}
+
+impl From<&ui::ChannelRoleAccess> for FfiChannelRoleAccess {
+    fn from(value: &ui::ChannelRoleAccess) -> Self {
+        Self {
+            role_id: value.role.to_string(),
+            read: value.grants.read,
+            send: value.grants.send,
+            delete: value.grants.delete_others,
+            voice: value.grants.voice,
+        }
+    }
+}
+
 /// One SDK channel row with its shared reading and badge evidence.
 #[derive(Clone, uniffi::Record)]
 pub struct FfiChannelItem {
@@ -58,6 +89,10 @@ pub struct FfiChannelItem {
     /// This account's notification mode for the channel on the server: mentions when the server
     /// sent none, absent for a spelling this SDK doesn't know.
     pub notify: Option<FfiChannelNotificationMode>,
+    /// The roles that the channel is limited to, in backend order. Without any the channel is open:
+    /// everyone reads, sends and joins, and deletes no one else's messages.
+    #[uniffi(default = [])]
+    pub access: Vec<FfiChannelRoleAccess>,
 }
 
 impl From<&ui::ChannelListItem> for FfiChannelItem {
@@ -73,6 +108,7 @@ impl From<&ui::ChannelListItem> for FfiChannelItem {
             unread: value.unread.as_ref().map(Into::into),
             badges: value.badges.as_deref().map(Into::into),
             notify: server_mode(value.notification_settings.as_ref()),
+            access: value.access.iter().map(Into::into).collect(),
         }
     }
 }

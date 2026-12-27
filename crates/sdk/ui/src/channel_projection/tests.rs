@@ -359,4 +359,35 @@ fn pending_pull_is_woken_by_later_publication() {
     assert_eq!(update.version, 1);
 }
 
+#[test]
+fn a_change_of_who_may_do_what_reaches_the_row_and_a_missing_bit_grants_nothing() {
+    let limited = |permissions: &str| Channel {
+        permissions: Some(serde_json::from_str(permissions).unwrap()),
+        ..channel(1, 0)
+    };
+    let (sender, receiver) = watch::channel(source(0, 1, vec![channel(1, 0)]));
+    let mut subscription = subscribe(receiver);
+    assert_eq!(subscription.snapshot[0].access, vec![]);
+
+    let entry = format!(
+        r#"[{{"role_id": "{}", "permissions": {{"read_channel": true, "connect_voice": true}}}}]"#,
+        uuid(9)
+    );
+    sender.send_replace(source(1, 1, vec![limited(&entry)]));
+    let update = subscription.stream.next().now_or_never().unwrap().unwrap();
+    for diff in update.diffs {
+        diff.apply(&mut subscription.snapshot);
+    }
+    let expected = ChannelRoleAccess {
+        role: uuid(9),
+        grants: ChannelGrants {
+            read: true,
+            send: false,
+            delete_others: false,
+            voice: true,
+        },
+    };
+    assert_eq!(subscription.snapshot[0].access, [expected]);
+}
+
 mod properties;

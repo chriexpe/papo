@@ -3,11 +3,13 @@
 use std::sync::Arc;
 
 use futures_util::StreamExt;
-use papo_sdk::{ResourceSnapshot, Uuid};
+use papo_sdk::{Overwrite, ResourceSnapshot, Uuid, permissions::ChannelGrants};
 use tokio::sync::watch;
 
 use crate::{
-    channel_list::{ChannelListItem, ChannelListSubscription, ChannelListUpdate},
+    channel_list::{
+        ChannelListItem, ChannelListSubscription, ChannelListUpdate, ChannelRoleAccess,
+    },
     resource_list::{self, List},
 };
 
@@ -41,6 +43,19 @@ fn project(snapshot: &ResourceSnapshot, id: Uuid) -> ChannelListItem {
         unread: None,
         badges: None,
         notification_settings: channel.notification_settings.clone(),
+        access: channel.permissions.iter().map(access).collect(),
+    }
+}
+
+fn access(overwrite: &Overwrite) -> ChannelRoleAccess {
+    ChannelRoleAccess {
+        role: overwrite.key.parsed(),
+        grants: ChannelGrants {
+            read: overwrite.read_channel,
+            send: overwrite.send_messages.unwrap_or(false),
+            delete_others: overwrite.delete_messages.unwrap_or(false),
+            voice: overwrite.connect_voice.unwrap_or(false),
+        },
     }
 }
 

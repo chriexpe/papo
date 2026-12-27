@@ -167,9 +167,40 @@ extension [WrittenCard] {
     @MainActor
     public func issues(files: [DraftAttachment]) -> [FfiEmbedInputIssue] {
         guard !isEmpty else { return [] }
-        return checkCustomEmbeds(
+        let issues = checkCustomEmbeds(
             inputs: map { $0.input(files: files) },
             attachmentNames: files.filter { !$0.options.isSpoiler }.map(\.name))
+        // A name is all that is sent, and another file can have the same.
+        let unclear = enumerated().flatMap { index, card in
+            card.unclearPictures(files: files).map { part in
+                FfiEmbedInputIssue(embedIndex: UInt64(index), part: part, problem: .attachment)
+            }
+        }
+        return issues + unclear.filter { !issues.contains($0) }
+    }
+}
+
+extension WrittenCard {
+    /// The pictures whose file is gone, covered, or not the only one with its name.
+    @MainActor
+    fileprivate func unclearPictures(files: [DraftAttachment]) -> [FfiEmbedInputPart] {
+        [(thumbnail, FfiEmbedInputPart.thumbnail), (image, .image)].compactMap { picture, part in
+            guard case .file(let key, _) = picture else { return nil }
+            guard let file = files.first(where: { $0.key == key }), !file.options.isSpoiler,
+                files.count(where: { $0.name == file.name }) == 1
+            else { return part }
+            return nil
+        }
+    }
+}
+
+extension WrittenCard.Field {
+    /// The rules that this one breaks. Those of a whole card do not say in which field.
+    @MainActor
+    public var issues: [FfiEmbedInputIssue] {
+        var card = WrittenCard()
+        card.fields = [self]
+        return [card].issues(files: []).filter { $0.part == .fieldName || $0.part == .fieldValue }
     }
 }
 
@@ -200,6 +231,11 @@ extension WrittenCard {
 }
 
 extension LinkPreview {
+    /// Those of a message whose cards the server does not have yet.
+    static func written(_ cards: [FfiEmbedInput]) -> [LinkPreview] {
+        cards.enumerated().compactMap { LinkPreview(written: $1, id: "written-\($0)") }
+    }
+
     /// `id` must differ from those of the other cards beside it.
     init?(written input: FfiEmbedInput, id: String) {
         guard let card = authoredEmbedCard(input: input) else { return nil }

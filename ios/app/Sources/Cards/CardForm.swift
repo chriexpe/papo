@@ -10,6 +10,8 @@ struct CardForm: View {
     let files: CardFiles
     /// Those of this card.
     let issues: [FfiEmbedInputIssue]
+    /// Changes whenever the person is to be led to the first of them.
+    let refusals: Int
     let remove: () -> Void
 
     @State private var showsAuthor: Bool
@@ -18,12 +20,13 @@ struct CardForm: View {
 
     init(
         card: Binding<WrittenCard>, account: OpenAccount, files: CardFiles,
-        issues: [FfiEmbedInputIssue], remove: @escaping () -> Void
+        issues: [FfiEmbedInputIssue], refusals: Int, remove: @escaping () -> Void
     ) {
         _card = card
         self.account = account
         self.files = files
         self.issues = issues
+        self.refusals = refusals
         self.remove = remove
         // What is in use is not hidden.
         let now = card.wrappedValue
@@ -33,54 +36,71 @@ struct CardForm: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                CardPreview(card: card, account: account, files: files)
-                    .accessibilityIdentifier("card-preview")
-                    .settingsRow()
-            } footer: {
-                lines(of: [.embed])
-            }
-            Section {
-                CardTextRow("Title", text: $card.title, issues: about(.title))
-                CardTextRow("Description", text: $card.text, lines: 8, issues: about(.description))
-                CardTextRow(
-                    "Link URL", text: $card.link, isAddress: true, issues: about(.link))
-                CardTextRow("Site name", text: $card.site, issues: about(.siteName))
-                ColourField(colour: card.colour, isChanging: false) { card.colour = $0 }
-                    .settingsRow()
-            }
-            Section { author }
-            Section { media }
-            Section { CardFieldRows(card: $card, isOpen: $showsFields, issues: issues) }
-            Section {
-                DangerRow(name: String(localized: "Remove card"), isChanging: false, act: remove)
+        ScrollViewReader { page in
+            List {
+                Section {
+                    CardPreview(card: card, account: account, files: files)
+                        .accessibilityIdentifier("card-preview")
+                        .settingsRow()
+                } footer: {
+                    ForEach(about(.embed), id: \.self) { CardIssueLine(issue: $0) }
+                }
+                Section {
+                    CardTextRow("Title", text: $card.title, issues: about(.title))
+                    CardTextRow(
+                        "Description", text: $card.text, lines: 8, issues: about(.description))
+                    CardTextRow(
+                        "Link URL", text: $card.link, isAddress: true, issues: about(.link))
+                    CardTextRow("Site name", text: $card.site, issues: about(.siteName))
+                    ColourField(colour: card.colour, isChanging: false) { card.colour = $0 }
+                        .settingsRow()
+                }
+                .id(Part.words)
+                Section { author }.id(Part.author)
+                Section { media }.id(Part.media)
+                Section { CardFieldRows(card: $card, isOpen: $showsFields, issues: issues) }
+                    .id(Part.fields)
+                Section {
+                    DangerRow(
+                        name: String(localized: "Remove card"), isChanging: false, act: remove
+                    )
                     .accessibilityIdentifier("remove-card")
                     .settingsRow()
+                }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: refusals, initial: true) { showWhatIsBroken(on: page) }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: issues, initial: true) { openWhatIsBroken() }
     }
 
     private func about(_ part: FfiEmbedInputPart) -> [FfiEmbedInputIssue] {
         issues.filter { $0.part == part }
     }
 
-    private func lines(of parts: [FfiEmbedInputPart]) -> some View {
-        ForEach(issues.filter { parts.contains($0.part) }, id: \.self) { CardIssueLine(issue: $0) }
+    /// A group of rows on the page.
+    private enum Part {
+        case words, author, media, fields
+
+        init(_ part: FfiEmbedInputPart) {
+            self =
+                switch part {
+                case .author, .authorLink, .authorIcon, .footer: .author
+                case .thumbnail, .image, .video: .media
+                case .fields, .fieldName, .fieldValue: .fields
+                default: .words
+                }
+        }
     }
 
-    private func openWhatIsBroken() {
-        let parts = Set(issues.map(\.part))
-        if !parts.isDisjoint(with: [.author, .authorLink, .authorIcon, .footer]) {
-            showsAuthor = true
-        }
-        if !parts.isDisjoint(with: [.thumbnail, .image, .video]) { showsMedia = true }
-        if !parts.isDisjoint(with: [.fields, .fieldName, .fieldValue]) { showsFields = true }
+    private func showWhatIsBroken(on page: ScrollViewProxy) {
+        let parts = issues.map { Part($0.part) }
+        if parts.contains(.author) { showsAuthor = true }
+        if parts.contains(.media) { showsMedia = true }
+        if parts.contains(.fields) { showsFields = true }
+        if let first = parts.first { page.scrollTo(first, anchor: .top) }
     }
 
     private var author: some View {

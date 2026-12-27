@@ -21,6 +21,12 @@ extension Composer {
 }
 
 extension MessageRow {
+    /// The cards that a change of this device gives the message, while that has not settled.
+    var changedCards: [FfiEmbedInput]? {
+        guard case .edit(_, _, let changed) = pending?.kind else { return nil }
+        return changed
+    }
+
     /// Whether it is an own message with cards that can be written anew. Not when one of them would lose
     /// something: the server keeps what it copied of a card's pictures to itself.
     var hasWrittenCards: Bool { writtenInputs != nil }
@@ -29,10 +35,13 @@ extension MessageRow {
     @MainActor
     public var writtenCards: [WrittenCard]? { writtenInputs?.map { WrittenCard($0) } }
 
-    private var writtenInputs: [FfiEmbedInput]? {
+    /// Whether the message has a card that somebody wrote, also one that cannot be written anew.
+    var hasCustomCards: Bool { embeds.contains { $0.sourceType == "custom" } }
+
+    fileprivate var writtenInputs: [FfiEmbedInput]? {
         guard isOwn, !embeds.isEmpty else { return nil }
         let inputs =
-            if case .edit(_, _, let changed?) = pending?.kind {
+            if let changed = changedCards {
                 changed
             } else {
                 (try? message?.editableCustomEmbeds()) ?? []
@@ -41,15 +50,20 @@ extension MessageRow {
     }
 }
 
+/// The cards of a message were changed elsewhere since the person began to change them.
+public struct CardsChangedMeanwhile: Error {}
+
 extension FfiSession {
-    /// Has the outbox replace the cards that were written for a message, and leave its text. The cards of
-    /// its links are the server's and stay. Throws as `delete` does.
+    /// Has the outbox replace the cards that were written for a message, and leave its text as it is `now`.
+    /// `before` is the message whose cards the person began with. The cards of its links are the server's
+    /// and stay. Throws `CardsChangedMeanwhile`, or as `delete` does.
     @MainActor
     public func replaceCards(
-        of message: MessageRow, with cards: [WrittenCard], channelId: String
+        of before: MessageRow, now: MessageRow, with cards: [WrittenCard], channelId: String
     ) async throws {
+        guard now.writtenInputs == before.writtenInputs else { throw CardsChangedMeanwhile() }
         try await edit(
-            messageId: message.id, channelId: channelId, text: message.wireText,
+            messageId: now.id, channelId: channelId, text: now.wireText,
             cards: cards.map { $0.input(files: []) })
     }
 }

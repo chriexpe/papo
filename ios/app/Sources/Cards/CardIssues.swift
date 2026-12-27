@@ -45,6 +45,12 @@ extension FfiEmbedInputIssue {
 }
 
 extension [FfiEmbedInputIssue] {
+    /// Two fields can break the same rule.
+    var withoutRepeats: [FfiEmbedInputIssue] {
+        var seen = Set<FfiEmbedInputIssue>()
+        return filter { seen.insert($0).inserted }
+    }
+
     /// Those of one card among `cards`.
     func about(_ id: WrittenCard.ID, in cards: [WrittenCard]) -> [FfiEmbedInputIssue] {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return [] }

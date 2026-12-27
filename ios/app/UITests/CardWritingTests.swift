@@ -25,13 +25,16 @@ import XCTest
         try see("told what is wrong", named("card-issue"))
 
         replaceText(of: field("Link URL"), with: "https://example.org/bread")
-        app.swipeUp()
+        app.typeText("\n")
         try addField()
         named("apply-cards").tap()
         try see("card goes with the message", named("cards-chip"))
         named("cards-chip").tap()
         try see("card once more", named("card-preview"))
-        app.navigationBars.buttons.firstMatch.tap()
+        // Apple's own. What it is called differs between versions of iOS.
+        app.navigationBars.buttons.matching(
+            NSPredicate(format: "identifier == 'BackButton' OR label IN {'Custom embeds', 'Back'}")
+        ).firstMatch.tap()
         try see("cards of the message", named("written-card"))
         closePanel()
 
@@ -49,6 +52,7 @@ import XCTest
         try see("card of the sent message", field("Title"))
         replaceText(of: field("Title"), with: "Bread on Monday")
         named("apply-cards").tap()
+        XCTAssert(named("apply-cards").waitForNonExistence(timeout: patience), "the sheet closes")
         let changed = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Bread on Monday")).firstMatch
         XCTAssert(changed.waitForExistence(timeout: patience), "the card changes")
@@ -58,10 +62,14 @@ import XCTest
 
     /// One of the page of a card, by its name.
     private func field(_ name: String) -> XCUIElement {
-        let isIt = NSPredicate(format: "label == %@", name)
-        let single = app.textFields.matching(isIt).firstMatch
-        // One of several lines is of the other kind.
-        return single.exists ? single : app.textViews.matching(isIt).firstMatch
+        // One of several lines is a text view.
+        let kinds = [XCUIElement.ElementType.textField, .textView].map { $0.rawValue }
+        return app.descendants(matching: .any)
+            .matching(
+                NSPredicate(
+                    format: "label == %@ AND (elementType == %lu OR elementType == %lu)", name,
+                    kinds[0], kinds[1])
+            ).firstMatch
     }
 
     private func addField() throws {

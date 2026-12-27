@@ -34,7 +34,7 @@ struct ConversationPage: View {
     /// While the person decides whether to delete it.
     @State private var deleting: MessageRow?
     /// Whose cards are being written anew.
-    @State private var cardsEdited: MessageRow?
+    @State private var cardsEdited: HeldMessage?
     @State private var reactions = ConversationReactions()
     @State private var cards = CardReader()
     @State private var pins: ConversationPins
@@ -103,7 +103,9 @@ struct ConversationPage: View {
             .talkButtonClears(footHeight + (isSuggesting ? suggestionsHeight : waysHeight))
             .askingToSendTwice($unconfirmed) { unsent.sendAgain($0, accepting: .mayDuplicate) }
             .messageDeletion($deleting, in: channelId, of: account)
-            .editsCards(of: $cardsEdited, in: channelId, account: account)
+            .editsCards(
+                of: $cardsEdited, in: visit.stage?.window, channelId: channelId, account: account
+            )
             .messageReactions(
                 reactions, in: channelId, of: account, window: visit.stage?.window,
                 actions: actions.reactions, talkingTo: listed?.person
@@ -375,7 +377,8 @@ struct ConversationPage: View {
             cards: cards, model: model,
             page: ConversationActions.Page(
                 go: go, showPerson: showPeople, startWriting: startWriting,
-                editCards: { cardsEdited = $0 }, delete: { deleting = $0 },
+                editCards: { cardsEdited = HeldMessage($0, in: visit.stage?.window) },
+                delete: { deleting = $0 },
                 sendTwice: { unconfirmed = $0 })
         ).ofMessages
     }

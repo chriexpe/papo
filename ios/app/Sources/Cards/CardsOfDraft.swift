@@ -47,9 +47,10 @@ extension View {
         isPresented: Binding<Bool>, for composer: Composer, of account: OpenAccount
     ) -> some View {
         sheet(isPresented: isPresented) {
+            // The sheet is made anew with every change of the draft; what it began with it says itself.
             CardsEditor(
                 cards: composer.draft.cards, account: account, files: CardFiles(of: composer)
-            ) { composer.write($0) }
+            ) { cards, before in composer.write(cards, insteadOf: before) }
         }
     }
 }

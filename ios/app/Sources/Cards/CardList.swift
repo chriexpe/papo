@@ -10,6 +10,7 @@ struct CardList: View {
     let account: OpenAccount
     let files: CardFiles
     let issues: [FfiEmbedInputIssue]
+    let issuesOf: (WrittenCard.ID) -> [FfiEmbedInputIssue]
     let add: () -> Void
 
     var body: some View {
@@ -17,7 +18,12 @@ struct CardList: View {
             Section {
                 ForEach(cards) { card in
                     NavigationLink(value: card.id) {
-                        CardPreview(card: card, account: account, files: files)
+                        VStack(alignment: .leading, spacing: 8) {
+                            CardPreview(card: card, account: account, files: files)
+                            ForEach(issuesOf(card.id).withoutRepeats, id: \.self) {
+                                CardIssueLine(issue: $0)
+                            }
+                        }
                     }
                     .accessibilityIdentifier("written-card")
                     .settingsRow()

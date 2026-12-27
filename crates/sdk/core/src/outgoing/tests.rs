@@ -62,21 +62,21 @@ fn a_file_an_embed_shows_cannot_be_a_spoiler() {
         "image": { "attachment_name": "shown.png" }
     }))
     .unwrap();
-    let message = |spoiler: bool| {
-        OperationKind::Message(OutgoingMessage {
-            embeds: vec![embed.clone()],
-            attachments: vec![
-                OutgoingAttachment::from_bytes("shown.png", vec![1]).with_spoiler(spoiler),
-                OutgoingAttachment::from_bytes("other.png", vec![2]).with_spoiler(true),
-            ],
-            ..Default::default()
-        })
+    let message = |spoiler: bool| OutgoingMessage {
+        embeds: vec![embed.clone()],
+        attachments: vec![
+            OutgoingAttachment::from_bytes("shown.png", vec![1]).with_spoiler(spoiler),
+            OutgoingAttachment::from_bytes("other.png", vec![2]).with_spoiler(true),
+        ],
+        ..Default::default()
     };
-    assert!(message(false).validate().is_ok());
+    assert!(OperationKind::Message(message(false)).validate().is_ok());
     assert!(matches!(
-        message(true).validate(),
+        OperationKind::Message(message(true)).validate(),
         Err(OutgoingError::InvalidInput)
     ));
+    // The draft is kept, with everything else in it, until one of the two is changed.
+    assert!(message(true).validate_draft().is_ok());
 }
 
 #[test]

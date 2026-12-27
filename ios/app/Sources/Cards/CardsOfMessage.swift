@@ -1,42 +1,49 @@
-//! Writing the cards of a message anew that was sent.
+//! Writing the cards of a message anew that was sent. What was written stays on the sheet until the outbox
+//! has it.
 
 import PapoModel
 import SwiftUI
 
 extension View {
-    /// Opens the cards of the own message in `message` as soon as there is one.
+    /// Opens the cards of the own message in `message` as soon as there is one. `window` is the one that
+    /// shows.
     func editsCards(
-        of message: Binding<MessageRow?>, in channelId: String, account: OpenAccount
+        of message: Binding<HeldMessage?>, in window: ConversationWindow?, channelId: String,
+        account: OpenAccount
     ) -> some View {
-        modifier(EditsCards(message: message, channelId: channelId, account: account))
+        sheet(item: message) { held in
+            let row = held.row(in: window)
+            CardsOfMessage(
+                message: row, now: { held.row(in: window) }, channelId: channelId, account: account)
+        }
     }
 }
 
-private struct EditsCards: ViewModifier {
-    @Binding var message: MessageRow?
+private struct CardsOfMessage: View {
+    let now: () -> MessageRow
     let channelId: String
     let account: OpenAccount
+    /// As it was when the sheet opened.
+    @State private var before: MessageRow
 
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View {
-        content.sheet(item: $message) { message in
-            CardsEditor(
-                cards: message.writtenCards ?? [], account: account,
-                canBeEmptied: !message.blocks.isEmpty || !message.attachments.isEmpty
-            ) { save($0, of: message) }
-        }
+    init(
+        message: MessageRow, now: @escaping () -> MessageRow, channelId: String,
+        account: OpenAccount
+    ) {
+        self.now = now
+        self.channelId = channelId
+        self.account = account
+        _before = State(initialValue: message)
     }
 
-    /// The outbox sends it, and its row says how far it is.
-    private func save(_ cards: [WrittenCard], of message: MessageRow) {
-        Task {
-            do {
-                try await account.session.replaceCards(
-                    of: message, with: cards, channelId: channelId)
-            } catch {
-                model.outcomes.report(String(localized: "Couldn’t save your edit."))
-            }
+    var body: some View {
+        CardsEditor(
+            cards: before.writtenCards ?? [], account: account,
+            canBeEmptied: !before.blocks.isEmpty || !before.attachments.isEmpty
+        ) { cards, _ in
+            // From here on it is on its way, which its row shows.
+            try await account.session.replaceCards(
+                of: before, now: now(), with: cards, channelId: channelId)
         }
     }
 }

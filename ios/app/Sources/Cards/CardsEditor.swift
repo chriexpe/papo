@@ -11,7 +11,8 @@ struct CardsEditor: View {
     let files: CardFiles
     /// Whether the message may be left without any card.
     let canBeEmptied: Bool
-    let apply: ([WrittenCard]) -> Void
+    /// Gets the cards as they are now and as they were when the sheet opened. It closes unless this throws.
+    let apply: ([WrittenCard], _ before: [WrittenCard]) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
     /// What the cards were when it opened. Whoever presents it may read them anew meanwhile.
@@ -21,11 +22,17 @@ struct CardsEditor: View {
     @State private var path: [WrittenCard.ID]
     /// Not while somebody is still in the middle of an address.
     @State private var tellsIssues: Bool
+    /// Counts how often applying was refused, so that each time leads to the reason.
+    @State private var refusals = 0
+    @State private var isApplying = false
+    @State private var failure: String?
     @State private var isAsking = false
+    @State private var isDiscarded = false
 
     init(
         cards: [WrittenCard], account: OpenAccount, files: CardFiles = CardFiles(),
-        canBeEmptied: Bool = true, apply: @escaping ([WrittenCard]) -> Void
+        canBeEmptied: Bool = true,
+        apply: @escaping ([WrittenCard], _ before: [WrittenCard]) async throws -> Void
     ) {
         self.account = account
         self.files = files
@@ -42,8 +49,8 @@ struct CardsEditor: View {
     var body: some View {
         NavigationStack(path: $path) {
             CardList(
-                cards: $written, account: account, files: files, issues: shownIssues,
-                add: add
+                cards: $written, account: account, files: files,
+                issues: shownIssues, issuesOf: { shownIssues.about($0, in: kept) }, add: add
             )
             .navigationTitle("Custom embeds")
             .navigationBarTitleDisplayMode(.inline)
@@ -54,20 +61,25 @@ struct CardsEditor: View {
             .navigationDestination(for: WrittenCard.ID.self) { id in
                 CardForm(
                     card: card(id), account: account, files: files,
-                    issues: shownIssues.about(id, in: kept)
+                    issues: shownIssues.about(id, in: kept), refusals: refusals
                 ) { remove(id) }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { applyButton }
                 }
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            if let failure { FailureLine(words: failure) }
+        }
+        .disabled(isApplying)
         .interactiveDismissDisabled(isChanged)
-        .sheet(isPresented: $isAsking) {
+        // The question has to be gone before this can close.
+        .sheet(isPresented: $isAsking, onDismiss: closeIfDiscarded) {
             Confirmation(
                 question: String(localized: "Discard embed changes?"),
                 detail: String(localized: "What you changed here will be lost."),
                 action: "Discard"
-            ) { dismiss() }
+            ) { isDiscarded = true }
         }
     }
 
@@ -111,16 +123,49 @@ struct CardsEditor: View {
         if isChanged { isAsking = true } else { dismiss() }
     }
 
+    private func closeIfDiscarded() {
+        if isDiscarded { dismiss() }
+    }
+
     /// Goes to the first card that cannot be sent as it is, if there is one.
     private func finish() {
         if let issue = issues.first {
             tellsIssues = true
+            refusals += 1
             path = issue.isAboutAll ? [] : [kept[Int(issue.embedIndex)].id]
             speak(issue.words)
-        } else {
-            apply(kept)
-            dismiss()
+            return
         }
+        isApplying = true
+        failure = nil
+        Task {
+            do {
+                try await apply(kept, original)
+                dismiss()
+            } catch {
+                let words =
+                    error is CardsChangedMeanwhile
+                    ? String(localized: "These embeds were changed somewhere else meanwhile.")
+                    : String(localized: "Couldn’t save your edit.")
+                failure = words
+                speak(words)
+            }
+            isApplying = false
+        }
+    }
+}
+
+private struct FailureLine: View {
+    let words: String
+
+    var body: some View {
+        Text(verbatim: words)
+            .font(.subheadline)
+            .foregroundStyle(Color.papoDangerText)
+            .padding(12)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("cards-failure")
     }
 }
 

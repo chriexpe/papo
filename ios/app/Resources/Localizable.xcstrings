@@ -10526,6 +10526,16 @@
         }
       }
     },
+    "These embeds were changed somewhere else meanwhile." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estes embeds foram alterados em outro lugar nesse meio-tempo."
+          }
+        }
+      }
+    },
     "These files are over %@ together." : {
       "localizations" : {
         "pt-BR" : {

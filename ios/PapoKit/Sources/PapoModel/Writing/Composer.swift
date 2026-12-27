@@ -133,10 +133,13 @@ public final class Composer {
         changed()
     }
 
-    /// Changes the cards that go with the message.
-    public func write(_ cards: [WrittenCard]) {
-        guard draft.cards != cards else { return }
-        draft.cards = cards
+    /// Puts `cards` in the place of `before`, which the message had when the person began to change them.
+    /// One that came back into the message since stays, in front of them.
+    public func write(_ cards: [WrittenCard], insteadOf before: [WrittenCard]) {
+        let known = Set(before.map(\.id))
+        let all = draft.cards.filter { !known.contains($0.id) } + cards
+        guard draft.cards != all else { return }
+        draft.cards = all
         edited()
     }
 

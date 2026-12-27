@@ -94,6 +94,10 @@ extension MessageRow {
         blocks = content.blocks()
         text = RowText(blocks, of: content, in: message)
         previews = message.previews()
+        if case .edit(_, _, let cards?) = pending?.kind {
+            let ofLinks = Set((view.embeds ?? []).filter { $0.sourceType == "link" }.map(\.id))
+            previews = previews.filter { ofLinks.contains($0.id) } + LinkPreview.written(cards)
+        }
         links = blocks.links
         hidesText = view.hidesText
         attachments = view.attachments ?? []
@@ -125,9 +129,7 @@ extension MessageRow {
         text = RowText(blocks, of: content, in: operation.message)
         previews =
             operation.message?.previews()
-            ?? outgoing.embeds.enumerated().compactMap { index, card in
-                LinkPreview(written: card, id: "written-\(index)")
-            }
+            ?? LinkPreview.written(outgoing.embeds)
         links = blocks.links
         hidesText = view?.hidesText ?? false
         attachments = view?.attachments ?? []

@@ -56,7 +56,7 @@ import Testing
     @Test(.timeLimit(.minutes(1)))
     func aCardIsStoredWithTheDraftAndSentAlone() async throws {
         try await withComposer { proof, session, writer in
-            writer.write([recipe()])
+            writer.write([recipe()], insteadOf: [])
             #expect(writer.canSend)
             await writer.saveNow()
 
@@ -74,23 +74,23 @@ import Testing
         try await withComposer { _, _, composer in
             var card = recipe()
             card.link = "bread"
-            composer.write([card])
+            composer.write([card], insteadOf: [])
             composer.send()
             #expect(composer.problem == .cardsBroken && !composer.isSending)
             #expect(composer.cardIssues.map(\.part) == [.link])
-            composer.write([])
+            composer.write([], insteadOf: [card])
             #expect(composer.problem == nil && !composer.canSend)
         }
     }
 
     @Test(.timeLimit(.minutes(1)))
     func aPictureOfTheMessageStaysInItsCardUnderAnotherName() async throws {
-        try await withComposer { _, _, composer in
+        try await withComposer { proof, session, composer in
             let photo = try await composer.attached("photo.png", .png)
             #expect(composer.filesForCards.map(\.id) == [photo.id])
             var card = recipe()
             card.image = .file(key: photo.key, name: photo.name)
-            composer.write([card])
+            composer.write([card], insteadOf: [])
             var options = photo.options
             options.stem = "bread"
             composer.apply(options, to: photo)
@@ -101,9 +101,50 @@ import Testing
             options.isSpoiler = true
             composer.apply(options, to: photo)
             #expect(composer.cardIssues.map(\.part) == [.image] && composer.filesForCards.isEmpty)
+            // It is stored all the same, with what is written next.
+            composer.editText { $0.edit(to: "For Sunday") }
+            await composer.saveNow()
+            let restored = try proof.composer(session)
+            await restored.load()
+            #expect(restored.draft.text.text == "For Sunday" && restored.draft.cards.count == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anotherFileWithTheSameNameNeverTakesThePlaceOfAPicture() async throws {
+        try await withComposer { _, _, composer in
+            let photo = try await composer.attached("Photo.png", .png)
+            var card = recipe()
+            card.image = .file(key: photo.key, name: photo.name)
+            composer.write([card], insteadOf: [])
+            let other = try await composer.attached("Photo.png", .png)
+            #expect(composer.cardIssues.map(\.part) == [.image])
+            composer.remove(other)
+            #expect(composer.cardIssues.isEmpty)
             composer.remove(photo)
+            _ = try await composer.attached("Photo.png", .png)
             #expect(composer.cardIssues.map(\.part) == [.image])
         }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func cardsThatCameBackMeanwhileStay() async throws {
+        try await withComposer { _, _, composer in
+            let returned = recipe()
+            composer.write([returned], insteadOf: [])
+            let new = recipe()
+            composer.write([new], insteadOf: [])
+            #expect(composer.draft.cards.map(\.id) == [returned.id, new.id])
+            composer.write([], insteadOf: [returned])
+            #expect(composer.draft.cards.map(\.id) == [new.id])
+        }
+    }
+
+    @Test func aFieldSaysItselfWhatIsWrongWithIt() {
+        var field = WrittenCard.Field()
+        #expect(field.issues.isEmpty)
+        field.value = String(repeating: "x", count: 1025)
+        #expect(field.issues.map(\.part) == [.fieldValue])
     }
 
     /// Runs `body` with the message that `scenario` says, and with what it is read from.
@@ -141,10 +182,15 @@ import Testing
             #expect(row.menu(allowed: nil).first?.contains(.offer(.editCards)) == false)
 
             cards[0].title = "Bread"
-            try await session.replaceCards(of: row, with: cards, channelId: channel)
+            try await session.replaceCards(of: row, now: row, with: cards, channelId: channel)
             try await eventually {
-                let now = state.image?.rows.first { $0.id == row.id.asRow }?.message
-                return now?.writtenCards?.first?.title == "Bread"
+                let now = state.message(row.id)
+                return now?.writtenCards?.first?.title == "Bread" && now?.pending == nil
+            }
+            // Somebody who began before that would undo it.
+            let now = try #require(state.message(row.id))
+            await #expect(throws: CardsChangedMeanwhile.self) {
+                try await session.replaceCards(of: row, now: now, with: [], channelId: channel)
             }
         }
     }
@@ -157,6 +203,8 @@ import Testing
     }
 }
 
-extension String {
-    fileprivate var asRow: TimelineRow.ID { .message(self) }
+extension TimelineState {
+    fileprivate func message(_ id: String) -> MessageRow? {
+        image?.rows.first { $0.id == .message(id) }?.message
+    }
 }

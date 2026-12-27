@@ -8,6 +8,8 @@ public struct MessageEdit: Sendable {
     fileprivate(set) var text: DraftText
     /// The text that needs no saving. Nil when an earlier edit is not settled: it may fail yet.
     fileprivate var saved: String?
+    /// Those of an earlier change that is not settled, which this one takes the place of.
+    fileprivate let cards: [FfiEmbedInput]?
     /// Whether something is left of the message without its text.
     fileprivate let canBeEmptied: Bool
     /// Whether it is on its way into the outbox. The field holds it until it is in there.
@@ -34,7 +36,8 @@ extension Composer {
         edit = MessageEdit(
             messageId: message.id, text: text,
             saved: message.edit == nil ? text.wireText : nil,
-            canBeEmptied: !message.attachments.isEmpty)
+            cards: message.changedCards,
+            canBeEmptied: !message.attachments.isEmpty || message.hasCustomCards)
     }
 
     /// Finds out whether the message being edited was deleted, by what `window` knows. What was
@@ -65,7 +68,8 @@ extension Composer {
         saving = Task {
             do {
                 try await session.edit(
-                    messageId: edit.messageId, channelId: channelId, text: text)
+                    messageId: edit.messageId, channelId: channelId, text: text,
+                    cards: edit.cards)
                 self.edit?.saved = text
             } catch {
                 self.edit?.isRefused = true

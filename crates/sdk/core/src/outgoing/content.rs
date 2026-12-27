@@ -369,6 +369,7 @@ impl OutgoingMessage {
 
     /// [`Self::validate`] for a draft: it may also keep an oversized video source before its
     /// trim or size is chosen, so the attachment survives a relaunch; Send still needs one.
+    /// It may show a spoiler in an embed too: refusing that would lose what is written next.
     pub(crate) fn validate_draft(&self) -> Result<(), super::OutgoingError> {
         self.validate_holding(Holding::Draft)
     }
@@ -384,7 +385,10 @@ impl OutgoingMessage {
         validate_text(&self.content)?;
         validate_emoji(&self.emoji)?;
         validate_attachments(&self.attachments, holding)?;
-        validate_spoilers(&self.attachments, &self.embeds)
+        match holding {
+            Holding::Message => validate_spoilers(&self.attachments, &self.embeds),
+            Holding::Draft => Ok(()),
+        }
     }
 
     /// The 0-based indices of the files sent as spoilers, in multipart order, as the server

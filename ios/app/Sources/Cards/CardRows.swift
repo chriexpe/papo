@@ -107,18 +107,25 @@ struct CardFieldRows: View {
 
     var body: some View {
         DisclosureGroup(isExpanded: $isOpen) {
-            ForEach($card.fields) { $field in
+            ForEach(card.fields) { shown in
+                let field = field(shown)
                 VStack(alignment: .leading, spacing: 12) {
-                    CardTextRow("Field name", text: $field.name)
-                    CardTextRow("Field value", text: $field.value, lines: 4)
-                    Toggle("Show beside other inline fields", isOn: $field.isInline)
+                    CardTextRow(
+                        "Field name", text: field.name,
+                        issues: shown.issues.filter { $0.part == .fieldName })
+                    CardTextRow(
+                        "Field value", text: field.value, lines: 4,
+                        issues: shown.issues.filter { $0.part == .fieldValue })
+                    Toggle("Show beside other inline fields", isOn: field.isInline)
                 }
                 .padding(.vertical, 4)
                 .settingsRow()
             }
             .onDelete { card.fields.remove(atOffsets: $0) }
             .onMove { card.fields.move(fromOffsets: $0, toOffset: $1) }
-            ForEach(broken, id: \.self) { CardIssueLine(issue: $0).settingsRow() }
+            ForEach(issues.filter { $0.part == .fields }, id: \.self) {
+                CardIssueLine(issue: $0).settingsRow()
+            }
             if card.fields.count < WrittenCard.mostFields {
                 Button {
                     card.fields.append(WrittenCard.Field())
@@ -135,7 +142,15 @@ struct CardFieldRows: View {
         .settingsRow()
     }
 
-    private var broken: [FfiEmbedInputIssue] {
-        issues.filter { [.fields, .fieldName, .fieldValue].contains($0.part) }
+    /// By what it is and not by where: a field that is being written in writes once more as it goes.
+    private func field(_ shown: WrittenCard.Field) -> Binding<WrittenCard.Field> {
+        Binding(
+            get: { card.fields.first { $0.id == shown.id } ?? shown },
+            set: { field in
+                guard let index = card.fields.firstIndex(where: { $0.id == shown.id }) else {
+                    return
+                }
+                card.fields[index] = field
+            })
     }
 }

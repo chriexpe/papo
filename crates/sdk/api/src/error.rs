@@ -28,6 +28,8 @@ pub enum ProblemKind {
     ServerAlreadyExists,
     /// The channel name is already used.
     ChannelNameTaken,
+    /// Another role already has the name.
+    RoleNameTaken,
     /// The backend channel count limit was reached.
     ChannelLimitReached,
     /// The direct-message participant blocked delivery.
@@ -61,6 +63,7 @@ impl crate::wire::Problem {
             "/errors/connection-reused" => ProblemKind::ConnectionReused,
             "/errors/server-already-exists" => ProblemKind::ServerAlreadyExists,
             "/errors/channel-name-taken" => ProblemKind::ChannelNameTaken,
+            "/errors/role-name-taken" => ProblemKind::RoleNameTaken,
             "/errors/channel-limit-reached" => ProblemKind::ChannelLimitReached,
             "/errors/dm-blocked" => ProblemKind::DirectMessageBlocked,
             "/errors/rate-limit" => ProblemKind::RateLimited,

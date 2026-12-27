@@ -154,8 +154,12 @@ pub use outgoing_list::{OutgoingListService, OutgoingListSubscription, OutgoingL
 mod people;
 mod resource_list;
 pub use member_groups::{ListedMember, MemberGroups, MemberGroupsSubscription, MemberListing};
+mod member_search;
+pub use member_search::find_members;
+mod role_definitions;
 pub use people::{MemberItem, PeopleService, ProfileItem, RoleLabel, person, requested_profile};
 pub use resource_list::{PeopleListSubscription, PeopleListUpdate};
+pub use role_definitions::RoleDefinition;
 mod content_cache;
 mod list_diff;
 mod list_subscription;

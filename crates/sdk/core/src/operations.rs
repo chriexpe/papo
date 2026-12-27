@@ -15,6 +15,7 @@ pub mod password;
 pub mod profile;
 pub mod reactions;
 mod refresh;
+pub mod role_change;
 pub mod roles;
 pub mod settings;
 pub mod social;

@@ -341,7 +341,7 @@ fn roster_changes(old: &ResourceSnapshot, new: &ResourceSnapshot) -> HashSet<Uui
 }
 
 /// `text` lower-cased with the accents of Latin letters taken off, so "Ágata" sorts beside "Ana".
-fn fold(text: &str) -> String {
+pub(crate) fn fold(text: &str) -> String {
     text.trim()
         .chars()
         .flat_map(char::to_lowercase)

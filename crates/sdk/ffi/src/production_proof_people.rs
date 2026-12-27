@@ -3,7 +3,10 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use papo_sdk_ui::sdk;
+use papo_sdk_ui::sdk::{
+    self,
+    operations::roles::{RoleGrants, RolePermissions},
+};
 use papo_test_server::EncodedMedia;
 
 use crate::{
@@ -65,8 +68,8 @@ impl FfiProductionProof {
         .await
     }
 
-    /// Gives the server these roles, each with a colour of its own, in place of those it had. An
-    /// account that is signed in finds them when it reads the server again.
+    /// Gives the server these roles, each with a colour of its own and without permissions, in place
+    /// of those it had. An account that is signed in finds them when it reads the server again.
     ///
     /// # Errors
     /// Returns fixture closure or task failure.
@@ -75,7 +78,6 @@ impl FfiProductionProof {
         server: FfiProofServer,
         names: Vec<String>,
     ) -> Result<(), FfiError> {
-        // The SDK does not take a list in which a role says nothing about what it allows.
         let roles: Vec<sdk::Role> = (0..)
             .zip(names)
             .map(|(index, name)| {
@@ -83,7 +85,7 @@ impl FfiProductionProof {
                     "id": role_id(index),
                     "name": name,
                     "color": role_colour(index),
-                    "permissions": {},
+                    "permissions": RolePermissions::from(RoleGrants::default()),
                 }))
                 .map_err(|_| FfiError::InvalidInput)
             })

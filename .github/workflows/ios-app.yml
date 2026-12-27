@@ -53,7 +53,8 @@ jobs:
           retention-days: 7
 
   simulator:
-    needs: gstreamer
+    # After the package: Macs with this Xcode are few, and somebody waits for that one.
+    needs: [gstreamer, iphone]
     name: iOS app (${{ matrix.xcode }}, ${{ matrix.look }})
     strategy:
       fail-fast: false

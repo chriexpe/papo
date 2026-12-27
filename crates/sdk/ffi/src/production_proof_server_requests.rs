@@ -1,5 +1,5 @@
-//! A loopback server that answers late or refuses while somebody looks after its emoji, its webhooks
-//! and its audit log. Every observation still travels through the real SDK boundary.
+//! A loopback server that answers late or refuses while somebody looks after the server itself, its
+//! emoji, its webhooks and its audit log. Every observation still travels through the real SDK boundary.
 
 use std::sync::Arc;
 
@@ -15,6 +15,8 @@ use crate::{
 /// One request whose answer can be held or refused.
 #[derive(Clone, Copy, uniffi::Enum)]
 pub enum FfiProofServerRequest {
+    /// Changing the server itself.
+    ChangeServer,
     /// Adding an emoji.
     CreateEmoji,
     /// Deleting the emoji at this place of `set_emojis`.
@@ -43,6 +45,7 @@ pub enum FfiProofServerRequest {
 impl FfiProofServerRequest {
     fn route(self) -> (&'static str, String) {
         match self {
+            Self::ChangeServer => ("PATCH", "/server".into()),
             Self::CreateEmoji => ("POST", "/emojis".into()),
             Self::DeleteEmoji { place } => ("DELETE", format!("/emojis/{}", emoji_id(place))),
             Self::ReadWebhooks => ("GET", "/webhooks".into()),

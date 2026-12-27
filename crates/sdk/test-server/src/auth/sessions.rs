@@ -245,6 +245,14 @@ impl Sessions {
         }
     }
 
+    pub(crate) fn revoke_all(&mut self) {
+        for entry in self.tokens.values_mut() {
+            if entry.end.is_none() {
+                entry.end = Some(End::Revoked);
+            }
+        }
+    }
+
     pub(crate) fn revoke_user(&mut self, user: &str) -> usize {
         let mut revoked = 0;
         for entry in self.tokens.values_mut() {

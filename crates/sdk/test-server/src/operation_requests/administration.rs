@@ -49,6 +49,8 @@ pub(super) fn handle(
     }
 }
 
+/// Another password, or none any more, ends every session and every gateway connection before the
+/// answer goes out, as on the backend. The password itself is not kept.
 fn server(state: &mut State, path: &str, body: &Value) -> Reply {
     let mut value = state.resources.server.as_ref().map_or_else(
         || {
@@ -61,6 +63,7 @@ fn server(state: &mut State, path: &str, body: &Value) -> Reply {
         },
         |server| json!(server),
     );
+    let was_public = value["public"].clone();
     for key in ["name", "public", "icon_format", "icon_blob"] {
         if let Some(field) = body.get(key) {
             value[key] = field.clone();
@@ -70,6 +73,11 @@ fn server(state: &mut State, path: &str, body: &Value) -> Reply {
         return problem(400, "invalid-param", path);
     };
     state.resources.server = Some(server);
+    if body["password"].is_string() || value["public"] != was_public {
+        state.auth.sessions.revoke_all();
+        // Without a connection there is none to end.
+        let _ = state.disconnects.send(());
+    }
     Reply::json(200, value)
 }
 

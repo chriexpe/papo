@@ -58,6 +58,7 @@ fn script_waits_for_its_matching_request_and_is_consumed_once() {
         notification_search: crate::notification_search::NotificationSearch::default(),
         media: crate::encoded_media::Media::default(),
         next_client_id: 0,
+        disconnects: tokio::sync::broadcast::channel(1).0,
         voice: crate::voice::VoiceState::default(),
     };
     assert!(take_step(&mut state, "POST", "/auth/login").is_none());

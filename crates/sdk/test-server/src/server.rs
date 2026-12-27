@@ -58,6 +58,8 @@ pub(crate) struct State {
     pub(crate) audit_log: crate::audit_log::AuditLog,
     pub(crate) voice: crate::voice::VoiceState,
     pub(crate) next_client_id: u64,
+    /// Ends every gateway connection.
+    pub(crate) disconnects: broadcast::Sender<()>,
 }
 
 /// A running in-memory backend bound exclusively to IPv4 loopback.
@@ -97,6 +99,7 @@ impl TestServer {
             .await
             .map_err(|_| Error::Bind)?;
         let address = listener.local_addr().map_err(|_| Error::Bind)?;
+        let (disconnects, _) = broadcast::channel(1);
         let state = Arc::new(Mutex::new(State {
             auth: Auth::new(),
             presence: Presence::new(),
@@ -128,10 +131,10 @@ impl TestServer {
             audit_log: crate::audit_log::AuditLog::default(),
             voice: crate::voice::VoiceState::default(),
             next_client_id: 1,
+            disconnects: disconnects.clone(),
         }));
         let (stop, stopped) = oneshot::channel();
         let (stop_accept, accept_stopped) = oneshot::channel();
-        let (disconnects, _) = broadcast::channel(1);
         let (rest_closes, _) = broadcast::channel(1);
         let rest_open = watch::Sender::new(0);
         let task = tokio::spawn(serve(

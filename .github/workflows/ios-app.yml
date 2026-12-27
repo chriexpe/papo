@@ -127,12 +127,19 @@ jobs:
   # For those who try the app on their own iPhone. Nothing is signed here.
   iphone:
     needs: gstreamer
-    name: iOS app for iPhones
-    # The newest Xcode: the screen can only be shared by an app that was built with it.
-    runs-on: xcode-27
+    name: iOS app for iPhones (${{ matrix.xcode }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Only an app that was built with this Xcode can share the screen.
+          - {xcode: Xcode_27.2, runner: xcode-27}
+          # The same app without that, from Macs that are easier to get.
+          - {xcode: Xcode_26.6, runner: macos-26}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -153,7 +160,7 @@ jobs:
           path: &iphone-sdk |
             target/aarch64-apple-ios/release/libpapo_sdk_ios.a
             target/debug/papo-sdk-bindgen
-          key: ios-sdk-iphone-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/papo-call/**', 'crates/sdk/**', 'scripts/papo-ios-app.sh', 'scripts/papo-ios-gstreamer.sh') }}
+          key: ios-sdk-iphone-${{ matrix.xcode }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/papo-call/**', 'crates/sdk/**', 'scripts/papo-ios-app.sh', 'scripts/papo-ios-gstreamer.sh') }}
       - if: steps.sdk.outputs.cache-hit != 'true'
         run: scripts/papo-ios-app.sh iphone-library
       - if: steps.sdk.outputs.cache-hit != 'true'
@@ -166,7 +173,7 @@ jobs:
           PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
       - uses: actions/upload-artifact@v7
         with:
-          name: papo-ipa
+          name: papo-ipa-${{ matrix.xcode }}
           path: target/ios-app/Papo.ipa
           if-no-files-found: error
           retention-days: 30

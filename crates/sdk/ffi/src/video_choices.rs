@@ -284,6 +284,14 @@ pub fn attachment_limit_bytes() -> u64 {
     sdk::MAX_ATTACHMENT_BYTES
 }
 
+/// The most a video may weigh that is trimmed or made smaller before it is sent, in bytes: one over
+/// [`attachment_limit_bytes`] can go only like that.
+#[uniffi::export]
+#[must_use]
+pub fn editable_video_limit_bytes() -> u64 {
+    sdk::MAX_EDITABLE_VIDEO_BYTES
+}
+
 /// The most files one message may carry.
 #[uniffi::export]
 #[must_use]

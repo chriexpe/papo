@@ -3,7 +3,7 @@
 //! an exporter that says what is in it, for hosts without media tools.
 
 use papo_sdk_ui::sdk;
-use papo_test_server::{VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
+use papo_test_server::{SMALL_VIDEO_MP4, VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
 use std::sync::Arc;
 
 use crate::{
@@ -27,11 +27,19 @@ pub fn proof_video() -> Vec<u8> {
     VIDEO_MP4.to_vec()
 }
 
+/// The file that a job of the exporter of [`FfiProductionProof::open_with_video_facts`] writes.
+#[uniffi::export]
+#[must_use]
+pub fn proof_small_video() -> Vec<u8> {
+    SMALL_VIDEO_MP4.to_vec()
+}
+
 #[uniffi::export]
 impl FfiProductionProof {
     /// As [`Self::open`], with an exporter that can copy, and encode if `encodes`. It takes every file for
     /// the video that `proof_video` gives, in a container that can be copied or not and with this many
-    /// `data_tracks` beside, and fails every job.
+    /// `data_tracks` beside. The first `written` jobs write what `proof_small_video` gives, and
+    /// the others fail.
     ///
     /// # Errors
     /// As [`Self::open`].
@@ -43,6 +51,7 @@ impl FfiProductionProof {
         copyable: bool,
         encodes: bool,
         data_tracks: u16,
+        written: u32,
     ) -> Result<Arc<Self>, FfiError> {
         let container = if copyable {
             sdk::ProbedContainer::Mp4
@@ -60,6 +69,9 @@ impl FfiProductionProof {
         facts.keyframes_us = Arc::from(VIDEO_KEYFRAMES_US);
         let exporter = sdk::FakeMediaExporter::new(sdk::ExportCapabilities::new(true, encodes));
         exporter.probe_as(facts);
+        for _ in 0..written {
+            exporter.then_write(SMALL_VIDEO_MP4.to_vec());
+        }
         Self::open_with(directory, config, store, Some(Arc::new(exporter)))
     }
 

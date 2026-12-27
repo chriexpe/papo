@@ -102,7 +102,7 @@ pub use rest_hold::RestHold;
 pub use server::TestServer;
 pub use server_setup::SetupRequestCounts;
 pub use sound::{SOUND_M4A, SOUND_OGG};
-pub use video::{VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
+pub use video::{SMALL_VIDEO_MP4, VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
 pub use voice::{RecordedVoiceCommand, VoiceFault};
 pub use voice_media::{PictureAssignment, VoiceCaller, VoiceMediaEvent};
 

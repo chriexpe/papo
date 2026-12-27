@@ -64,9 +64,15 @@ private struct PlaceSearchField: ViewModifier {
 
     /// iOS opens the field only when the person chooses the tab. When the app goes back to it from
     /// something that was found, a closed field would be at the top of the screen, over the title.
-    /// The field is never closed from here: with that iOS leaves the tab.
+    /// While the tab shows, the field is never closed from here: with that iOS leaves the tab.
     private func reopenOnTheWayBack() async {
-        guard search.isShowing, !search.text.isEmpty else { return }
+        guard search.isShowing else {
+            // iOS 26 does not say that it closed the field when the app left the tab, and would then
+            // take a request to open it for no change.
+            if #unavailable(iOS 27) { isOpen = false }
+            return
+        }
+        guard !search.text.isEmpty else { return }
         defer { isReopening = false }
         do {
             // iOS takes no notice before the tab is on the screen.

@@ -26,6 +26,8 @@ public final class DraftAttachment: Identifiable {
         case failed
     }
 
+    /// Tells it apart for as long as it is in the message, whatever it is called.
+    public let key = UUID()
     /// What the person decided about it. `Composer.apply` changes it.
     public internal(set) var options: AttachmentOptions
     /// Nil until the file was fetched.

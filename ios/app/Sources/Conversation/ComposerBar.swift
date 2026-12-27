@@ -30,6 +30,7 @@ struct ComposerBar<Subject: View>: View {
     @Environment(AppModel.self) private var model
     /// Whether the person was writing when the recording began.
     @State private var wroteBefore = false
+    @State private var isWritingCards = false
 
     /// An edit ends it, but takes the field at once.
     private var isRecording: Bool {
@@ -41,6 +42,9 @@ struct ComposerBar<Subject: View>: View {
             subject
             if composer.edit == nil, !composer.draft.attachments.isEmpty {
                 AttachmentTray(composer: composer)
+            }
+            if composer.edit == nil, !composer.draft.cards.isEmpty {
+                CardsChip(composer: composer) { isWritingCards = true }
             }
             HStack(alignment: .bottom, spacing: 0) {
                 if isRecording {
@@ -70,7 +74,8 @@ struct ComposerBar<Subject: View>: View {
         }
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
         .typingPill(typing, movesMessages: typingMovesMessages)
-        .attachButton(for: composer)
+        .attachButton(for: composer) { isWritingCards = true }
+        .writesCards(isPresented: $isWritingCards, for: composer, of: account)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .onChange(of: composer.target, initial: true) { _, messageId in target = messageId }
@@ -102,15 +107,19 @@ struct ComposerBar<Subject: View>: View {
     private func finish() {
         if composer.edit != nil {
             composer.saveEdit()
+        } else if !composer.cardIssues.isEmpty {
+            isWritingCards = true
         } else if composer.canSend {
             composer.send()
             sent()
         }
     }
 
-    /// An edit does not need to say where its message is, and with files a message needs no words.
+    /// An edit does not need to say where its message is, and with files or cards a message needs no words.
     private var hint: String {
         if composer.edit != nil { return String(localized: "Message") }
-        return composer.draft.attachments.isEmpty ? prompt : String(localized: "Add a message")
+        let draft = composer.draft
+        let isAlone = draft.attachments.isEmpty && draft.cards.isEmpty
+        return isAlone ? prompt : String(localized: "Add a message")
     }
 }

@@ -502,12 +502,32 @@
         }
       }
     },
+    "%lld custom embeds" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld embeds personalizados"
+          }
+        }
+      }
+    },
     "%lld dB" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld dB"
+          }
+        }
+      }
+    },
+    "%lld embeds need attention" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld embeds precisam de revisão"
           }
         }
       }
@@ -912,6 +932,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld+ resultados"
+          }
+        }
+      }
+    },
+    "1 custom embed" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 embed personalizado"
+          }
+        }
+      }
+    },
+    "1 embed needs attention" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 embed precisa de revisão"
           }
         }
       }
@@ -1348,12 +1388,32 @@
         }
       }
     },
+    "Add card" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar cartão"
+          }
+        }
+      }
+    },
     "Add emoji" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar emoji"
+          }
+        }
+      }
+    },
+    "Add field" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar campo"
           }
         }
       }
@@ -1384,6 +1444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar servidor"
+          }
+        }
+      }
+    },
+    "Add text, a link, a field or media to this card, or remove it." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione texto, link, campo ou mídia a este cartão, ou remova-o."
           }
         }
       }
@@ -1425,6 +1495,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tudo"
+          }
+        }
+      }
+    },
+    "All cards together can have %lld characters." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os cartões juntos podem ter %lld caracteres."
           }
         }
       }
@@ -1806,6 +1886,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aurora"
+          }
+        }
+      }
+    },
+    "Author and footer" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autor e rodapé"
+          }
+        }
+      }
+    },
+    "Author icon URL (HTTPS)" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL do ícone do autor (HTTPS)"
+          }
+        }
+      }
+    },
+    "Author name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do autor"
+          }
+        }
+      }
+    },
+    "Author URL" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL do autor"
           }
         }
       }
@@ -2372,6 +2492,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolha um servidor"
+          }
+        }
+      }
+    },
+    "Choose a supported image or video format." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um formato de imagem ou vídeo compatível."
+          }
+        }
+      }
+    },
+    "Choose the picture again. It isn’t in the message any more, is a spoiler, or shares its name with another file." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha a imagem de novo. Ela não está mais na mensagem, é um spoiler ou tem o mesmo nome de outro arquivo."
           }
         }
       }
@@ -3753,6 +3893,16 @@
         }
       }
     },
+    "Couldn’t send your embeds as they are. Open them to see why." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para enviar seus embeds como estão. Abra-os para ver por quê."
+          }
+        }
+      }
+    },
     "Couldn’t sign out." : {
       "localizations" : {
         "pt-BR" : {
@@ -3986,6 +4136,16 @@
         }
       }
     },
+    "Custom embeds" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embeds personalizados"
+          }
+        }
+      }
+    },
     "Date" : {
       "localizations" : {
         "pt-BR" : {
@@ -4150,6 +4310,16 @@
         }
       }
     },
+    "Description" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descrição"
+          }
+        }
+      }
+    },
     "Description when opening a channel" : {
       "localizations" : {
         "pt-BR" : {
@@ -4219,6 +4389,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descartar edição"
+          }
+        }
+      }
+    },
+    "Discard embed changes?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar alterações dos embeds?"
           }
         }
       }
@@ -4316,6 +4496,17 @@
         }
       }
     },
+    "Edit embeds" : {
+      "comment" : "In the menu of an own message with cards that were written for it",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar embeds"
+          }
+        }
+      }
+    },
     "Edit image" : {
       "localizations" : {
         "pt-BR" : {
@@ -4386,6 +4577,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Oito imagens salvas. Remova uma imagem que não esteja em uso para adicionar outra."
+          }
+        }
+      }
+    },
+    "Embed" : {
+      "comment" : "In the menu of the button that attaches files: a card that the person writes",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartão"
           }
         }
       }
@@ -4621,6 +4823,37 @@
         }
       }
     },
+    "Field name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do campo"
+          }
+        }
+      }
+    },
+    "Field value" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor do campo"
+          }
+        }
+      }
+    },
+    "Fields (%lld / %lld)" : {
+      "comment" : "How many fields a card has, and how many it can have",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campos (%1$lld / %2$lld)"
+          }
+        }
+      }
+    },
     "File" : {
       "comment" : "In the menu of the button that attaches files: opens Apple's file browser.",
       "localizations" : {
@@ -4715,6 +4948,16 @@
         }
       }
     },
+    "Footer" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rodapé"
+          }
+        }
+      }
+    },
     "For one person’s own volume, tap them in a call." : {
       "localizations" : {
         "pt-BR" : {
@@ -4753,6 +4996,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usados com frequência"
+          }
+        }
+      }
+    },
+    "From a link" : {
+      "comment" : "Where the picture of a card comes from",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De um link"
           }
         }
       }
@@ -5208,6 +5462,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Imagem indisponível"
+          }
+        }
+      }
+    },
+    "Image URL (HTTPS)" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL da imagem (HTTPS)"
           }
         }
       }
@@ -5735,6 +5999,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pré-visualização de link, %@: %@"
+          }
+        }
+      }
+    },
+    "Link URL" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL do link"
           }
         }
       }
@@ -6704,6 +6978,16 @@
         }
       }
     },
+    "No custom embeds. Apply to remove them." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem embeds personalizados. Aplique para removê-los."
+          }
+        }
+      }
+    },
     "No direct messages yet" : {
       "localizations" : {
         "pt-BR" : {
@@ -7016,6 +7300,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada aqui corresponde a isso."
+          }
+        }
+      }
+    },
+    "Nothing in it yet" : {
+      "comment" : "Of a card in which nothing was written",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda sem nada"
           }
         }
       }
@@ -7744,6 +8039,16 @@
         }
       }
     },
+    "Pictures and videos show once it’s sent." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagens e vídeos aparecem depois do envio."
+          }
+        }
+      }
+    },
     "Pictures, audio and video: only the media, under a random name" : {
       "localizations" : {
         "pt-BR" : {
@@ -8314,6 +8619,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remover banner"
+          }
+        }
+      }
+    },
+    "Remove card" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover cartão"
           }
         }
       }
@@ -9214,6 +9529,16 @@
         }
       }
     },
+    "Show beside other inline fields" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar ao lado de outros campos em linha"
+          }
+        }
+      }
+    },
     "Show call details" : {
       "localizations" : {
         "pt-BR" : {
@@ -9429,6 +9754,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrando…"
+          }
+        }
+      }
+    },
+    "Site name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do site"
           }
         }
       }
@@ -10101,6 +10436,16 @@
         }
       }
     },
+    "The server doesn’t take this." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não aceita isso."
+          }
+        }
+      }
+    },
     "The server is public now. Sign in again." : {
       "localizations" : {
         "pt-BR" : {
@@ -10463,6 +10808,26 @@
         }
       }
     },
+    "Thumbnail" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miniatura"
+          }
+        }
+      }
+    },
+    "Title" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Título"
+          }
+        }
+      }
+    },
     "Today" : {
       "localizations" : {
         "pt-BR" : {
@@ -10781,12 +11146,32 @@
         }
       }
     },
+    "Up to %lld characters." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até %lld caracteres."
+          }
+        }
+      }
+    },
     "Up to %lld files per message." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Até %lld arquivos por mensagem."
+          }
+        }
+      }
+    },
+    "Up to %lld." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até %lld."
           }
         }
       }
@@ -10798,6 +11183,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviando %@, %lld %%"
+          }
+        }
+      }
+    },
+    "Use a full address without a password or a port of its own. Pictures and videos need https." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use um endereço completo, sem senha nem porta própria. Imagens e vídeos precisam de https."
           }
         }
       }
@@ -10874,6 +11269,16 @@
         }
       }
     },
+    "Video format" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato do vídeo"
+          }
+        }
+      }
+    },
     "Video paused. Choose a background to try again." : {
       "localizations" : {
         "pt-BR" : {
@@ -10910,6 +11315,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Armazenamento de vídeos"
+          }
+        }
+      }
+    },
+    "Video URL (HTTPS)" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL do vídeo (HTTPS)"
           }
         }
       }
@@ -11080,6 +11495,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O que os outros veem"
+          }
+        }
+      }
+    },
+    "What you changed here will be lost." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que você mudou aqui será perdido."
           }
         }
       }

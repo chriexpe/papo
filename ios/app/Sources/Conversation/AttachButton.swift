@@ -1,11 +1,13 @@
 //! The button beside the field that puts files into the message. A tap opens the panel in which photos
-//! and videos are picked. Holding it offers the other places too, in a menu above the composer.
+//! and videos are picked. Holding it offers the other places too, and to write a card, in a menu above the
+//! composer.
 
 import PapoModel
 import SwiftUI
 
 struct AttachButton: View {
     let composer: Composer
+    let writeCards: () -> Void
 
     @Environment(AppModel.self) private var model
     @State private var isPicking = false
@@ -43,8 +45,11 @@ struct AttachButton: View {
         let photos = UIAction(
             title: String(localized: "Photos and videos"), image: UIImage(named: "image")
         ) { _ in pickPhotos() }
+        let cards = UIAction(
+            title: String(localized: "Embed"), image: UIImage(named: "stack")
+        ) { _ in writeCards() }
         let hasCamera = CameraCapture.isAvailable
-        return UIMenu(children: hasCamera ? [file, photo, photos] : [file, photos])
+        return UIMenu(children: hasCamera ? [file, photo, photos, cards] : [file, photos, cards])
     }
 
     private func pickPhotos() { isPicking = composer.beginAttaching() }
@@ -73,9 +78,11 @@ private struct HoldMark: View {
 
 extension View {
     /// Puts the button to the left of a field, at its last line. An edit changes no files.
-    func attachButton(for composer: Composer) -> some View {
+    func attachButton(
+        for composer: Composer, writeCards: @escaping () -> Void
+    ) -> some View {
         HStack(alignment: .bottom, spacing: 8) {
-            if composer.edit == nil { AttachButton(composer: composer) }
+            if composer.edit == nil { AttachButton(composer: composer, writeCards: writeCards) }
             self
         }
         .menusOpenPastThis()

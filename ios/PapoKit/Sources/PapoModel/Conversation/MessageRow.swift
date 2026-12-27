@@ -123,7 +123,11 @@ extension MessageRow {
         let content = parseMessageContent(source: outgoing.content)
         blocks = content.blocks()
         text = RowText(blocks, of: content, in: operation.message)
-        previews = operation.message?.previews() ?? []
+        previews =
+            operation.message?.previews()
+            ?? outgoing.embeds.enumerated().compactMap { index, card in
+                LinkPreview(written: card, id: "written-\(index)")
+            }
         links = blocks.links
         hidesText = view?.hidesText ?? false
         attachments = view?.attachments ?? []

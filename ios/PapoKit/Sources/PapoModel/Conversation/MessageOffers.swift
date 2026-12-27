@@ -10,6 +10,8 @@ public enum MessageOffer: Hashable, Sendable {
     case retry
     case reply
     case edit
+    /// Changes the cards that were written for it.
+    case editCards
     /// For everyone in the conversation, as is the way back.
     case pin
     case unpin
@@ -76,11 +78,15 @@ extension MessageRow {
         let canBeDeleted = allowed?.allowsDeleting == true && deletion == nil
         return [
             (allowed?.reply == true ? [.offer(.reply)] : [])
-                + (allowed?.edit == true ? [.offer(.edit)] : []) + pinning(allowed) + copyingText,
+                + (allowed?.edit == true ? editing : []) + pinning(allowed) + copyingText,
             leading(to: cutCards) + takingFiles + copyingMarkdown + [.offer(.copyId)]
                 + (allowed?.viewReactions == true ? [.offer(.viewReactions)] : []),
             canBeDeleted ? [.offer(.delete)] : [],
         ]
+    }
+
+    private var editing: [MessageMenuEntry] {
+        hasWrittenCards ? [.offer(.edit), .offer(.editCards)] : [.offer(.edit)]
     }
 
     /// The links, and with each of them the card that stands for it. An app's own card may stand for

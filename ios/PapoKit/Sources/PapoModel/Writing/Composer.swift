@@ -22,6 +22,8 @@ public final class Composer {
         case metadataStays
         /// As `notQueued`, because a file cannot be cut as it was asked for.
         case cutFailed
+        /// The message was not sent, because its cards break a rule of the server.
+        case cardsBroken
         /// The held messages could not go back in front of what is written now.
         case notRestored
     }
@@ -96,13 +98,15 @@ public final class Composer {
         guard let stored, let text else { return }
         let restored = MessageDraft(stored, text: text)
         let bringsText = !restored.text.text.isEmpty || restored.reply != nil
-        // Neither is what sending a stored draft leaves behind.
-        guard !restored.attachments.isEmpty || (bringsText && !draft.hasText) else { return }
+        let bringsMore = !restored.attachments.isEmpty || !restored.cards.isEmpty
+        // None of it is what sending a stored draft leaves behind.
+        guard bringsMore || (bringsText && !draft.hasText) else { return }
         if !draft.hasText {
             draft.text = restored.text
             draft.reply = draft.reply ?? restored.reply
         }
         draft.attachments = restored.attachments + draft.attachments
+        draft.cards = restored.cards + draft.cards
         // Its stored files have only what is to be cut.
         for file in restored.attachments { file.prepare(in: session) }
         let isWhole = !restored.attachments.contains { $0.isFailed || $0.isUndecided }
@@ -127,6 +131,13 @@ public final class Composer {
         guard draft.reply != reply else { return }
         draft.reply = reply
         changed()
+    }
+
+    /// Changes the cards that go with the message.
+    public func write(_ cards: [WrittenCard]) {
+        guard draft.cards != cards else { return }
+        draft.cards = cards
+        edited()
     }
 
     // MARK: Files
@@ -208,6 +219,10 @@ public final class Composer {
         guard canSend else { return }
         guard !draft.attachments.contains(where: { $0.preparation == .failed }) else {
             problem = .cutFailed
+            return
+        }
+        guard cardIssues.isEmpty else {
+            problem = .cardsBroken
             return
         }
         autosave?.cancel()
@@ -297,7 +312,8 @@ public final class Composer {
         guard !returning.isEmpty else { return }
         let files = returning.flatMap(\.draft.attachments) + draft.attachments
         // The SDK cannot tell: a stored draft leaves out what is still being copied.
-        guard files.fitOneMessage else {
+        let cards = returning.flatMap(\.draft.cards) + draft.cards
+        guard files.fitOneMessage, cards.count <= [WrittenCard].most else {
             problem = .notRestored
             return
         }
@@ -306,6 +322,7 @@ public final class Composer {
         for sent in returning.reversed() { draft.text.prepend(sent.draft.text) }
         draft.reply = before.reply ?? returning.lazy.compactMap(\.draft.reply).first
         draft.attachments = files
+        draft.cards = cards
         checkAttachments()
         autosave?.cancel()
         let restored = sequence
@@ -415,20 +432,5 @@ public final class Composer {
         typingReported = now
         // Refused while offline, when nobody could see it.
         try? session.reportTyping(channelId: channelId)
-    }
-}
-
-/// A message on its way into the outbox, with what it takes to put it back into the field.
-struct SentDraft: Sendable {
-    let draft: MessageDraft
-    /// The outbox's name for it, chosen here once and never reused.
-    let localId: String
-    /// The change that emptied the field.
-    let sequence: UInt64
-
-    /// For a message that does not come back into the field.
-    @MainActor
-    func leaveToOutbox() {
-        for file in draft.attachments { file.leaveToOutbox() }
     }
 }

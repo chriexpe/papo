@@ -1,10 +1,10 @@
-//! The row in which a role gets its colour: none, one of those that are offered, or any other.
+//! The row in which a role or a card gets its colour: none, one of those that are offered, or any other.
 
 import PapoFFI
 import PapoModel
 import SwiftUI
 
-struct RoleColourField: View {
+struct ColourField: View {
     /// Nil for none.
     let colour: FfiRgb?
     let isChanging: Bool

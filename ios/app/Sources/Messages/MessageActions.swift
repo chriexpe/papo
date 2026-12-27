@@ -14,6 +14,9 @@ struct MessageActions {
     /// Puts an own message into the field to edit it.
     let edit: (_ message: MessageRow) -> Void
 
+    /// Opens the page on which the cards of an own message are written.
+    let editCards: (_ message: MessageRow) -> Void
+
     /// Goes to the message that the row answers, by its server ID.
     let openOriginal: (_ messageId: String) -> Void
 

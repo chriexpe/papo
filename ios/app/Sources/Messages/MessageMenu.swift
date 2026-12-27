@@ -40,6 +40,8 @@ struct MessageMenu {
             actions.reply(row)
         case .edit:
             actions.edit(row)
+        case .editCards:
+            actions.editCards(row)
         case .pin:
             actions.setPinned(true, row)
         case .unpin:
@@ -80,6 +82,7 @@ extension MessageOffer {
         case .retry: String(localized: "Retry")
         case .reply: String(localized: "Reply")
         case .edit: String(localized: "Edit")
+        case .editCards: String(localized: "Edit embeds")
         case .pin: String(localized: "Pin")
         case .unpin: String(localized: "Unpin")
         case .copyText: String(localized: "Copy text")
@@ -110,6 +113,7 @@ extension MessageOffer {
         case .retry: "rotate"
         case .reply: "reply"
         case .edit: "edit"
+        case .editCards: "rectangle.and.pencil.and.ellipsis"
         case .pin, .unpin: "pin"
         case .copyText, .copyLink: "copy"
         case .readCard: "doc.text.magnifyingglass"

@@ -88,6 +88,20 @@ pub struct FfiEmbedInputIssue {
     pub problem: FfiEmbedInputProblem,
 }
 
+/// How many custom embeds one message can have.
+#[uniffi::export]
+#[must_use]
+pub fn custom_embed_limit() -> u32 {
+    u32::try_from(ui::MAX_EMBEDS).unwrap_or(u32::MAX)
+}
+
+/// How many fields one custom embed can have.
+#[uniffi::export]
+#[must_use]
+pub fn custom_embed_field_limit() -> u32 {
+    u32::try_from(ui::MAX_EMBED_FIELDS).unwrap_or(u32::MAX)
+}
+
 /// Every backend rule `inputs` break, empty when they would pass; `attachment_names` are the
 /// names the message's files are sent with.
 #[uniffi::export]

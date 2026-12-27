@@ -93,6 +93,8 @@ extension Composer.Problem {
                 localized:
                     "Couldn’t apply your edits to a file. Undo them in its options, or take it out."
             )
+        case .cardsBroken:
+            String(localized: "Couldn’t send your embeds as they are. Open them to see why.")
         case .unsettled:
             String(localized: "It’s not clear whether your message was queued")
         case .notRestored:

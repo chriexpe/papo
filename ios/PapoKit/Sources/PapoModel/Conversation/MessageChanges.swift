@@ -44,11 +44,13 @@ extension FfiSession {
         try await change(channelId, .delete(target: .remote(id: messageId)))
     }
 
-    /// Has the outbox replace a message's text, as `DraftText.wireText` has it. What else the message
-    /// holds stays. Throws as `delete` does.
-    func edit(messageId: String, channelId: String, text: String) async throws {
+    /// Has the outbox replace a message's text, as `DraftText.wireText` has it, and the cards that were
+    /// written for it, unless `cards` is nil. What else the message holds stays. Throws as `delete` does.
+    func edit(
+        messageId: String, channelId: String, text: String, cards: [FfiEmbedInput]? = nil
+    ) async throws {
         try await change(
-            channelId, .edit(target: .remote(id: messageId), content: text, embeds: nil))
+            channelId, .edit(target: .remote(id: messageId), content: text, embeds: cards))
     }
 
     private func change(_ channelId: String, _ kind: FfiOperationKind) async throws {

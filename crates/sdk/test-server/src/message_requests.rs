@@ -1,7 +1,7 @@
 //! Deterministic message mutation fixture and payload-free request counts; production validation remains backend-owned.
 
 use crate::{
-    ReceivedUpload, TestServer,
+    ReceivedUpload, TestServer, custom_embeds,
     direct_history::may_use,
     response::{Reply, problem},
     server::State,
@@ -11,7 +11,7 @@ use papo_api::{
     gateway::{
         KnownEvent, MessageDeleteEvent, MessageEditEvent, MessageEmbedsUpdateEvent, MessageEvent,
     },
-    wire::{Attachment, Embed, Message, UpdateMessageRequest},
+    wire::{Attachment, Message, UpdateMessageRequest},
 };
 use serde_json::json;
 
@@ -168,8 +168,8 @@ fn create(state: &mut State, user: &str, parts: &ReceivedUpload, path: &str) -> 
     else {
         return problem(500, "internal", path);
     };
-    let id = Uuid::from_u128(0x9000_0000_0000_4000_8000_0000_0000_0000 + u128::from(counter))
-        .to_string();
+    let uuid = Uuid::from_u128(0x9000_0000_0000_4000_8000_0000_0000_0000 + u128::from(counter));
+    let id = uuid.to_string();
     let embed_inputs: Vec<papo_api::wire::EmbedInput> = parts
         .fields
         .get("embeds")
@@ -204,7 +204,7 @@ fn create(state: &mut State, user: &str, parts: &ReceivedUpload, path: &str) -> 
         reply_to: parts.fields.get("reply_to").cloned(),
         notify_reply: Some(notify_reply),
         created_at: Some(created_at.to_rfc3339_opts(chrono::SecondsFormat::Micros, true)),
-        embeds: Some(response_embeds(parts, &attachments)),
+        embeds: Some(custom_embeds::stored(embed_inputs, uuid, &attachments)),
         attachments: Some(attachments.clone()),
         ..Default::default()
     };
@@ -276,16 +276,14 @@ fn mutate(state: &mut State, user: &str, method: &str, path: &str, body: &[u8]) 
             return problem(404, "not-found", path);
         };
         message.edited_at = Some(edited_at.clone());
-        // Custom embeds as the backend stores them: their text fields.
+        // The backend's own link embeds stay; the custom ones are replaced.
         let embeds = request.embeds.map(|inputs| {
-            inputs
-                .into_iter()
-                .map(|input| Embed {
-                    title: input.title,
-                    description: input.description,
-                    url: input.url,
-                    ..Embed::default()
-                })
+            let links = message.embeds.iter().flatten();
+            let attachments = message.attachments.as_deref().unwrap_or_default();
+            links
+                .filter(|embed| embed.source_type.as_deref() == Some("link"))
+                .cloned()
+                .chain(custom_embeds::stored(inputs, id, attachments))
                 .collect::<Vec<_>>()
         });
         if let Some(embeds) = &embeds {
@@ -334,42 +332,4 @@ fn mutate(state: &mut State, user: &str, method: &str, path: &str, body: &[u8]) 
     } else {
         Reply::json(201, json!({}))
     }
-}
-
-fn response_embeds(
-    parts: &ReceivedUpload,
-    attachments: &[Attachment],
-) -> Vec<papo_api::wire::Embed> {
-    let mut embeds: Vec<serde_json::Value> = parts
-        .fields
-        .get("embeds")
-        .and_then(|v| serde_json::from_str(v).ok())
-        .unwrap_or_default();
-    for embed in &mut embeds {
-        for field in ["image", "thumbnail", "video"] {
-            if let Some(media) = embed
-                .get_mut(field)
-                .and_then(serde_json::Value::as_object_mut)
-                && let Some(name) = media
-                    .remove("attachment_name")
-                    .and_then(|v| v.as_str().map(str::to_owned))
-                && let Some(attachment) = attachments
-                    .iter()
-                    .find(|file| file.original_file_name.as_deref() == Some(&name))
-            {
-                media.insert(
-                    "url".into(),
-                    json!(format!(
-                        "/media/{}",
-                        attachment.id.as_deref().unwrap_or_default()
-                    )),
-                );
-                media.insert("size_bytes".into(), json!(attachment.size_bytes));
-            }
-        }
-    }
-    embeds
-        .into_iter()
-        .filter_map(|embed| serde_json::from_value(embed).ok())
-        .collect()
 }

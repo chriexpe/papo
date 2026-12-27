@@ -94,7 +94,7 @@ struct RolePage: View {
         let part = RoleChange.Part.colour(role: id)
         let isChanging = account.roles.isChanging(part)
         return ChangeRow(part: part, saving: saving, account: account) {
-            RoleColourField(colour: role.label.rgb, isChanging: isChanging) {
+            ColourField(colour: role.label.rgb, isChanging: isChanging) {
                 save(.colour(role: id, $0))
             }
         }

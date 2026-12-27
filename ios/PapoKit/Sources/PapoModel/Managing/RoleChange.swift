@@ -60,4 +60,13 @@ public enum RoleChange: Sendable {
 extension FfiRgb {
     /// As servers write a colour.
     public var hex: String { String(format: "#%02X%02X%02X", red, green, blue) }
+
+    /// Nil for what no server writes.
+    init?(hex: String) {
+        guard hex.count == 7, hex.first == "#", hex.dropFirst().allSatisfy(\.isHexDigit),
+            let parts = UInt32(hex.dropFirst(), radix: 16)
+        else { return nil }
+        self.init(
+            red: UInt8(parts >> 16), green: UInt8(parts >> 8 & 0xFF), blue: UInt8(parts & 0xFF))
+    }
 }

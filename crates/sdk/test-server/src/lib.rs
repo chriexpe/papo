@@ -46,6 +46,7 @@ mod auth;
 mod channel_list;
 mod config;
 mod controls;
+mod custom_embeds;
 mod direct_history;
 mod emojis;
 mod encoded_media;

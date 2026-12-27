@@ -23,6 +23,7 @@ extension MessageActions {
             allowed: { _ in nil },
             reply: { _ in },
             edit: { _ in },
+            editCards: { _ in },
             openOriginal: { _ in },
             openPerson: { _ in },
             openLink: { url in model.openLink(url, of: account.id) },

@@ -13,6 +13,8 @@ struct ConversationActions {
         let showPerson: (_ userId: String) -> Void
         /// Gives the field the focus, for writing about `subject`.
         let startWriting: (_ subject: String?) -> Void
+        /// Opens the cards of a message to write them anew.
+        let editCards: (_ message: MessageRow) -> Void
         /// Asks before it deletes the message.
         let delete: (_ message: MessageRow) -> Void
         /// Asks before it sends one again that may have arrived.
@@ -48,6 +50,7 @@ struct ConversationActions {
                 composer?.startEditing(message)
                 page.startWriting(String(localized: "Editing message"))
             },
+            editCards: page.editCards,
             openOriginal: { messageId in page.go { visit.goToOriginal(messageId) } },
             openPerson: page.showPerson,
             openLink: { url in model.openLink(url, of: account.id) },

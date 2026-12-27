@@ -95,11 +95,7 @@ struct ServerEmojiPage: View {
     // MARK: - Adding
 
     private var add: some View {
-        ChangeRow(
-            part: .adding, saving: saving, account: account,
-            // An answer that got lost says nothing about whether the server has it.
-            isSettled: { account.emojis.problem(ofNew: $0.name) == .taken }
-        ) {
+        ChangeRow(part: .adding, saving: saving, account: account) {
             Menu {
                 PictureSources(picking: picking, use: use)
             } label: {

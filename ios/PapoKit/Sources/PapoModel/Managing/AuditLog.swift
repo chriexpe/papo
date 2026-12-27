@@ -48,6 +48,8 @@ public final class AuditLog {
     /// Whether the next page did not come.
     public private(set) var failedToReadOn = false
 
+    /// Finds what `person` did or had done to them. Follows it, and may be a moment behind.
+    private var search: FfiAuditPersonSearch?
     private var entries: [Entry] = []
     private var next: FfiAuditCursor?
     /// What `next` goes on with. A cursor continues no other request, not even one that differs only
@@ -78,14 +80,11 @@ public final class AuditLog {
     public var days: [Day] { days(calendar: .current) }
 
     func days(calendar: Calendar) -> [Day] {
-        // The search knows the people of this moment, and a name may change.
-        _ = account.people.members
-        let search = account.session.auditPersonSearch(typed: person)
+        let search = person.isEmpty ? nil : search
         var days: [(day: Int64, entries: [Entry])] = []
         for entry in entries where filter.family == nil || entry.event.family == filter.family {
-            guard search.finds(actor: entry.event.actor, target: entry.event.target) else {
-                continue
-            }
+            guard search?.finds(actor: entry.event.actor, target: entry.event.target) != false
+            else { continue }
             let day = DayLabel.day(of: entry.moment, calendar)
             if days.last?.day != day { days.append((day, [])) }
             days[days.count - 1].entries.append(entry)
@@ -97,6 +96,37 @@ public final class AuditLog {
     public func clearFilters() {
         filter = .everything
         person = ""
+    }
+
+    // MARK: - Looking for a person
+
+    /// Everything that the SDK's search depends on: it knows the people of its moment, and a name may
+    /// change.
+    private struct Question: Sendable {
+        let person: String
+        let people: [FfiMemberItem]
+    }
+
+    /// Looks `person` up again whenever it or the server's people change, until the task is cancelled.
+    public func followPerson() async {
+        let session = account.session
+        for await question in Observations({ self.asked }) {
+            guard let question else {
+                search = nil
+                continue
+            }
+            // A large server has thousands of people.
+            let search = try? await runBlocking {
+                session.auditPersonSearch(typed: question.person)
+            }
+            guard !Task.isCancelled else { return }
+            self.search = search
+        }
+    }
+
+    /// Nil while nobody is looked for.
+    private var asked: Question? {
+        person.isEmpty ? nil : Question(person: person, people: account.people.members)
     }
 
     // MARK: - Reading

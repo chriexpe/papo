@@ -55,6 +55,8 @@ public final class ServerWebhooks {
             guard started == revision else { continue }
             all = (list.webhooks ?? []).filter { $0.revokedAt == nil }.sorted(by: Self.order)
             reading = .read
+            // Of one that somebody else revoked before its page opened.
+            tokens = tokens.filter { self[$0.key] != nil }
             return
         }
     }

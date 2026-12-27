@@ -16,6 +16,8 @@ public final class ServerRoles {
         }
     }
 
+    /// Whether the SDK has said which roles there are. Until then no roles mean nothing.
+    private var isLoaded = false
     /// As the SDK has them.
     private var listed: [FfiServerRole] = []
     private var asked: [RoleChange.Part: Asked] = [:]
@@ -32,17 +34,23 @@ public final class ServerRoles {
     /// Nil when there is no such role, or the SDK does not know it yet.
     public subscript(role: String) -> FfiServerRole? { all.first { $0.label.id == role } }
 
+    /// Whether the server certainly has no such role any more.
+    public func isGone(_ role: String) -> Bool { isLoaded && self[role] == nil }
+
     /// Whether a change of this part is on its way.
     public func isChanging(_ part: RoleChange.Part) -> Bool { asked[part]?.isTaken == false }
 
     /// Follows the roles until the session ends or the task is cancelled.
     func follow() async throws {
         let roles = session.observeServerRoles()
-        update(roles.snapshot().items)
+        let snapshot = roles.snapshot()
+        update(snapshot.items)
+        isLoaded = snapshot.version != 0
         try await PapoModel.follow(roles) { update in
             var listed = self.listed
             try listed.apply(update.diffs.map(\.listEdit))
             self.update(listed)
+            self.isLoaded = true
         }
     }
 
@@ -53,7 +61,7 @@ public final class ServerRoles {
 
     /// Has the server take the change, and the SDK read what became of it. Does nothing while an
     /// earlier change of the same part is on its way. Throws when the server did not take it or did not
-    /// answer; nothing is sent twice.
+    /// answer; nothing is sent twice. Deleting a role that is gone already is no failure.
     public func carryOut(_ change: RoleChange) async throws {
         let part = change.part
         guard !isChanging(part) else { return }
@@ -61,6 +69,8 @@ public final class ServerRoles {
         do {
             let refresh = try await send(change).refresh
             await session.readAgain(change.scope, after: refresh)
+        } catch let refusal as FfiOperationError where change.isDone(by: refusal) {
+            _ = try? await session.operations().refreshMetadata(scope: change.scope)
         } catch {
             asked[part] = nil
             if case FfiOperationError.Unknown = error {
@@ -104,6 +114,11 @@ public final class ServerRoles {
 }
 
 extension RoleChange {
+    /// Whether somebody else did the same just before.
+    fileprivate func isDone(by refusal: FfiOperationError) -> Bool {
+        if case .delete = self { refusal.saysItIsGone } else { false }
+    }
+
     /// What the SDK reads again after it.
     fileprivate var scope: FfiMetadataScope {
         switch self {

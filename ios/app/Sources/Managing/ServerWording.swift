@@ -37,4 +37,13 @@ extension ServerChange: SavableChange {
         case .closed: "Couldn’t save the server password."
         }
     }
+
+    func farewell(for account: OpenAccount) -> LocalizedStringResource? {
+        guard account.management.hasEndedSession else { return nil }
+        return switch self {
+        case .closed: "Server password saved. Sign in again."
+        case .open: "The server is public now. Sign in again."
+        case .name, .picture: nil
+        }
+    }
 }

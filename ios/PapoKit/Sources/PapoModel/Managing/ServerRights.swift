@@ -26,7 +26,16 @@ public final class ServerRights {
     /// stays open while it comes back.
     public private(set) var pages: [ManagingPage] = []
 
+    /// Whether the server has said what the account may do. Until then no pages mean nothing.
+    private var isKnown = false
+
     init() {}
+
+    /// Whether the account certainly may not open the page, or none at all for nil.
+    public func forbids(_ page: ManagingPage?) -> Bool {
+        let isAllowed = page.map(pages.contains) ?? !pages.isEmpty
+        return isKnown && !isAllowed
+    }
 
     /// Follows the session until it ends or the task is cancelled.
     func follow(_ session: FfiSession) async throws {
@@ -39,5 +48,6 @@ public final class ServerRights {
         guard case .available(let rights) = state else { return }
         let pages = ManagingPage.allCases.filter { $0.isAllowed(by: rights) }
         if self.pages != pages { self.pages = pages }
+        if !isKnown { isKnown = true }
     }
 }

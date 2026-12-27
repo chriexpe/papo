@@ -50,14 +50,24 @@ private struct RoleOfAccount: View {
                 case .role: RolePage(role: shown, account: account)
                 case .holders: RoleHoldersPage(role: shown, account: account)
                 }
+            } else {
+                // Right after a new sign-in.
+                SettingsPage(name: ManagingPage.roles.name) {
+                    ProgressView()
+                        .accessibilityLabel("Loading")
+                        .frame(maxWidth: .infinity)
+                        .settingsRow()
+                }
             }
         }
         .onChange(of: current, initial: true) { _, current in
             if let current { last = current }
         }
         // Somebody may delete it, or take the right away meanwhile.
-        .onChange(of: current != nil && account.rights.pages.contains(.roles)) { _, isThere in
-            if !isThere { model.navigation.close(.role(role, place, account: account.id)) }
+        .onChange(
+            of: account.roles.isGone(role) || account.rights.forbids(.roles), initial: true
+        ) { _, isOver in
+            if isOver { model.navigation.close(.role(role, place, account: account.id)) }
         }
     }
 }

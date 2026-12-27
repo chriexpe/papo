@@ -8881,6 +8881,16 @@
         }
       }
     },
+    "Server password saved. Sign in again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senha do servidor salva. Entre de novo."
+          }
+        }
+      }
+    },
     "Server picture" : {
       "localizations" : {
         "pt-BR" : {
@@ -9885,6 +9895,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O servidor não diz em que aparelho está cada sessão, nem qual delas é a deste iPhone."
+          }
+        }
+      }
+    },
+    "The server is public now. Sign in again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor agora é público. Entre de novo."
           }
         }
       }

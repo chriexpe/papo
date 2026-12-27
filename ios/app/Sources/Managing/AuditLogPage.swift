@@ -47,6 +47,7 @@ struct AuditLogPage: View {
         .task(
             id: Attempt(question: log.question, isOnline: account.facts.connection == .online)
         ) { await log.readUnlessKnown() }
+        .task { await log.followPerson() }
     }
 
     private var person: some View {

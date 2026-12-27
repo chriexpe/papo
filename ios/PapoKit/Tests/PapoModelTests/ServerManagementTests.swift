@@ -33,13 +33,64 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func aServerIsClosedWithAPasswordAndOpenedAgain() async throws {
-        try await withAccount(asOwner: true) { _, account in
+    func aPasswordForTheServerSignsItsOwnerOut() async throws {
+        try await withAccount(asOwner: true) { session, account in
             try await eventually { account.facts.server != nil }
             try await account.management.carryOut(.closed(password: "with-a-password"))
-            try await eventually { account.facts.server?.public == false }
-            try await account.management.carryOut(.open)
-            try await eventually { account.facts.server?.public == true }
+            #expect(account.management.hasEndedSession)
+            #expect(session.auth().state() == .expired)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aPasswordWhoseAnswerIsLostIsSaved() async throws {
+        try await withProof { proof in
+            try await proof.makeAccountOwner(server: .primary)
+            try await withOpenAccount(of: proof) { account in
+                try await eventually { account.facts.server != nil }
+                let held = try await proof.holdServerRequest(
+                    server: .primary, request: .changeServer)
+                // The server ends the connection before it answers, and the answer never comes.
+                try await account.management.carryOut(.closed(password: "with-a-password"))
+                #expect(account.management.hasEndedSession)
+                held.release()
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aPasswordThatTheServerRefusesIsNotSaved() async throws {
+        try await withProof { proof in
+            try await proof.makeAccountOwner(server: .primary)
+            try await withOpenAccount(of: proof) { account in
+                try await eventually { account.facts.server != nil }
+                try await proof.failNextServerRequest(
+                    server: .primary, request: .changeServer, status: 503)
+                await #expect(throws: FfiOperationError.self) {
+                    try await account.management.carryOut(.closed(password: "with-a-password"))
+                }
+                #expect(!account.management.hasEndedSession)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aNameWhoseAnswerIsLostTurnsOutToBeSaved() async throws {
+        try await withProof { proof in
+            try await proof.makeAccountOwner(server: .primary)
+            try await withOpenAccount(of: proof) { account in
+                try await eventually { account.facts.server != nil }
+                let held = try await proof.holdServerRequest(
+                    server: .primary, request: .changeServer)
+                let change = ServerChange.name("The Bakery")
+                #expect(!change.isSettled(for: account))
+                let changing = Task { try await account.management.carryOut(change) }
+                try await held.waitStarted()
+                try await proof.disconnectGateway(server: .primary)
+                await #expect(throws: FfiOperationError.self) { try await changing.value }
+                held.release()
+                try await eventually { change.isSettled(for: account) }
+            }
         }
     }
 

@@ -118,13 +118,15 @@ import Testing
             await read(log)
             let events = log.days(calendar: Self.calendar).flatMap(\.entries).map(\.event)
             let target = try #require(events.compactMap(\.target).first)
+            let following = Task { await log.followPerson() }
+            defer { following.cancel() }
             log.person = "@alice"
-            #expect(count(log) == 1)
+            try await eventually { count(log) == 1 }
             let member = try #require(account.people.members.first { $0.id == target })
             log.narrow(to: .person("@\(try #require(member.username))"))
-            #expect(shown(log) == [[.ban(banned: true)]])
+            try await eventually { shown(log) == [[.ban(banned: true)]] }
             log.person = "zzz"
-            #expect(shown(log).isEmpty && log.isNarrowed)
+            try await eventually { shown(log).isEmpty && log.isNarrowed }
         }
     }
 
@@ -136,8 +138,10 @@ import Testing
             #expect(count(log) == 100 && log.hasMore)
 
             // Nobody matches here, which does not mean that nobody does later.
+            let following = Task { await log.followPerson() }
+            defer { following.cancel() }
             log.person = "zzz"
-            #expect(count(log) == 0 && log.hasMore)
+            try await eventually { count(log) == 0 && log.hasMore }
             log.person = ""
 
             try await proof.failNextServerRequest(

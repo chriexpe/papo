@@ -13,15 +13,31 @@ public final class People {
     public private(set) var members: [FfiMemberItem] = [] {
         didSet {
             byId = Dictionary(members.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            idsByUsername = nil
         }
     }
 
     private var byId: [String: FfiMemberItem] = [:]
+    /// Nil until somebody asks: few pages do, and the people of a server change often.
+    @ObservationIgnored private var idsByUsername: [String: String]?
 
     public init() {}
 
     /// Nil when the server has no such person, or the SDK does not know them yet.
     public subscript(userId: String) -> FfiMemberItem? { byId[userId] }
+
+    /// Nil when the server has nobody with this username, or the SDK does not know them yet.
+    public func member(ofUsername username: String) -> FfiMemberItem? {
+        // What was looked up before says nothing about later people.
+        let members = members
+        let ids =
+            idsByUsername
+            ?? Dictionary(
+                members.compactMap { member in member.username.map { ($0, member.id) } },
+                uniquingKeysWith: { first, _ in first })
+        idsByUsername = ids
+        return ids[username].flatMap { byId[$0] }
+    }
 
     /// The name to show for a person, or nil when there is none to show.
     public func name(of userId: String) -> String? {

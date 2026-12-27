@@ -54,12 +54,8 @@ private struct AllowedPage: View {
             }
         }
         // Somebody may take the right away meanwhile.
-        .onChange(of: isAllowed) { _, isAllowed in
-            if !isAllowed { model.navigation.close(.managing(page, account: account.id)) }
+        .onChange(of: account.rights.forbids(page), initial: true) { _, isForbidden in
+            if isForbidden { model.navigation.close(.managing(page, account: account.id)) }
         }
-    }
-
-    private var isAllowed: Bool {
-        page.map(account.rights.pages.contains) ?? !account.rights.pages.isEmpty
     }
 }

@@ -40,7 +40,7 @@ public final class ChannelManagement {
 
     /// Has the server take the change after those that were asked for before, and the SDK read what
     /// became of it. Throws when the server did not take it or did not answer, or when what it is about
-    /// is gone; nothing is sent twice.
+    /// is gone; nothing is sent twice. Deleting a channel that is gone already is no failure.
     public func carryOut(_ change: ChannelChange) async throws {
         count += 1
         let own = count
@@ -65,6 +65,9 @@ public final class ChannelManagement {
             if let refresh = try await send(change) {
                 await session.readAgain(.channels, after: refresh)
             }
+            answered(id)
+        } catch let refusal as FfiOperationError where change.isDone(by: refusal) {
+            _ = try? await session.operations().refreshMetadata(scope: .channels)
             answered(id)
         } catch FfiOperationError.Unknown(let reason) {
             // It may have been taken, which the server tells.
@@ -149,6 +152,13 @@ public final class ChannelManagement {
             throw FfiOperationError.NotFound
         }
         return item
+    }
+}
+
+extension ChannelChange {
+    /// Whether somebody else did the same just before.
+    fileprivate func isDone(by refusal: FfiOperationError) -> Bool {
+        if case .deletion = self { refusal.saysItIsGone } else { false }
     }
 }
 

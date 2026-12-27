@@ -8,7 +8,7 @@ struct ChangeRow<Change: SavableChange, Control: View>: View {
     let part: Change.Part
     let saving: ChangeSaving<Change>
     let account: OpenAccount
-    /// Whether what seemed to have failed is so by now.
+    /// Whether what seemed to have failed is so by now, for what only the page can tell.
     var isSettled: (Change) -> Bool = { _ in false }
     @ViewBuilder let control: Control
 
@@ -25,13 +25,15 @@ struct ChangeFailure<Change: SavableChange>: View {
     let part: Change.Part
     let saving: ChangeSaving<Change>
     let account: OpenAccount
-    /// Whether what seemed to have failed is so by now.
+    /// Whether what seemed to have failed is so by now, for what only the page can tell.
     var isSettled: (Change) -> Bool = { _ in false }
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let failed = saving.failure(of: part), !isSettled(failed.change) {
+        if let failed = saving.failure(of: part), !isSettled(failed.change),
+            !failed.isSettled(for: account)
+        {
             FeedbackLineView(
                 line: FeedbackLine(
                     text: failed.problem, action: failed.mayTryAgain ? .tryAgain : nil)

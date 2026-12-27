@@ -56,8 +56,8 @@ private struct ExistingChannel: View {
         .onChange(of: account.channelManagement.isGone(channelId), initial: true) { _, isGone in
             if isGone { leave() }
         }
-        .onChange(of: account.rights.pages.contains(.channels)) { _, isAllowed in
-            if !isAllowed { leave() }
+        .onChange(of: account.rights.forbids(.channels), initial: true) { _, isForbidden in
+            if isForbidden { leave() }
         }
     }
 

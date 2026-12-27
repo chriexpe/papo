@@ -135,7 +135,9 @@ import Testing
     func aRoleGoesWhoeverDeletesIt() async throws {
         try await withRoles { proof, account in
             try await proof.deleteRole(server: .primary, roleId: Self.bakers)
-            try await eventually { account.roles[Self.bakers] == nil }
+            try await eventually { account.roles.isGone(Self.bakers) }
+            // Somebody who asked for the same a moment later is not told that it failed.
+            try await account.roles.carryOut(.delete(role: Self.bakers))
             let other = try #require(account.roles.all.first).label.id
             try await account.roles.carryOut(.delete(role: other))
             try await eventually { account.roles.all.isEmpty }
@@ -153,6 +155,7 @@ import Testing
                     .permission(role: helpers, .manageRoles, isGiven: false))
                 try await eventually { !account.rights.pages.contains(.roles) }
                 #expect(account.rights.pages.contains(.people))
+                #expect(account.rights.forbids(.roles) && !account.rights.forbids(.people))
                 #expect(account.roles[helpers]?.grants == [.manageServer])
             }
         }

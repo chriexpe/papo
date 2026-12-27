@@ -18,6 +18,11 @@ protocol SavableChange: Sendable {
     func refusal(_ reason: FfiOperationError) -> LocalizedStringResource?
     /// What VoiceOver says when the server took it.
     var success: String { get }
+    /// Whether it is so by now, as far as that can be told. Asked when the server did not answer: it may
+    /// have taken the change all the same.
+    func isSettled(for account: OpenAccount) -> Bool
+    /// What to say when the server took it and signed the account out for it. Nil when it did not.
+    func farewell(for account: OpenAccount) -> LocalizedStringResource?
 
     /// Throws when it did not go through.
     func carryOut(for account: OpenAccount) async throws
@@ -26,6 +31,8 @@ protocol SavableChange: Sendable {
 extension SavableChange {
     func refusal(_ reason: FfiOperationError) -> LocalizedStringResource? { nil }
     var success: String { String(localized: "Saved") }
+    func isSettled(for account: OpenAccount) -> Bool { false }
+    func farewell(for account: OpenAccount) -> LocalizedStringResource? { nil }
 }
 
 /// The changes that one page asks for.
@@ -70,9 +77,12 @@ struct FailedChange<Change: SavableChange> {
     let problem: LocalizedStringResource
     /// Whether it can go through another time. A picture that the SDK refuses never does.
     let mayTryAgain: Bool
+    /// The server was asked and did not say whether it took the change.
+    private let isUnanswered: Bool
 
     init(_ change: Change, _ reason: any Error) {
         self.change = change
+        isUnanswered = if case FfiOperationError.Unknown = reason { true } else { false }
         if case FfiOperationError.Image(let refusal) = reason {
             problem = refusal == .TooLarge ? "This picture is too large." : change.problem
             mayTryAgain = false
@@ -83,6 +93,11 @@ struct FailedChange<Change: SavableChange> {
             problem = change.problem
             mayTryAgain = true
         }
+    }
+
+    /// Whether the server turns out to have taken it. A refusal is one, whatever is so by now.
+    func isSettled(for account: OpenAccount) -> Bool {
+        isUnanswered && change.isSettled(for: account)
     }
 }
 
@@ -100,11 +115,18 @@ extension AppModel {
     ) async -> FailedChange<Change>? {
         do {
             try await change.carryOut(for: account)
-            speak(change.success)
-            return nil
         } catch {
-            return open[account.id] === account ? FailedChange(change, error) : nil
+            guard open[account.id] === account else { return nil }
+            let failure = FailedChange(change, error)
+            guard failure.isSettled(for: account) else { return failure }
         }
+        speak(change.success)
+        if let farewell = change.farewell(for: account) {
+            // Chats asks for the sign-in.
+            navigation.close(pagesOf: account.id)
+            outcomes.report(String(localized: farewell))
+        }
+        return nil
     }
 
     fileprivate func report<Change: SavableChange>(

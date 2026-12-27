@@ -8,6 +8,9 @@ public import PapoFFI
 @MainActor
 @Observable
 public final class ServerManagement {
+    /// Whether a change of who may join has signed this account out, like everybody else.
+    public private(set) var hasEndedSession = false
+
     private var changing: Set<ServerChange.Part> = []
     private let session: FfiSession
 
@@ -24,12 +27,29 @@ public final class ServerManagement {
         defer { changing.remove(change.part) }
         do {
             let refresh = try await send(change).refresh
+            if change.part == .access, await isSignedOut() {
+                hasEndedSession = true
+                return
+            }
             await session.readAgain(.server, after: refresh)
         } catch FfiOperationError.Unknown(let reason) {
+            // The server ends every session before it answers, this one too, so the answer is often
+            // lost. The end of the session tells as much.
+            if change.part == .access, await isSignedOut() {
+                hasEndedSession = true
+                return
+            }
             // It may have been taken, which the server tells.
             _ = try? await session.operations().refreshMetadata(scope: .server)
             throw FfiOperationError.Unknown(reason: reason)
         }
+    }
+
+    /// Whether the server takes the session no longer. False also when it cannot be asked.
+    private func isSignedOut() async -> Bool {
+        let auth = session.auth()
+        try? await auth.refresh()
+        return auth.state() == .expired
     }
 
     private func send(_ change: ServerChange) async throws -> FfiOperationResult {

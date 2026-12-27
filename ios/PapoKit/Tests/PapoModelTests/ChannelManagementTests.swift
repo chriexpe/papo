@@ -168,7 +168,42 @@ import Testing
                 try await kitchen.change(.name(taken, channel: kitchen.seeded[0]))
                 Issue.record("The server took it")
             } catch {
-                #expect(ChannelRefusal(error) == .nameTaken)
+                #expect(
+                    ChannelRefusal(error, of: .name(taken, channel: kitchen.seeded[0]))
+                        == .nameTaken)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aChannelThatIsGoneAlreadyCountsAsDeleted() async throws {
+        try await withKitchen { kitchen in
+            let deletion = ChannelChange.deletion(channel: kitchen.seeded[0])
+            try await kitchen.change(deletion)
+            try await eventually { deletion.isSettled(for: kitchen.account) }
+            try await kitchen.change(deletion)
+        }
+    }
+
+    /// Servers leave a hole where a deleted channel stood, and take no place above their number.
+    @Test(.timeLimit(.minutes(1)))
+    func aPlaceThatTheServerDoesNotHaveIsRefusedForGood() async throws {
+        try await withKitchen { kitchen in
+            try await kitchen.change(.deletion(channel: kitchen.seeded[0]))
+            try await kitchen.change(.creation(NewChannel(name: "Ovens", kind: .category)))
+            @MainActor func ovens() -> FfiChannelItem? {
+                kitchen.channels.channels.first { $0.name == "Ovens" }
+            }
+            try await eventually { ovens() != nil }
+            let category = try #require(ovens()).id
+            let listed = kitchen.channels.channels.listed
+            let move = ChannelChange.place(
+                try #require(listed.move(kitchen.seeded[1], into: category)))
+            do {
+                try await kitchen.change(move)
+                Issue.record("The server took it")
+            } catch {
+                #expect(ChannelRefusal(error, of: move) == .noSuchPlace)
             }
         }
     }

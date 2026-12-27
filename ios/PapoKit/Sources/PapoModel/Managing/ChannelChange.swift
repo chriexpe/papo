@@ -62,10 +62,16 @@ public enum ChannelRefusal: Sendable {
     case nameTaken
     /// The server has as many channels as it can have.
     case tooMany
+    /// It cannot stand there.
+    case noSuchPlace
 
-    /// Nil for a failure of a change that another try may not meet.
-    public init?(_ failure: any Error) {
+    /// Nil for a failure of `change` that another try may not meet.
+    public init?(_ failure: any Error, of change: ChannelChange) {
         switch failure {
+        case FfiOperationError.Session(.Request(.problem(status: 400, _))):
+            // The next try would ask for the same place.
+            guard case .place = change else { return nil }
+            self = .noSuchPlace
         case FfiOperationError.Session(.Request(.problem(_, .channelNameTaken))): self = .nameTaken
         case FfiOperationError.Session(.Request(.problem(_, .channelLimitReached))): self = .tooMany
         default: return nil

@@ -162,9 +162,9 @@ import XCTest
             named("audit-clear").waitForNonExistence(timeout: patience), "nothing narrows it")
     }
 
-    /// The person who deleted a message stands at the beginning of the sentence.
+    /// The person who deleted a message is in no other sentence.
     private func touchAName() throws {
-        tap(entry("deleted a message"), right: 70, down: 14)
+        app.links["member-00002"].firstMatch.tap()
         expect("the log is about that person") {
             named("audit-person").value as? String == "@member-00002"
         }

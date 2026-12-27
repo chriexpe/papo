@@ -59,9 +59,44 @@ import XCTest
             .firstMatch
         try see("page over Papo", away)
         XCTAssertEqual(app.state, .runningForeground, "Papo is still there")
-        away.tap()
+        close(away)
         XCTAssert(away.waitForNonExistence(timeout: patience), "the page closes")
         try see("conversation again", card)
+    }
+
+    /// Another process draws the page, and its button did nothing for the first walk that touched it. So
+    /// this tries every way out there is, and the picture says which one it was.
+    private func close(_ away: XCUIElement) {
+        let itsProcess = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
+        let ways: [(name: String, touch: () -> Void)] = [
+            ("the button", { away.tap() }),
+            (
+                "its place",
+                {
+                    self.app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: away.frame.midX, dy: away.frame.midY)).tap()
+                }
+            ),
+            (
+                "its process",
+                {
+                    let button = itsProcess.buttons[away.label].firstMatch
+                    if button.exists { button.tap() }
+                }
+            ),
+            (
+                "a swipe",
+                {
+                    let edge = self.app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                    edge.press(
+                        forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 360, dy: 0)))
+                }
+            ),
+        ]
+        for way in ways where away.exists {
+            way.touch()
+            if away.waitForNonExistence(timeout: 10) { return keep("page closed with \(way.name)") }
+        }
     }
 
     private func trustADomain() throws {

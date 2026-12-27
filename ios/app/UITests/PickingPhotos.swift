@@ -10,12 +10,19 @@ extension Journey {
         named("attach").tap()
         try see("photo panel", named("panel-close"))
         XCTAssert(photo(0).waitForExistence(timeout: patience), "the picker shows photos")
-        app.navigationBars["Photos and videos"]
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(
-                forDuration: 0.1,
-                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        // A busy Mac can miss the pull.
+        for _ in 1...3 where !panelIsWhole {
+            app.navigationBars["Photos and videos"]
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(
+                    forDuration: 0.1,
+                    thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        }
         keep("photos to pick from")
+    }
+
+    private var panelIsWhole: Bool {
+        app.buttons["Sheet Grabber"].value as? String == "Expanded"
     }
 
     /// One in Apple's picker. Another journey leaves a video there, which is none.
@@ -27,6 +34,16 @@ extension Journey {
     /// iOS 26 can call the photos untouchable although nothing covers them: another process draws them.
     func pickPhoto(_ index: Int) {
         photo(index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    /// The video that is first of all. iOS can go on giving what is in the left column the place it had
+    /// before the panel went up, and the one beside it is in the same row.
+    func pickFirstVideo() {
+        let video = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Video,"))
+            .firstMatch
+        XCTAssert(video.waitForExistence(timeout: patience), "the picker shows the video")
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: video.frame.midX, dy: photo(0).frame.midY)).tap()
     }
 
     /// Any but the second one. The button that takes the picked photos is there with the first of them.

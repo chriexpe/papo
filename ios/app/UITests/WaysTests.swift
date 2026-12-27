@@ -110,12 +110,24 @@ import XCTest
         try expectTheSearch(field, after: "a message")
         person.tap()
         try see("conversation with the person that was found", named("message"))
-        swipe(app, from: 0.3, to: 0.95)
+        swipeBack()
         try expectTheSearch(field, after: "a person")
         field.tap()
         XCTAssert(
             app.keyboards.firstMatch.waitForExistence(timeout: patience), "the search goes on")
         try leaveTheSearch()
+        try goThereAndBackWithoutTheSearch()
+    }
+
+    /// What the search found lay over this place. Its own pages open and go back as if that never was.
+    private func goThereAndBackWithoutTheSearch() throws {
+        app.tabBars.firstMatch.buttons["Direct"].tap()
+        let other = row("direct-row", saying: "member-00002")
+        try see("direct after the search", other)
+        other.tap()
+        try see("the other conversation", named("message"))
+        swipeBack()
+        try see("direct again", other)
     }
 
     private func expectTheSearch(_ field: XCUIElement, after result: String) throws {
@@ -179,6 +191,19 @@ import XCTest
             forDuration: 0.05,
             thenDragTo: element.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5)),
             withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
+
+    /// At speed: iOS takes a page back that somebody only pulled halfway and let go of. A busy Mac can let
+    /// go halfway all the same.
+    private func swipeBack() {
+        let page = named("message")
+        for _ in 1...2 where page.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(
+                forDuration: 0.05,
+                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)),
+                withVelocity: .fast, thenHoldForDuration: 0)
+            _ = page.waitForNonExistence(timeout: 10)
+        }
     }
 
     /// Rows take a moment to change places.

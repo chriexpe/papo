@@ -18,10 +18,7 @@ extension Journey {
     /// The one that was just saved.
     func writeWithTheVideo() throws {
         try openPhotoPanel()
-        let video = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Video,"))
-            .firstMatch
-        XCTAssert(video.waitForExistence(timeout: patience), "the picker shows the video")
-        video.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        pickFirstVideo()
         try see("video picked", named("add-photos"))
         named("add-photos").tap()
         XCTAssert(

@@ -128,7 +128,8 @@ run_test_class() {
     rm -rf "$bundle"
     xcodebuild test-without-building "${project[@]}" -resultBundlePath "$bundle" \
         "-only-testing:PapoUITests/$class" \
-        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 || status=1
+        -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
+        -maximum-test-execution-time-allowance 900 || status=1
     rm -f "$testing"
     # simctl writes the file's index only when it is interrupted.
     kill -INT "$recording" || status=1

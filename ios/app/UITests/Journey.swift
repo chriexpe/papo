@@ -12,6 +12,9 @@ import XCTest
     func signIn(at server: LoopbackServer) throws {
         try see("no server yet", named("server-address"))
         write(server.address, in: named("server-address"))
+        expect("the whole address is there") {
+            named("server-address").value as? String == server.address
+        }
         keep("address written")
         named("connect").tap()
         try see("server found", named("username"))

@@ -296,7 +296,7 @@ impl FixedImage {
     }
 
     /// The largest side a picture sent unchanged may have (an emoji's GIF), in pixels.
-    pub(crate) const UNCHANGED_SIDE_MOST: u32 = 512;
+    pub const UNCHANGED_SIDE_MOST: u32 = 512;
 }
 
 /// Raster formats the image path reads and writes.

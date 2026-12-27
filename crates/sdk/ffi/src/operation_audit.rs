@@ -44,6 +44,20 @@ impl TryFrom<FfiAuditRequest> for sdk::AuditRequest {
         })
     }
 }
+impl From<sdk::AuditRequest> for FfiAuditRequest {
+    fn from(value: sdk::AuditRequest) -> Self {
+        Self {
+            action: value.action,
+            actor: value.actor.map(|id| id.to_string()),
+            entity_type: value.entity_type,
+            since: value.since,
+            until: value.until,
+            order: value.order.map(Into::into),
+            channel: value.channel.map(|id| id.to_string()),
+            deletions: value.deletions,
+        }
+    }
+}
 /// Original SDK continuation tied to the same query, account and connection generation.
 /// It can continue an empty visible page because it retains the final raw backend row.
 #[derive(uniffi::Object)]

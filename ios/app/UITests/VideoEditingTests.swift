@@ -21,13 +21,13 @@ import XCTest
         keep("video")
         try keepTheVideo(named("video-poster"))
         // As it is copied first, which needs no encoder.
-        try sendTheRest(as: 0) {}
-        try sendTheRest(as: 1) { try self.beginRightThere() }
-        try sendItSmaller(as: 2)
+        try sendTheRest(saying: "From a keyframe on") {}
+        try sendTheRest(saying: "From right there on") { try self.beginRightThere() }
+        try sendItSmaller(saying: "All of it, but smaller")
     }
 
-    /// Cuts the beginning off the video and sends what is left, as the message with file number `index`.
-    private func sendTheRest(as index: Int, choosing choose: () throws -> Void) throws {
+    /// Cuts the beginning off the video and sends what is left with these words.
+    private func sendTheRest(saying words: String, choosing choose: () throws -> Void) throws {
         try writeWithTheVideo()
         try openEditor()
         try cutTheBeginningOff()
@@ -35,11 +35,11 @@ import XCTest
         listen()
         try saveChanges()
         XCTAssert(tile(0).label.contains("Trimmed"), "the tile says that it is cut")
-        try sendVideo(as: index)
+        try sendVideo(saying: words)
     }
 
-    /// Makes the video smaller and sends it, as the message with file number `index`.
-    private func sendItSmaller(as index: Int) throws {
+    /// Makes the video smaller and sends it with these words.
+    private func sendItSmaller(saying words: String) throws {
         try writeWithTheVideo()
         try openEditor()
         let size = named("film-size")
@@ -57,7 +57,7 @@ import XCTest
             self.tile(0).label.contains("Made smaller")
         }
         keep("smaller video in the message")
-        try sendVideo(as: index)
+        try sendVideo(saying: words)
     }
 
     private func pick(_ choice: String, in menu: XCUIElement) throws {
@@ -78,14 +78,17 @@ import XCTest
         try see("changed video in the message", tile(0))
     }
 
-    private func sendVideo(as index: Int) throws {
+    private func sendVideo(saying words: String) throws {
+        write(words, in: named("message"))
         named("send").tap()
-        // This server does not say what kind of file it was given, so the video shows as a file.
-        let arrived = app.descendants(matching: .any).matching(identifier: "message-file")
-            .element(boundBy: index)
-        try see("changed video arrived", arrived)
+        // The message stays in the field until the video is encoded.
+        XCTAssert(
+            message(words).waitForExistence(timeout: patience * 2), "the message leaves the field")
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the server has all of it")
+        // The words tell this video from the ones before it.
+        let sent = app.cells.containing(NSPredicate(format: "label BEGINSWITH %@", words))
+        try see("changed video arrived", sent.buttons["video-poster"].firstMatch)
     }
 
     private func openEditor() throws {

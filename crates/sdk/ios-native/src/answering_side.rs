@@ -73,7 +73,7 @@ async fn react(
             caller,
             assignments,
         } => {
-            if let Some(line) = lines.get(&caller) {
+            if let Some(line) = lines.get_mut(&caller) {
                 line.show(&assignments);
             }
         }

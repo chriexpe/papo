@@ -15,6 +15,8 @@ final class Outcomes {
         var remedy: Remedy?
         /// What it says something of, where a newer change can make it out of date.
         var subject: AnyHashable?
+
+        var canBeClosed: Bool { isProblem || stay == nil }
     }
 
     /// What the person can do about a problem.
@@ -25,9 +27,9 @@ final class Outcomes {
 
     private(set) var current: Outcome?
 
-    /// Says that something was done which cannot be seen.
-    func confirm(_ text: String) {
-        tell(Outcome(text: text, isProblem: false, stay: .seconds(2)))
+    /// Says that something was done which cannot be seen, or what else came of it.
+    func confirm(_ text: String, untilClosed: Bool = false) {
+        tell(Outcome(text: text, isProblem: false, stay: untilClosed ? nil : .seconds(2)))
     }
 
     /// Says what is wrong with something that goes on all the same. A problem that the person can do
@@ -124,13 +126,13 @@ struct OutcomePill: View {
             case nil:
                 EmptyView()
             }
-            if outcome.isProblem {
+            if outcome.canBeClosed {
                 IconButton("x", "Close") { outcomes.close(outcome) }
                     .accessibilityIdentifier("outcome-close")
             }
         }
         .padding(.leading, 14)
-        .padding(.trailing, outcome.isProblem ? 4 : 14)
+        .padding(.trailing, outcome.canBeClosed ? 4 : 14)
         .padding(.vertical, 4)
         .frame(minHeight: 54)
         // Solid: it lies on the pill's glass, and glass on glass cannot be read.

@@ -103,10 +103,17 @@ pub(super) fn handle(
         ),
         ("DELETE", ["dms", id]) => {
             let dms = state.resources.dms.entry(user.into()).or_default();
-            if !dms.iter().any(|dm| dm.id == *id) {
+            let Some(place) = dms.iter().position(|dm| dm.id == *id) else {
                 return Some(problem(404, "not-found", path));
-            }
-            dms.retain(|dm| dm.id != *id);
+            };
+            // As the backend, which only hides it from this person.
+            let closed = dms.remove(place);
+            state
+                .operations
+                .closed_dms
+                .entry(user.into())
+                .or_default()
+                .push(closed);
             Some(Reply::empty())
         }
         _ => None,
@@ -224,13 +231,18 @@ fn open_dm(state: &mut State, path: &str, user: &str, body: &Value) -> Reply {
     {
         return Reply::json(200, json!(row(state, user, dm)));
     }
-    let id = state.operations.id();
-    let dm = DirectConversation {
-        id,
+    let closed = state.operations.closed_dms.get_mut(user).and_then(|dms| {
+        let place = dms
+            .iter()
+            .position(|dm| dm.user.id.as_deref() == Some(target))?;
+        Some(dms.remove(place))
+    });
+    let dm = closed.unwrap_or_else(|| DirectConversation {
+        id: state.operations.id(),
         user: target_summary,
         created_at: CREATED_AT.into(),
         ..DirectConversation::default()
-    };
+    });
     state
         .resources
         .dms

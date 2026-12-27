@@ -124,7 +124,7 @@ extension AppModel {
         if let farewell = change.farewell(for: account) {
             // Chats asks for the sign-in.
             navigation.close(pagesOf: account.id)
-            outcomes.report(String(localized: farewell))
+            outcomes.confirm(String(localized: farewell), untilClosed: true)
         }
         return nil
     }

@@ -1,11 +1,12 @@
 //! One caller's connection: the SDP answers, the tracks they name and the ICE candidates.
 
-use super::sources::{self, Marks};
+use super::sources::{self, Looks, Picture};
 use gstreamer::{self as gst, prelude::*};
 use gstreamer_sdp::{SDPMediaRef, SDPMessage};
 use gstreamer_webrtc::{
     WebRTCRTPTransceiver, WebRTCRTPTransceiverDirection, WebRTCSDPType, WebRTCSessionDescription,
 };
+use papo_test_server::PictureAssignment;
 use std::{sync::Mutex, time::Duration};
 
 /// One voice is enough to hear that somebody is there.
@@ -30,7 +31,8 @@ pub struct Line {
     pipeline: gst::Pipeline,
     webrtc: gst::Element,
     /// For the picture track `N` at `N`.
-    pictures: Vec<Marks>,
+    pictures: Vec<Picture>,
+    looks: Looks,
 }
 
 impl Line {
@@ -48,6 +50,7 @@ impl Line {
             pipeline: gst::Pipeline::new(),
             webrtc,
             pictures: Vec::new(),
+            looks: Looks::default(),
         };
         line.prepare(tell)?;
         let sends = line.send_lines(&offer)?;
@@ -56,11 +59,10 @@ impl Line {
         for send in sends {
             let source = match send.kind {
                 Kind::Voice => sources::voice(&send.caps),
-                Kind::Picture => {
-                    let marks = Marks::default();
-                    line.pictures.push(marks.clone());
-                    sources::picture(&send.caps, line.pictures.len() - 1, marks)
-                }
+                Kind::Picture => sources::picture(&send.caps).map(|(source, picture)| {
+                    line.pictures.push(picture);
+                    source
+                }),
             };
             let source = source.ok_or(Failure::Media)?;
             line.pipeline.add(&source).map_err(|_| Failure::Media)?;
@@ -90,10 +92,11 @@ impl Line {
             .emit_by_name::<()>("add-ice-candidate", &[&index, &candidate]);
     }
 
-    /// Sends the pictures that the caller watches, with the mark each needs to be let in.
-    pub fn show(&self, assignments: &[Option<u32>]) {
-        for (track, marks) in self.pictures.iter().enumerate() {
-            marks.set(assignments.get(track).copied().flatten());
+    /// Sends the pictures that the caller watches, each on its track.
+    pub fn show(&mut self, assignments: &[Option<PictureAssignment>]) {
+        for (track, picture) in self.pictures.iter().enumerate() {
+            let shown = assignments.get(track).and_then(Option::as_ref);
+            picture.show(shown, &mut self.looks);
         }
     }
 

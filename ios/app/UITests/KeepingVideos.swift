@@ -3,9 +3,11 @@
 import XCTest
 
 extension Journey {
-    /// With the menu of its row.
+    /// With the menu of its row. XCTest can say of a video right over the field that nobody could touch
+    /// it, so this touches the middle of its picture without asking.
     func keepTheVideo(_ video: XCUIElement) throws {
-        try choose("Save video", in: "menu of the video", of: video)
+        try choose(
+            "Save video", in: "menu of the video", of: video, at: CGVector(dx: 0.5, dy: 0.5))
         allowPhotos()
         // The news goes by itself after two seconds, so a slow Mac can miss it. A problem stays.
         _ = app.staticTexts["Saved to Photos"].waitForExistence(timeout: patience / 3)

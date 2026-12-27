@@ -150,8 +150,11 @@ import XCTest
 
     /// It is the last of the chips.
     private func clear() throws {
-        for _ in 1...3 where !named("audit-clear").exists || !named("audit-clear").isHittable {
-            named("audit-date").swipeLeft()
+        let left = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 40, dy: named("audit-type").frame.midY))
+        for _ in 1...3 where named("audit-clear").frame.maxX > app.frame.width {
+            left.withOffset(CGVector(dx: app.frame.width - 80, dy: 0))
+                .press(forDuration: 0.05, thenDragTo: left)
         }
         try see("the way back to everything", named("audit-clear"))
         named("audit-clear").tap()

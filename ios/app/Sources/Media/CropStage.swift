@@ -39,6 +39,8 @@ struct CropStage: View {
             let frame = pulled(resting)
             ZStack {
                 PlacedPicture(image: image, crop: crop, frameWidth: resting.width)
+                    // It reaches over the stage. What lies over it would be laid out in its size.
+                    .frame(width: stage.size.width, height: stage.size.height)
                 shade(stage.size, around: frame)
                 RoundedRectangle(cornerRadius: cornerRadius(frame.width), style: .continuous)
                     .strokeBorder(.white, lineWidth: 2)
@@ -122,8 +124,6 @@ struct CropStage: View {
                 style: .continuous)
         }
         .fill(.black.opacity(0.55), style: FillStyle(eoFill: true))
-        // Else it is as large as the picture, which reaches over the stage, and does not fit the frame.
-        .frame(width: stage.width, height: stage.height)
     }
 
     private func corners(of frame: CGRect, restingWidth: CGFloat) -> some View {

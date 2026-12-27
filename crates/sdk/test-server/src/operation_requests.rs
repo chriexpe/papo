@@ -6,6 +6,7 @@ mod personal;
 
 use std::collections::{BTreeMap, VecDeque};
 
+use papo_api::wire::DirectConversation;
 use serde_json::Value;
 
 use crate::{
@@ -31,6 +32,8 @@ pub(crate) struct Operations {
     pub(crate) announces_profiles: bool,
     /// Whether everyone hears of a channel that a request changed.
     pub(crate) announces_channels: bool,
+    /// What each account closed, to come back as it was.
+    closed_dms: BTreeMap<String, Vec<DirectConversation>>,
     next_id: u64,
 }
 

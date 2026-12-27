@@ -104,7 +104,7 @@ pub use server_setup::SetupRequestCounts;
 pub use sound::{SOUND_M4A, SOUND_OGG};
 pub use video::{VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
 pub use voice::{RecordedVoiceCommand, VoiceFault};
-pub use voice_media::{VoiceCaller, VoiceMediaEvent};
+pub use voice_media::{PictureAssignment, VoiceCaller, VoiceMediaEvent};
 
 /// Sanitized failures; no input, credential, address or event payload is retained.
 #[derive(Debug, thiserror::Error)]

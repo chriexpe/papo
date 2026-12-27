@@ -1,5 +1,5 @@
-//! Someone who owns their server: they make a role, change what another one gives and who has it, delete
-//! it, and ban somebody for a while.
+//! Someone who owns their server: they make a role, change what another one gives and who has it, and
+//! delete it.
 
 import XCTest
 
@@ -16,40 +16,6 @@ import XCTest
         try giveItToSomebody()
         try deleteIt()
         try lookAtAnyColour()
-    }
-
-    /// Needs a device on which the app has saved nothing yet.
-    func testTheOwnerBansSomebodyForAWhile() async throws {
-        let server = try LoopbackServer()
-        defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
-        try await openSettings(of: server, at: "People")
-
-        let person = row("server-person", saying: LoopbackServer.introduced)
-        try see("who is on the server", person)
-        person.tap()
-        try see("their profile", named("panel-close"))
-        closePanel()
-
-        search(for: "@member-00001")
-        expect("nobody else is listed") {
-            app.descendants(matching: .any).matching(identifier: "server-person").count == 1
-        }
-        named("ban").tap()
-        try see("whether to ban them", named("confirmation-action"))
-        named("confirmation-action").tap()
-        XCTAssert(named("unban").waitForExistence(timeout: patience), "they are banned")
-        keep("somebody is banned")
-        named("unban").tap()
-        XCTAssert(named("ban").waitForExistence(timeout: patience), "they may come back")
-        XCTAssertFalse(named("try-again").exists, "the server took both")
-    }
-
-    private func openSettings(of server: LoopbackServer, at page: String) async throws {
-        try await server.introducePeople()
-        try await server.makeOwner()
-        app.launch()
-        try signIn(at: server)
-        try openManagingPage(page)
     }
 
     private func makeARole() throws {
@@ -87,7 +53,7 @@ import XCTest
         scroll(to: people, isBelow: true)
         people.tap()
         try see("who has the role", named("take-role"))
-        search(for: "member-00002")
+        searchMembers(for: "member-00002")
         XCTAssert(
             named("take-role").waitForNonExistence(timeout: patience), "nobody else is listed")
         XCTAssert(named("give-role").waitForExistence(timeout: patience), "somebody without it")
@@ -127,11 +93,5 @@ import XCTest
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         try see("the role as before", named("role-row-name"))
         XCTAssertFalse(custom.isSelected, "looking changes nothing")
-    }
-
-    private func search(for words: String) {
-        write(words, in: named("member-search"))
-        // Without the keyboard there is room for who is found.
-        app.typeText("\n")
     }
 }

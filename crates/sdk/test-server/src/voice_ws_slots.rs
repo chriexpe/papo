@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::{
     server::State,
     voice::VoiceFault,
-    voice_media::{VoiceCaller, VoiceMediaEvent},
+    voice_media::{PictureAssignment, VoiceCaller, VoiceMediaEvent},
 };
 
 fn voice_error(code: &str) -> Value {
@@ -158,8 +158,12 @@ fn emit_video_routes(state: &mut State, channel_id: &str, user_id: &str) {
         }),
     );
     let assignments = sub.video_slots.iter().map(|slot| {
-        slot.as_ref()
-            .and_then(|(_, _, assignment_id)| (*assignment_id).try_into().ok())
+        let (publisher, kind, assignment_id) = slot.as_ref()?;
+        Some(PictureAssignment {
+            csrc: (*assignment_id).try_into().ok()?,
+            publisher: publisher.clone(),
+            is_screen: kind == "screen",
+        })
     });
     let pictures = VoiceMediaEvent::Pictures {
         assignments: assignments.collect(),

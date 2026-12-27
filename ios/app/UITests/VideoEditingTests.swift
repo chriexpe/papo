@@ -14,7 +14,10 @@ import XCTest
         try see("channels", named("channel-row"))
         named("channel-row").tap()
         try await server.receiveVideo()
-        try see("video", named("video-poster"))
+        XCTAssert(
+            named("video-poster").waitForExistence(timeout: patience), "its first picture shows")
+        expectAboveTheField(named("video-poster"))
+        keep("video")
         try keepTheVideo(named("video-poster"))
         // As it is copied first, which needs no encoder.
         try sendTheRest(as: 0) {}

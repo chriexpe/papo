@@ -102,7 +102,7 @@ async fn call(client: &Client, server: &TestServer, loudest: &AtomicU16) -> Resu
     server
         .seed_voice_occupant(&channel, &OTHER.to_string(), false, true, false)
         .await;
-    let channel = channel.parse()?;
+    let (channel_id, channel) = (channel.clone(), channel.parse()?);
     let mut resources = session.subscribe_resources();
     within(async {
         while resources
@@ -141,16 +141,32 @@ async fn call(client: &Client, server: &TestServer, loudest: &AtomicU16) -> Resu
     ));
     call.bind_video(OTHER, VideoKind::Camera, screen.clone())?;
     call.set_video_interest(vec![target])?;
-    within(async {
-        loop {
-            if let Some(frame) = screen.take() {
-                assert_eq!(frame.size_px(), [320, 180]);
-                return Ok(());
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+    until_size(&screen, [320, 180]).await?;
+
+    // Their screen gets the track that the camera leaves, and still looks like a screen.
+    server
+        .seed_voice_occupant(&channel_id, &OTHER.to_string(), false, true, true)
+        .await;
+    server
+        .announce_voice_occupant(&channel_id, &OTHER.to_string())
+        .await;
+    let target = VideoTarget {
+        participant: OTHER,
+        kind: VideoKind::Screen,
+    };
+    let screen = Arc::new(CpuVideoDestination::new(
+        VideoDestinationId::from_raw(2),
+        target,
+    ));
+    until(&call, |now| {
+        now.participants
+            .iter()
+            .any(|person| person.device.is_some_and(|device| device.screen_sharing))
     })
     .await?;
+    call.bind_video(OTHER, VideoKind::Screen, screen.clone())?;
+    call.set_video_interest(vec![target])?;
+    until_size(&screen, [180, 320]).await?;
 
     call.set_camera(true)?;
     until(&call, |now| {
@@ -192,6 +208,22 @@ async fn until(call: &CallHandle, is_so: impl Fn(&CallSnapshot) -> bool) -> Resu
     })
     .await
     .map_err(|error| format!("{error}, last seen: {:?}", call.snapshot()).into())
+}
+
+/// The frames of the size before may still be on their way.
+async fn until_size(destination: &CpuVideoDestination, size_px: [u32; 2]) -> Result {
+    within(async {
+        loop {
+            if destination
+                .take()
+                .is_some_and(|frame| frame.size_px() == size_px)
+            {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
 }
 
 async fn within(work: impl Future<Output = Result>) -> Result {

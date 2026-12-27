@@ -88,7 +88,8 @@ import XCTest
 
     private func fillTheScreen() async throws {
         named("call-fullscreen").tap()
-        try see("a picture alone", named("call-alone-close"))
+        XCTAssert(named("call-alone").waitForExistence(timeout: patience), "it fills the screen")
+        keep("a picture alone")
         let close = named("call-alone-close").frame
         // XCTest goes on listing what is hidden, so only the picture tells that it went.
         try await Task.sleep(for: .seconds(3))
@@ -175,9 +176,13 @@ import XCTest
     }
 
     private func seeManyPeople(on server: LoopbackServer) async throws {
-        for member: UInt32 in 5...12 { try await server.seat(member, showsCamera: member < 8) }
-        try see("more people than fit", named("call-more-people"))
-        named("call-more-people").tap()
+        // With these everybody of the server is there.
+        for member: UInt32 in [0, 1, 5, 6, 7] {
+            try await server.seat(member, showsCamera: member > 4)
+        }
+        expect("the title counts them") { self.named("call-people").value as? String == "9" }
+        try await settle("everybody of the server in the call")
+        named("call-people").tap()
         try see("everybody in the call", row("call-person-row", saying: Self.first))
         closePanel()
         row("call-tile", saying: "sharing a screen").tap()

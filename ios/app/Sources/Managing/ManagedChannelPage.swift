@@ -94,16 +94,15 @@ private struct ManagedChannelPage: View {
     var body: some View {
         SettingsPage(name: channel.shownName) {
             Section {
-                row(.name(channel: channel.id), String(localized: "Name"), line: channel.shownName)
-                {
-                    panel = .name
-                }
-                .accessibilityIdentifier("channel-row-name")
+                row(
+                    .name(channel: channel.id), String(localized: "Name"), line: channel.shownName,
+                    identifier: "channel-row-name"
+                ) { panel = .name }
                 if !isCategory {
-                    row(.topic(channel: channel.id), String(localized: "Topic"), line: topicLine) {
-                        panel = .topic
-                    }
-                    .accessibilityIdentifier("channel-row-topic")
+                    row(
+                        .topic(channel: channel.id), String(localized: "Topic"), line: topicLine,
+                        identifier: "channel-row-topic"
+                    ) { panel = .topic }
                     category
                 }
             }
@@ -163,7 +162,8 @@ private struct ManagedChannelPage: View {
     }
 
     private func row(
-        _ part: ChannelChange.Part, _ name: String, line: String, act: @escaping () -> Void
+        _ part: ChannelChange.Part, _ name: String, line: String, identifier: String,
+        act: @escaping () -> Void
     ) -> some View {
         ChangeRow(part: part, saving: saving, account: account) {
             Button(action: act) {
@@ -171,6 +171,8 @@ private struct ManagedChannelPage: View {
                     name: name, line: line, icon: "edit", isChanging: channels.isChanging(part))
             }
             .buttonStyle(.plain)
+            // Around the whole row it would take the place of what the line of a failure is called.
+            .accessibilityIdentifier(identifier)
         }
         .disabled(channels.isChanging(part))
         .settingsRow()

@@ -44,7 +44,7 @@ import Testing
                 #expect(!account.blocks.contains(member))
 
                 _ = try await direct.list.open(with: member, from: account.session)
-                try await eventually { direct.ids.count == 2 }
+                try await eventually { Set(direct.ids) == Set(ids) }
             }
         }
     }

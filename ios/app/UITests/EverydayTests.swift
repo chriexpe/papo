@@ -1,6 +1,6 @@
 //! Someone who keeps their conversations in order: they mark a channel as read without opening it,
-//! look up who reacted, find an earlier message again, write to a person whom they find by name, and
-//! block people.
+//! look up who reacted, find an earlier message again, close a conversation, write to a person whom
+//! they find by name, and block people.
 
 import XCTest
 
@@ -24,6 +24,8 @@ import XCTest
         app.tabBars.firstMatch.buttons["Direct"].tap()
         try see("direct conversations", row("direct-row", saying: lia))
         try blockFromTheList()
+        try closeFromTheList()
+        // Which brings their conversation back, with all that was in it.
         try writeToSomebodyFoundByName()
         try blockInTheConversation()
 
@@ -33,18 +35,6 @@ import XCTest
         row("direct-row", saying: lia).tap()
         try see("conversation that the server refuses", named("blocked"))
         XCTAssertFalse(named("unblock").exists, "only the other person can change that")
-        named("back").tap()
-        try closeFromTheList()
-    }
-
-    private func closeFromTheList() throws {
-        let conversation = row("direct-row", saying: lia)
-        try see("conversation to close", conversation)
-        try choose(
-            "Close conversation", in: "menu with a way to close a conversation", of: conversation)
-        XCTAssert(
-            conversation.waitForNonExistence(timeout: patience), "a closed one leaves the list")
-        keep("conversation closed")
     }
 
     private func markAChannelAsRead(at server: LoopbackServer) async throws {
@@ -134,6 +124,16 @@ import XCTest
         XCTAssert(
             other.waitForNonExistence(timeout: patience), "whoever is blocked leaves the list")
         keep("one conversation is left")
+    }
+
+    private func closeFromTheList() throws {
+        let conversation = row("direct-row", saying: lia)
+        try see("conversation to close", conversation)
+        try choose(
+            "Close conversation", in: "menu with a way to close a conversation", of: conversation)
+        XCTAssert(
+            conversation.waitForNonExistence(timeout: patience), "a closed one leaves the list")
+        keep("conversation closed")
     }
 
     private func writeToSomebodyFoundByName() throws {

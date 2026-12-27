@@ -79,6 +79,21 @@ extension Journey {
         row("managing-page", saying: name).tap()
     }
 
+    /// Signs the owner in, and opens this page of the settings of their server.
+    func openSettings(of server: LoopbackServer, at page: String) async throws {
+        try await server.introducePeople()
+        try await server.makeOwner()
+        app.launch()
+        try signIn(at: server)
+        try openManagingPage(page)
+    }
+
+    func searchMembers(for words: String) {
+        write(words, in: named("member-search"))
+        // Without the keyboard there is room for who is found.
+        app.typeText("\n")
+    }
+
     /// Answers the question that stands before something is lost.
     func confirm(_ question: String) throws {
         try see(question, named("confirmation-action"))

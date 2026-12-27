@@ -31,6 +31,17 @@ impl VoiceCaller {
     }
 }
 
+/// Whose picture is on a track. The same one may be on another track once it was away.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PictureAssignment {
+    /// The CSRC its packets need to be let in.
+    pub csrc: u32,
+    /// User ID of who shows it.
+    pub publisher: String,
+    /// Their screen, and not their camera.
+    pub is_screen: bool,
+}
+
 /// What a caller sends to the media of its room. Has no `Debug`: SDP and candidates stay out of
 /// logs.
 #[non_exhaustive]
@@ -56,9 +67,8 @@ pub enum VoiceMediaEvent {
     Pictures {
         /// Who watches.
         caller: VoiceCaller,
-        /// For the track `papo-video-N` at `N`: the CSRC its packets need to be let in, none while
-        /// nobody's picture is on it.
-        assignments: Vec<Option<u32>>,
+        /// For the track `papo-video-N` at `N`: none while nobody's picture is on it.
+        assignments: Vec<Option<PictureAssignment>>,
     },
     /// The caller left or its socket closed.
     Left {

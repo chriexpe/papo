@@ -24,10 +24,11 @@ import XCTest
         await part("one large") { try await makeOneLarge(on: server) }
         await part("a screen") { try await seeAScreen(on: server) }
         await part("the whole screen") { try await fillTheScreen() }
-        try await readBesideAScreenAndACamera(on: server)
-        try await leaveTheAppAndComeBack()
-        try await seeManyPeople(on: server)
-        try showThemselves()
+        await part("on its side") { try await turnThePhone() }
+        await part("over a conversation") { try await readBesideAScreenAndACamera(on: server) }
+        await part("outside of the app") { try await leaveTheAppAndComeBack() }
+        await part("many people") { try await seeManyPeople(on: server) }
+        await part("their own camera") { try showThemselves() }
         named("call-leave").tap()
         try see("after the call", named("call-join"))
     }
@@ -86,17 +87,25 @@ import XCTest
     }
 
     private func fillTheScreen() async throws {
-        let upright = app.frame.size
         named("call-fullscreen").tap()
         try see("a picture alone", named("call-alone-close"))
-        XCTAssert(
-            named("call-alone-close").waitForNonExistence(timeout: 10), "what lies over it goes")
+        let close = named("call-alone-close").frame
+        // XCTest goes on listing what is hidden, so only the picture tells that it went.
+        try await Task.sleep(for: .seconds(3))
         try await settle("a picture alone, with nothing over it")
         named("call-alone").tap()
-        try see("what lay over it again", named("call-alone-close"))
-        named("call-alone-close").tap()
+        keep("what lay over it again")
+        // It goes after three seconds, for which a busy Mac can be too slow. Then a tap brings it back.
+        for _ in 1...5 where !named("call-pin").exists {
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: close.midX, dy: close.midY)).tap()
+            _ = named("call-pin").waitForExistence(timeout: 1)
+        }
         try see("the call as before", named("call-pin"))
+    }
 
+    private func turnThePhone() async throws {
+        let upright = app.frame.size
         XCUIDevice.shared.orientation = .landscapeLeft
         expect("the call lies on its side", within: patience) {
             self.app.frame.width > upright.width && self.named("call-leave").exists

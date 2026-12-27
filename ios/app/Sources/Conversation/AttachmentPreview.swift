@@ -13,19 +13,37 @@ enum AttachmentPreview {
     case sound(FfiWaveform?, lengthSeconds: Double)
 
     /// Nil for a file of any other kind, and for one that this iPhone cannot read. `maxPixels` is the
-    /// longer side's.
-    init?(of file: DraftAttachment, in composer: Composer, maxPixels: Int) async {
+    /// longer side's, and `cut` is what is done to a picture.
+    init?(
+        of file: DraftAttachment, cut: PictureCut?, in composer: Composer, maxPixels: Int
+    ) async {
         let preview: Self? =
             switch file.kindByName {
             case .video: await Self.film(file, in: composer, maxPixels: maxPixels)
             case .audio: await Self.sound(file, in: composer)
             // A picture can have any name.
             case .image, .gif, .file:
-                await Pictures.decode(composer.pictureData(of: file), maxPixels: maxPixels)
-                    .map(Self.picture)
+                await Self.picture(file, cut: cut, in: composer, maxPixels: maxPixels)
             }
         guard let preview else { return nil }
         self = preview
+    }
+
+    /// As it goes out. A part of it is drawn from a larger picture, to be as sharp as the whole.
+    private static func picture(
+        _ file: DraftAttachment, cut: PictureCut?, in composer: Composer, maxPixels: Int
+    ) async -> Self? {
+        guard let cut, let info = await composer.editablePicture(of: file)
+        else {
+            return await Pictures.decode(composer.pictureData(of: file), maxPixels: maxPixels)
+                .map(Self.picture)
+        }
+        let crop = PictureCrop(width: Int(info.width), height: Int(info.height), cut: cut)
+        let longerSide = Double(max(info.width, info.height))
+        let share = Double(max(crop.area.width, crop.area.height)) / longerSide
+        let wholePixels = min(Double(maxPixels) / share, longerSide, Double(Pictures.mostPixels))
+        return await Pictures.decode(composer.pictureData(of: file), maxPixels: Int(wholePixels))
+            .map { .picture($0.cut(as: crop, maxPixels: Double(maxPixels))) }
     }
 
     private static func film(

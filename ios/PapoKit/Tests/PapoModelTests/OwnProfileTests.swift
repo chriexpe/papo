@@ -155,7 +155,7 @@ import Testing
             let picture = try await account.session.choose(PickedFile(name: "a.png", bytes: file))
             #expect(picture.width == 400 && picture.height == 200)
 
-            var crop = PictureCrop(width: picture.width, height: picture.height, shape: 1)
+            var crop = PictureCrop(width: picture.width, height: picture.height, form: .fixed(1))
             crop.zoom(to: 2)
             crop.move(by: CGSize(width: 900, height: 900), inFrameOfWidth: 100)
             crop.turn()
@@ -181,7 +181,7 @@ import Testing
             // Larger than any other request that the server takes, as a photograph is.
             let file = Data.png(width: 600, height: 300) { x, y in .noise(x, y) }
             let picture = try await account.session.choose(PickedFile(name: "a.png", bytes: file))
-            let crop = PictureCrop(width: picture.width, height: picture.height, shape: 3)
+            let crop = PictureCrop(width: picture.width, height: picture.height, form: .fixed(3))
             try await own.carryOut(.banner(picture, crop))
             try await eventually { profile.facts?.bannerMedia != nil }
             let banner = try #require(profile.facts?.bannerMedia)

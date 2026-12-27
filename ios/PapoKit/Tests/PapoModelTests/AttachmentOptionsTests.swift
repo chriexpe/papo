@@ -187,6 +187,61 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aPictureGoesTurnedAndCutAlsoFromAStoredDraft() async throws {
+        try await withComposer { proof, session, writer in
+            let photo = try await writer.attached("photo.png", .grey(width: 40, height: 20))
+            let info = try #require(await writer.editablePicture(of: photo))
+            var crop = PictureCrop(width: Int(info.width), height: Int(info.height), cut: nil)
+            crop.turn()
+            crop.take(.wide)
+            var options = photo.options
+            options.pictureCut = crop.cut
+            writer.apply(options, to: photo)
+            await writer.saveNow()
+
+            let composer = try proof.composer(session)
+            await composer.load()
+            let restored = try #require(composer.draft.attachments.first)
+            #expect(restored.options.pictureCut == crop.cut)
+            let sent = try #require(await composer.sentFiles(in: session).first)
+            // All of the width that the turned picture has.
+            let id = try #require(sent.id)
+            let bytes = try await session.pictureData(.attachment(id: id))
+            #expect(bytes.pngSize == [20, 11])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aPictureThatCannotBeCutComesBackAndSaysWhy() async throws {
+        try await withComposer { _, _, composer in
+            let photo = try await composer.attached("photo.png", .brokenSidewaysPng)
+            var options = photo.options
+            options.pictureCut = PictureCut(quarterTurns: 1, area: nil)
+            composer.apply(options, to: photo)
+            composer.send()
+            try await eventually { composer.problem != nil }
+            #expect(composer.problem == .cutFailed)
+            #expect(composer.draft.attachments.map(\.id) == [photo.id])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func onlyAPictureThatStandsStillCanBeEdited() async throws {
+        try await withComposer { _, _, composer in
+            let text = try await composer.attached("notes.txt", Data("flour".utf8))
+            #expect(await composer.editablePicture(of: text) == nil)
+            let foreign = try await composer.attached("photo.heic", .heicHead)
+            #expect(await composer.editablePicture(of: foreign) == nil)
+            let moving = try await composer.attached("wave.gif", .movingGif)
+            #expect(await composer.editablePicture(of: moving) == nil)
+            #expect(await composer.canRemoveMetadata(from: moving), "the SDK can read it")
+            // Whatever it is called.
+            let named = try await composer.attached("photo.txt", .png)
+            #expect(await composer.editablePicture(of: named)?.width == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aFileThatWasTakenOutIsNotChangedAnyMore() async throws {
         try await withComposer { _, _, composer in
             let photo = try await composer.attached("a.png", .png)
@@ -205,4 +260,22 @@ extension Data {
         base64Encoded:
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAGmVYSWZNTQAqAAAACAABARIAAwAAAAEABgAAAAAAANZnS2kAAAAKSURBVG5vIHBpY3R1cmUe9FdlAAAAAElFTkSuQmCC"
     )!
+
+    fileprivate static func grey(width: Int, height: Int) -> Data {
+        png(width: width, height: height) { _, _ in .grey }
+    }
+
+    /// Two pictures of one pixel.
+    fileprivate static let movingGif: Data = {
+        let one = gif(shade: 0)
+        let picture = one[19..<one.count - 1]
+        return one[..<19] + picture + picture + [0x3B]
+    }()
+
+    /// Its width and height, as its head says them.
+    fileprivate var pngSize: [UInt32] {
+        [16, 20].map { start in
+            self[start..<start + 4].reduce(0) { $0 << 8 | UInt32($1) }
+        }
+    }
 }

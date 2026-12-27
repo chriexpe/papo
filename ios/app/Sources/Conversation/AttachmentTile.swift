@@ -52,8 +52,9 @@ struct AttachmentTile: View {
             Text(verbatim: file.name).font(.caption).truncationMode(.middle)
             HStack(spacing: 4) {
                 // Keeps its line while the size is unknown, so that the field does not grow once more.
-                Text(verbatim: file.size ?? " ")
-                    .accessibilityHidden(true, isEnabled: file.size == nil)
+                Text(verbatim: size ?? " ")
+                    .accessibilityHidden(true, isEnabled: size == nil)
+                if file.options.pictureCut != nil { mark("crop", "Edited") }
                 if file.options.isSpoiler { mark("eye-off", "Spoiler") }
                 if file.options.removesMetadata { mark("shield", "Without metadata") }
             }
@@ -64,6 +65,8 @@ struct AttachmentTile: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
     }
+
+    private var size: String? { file.size(with: file.options) }
 
     private func mark(_ icon: String, _ label: LocalizedStringKey) -> some View {
         Image(icon)

@@ -56,10 +56,10 @@ final class PictureEditing: Identifiable {
             file = try await Self.rewritten(file)
             chosen = try await session.choose(file)
         }
-        guard let image = await Pictures.decode(file.bytes, maxPixels: Self.mostPixels) else {
+        guard let image = await Pictures.decode(file.bytes, maxPixels: Pictures.mostPixels) else {
             throw ChosenPictureProblem.unreadable
         }
-        let crop = PictureCrop(width: chosen.width, height: chosen.height, shape: use.shape)
+        let crop = PictureCrop(width: chosen.width, height: chosen.height, form: .fixed(use.shape))
         return Opened(
             file: chosen, image: image, crop: crop, staysWhole: use.staysWhole(chosen))
     }
@@ -67,15 +67,11 @@ final class PictureEditing: Identifiable {
     /// The same picture in a format that the SDK can cut.
     @concurrent
     private nonisolated static func rewritten(_ file: PickedFile) async throws -> PickedFile {
-        guard let picture = await Pictures.decode(file.bytes, maxPixels: mostPixels),
+        guard let picture = await Pictures.decode(file.bytes, maxPixels: Pictures.mostPixels),
             let bytes = picture.jpegData(compressionQuality: 0.95)
         else { throw ChosenPictureProblem.unreadable }
         return PickedFile(name: file.name, bytes: bytes)
     }
-
-    /// Of the longer side. The frame shows a quarter of it at the least, about one pixel for each of
-    /// the screen's.
-    private nonisolated static let mostPixels = 4096
 }
 
 extension ChosenPictureProblem {

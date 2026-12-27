@@ -33,7 +33,7 @@ import Testing
             let file = Data.png(width: 300, height: 100) { x, y in .noise(x, y) }
             let picture = try await account.session.choose(PickedFile(name: "a.png", bytes: file))
             #expect(!picture.staysWholeAsEmoji)
-            let crop = PictureCrop(width: picture.width, height: picture.height, shape: 1)
+            let crop = PictureCrop(width: picture.width, height: picture.height, form: .fixed(1))
             try await account.emojiManagement.carryOut(.add(picture, crop, name: "noise"))
             try await eventually { account.emojis.all.map(\.name) == ["noise"] }
             let sent = try await account.session.pictureData(account.emojis.all[0].source)
@@ -65,7 +65,8 @@ import Testing
                     PickedFile(name: "a.gif", bytes: file))
                 #expect(picture.staysWholeAsEmoji == stays, "\(width)")
                 guard !stays else { continue }
-                let crop = PictureCrop(width: picture.width, height: picture.height, shape: 1)
+                let crop = PictureCrop(
+                    width: picture.width, height: picture.height, form: .fixed(1))
                 try await account.emojiManagement.carryOut(.add(picture, crop, name: "wide"))
                 try await eventually { account.emojis.all.map(\.name) == ["wide"] }
             }

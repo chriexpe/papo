@@ -88,6 +88,11 @@ extension Composer.Problem {
                 localized:
                     "Couldn’t remove the metadata of a file. Turn that off in its options, or take it out."
             )
+        case .cutFailed:
+            String(
+                localized:
+                    "Couldn’t apply your edits to a file. Undo them in its options, or take it out."
+            )
         case .unsettled:
             String(localized: "It’s not clear whether your message was queued")
         case .notRestored:

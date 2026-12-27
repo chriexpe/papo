@@ -1,6 +1,6 @@
-//! What a person decides about a file before it is sent: its name, whether others see it covered, and
-//! whether what it tells besides the picture or the sound goes. A value to try things out on: the file
-//! changes only when its composer applies it.
+//! What a person decides about a file before it is sent: its name, whether others see it covered,
+//! whether what it tells besides the picture or the sound goes, and which part of a picture is left. A
+//! value to try things out on: the file changes only when its composer applies it.
 
 import Foundation
 public import PapoFFI
@@ -12,6 +12,8 @@ public struct AttachmentOptions: Equatable, Sendable {
     public private(set) var ending: String
     /// Whether others see it only once they ask for it.
     public var isSpoiler = false
+    /// Nil for a picture that goes as it is, and for any other file.
+    public var pictureCut: PictureCut?
     /// Whether the place, the camera and all else that is not the picture or the sound stays here. The
     /// name goes too, since it can tell as much: the SDK sends such a file under a random one.
     public private(set) var removesMetadata = false
@@ -28,6 +30,7 @@ public struct AttachmentOptions: Equatable, Sendable {
     init(_ stored: FfiOutgoingAttachment) {
         self.init(name: stored.filename)
         isSpoiler = stored.spoiler
+        pictureCut = PictureCut(quarterTurns: stored.edit.quarterTurns, area: stored.edit.crop)
         isUndecided = stored.edit.anonymize == .whereSupported
         removesMetadata = stored.edit.anonymize != .off && !isUndecided
     }
@@ -70,6 +73,8 @@ public struct AttachmentOptions: Equatable, Sendable {
         edit.anonymize = isUndecided ? .whereSupported : removesMetadata ? .required : .off
         // The name that is shown is the one that goes.
         edit.randomNameChosen = removesMetadata
+        edit.quarterTurns = pictureCut?.quarterTurns ?? 0
+        edit.crop = pictureCut?.area
         return edit
     }
 
@@ -106,7 +111,7 @@ extension Composer {
             case .image, .media: true
             case .other, .unrecognized: false
             }
-        } catch let error as FfiOutgoingError where error.isAboutMetadata {
+        } catch let error as FfiOutgoingError where error.isAboutChanges {
             return true
         } catch {
             return nil
@@ -125,9 +130,8 @@ extension Composer {
 }
 
 extension FfiOutgoingError {
-    /// Whether a file could not be sent without its metadata, the only change that Papo makes to one
-    /// here.
-    var isAboutMetadata: Bool {
+    /// Whether a file could not be changed on its way out: its metadata taken away, or a part of it cut.
+    var isAboutChanges: Bool {
         switch self {
         case .Image, .Media: true
         default: false

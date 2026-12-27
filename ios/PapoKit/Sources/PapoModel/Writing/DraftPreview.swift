@@ -15,6 +15,15 @@ extension Composer {
         }
     }
 
+    /// A picture that can be cut and turned: one that does not move, in a format that the SDK writes.
+    /// Nil for any other file, and until the SDK has it.
+    public func editablePicture(of file: DraftAttachment) async -> FfiImageInfo? {
+        guard case .ready(let staged) = file.state,
+            let info = try? await session.inspectImage(source: staged), !info.animated
+        else { return nil }
+        return info
+    }
+
     /// A film from its beginning to its end. Nil for any other file, and until the SDK has it.
     public func film(of file: DraftAttachment) -> MediaReader? {
         guard case .ready(let staged) = file.state, file.kindByName == .video else { return nil }

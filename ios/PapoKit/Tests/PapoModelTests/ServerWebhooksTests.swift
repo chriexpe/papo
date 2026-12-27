@@ -100,7 +100,7 @@ import Testing
             let picture = FfiMediaSource.webhookAvatar(webhook: id)
             let file = Data.png(width: 200, height: 100) { x, y in .noise(x, y) }
             let chosen = try await account.session.choose(PickedFile(name: "a.png", bytes: file))
-            let crop = PictureCrop(width: chosen.width, height: chosen.height, shape: 1)
+            let crop = PictureCrop(width: chosen.width, height: chosen.height, form: .fixed(1))
             try await webhooks.carryOut(WebhookChange(.picture(chosen, crop), of: id))
             #expect(try await !account.session.pictureData(picture).isEmpty)
             try await webhooks.carryOut(WebhookChange(.noPicture, of: id))

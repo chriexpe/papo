@@ -20,6 +20,8 @@ public final class Composer {
         case unsettled
         /// As `notQueued`, because a file cannot be sent without its metadata.
         case metadataStays
+        /// As `notQueued`, because a file cannot be cut as it was asked for.
+        case cutFailed
         /// The held messages could not go back in front of what is written now.
         case notRestored
     }
@@ -238,8 +240,9 @@ public final class Composer {
         } catch FfiComposerError.Rejected(disposition: .notAdmitted, reason: _) {
             return .notAdmitted
         } catch {
-            if case FfiComposerError.Rejected(_, let reason) = error, reason.isAboutMetadata {
-                refusal = .metadataStays
+            if case FfiComposerError.Rejected(_, let reason) = error, reason.isAboutChanges {
+                let isCut = sent.draft.attachments.contains { $0.options.pictureCut != nil }
+                refusal = isCut ? .cutFailed : .metadataStays
             }
             return try? await session.outgoing().reconcileAdmission(localId: sent.localId)
         }

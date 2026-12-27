@@ -7,6 +7,8 @@ import SwiftUI
 struct AttachmentFace: View {
     let file: DraftAttachment
     let composer: Composer
+    /// Those of the file, unless others are being tried out.
+    var options: AttachmentOptions?
     /// The longer side in points of the largest picture that is drawn.
     let pictureSide: CGFloat
 
@@ -33,15 +35,23 @@ struct AttachmentFace: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: file.isThere) {
+        .task(id: Subject(isThere: file.isThere, cut: cut)) {
             guard file.isThere else { return }
             let preview = await AttachmentPreview(
-                of: file, in: composer, maxPixels: Int(pictureSide * scale))
+                of: file, cut: cut, in: composer, maxPixels: Int(pictureSide * scale))
             guard !Task.isCancelled else { return }
             self.preview = preview
             isKnown = true
         }
     }
+
+    /// What another picture is drawn for.
+    private struct Subject: Equatable {
+        let isThere: Bool
+        let cut: PictureCut?
+    }
+
+    private var cut: PictureCut? { (options ?? file.options).pictureCut }
 
     private func film(_ image: UIImage, _ lengthSeconds: Double?) -> some View {
         DrawnPicture(image: image, fit: .fill)
@@ -94,8 +104,10 @@ extension DraftAttachment {
         if case .ready = state { true } else { false }
     }
 
-    /// Nil until the file was fetched.
-    var size: String? {
-        sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
+    /// In bytes, or in pixels for a part that is still to be cut out, whose bytes nobody knows yet. Nil
+    /// until the file was fetched.
+    func size(with options: AttachmentOptions) -> String? {
+        if let area = options.pictureCut?.area { return "\(area.width) × \(area.height)" }
+        return sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
     }
 }

@@ -2876,6 +2876,16 @@
         }
       }
     },
+    "Couldn’t apply your edits to a file. Undo them in its options, or take it out." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para aplicar suas edições em um arquivo. Desfaça nas opções dele ou tire o arquivo."
+          }
+        }
+      }
+    },
     "Couldn’t ban this person." : {
       "localizations" : {
         "pt-BR" : {
@@ -4284,6 +4294,16 @@
         }
       }
     },
+    "Edit image" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar imagem"
+          }
+        }
+      }
+    },
     "Edit your profile" : {
       "comment" : "VoiceOver: what a tap on the own profile card leads to",
       "localizations" : {
@@ -4291,6 +4311,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar o seu perfil"
+          }
+        }
+      }
+    },
+    "Edited" : {
+      "comment" : "Mark on a file that is cut or turned before it is sent",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editado"
           }
         }
       }
@@ -4658,6 +4689,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Floresta"
+          }
+        }
+      }
+    },
+    "Free" : {
+      "comment" : "Shape of a crop: any",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livre"
           }
         }
       }
@@ -6415,6 +6457,16 @@
         }
       }
     },
+    "Narrower" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais estreito"
+          }
+        }
+      }
+    },
     "Neutral" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -7367,6 +7419,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ordem"
+          }
+        }
+      }
+    },
+    "Original" : {
+      "comment" : "Shape of a crop: the picture’s own",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original"
           }
         }
       }
@@ -8375,6 +8438,17 @@
         }
       }
     },
+    "Reset" : {
+      "comment" : "Undoes every change to a picture",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redefinir"
+          }
+        }
+      }
+    },
     "Restore message" : {
       "localizations" : {
         "pt-BR" : {
@@ -8972,6 +9046,17 @@
         }
       }
     },
+    "Shape" : {
+      "comment" : "Of a crop",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato"
+          }
+        }
+      }
+    },
     "Share" : {
       "comment" : "Opens iOS’s sheet that hands a picture to somebody else",
       "localizations" : {
@@ -9030,6 +9115,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "compartilhando a tela"
+          }
+        }
+      }
+    },
+    "Shorter" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais baixo"
           }
         }
       }
@@ -9450,6 +9545,17 @@
         }
       }
     },
+    "Square" : {
+      "comment" : "Shape of a crop",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quadrado"
+          }
+        }
+      }
+    },
     "Start one with “New message”, or from someone’s profile." : {
       "comment" : "Under “No direct messages yet”",
       "localizations" : {
@@ -9582,6 +9688,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tirar %1$@ de %2$@"
+          }
+        }
+      }
+    },
+    "Taller" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais alto"
           }
         }
       }
@@ -10941,6 +11057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inteiro"
+          }
+        }
+      }
+    },
+    "Wider" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais largo"
           }
         }
       }

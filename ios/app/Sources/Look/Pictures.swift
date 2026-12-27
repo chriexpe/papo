@@ -29,6 +29,10 @@ final class Pictures {
         }
     }
 
+    /// Of the longer side of a picture that is cut by hand. The frame shows a quarter of it at the
+    /// least, about one pixel for each of the screen's.
+    nonisolated static let mostPixels = 4096
+
     private let decoded = NSCache<Key, UIImage>()
     private var loading: [Request: Task<UIImage?, Never>] = [:]
 

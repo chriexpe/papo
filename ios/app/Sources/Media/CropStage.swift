@@ -1,18 +1,21 @@
 //! A picture behind the frame that cuts it: what is outside is dimmed, and the fingers move the picture
-//! and not the frame. Where it may go is `PictureCrop`'s.
+//! and not the frame, but for the corners of a free one. Where either may go is `PictureCrop`'s.
 
 import PapoModel
 import SwiftUI
 
 struct CropStage: View {
     let image: UIImage
-    /// What it becomes, which gives the frame its corners.
-    let use: PictureUse
+    /// Of a frame of this width, as what the picture becomes has them.
+    var cornerRadius: (CGFloat) -> CGFloat = { _ in 0 }
     @Binding var crop: PictureCrop
 
     /// How far a finger went. Nil while none is down, also when iOS takes the touch away.
     @GestureState private var dragged: CGSize? = nil
     @GestureState private var pinched: Pinch? = nil
+    /// Tells also when iOS takes the touch away, which ends the pull like the finger does.
+    @GestureState private var isPulling = false
+    @State private var pull: Pull?
 
     /// Between the frame and the edges of the stage.
     private static let rim: CGFloat = 28
@@ -24,45 +27,67 @@ struct CropStage: View {
         let place: CGPoint
     }
 
+    private struct Pull {
+        let corner: CropCorner
+        let way: CGSize
+    }
+
     var body: some View {
         GeometryReader { stage in
-            let frame = frame(in: stage.size)
+            // The picture stays with this one while a corner is pulled.
+            let resting = frame(in: stage.size)
+            let frame = pulled(resting)
             ZStack {
-                shownPicture(frame.width)
+                PlacedPicture(image: image, crop: crop, frameWidth: resting.width)
                 shade(stage.size, around: frame)
-                RoundedRectangle(cornerRadius: corners(frame), style: .continuous)
+                RoundedRectangle(cornerRadius: cornerRadius(frame.width), style: .continuous)
                     .strokeBorder(.white, lineWidth: 2)
                     .frame(width: frame.width, height: frame.height)
-                if dragged != nil || pinched != nil {
+                    .position(x: frame.midX, y: frame.midY)
+                if dragged != nil || pinched != nil || pull != nil {
                     Thirds()
                         .stroke(.white.opacity(0.4), lineWidth: 1)
                         .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX, y: frame.midY)
                 }
             }
             .frame(width: stage.size.width, height: stage.size.height)
             .clipped()
             .contentShape(.rect)
             .gesture(drag.simultaneously(with: pinch))
+            .overlay {
+                if crop.form == .free { corners(of: frame, restingWidth: resting.width) }
+            }
             .onChange(of: dragged) { before, now in
                 // A finger that stays down after a pinch goes on from where it is.
                 guard let now, pinched == nil else { return }
                 let before = before ?? .zero
                 let way = CGSize(
                     width: now.width - before.width, height: now.height - before.height)
-                crop.move(by: way, inFrameOfWidth: frame.width)
+                crop.move(by: way, inFrameOfWidth: resting.width)
             }
             .onChange(of: pinched) { before, now in
                 guard let now else { return }
-                let place = CGPoint(x: now.place.x - frame.midX, y: now.place.y - frame.midY)
+                let place = CGPoint(x: now.place.x - resting.midX, y: now.place.y - resting.midY)
                 crop.zoom(
                     to: crop.zoom * now.factor / (before?.factor ?? 1), around: place,
-                    inFrameOfWidth: frame.width)
+                    inFrameOfWidth: resting.width)
+            }
+            .onChange(of: isPulling) {
+                guard !isPulling, let pull else { return }
+                withAnimation(.snappy) {
+                    crop.pull(pull.corner, by: pull.way, inFrameOfWidth: resting.width)
+                    self.pull = nil
+                }
             }
             .accessibilityElement()
             .accessibilityLabel("Crop area")
             .accessibilityValue(Text(verbatim: crop.zoomInWords))
             .accessibilityHint("The actions move the picture.")
-            .accessibilityActions { moves(frame.size) }
+            .accessibilityActions {
+                moves(resting.size)
+                if crop.form == .free { sizes(resting.size) }
+            }
             .accessibilityIdentifier("crop-area")
         }
     }
@@ -73,29 +98,47 @@ struct CropStage: View {
     private func frame(in stage: CGSize) -> CGRect {
         let room = CGSize(
             width: max(stage.width - 2 * Self.rim, 1), height: max(stage.height - 2 * Self.rim, 1))
-        let width = min(room.width, room.height * use.shape)
-        let height = width / use.shape
+        let width = min(room.width, room.height * crop.shape)
+        let height = width / crop.shape
         return CGRect(
             x: (stage.width - width) / 2, y: (stage.height - height) / 2, width: width,
             height: height)
     }
 
-    private func corners(_ frame: CGRect) -> CGFloat { use.cornerRadius(frame.width) }
-
-    private func shownPicture(_ frameWidth: CGFloat) -> some View {
-        PlacedPicture(image: image, crop: crop, frameWidth: frameWidth)
+    /// Where a frame that rests here is while one of its corners is pulled.
+    private func pulled(_ resting: CGRect) -> CGRect {
+        guard let pull else { return resting }
+        return crop.pulled(pull.corner, by: pull.way, inFrameOfWidth: resting.width)
+            .offsetBy(dx: resting.minX, dy: resting.minY)
     }
 
     private func shade(_ stage: CGSize, around frame: CGRect) -> some View {
         Path { path in
             path.addRect(CGRect(origin: .zero, size: stage))
             path.addRoundedRect(
-                in: frame, cornerSize: CGSize(width: corners(frame), height: corners(frame)),
+                in: frame,
+                cornerSize: CGSize(
+                    width: cornerRadius(frame.width), height: cornerRadius(frame.width)),
                 style: .continuous)
         }
         .fill(.black.opacity(0.55), style: FillStyle(eoFill: true))
         // Else it is as large as the picture, which reaches over the stage, and does not fit the frame.
         .frame(width: stage.width, height: stage.height)
+    }
+
+    private func corners(of frame: CGRect, restingWidth: CGFloat) -> some View {
+        ForEach(CropCorner.allCases, id: \.self) { corner in
+            CornerMark(corner: corner)
+                .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                .frame(width: 20, height: 20)
+                .frame(width: 48, height: 48)
+                .contentShape(.rect)
+                .gesture(pulling(corner))
+                .position(
+                    x: corner.isLeft ? frame.minX + 9 : frame.maxX - 9,
+                    y: corner.isUpper ? frame.minY + 9 : frame.maxY - 9)
+        }
+        .accessibilityHidden(true)
     }
 
     // MARK: - Moving
@@ -112,6 +155,13 @@ struct CropStage: View {
             }
     }
 
+    private func pulling(_ corner: CropCorner) -> some Gesture {
+        // The corner goes along with the finger, so that its own space would move under it.
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .onChanged { pull = Pull(corner: corner, way: $0.translation) }
+            .updating($isPulling) { _, isPulling, _ in isPulling = true }
+    }
+
     /// For VoiceOver, in steps of a tenth of the frame.
     @ViewBuilder private func moves(_ frame: CGSize) -> some View {
         Button("Move up") { move(right: 0, down: -0.1, frame) }
@@ -120,10 +170,39 @@ struct CropStage: View {
         Button("Move right") { move(right: 0.1, down: 0, frame) }
     }
 
+    /// The same for the size of a free frame, whose lower right corner moves.
+    @ViewBuilder private func sizes(_ frame: CGSize) -> some View {
+        Button("Narrower") { pull(right: -0.1, down: 0, frame) }
+        Button("Wider") { pull(right: 0.1, down: 0, frame) }
+        Button("Shorter") { pull(right: 0, down: -0.1, frame) }
+        Button("Taller") { pull(right: 0, down: 0.1, frame) }
+    }
+
+    private func pull(right: Double, down: Double, _ frame: CGSize) {
+        crop.pull(
+            .lowerRight, by: CGSize(width: right * frame.width, height: down * frame.height),
+            inFrameOfWidth: frame.width)
+    }
+
     private func move(right: Double, down: Double, _ frame: CGSize) {
         crop.move(
             by: CGSize(width: right * frame.width, height: down * frame.height),
             inFrameOfWidth: frame.width)
+    }
+}
+
+/// The two sides of a frame that meet in one of its corners.
+private struct CornerMark: Shape {
+    let corner: CropCorner
+
+    nonisolated func path(in frame: CGRect) -> Path {
+        let x = corner.isLeft ? frame.minX : frame.maxX
+        let y = corner.isUpper ? frame.minY : frame.maxY
+        return Path { path in
+            path.move(to: CGPoint(x: corner.isLeft ? frame.maxX : frame.minX, y: y))
+            path.addLine(to: CGPoint(x: x, y: y))
+            path.addLine(to: CGPoint(x: x, y: corner.isUpper ? frame.maxY : frame.minY))
+        }
     }
 }
 

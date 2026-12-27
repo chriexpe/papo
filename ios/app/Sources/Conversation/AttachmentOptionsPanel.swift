@@ -1,5 +1,6 @@
-//! The panel "Attachment options": what a file is called, whether it is covered, and whether its
-//! metadata goes with it. The file changes only with the button that applies all of it.
+//! The panel "Attachment options": what a file is called, whether it is covered, whether its metadata
+//! goes with it, and the way to the page that edits it. The file changes only with the button that
+//! applies all of it.
 
 import PapoFFI
 import PapoModel
@@ -13,6 +14,9 @@ struct AttachmentOptionsPanel: View {
     @State private var options: AttachmentOptions
     /// Unknown until the SDK looked through the file.
     @State private var canRemoveMetadata = false
+    /// Nil for what cannot be edited, and until the SDK looked through the file.
+    @State private var picture: FfiImageInfo?
+    @State private var isEditing = false
     @FocusState private var isTyping: Bool
 
     init(file: DraftAttachment, composer: Composer) {
@@ -28,6 +32,7 @@ struct AttachmentOptionsPanel: View {
                     heading
                     name
                     switches
+                    if picture != nil { editButton }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
@@ -44,6 +49,13 @@ struct AttachmentOptionsPanel: View {
             }
         }
         .task { canRemoveMetadata = await composer.canRemoveMetadata(from: file) }
+        .task { picture = await composer.editablePicture(of: file) }
+        .fullScreenCover(isPresented: $isEditing) {
+            if let picture {
+                AttachmentPictureEditor(
+                    file: file, composer: composer, picture: picture, cut: $options.pictureCut)
+            }
+        }
     }
 
     private func apply() {
@@ -53,13 +65,13 @@ struct AttachmentOptionsPanel: View {
 
     private var heading: some View {
         HStack(spacing: 12) {
-            AttachmentFace(file: file, composer: composer, pictureSide: 96)
+            AttachmentFace(file: file, composer: composer, options: options, pictureSide: 96)
                 .frame(width: 64, height: 64)
                 .background(Color.papoTile)
                 .clipShape(.rect(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: options.name).font(.subheadline.weight(.medium)).lineLimit(2)
-                if let size = file.size {
+                if let size = file.size(with: options) {
                     Text(verbatim: size).font(.caption).foregroundStyle(Color.papoMuted)
                 }
             }
@@ -103,6 +115,26 @@ struct AttachmentOptionsPanel: View {
         }
         .padding(.horizontal, 16)
         .background(Color.papoField, in: .rect(cornerRadius: 24, style: .continuous))
+    }
+
+    private var editButton: some View {
+        Button {
+            isTyping = false
+            isEditing = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(decorative: "crop")
+                Text("Edit image")
+                Spacer()
+                Image(decorative: "chevron-right").foregroundStyle(Color.papoMuted)
+            }
+            .frame(minHeight: 52)
+            .padding(.horizontal, 16)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .background(Color.papoField, in: .rect(cornerRadius: 24, style: .continuous))
+        .accessibilityIdentifier("edit-attachment")
     }
 
     private var removesMetadata: Binding<Bool> {

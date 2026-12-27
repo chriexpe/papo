@@ -80,14 +80,22 @@ pub(super) fn run(pipeline: &Owned, limits: &Limits<'_>) -> Result<(), ExportFai
         {
             return Err(ExportFailure::Io(ErrorKind::QuotaExceeded));
         }
-        let Some(message) =
-            bus.timed_pop_filtered(POLL, &[gst::MessageType::Eos, gst::MessageType::Error])
-        else {
+        let Some(message) = bus.timed_pop_filtered(
+            POLL,
+            &[
+                gst::MessageType::Eos,
+                gst::MessageType::Error,
+                gst::MessageType::Warning,
+            ],
+        ) else {
             continue;
         };
         match message.view() {
             gst::MessageView::Eos(_) => break,
             gst::MessageView::Error(error) => return Err(failure(&error.error())),
+            gst::MessageView::Warning(_) if loses_frames(&message) => {
+                return Err(ExportFailure::Failed);
+            }
             _ => {}
         }
     }
@@ -106,6 +114,17 @@ pub(super) fn run(pipeline: &Owned, limits: &Limits<'_>) -> Result<(), ExportFai
         return Err(ExportFailure::OverLimit);
     }
     Ok(())
+}
+
+/// Whether a warning says that frames are missing from the output: Apple's encoder only warns
+/// when the system takes it away, as from an app in the background, and goes on without what it
+/// held.
+fn loses_frames(warning: &gst::Message) -> bool {
+    warning
+        .src()
+        .and_then(|source| source.downcast_ref::<gst::Element>())
+        .and_then(gst::Element::factory)
+        .is_some_and(|factory| factory.name().starts_with("vtenc_"))
 }
 
 /// The first error a pipeline that refused to start posted.

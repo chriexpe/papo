@@ -4146,6 +4146,16 @@
         }
       }
     },
+    "Cut exactly here" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cortar exatamente aqui"
+          }
+        }
+      }
+    },
     "Date" : {
       "localizations" : {
         "pt-BR" : {
@@ -4766,6 +4776,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos os outros"
+          }
+        }
+      }
+    },
+    "Exact cut · re-encoded" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corte exato · recodificado"
           }
         }
       }
@@ -5622,6 +5642,16 @@
         }
       }
     },
+    "It can begin right there once “Remove metadata” is on." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ele pode começar bem ali com “Remover metadados” ligado."
+          }
+        }
+      }
+    },
     "It leaves the server’s emoji. Messages that have it may no longer show it." : {
       "localizations" : {
         "pt-BR" : {
@@ -5638,6 +5668,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os canais dela ficam, fora de qualquer categoria."
+          }
+        }
+      }
+    },
+    "Its colours (HDR) would change if it began right there." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As cores dele (HDR) mudariam se começasse bem ali."
           }
         }
       }
@@ -8358,6 +8398,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Na fila · salva neste aparelho"
+          }
+        }
+      }
+    },
+    "Re-encodes the video once" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recodifica o vídeo uma vez"
           }
         }
       }

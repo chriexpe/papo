@@ -2,8 +2,10 @@
 //! range, cut exactly after decoding (shifted so the output starts at zero), then converted and
 //! encoded into the muxer, or into a fake sink in a two-pass encode's analysis pass.
 //!
-//! Owns the branches and the encoders' settings. The pipeline and its passes are `encode`'s.
+//! Owns the branches. The video encoder and its settings are `encoder`'s; the pipeline and its
+//! passes are `encode`'s.
 
+use super::encoder::Encoding;
 use crate::cut::{Cut, Window};
 use crate::elements::{self, BranchError};
 use crate::gate;
@@ -11,29 +13,14 @@ use crate::pipeline;
 use crate::streams::StreamKind;
 use gstreamer as gst;
 use gstreamer::prelude::*;
-use papo_sdk::{EncodeSettings, ExportProgress, VideoRate};
-
-/// x264's encoding threads: a phone keeps the rest for the interface (peak memory grows with
-/// each, measured at about 390 MiB at 1080p with four).
-const X264_THREADS: u32 = 4;
-
-/// x264's lookahead, in frames: its default (40) doubles the frames held at 1080p.
-const X264_LOOKAHEAD_FRAMES: i32 = 20;
-
-/// The highest constant quality x264 takes (its `quantizer` range).
-const X264_MOST_QUANTIZER: u32 = 50;
-
-/// The highest bitrate x264 takes, in kilobits a second.
-const X264_MOST_KBPS: u32 = 2_048_000;
+use papo_sdk::{EncodeSettings, ExportProgress};
 
 /// What each stream's branch is built with.
 pub(super) struct Branches {
     pub(super) window: Window,
     pub(super) settings: EncodeSettings,
-    /// The coded size to encode at.
-    pub(super) size: (u32, u32),
-    /// x264's statistics base path, in scratch.
-    pub(super) stats: String,
+    /// How the video is encoded.
+    pub(super) video: Encoding,
     /// Which pass, from 0, of `passes`.
     pub(super) pass: u64,
     pub(super) passes: u64,
@@ -63,7 +50,7 @@ impl Branches {
         let decoded = self.decoded(bin, pad, true)?;
         let convert = elements::make("videoconvert")?;
         let scale = elements::make("videoscale")?;
-        let (width, height) = self.size;
+        let (width, height) = self.video.size;
         let raw: gst::Caps = format!(
             "video/x-raw, format=I420, width={width}, height={height}, pixel-aspect-ratio=1/1"
         )
@@ -71,7 +58,7 @@ impl Branches {
         let raw_filter = gst::ElementFactory::make("capsfilter")
             .property("caps", &raw)
             .build()?;
-        let encoder = self.x264()?;
+        let encoder = self.video.element(self.analysis())?;
         let profile = gst::ElementFactory::make("capsfilter")
             .property("caps", "video/x-h264, profile=high".parse::<gst::Caps>()?)
             .build()?;
@@ -207,28 +194,6 @@ impl Branches {
         let shift = i64::try_from(self.window.start_ns).unwrap_or(i64::MAX);
         into.set_offset(-shift);
         Ok(())
-    }
-
-    fn x264(&self) -> Result<gst::Element, BranchError> {
-        let encoder = elements::make("x264enc")?;
-        encoder.set_property("threads", X264_THREADS);
-        encoder.set_property("rc-lookahead", X264_LOOKAHEAD_FRAMES);
-        encoder.set_property_from_str("speed-preset", "medium");
-        match self.settings.video {
-            VideoRate::TwoPass { bps } => {
-                let kbps = u32::try_from(bps.div_ceil(1_000)).unwrap_or(u32::MAX);
-                encoder.set_property("bitrate", kbps.clamp(1, X264_MOST_KBPS));
-                encoder
-                    .set_property_from_str("pass", if self.analysis() { "pass1" } else { "pass2" });
-                encoder.set_property("multipass-cache-file", &self.stats);
-            }
-            VideoRate::Quality { crf } => {
-                encoder.set_property_from_str("pass", "qual");
-                encoder.set_property("quantizer", u32::from(crf).min(X264_MOST_QUANTIZER));
-            }
-            _ => return Err(BranchError::Unsupported("an unknown rate control")),
-        }
-        Ok(encoder)
     }
 }
 

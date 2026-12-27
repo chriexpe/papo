@@ -16,6 +16,8 @@ public struct AttachmentOptions: Equatable, Sendable {
     public var pictureCut: PictureCut?
     /// Nil for a sound or a film that goes from its beginning to its end, and for any other file.
     public var kept: FfiTrimRange?
+    /// Whether a film is encoded again so that `kept` begins right where it says.
+    public var isCutExact = false
     /// Whether the place, the camera and all else that is not the picture or the sound stays here. The
     /// name goes too, since it can tell as much: the SDK sends such a file under a random one.
     public private(set) var removesMetadata = false
@@ -34,6 +36,7 @@ public struct AttachmentOptions: Equatable, Sendable {
         isSpoiler = stored.spoiler
         pictureCut = PictureCut(quarterTurns: stored.edit.quarterTurns, area: stored.edit.crop)
         kept = stored.edit.trim
+        isCutExact = stored.edit.cut == .exact
         isUndecided = stored.edit.anonymize == .whereSupported
         removesMetadata = stored.edit.anonymize != .off && !isUndecided
     }
@@ -82,6 +85,7 @@ public struct AttachmentOptions: Equatable, Sendable {
         edit.quarterTurns = pictureCut?.quarterTurns ?? 0
         edit.crop = pictureCut?.area
         edit.trim = kept
+        edit.cut = kept != nil && isCutExact ? .exact : .lossless
         return edit
     }
 

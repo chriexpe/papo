@@ -15,7 +15,7 @@
 //! The budget arithmetic and the resolution ladder are ported from `DeepShrink` (`budget`,
 //! `ladder`; MIT, see their headers).
 
-pub use automatic::{NotCompacted, is_large};
+pub use automatic::{NotCompacted, is_large, ordinary_bps};
 pub use fit::{audio_bytes, correct};
 use frame_rate::chosen_frame_rate;
 pub use frame_rate::frame_rate_cap;

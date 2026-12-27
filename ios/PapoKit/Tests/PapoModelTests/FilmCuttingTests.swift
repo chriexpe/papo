@@ -9,12 +9,13 @@ import Testing
     /// Runs `body` with a film of fifteen seconds in the message's field, with a keyframe every five. Every
     /// try to cut it fails.
     private func withFilm(
-        copyable: Bool = true,
+        copyable: Bool = true, encodes: Bool = false,
         _ body: @MainActor (FfiProductionProof, Composer, DraftAttachment) async throws -> Void
     ) async throws {
         let open: OpenProof = { directory, config, store in
             try .openWithVideoFacts(
-                directory: directory, config: config, store: store, copyable: copyable)
+                directory: directory, config: config, store: store, copyable: copyable,
+                encodes: encodes)
         }
         try await withProof(open: open) { proof in
             let session = try await proof.login(server: .primary)
@@ -26,16 +27,20 @@ import Testing
         }
     }
 
-    private func cutting(copyable: Bool = true) async throws -> AttachmentCutting? {
+    private func cutting(
+        copyable: Bool = true, encodes: Bool = false
+    ) async throws -> AttachmentCutting? {
         var cutting: AttachmentCutting?
-        try await withFilm(copyable: copyable) { _, composer, film in
+        try await withFilm(copyable: copyable, encodes: encodes) { _, composer, film in
             cutting = await composer.cutting(of: film)
         }
         return cutting
     }
 
-    private func film() async throws -> FilmCutting {
-        guard case .film(let film) = try await cutting() else { throw NeverHappened(line: #line) }
+    private func film(copyable: Bool = true, encodes: Bool = false) async throws -> FilmCutting {
+        guard case .film(let film) = try await cutting(copyable: copyable, encodes: encodes) else {
+            throw NeverHappened(line: #line)
+        }
         return film
     }
 
@@ -65,6 +70,40 @@ import Testing
         let film = try await film()
         #expect(film.isPossible(range(5, 6)))
         #expect(!film.isPossible(FfiTrimRange(startUs: 5_000_000, endUs: 5_050_000)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFilmBeginsRightAtTheChosenStartWhereItIsEncodedAgain() async throws {
+        #expect(try await !film().offersExact(range(7, 12)), "this device cannot encode")
+        var film = try await film(encodes: true)
+        #expect(film.offersExact(range(7, 12)) && film.obstacle(range(7, 12)) == nil)
+        #expect(!film.offersExact(range(5, 12)), "it begins there without that")
+        film.isExact = true
+        #expect(film.earlierStartUs(of: range(7, 12)) == nil && film.isPossible(range(7, 12)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aFilmThatCannotBeCopiedIsEncodedAgainWhereThatIsPossible() async throws {
+        var film = try await film(copyable: false, encodes: true)
+        #expect(!film.canBeCopied && !film.offersExact(range(5, 10)), "there is no choice")
+        #expect(!film.isPossible(range(5, 10)))
+        film.isExact = true
+        #expect(film.isPossible(range(5, 10)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func anExactCutIsStoredWithTheDraft() async throws {
+        try await withFilm(encodes: true) { proof, composer, film in
+            var options = film.options
+            options.kept = range(7, 12)
+            options.isCutExact = true
+            composer.apply(options, to: film)
+            #expect(film.options.applied(to: defaultAttachmentEdit()).cut == .exact)
+            await composer.saveNow()
+            let later = try proof.composer(composer.session)
+            await later.load()
+            #expect(later.draft.attachments.first?.options.isCutExact == true)
+        }
     }
 
     @Test(.timeLimit(.minutes(1)))

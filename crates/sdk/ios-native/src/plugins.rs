@@ -77,7 +77,7 @@ plugins!(
     gst_plugin_dtls_register,
     gst_plugin_isomp4_register,
     gst_plugin_level_register,
-    // Decodes the beginning of what was cut, to check it.
+    // Decodes what is encoded again, and the beginning of what was cut, to check it.
     gst_plugin_libav_register,
     gst_plugin_matroska_register,
     gst_plugin_mpg123_register,
@@ -97,6 +97,8 @@ plugins!(
     // The pictures of the other side in the app's tests.
     #[cfg(feature = "integration-proof")]
     gst_plugin_videotestsrc_register,
+    // Encodes the sound of the films that are encoded again.
+    gst_plugin_voaacenc_register,
     gst_plugin_volume_register,
     gst_plugin_vpx_register,
     gst_plugin_webrtc_register,

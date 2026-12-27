@@ -1,14 +1,15 @@
 //! A re-encode: the video stream and every audio stream, decoded with `FFmpeg`'s decoders from
 //! the keyframe before the range, kept exactly inside it (frames sooner than the cap allows
 //! dropped, never duplicated; audio clipped to the sample), scaled to the shorter side asked
-//! with square pixels, and written as x264 H.264 High 8-bit 4:2:0 and AAC in MP4 with its index
-//! first. A size goal runs two passes, the first writing only x264's statistics into scratch;
-//! quality is one pass.
+//! with square pixels, and written as H.264 High 8-bit 4:2:0 and AAC in MP4 with its index
+//! first. With x264 a size goal runs two passes, the first writing only its statistics into
+//! scratch; everything else is one pass.
 //!
-//! Owns the encode's passes and pipeline. Each stream's branch is `branches`'; the cut is
-//! `cut`'s; the limits and the run are `pipeline`'s.
+//! Owns the encode's passes and pipeline. Each stream's branch is `branches`'; the video
+//! encoder is `encoder`'s; the cut is `cut`'s; the limits and the run are `pipeline`'s.
 
 mod branches;
+mod encoder;
 
 use super::cut::Window;
 use super::elements::{self, BranchError};
@@ -16,14 +17,20 @@ use super::pipeline::{self, ByteCeiling, Limits, Owned};
 use super::probe::Probe;
 use super::streams::StreamKind;
 use branches::Branches;
+use encoder::{Encoding, VideoEncoder};
 use gstreamer::prelude::*;
-use papo_sdk::{EncodeSettings, ExportFailure, ExportJob, ExportProgress, ExportStop, VideoRate};
+use papo_sdk::{EncodeSettings, ExportFailure, ExportJob, ExportProgress, ExportStop};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// The x264 statistics base name in scratch; x264 adds `.mbtree` and temporary suffixes.
 const STATS_NAME: &str = "x264-stats";
+
+/// Whether an H.264 encoder is linked here.
+pub(super) fn has_encoder() -> bool {
+    VideoEncoder::available().is_some()
+}
 
 /// Writes `job`'s re-encode, in one pass or two.
 ///
@@ -41,10 +48,8 @@ pub(super) fn run(
 ) -> Result<(), ExportFailure> {
     let video = probe.facts.video.ok_or(ExportFailure::Unsupported)?;
     let size = scaled_size(&video, settings.short_side);
-    let passes: u64 = match settings.video {
-        VideoRate::TwoPass { .. } => 2,
-        _ => 1,
-    };
+    let encoder = VideoEncoder::available().ok_or(ExportFailure::Unavailable)?;
+    let passes = encoder.passes(settings.video);
     let stats = Stats::new(job.scratch);
     // x264 takes its statistics path as text; one it can't take would land outside scratch.
     let stats_path = stats.base.to_str().ok_or(ExportFailure::Unsupported)?;
@@ -55,8 +60,14 @@ pub(super) fn run(
             branches: Branches {
                 window,
                 settings,
-                size,
-                stats: stats_path.to_owned(),
+                video: Encoding {
+                    encoder,
+                    rate: settings.video,
+                    source: video,
+                    size,
+                    frame_rate: settings.frame_rate.map(|cap| cap.rate),
+                    stats: stats_path.to_owned(),
+                },
                 pass: number,
                 passes,
                 length_ns: length_ns(probe, window),

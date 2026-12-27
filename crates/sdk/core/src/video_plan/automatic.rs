@@ -11,7 +11,7 @@ use super::{
     proportional_bytes,
 };
 use crate::{
-    AttachmentEdit, EncodeSettings, ExportCapabilities, ExportKind, FrameRateChoice,
+    AttachmentEdit, EncodeSettings, ExportCapabilities, ExportKind, FrameRate, FrameRateChoice,
     MAX_ATTACHMENT_BYTES, MediaFacts, SizeChoice, TrimRange, VideoCoding, VideoRate,
 };
 
@@ -52,37 +52,46 @@ const TRIGGERS: [(u32, u64, u64); 5] = [
 /// Frame rates above this many per second take the 60 fps column.
 const HIGH_FRAME_RATE: u32 = 40;
 
-/// Whether `range` of the video carries more bits per second than its picture needs: the
-/// trigger of the resolution nearest its shorter side, scaled by its picture's area
-/// against that resolution's 16:9 one, and raised for codecs that already compress better than
-/// H.264 (a re-encode to H.264 would hardly be smaller).
+/// The bits per second of H.264 above which video of this size is large for what it shows: the
+/// trigger of the resolution nearest its shorter side, scaled by its picture's area against that
+/// resolution's 16:9 one. An unknown frame rate counts as an ordinary one.
 #[must_use]
-pub fn is_large(facts: &MediaFacts, range: Option<TrimRange>) -> bool {
-    let Some(video) = facts.video.as_ref() else {
-        return false;
-    };
-    let short = video.display_width.min(video.display_height);
-    let long = video.display_width.max(video.display_height);
+pub fn ordinary_bps((width, height): (u32, u32), frame_rate: Option<FrameRate>) -> u64 {
+    let short = width.min(height);
     // The nearest resolution: a 1918 × 1079 picture is 1080p, not 720p.
     let (side, at_30, at_60) = TRIGGERS
         .iter()
         .copied()
         .min_by_key(|(side, _, _)| side.abs_diff(short))
         .unwrap_or(TRIGGERS[0]);
-    let fast = video.frame_rate.is_some_and(|rate| {
+    let fast = frame_rate.is_some_and(|rate| {
         rate.denominator > 0
             && u64::from(rate.numerator) > u64::from(HIGH_FRAME_RATE) * u64::from(rate.denominator)
     });
     let trigger = if fast { at_60 } else { at_30 };
     let rung_area = u128::from(side) * u128::from(side) * 16 / 9;
-    let area = u128::from(short) * u128::from(long);
+    let area = u128::from(width) * u128::from(height);
+    u64::try_from(u128::from(trigger) * area / rung_area.max(1)).unwrap_or(u64::MAX)
+}
+
+/// Whether `range` of the video carries more bits per second than its picture needs:
+/// [`ordinary_bps`], raised for codecs that already compress better than
+/// H.264 (a re-encode to H.264 would hardly be smaller).
+#[must_use]
+pub fn is_large(facts: &MediaFacts, range: Option<TrimRange>) -> bool {
+    let Some(video) = facts.video.as_ref() else {
+        return false;
+    };
+    let ordinary = ordinary_bps(
+        (video.display_width, video.display_height),
+        video.frame_rate,
+    );
     let (raise_num, raise_den) = match video.codec {
         VideoCoding::Hevc | VideoCoding::Vp9 => (3, 2),
         VideoCoding::Av1 => (2, 1),
         _ => (1, 1),
     };
-    let threshold = u128::from(trigger) * area * raise_num / (rung_area.max(1) * raise_den);
-    u128::from(bits_per_second(facts, range)) > threshold
+    bits_per_second(facts, range) > ordinary.saturating_mul(raise_num) / raise_den
 }
 
 /// The video's bits per second over `range`: its stream's own rate when the container states

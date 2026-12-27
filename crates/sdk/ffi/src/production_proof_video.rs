@@ -29,7 +29,7 @@ pub fn proof_video() -> Vec<u8> {
 
 #[uniffi::export]
 impl FfiProductionProof {
-    /// As [`Self::open`], with an exporter that can copy and not encode. It takes every file for
+    /// As [`Self::open`], with an exporter that can copy, and encode if `encodes`. It takes every file for
     /// the video that `proof_video` gives, in a container that can be copied or not, and fails every job.
     ///
     /// # Errors
@@ -40,6 +40,7 @@ impl FfiProductionProof {
         config: FfiProofConfig,
         store: Arc<dyn FfiSecretStore>,
         copyable: bool,
+        encodes: bool,
     ) -> Result<Arc<Self>, FfiError> {
         let container = if copyable {
             sdk::ProbedContainer::Mp4
@@ -54,7 +55,7 @@ impl FfiProductionProof {
             VIDEO_HEIGHT_PX,
         ));
         facts.keyframes_us = Arc::from(VIDEO_KEYFRAMES_US);
-        let exporter = sdk::FakeMediaExporter::new(sdk::ExportCapabilities::new(true, false));
+        let exporter = sdk::FakeMediaExporter::new(sdk::ExportCapabilities::new(true, encodes));
         exporter.probe_as(facts);
         Self::open_with(directory, config, store, Some(Arc::new(exporter)))
     }

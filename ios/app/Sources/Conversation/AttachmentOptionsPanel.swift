@@ -124,7 +124,7 @@ struct AttachmentOptionsPanel: View {
                 file: file, composer: composer, grid: grid, cut: $options.kept)
         case .film(let cutting):
             AttachmentFilmEditor(
-                file: file, composer: composer, cutting: cutting, cut: $options.kept)
+                file: file, composer: composer, cutting: cutting, options: $options)
         case nil:
             EmptyView()
         }
@@ -208,7 +208,7 @@ struct AttachmentOptionsPanel: View {
     }
 }
 
-private struct SwitchWords: View {
+struct SwitchWords: View {
     let name: LocalizedStringKey
     let detail: LocalizedStringKey
 

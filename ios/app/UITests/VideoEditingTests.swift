@@ -1,5 +1,5 @@
-//! A person cuts the beginning off a video before they send it. It is not encoded again, so it begins a
-//! little earlier than they asked for, which the page says.
+//! A person cuts the beginning off a video before they send it. Without encoding it again it would begin a
+//! little earlier than they asked for, which the page says, so they have it encoded.
 
 import XCTest
 
@@ -20,6 +20,7 @@ import XCTest
 
         try openEditor()
         try cutTheBeginningOff()
+        try beginRightThere()
         listen()
         named("save-edit").tap()
         XCTAssert(named("trim-start").waitForNonExistence(timeout: patience), "the editor closes")
@@ -57,6 +58,15 @@ import XCTest
             "it says where the video begins: \(named("cut-line").label)")
         XCTAssert(named("cut-line").label.contains("keyframe"), "it says why")
         keep("beginning cut off")
+    }
+
+    /// Encodes it again when the message is sent.
+    private func beginRightThere() throws {
+        try see("offer to begin right there", named("cut-exactly"))
+        // The switch is at the end of its row.
+        named("cut-exactly").coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        expect("it begins right there") { self.named("cut-line").label.contains("Exact") }
+        keep("cut exactly")
     }
 
     private func listen() {

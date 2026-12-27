@@ -1,7 +1,7 @@
 //! The SDK's exporter port (`papo_sdk::MediaExporter`) over the `GStreamer` linked in this
 //! image: probe, copy and re-encode in process, on the SDK's blocking worker, one export at a
 //! time per client (the SDK's slot). Copies use the source's demuxer, parsers and muxer; encodes
-//! decode with `FFmpeg`'s decoders and write x264 H.264 and AAC in MP4. Every output is checked
+//! decode with `FFmpeg`'s decoders and write H.264 (x264's, or Apple's) and AAC in MP4. Every output is checked
 //! (`verify`) before the SDK sees it.
 //!
 //! Owns the port's implementation and the cut window. Planning what to ask for, scratch and
@@ -47,9 +47,8 @@ const COPY_ELEMENTS: [&str; 9] = [
     "webmmux",
 ];
 
-/// The elements an encode needs besides an AAC encoder and its decoders.
-const ENCODE_ELEMENTS: [&str; 5] = [
-    "x264enc",
+/// The elements an encode needs besides its encoders and decoders.
+const ENCODE_ELEMENTS: [&str; 4] = [
     "videoconvert",
     "videoscale",
     "audioconvert",
@@ -89,6 +88,7 @@ impl MediaExporter for GstExporter {
         let copy = COPY_ELEMENTS.iter().all(present);
         let encode = copy
             && ENCODE_ELEMENTS.iter().all(present)
+            && encode::has_encoder()
             && elements::aac_encoder(2).is_some()
             && "video/x-h264, stream-format=avc, alignment=au"
                 .parse::<gstreamer::Caps>()

@@ -1,5 +1,6 @@
 import Foundation
 import PapoFFI
+import Synchronization
 import Testing
 
 @testable import PapoModel
@@ -50,6 +51,39 @@ import Testing
             #expect(film.kindByName == .video)
             try await eventually { composer.hasItsFiles }
             #expect(await composer.pictureData(of: film) == nil)
+        }
+    }
+
+    /// Its first picture can lie anywhere in the file, and more than one piece away.
+    @Test(.timeLimit(.minutes(1)))
+    func aFilmIsReadFromAnyPlace() async throws {
+        try await withComposer { _, _, composer in
+            let bytes = Data((0..<700_000).map { UInt8(truncatingIfNeeded: $0 / 251) })
+            let film = try attach("film.mov", bytes, to: composer)
+            try await eventually { composer.hasItsFiles }
+            let reader = try #require(composer.film(of: film))
+            #expect(try await reader.lengthBytes() == 700_000)
+            let end = Mutex(Data())
+            try await reader.read(from: 500_000) { piece in end.withLock { $0 += piece } }
+            #expect(end.withLock(\.self) == bytes[500_000...])
+            await reader.close()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aSoundBecomesAFileThatSaysWhatItIsUntilRemoved() async throws {
+        try await withComposer { _, _, composer in
+            let bytes = Data((0..<700_000).map { UInt8(truncatingIfNeeded: $0 / 251) })
+            let sound = try attach("voice.ogg", bytes, to: composer)
+            #expect(await composer.soundFile(of: sound, in: .temporaryDirectory) == nil)
+            try await eventually { composer.hasItsFiles }
+            #expect(composer.film(of: sound) == nil)
+            let copy = try #require(
+                await composer.soundFile(of: sound, in: .temporaryDirectory))
+            #expect(copy.url.pathExtension == "ogg")
+            #expect(try Data(contentsOf: copy.url) == bytes)
+            copy.remove()
+            #expect(!FileManager.default.fileExists(atPath: copy.url.path()))
         }
     }
 

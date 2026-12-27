@@ -133,7 +133,9 @@ private struct SoundTrack: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Position")
-        .accessibilityValue("\(spoken(shown.placeSeconds)) of \(spoken(lengthSeconds))")
+        .accessibilityValue(
+            "\(SoundClock.spoken(ofSeconds: shown.placeSeconds)) of \(SoundClock.spoken(ofSeconds: lengthSeconds))"
+        )
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: jump(to: shown.moved(bySeconds: 5))
@@ -151,9 +153,4 @@ private struct SoundTrack: View {
     }
 
     private func jump(to clock: SoundClock) { model.sound.jump(to: clock.placeSeconds, in: id) }
-
-    private func spoken(_ seconds: Double) -> String {
-        Duration.seconds(seconds.rounded(.down))
-            .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
-    }
 }

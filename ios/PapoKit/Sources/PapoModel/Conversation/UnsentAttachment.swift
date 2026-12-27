@@ -84,11 +84,7 @@ extension FfiSession {
 
     /// A video in a message that was written here, for a player. Nil once the server has the message.
     public func unsentVideo(_ index: Int, of localId: String) async -> MediaReader? {
-        guard let file = await unsentFile(index, of: localId), let length = try? file.sizeBytes()
-        else { return nil }
-        return MediaReader {
-            StagedBytes(file: try await self.openStaged(source: file), lengthBytes: length)
-        }
+        await unsentFile(index, of: localId).map { MediaReader($0, of: self) }
     }
 
     /// Nil while it is still being copied, and after the message was sent.

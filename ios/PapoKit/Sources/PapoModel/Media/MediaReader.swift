@@ -28,6 +28,15 @@ public actor MediaReader {
         self.init { try await session.mediaStream(source: source) }
     }
 
+    /// A file that the SDK holds for sending.
+    init(_ file: FfiStagedAttachment, of session: FfiSession) {
+        self.init {
+            StagedBytes(
+                file: try await session.openStaged(source: file),
+                lengthBytes: try file.sizeBytes())
+        }
+    }
+
     init(open: @escaping @Sendable () async throws -> any MediaBytes) {
         self.open = open
     }

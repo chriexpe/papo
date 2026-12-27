@@ -164,15 +164,3 @@ public final class DraftAttachment: Identifiable {
             spoiler: options.isSpoiler)
     }
 }
-
-extension Composer {
-    /// All bytes of a file that the message will show as a picture. Nil for any other, and until
-    /// the SDK has the file.
-    public func pictureData(of file: DraftAttachment) async -> Data? {
-        guard case .ready(let staged) = file.state else { return nil }
-        return switch await session.kind(of: staged, named: file.name) {
-        case .image, .gif: try? await session.pictureData(staged)
-        case .video, .audio, .file: nil
-        }
-    }
-}

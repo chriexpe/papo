@@ -54,18 +54,50 @@ extension FfiSession {
         }
     }
 
+    /// Copies a file that the SDK holds for sending into a new folder in `parent`. iOS goes by the
+    /// `ending` of its name to know what it is. Nothing is left behind unless a file is returned.
+    func file(
+        of staged: FfiStagedAttachment, ending: String, in parent: URL
+    ) async throws -> AttachmentFile {
+        let length = try staged.sizeBytes()
+        let reader = try await openStaged(source: staged)
+        defer { reader.release() }
+        return try await inNewFolder(of: parent) { folder in
+            let url = folder.appending(path: "attachment.\(ending)")
+            try await runBlocking {
+                try Data().write(to: url)
+                let copy = try FileHandle(forWritingTo: url)
+                defer { try? copy.close() }
+                try forEachPiece(lengthBytes: length) { offset, count in
+                    let piece = try reader.read(offsetBytes: offset, lengthBytes: count)
+                    try copy.write(contentsOf: piece)
+                }
+            }
+            try Task.checkCancellation()
+            return url
+        }
+    }
+
     /// `save` starts the download into the target it is given.
     private func newFile(
         named name: String, in parent: URL, _ save: (FfiSaveTarget) throws -> FfiMediaSave
     ) async throws -> AttachmentFile {
-        let folder = parent.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        do {
+        try await inNewFolder(of: parent) { folder in
             // The SDK makes a safe file name out of what the sender called it.
             let save = try save(.folder(folder: folder.path(percentEncoded: false), name: name))
             defer { save.release() }
-            let path = try await save.finished()
-            return AttachmentFile(url: URL(filePath: path), folder: folder)
+            return URL(filePath: try await save.finished())
+        }
+    }
+
+    /// `make` puts the file into the folder and says where. When it throws, the folder goes.
+    private func inNewFolder(
+        of parent: URL, _ make: (URL) async throws -> URL
+    ) async throws -> AttachmentFile {
+        let folder = parent.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        do {
+            return AttachmentFile(url: try await make(folder), folder: folder)
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error

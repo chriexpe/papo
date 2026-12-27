@@ -1,4 +1,4 @@
-//! What a file of the message being written looks like: its picture, or an icon for what it is.
+//! What a file of the message being written looks like: its preview, or an icon for what it is.
 
 import PapoFFI
 import PapoModel
@@ -11,35 +11,72 @@ struct AttachmentFace: View {
     let pictureSide: CGFloat
 
     @Environment(\.displayScale) private var scale
-    @State private var look = Look.waiting
-
-    private enum Look {
-        /// Until the file is there and was looked into.
-        case waiting
-        case picture(UIImage)
-        case icon
-    }
+    @State private var preview: AttachmentPreview?
+    /// Once the file is there and was looked into.
+    @State private var isKnown = false
 
     var body: some View {
         ZStack {
-            switch look {
-            case .waiting:
-                ProgressView()
+            switch preview {
             case .picture(let image):
                 DrawnPicture(image: image, fit: .fill)
                     .accessibilityElement()
                     .accessibilityLabel("Image")
-            case .icon:
+            case .film(let image, let lengthSeconds):
+                film(image, lengthSeconds)
+            case .sound(let waveform, let lengthSeconds):
+                sound(waveform, lengthSeconds)
+            case nil where isKnown:
                 icon.foregroundStyle(Color.papoMuted)
+            case nil:
+                ProgressView()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: file.isThere) {
             guard file.isThere else { return }
-            let picture = await Pictures.decode(
-                composer.pictureData(of: file), maxPixels: Int(pictureSide * scale))
-            look = picture.map(Look.picture) ?? .icon
+            let preview = await AttachmentPreview(
+                of: file, in: composer, maxPixels: Int(pictureSide * scale))
+            guard !Task.isCancelled else { return }
+            self.preview = preview
+            isKnown = true
         }
+    }
+
+    private func film(_ image: UIImage, _ lengthSeconds: Double?) -> some View {
+        DrawnPicture(image: image, fit: .fill)
+            .overlay(alignment: .bottomLeading) {
+                if let lengthSeconds {
+                    PictureBadge {
+                        Text(verbatim: SoundClock.length(ofSeconds: Int(lengthSeconds)))
+                            .monospacedDigit()
+                    }
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel(spoken(String(localized: "Video"), lengthSeconds))
+    }
+
+    /// The length stands beside the tile's button and the waveform below both.
+    private func sound(_ waveform: FfiWaveform?, _ lengthSeconds: Double) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: SoundClock.length(ofSeconds: Int(lengthSeconds)))
+                .font(.caption2.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .foregroundStyle(Color.papoMuted)
+                .frame(maxHeight: .infinity)
+            WaveformView(waveform: waveform, share: 0)
+                .frame(height: 28)
+        }
+        .padding(8)
+        .accessibilityElement()
+        .accessibilityLabel(spoken(String(localized: "Audio"), lengthSeconds))
+    }
+
+    private func spoken(_ kind: String, _ lengthSeconds: Double?) -> Text {
+        let length = lengthSeconds.map(SoundClock.spoken)
+        return Text(verbatim: [kind, length].compactMap(\.self).joined(separator: ", "))
     }
 
     @ViewBuilder private var icon: some View {

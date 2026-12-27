@@ -34,6 +34,12 @@ public struct SoundClock: Equatable, Sendable {
         SoundClock(placeSeconds: 0, lengthSeconds: Double(seconds)).length(in: locale)
     }
 
+    /// How long something lasts, for VoiceOver.
+    public static func spoken(ofSeconds seconds: Double) -> String {
+        Duration.seconds(seconds.rounded(.down))
+            .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    }
+
     public func length(in locale: Locale = .current) -> String { text(lengthSeconds, locale) }
 
     /// Only full seconds count, as on a clock.

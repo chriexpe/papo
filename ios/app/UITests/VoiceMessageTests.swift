@@ -52,6 +52,9 @@ import XCTest
         XCTAssertFalse(named("attach").isEnabled, "no file is picked meanwhile")
         XCTAssertFalse(named("message").exists, "the recording is in the field's place")
         named("stop-recording").tap()
+        XCTAssert(
+            row("attachment", saying: "Audio, ", "second").waitForExistence(timeout: patience),
+            "the recording is drawn, with its length")
         try see("recording in the message", tile(0))
         return true
     }

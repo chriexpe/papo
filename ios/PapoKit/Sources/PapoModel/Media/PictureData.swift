@@ -32,8 +32,16 @@ func wholeData(
     lengthBytes: UInt64, read: (UInt64, UInt32) throws -> Data
 ) rethrows -> Data {
     var data = Data(capacity: Int(lengthBytes))
-    for offset in stride(from: 0, to: lengthBytes, by: Int(chunkBytes)) {
-        data.append(try read(offset, UInt32(min(chunkBytes, lengthBytes - offset))))
-    }
+    try forEachPiece(lengthBytes: lengthBytes) { data.append(try read($0, $1)) }
     return data
+}
+
+/// Goes through a file in the pieces in which the SDK gives it. `body` takes an offset and a length in
+/// bytes.
+func forEachPiece(
+    lengthBytes: UInt64, _ body: (UInt64, UInt32) throws -> Void
+) rethrows {
+    for offset in stride(from: 0, to: lengthBytes, by: Int(chunkBytes)) {
+        try body(offset, UInt32(min(chunkBytes, lengthBytes - offset)))
+    }
 }

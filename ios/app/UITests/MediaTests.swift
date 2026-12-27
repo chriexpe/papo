@@ -24,6 +24,7 @@ import XCTest
         try lookForAFile()
         // Last, because of what iOS asks then.
         try keepTheVideo()
+        try writeWithTheVideo()
     }
 
     private func lookThroughTheAlbum() throws {
@@ -214,6 +215,21 @@ import XCTest
         _ = app.staticTexts["Saved to Photos"].waitForExistence(timeout: patience / 3)
         keep("video saved")
         XCTAssertFalse(named("outcome-close").exists, "the video is saved")
+    }
+
+    /// The one that was just saved. The file that was picked before lies beside it.
+    private func writeWithTheVideo() throws {
+        try openPhotoPanel()
+        let video = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Video,"))
+            .firstMatch
+        XCTAssert(video.waitForExistence(timeout: patience), "the picker shows the video")
+        video.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        try see("video picked", named("add-photos"))
+        named("add-photos").tap()
+        XCTAssert(
+            row("attachment", saying: "Video, ", "second").waitForExistence(timeout: patience),
+            "the video shows its first picture, with its length")
+        try see("video in the message", named("attachment"))
     }
 
     private var isSaved: Bool { app.staticTexts["Saved to Photos"].exists }

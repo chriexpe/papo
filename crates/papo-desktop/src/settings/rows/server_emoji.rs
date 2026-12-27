@@ -7,6 +7,8 @@
 //! Owns the rows and which emoji they list; adding and deleting are the shell's
 //! (`shell/server_settings_emoji.rs`).
 
+use papo_sdk_ui::{EmojiNameProblem, SERVER_EMOJI_MOST, emoji_name_problem};
+
 use super::people_list::{LISTED_MOST, search_group};
 use super::server::{EmojiFacts, ServerFacts};
 use super::{Group, Kind, Row};
@@ -47,28 +49,6 @@ pub(crate) struct EmojiCell {
     pub(crate) busy: bool,
     /// No other call runs, so its × can be pressed.
     pub(crate) usable: bool,
-}
-
-/// The longest name the backend takes for an emoji.
-pub(crate) const EMOJI_NAME_MOST: usize = 32;
-
-/// The most custom emoji a server holds (the backend's limit).
-pub(crate) const EMOJI_MOST: usize = 500;
-
-/// Whether `name` is taken by one of `emoji` (the backend keeps names unique).
-pub(crate) fn taken(emoji: &[EmojiFacts], name: &str) -> bool {
-    let name = name.trim();
-    emoji.iter().any(|emoji| emoji.name == name)
-}
-
-/// Whether `name` can be an emoji's: something to write between colons, so no spaces, control
-/// characters or colons (`papo-sdk-ui` reads `:name:` up to the next colon or space).
-pub(crate) fn takes_name(name: &str) -> bool {
-    let name = name.trim();
-    !name.is_empty()
-        && !name
-            .chars()
-            .any(|c| c == ':' || c.is_whitespace() || c.is_control())
 }
 
 /// Emoji `emoji` the list shows for the search `query` (folded): those whose name has it, in
@@ -150,25 +130,25 @@ pub(super) fn of(facts: &ServerFacts) -> Vec<Group> {
 
 /// Add emoji's state: its line, and whether Add can be pressed.
 pub(crate) fn add_form(facts: &ServerFacts) -> EmojiForm {
-    let full = facts.emoji_count >= EMOJI_MOST;
+    let full = facts.emoji_count >= SERVER_EMOJI_MOST;
     let name = facts.emoji_name.as_str();
-    let refusal = if name.is_empty() {
-        None
-    } else if name.chars().count() > EMOJI_NAME_MOST {
-        Some(strings::server_emoji_name_long())
-    } else if !takes_name(name) {
-        Some(strings::server_emoji_name_refused())
-    } else if taken(&facts.emoji, name) {
-        Some(strings::server_emoji_taken())
-    } else {
-        None
-    };
-    let note = match (full, refusal) {
-        (true, _) => FormNote::Count(strings::server_emoji_full(EMOJI_MOST)),
-        (false, Some(why)) => FormNote::Refused(why),
-        (false, None) => {
-            FormNote::Count(strings::server_add_emoji_sub(facts.emoji_count, EMOJI_MOST))
+    let names = facts.emoji.iter().map(|emoji| emoji.name.as_str());
+    let refusal = emoji_name_problem(name, names).and_then(|problem| match problem {
+        // An untouched field is not told off; spaces alone are.
+        EmojiNameProblem::Empty if name.is_empty() => None,
+        EmojiNameProblem::Empty | EmojiNameProblem::Unwritable => {
+            Some(strings::server_emoji_name_refused())
         }
+        EmojiNameProblem::TooLong => Some(strings::server_emoji_name_long()),
+        EmojiNameProblem::Taken => Some(strings::server_emoji_taken()),
+    });
+    let note = match (full, refusal) {
+        (true, _) => FormNote::Count(strings::server_emoji_full(SERVER_EMOJI_MOST)),
+        (false, Some(why)) => FormNote::Refused(why),
+        (false, None) => FormNote::Count(strings::server_add_emoji_sub(
+            facts.emoji_count,
+            SERVER_EMOJI_MOST,
+        )),
     };
     EmojiForm {
         note,
@@ -202,19 +182,5 @@ fn note(id: RowId, title: String) -> Row {
         title,
         sub: None,
         kind: Kind::Note,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::takes_name;
-
-    #[test]
-    fn an_emoji_name_is_what_can_be_written_between_colons() {
-        assert!(takes_name("party_parrot"));
-        assert!(takes_name("café"));
-        assert!(!takes_name("two words"));
-        assert!(!takes_name("a:b"));
-        assert!(!takes_name("  "));
     }
 }

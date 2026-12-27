@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ added the emoji %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ adicionou o emoji %@"
+          }
+        }
+      }
+    },
     "%@ are typing…" : {
       "comment" : "Two or more names, joined by commas",
       "localizations" : {
@@ -8,6 +18,228 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ estão digitando…"
+          }
+        }
+      }
+    },
+    "%@ banned %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ baniu %@"
+          }
+        }
+      }
+    },
+    "%@ changed %@" : {
+      "comment" : "Somebody changed a channel",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alterou %@"
+          }
+        }
+      }
+    },
+    "%@ changed the role %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alterou o cargo %@"
+          }
+        }
+      }
+    },
+    "%@ changed the server’s settings" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alterou as configurações do servidor"
+          }
+        }
+      }
+    },
+    "%@ changed the webhook %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alterou o webhook %@"
+          }
+        }
+      }
+    },
+    "%@ changed their banner" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trocou o próprio banner"
+          }
+        }
+      }
+    },
+    "%@ changed their password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trocou a própria senha"
+          }
+        }
+      }
+    },
+    "%@ changed their photo" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ trocou a própria foto"
+          }
+        }
+      }
+    },
+    "%@ changed their profile" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alterou o próprio perfil"
+          }
+        }
+      }
+    },
+    "%@ changed their settings" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alterou as próprias configurações"
+          }
+        }
+      }
+    },
+    "%@ changed their status" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alterou o próprio status"
+          }
+        }
+      }
+    },
+    "%@ created %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ criou %@"
+          }
+        }
+      }
+    },
+    "%@ created the role %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ criou o cargo %@"
+          }
+        }
+      }
+    },
+    "%@ created the server %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ criou o servidor %@"
+          }
+        }
+      }
+    },
+    "%@ deleted %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ apagou %@"
+          }
+        }
+      }
+    },
+    "%@ deleted a message in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ apagou uma mensagem em %@"
+          }
+        }
+      }
+    },
+    "%@ deleted an emoji" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ apagou um emoji"
+          }
+        }
+      }
+    },
+    "%@ deleted the emoji %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ apagou o emoji %@"
+          }
+        }
+      }
+    },
+    "%@ did %@" : {
+      "comment" : "Somebody, and the code of an action that the app does not know",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fez %@"
+          }
+        }
+      }
+    },
+    "%@ edited a message in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ editou uma mensagem em %@"
+          }
+        }
+      }
+    },
+    "%@ gave %@ access to a channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liberou um canal para %@"
+          }
+        }
+      }
+    },
+    "%@ gave %@ to %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ deu o cargo %@ a %@"
           }
         }
       }
@@ -54,6 +286,16 @@
         }
       }
     },
+    "%@ joined the server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entrou no servidor"
+          }
+        }
+      }
+    },
     "%@ Keep the old screenshots." : {
       "comment" : "A sample message. The variable is @everyone",
       "localizations" : {
@@ -76,6 +318,36 @@
         }
       }
     },
+    "%@ let %@ back in" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ desbaniu %@"
+          }
+        }
+      }
+    },
+    "%@ made the webhook %@ in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ criou o webhook %@ em %@"
+          }
+        }
+      }
+    },
+    "%@ moved %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ moveu %@"
+          }
+        }
+      }
+    },
     "%@ of %@" : {
       "comment" : "How much of a file went up: 12.4 MB of 100 MB",
       "localizations" : {
@@ -83,6 +355,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ de %2$@"
+          }
+        }
+      }
+    },
+    "%@ pinned a message in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fixou uma mensagem em %@"
+          }
+        }
+      }
+    },
+    "%@ reset %@’s password" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ redefiniu a senha de %@"
+          }
+        }
+      }
+    },
+    "%@ revoked the webhook %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ revogou o webhook %@"
+          }
+        }
+      }
+    },
+    "%@ sent %@ in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enviou %@ em %@"
+          }
+        }
+      }
+    },
+    "%@ sent a message in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enviou uma mensagem em %@"
+          }
+        }
+      }
+    },
+    "%@ signed out a connection" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ encerrou uma conexão"
+          }
+        }
+      }
+    },
+    "%@ signed out every connection" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ encerrou todas as conexões"
+          }
+        }
+      }
+    },
+    "%@ took %@ from %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tirou o cargo %@ de %@"
+          }
+        }
+      }
+    },
+    "%@ took away %@’s access to a channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tirou de %@ o acesso a um canal"
+          }
+        }
+      }
+    },
+    "%@ unpinned a message in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ desafixou uma mensagem em %@"
           }
         }
       }
@@ -648,6 +1020,16 @@
         }
       }
     },
+    "a file" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um arquivo"
+          }
+        }
+      }
+    },
     "A link that you made before stops working." : {
       "localizations" : {
         "pt-BR" : {
@@ -668,6 +1050,16 @@
         }
       }
     },
+    "A name can’t be changed. To give an emoji another one, delete it and add it again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O nome não pode ser alterado. Para dar outro a um emoji, apague-o e adicione-o de novo."
+          }
+        }
+      }
+    },
     "a person" : {
       "comment" : "What comes after from: in a search",
       "localizations" : {
@@ -675,6 +1067,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "uma pessoa"
+          }
+        }
+      }
+    },
+    "a role" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um cargo"
           }
         }
       }
@@ -695,6 +1097,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uma conversa de exemplo"
+          }
+        }
+      }
+    },
+    "A square picture, or a GIF that moves" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma imagem quadrada ou um GIF animado"
+          }
+        }
+      }
+    },
+    "A webhook deleted a message in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um webhook apagou uma mensagem em %@"
+          }
+        }
+      }
+    },
+    "A webhook edited a message in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um webhook editou uma mensagem em %@"
+          }
+        }
+      }
+    },
+    "A webhook sent a message in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um webhook enviou uma mensagem em %@"
+          }
+        }
+      }
+    },
+    "A webhook stays in the channel it was made for." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um webhook fica no canal para o qual foi criado."
           }
         }
       }
@@ -875,6 +1327,26 @@
         }
       }
     },
+    "Add and delete the server’s own" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione e apague os do servidor"
+          }
+        }
+      }
+    },
+    "Add emoji" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar emoji"
+          }
+        }
+      }
+    },
     "Add image…" : {
       "localizations" : {
         "pt-BR" : {
@@ -925,6 +1397,16 @@
         }
       }
     },
+    "Address" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endereço"
+          }
+        }
+      }
+    },
     "All" : {
       "comment" : "In Activity: every notification, beside Mentions and Direct.",
       "localizations" : {
@@ -932,6 +1414,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tudo"
+          }
+        }
+      }
+    },
+    "All channels" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os canais"
           }
         }
       }
@@ -1000,6 +1492,26 @@
         }
       }
     },
+    "An animated GIF isn’t cropped and keeps moving." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um GIF animado não é recortado e continua se mexendo."
+          }
+        }
+      }
+    },
+    "An emoji already has this name." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um emoji já tem esse nome."
+          }
+        }
+      }
+    },
     "Animals and nature" : {
       "localizations" : {
         "pt-BR" : {
@@ -1046,6 +1558,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outro servidor"
+          }
+        }
+      }
+    },
+    "Any date" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualquer data"
           }
         }
       }
@@ -1256,6 +1778,16 @@
         }
       }
     },
+    "Audit log" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de auditoria"
+          }
+        }
+      }
+    },
     "Aurora" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -1449,6 +1981,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Banner"
+          }
+        }
+      }
+    },
+    "Beside its messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao lado das mensagens dele"
           }
         }
       }
@@ -1727,6 +2269,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trocar senha"
+          }
+        }
+      }
+    },
+    "Channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canal"
           }
         }
       }
@@ -2140,12 +2692,42 @@
         }
       }
     },
+    "Copied token" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token copiado"
+          }
+        }
+      }
+    },
     "Copied username" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuário copiado"
+          }
+        }
+      }
+    },
+    "Copies it" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia o endereço"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
           }
         }
       }
@@ -2178,6 +2760,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar ID"
+          }
+        }
+      }
+    },
+    "Copy it now: it can’t be shown again. Anyone who has it can post as this webhook, so keep it like a password." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie agora: ele não pode ser mostrado de novo. Quem tiver o token posta como este webhook, então guarde-o como uma senha."
           }
         }
       }
@@ -2260,6 +2852,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para adicionar %lld arquivos."
+          }
+        }
+      }
+    },
+    "Couldn’t add :%@:." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível adicionar :%@:."
           }
         }
       }
@@ -2385,6 +2987,26 @@
         }
       }
     },
+    "Couldn’t create the webhook." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível criar o webhook."
+          }
+        }
+      }
+    },
+    "Couldn’t delete :%@:." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível apagar :%@:."
+          }
+        }
+      }
+    },
     "Couldn’t delete everything from this device. Papo tries again when it starts." : {
       "comment" : "After signing out or removing a server, which did happen",
       "localizations" : {
@@ -2476,6 +3098,16 @@
         }
       }
     },
+    "Couldn’t load the audit log." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar o registro de auditoria."
+          }
+        }
+      }
+    },
     "Couldn’t load the pinned messages." : {
       "localizations" : {
         "pt-BR" : {
@@ -2502,6 +3134,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para carregar as sessões."
+          }
+        }
+      }
+    },
+    "Couldn’t load the webhooks." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar os webhooks."
           }
         }
       }
@@ -2788,6 +3430,16 @@
         }
       }
     },
+    "Couldn’t remove the webhook’s picture." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível remover a imagem do webhook."
+          }
+        }
+      }
+    },
     "Couldn’t remove your banner." : {
       "localizations" : {
         "pt-BR" : {
@@ -2804,6 +3456,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível restaurar a mensagem junto com o que você digitou"
+          }
+        }
+      }
+    },
+    "Couldn’t revoke the webhook." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível revogar o webhook."
           }
         }
       }
@@ -2894,6 +3556,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para salvar o tópico."
+          }
+        }
+      }
+    },
+    "Couldn’t save the webhook’s name." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar o nome do webhook."
+          }
+        }
+      }
+    },
+    "Couldn’t save the webhook’s picture." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar a imagem do webhook."
           }
         }
       }
@@ -3179,6 +3861,16 @@
         }
       }
     },
+    "Create webhook" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar webhook"
+          }
+        }
+      }
+    },
     "Create, edit and revoke webhooks" : {
       "localizations" : {
         "pt-BR" : {
@@ -3262,6 +3954,16 @@
         }
       }
     },
+    "Date" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data"
+          }
+        }
+      }
+    },
     "Delete" : {
       "comment" : "The button that deletes a message",
       "localizations" : {
@@ -3280,6 +3982,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Excluir %@?"
+          }
+        }
+      }
+    },
+    "Delete :%@:" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar :%@:"
+          }
+        }
+      }
+    },
+    "Delete :%@:?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar :%@:?"
           }
         }
       }
@@ -3345,6 +4067,16 @@
         }
       }
     },
+    "Deleted messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagens apagadas"
+          }
+        }
+      }
+    },
     "Deleting" : {
       "comment" : "VoiceOver, for a message that is being deleted",
       "localizations" : {
@@ -3362,6 +4094,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apagar mensagens de outros precisa de um cargo"
+          }
+        }
+      }
+    },
+    "Deleting…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagando…"
           }
         }
       }
@@ -3606,6 +4348,16 @@
         }
       }
     },
+    "Emoji added" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emoji adicionado"
+          }
+        }
+      }
+    },
     "Emoji and GIFs" : {
       "comment" : "The button in the message field, and the panel that it opens.",
       "localizations" : {
@@ -3617,6 +4369,26 @@
         }
       }
     },
+    "Emoji deleted" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emoji apagado"
+          }
+        }
+      }
+    },
+    "Emoji name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do emoji"
+          }
+        }
+      }
+    },
     "Emoji or GIFs" : {
       "comment" : "What the two parts of a panel are, for VoiceOver.",
       "localizations" : {
@@ -3624,6 +4396,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emojis ou GIFs"
+          }
+        }
+      }
+    },
+    "Emoji: %lld" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emojis: %lld"
           }
         }
       }
@@ -4034,6 +4816,16 @@
         }
       }
     },
+    "Give the emoji a name." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dê um nome ao emoji."
+          }
+        }
+      }
+    },
     "Give this link to @%@ only. It works once." : {
       "localizations" : {
         "pt-BR" : {
@@ -4133,6 +4925,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spoiler oculto. Toque para revelar."
+          }
+        }
+      }
+    },
+    "Hidden token" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token oculto"
           }
         }
       }
@@ -4471,12 +5273,42 @@
         }
       }
     },
+    "It leaves the server’s emoji. Messages that have it may no longer show it." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ele sai dos emojis do servidor. Mensagens que o usam podem deixar de exibi-lo."
+          }
+        }
+      }
+    },
     "Its channels stay, outside any category." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os canais dela ficam, fora de qualquer categoria."
+          }
+        }
+      }
+    },
+    "Its messages show this name. Leave it empty for “%@”." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As mensagens dele mostram este nome. Deixe vazio para “%@”."
+          }
+        }
+      }
+    },
+    "Its token stops working at once. Its messages stay. This can’t be undone." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O token deixa de funcionar na hora. As mensagens continuam. Isso não pode ser desfeito."
           }
         }
       }
@@ -4631,6 +5463,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Idioma, links"
+          }
+        }
+      }
+    },
+    "Last 30 days" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 30 dias"
+          }
+        }
+      }
+    },
+    "Last 7 days" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 7 dias"
           }
         }
       }
@@ -4833,12 +5685,32 @@
         }
       }
     },
+    "Load later activity" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar atividade posterior"
+          }
+        }
+      }
+    },
     "Load more people" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carregar mais pessoas"
+          }
+        }
+      }
+    },
+    "Load older activity" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar atividade anterior"
           }
         }
       }
@@ -5324,6 +6196,16 @@
         }
       }
     },
+    "Moderation stopped a message by %@ in %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A moderação barrou uma mensagem de %@ em %@"
+          }
+        }
+      }
+    },
     "Mono blue" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -5523,6 +6405,16 @@
         }
       }
     },
+    "name_like_this" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nome_assim"
+          }
+        }
+      }
+    },
     "Neutral" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -5560,6 +6452,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Novo canal"
+          }
+        }
+      }
+    },
+    "New emoji" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo emoji"
           }
         }
       }
@@ -5622,6 +6524,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Novas respostas começam com @ ligado. Segue sua conta em %@."
+          }
+        }
+      }
+    },
+    "Newest first" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais recentes primeiro"
+          }
+        }
+      }
+    },
+    "No activity matches these filters in these records." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma atividade corresponde a esses filtros nestes registros."
+          }
+        }
+      }
+    },
+    "No activity matches these filters." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma atividade corresponde a esses filtros."
+          }
+        }
+      }
+    },
+    "No activity yet" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma atividade ainda"
           }
         }
       }
@@ -5758,6 +6700,16 @@
         }
       }
     },
+    "No spaces or colons: it’s written between colons." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem espaços nem dois-pontos: ele é escrito entre dois-pontos."
+          }
+        }
+      }
+    },
     "No topic" : {
       "localizations" : {
         "pt-BR" : {
@@ -5774,6 +6726,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum domínio confiável."
+          }
+        }
+      }
+    },
+    "No webhooks" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum webhook"
           }
         }
       }
@@ -6088,6 +7050,16 @@
         }
       }
     },
+    "Oldest first" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais antigas primeiro"
+          }
+        }
+      }
+    },
     "OLED" : {
       "comment" : "A theme",
       "localizations" : {
@@ -6388,12 +7360,33 @@
         }
       }
     },
+    "Order" : {
+      "comment" : "Filter of the audit log: newest or oldest first",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordem"
+          }
+        }
+      }
+    },
     "Original message deleted" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensagem original apagada"
+          }
+        }
+      }
+    },
+    "Other apps send their messages to this address, with the token as “Authorization: Bearer”." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros apps enviam as mensagens para este endereço, com o token em “Authorization: Bearer”."
           }
         }
       }
@@ -6624,6 +7617,16 @@
         }
       }
     },
+    "Picture" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem"
+          }
+        }
+      }
+    },
     "Pictures, audio and video: only the media, under a random name" : {
       "localizations" : {
         "pt-BR" : {
@@ -6757,6 +7760,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Posição"
+          }
+        }
+      }
+    },
+    "Posting from other apps" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postagens de outros apps"
           }
         }
       }
@@ -7218,6 +8231,16 @@
         }
       }
     },
+    "Remove picture" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover imagem"
+          }
+        }
+      }
+    },
     "Remove server" : {
       "localizations" : {
         "pt-BR" : {
@@ -7378,6 +8401,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tentar carregar as reações de novo"
+          }
+        }
+      }
+    },
+    "Reveal" : {
+      "comment" : "Shows a hidden token",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar"
+          }
+        }
+      }
+    },
+    "Revoke" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revogar"
+          }
+        }
+      }
+    },
+    "Revoke %@?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revogar %@?"
+          }
+        }
+      }
+    },
+    "Revoke webhook" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revogar webhook"
           }
         }
       }
@@ -8063,6 +9127,16 @@
         }
       }
     },
+    "Show only %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar só %@"
+          }
+        }
+      }
+    },
     "Show password" : {
       "comment" : "VoiceOver, for Show in a password field",
       "localizations" : {
@@ -8228,6 +9302,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alguém"
+          }
+        }
+      }
+    },
+    "someone" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alguém"
+          }
+        }
+      }
+    },
+    "something" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "algo"
           }
         }
       }
@@ -8715,6 +9809,16 @@
         }
       }
     },
+    "The name can’t be changed later." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O nome não pode ser alterado depois."
+          }
+        }
+      }
+    },
     "The owner of your server can give you a link that sets a new password." : {
       "localizations" : {
         "pt-BR" : {
@@ -8741,6 +9845,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A imagem ao lado do seu nome"
+          }
+        }
+      }
+    },
+    "The server didn’t answer. If the webhook is in the list, revoke it and make another one." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor não respondeu. Se o webhook estiver na lista, revogue-o e crie outro."
           }
         }
       }
@@ -8977,6 +10091,16 @@
         }
       }
     },
+    "This name is too long." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este nome é longo demais."
+          }
+        }
+      }
+    },
     "This permanently deletes the channel and its messages." : {
       "localizations" : {
         "pt-BR" : {
@@ -9047,6 +10171,26 @@
         }
       }
     },
+    "This server has all %lld emoji that it can have." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor já tem os %lld emojis que pode ter."
+          }
+        }
+      }
+    },
+    "This server hasn’t added emoji yet." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor ainda não adicionou emojis."
+          }
+        }
+      }
+    },
     "This server hasn’t been set up yet." : {
       "localizations" : {
         "pt-BR" : {
@@ -9093,6 +10237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoje"
+          }
+        }
+      }
+    },
+    "Token" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token"
           }
         }
       }
@@ -9596,6 +10750,66 @@
         }
       }
     },
+    "Webhook" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook"
+          }
+        }
+      }
+    },
+    "Webhook created" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook criado"
+          }
+        }
+      }
+    },
+    "Webhook name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do webhook"
+          }
+        }
+      }
+    },
+    "Webhook picture" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem do webhook"
+          }
+        }
+      }
+    },
+    "Webhook revoked" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook revogado"
+          }
+        }
+      }
+    },
+    "Webhooks" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhooks"
+          }
+        }
+      }
+    },
     "What others see" : {
       "localizations" : {
         "pt-BR" : {
@@ -9659,6 +10873,16 @@
         }
       }
     },
+    "Who did what" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem fez o quê"
+          }
+        }
+      }
+    },
     "Who has no other role on the list can’t get in any more." : {
       "localizations" : {
         "pt-BR" : {
@@ -9697,6 +10921,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inteiro"
+          }
+        }
+      }
+    },
+    "With a webhook another app can post in a channel." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com um webhook, outro app pode postar em um canal."
           }
         }
       }

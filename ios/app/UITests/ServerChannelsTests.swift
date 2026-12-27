@@ -31,13 +31,7 @@ import XCTest
     private var category: XCUIElement { row("managed-channel", saying: "Kitchen", "Category") }
 
     private func openTheChannels() throws {
-        named("server-options").tap()
-        let settings = app.buttons["Server settings"].firstMatch
-        try see("what can be done with the server", settings)
-        settings.tap()
-        let page = row("managing-page", saying: "Channels")
-        try see("the settings of the server", page)
-        page.tap()
+        try openManagingPage("Channels")
         try see("the channels", managed(Self.moved))
     }
 

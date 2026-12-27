@@ -24,6 +24,8 @@ fn invalid_failure_status_is_refused_before_binding() {
 fn script_waits_for_its_matching_request_and_is_consumed_once() {
     let mut state = State {
         operations: crate::operation_requests::Operations::default(),
+        webhooks: crate::webhooks::Webhooks::default(),
+        audit_log: crate::audit_log::AuditLog::default(),
         auth: Auth::new(),
         presence: Presence::new(),
         resources: Resources::default(),

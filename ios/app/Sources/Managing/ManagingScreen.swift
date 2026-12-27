@@ -9,6 +9,8 @@ struct ManagingScreen: View {
     /// Nil for the page that leads to all the others.
     let page: ManagingPage?
     let account: FfiAccountId
+    /// For the page of one webhook.
+    var webhookId: String?
 
     @Environment(AppModel.self) private var model
 
@@ -16,7 +18,8 @@ struct ManagingScreen: View {
         ZStack {
             if let account = model.open[account] {
                 // An account that signs in again is another one, with another session.
-                AllowedPage(page: page, account: account).id(ObjectIdentifier(account))
+                AllowedPage(page: page, account: account, webhookId: webhookId)
+                    .id(ObjectIdentifier(account))
             } else {
                 WithoutAccount(account: account, ground: .sidebar)
             }
@@ -28,6 +31,7 @@ struct ManagingScreen: View {
 private struct AllowedPage: View {
     let page: ManagingPage?
     let account: OpenAccount
+    let webhookId: String?
 
     @Environment(AppModel.self) private var model
 
@@ -39,6 +43,14 @@ private struct AllowedPage: View {
             case .channels: ServerChannelsPage(account: account)
             case .roles: ServerRolesPage(account: account)
             case .people: ServerPeoplePage(account: account)
+            case .emoji: ServerEmojiPage(account: account)
+            case .webhooks:
+                if let webhookId {
+                    WebhookPage(id: webhookId, account: account)
+                } else {
+                    ServerWebhooksPage(account: account)
+                }
+            case .auditLog: AuditLogPage(account: account)
             }
         }
         // Somebody may take the right away meanwhile.

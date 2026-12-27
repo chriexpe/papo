@@ -49,12 +49,7 @@ import XCTest
         try await server.makeOwner()
         app.launch()
         try signIn(at: server)
-        named("server-options").tap()
-        let settings = app.buttons["Server settings"].firstMatch
-        try see("what can be done with the server", settings)
-        settings.tap()
-        try see("the settings of the server", row("managing-page", saying: page))
-        row("managing-page", saying: page).tap()
+        try openManagingPage(page)
     }
 
     private func makeARole() throws {

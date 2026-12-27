@@ -8,6 +8,8 @@ public struct ChosenPicture: Sendable {
     /// In pixels, as the picture is shown.
     public let width: Int
     public let height: Int
+    let byteCount: Int
+    let isAnimatedGif: Bool
 
     let file: FfiStagedAttachment
 }
@@ -30,7 +32,9 @@ extension FfiSession {
         do {
             let file = try await beginAttachmentInput().copy(picture.bytes)
             let info = try await inspectImage(source: file)
-            return ChosenPicture(width: Int(info.width), height: Int(info.height), file: file)
+            return ChosenPicture(
+                width: Int(info.width), height: Int(info.height), byteCount: picture.bytes.count,
+                isAnimatedGif: info.format == .gif && info.animated, file: file)
         } catch FfiOutgoingError.Image(let reason) {
             throw ChosenPictureProblem(reason)
         } catch FfiStagingError.TooLarge {

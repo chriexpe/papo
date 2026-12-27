@@ -11,7 +11,9 @@ final class PictureEditing: Identifiable {
         let file: ChosenPicture
         /// The same picture for the screen, not in every detail.
         let image: UIImage
+        /// Means nothing when it stays whole.
         var crop: PictureCrop
+        let staysWhole: Bool
     }
 
     let use: PictureUse
@@ -58,7 +60,8 @@ final class PictureEditing: Identifiable {
             throw ChosenPictureProblem.unreadable
         }
         let crop = PictureCrop(width: chosen.width, height: chosen.height, shape: use.shape)
-        return Opened(file: chosen, image: image, crop: crop)
+        return Opened(
+            file: chosen, image: image, crop: crop, staysWhole: use.staysWhole(chosen))
     }
 
     /// The same picture in a format that the SDK can cut.

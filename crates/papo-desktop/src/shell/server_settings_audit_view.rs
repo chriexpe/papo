@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use papo_sdk::Uuid;
-use papo_sdk_ui::AuditEvent;
+use papo_sdk_ui::{AuditPersonSearch, KnownPerson};
 
 use super::Shell;
 use super::server_settings_audit::AuditReads;
@@ -105,6 +105,14 @@ fn build(
         role: &role,
     };
     let query = facts.search.as_str();
+    let searched = AuditPersonSearch::new(
+        query,
+        facts.people.iter().map(|person| KnownPerson {
+            id: person.id,
+            name: &person.name,
+            username: person.username.as_deref(),
+        }),
+    );
     let today = local_time.today();
     let mut days: Vec<(i64, AuditDay)> = Vec::new();
     for event in reads.events().iter() {
@@ -112,7 +120,7 @@ fn build(
         let Some(id) = event.id else {
             continue;
         };
-        if !filter.keeps(event) || !people.involved(event, query) {
+        if !filter.keeps(event) || !searched.involves(event) {
             continue;
         }
         let day = event.at_us.map_or(today, |at_us| local_time.day_of(at_us));
@@ -170,26 +178,5 @@ impl<'a> People<'a> {
 
     fn by_username(&self, username: &str) -> Option<&'a PersonFacts> {
         self.by_username.get(fold(username).as_str()).copied()
-    }
-
-    /// Whether `event` involves the person searched for (`query`, folded): who acted, by
-    /// @username or the name of the member with it, or whom it was done to, as the people
-    /// search finds them (name, @username, the start of the id).
-    fn involved(&self, event: &AuditEvent, query: &str) -> bool {
-        if query.is_empty() {
-            return true;
-        }
-        let handle = query.strip_prefix('@').unwrap_or(query);
-        let actor = event.actor.as_deref().is_some_and(|username| {
-            (!handle.is_empty() && fold(username).contains(handle))
-                || self
-                    .by_username(username)
-                    .is_some_and(|person| person.folded_name.contains(query))
-        });
-        let target = event
-            .target
-            .and_then(|id| self.by_id(id))
-            .is_some_and(|person| person.matches(query));
-        actor || target
     }
 }

@@ -15,7 +15,7 @@ use super::people_list::search_group;
 use super::server::ServerFacts;
 use super::{Group, Kind, Row};
 use crate::settings::RowId;
-use crate::settings::audit_filter::AuditFilter;
+use crate::settings::audit_filter::{AuditFilter, is_any_set};
 use crate::settings::audit_words::Piece;
 use crate::strings;
 
@@ -129,7 +129,7 @@ fn entries(view: &AuditView) -> Vec<Group> {
         .collect();
     let mut tail = Vec::new();
     if view.days.is_empty() {
-        let filtered = view.filter.any() || view.person;
+        let filtered = is_any_set(view.filter) || view.person;
         let empty = match (filtered, view.more) {
             (true, true) => strings::server_audit_none_here(),
             (true, false) => strings::server_audit_none_filtered(),

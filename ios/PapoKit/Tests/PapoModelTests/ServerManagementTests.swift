@@ -22,6 +22,7 @@ import Testing
     func theOwnerRenamesTheServerAndItsAccessStays() async throws {
         try await withAccount(asOwner: true) { _, account in
             try await eventually { account.rights.pages.contains(.general) }
+            #expect(Set(account.rights.pages).isSuperset(of: [.emoji, .webhooks, .auditLog]))
             try await eventually { account.facts.server != nil }
             let access = account.facts.server?.public
             try await account.management.carryOut(.name("The Bakery"))

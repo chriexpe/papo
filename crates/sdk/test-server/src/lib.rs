@@ -41,6 +41,7 @@
 //! Cookies are opaque deterministic capabilities and keep the backend's Secure attributes;
 //! plain-HTTP test clients must explicitly forward them. Nothing is logged.
 
+mod audit_log;
 mod auth;
 mod channel_list;
 mod config;

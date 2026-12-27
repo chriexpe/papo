@@ -54,6 +54,9 @@ extension ManagingPage {
         case .channels: String(localized: "Channels")
         case .roles: String(localized: "Roles")
         case .people: String(localized: "People")
+        case .emoji: String(localized: "Emoji")
+        case .webhooks: String(localized: "Webhooks")
+        case .auditLog: String(localized: "Audit log")
         }
     }
 
@@ -63,6 +66,9 @@ extension ManagingPage {
         case .channels: String(localized: "Channels and categories")
         case .roles: String(localized: "Colours, permissions and who has them")
         case .people: String(localized: "Who is on the server and who is banned")
+        case .emoji: String(localized: "Add and delete the server’s own")
+        case .webhooks: String(localized: "Posting from other apps")
+        case .auditLog: String(localized: "Who did what")
         }
     }
 
@@ -72,6 +78,9 @@ extension ManagingPage {
         case .channels: "hash"
         case .roles: "shield"
         case .people: "members"
+        case .emoji: "smile"
+        case .webhooks: "link"
+        case .auditLog: "history"
         }
     }
 }

@@ -86,6 +86,8 @@ private struct PlaceStack<Root: View>: View {
             ManagedChannelScreen(channelId: channelId, account: account)
         case .role(let role, let place, let account):
             RoleScreen(role: role, place: place, account: account)
+        case .webhook(let id, let account):
+            ManagingScreen(page: .webhooks, account: account, webhookId: id)
         case .recovery:
             RecoveryPage()
         }

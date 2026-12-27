@@ -33,6 +33,8 @@ public final class OpenAccount: Identifiable {
     public let channelManagement: ChannelManagement
     public let roles: ServerRoles
     public let bans: ServerBans
+    public let emojiManagement: EmojiManagement
+    public let webhooks: ServerWebhooks
     public let composers: Composers
 
     init(_ session: FfiSession, settings: DeviceSettings = DeviceSettings()) {
@@ -46,6 +48,8 @@ public final class OpenAccount: Identifiable {
         channelManagement = ChannelManagement(session, list: channels)
         roles = ServerRoles(session)
         bans = ServerBans(session)
+        emojiManagement = EmojiManagement(session)
+        webhooks = ServerWebhooks(session)
     }
 
     /// Follows all of it until the session closes or the task is cancelled.

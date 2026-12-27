@@ -22,6 +22,10 @@ pub use hidden_attachment::hidden_until_revealed;
 pub use moderation::Moderation;
 mod audit_events;
 pub use audit_events::{AccountPart, AuditDeed, AuditEvent, AuditFamily, Change};
+mod audit_filter;
+pub use audit_filter::{AuditFilter, AuditPeriod};
+mod audit_person;
+pub use audit_person::{AuditPersonSearch, KnownPerson};
 mod waveform;
 pub use waveform::{
     AUDIO_FILE_BARS, DEFAULT_CACHE_ENTRIES, MAX_AHEAD_DURATION_MS, WINDOWS, Waveform,
@@ -79,6 +83,10 @@ pub use reactions::{
 };
 mod message_attention;
 pub use message_attention::{Attention, attention};
+mod emoji_names;
+pub use emoji_names::{
+    EMOJI_NAME_MOST_CHARS, EmojiNameProblem, SERVER_EMOJI_MOST, emoji_name_problem,
+};
 mod emoji_suggestions;
 mod emoji_usage;
 mod mention_suggestions;

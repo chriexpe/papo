@@ -27,6 +27,14 @@ impl From<FfiHistoryOrder> for sdk::HistoryOrder {
         }
     }
 }
+impl From<sdk::HistoryOrder> for FfiHistoryOrder {
+    fn from(value: sdk::HistoryOrder) -> Self {
+        match value {
+            sdk::HistoryOrder::Asc => Self::Ascending,
+            sdk::HistoryOrder::Desc => Self::Descending,
+        }
+    }
+}
 /// Opaque original SDK cursor retaining account, message, order and source-generation evidence.
 #[derive(uniffi::Object)]
 pub struct FfiReactorCursor {

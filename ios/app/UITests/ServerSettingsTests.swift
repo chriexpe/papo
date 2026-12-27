@@ -20,12 +20,7 @@ import XCTest
     }
 
     private func openTheSettings() throws {
-        named("server-options").tap()
-        let settings = app.buttons["Server settings"].firstMatch
-        try see("what can be done with the server", settings)
-        settings.tap()
-        try see("the settings of the server", named("managing-page"))
-        named("managing-page").tap()
+        try openManagingPage("General")
         try see("name, picture and access", named("server-row-name"))
     }
 

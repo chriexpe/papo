@@ -40,7 +40,7 @@ enum ProfilePicture {
     /// `save` gets what is asked of the server.
     func use(save: @escaping (ProfileChange) -> Void) -> PictureUse {
         PictureUse(name: setting.name, shape: shape, cornerRadius: cornerRadius) {
-            save(change(to: $0, $1))
+            save(change(to: $0.file, $0.crop))
         }
     }
 

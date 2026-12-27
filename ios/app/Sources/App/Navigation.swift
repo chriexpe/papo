@@ -46,6 +46,8 @@ enum Page: Hashable {
     case managedChannel(String, account: FfiAccountId)
     /// One role of a server, at its own page or at the people who have it.
     case role(String, RolePlace, account: FfiAccountId)
+    /// One webhook of a server. Its token is not in here: `ServerWebhooks` hands it over.
+    case webhook(id: String, account: FfiAccountId)
     /// The form for a recovery link. The link is not in here: `AppModel` hands it over.
     case recovery
 
@@ -54,7 +56,7 @@ enum Page: Hashable {
         switch self {
         case .conversation(let account, _, _), .settings(_, let account, _),
             .managing(_, let account), .managedChannel(_, let account),
-            .role(_, _, let account):
+            .role(_, _, let account), .webhook(_, let account):
             account
         case .recovery: nil
         }

@@ -16,6 +16,8 @@ protocol SavableChange: Sendable {
     /// What to say when the server refused it for a reason that stays, so that trying again would not
     /// help. Nil for any other.
     func refusal(_ reason: FfiOperationError) -> LocalizedStringResource?
+    /// What VoiceOver says when the server took it.
+    var success: String { get }
 
     /// Throws when it did not go through.
     func carryOut(for account: OpenAccount) async throws
@@ -23,6 +25,7 @@ protocol SavableChange: Sendable {
 
 extension SavableChange {
     func refusal(_ reason: FfiOperationError) -> LocalizedStringResource? { nil }
+    var success: String { String(localized: "Saved") }
 }
 
 /// The changes that one page asks for.
@@ -97,7 +100,7 @@ extension AppModel {
     ) async -> FailedChange<Change>? {
         do {
             try await change.carryOut(for: account)
-            speak(String(localized: "Saved"))
+            speak(change.success)
             return nil
         } catch {
             return open[account.id] === account ? FailedChange(change, error) : nil

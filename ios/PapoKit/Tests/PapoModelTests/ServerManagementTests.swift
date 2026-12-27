@@ -12,13 +12,9 @@ import Testing
     ) async throws {
         try await withProof { proof in
             if asOwner { try await proof.makeAccountOwner(server: .primary) }
-            let session = try await proof.login(server: .primary)
-            try await session.online()
-            let account = OpenAccount(session)
-            let following = Task { await account.follow() }
-            try await body(session, account)
-            following.cancel()
-            await following.value
+            try await withOpenAccount(of: proof) { account in
+                try await body(account.session, account)
+            }
         }
     }
 

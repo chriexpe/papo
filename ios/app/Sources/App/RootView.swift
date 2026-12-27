@@ -82,6 +82,8 @@ private struct PlaceStack<Root: View>: View {
             SettingsScreen(place: place, account: account, sought: sought)
         case .managing(let page, let account):
             ManagingScreen(page: page, account: account)
+        case .role(let role, let place, let account):
+            RoleScreen(role: role, place: place, account: account)
         case .recovery:
             RecoveryPage()
         }

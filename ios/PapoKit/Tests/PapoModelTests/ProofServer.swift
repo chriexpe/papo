@@ -73,6 +73,26 @@ func withProofServer(
     }
 }
 
+/// Lends the proof's account to `body` as the app has it, signed in, online and followed.
+@MainActor
+func withOpenAccount(
+    of proof: FfiProductionProof, body: @MainActor (OpenAccount) async throws -> Void
+) async throws {
+    let session = try await proof.login(server: .primary)
+    try await session.online()
+    let account = OpenAccount(session)
+    let following = Task { await account.follow() }
+    let outcome: Swift.Result<Void, any Error>
+    do {
+        outcome = .success(try await body(account))
+    } catch {
+        outcome = .failure(error)
+    }
+    following.cancel()
+    await following.value
+    try outcome.get()
+}
+
 extension FfiProductionProof {
     /// Opens the profile again after its client was shut down. The last call's end still holds it
     /// for a moment.

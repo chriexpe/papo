@@ -34,26 +34,11 @@ private struct BlockedPersonRow: View {
     let account: OpenAccount
 
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var textSize
     @State private var blocking = PersonBlocking()
 
     var body: some View {
-        // Very large text leaves no room for a name and a button beside each other.
-        let layout =
-            textSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 12))
         VStack(alignment: .leading, spacing: 0) {
-            layout {
-                HStack(spacing: 12) {
-                    Tile(
-                        name: name, size: 36, picture: .userAvatar(user: person.id),
-                        account: account)
-                    SettingsLabel(name, line: person.username.map { "@" + $0 })
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("blocked-person")
+            PersonActionRow(person: person, account: account, identifier: "blocked-person") {
                 unblock
             }
             if let failed = blocking.failed {
@@ -68,17 +53,12 @@ private struct BlockedPersonRow: View {
         .onDisappear { blocking.disappear() }
     }
 
-    private var name: String {
-        displayName(nickname: person.nickname, username: person.username)
-            ?? String(localized: "Someone")
-    }
-
     @ViewBuilder private var unblock: some View {
         if account.blocks.isChanging(person.id) {
             ProgressView().frame(minWidth: 44, minHeight: 44)
         } else {
             LinkButton(name: "Unblock") { perform(.unblock) }
-                .accessibilityLabel("Unblock \(name)")
+                .accessibilityLabel("Unblock \(person.shownName)")
                 .accessibilityIdentifier("unblock")
         }
     }

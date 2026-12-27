@@ -30,6 +30,8 @@ public final class OpenAccount: Identifiable {
     public let ownProfile: OwnProfile
     public let rights = ServerRights()
     public let management: ServerManagement
+    public let roles: ServerRoles
+    public let bans: ServerBans
     public let composers: Composers
 
     init(_ session: FfiSession, settings: DeviceSettings = DeviceSettings()) {
@@ -40,6 +42,8 @@ public final class OpenAccount: Identifiable {
         composers = Composers(session, settings: settings)
         ownProfile = OwnProfile(session)
         management = ServerManagement(session)
+        roles = ServerRoles(session)
+        bans = ServerBans(session)
     }
 
     /// Follows all of it until the session closes or the task is cancelled.
@@ -63,10 +67,11 @@ public final class OpenAccount: Identifiable {
         async let typing: Void = keepFollowing { try await self.typing.follow(session) }
         async let rooms: Void = keepFollowing { try await self.rooms.follow(session) }
         async let rights: Void = keepFollowing { try await self.rights.follow(session) }
+        async let roles: Void = keepFollowing { try await self.roles.follow() }
         async let ownProfile: Void = self.ownProfile.follow(self.facts.roster)
         _ = await (facts, channels, people, pictures, emojis, badges, replies, changes, outbox)
         _ = await (quick, gifs, reactions, typing, inbox, blocks, mutes, rooms, rights)
-        await ownProfile
+        _ = await (roles, ownProfile)
     }
 
     fileprivate var isSending: Bool {

@@ -51,18 +51,24 @@ extension ManagingPage {
     var name: String {
         switch self {
         case .general: String(localized: "General")
+        case .roles: String(localized: "Roles")
+        case .people: String(localized: "People")
         }
     }
 
     fileprivate var line: String {
         switch self {
         case .general: String(localized: "Name, picture and server access")
+        case .roles: String(localized: "Colours, permissions and who has them")
+        case .people: String(localized: "Who is on the server and who is banned")
         }
     }
 
     fileprivate var icon: String {
         switch self {
         case .general: "gear"
+        case .roles: "shield"
+        case .people: "members"
         }
     }
 }

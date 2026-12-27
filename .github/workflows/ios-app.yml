@@ -147,6 +147,20 @@ jobs:
           run-id: ${{ needs.gstreamer.outputs.run }}
           github-token: ${{ github.token }}
       - run: scripts/papo-ios-gstreamer.sh
+      - uses: actions/cache/restore@v6
+        id: sdk
+        with:
+          path: &iphone-sdk |
+            target/aarch64-apple-ios/release/libpapo_sdk_ios.a
+            target/debug/papo-sdk-bindgen
+          key: ios-sdk-iphone-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/papo-call/**', 'crates/sdk/**', 'scripts/papo-ios-app.sh', 'scripts/papo-ios-gstreamer.sh') }}
+      - if: steps.sdk.outputs.cache-hit != 'true'
+        run: scripts/papo-ios-app.sh iphone-library
+      - if: steps.sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: *iphone-sdk
+          key: ${{ steps.sdk.outputs.cache-primary-key }}
       - run: scripts/papo-ios-app.sh package
         env:
           PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}

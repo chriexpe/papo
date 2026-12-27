@@ -95,15 +95,6 @@ func screenCapture() -> (any ScreenCapture)? {
             answer = nil
         }
 
-        /// The person chose, either when they were asked or in iOS's own controls of a capture.
-        private func chose(_ filter: sending SCContentFilter, for stream: ObjectIdentifier?) {
-            if answer != nil { return answer(with: .success(filter)) }
-            let capture = captures.values.first { ObjectIdentifier($0.stream) == stream }
-            guard let stream = capture?.stream else { return }
-            stream.updateConfiguration(Self.configuration(for: filter)) { @Sendable _ in }
-            stream.updateContentFilter(filter) { @Sendable _ in }
-        }
-
         /// iOS offers its panel for as long as something is captured or asked.
         private func rest() {
             guard captures.isEmpty, answer == nil else { return }
@@ -170,10 +161,10 @@ func screenCapture() -> (any ScreenCapture)? {
             _ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter,
             for stream: SCStream?
         ) {
-            // Nobody else has it.
+            // Nobody else has it. A capture that runs cannot be changed on the iPhone, so this only
+            // matters to who asked.
             nonisolated(unsafe) let filter = filter
-            let stream = stream.map { ObjectIdentifier($0) }
-            Task { @MainActor in self.chose(filter, for: stream) }
+            Task { @MainActor in self.answer(with: .success(filter)) }
         }
 
         nonisolated func contentSharingPicker(

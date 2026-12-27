@@ -37,7 +37,7 @@ extension OpenAccount {
     /// Those that hold messages, which a voice channel does, too, in the order of Chats. A webhook can
     /// post in every one of them.
     var messageChannels: [FfiChannelItem] {
-        channels.channels.sections.flatMap(\.channels)
+        channels.channels.sections().flatMap(\.channels)
             .filter { $0.kind == .text || $0.kind == .voice }
     }
 }

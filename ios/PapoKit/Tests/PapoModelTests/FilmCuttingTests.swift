@@ -9,13 +9,13 @@ import Testing
     /// Runs `body` with a film of fifteen seconds in the message's field, with a keyframe every five. Every
     /// try to cut it fails.
     private func withFilm(
-        copyable: Bool = true, encodes: Bool = false,
+        copyable: Bool = true, encodes: Bool = false, dataTracks: UInt16 = 0,
         _ body: @MainActor (FfiProductionProof, Composer, DraftAttachment) async throws -> Void
     ) async throws {
         let open: OpenProof = { directory, config, store in
             try .openWithVideoFacts(
                 directory: directory, config: config, store: store, copyable: copyable,
-                encodes: encodes)
+                encodes: encodes, dataTracks: dataTracks)
         }
         try await withProof(open: open) { proof in
             let session = try await proof.login(server: .primary)
@@ -28,17 +28,23 @@ import Testing
     }
 
     private func cutting(
-        copyable: Bool = true, encodes: Bool = false
+        copyable: Bool = true, encodes: Bool = false, dataTracks: UInt16 = 0
     ) async throws -> AttachmentCutting? {
         var cutting: AttachmentCutting?
-        try await withFilm(copyable: copyable, encodes: encodes) { _, composer, film in
+        try await withFilm(copyable: copyable, encodes: encodes, dataTracks: dataTracks) {
+            _, composer, film in
             cutting = await composer.cutting(of: film)
         }
         return cutting
     }
 
-    private func film(copyable: Bool = true, encodes: Bool = false) async throws -> FilmCutting {
-        guard case .film(let film) = try await cutting(copyable: copyable, encodes: encodes) else {
+    private func film(copyable: Bool = true, encodes: Bool = false, dataTracks: UInt16 = 0)
+        async throws -> FilmCutting
+    {
+        guard
+            case .film(let film) = try await cutting(
+                copyable: copyable, encodes: encodes, dataTracks: dataTracks)
+        else {
             throw NeverHappened(line: #line)
         }
         return film
@@ -80,6 +86,36 @@ import Testing
         #expect(!film.offersExact(range(5, 12)), "it begins there without that")
         film.isExact = true
         #expect(film.earlierStartUs(of: range(7, 12)) == nil && film.isPossible(range(7, 12)))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func tracksThatOnlyGoWithTheMetadataRuleAnExactCutOut() async throws {
+        var film = try await film(encodes: true, dataTracks: 1)
+        #expect(!film.offersExact(range(7, 12)) && film.obstacle(range(7, 12)) == .tracks)
+        film.removesMetadata = true
+        #expect(film.offersExact(range(7, 12)) && film.obstacle(range(7, 12)) == nil)
+
+        // The metadata is to stay after all.
+        film.isExact = true
+        film.removesMetadata = false
+        #expect(film.offersExact(range(7, 12)) && !film.isPossible(range(7, 12)), "to turn it off")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func optionsThatRuleAnExactCutOutGoWithoutIt() async throws {
+        try await withFilm(encodes: true, dataTracks: 1) { _, composer, file in
+            guard case .film(let film) = await composer.cutting(of: file) else {
+                Issue.record("it cannot be cut")
+                return
+            }
+            var options = file.options
+            (options.kept, options.isCutExact) = (range(7, 12), true)
+            options.removeMetadata(true)
+            #expect(film.possible(options).isCutExact)
+            options.removeMetadata(false)
+            #expect(!film.possible(options).isCutExact)
+            #expect(film.possible(options).kept == range(7, 12), "it is still cut")
+        }
     }
 
     @Test(.timeLimit(.minutes(1)))

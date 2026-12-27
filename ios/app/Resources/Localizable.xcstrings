@@ -2647,6 +2647,16 @@
         }
       }
     },
+    "Close conversation" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechar conversa"
+          }
+        }
+      }
+    },
     "Colour" : {
       "localizations" : {
         "pt-BR" : {
@@ -3133,6 +3143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para limpar o cache de mídia."
+          }
+        }
+      }
+    },
+    "Couldn’t close the conversation." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível fechar a conversa."
           }
         }
       }

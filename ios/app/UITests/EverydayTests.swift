@@ -33,6 +33,18 @@ import XCTest
         row("direct-row", saying: lia).tap()
         try see("conversation that the server refuses", named("blocked"))
         XCTAssertFalse(named("unblock").exists, "only the other person can change that")
+        named("back").tap()
+        try closeFromTheList()
+    }
+
+    private func closeFromTheList() throws {
+        let conversation = row("direct-row", saying: lia)
+        try see("conversation to close", conversation)
+        try choose(
+            "Close conversation", in: "menu with a way to close a conversation", of: conversation)
+        XCTAssert(
+            conversation.waitForNonExistence(timeout: patience), "a closed one leaves the list")
+        keep("conversation closed")
     }
 
     private func markAChannelAsRead(at server: LoopbackServer) async throws {

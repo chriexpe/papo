@@ -49,10 +49,27 @@ public struct FilmCutting: Sendable {
 
     private var anonymize: FfiAnonymize { removesMetadata ? .required : .off }
 
-    /// Whether there is a choice: this part could begin where it was asked to, or before that.
+    /// Whether there is a choice: this part could begin where it was asked to, or before that. What is
+    /// chosen can always be taken back.
     public func offersExact(_ kept: FfiTrimRange?) -> Bool {
-        canBeCopied && wouldBeOtherwise(kept)
-            && (try? encoded.plannable(trim: kept, anonymize: anonymize)) == true
+        canBeCopied && (isExact || wouldBeOtherwise(kept) && canBeExact(kept))
+    }
+
+    private func canBeExact(_ kept: FfiTrimRange?) -> Bool {
+        (try? encoded.plannable(trim: kept, anonymize: anonymize)) == true
+    }
+
+    /// The same options, without an exact cut that they rule out: some films have tracks that can only
+    /// go with the metadata.
+    public func possible(_ options: AttachmentOptions) -> AttachmentOptions {
+        var cutting = self
+        cutting.removesMetadata = options.removesMetadata
+        guard canBeCopied, options.isCutExact, !cutting.canBeExact(options.kept) else {
+            return options
+        }
+        var options = options
+        options.isCutExact = false
+        return options
     }
 
     /// Nil where nothing is in the way, or nothing would be different.

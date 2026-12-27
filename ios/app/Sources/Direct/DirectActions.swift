@@ -1,6 +1,7 @@
-//! Blocking somebody and taking it back, from wherever that is offered. A failure goes to the pill at
-//! the top: the menu that asked is gone by then.
+//! Closing a direct conversation, and blocking somebody and taking it back, from wherever that is
+//! offered. A failure goes to the pill at the top: the menu that asked is gone by then.
 
+import PapoFFI
 import PapoModel
 import SwiftUI
 
@@ -20,6 +21,20 @@ enum BlockingStep {
 }
 
 extension AppModel {
+    /// At once: writing to them brings it back.
+    func close(_ conversation: FfiDirectMessageItem) {
+        guard let account = open[conversation.account] else { return }
+        Task {
+            do {
+                try await direct.close(conversation, of: account.session)
+            } catch {
+                outcomes.report(String(localized: "Couldn’t close the conversation.")) {
+                    self.close(conversation)
+                }
+            }
+        }
+    }
+
     func perform(_ step: BlockingStep, on userId: String, by account: OpenAccount) {
         Task {
             if let rest = await carryOut(step, on: userId, by: account) {

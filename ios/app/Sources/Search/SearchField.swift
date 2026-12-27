@@ -75,6 +75,8 @@ private struct WrittenField: UIViewRepresentable {
         }
 
         func tell(_ field: UITextField) {
+            let isComposing = field.markedTextRange != nil
+            if search.isComposing != isComposing { search.isComposing = isComposing }
             guard let text = (field as? FilterField)?.written else { return }
             search.write(text)
         }

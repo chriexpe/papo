@@ -35,6 +35,13 @@ public final class DirectList {
         listed.contains(Person(account: account, userId: userId))
     }
 
+    /// Takes a conversation out of the list until somebody writes in it again. Nothing in it is lost, and
+    /// the other person is not told. Throws what kept the server from taking that or from answering.
+    public func close(_ conversation: FfiDirectMessageItem, of session: FfiSession) async throws {
+        _ = try await session.operations().closeDirectConversation(
+            conversationId: conversation.channelId)
+    }
+
     /// Follows the conversations of the accounts that are open, until the task is cancelled. The
     /// SDK lists a fixed set of accounts, so this starts again whenever one comes or goes.
     public func follow(_ accounts: Accounts) async {

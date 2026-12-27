@@ -55,6 +55,7 @@ struct AttachmentOptionsPanel: View {
     }
 
     private func apply() {
+        if case .film(let cutting) = cutting { options = cutting.possible(options) }
         composer.apply(options, to: file)
         dismiss()
     }
@@ -140,6 +141,7 @@ struct AttachmentOptionsPanel: View {
             HStack(spacing: 12) {
                 failureButton(Text("Use original"), "use-original") {
                     options.kept = nil
+                    options.isCutExact = false
                     composer.apply(options, to: file)
                 }
                 failureButton(Text("Try again"), "prepare-again") { composer.prepareAgain(file) }

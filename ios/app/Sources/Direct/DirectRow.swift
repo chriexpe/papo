@@ -50,6 +50,11 @@ struct DirectRow: View {
             } label: {
                 Label("Profile", image: "user")
             }
+            Button {
+                model.close(conversation)
+            } label: {
+                Label("Close conversation", image: "x")
+            }
             Button(role: .destructive) {
                 model.perform(.block, on: conversation.userId, by: account)
             } label: {

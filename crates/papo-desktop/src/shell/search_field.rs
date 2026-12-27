@@ -110,7 +110,7 @@ pub(crate) fn field_list(
 ) -> Option<FieldList> {
     if text.trim().is_empty() {
         let in_direct = matches!(scope, SearchScope::Direct { .. });
-        return Some(FieldList::Filters(SearchKeyword::offered(in_direct)));
+        return Some(FieldList::Filters(SearchKeyword::offered(in_direct, &[])));
     }
     // A date's list stays while its value is typed, so what it means shows.
     if let Some(filter) = draft

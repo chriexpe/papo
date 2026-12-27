@@ -1,6 +1,6 @@
 //! A person decides how Papo writes, reads and leads out, and sees that each of it counts: a link asks
 //! first until its host is trusted, the return key sends, and a conversation opens where it was left.
-//! Never touches "Open" on a link nor the language, which both leave the app.
+//! Never touches the language, which leaves the app.
 
 import PapoFFI
 import XCTest

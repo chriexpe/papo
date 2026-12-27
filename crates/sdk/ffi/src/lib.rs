@@ -222,6 +222,7 @@ pub mod removal;
 pub mod search;
 pub mod search_draft;
 pub mod search_hydration;
+pub mod search_keyword;
 pub mod search_results;
 pub mod secret;
 pub mod server_lists;

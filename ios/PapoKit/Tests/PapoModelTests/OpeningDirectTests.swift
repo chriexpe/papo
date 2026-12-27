@@ -32,6 +32,24 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aClosedConversationLeavesDirectAndAMessageBringsItBack() async throws {
+        try await withProofServer { proof, session in
+            let ids = try await proof.setDirectConversations(server: .primary, members: [1, 2])
+            try await withDirect(proof) { direct in
+                let (account, member) = try await direct.account(of: session)
+                try await eventually { direct.ids.count == 2 }
+                let first = try #require(direct.list[account.id, ids[0]])
+                try await direct.list.close(first, of: account.session)
+                try await eventually { direct.ids == [ids[1]] }
+                #expect(!account.blocks.contains(member))
+
+                _ = try await direct.list.open(with: member, from: account.session)
+                try await eventually { direct.ids.count == 2 }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aConversationIsThereOnceItCanBeShown() async throws {
         try await withProofServer { proof, session in
             try await withList(proof, session) { list, member in

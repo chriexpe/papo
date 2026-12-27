@@ -66,6 +66,14 @@ import Testing
             #expect(field.search.moreFilters.isEmpty, "days are offered now")
             await field.type("bread before:2026-11-21 ")
             #expect(field.search.moreFilters == [.in, .has, .mentions, .after])
+
+            await field.type("bread in:nowhere")
+            #expect(field.search.moreFilters == [.has, .mentions, .after], "one of a kind")
+            await field.type("\"bread")
+            #expect(field.search.moreFilters.isEmpty, "it would be a part of the quote")
+            await field.type("bread")
+            field.search.isComposing = true
+            #expect(field.search.moreFilters.isEmpty, "a word would be lost")
         }
     }
 

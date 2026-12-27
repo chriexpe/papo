@@ -25,6 +25,11 @@ public final class MessageSearch {
     /// The filter whose day is chosen in a calendar at this moment. The field loses its caret meanwhile,
     /// and with it what is offered.
     public private(set) var dayQuestion: DayQuestion?
+    /// Whether the field has something in it that is still being put together, as in Chinese or Japanese.
+    /// `text` is without it.
+    public var isComposing = false
+    /// The filters of the text, settled or not. Nil inside a quote, where all is words.
+    private var written: [FfiSearchKeyword]?
     /// How often a filter was begun, each of which needs the keyboard.
     public private(set) var beginnings = 0
 
@@ -97,11 +102,11 @@ public final class MessageSearch {
         look(after: pause)
     }
 
-    /// The filters that can still be added to those that are settled. Empty while something else is
-    /// offered, or none is settled.
+    /// The filters that can still be added once one is settled. Empty while something else is offered,
+    /// and where one could not begin, or would take the place of what is being written.
     public var moreFilters: [FfiSearchKeyword] {
-        guard offer == nil, !text.filters.isEmpty else { return [] }
-        return searchOfferedFilters(scope: place, settled: text.filters.map(\.keyword))
+        guard offer == nil, !text.filters.isEmpty, !isComposing, let written else { return [] }
+        return searchOfferedFilters(scope: place, settled: written)
     }
 
     /// Writes the beginning of a filter after the words, and its value comes next.
@@ -187,6 +192,8 @@ public final class MessageSearch {
         lookingUp = nil
         isSubmitted = false
         open = OpenFilter(in: text, read: draft)
+        let view = draft.snapshot()
+        written = view.problem == .unclosedQuote ? nil : view.filters.map(\.keyword)
         if channelId == nil, text.asksForNamesOnly {
             offer = nil
             found.forget()

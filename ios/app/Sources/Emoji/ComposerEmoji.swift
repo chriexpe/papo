@@ -15,7 +15,7 @@ struct ComposerEmoji: View {
             guard let written = account.emojis.written(emoji) else { return }
             composer.editText { $0.put(written) }
         } pulled: { isUp in
-            panel.resize(toTall: isUp)
+            panel.pull(up: isUp)
         }
     }
 }

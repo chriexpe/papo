@@ -29,10 +29,15 @@ final class ComposerPanel {
         withAnimation(Self.motion) { state = .closed }
     }
 
-    /// For what is in it, which a finger can pull at as well as at the panel's edge.
-    func resize(toTall isTall: Bool) {
+    func resize(toTall isTall: Bool) { settle(isTall ? .tall : .low) }
+
+    /// For what is in it, which a finger can pull at as well as at the panel's edge. A low panel that is
+    /// pulled down closes.
+    func pull(up isUp: Bool) { settle(isUp ? .tall : isTall ? .low : .closed) }
+
+    fileprivate func settle(_ next: PanelRoom.Panel) {
         guard isOpen else { return }
-        withAnimation(Self.motion) { state = isTall ? .tall : .low }
+        withAnimation(Self.motion) { state = next }
     }
 }
 
@@ -149,7 +154,8 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
 
     private var free: CGFloat { pageHeight - composerHeight }
 
-    /// VoiceOver does without it: everything can be reached at either height.
+    /// VoiceOver does without it: everything can be reached at either height, and its own gesture closes
+    /// the panel.
     private var grabber: some View {
         Capsule()
             .fill(Color.papoMuted.opacity(0.5))
@@ -166,7 +172,7 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
                         let next = room.panel(
                             free: free, pulled: -drag.translation.height,
                             upwardPerSecond: -drag.velocity.height)
-                        panel.resize(toTall: next == .tall)
+                        panel.settle(next)
                     }
             )
             .accessibilityHidden(true)

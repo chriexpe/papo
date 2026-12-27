@@ -102,6 +102,7 @@ struct SearchPanel: View {
                     if let offer = search.messages.offer {
                         SearchOffers(offer: offer, search: search.messages, account: account)
                     } else if search.messages.found.content != .nothing {
+                        MoreFilters(search: search.messages)
                         SearchResults(
                             search: search.messages, account: account, actions: actionsHere,
                             open: open)
@@ -113,6 +114,7 @@ struct SearchPanel: View {
         .animation(.smooth(duration: 0.25), value: search.messages.found.content)
         .accessibilityAction(.escape) { search.close() }
         .readsCards(cards, of: account)
+        .asksForDay(of: search.messages)
     }
 
     private var actionsHere: MessageActions {

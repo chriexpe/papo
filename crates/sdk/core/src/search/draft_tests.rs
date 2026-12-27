@@ -299,11 +299,24 @@ fn relative_days_and_whole_months_become_local_day_ranges() {
 fn a_direct_conversation_offers_no_channel_or_mention_filter() {
     use SearchKeyword::{After, Before, During, From, Has, In, Mentions};
     assert_eq!(
-        SearchKeyword::offered(false),
+        SearchKeyword::offered(false, &[]),
         [From, In, Has, Mentions, Before, After, During]
     );
     assert_eq!(
-        SearchKeyword::offered(true),
+        SearchKeyword::offered(true, &[]),
         [From, Has, Before, After, During]
+    );
+}
+
+#[test]
+fn beside_settled_filters_only_those_are_offered_that_a_search_still_takes() {
+    use SearchKeyword::{After, Before, During, From, Has, In, Mentions};
+    assert_eq!(
+        SearchKeyword::offered(false, &[From, Has, Before]),
+        [In, Has, Mentions, After]
+    );
+    assert_eq!(
+        SearchKeyword::offered(false, &[Has, Has, During]),
+        [From, In, Mentions]
     );
 }

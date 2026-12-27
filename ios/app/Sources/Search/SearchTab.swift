@@ -60,6 +60,10 @@ private struct PlaceSearchField: ViewModifier {
             .onSubmit(of: .search) { search.messages?.submit() }
             .task(id: search.isShowing) { await reopenOnTheWayBack() }
             .onChange(of: isFocused) { keepTheKeyboardAway() }
+            // Of another server's search it can be fewer.
+            .onChange(of: search.messages?.beginnings ?? 0) { before, now in
+                if now > before { isFocused = true }
+            }
     }
 
     /// iOS opens the field only when the person chooses the tab. When the app goes back to it from

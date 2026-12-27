@@ -1,5 +1,5 @@
-//! Which links open at once and which ask first: the settings "Confirm external links" and "Trusted
-//! domains" of this iPhone. Everything that leads out of Papo asks here. Showing the question and
+//! Which links open at once, which ask first, and where pages open: the settings "Confirm external
+//! links", "Trusted domains" and "Open links in Papo" of this iPhone. Everything that leads out of Papo asks here. Showing the question and
 //! opening the link is the app's.
 
 public import Foundation
@@ -19,6 +19,9 @@ public final class LinkTrust {
     /// Whether a link to a host that nobody trusts yet asks first.
     public var asksFirst: Bool { didSet { store.set(asksFirst, forKey: Self.asksFirstKey) } }
 
+    /// Whether a page opens over Papo, and not in the browser.
+    public var opensInside: Bool { didSet { store.set(opensInside, forKey: Self.opensInsideKey) } }
+
     /// The hosts whose links open without a question, in the order of the alphabet. Each stands for
     /// itself alone, and not for what comes before it with a dot.
     public private(set) var domains: [String] {
@@ -27,6 +30,7 @@ public final class LinkTrust {
 
     /// They stay as they are once a version is out.
     private static let asksFirstKey = "settings.confirmsLinks"
+    private static let opensInsideKey = "settings.opensLinksInside"
     private static let domainsKey = "settings.trustedDomains"
 
     @ObservationIgnored private let store: UserDefaults
@@ -34,6 +38,7 @@ public final class LinkTrust {
     public init(store: UserDefaults = .standard) {
         self.store = store
         asksFirst = store.object(forKey: Self.asksFirstKey) as? Bool ?? true
+        opensInside = store.object(forKey: Self.opensInsideKey) as? Bool ?? true
         domains = store.stringArray(forKey: Self.domainsKey) ?? []
     }
 

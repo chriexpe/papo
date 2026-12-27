@@ -15,13 +15,14 @@ struct SearchField: View {
         // Read here: nothing else tells SwiftUI for sure that UIKit's field has to follow. Further out
         // it would draw what was found again with every letter.
         WrittenField(
-            text: search.text, search: search, account: account, prompt: prompt,
-            link: .papoLink)
+            text: search.text, beginnings: search.beginnings, search: search, account: account,
+            prompt: prompt, link: .papoLink)
     }
 }
 
 private struct WrittenField: UIViewRepresentable {
     let text: SearchText
+    let beginnings: Int
     let search: MessageSearch
     let account: OpenAccount
     let prompt: String
@@ -46,6 +47,10 @@ private struct WrittenField: UIViewRepresentable {
         field.tintColor = UIColor(link)
         field.tokenBackgroundColor = UIColor(link.opacity(0.24))
         field.show(text) { [account] filter in filter.words(in: account) }
+        if context.coordinator.beginnings != beginnings {
+            context.coordinator.beginnings = beginnings
+            field.becomeFirstResponder()
+        }
     }
 
     /// As wide as there is room. A long text would make it wider by itself.
@@ -61,8 +66,13 @@ private struct WrittenField: UIViewRepresentable {
     /// that one what it does not know itself, and would never stop asking.
     final class Coordinator: NSObject, UITextFieldDelegate {
         private let search: MessageSearch
+        /// As many as the field has taken the keyboard for.
+        var beginnings: Int
 
-        init(search: MessageSearch) { self.search = search }
+        init(search: MessageSearch) {
+            self.search = search
+            beginnings = search.beginnings
+        }
 
         func tell(_ field: UITextField) {
             guard let text = (field as? FilterField)?.written else { return }

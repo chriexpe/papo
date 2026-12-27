@@ -79,8 +79,13 @@ import XCTest
         named("emoji").tap()
         try see("emoji in the place of the GIFs", named("emoji-search"))
         XCTAssertFalse(tile.exists, "one shows at a time")
-        named("emoji").tap()
-        XCTAssert(named("emoji-search").waitForNonExistence(timeout: patience), "it closes")
+        // By its edge, which only a finger finds.
+        let edge = named("emoji-search").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -10))
+        edge.press(forDuration: 0.1, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: 260)))
+        XCTAssert(
+            named("emoji-search").waitForNonExistence(timeout: patience), "pulled down, it closes")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "no keyboard comes in its place")
     }
 
     private func writeMoreThanALine() throws {

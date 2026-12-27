@@ -1,5 +1,6 @@
 //! The buttons in the field that open the panel with every emoji and with GIFs in the keyboard's
-//! place, and close it again: one for each, or one for both, as the person chose.
+//! place: one for each, or one for both, as the person chose. The one whose panel is open brings the
+//! keyboard back.
 
 import SwiftUI
 
@@ -27,20 +28,24 @@ struct PickerButtons: View {
     ) -> some View {
         let isOpen = panel.isOpen && (part == nil || part == panel.part)
         return Button {
-            if isOpen { return panel.close() }
-            panel.open(at: part ?? .emoji)
-            isWriting.wrappedValue = false
+            // The panel goes once the keyboard is there to take its place.
+            if !isOpen { panel.open(at: part ?? .emoji) }
+            isWriting.wrappedValue = isOpen
         } label: {
-            Image(decorative: icon)
-                .foregroundStyle(isOpen ? Color.papoLink : .papoMuted)
-                .frame(width: 40, height: 40)
-                .background(isOpen ? Color.papoSelected : .clear, in: .circle)
-                .frame(width: 44, height: 48)
-                .contentShape(.rect)
+            Group {
+                if isOpen {
+                    // Apple's, which people know from other apps. Papo has none.
+                    Image(systemName: "keyboard").font(.system(size: 19))
+                } else {
+                    Image(decorative: icon)
+                }
+            }
+            .foregroundStyle(Color.papoMuted)
+            .frame(width: 44, height: 48)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityLabel(isOpen ? "Keyboard" : name)
         .accessibilityIdentifier(part == .gifs ? "gifs" : "emoji")
     }
 }

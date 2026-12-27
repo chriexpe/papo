@@ -54,6 +54,52 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aSearchWithAFilterTakesMoreOfThemAfterItsWords() async throws {
+        try await withSearch { field in
+            #expect(field.search.moreFilters.isEmpty, "the field offers all of them")
+            await field.type("from:@member-00001 bread")
+            #expect(field.search.moreFilters == [.in, .has, .mentions, .before, .after, .during])
+
+            field.search.begin(.before)
+            #expect(field.search.text.typed == "bread before:" && field.search.beginnings == 1)
+            await field.search.lookingUp?.value
+            #expect(field.search.moreFilters.isEmpty, "days are offered now")
+            await field.type("bread before:2026-11-21 ")
+            #expect(field.search.moreFilters == [.in, .has, .mentions, .after])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aDayFromTheCalendarIsTheOneOfThePersonsTimeZone() async throws {
+        // It is the 26th there already.
+        let auckland = try #require(TimeZone(identifier: "Pacific/Auckland"))
+        try await withSearch(timeZone: auckland) { field in
+            field.search.askForDay()
+            #expect(field.search.dayQuestion == nil, "no filter needs one")
+            await field.type("bread before:")
+            field.search.askForDay()
+            #expect(field.search.dayQuestion?.keyword == .before)
+            // The panel takes the caret from the field.
+            field.search.write(SearchText(typed: "bread before:", caret: nil))
+
+            field.search.choose(day: Date(timeIntervalSince1970: 1_798_200_000))
+            #expect(field.search.dayQuestion == nil && field.search.text.typed == "bread ")
+            #expect(
+                field.search.text.filters == [
+                    SettledFilter(keyword: .before, value: .date(.day(day: "2026-12-26")))
+                ])
+            try await field.answered()
+            #expect(try await field.asked().last?.dateEnd == "2026-12-25")
+
+            await field.type("after:")
+            field.search.askForDay()
+            field.search.leaveDay()
+            field.search.choose(day: Date(timeIntervalSince1970: 1_798_200_000))
+            #expect(field.search.text.typed == "after:", "nobody asks any more")
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aPersonIsNotTakenForAChannelWhileTheNextOfferIsLookedUp() async throws {
         try await withSearch { field in
             await field.type("from:member")

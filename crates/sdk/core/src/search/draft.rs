@@ -66,15 +66,33 @@ impl SearchKeyword {
     /// The filters a search offers to type, in a list's order, the dates last. A direct
     /// conversation (`in_direct`) has no channels and offers no mentions, so it has no `in:` or
     /// `mentions:`.
+    ///
+    /// Beside the `settled` filters, one entry per filter, only those are offered that a search
+    /// still takes.
     #[must_use]
-    pub fn offered(in_direct: bool) -> Vec<Self> {
+    pub fn offered(in_direct: bool, settled: &[Self]) -> Vec<Self> {
         let mut keywords = if in_direct {
             vec![Self::From, Self::Has]
         } else {
             vec![Self::From, Self::In, Self::Has, Self::Mentions]
         };
         keywords.extend([Self::Before, Self::After, Self::During]);
+        keywords.retain(|keyword| keyword.fits_beside(settled));
         keywords
+    }
+
+    /// Whether a search takes another filter of this keyword: one of each, both kinds of `has:`,
+    /// and no other date beside `during:`.
+    fn fits_beside(self, settled: &[Self]) -> bool {
+        let count = |keyword| settled.iter().filter(|other| **other == keyword).count();
+        match self {
+            Self::Has => count(Self::Has) < 2,
+            Self::Before | Self::After => count(self) + count(Self::During) == 0,
+            Self::During => ![Self::Before, Self::After, Self::During]
+                .iter()
+                .any(|date| settled.contains(date)),
+            Self::From | Self::In | Self::Mentions => count(self) == 0,
+        }
     }
 
     /// The keyword a spelling (without its colon) names, ignoring case.

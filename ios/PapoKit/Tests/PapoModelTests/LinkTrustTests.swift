@@ -99,11 +99,13 @@ import Testing
 
     @Test func whatIsTrustedOutlivesTheAppAndIsKeptOnce() throws {
         try withTrust { trust, store in
-            #expect(trust.asksFirst && trust.domains.isEmpty)
+            #expect(trust.asksFirst && trust.opensInside && trust.domains.isEmpty)
             for host in ["papo.example", "example.org", "papo.example"] { trust.trust(host) }
             trust.asksFirst = false
+            trust.opensInside = false
             let after = LinkTrust(store: store)
             #expect(after.domains == ["example.org", "papo.example"] && !after.asksFirst)
+            #expect(!after.opensInside)
         }
     }
 

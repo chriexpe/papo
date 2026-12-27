@@ -27,6 +27,7 @@ struct PlaceResults: View {
             if let outcome, search.isShowing { speak(outcome) }
         }
         .peoplePanel($people)
+        .asksForDay(of: search.messages)
         // Of its own, since the results have to stay the same view while there is no account.
         .background {
             if let account = search.account { Color.clear.readsCards(cards, of: account) }
@@ -49,6 +50,7 @@ struct PlaceResults: View {
         {
             SearchOffers(offer: offer, search: messages, account: account, limit: .infinity)
         } else if !search.text.isEmpty {
+            if let messages = search.messages { MoreFilters(search: messages) }
             names
             if let messages = search.messages, let account = search.account {
                 MessagesFound(

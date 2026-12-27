@@ -43,6 +43,7 @@ struct SearchOffers: View {
                     FilterRow(keyword: keyword) { search.begin(keyword) }
                 }
             case .values(let choices, let keyword), .which(_, let choices, let keyword):
+                if keyword.isDate { calendarRow }
                 ForEach(choices, id: \.self) { choice in
                     ChoiceRow(choice: choice, keyword: keyword, account: account) {
                         search.choose(choice)
@@ -50,6 +51,17 @@ struct SearchOffers: View {
                 }
             }
         }
+    }
+
+    private var calendarRow: some View {
+        OfferRow(name: String(localized: "Choose a day…")) {
+            search.askForDay()
+        } mark: {
+            Image(decorative: "calendar").foregroundStyle(Color.papoMuted)
+        } detail: {
+            EmptyView()
+        }
+        .accessibilityIdentifier("search-calendar")
     }
 }
 

@@ -71,14 +71,8 @@ final class LinkSheet: UIHostingController<LinkQuestion> {
     static func ask(about page: OutsideLink, open: @escaping (_ isTrusted: Bool) -> Void) {
         asking?.cancel()
         asking = Task {
-            // UIKit refuses it while something else comes in or goes away, as the menu does in which
-            // the link was.
-            while UIViewController.onTop == nil {
-                try? await Task.sleep(for: .milliseconds(100))
-                if Task.isCancelled { return }
-            }
             // A second tap on the link came before the sheet.
-            guard let top = UIViewController.onTop, !(top is LinkSheet) else { return }
+            guard let top = await UIViewController.freeTop(), !(top is LinkSheet) else { return }
             top.present(LinkSheet(rootView: LinkQuestion(page: page, open: open)), animated: true)
         }
     }

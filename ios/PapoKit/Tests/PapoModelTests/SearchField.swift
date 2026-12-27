@@ -43,11 +43,12 @@ struct SearchField {
     }
 }
 
-/// Today is 25 December 2026, in Greenwich.
+/// It is 12:00 on 25 December 2026 in Greenwich.
 @MainActor
 func withSearch(
     members: UInt32 = 8, language: SearchLanguage = .english, pause: Duration = .zero,
-    isDirect: Bool = false, body: @MainActor (SearchField) async throws -> Void
+    isDirect: Bool = false, timeZone: TimeZone = .gmt,
+    body: @MainActor (SearchField) async throws -> Void
 ) async throws {
     try await withProof(members: members) { proof in
         let direct = try await proof.setDirectConversations(server: .primary, members: [1])
@@ -61,7 +62,7 @@ func withSearch(
         let channels = proof.channelIds(server: .primary)
         let search = MessageSearch(
             of: account, channelId: isDirect ? direct[0] : channels[0], language: language,
-            timeZone: .gmt, pause: pause, now: { Date(timeIntervalSince1970: 1_798_200_000) })
+            timeZone: timeZone, pause: pause, now: { Date(timeIntervalSince1970: 1_798_200_000) })
         let searching = Task { try await search.follow() }
         try await eventually { search.offer != nil }
         try await body(

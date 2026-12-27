@@ -47,23 +47,30 @@ public struct PanelRoom: Equatable, Sendable {
 
     /// Of the panel, which reaches over the messages when that is more than `reserved`. `free` is the
     /// height of the page above the composer, and `pulled` how far a finger has pulled the panel's
-    /// edge up.
+    /// edge up. Pulled down it follows the finger until nothing is left of it, except under a search,
+    /// whose keyboard goes first.
     public func height(free: CGFloat, pulled: CGFloat = 0) -> CGFloat {
         guard panel != .closed else { return 0 }
         let heights = heights(free: free)
         let resting = panel == .tall ? heights.upperBound : heights.lowerBound
-        return min(max(resting + pulled, heights.lowerBound), heights.upperBound)
+        let least = keyboard > 0 ? heights.lowerBound : 0
+        return min(max(resting + pulled, least), heights.upperBound)
     }
 
     /// What a finger that pulled the edge up by `pulled` leaves behind. It goes on the way it was
     /// going, or to the nearer height after a slow pull.
     public func panel(free: CGFloat, pulled: CGFloat, upwardPerSecond speed: CGFloat) -> Panel {
         guard panel != .closed else { return .closed }
-        if abs(speed) > 250 { return speed > 0 ? .tall : .low }
         let heights = heights(free: free)
-        let middle = (heights.lowerBound + heights.upperBound) / 2
-        return height(free: free, pulled: pulled) < middle ? .low : .tall
+        let height = height(free: free, pulled: pulled)
+        if speed > 250 { return .tall }
+        if speed < -250 { return height < heights.lowerBound || isAtItsLowest ? .closed : .low }
+        if height < heights.lowerBound / 2 { return .closed }
+        return height < (heights.lowerBound + heights.upperBound) / 2 ? .low : .tall
     }
+
+    /// Whether nothing but closed is lower.
+    private var isAtItsLowest: Bool { panel == .low && keyboard == 0 }
 
     /// Of a low panel and of a tall one.
     private func heights(free: CGFloat) -> ClosedRange<CGFloat> {

@@ -1,6 +1,6 @@
 //! The one way from Papo to a page on the web or into a mail, for links in messages, cards, menus and
-//! the pages of providers. Whether a link asks first is `LinkTrust`'s to say, and the question
-//! `LinkSheet`'s.
+//! the pages of providers. Whether a link asks first and where it opens is `LinkTrust`'s to say, the
+//! question is `LinkSheet`'s, and the page over Papo `PageOverPapo`'s.
 
 import PapoFFI
 import PapoModel
@@ -24,6 +24,9 @@ extension AppModel {
     }
 
     private func leave(for address: URL) {
+        // Apple's page takes nothing else, such as a mail.
+        let isPage = ["http", "https"].contains(address.scheme?.lowercased())
+        if links.opensInside, isPage { return PageOverPapo.open(address) }
         UIApplication.shared.open(address) { [self] isOpened in
             if !isOpened { tellUnopened() }
         }

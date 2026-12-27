@@ -1,5 +1,5 @@
-//! A person cuts the beginning off a video before they send it. Without encoding it again it would begin a
-//! little earlier than they asked for, which the page says, so they have it encoded.
+//! A person cuts the beginning off a video before they send it. Without encoding it again it begins a
+//! little earlier than they asked for, which the page says, so they have it encoded the next time.
 
 import XCTest
 
@@ -16,11 +16,17 @@ import XCTest
         try await server.receiveVideo()
         try see("video", named("video-poster"))
         try keepTheVideo(named("video-poster"))
-        try writeWithTheVideo()
+        // As it is copied first, which needs no encoder.
+        try sendTheRest(as: 0) {}
+        try sendTheRest(as: 1) { try self.beginRightThere() }
+    }
 
+    /// Cuts the beginning off the video and sends what is left, as the message with file number `index`.
+    private func sendTheRest(as index: Int, choosing choose: () throws -> Void) throws {
+        try writeWithTheVideo()
         try openEditor()
         try cutTheBeginningOff()
-        try beginRightThere()
+        try choose()
         listen()
         named("save-edit").tap()
         XCTAssert(named("trim-start").waitForNonExistence(timeout: patience), "the editor closes")
@@ -32,7 +38,11 @@ import XCTest
         XCTAssert(tile(0).label.contains("Trimmed"), "the tile says that it is cut")
         named("send").tap()
         // This server does not say what kind of file it was given, so the video shows as a file.
-        try see("cut video arrived", named("message-file"))
+        let arrived = app.descendants(matching: .any).matching(identifier: "message-file")
+            .element(boundBy: index)
+        try see("cut video arrived", arrived)
+        XCTAssert(
+            named("send-state").waitForNonExistence(timeout: patience), "the server has all of it")
     }
 
     private func openEditor() throws {

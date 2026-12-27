@@ -1337,6 +1337,16 @@
         }
       }
     },
+    "Add a filter" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar um filtro"
+          }
+        }
+      }
+    },
     "Add a message" : {
       "comment" : "In the empty field when the message has files",
       "localizations" : {
@@ -1484,6 +1494,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Endereço"
+          }
+        }
+      }
+    },
+    "After a day" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de um dia"
           }
         }
       }
@@ -2116,6 +2136,16 @@
         }
       }
     },
+    "Before a day" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de um dia"
+          }
+        }
+      }
+    },
     "Beside its messages" : {
       "localizations" : {
         "pt-BR" : {
@@ -2472,6 +2502,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conversas"
+          }
+        }
+      }
+    },
+    "Choose" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher"
+          }
+        }
+      }
+    },
+    "Choose a day…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher um dia…"
           }
         }
       }
@@ -4823,16 +4873,6 @@
         }
       }
     },
-    "Favorite emoji stay in your quick reactions." : {
-      "localizations" : {
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emojis favoritos ficam nas suas reações rápidas."
-          }
-        }
-      }
-    },
     "Favorites" : {
       "localizations" : {
         "pt-BR" : {
@@ -5821,6 +5861,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardado neste iPhone para todas as chamadas"
+          }
+        }
+      }
+    },
+    "Keyboard" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teclado"
           }
         }
       }
@@ -7449,6 +7499,16 @@
         }
       }
     },
+    "Off, they open in your browser" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desligado, abrem no seu navegador"
+          }
+        }
+      }
+    },
     "Off, you return where you left" : {
       "localizations" : {
         "pt-BR" : {
@@ -7519,6 +7579,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ligado"
+          }
+        }
+      }
+    },
+    "On a day" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em um dia"
           }
         }
       }
@@ -7654,6 +7724,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir link"
+          }
+        }
+      }
+    },
+    "Open links in Papo" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir links no Papo"
           }
         }
       }

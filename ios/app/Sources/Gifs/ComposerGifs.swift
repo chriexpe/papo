@@ -18,7 +18,7 @@ struct ComposerGifs: View {
             account: account, reachesGiphy: model.searchesGifs, isSearchFocused: isSearching,
             pick: send
         ) { isUp in
-            panel.resize(toTall: isUp)
+            panel.pull(up: isUp)
         }
     }
 

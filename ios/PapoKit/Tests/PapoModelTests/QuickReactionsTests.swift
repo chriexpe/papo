@@ -26,7 +26,7 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func favoritesComeBeforeWhatIsUsedMost() async throws {
+    func favoritesAreNoQuickReactionsUntilTheyAreUsed() async throws {
         try await withReactions { conversation in
             let session = conversation.session
             for name in ["cat", "dog"] { try await session.createEmoji(name) }
@@ -42,15 +42,14 @@ import Testing
             try await eventually { quick.emoji.first == .custom(emojiId: dog.id) }
             try await session.favoriteSticker(emojiId: cat.id, name: cat.name, favorite: true)
             try await eventually { quick.favorites == [.custom(emojiId: cat.id)] }
-            #expect(
-                quick.emoji == [.custom(emojiId: cat.id), .custom(emojiId: dog.id)]
-                    + defaults.prefix(3))
+            let ranked = [.custom(emojiId: dog.id)] + defaults.dropLast()
+            #expect(quick.emoji == ranked)
 
-            // One that is both is there once, and the newest favorite leads.
+            // The newest favorite leads.
             try await session.favoriteSticker(emojiId: dog.id, name: dog.name, favorite: true)
             try await eventually { quick.favorites.count == 2 }
             #expect(quick.favorites == [.custom(emojiId: dog.id), .custom(emojiId: cat.id)])
-            #expect(quick.emoji == quick.favorites + defaults.prefix(3))
+            #expect(quick.emoji == ranked)
 
             try await session.favoriteSticker(emojiId: cat.id, name: cat.name, favorite: false)
             try await eventually { quick.favorites == [.custom(emojiId: dog.id)] }

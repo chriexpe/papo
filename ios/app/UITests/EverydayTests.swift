@@ -84,6 +84,7 @@ import XCTest
         XCTAssertEqual(asked?.text, "bold", "the words are those that were written")
         XCTAssertNotNil(asked?.author, "the filter is not one of the words")
 
+        try await lookOnlyAtToday(found, at: server)
         found.tap()
         XCTAssert(field.waitForNonExistence(timeout: patience), "the search closes")
         try see("message that was found", message(beginning))
@@ -92,6 +93,27 @@ import XCTest
             "it is further up than the newest")
         named("back").tap()
         try see("channels after the search", named("channel-row"))
+    }
+
+    /// Adds a second filter, whose day comes from the calendar.
+    private func lookOnlyAtToday(_ found: XCUIElement, at server: LoopbackServer) async throws {
+        let more = named("search-more")
+        try see("filters that can be added", more)
+        // The dates are the last of them.
+        more.swipeLeft()
+        named("search-more", labelled: "during:").tap()
+        try see("way to the calendar", named("search-calendar"))
+        named("search-calendar").tap()
+        try see("calendar", named("choose-day"))
+        keep("calendar of a search")
+        named("choose-day").tap()
+        XCTAssert(named("choose-day").waitForNonExistence(timeout: patience), "the panel closes")
+        try see("what was found today", found)
+        let asked = try await server.lastSearch()
+        XCTAssertEqual(asked?.text, "bold", "the words stay")
+        XCTAssertNotNil(asked?.author, "the first filter stays")
+        XCTAssertNotNil(asked?.dateStart, "the day is asked for")
+        XCTAssertEqual(asked?.dateStart, asked?.dateEnd, "it is a single day")
     }
 
     private func blockFromTheList() throws {

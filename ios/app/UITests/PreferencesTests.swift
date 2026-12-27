@@ -47,6 +47,21 @@ import XCTest
         XCTAssert(
             named("confirmation-cancel").waitForNonExistence(timeout: patience),
             "the question closes")
+        try openThePage(of: card)
+    }
+
+    /// The Mac may not reach the page, which leaves Apple's own words about that in its place.
+    private func openThePage(of card: XCUIElement) throws {
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        try see("question again", named("confirmation-action"))
+        named("confirmation-action").tap()
+        let away = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close'}"))
+            .firstMatch
+        try see("page over Papo", away)
+        XCTAssertEqual(app.state, .runningForeground, "Papo is still there")
+        away.tap()
+        XCTAssert(away.waitForNonExistence(timeout: patience), "the page closes")
+        try see("conversation again", card)
     }
 
     private func trustADomain() throws {

@@ -115,6 +115,19 @@ impl From<sdk::SearchKeyword> for FfiSearchKeyword {
         }
     }
 }
+impl From<FfiSearchKeyword> for sdk::SearchKeyword {
+    fn from(value: FfiSearchKeyword) -> Self {
+        match value {
+            FfiSearchKeyword::From => Self::From,
+            FfiSearchKeyword::In => Self::In,
+            FfiSearchKeyword::Has => Self::Has,
+            FfiSearchKeyword::Mentions => Self::Mentions,
+            FfiSearchKeyword::Before => Self::Before,
+            FfiSearchKeyword::After => Self::After,
+            FfiSearchKeyword::During => Self::During,
+        }
+    }
+}
 /// Resolved shared calendar day, month or year.
 #[derive(Clone, uniffi::Enum)]
 pub enum FfiSearchDate {
@@ -148,16 +161,21 @@ impl From<sdk::SearchDate> for FfiSearchDate {
     }
 }
 /// The filters a search over `scope` offers to type, in a list's order, the dates last; a direct
-/// conversation offers no `in:` or `mentions:`.
-#[uniffi::export]
+/// conversation offers no `in:` or `mentions:`. Beside the `settled` filters, one entry per filter,
+/// only those that the search still takes.
+#[uniffi::export(default(settled = []))]
 #[must_use]
 #[allow(
     clippy::needless_pass_by_value,
     reason = "UniFFI hands exported functions owned values."
 )]
-pub fn search_offered_filters(scope: FfiSearchScope) -> Vec<FfiSearchKeyword> {
+pub fn search_offered_filters(
+    scope: FfiSearchScope,
+    settled: Vec<FfiSearchKeyword>,
+) -> Vec<FfiSearchKeyword> {
     let in_direct = matches!(scope, FfiSearchScope::Direct { .. });
-    sdk::SearchKeyword::offered(in_direct)
+    let settled: Vec<_> = settled.into_iter().map(Into::into).collect();
+    sdk::SearchKeyword::offered(in_direct, &settled)
         .into_iter()
         .map(Into::into)
         .collect()

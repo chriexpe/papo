@@ -22,6 +22,12 @@ public final class MessageSearch {
     /// Takes the place of what was found for as long as it is there.
     public private(set) var offer: SearchOffer?
 
+    /// The filter whose day is chosen in a calendar at this moment. The field loses its caret meanwhile,
+    /// and with it what is offered.
+    public private(set) var dayQuestion: DayQuestion?
+    /// How often a filter was begun, each of which needs the keyboard.
+    public private(set) var beginnings = 0
+
     /// The filter that nothing is searched for until it is clear.
     @ObservationIgnored private var open: OpenFilter?
     /// Looks up what `open` can mean. Until then the last offer stays.
@@ -91,10 +97,40 @@ public final class MessageSearch {
         look(after: pause)
     }
 
-    /// Writes the beginning of a filter, whose value comes next.
-    public func begin(_ keyword: FfiSearchKeyword) {
-        write(SearchText(filters: text.filters, typing: language.spelling(of: keyword)))
+    /// The filters that can still be added to those that are settled. Empty while something else is
+    /// offered, or none is settled.
+    public var moreFilters: [FfiSearchKeyword] {
+        guard offer == nil, !text.filters.isEmpty else { return [] }
+        return searchOfferedFilters(scope: place, settled: text.filters.map(\.keyword))
     }
+
+    /// Writes the beginning of a filter after the words, and its value comes next.
+    public func begin(_ keyword: FfiSearchKeyword) {
+        let words = text.typed.trimmingCharacters(in: .whitespaces)
+        let beginning = language.spelling(of: keyword)
+        write(
+            SearchText(
+                filters: text.filters, typing: words.isEmpty ? beginning : "\(words) \(beginning)"))
+        beginnings += 1
+    }
+
+    /// Asks for the day of the date filter at the caret. Answer with `choose(day:)` or `leaveDay()`.
+    public func askForDay() {
+        guard let filter = open?.filter, filter.keyword.isDate else { return }
+        dayQuestion = DayQuestion(filter: filter, text: text)
+    }
+
+    /// `day` is any moment of it.
+    public func choose(day: Date) {
+        guard let question = dayQuestion else { return }
+        dayQuestion = nil
+        // It says where the filter stands in the text that it was asked for.
+        guard text.raw == question.text.raw else { return }
+        settle(question.filter, as: .date(.day(day: day.written(in: timeZone))))
+        look(after: nil)
+    }
+
+    public func leaveDay() { dayQuestion = nil }
 
     public func choose(_ choice: SearchOffer.Choice) {
         // The last offer stays for a moment, and may be for a filter of another kind.
@@ -155,7 +191,7 @@ public final class MessageSearch {
             offer = nil
             found.forget()
         } else if text.isEmpty {
-            offer = .filters(searchOfferedFilters(scope: place))
+            offer = .filters(searchOfferedFilters(scope: place, settled: []))
             found.forget()
         } else if let open {
             found.abandon()

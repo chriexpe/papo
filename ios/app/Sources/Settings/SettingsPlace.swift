@@ -39,7 +39,7 @@ enum Setting: Hashable, CaseIterable {
     case inputVolume, microphoneLevel, testsMicrophone, inputMode, automaticSensitivity, sensitivity
     case releaseDelay, talkSide, noiseSuppression, noiseLevel, echoCancellation
     case outputVolume, testSound, joinsWithoutMicrophone
-    case language, confirmsLinks, trustedDomains
+    case language, confirmsLinks, opensLinksInside, trustedDomains
     case connection, reconnect, mediaCache, clearMediaCache, version
 
     var place: SettingsPlace {
@@ -58,7 +58,7 @@ enum Setting: Hashable, CaseIterable {
             .sensitivity, .releaseDelay, .talkSide, .noiseSuppression, .noiseLevel,
             .echoCancellation, .outputVolume, .testSound, .joinsWithoutMicrophone:
             .voice
-        case .language, .confirmsLinks, .trustedDomains: .general
+        case .language, .confirmsLinks, .opensLinksInside, .trustedDomains: .general
         case .connection, .reconnect, .mediaCache, .clearMediaCache, .version: .diagnostics
         }
     }
@@ -116,6 +116,7 @@ enum Setting: Hashable, CaseIterable {
         case .joinsWithoutMicrophone: String(localized: "Join with the microphone off")
         case .language: String(localized: "Language")
         case .confirmsLinks: String(localized: "Confirm external links")
+        case .opensLinksInside: String(localized: "Open links in Papo")
         case .trustedDomains: SettingsPlace.trustedDomains.name
         case .connection: String(localized: "Connection")
         case .reconnect: String(localized: "Reconnect")
@@ -161,6 +162,7 @@ enum Setting: Hashable, CaseIterable {
         case .outputVolume: String(localized: "For one person’s own volume, tap them in a call.")
         case .language: String(localized: "Opens iPhone’s Settings")
         case .confirmsLinks: String(localized: "Ask before opening a site")
+        case .opensLinksInside: String(localized: "Off, they open in your browser")
         case .clearMediaCache: String(localized: "Media will download again")
         case .displayName, .statusMessage, .about, .typingPhrase, .blockedPeople, .sessions,
             .changePassword, .signOut, .theme, .accent, .background, .messageSpacing,

@@ -128,6 +128,9 @@ import XCTest
         try see("message that is answered", message)
         named("emoji").tap()
         XCTAssert(search.waitForNonExistence(timeout: patience), "the panel closes")
+        XCTAssert(
+            app.keyboards.firstMatch.waitForExistence(timeout: patience),
+            "the button brought the keyboard back")
     }
 
     /// Moves a finger along the first line of `message`, between two parts of the screen's width.

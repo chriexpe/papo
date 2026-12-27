@@ -1,5 +1,5 @@
-//! What belongs to no single place of Papo: the language, which iOS keeps for each app, and whether a
-//! link asks before it leads out.
+//! What belongs to no single place of Papo: the language, which iOS keeps for each app, whether a
+//! link asks before it opens, and where it does.
 
 import PapoFFI
 import PapoModel
@@ -35,6 +35,8 @@ struct GeneralSettings: View {
             Section("Links") {
                 Toggle(isOn: $links.asksFirst) { SettingsLabel(.confirmsLinks) }
                     .settingsRow(.confirmsLinks)
+                Toggle(isOn: $links.opensInside) { SettingsLabel(.opensLinksInside) }
+                    .settingsRow(.opensLinksInside)
                 NavigationLink(value: Page.settings(.trustedDomains, account: account)) {
                     SettingsLabel(Setting.trustedDomains.name, line: trusted)
                 }

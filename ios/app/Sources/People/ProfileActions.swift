@@ -76,7 +76,8 @@ struct ProfileActions: View {
             ActionRow(
                 icon: "block",
                 name: isBlocked
-                    ? Text("Unblock").foregroundStyle(Color.papoLink) : Text("Block")
+                    ? Text("Unblock").foregroundStyle(Color.papoLink)
+                    : Text("Block").foregroundStyle(Color.papoDangerText)
             ) {
                 if isChanging { ProgressView() }
             }

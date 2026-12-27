@@ -37,4 +37,16 @@ extension UIViewController {
         while let above = top.presentedViewController { top = above }
         return top.isBeingPresented || top.isBeingDismissed ? nil : top
     }
+
+    /// Waits until something can be presented, as while the menu goes away in which a link was, and until
+    /// what is on top is one that `isRight`. Nil when the task is cancelled first.
+    static func freeTop(
+        where isRight: (UIViewController) -> Bool = { _ in true }
+    ) async -> UIViewController? {
+        while !Task.isCancelled {
+            if let top = onTop, isRight(top) { return top }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return nil
+    }
 }

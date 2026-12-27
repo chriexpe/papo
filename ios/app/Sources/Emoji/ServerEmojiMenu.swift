@@ -25,11 +25,7 @@ struct ServerEmojiMenu: ViewModifier {
                             Label("Remove from favorites", image: "star-filled")
                         }
                     } else {
-                        Button(action: choose) {
-                            Text("Add to favorites")
-                            Text("Favorite emoji stay in your quick reactions.")
-                            Image("star")
-                        }
+                        Button(action: choose) { Label("Add to favorites", image: "star") }
                     }
                     Button(action: copyName) { Label("Copy name", image: "copy") }
                 }

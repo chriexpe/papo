@@ -12,21 +12,34 @@ struct ChangeRow<Change: SavableChange, Control: View>: View {
     var isSettled: (Change) -> Bool = { _ in false }
     @ViewBuilder let control: Control
 
-    @Environment(AppModel.self) private var model
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             control
-            if let failed = saving.failure(of: part), !isSettled(failed.change) {
-                FeedbackLineView(
-                    line: FeedbackLine(
-                        text: failed.problem, action: failed.mayTryAgain ? .tryAgain : nil)
-                ) {
-                    saving.save(failed.change, of: account, in: model)
-                }
-                // Without it a tap anywhere on the row of a list would try again.
-                .buttonStyle(.borderless)
+            ChangeFailure(part: part, saving: saving, account: account, isSettled: isSettled)
+        }
+    }
+}
+
+/// What did not go through, if anything, and another attempt at it.
+struct ChangeFailure<Change: SavableChange>: View {
+    let part: Change.Part
+    let saving: ChangeSaving<Change>
+    let account: OpenAccount
+    /// Whether what seemed to have failed is so by now.
+    var isSettled: (Change) -> Bool = { _ in false }
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let failed = saving.failure(of: part), !isSettled(failed.change) {
+            FeedbackLineView(
+                line: FeedbackLine(
+                    text: failed.problem, action: failed.mayTryAgain ? .tryAgain : nil)
+            ) {
+                saving.save(failed.change, of: account, in: model)
             }
+            // Without it a tap anywhere on the row of a list would try again.
+            .buttonStyle(.borderless)
         }
     }
 }

@@ -34,7 +34,7 @@ struct PictureEditor: View {
 
     private func saveButton(_ opened: PictureEditing.Opened) -> some View {
         Button(role: .confirm) {
-            editing.use.save(opened.file, opened.crop)
+            editing.use.save(opened)
             dismiss()
         }
         .accessibilityLabel("Save")
@@ -43,7 +43,9 @@ struct PictureEditor: View {
 
     @ViewBuilder private var content: some View {
         @Bindable var editing = editing
-        if let opened = Binding($editing.opened) {
+        if let whole = editing.opened, whole.staysWhole {
+            WholePicture(image: whole.image)
+        } else if let opened = Binding($editing.opened) {
             VStack(spacing: 0) {
                 CropStage(
                     image: opened.wrappedValue.image, use: editing.use, crop: opened.crop)
@@ -59,6 +61,26 @@ struct PictureEditor: View {
                 .controlSize(.large)
                 .accessibilityLabel("Opening the picture…")
         }
+    }
+}
+
+/// A picture that is not cut. Nobody needs to see it move here: they just chose it.
+private struct WholePicture: View {
+    let image: UIImage
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 240, maxHeight: 240)
+                .accessibilityHidden(true)
+            Text("An animated GIF isn’t cropped and keeps moving.")
+                .font(.subheadline)
+                .foregroundStyle(Color.papoMuted)
+                .multilineTextAlignment(.center)
+        }
+        .padding(24)
     }
 }
 

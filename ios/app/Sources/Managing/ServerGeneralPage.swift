@@ -105,7 +105,7 @@ struct ServerGeneralPage: View {
     private var use: PictureUse {
         PictureUse(
             name: String(localized: "Server picture"), shape: 1, cornerRadius: Tile.cornerRadius,
-            save: { save(.picture($0, $1)) })
+            save: { save(.picture($0.file, $0.crop)) })
     }
 
     @ViewBuilder private var access: some View {

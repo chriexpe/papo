@@ -83,12 +83,7 @@ struct CropStage: View {
     private func corners(_ frame: CGRect) -> CGFloat { use.cornerRadius(frame.width) }
 
     private func shownPicture(_ frameWidth: CGFloat) -> some View {
-        let place = crop.placement(inFrameOfWidth: frameWidth)
-        return Image(uiImage: image)
-            .resizable()
-            .frame(width: place.size.width, height: place.size.height)
-            .rotationEffect(.degrees(90 * Double(crop.quarterTurns)))
-            .offset(place.moved)
+        PlacedPicture(image: image, crop: crop, frameWidth: frameWidth)
     }
 
     private func shade(_ stage: CGSize, around frame: CGRect) -> some View {
@@ -129,6 +124,22 @@ struct CropStage: View {
         crop.move(
             by: CGSize(width: right * frame.width, height: down * frame.height),
             inFrameOfWidth: frame.width)
+    }
+}
+
+/// The whole picture, as large and as far from the middle of its frame as it was moved there.
+struct PlacedPicture: View {
+    let image: UIImage
+    let crop: PictureCrop
+    let frameWidth: CGFloat
+
+    var body: some View {
+        let place = crop.placement(inFrameOfWidth: frameWidth)
+        Image(uiImage: image)
+            .resizable()
+            .frame(width: place.size.width, height: place.size.height)
+            .rotationEffect(.degrees(90 * Double(crop.quarterTurns)))
+            .offset(place.moved)
     }
 }
 

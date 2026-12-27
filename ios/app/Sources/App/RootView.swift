@@ -82,6 +82,8 @@ private struct PlaceStack<Root: View>: View {
             SettingsScreen(place: place, account: account, sought: sought)
         case .managing(let page, let account):
             ManagingScreen(page: page, account: account)
+        case .webhook(let id, let account):
+            ManagingScreen(page: .webhooks, account: account, webhookId: id)
         case .recovery:
             RecoveryPage()
         }

@@ -9,6 +9,8 @@ struct PictureUse {
     let shape: Double
     /// Those that everybody sees, of a frame of this width.
     let cornerRadius: (CGFloat) -> CGFloat
+    /// Whether a picture is taken as it is, without being cut.
+    var staysWhole: (ChosenPicture) -> Bool = { _ in false }
     /// Gets it as the person cut it.
-    let save: (ChosenPicture, PictureCrop) -> Void
+    let save: (PictureEditing.Opened) -> Void
 }

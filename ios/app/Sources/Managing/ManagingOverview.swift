@@ -51,18 +51,27 @@ extension ManagingPage {
     var name: String {
         switch self {
         case .general: String(localized: "General")
+        case .emoji: String(localized: "Emoji")
+        case .webhooks: String(localized: "Webhooks")
+        case .auditLog: String(localized: "Audit log")
         }
     }
 
     fileprivate var line: String {
         switch self {
         case .general: String(localized: "Name, picture and server access")
+        case .emoji: String(localized: "Add and delete the server’s own")
+        case .webhooks: String(localized: "Posting from other apps")
+        case .auditLog: String(localized: "Who did what")
         }
     }
 
     fileprivate var icon: String {
         switch self {
         case .general: "gear"
+        case .emoji: "smile"
+        case .webhooks: "link"
+        case .auditLog: "history"
         }
     }
 }

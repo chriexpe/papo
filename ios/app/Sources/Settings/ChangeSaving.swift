@@ -13,9 +13,15 @@ protocol SavableChange: Sendable {
     var part: Part { get }
     /// What to say when the server did not take it, or did not answer.
     var problem: LocalizedStringResource { get }
+    /// What VoiceOver says when the server took it.
+    var success: String { get }
 
     /// Throws when it did not go through.
     func carryOut(for account: OpenAccount) async throws
+}
+
+extension SavableChange {
+    var success: String { String(localized: "Saved") }
 }
 
 /// The changes that one page asks for.
@@ -85,7 +91,7 @@ extension AppModel {
     ) async -> FailedChange<Change>? {
         do {
             try await change.carryOut(for: account)
-            speak(String(localized: "Saved"))
+            speak(change.success)
             return nil
         } catch {
             return open[account.id] === account ? FailedChange(change, error) : nil

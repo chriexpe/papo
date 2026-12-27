@@ -1,9 +1,12 @@
 //! The longest texts that a server takes from a person.
 
+import PapoFFI
+
 /// A length in Unicode scalars, which is what servers count.
 public enum TextLimit: Sendable {
     case username, password, serverName
     case displayName, statusMessage, about, typingPhrase
+    case emojiName, webhookName, webhookDisplayName
 
     /// How many a server takes at most.
     public var most: Int {
@@ -15,6 +18,9 @@ public enum TextLimit: Sendable {
         case .statusMessage: 64
         case .about: 512
         case .typingPhrase: 64
+        case .emojiName: Int(emojiLimits().nameChars)
+        case .webhookName: 80
+        case .webhookDisplayName: 100
         }
     }
 }

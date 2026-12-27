@@ -14,6 +14,9 @@ public final class CustomEmojis {
     private var byName: [String: FfiCustomEmoji] = [:]
     private var catalog: FfiEmojiCatalog?
 
+    /// Whether the SDK has said which there are.
+    public var isLoaded: Bool { catalog != nil }
+
     public init() {}
 
     /// Nil when the server has no such emoji, or the SDK does not know them yet.

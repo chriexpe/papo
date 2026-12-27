@@ -35,6 +35,8 @@
 //! permission engine. Existing raw event controls deliberately bypass that filtering.
 //! It is not a JWT implementation, expiring-session simulator or voice server: [`TestServer::take_over_voice_media`]
 //! lets a test answer calls with media of its own.
+//! `POST /channels` and the `PUT` and `DELETE` routes of one channel change the channels, their order
+//! and who may do what in them, in silence until [`TestServer::announce_channels`].
 //! Cookies are opaque deterministic capabilities and keep the backend's Secure attributes;
 //! plain-HTTP test clients must explicitly forward them. Nothing is logged.
 

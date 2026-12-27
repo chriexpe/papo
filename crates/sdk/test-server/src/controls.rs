@@ -59,7 +59,7 @@ impl TestServer {
             ..Channel::default()
         };
         state.resources.next_channel_id = sequence;
-        install_channel(&mut state, channel.clone(), Announce::Yes)?;
+        install_channel(&mut state, &channel, Announce::Yes)?;
         Ok(channel)
     }
 
@@ -80,22 +80,7 @@ impl TestServer {
     /// Deletes a channel and its read marks and broadcasts `channel_delete`; returns false for a missing id.
     pub async fn delete_channel(&self, id: &str) -> bool {
         let mut state = self.state.lock().await;
-        if state.resources.channels.remove(id).is_none() {
-            return false;
-        }
-        state.history.remove_channel(id);
-        state
-            .resources
-            .read_marks
-            .retain(|(_, channel), _| channel != id);
-        emit(
-            &state,
-            None,
-            KnownEvent::ChannelDelete(Box::new(ChannelDeleteEvent {
-                channel_id: id.to_owned(),
-            })),
-        )
-        .is_ok()
+        remove_channel(&mut state, id) && emit(&state, None, channel_delete(id)).is_ok()
     }
 
     /// Inserts or replaces a channel, including opaque permission overwrites.
@@ -103,7 +88,7 @@ impl TestServer {
     /// # Errors
     /// Returns [`Error::Configuration`] for a missing/invalid UUID, empty name, missing type or position.
     pub async fn set_channel(&self, channel: Channel) -> Result<(), Error> {
-        install_channel(&mut *self.state.lock().await, channel, Announce::Yes)
+        install_channel(&mut *self.state.lock().await, &channel, Announce::Yes)
     }
 
     /// Replaces a channel without announcing it, as when a client misses the event (offline,
@@ -111,7 +96,7 @@ impl TestServer {
     /// # Errors
     /// Returns [`Error::Configuration`] for a missing/invalid UUID, empty name, missing type or position.
     pub async fn set_channel_unannounced(&self, channel: Channel) -> Result<(), Error> {
-        install_channel(&mut *self.state.lock().await, channel, Announce::No)
+        install_channel(&mut *self.state.lock().await, &channel, Announce::No)
     }
 
     /// Replaces server discovery fields; counts are derived from fixture resources.
@@ -289,6 +274,25 @@ impl TestServer {
     }
 }
 
+/// Removes a channel with its messages and read marks, silently. As on the backend the channels of a
+/// category stay, outside any category. Returns false for a missing id.
+pub(crate) fn remove_channel(state: &mut State, id: &str) -> bool {
+    if state.resources.channels.remove(id).is_none() {
+        return false;
+    }
+    for channel in state.resources.channels.values_mut() {
+        if channel.parent_id.as_deref() == Some(id) {
+            channel.parent_id = None;
+        }
+    }
+    state.history.remove_channel(id);
+    state
+        .resources
+        .read_marks
+        .retain(|(_, channel), _| channel != id);
+    true
+}
+
 /// Whether a channel change reaches connected clients as the backend's event.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Announce {
@@ -296,7 +300,7 @@ enum Announce {
     No,
 }
 
-fn install_channel(state: &mut State, channel: Channel, announce: Announce) -> Result<(), Error> {
+fn install_channel(state: &mut State, channel: &Channel, announce: Announce) -> Result<(), Error> {
     let id = channel
         .id
         .as_deref()
@@ -314,18 +318,7 @@ fn install_channel(state: &mut State, channel: Channel, announce: Announce) -> R
         return Ok(());
     }
     match previous {
-        None => emit(
-            state,
-            None,
-            KnownEvent::ChannelCreate(Box::new(ChannelCreateEvent {
-                channel_id: id,
-                name: channel.name.unwrap_or_default(),
-                channel_type: channel.r#type.unwrap_or_default(),
-                position: channel.position.unwrap_or_default(),
-                topic: channel.topic,
-                parent_id: channel.parent_id,
-            })),
-        ),
+        None => emit(state, None, channel_create(channel, &id)),
         // As the backend: a change to the channel's fields or to its permissions is announced
         // (permission changes since backend #47), so clients refetch it.
         Some(previous)
@@ -339,9 +332,9 @@ fn install_channel(state: &mut State, channel: Channel, announce: Announce) -> R
                 channel.position,
                 &channel.topic,
                 &channel.parent_id,
-            ) || permissions(&previous) != permissions(&channel) =>
+            ) || permissions(&previous) != permissions(channel) =>
         {
-            emit(state, None, channel_update(&channel, &id))
+            emit(state, None, channel_update(channel, &id))
         }
         Some(_) => Ok(()),
     }
@@ -352,7 +345,24 @@ fn permissions(channel: &Channel) -> Option<serde_json::Value> {
     serde_json::to_value(&channel.permissions).ok()
 }
 
-fn channel_update(channel: &Channel, id: &str) -> KnownEvent {
+pub(crate) fn channel_create(channel: &Channel, id: &str) -> KnownEvent {
+    KnownEvent::ChannelCreate(Box::new(ChannelCreateEvent {
+        channel_id: id.to_owned(),
+        name: channel.name.clone().unwrap_or_default(),
+        channel_type: channel.r#type.clone().unwrap_or_default(),
+        position: channel.position.unwrap_or_default(),
+        topic: channel.topic.clone(),
+        parent_id: channel.parent_id.clone(),
+    }))
+}
+
+pub(crate) fn channel_delete(id: &str) -> KnownEvent {
+    KnownEvent::ChannelDelete(Box::new(ChannelDeleteEvent {
+        channel_id: id.to_owned(),
+    }))
+}
+
+pub(crate) fn channel_update(channel: &Channel, id: &str) -> KnownEvent {
     KnownEvent::ChannelUpdate(Box::new(ChannelUpdateEvent {
         channel_id: id.to_owned(),
         name: channel.name.clone().unwrap_or_default(),

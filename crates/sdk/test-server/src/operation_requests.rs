@@ -1,6 +1,7 @@
 //! Explicit operation scripts and resource mutation fixtures; production authorization belongs to Go proofs.
 
 mod administration;
+mod channels;
 mod personal;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -28,6 +29,8 @@ pub(crate) struct Operations {
     pub(crate) settings: BTreeMap<String, Value>,
     /// Whether everyone hears of a profile that its person changed.
     pub(crate) announces_profiles: bool,
+    /// Whether everyone hears of a channel that a request changed.
+    pub(crate) announces_channels: bool,
     next_id: u64,
 }
 
@@ -91,6 +94,7 @@ pub(crate) fn handle(
     if scripted.is_none()
         && !personal::relevant(method, path)
         && !administration::relevant(method, path)
+        && !channels::relevant(method, path)
     {
         return None;
     }
@@ -123,4 +127,5 @@ pub(crate) fn handle(
     let parts: Vec<_> = path.trim_matches('/').split('/').collect();
     personal::handle(state, method, path, &parts, user, &value)
         .or_else(|| administration::handle(state, method, path, &parts, &value))
+        .or_else(|| channels::handle(state, method, path, &parts, &value))
 }

@@ -148,6 +148,8 @@ mod production_proof_account;
 #[cfg(feature = "integration-proof")]
 mod production_proof_card_pages;
 #[cfg(feature = "integration-proof")]
+mod production_proof_channels;
+#[cfg(feature = "integration-proof")]
 mod production_proof_clock;
 #[cfg(feature = "integration-proof")]
 mod production_proof_controls;

@@ -1,6 +1,6 @@
-//! Channel/server/role mutation fixtures; permission denials are supplied by explicit HTTP scripts.
+//! Server/role mutation fixtures; permission denials are supplied by explicit HTTP scripts.
 
-use papo_api::wire::{Channel, ChannelPermissionEntry, Role, RoleSummary, Server};
+use papo_api::wire::{Role, RoleSummary, Server};
 use serde_json::{Value, json};
 
 use crate::{
@@ -11,9 +11,8 @@ use crate::{
 
 pub(super) fn relevant(method: &str, path: &str) -> bool {
     (matches!(method, "PUT" | "PATCH") && path == "/server")
-        || (method == "POST" && matches!(path, "/channels" | "/roles"))
-        || (matches!(method, "PUT" | "DELETE")
-            && (path.starts_with("/channels/") || path.starts_with("/roles/")))
+        || (method == "POST" && path == "/roles")
+        || (matches!(method, "PUT" | "DELETE") && path.starts_with("/roles/"))
         || (method == "POST" && path.starts_with("/users/") && path.ends_with("/roles"))
         || (method == "DELETE" && path.starts_with("/users/") && path.contains("/roles/"))
 }
@@ -27,56 +26,6 @@ pub(super) fn handle(
 ) -> Option<Reply> {
     match (method, parts) {
         ("PUT" | "PATCH", ["server"]) => Some(server(state, path, body)),
-        ("POST", ["channels"]) => {
-            let id = state.operations.id();
-            let channel = Channel {
-                id: Some(id.clone()),
-                name: body["name"].as_str().map(str::to_owned),
-                r#type: Some(body["type"].as_str().unwrap_or("text").into()),
-                topic: body["topic"].as_str().map(str::to_owned),
-                parent_id: body["parent_id"].as_str().map(str::to_owned),
-                position: i64::try_from(state.resources.channels.len()).ok(),
-                // The pinned `GET /channels` always serializes an overwrite list.
-                permissions: Some(Vec::new()),
-                created_at: Some(CREATED_AT.into()),
-                ..Channel::default()
-            };
-            state.resources.channels.insert(id, channel.clone());
-            Some(Reply::json(201, json!(channel)))
-        }
-        ("PUT", ["channels", id]) => {
-            let Some(channel) = state.resources.channels.get_mut(*id) else {
-                return Some(problem(404, "not-found", path));
-            };
-            channel.name = body["name"].as_str().map(str::to_owned);
-            channel.topic = body["topic"].as_str().map(str::to_owned);
-            Some(Reply::json(200, json!(channel)))
-        }
-        ("DELETE", ["channels", id]) => Some(if state.resources.channels.remove(*id).is_some() {
-            Reply::empty()
-        } else {
-            problem(404, "not-found", path)
-        }),
-        ("PUT", ["channels", id, "change_position"]) => {
-            let Some(channel) = state.resources.channels.get_mut(*id) else {
-                return Some(problem(404, "not-found", path));
-            };
-            channel.position = body["new_position"].as_i64();
-            Some(Reply::json(200, json!(channel)))
-        }
-        ("PUT", ["channels", id, "permissions", role]) => {
-            Some(overwrite(state, path, id, role, body))
-        }
-        ("DELETE", ["channels", id, "role", role]) => {
-            let Some(channel) = state.resources.channels.get_mut(*id) else {
-                return Some(problem(404, "not-found", path));
-            };
-            channel
-                .permissions
-                .get_or_insert_default()
-                .retain(|entry| entry.role_id.as_deref() != Some(*role));
-            Some(Reply::empty())
-        }
         ("POST", ["roles"]) => Some(create_role(state, path, body)),
         ("PUT", ["roles", id]) => Some(update_role(state, path, id, body)),
         ("DELETE", ["roles", id]) => {
@@ -211,25 +160,5 @@ fn assign_role(state: &mut State, path: &str, user: &str, body: &Value) -> Reply
     Reply::json(
         201,
         json!({"user_id":user,"role_id":id,"assigned_at":CREATED_AT}),
-    )
-}
-
-fn overwrite(state: &mut State, path: &str, id: &str, role: &str, body: &Value) -> Reply {
-    let Some(channel) = state.resources.channels.get_mut(id) else {
-        return problem(404, "not-found", path);
-    };
-    let Ok(permissions) = serde_json::from_value(body["permissions"].clone()) else {
-        return problem(400, "invalid-param", path);
-    };
-    let entries = channel.permissions.get_or_insert_default();
-    entries.retain(|entry| entry.role_id.as_deref() != Some(role));
-    entries.push(ChannelPermissionEntry {
-        role_id: Some(role.into()),
-        permissions: Some(permissions),
-        ..ChannelPermissionEntry::default()
-    });
-    Reply::json(
-        200,
-        json!({"channel_id":id,"role_id":role,"permissions":body["permissions"]}),
     )
 }

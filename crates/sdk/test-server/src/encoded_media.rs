@@ -45,7 +45,7 @@ pub(crate) struct Media {
     observations: Vec<EncodedMediaObservation>,
 }
 impl Media {
-    /// Serves this picture to everyone at `path` from now on, in place of what was there.
+    /// Serves this file to everyone at `path` from now on, in place of what was there.
     pub(crate) fn serve(&mut self, path: String, bytes: Vec<u8>) {
         let picture = EncodedMedia {
             path: path.clone(),

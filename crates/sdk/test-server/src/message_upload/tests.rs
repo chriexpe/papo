@@ -21,9 +21,29 @@ fn streaming_parser_matches_across_arbitrary_frame_splits() {
         assert_eq!(upload.files[0].size_bytes, 10);
         let expected_hash: [u8; 32] = Sha256::digest(b"\0\xff\r\n--fake").into();
         assert_eq!(upload.files[0].sha256, expected_hash);
+        assert_eq!(
+            upload.files[0].bytes.as_deref(),
+            Some(&b"\0\xff\r\n--fake"[..])
+        );
         assert_eq!(upload.files[1].filename, "empty.bin");
         assert_eq!(upload.files[1].size_bytes, 0);
         let empty_hash: [u8; 32] = Sha256::digest(b"").into();
         assert_eq!(upload.files[1].sha256, empty_hash);
     }
+}
+
+#[test]
+fn a_large_file_is_counted_and_not_kept() {
+    let mut parser = MultipartParser::new("multipart/form-data; boundary=b123").unwrap();
+    parser
+        .push(b"--b123\r\nContent-Disposition: form-data; name=\"attachments\"; filename=\"large.bin\"\r\n\r\n")
+        .unwrap();
+    let file = vec![7; MAX_KEPT_FILE_BYTES + 1];
+    for chunk in file.chunks(64 * 1024) {
+        parser.push(chunk).unwrap();
+    }
+    parser.push(b"\r\n--b123--\r\n").unwrap();
+    let upload = parser.finish().unwrap();
+    assert_eq!(upload.files[0].size_bytes, file.len() as u64);
+    assert_eq!(upload.files[0].bytes, None);
 }

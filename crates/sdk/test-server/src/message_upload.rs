@@ -13,6 +13,8 @@ use hyper::body::Incoming;
 use crate::{Error, RestHold, TestServer, rest_hold::PendingHold, server::MAX_BODY_BYTES};
 use parser::MultipartParser;
 
+/// The largest uploaded file that the server can give back: a short recording or a small picture.
+const MAX_KEPT_FILE_BYTES: usize = 512 * 1024;
 const MAX_UPLOAD_BODY_BYTES: u64 = 100 * 1024 * 1024 + 1024 * 1024;
 
 /// Deterministic pacing applied while reading streamed `POST /messages` multipart frames.
@@ -24,7 +26,7 @@ pub struct UploadThrottle {
     pub delay: Duration,
 }
 
-/// Compact summary of one streamed multipart attachment; never retains raw file bytes.
+/// Compact summary of one streamed multipart attachment; retains the bytes of a small file only.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReceivedAttachment {
     /// Original multipart filename in request order.
@@ -33,6 +35,8 @@ pub struct ReceivedAttachment {
     pub size_bytes: u64,
     /// Incremental SHA-256 over the received file payload bytes.
     pub sha256: [u8; 32],
+    /// The file itself, for whoever asks for the attachment later. None for one over 512 KiB.
+    pub bytes: Option<Vec<u8>>,
 }
 
 /// Compact summary of the latest parsed `POST /messages` multipart upload.

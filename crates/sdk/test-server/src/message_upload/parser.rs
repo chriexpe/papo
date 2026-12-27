@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
 
-use super::{ReadUploadError, ReceivedAttachment, ReceivedUpload};
+use super::{MAX_KEPT_FILE_BYTES, ReadUploadError, ReceivedAttachment, ReceivedUpload};
 
 const MAX_HEADER_BYTES: usize = 8 * 1024;
 const MAX_FIELD_BYTES: usize = 128 * 1024;
@@ -22,6 +22,8 @@ enum ParseState {
         filename: String,
         hasher: Sha256,
         size_bytes: u64,
+        /// None once the file is larger than the server keeps.
+        kept: Option<Vec<u8>>,
     },
     AfterBoundary,
     Finished,
@@ -117,6 +119,7 @@ impl MultipartParser {
                 filename,
                 hasher: Sha256::new(),
                 size_bytes: 0,
+                kept: Some(Vec::new()),
             };
         } else {
             self.state = ParseState::FieldBody {
@@ -171,11 +174,13 @@ impl MultipartParser {
                 filename,
                 mut hasher,
                 mut size_bytes,
+                mut kept,
             } = std::mem::replace(&mut self.state, ParseState::AfterBoundary)
             else {
                 return Err(ReadUploadError::Malformed);
             };
             hasher.update(&self.buf[..pos]);
+            keep_small(&mut kept, &self.buf[..pos]);
             size_bytes = size_bytes
                 .checked_add(pos as u64)
                 .ok_or(ReadUploadError::TooLarge)?;
@@ -184,6 +189,7 @@ impl MultipartParser {
                 filename,
                 size_bytes,
                 sha256: hasher.finalize().into(),
+                bytes: kept,
             });
             return Ok(true);
         }
@@ -191,10 +197,14 @@ impl MultipartParser {
         if self.buf.len() > keep {
             let flush = self.buf.len() - keep;
             if let ParseState::FileBody {
-                hasher, size_bytes, ..
+                hasher,
+                size_bytes,
+                kept,
+                ..
             } = &mut self.state
             {
                 hasher.update(&self.buf[..flush]);
+                keep_small(kept, &self.buf[..flush]);
                 *size_bytes = size_bytes
                     .checked_add(flush as u64)
                     .ok_or(ReadUploadError::TooLarge)?;
@@ -229,6 +239,17 @@ impl MultipartParser {
             fields: self.fields,
             files: self.files,
         })
+    }
+}
+
+/// Adds the next part of a file, and lets go of all of it when it gets too large.
+fn keep_small(kept: &mut Option<Vec<u8>>, part: &[u8]) {
+    if let Some(bytes) = kept {
+        if bytes.len() + part.len() > MAX_KEPT_FILE_BYTES {
+            *kept = None;
+        } else {
+            bytes.extend_from_slice(part);
+        }
     }
 }
 

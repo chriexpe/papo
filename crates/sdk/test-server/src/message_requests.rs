@@ -212,6 +212,13 @@ fn create(state: &mut State, user: &str, parts: &ReceivedUpload, path: &str) -> 
         return problem(500, "internal", path);
     }
     state.outgoing.accepted = counter;
+    for (attachment, file) in attachments.iter().zip(&parts.files) {
+        if let (Some(id), Some(bytes)) = (&attachment.id, &file.bytes) {
+            state
+                .media
+                .serve(format!("/attachments/{id}"), bytes.clone());
+        }
+    }
     let event = KnownEvent::Message(Box::new(MessageEvent {
         id,
         channel_id: channel.clone(),

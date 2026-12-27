@@ -6,14 +6,13 @@
 
 use papo_api::{
     Uuid,
-    gateway::{KnownEvent, MessagePinEvent, RoleAddEvent},
-    wire::{PinnedMessage, Role, RolePermissions, RoleSummary},
+    gateway::{KnownEvent, MessagePinEvent},
+    wire::{PinnedMessage, Role, RolePermissions},
 };
 use serde_json::json;
 
 use crate::{
     Error, TestServer,
-    controls::emit,
     direct_history::may_use,
     history::uuid,
     history_controls::emit_channel,
@@ -54,36 +53,19 @@ impl TestServer {
     /// # Errors
     /// Returns [`Error::Configuration`] for an unknown account.
     pub async fn let_pin(&self, user_id: &str) -> Result<(), Error> {
-        let mut state = self.state.lock().await;
-        let resources = &mut state.resources;
-        let profile = resources
-            .profiles
-            .get_mut(user_id)
-            .ok_or(Error::Configuration)?;
-        let assigned = profile.roles.get_or_insert_default();
-        assigned.retain(|role| role.id.as_deref() != Some(PIN_ROLE));
-        assigned.push(RoleSummary {
-            id: Some(PIN_ROLE.into()),
-            name: Some(PIN_ROLE_NAME.into()),
-            ..RoleSummary::default()
-        });
-        resources
-            .roles
-            .retain(|role| role.id.as_deref() != Some(PIN_ROLE));
-        resources.roles.push(Role {
-            id: Some(PIN_ROLE.into()),
-            name: Some(PIN_ROLE_NAME.into()),
-            permissions: Some(RolePermissions {
-                pin_message: Some(true),
-                ..RolePermissions::default()
-            }),
-            ..Role::default()
-        });
-        let event = KnownEvent::RoleAdd(Box::new(RoleAddEvent {
-            user_id: user_id.into(),
-            role_id: PIN_ROLE.into(),
-        }));
-        emit(&state, None, event)
+        self.give_role(
+            user_id,
+            Role {
+                id: Some(PIN_ROLE.into()),
+                name: Some(PIN_ROLE_NAME.into()),
+                permissions: Some(RolePermissions {
+                    pin_message: Some(true),
+                    ..RolePermissions::default()
+                }),
+                ..Role::default()
+            },
+        )
+        .await
     }
 }
 

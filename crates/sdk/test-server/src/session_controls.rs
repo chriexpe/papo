@@ -1,7 +1,15 @@
 //! Owns the test controls over session tokens: the server's clock, bans, and what refresh
 //! and reuse did; the token rules themselves stay with `auth`.
 
-use crate::TestServer;
+use crate::{TestServer, server::State};
+
+impl State {
+    /// Bans somebody or lets them back, for their sessions and in the list of people alike.
+    pub(crate) fn set_banned(&mut self, user: &str, is_banned: bool) {
+        self.auth.sessions.set_banned(user, is_banned);
+        self.resources.set_banned(user, is_banned);
+    }
+}
 
 impl TestServer {
     /// Sets the server's clock, in Unix seconds, for issuing and judging session tokens.
@@ -17,7 +25,7 @@ impl TestServer {
         let Some(user) = state.auth.user_of(username).map(str::to_owned) else {
             return false;
         };
-        state.auth.sessions.ban(&user);
+        state.set_banned(&user, true);
         true
     }
 

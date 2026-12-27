@@ -22,7 +22,8 @@
 //! disconnected. Disable [`TestServer::set_gateway_accepting`] before disconnecting sockets
 //! to keep reconnects rejected with HTTP 503 until mutations are complete.
 //! Server-info, role-definition, overwrite-only, block and read-mark changes
-//! have no live event in the pinned backend; this fixture does not invent one.
+//! have no live event in the pinned backend; this fixture does not invent one. Only
+//! [`TestServer::delete_role`] sends the `role_delete` of later backends.
 //! [`HistorySeed`] recipes in [`Config::history`] create content-free synthetic channels,
 //! including equal-microsecond timestamps and explicit deterministic message UUID ranges.
 //! [`TestServer::seed_messages`] silently seeds exact wire messages; mutation controls
@@ -73,6 +74,7 @@ mod request;
 mod resources;
 mod response;
 mod rest_hold;
+mod roles;
 mod server;
 mod server_setup;
 mod session_controls;

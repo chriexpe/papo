@@ -32,13 +32,19 @@ struct ComposerNotes: View {
 
     /// The message left the field and is in no list yet.
     private func waiting(_ share: String) -> some View {
-        Text("Your message goes once its files are ready · \(share)")
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(Color.papoMuted)
-            .padding(.leading, 18)
-            .padding(.trailing, 14)
-            .padding(.bottom, 8)
-            .accessibilityIdentifier("awaited-files")
+        HStack(spacing: 12) {
+            Text("Your message goes once its files are ready · \(share)")
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Color.papoMuted)
+                .accessibilityIdentifier("awaited-files")
+            Spacer(minLength: 0)
+            LinkButton(name: "Cancel") { composer.takeBack() }
+                .tint(.papoLink)
+                .accessibilityIdentifier("take-back")
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 14)
+        .padding(.bottom, 4)
     }
 
     private func line(_ problem: String) -> some View {

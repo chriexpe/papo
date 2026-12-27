@@ -121,6 +121,56 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aWaitingMessageCanBeTakenBack() async throws {
+        try await withWaiting { proof, composer, gate in
+            let before = try await proof.requestCounts(server: .primary).outgoingRequests
+            composer.takeBack()
+            #expect(!composer.isSending && composer.awaitedShare == nil && composer.problem == nil)
+            let text = composer.draft.text.text
+            #expect(text.contains("Soup") && text.contains("And bread"))
+            #expect(composer.draft.attachments.map(\.name) == ["party.mp4"])
+
+            await gate.open()
+            try await eventually {
+                if case .ready = composer.draft.attachments.first?.state { true } else { false }
+            }
+            await composer.saveNow()
+            let left = try await stored(proof, composer)
+            #expect(left.text.text == text && left.attachments.count == 1)
+            let after = try await proof.requestCounts(server: .primary).outgoingRequests
+            #expect(after == before, "nothing was sent")
+        }
+    }
+
+    /// Fetching a film from iCloud does not stop at once.
+    @Test(.timeLimit(.minutes(1)))
+    func theNextMessageDoesNotWaitForAFilmThatWasTakenOut() async throws {
+        try await withWaiting { _, composer, gate in
+            composer.takeBack()
+            composer.remove(composer.draft.attachments[0])
+            composer.send()
+            try await eventually { !composer.isSending }
+            #expect(composer.problem == nil && composer.draft.isEmpty && composer.heldCount == 0)
+            await gate.open()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aMessageThatWasTakenBackIsHeldWhenItDoesNotFit() async throws {
+        try await withWaiting { _, composer, gate in
+            for index in 1...Int(messageAttachmentLimit()) {
+                composer.attach(name: "\(index).txt") {
+                    PickedFile(name: "\(index).txt", bytes: Data("crumb".utf8))
+                }
+            }
+            composer.takeBack()
+            #expect(composer.problem == .notRestored && composer.heldCount == 1)
+            #expect(composer.draft.text.text == "And bread" && !composer.isSending)
+            await gate.open()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func filesThatTurnOutTooLargeTogetherComeBackAllOfThem() async throws {
         try await withFilm { _, composer, film in
             composer.remove(film)

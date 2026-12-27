@@ -13,6 +13,7 @@ public final class OpenAccount: Identifiable {
     public nonisolated let session: FfiSession
     public let facts = ServerFacts()
     public let channels = ChannelList()
+    public let roles = RoleList()
     public let people = People()
     public let blocks = Blocks()
     public let pictureChanges = PictureChanges()
@@ -30,6 +31,7 @@ public final class OpenAccount: Identifiable {
     public let ownProfile: OwnProfile
     public let rights = ServerRights()
     public let management: ServerManagement
+    public let channelManagement: ChannelManagement
     public let composers: Composers
 
     init(_ session: FfiSession, settings: DeviceSettings = DeviceSettings()) {
@@ -40,6 +42,7 @@ public final class OpenAccount: Identifiable {
         composers = Composers(session, settings: settings)
         ownProfile = OwnProfile(session)
         management = ServerManagement(session)
+        channelManagement = ChannelManagement(session, list: channels)
     }
 
     /// Follows all of it until the session closes or the task is cancelled.
@@ -47,6 +50,7 @@ public final class OpenAccount: Identifiable {
         let session = session
         async let facts: Void = keepFollowing { try await self.facts.follow(session) }
         async let channels: Void = keepFollowing { try await self.channels.follow(session) }
+        async let roles: Void = keepFollowing { try await self.roles.follow(session) }
         async let people: Void = keepFollowing { try await self.people.follow(session) }
         async let blocks: Void = keepFollowing { try await self.blocks.follow(session) }
         async let pictures: Void = keepFollowing { try await self.pictureChanges.follow(session) }
@@ -63,10 +67,11 @@ public final class OpenAccount: Identifiable {
         async let typing: Void = keepFollowing { try await self.typing.follow(session) }
         async let rooms: Void = keepFollowing { try await self.rooms.follow(session) }
         async let rights: Void = keepFollowing { try await self.rights.follow(session) }
+        async let managing: Void = self.channelManagement.follow()
         async let ownProfile: Void = self.ownProfile.follow(self.facts.roster)
         _ = await (facts, channels, people, pictures, emojis, badges, replies, changes, outbox)
         _ = await (quick, gifs, reactions, typing, inbox, blocks, mutes, rooms, rights)
-        await ownProfile
+        _ = await (roles, managing, ownProfile)
     }
 
     fileprivate var isSending: Bool {

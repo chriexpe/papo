@@ -9,7 +9,7 @@ struct Channels: View {
     let openPerson: (PeopleShown) -> Void
 
     var body: some View {
-        let sections = account.channels.channels.sections
+        let sections = account.channels.channels.sections()
         if let trouble = account.facts.connection.trouble {
             // Every start connects first.
             WhenSlow { ConnectionBanner(trouble: trouble) { try? account.session.reconnect() } }

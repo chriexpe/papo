@@ -42,6 +42,8 @@ enum Page: Hashable {
     case settings(SettingsPlace, account: FfiAccountId, sought: Setting? = nil)
     /// The settings of a server, at one of their pages or at the list of them.
     case managing(ManagingPage?, account: FfiAccountId)
+    /// One channel or category in the settings of a server.
+    case managedChannel(String, account: FfiAccountId)
     /// The form for a recovery link. The link is not in here: `AppModel` hands it over.
     case recovery
 
@@ -49,7 +51,7 @@ enum Page: Hashable {
     var account: FfiAccountId? {
         switch self {
         case .conversation(let account, _, _), .settings(_, let account, _),
-            .managing(_, let account):
+            .managing(_, let account), .managedChannel(_, let account):
             account
         case .recovery: nil
         }

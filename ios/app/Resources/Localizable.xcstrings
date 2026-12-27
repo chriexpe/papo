@@ -825,6 +825,16 @@
         }
       }
     },
+    "Add a role…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar um cargo…"
+          }
+        }
+      }
+    },
     "Add a server" : {
       "localizations" : {
         "pt-BR" : {
@@ -1611,6 +1621,26 @@
         }
       }
     },
+    "Category" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoria"
+          }
+        }
+      }
+    },
+    "Category name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome da categoria"
+          }
+        }
+      }
+    },
     "Change password" : {
       "localizations" : {
         "pt-BR" : {
@@ -1621,12 +1651,32 @@
         }
       }
     },
+    "Channel name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do canal"
+          }
+        }
+      }
+    },
     "Channels" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Canais"
+          }
+        }
+      }
+    },
+    "Channels and categories" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canais e categorias"
           }
         }
       }
@@ -1878,6 +1928,16 @@
         }
       }
     },
+    "Connect to voice" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar à voz"
+          }
+        }
+      }
+    },
     "Connected" : {
       "localizations" : {
         "pt-BR" : {
@@ -2113,6 +2173,16 @@
         }
       }
     },
+    "Couldn’t add the role." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para adicionar o cargo."
+          }
+        }
+      }
+    },
     "Couldn’t block them." : {
       "localizations" : {
         "pt-BR" : {
@@ -2184,6 +2254,26 @@
         }
       }
     },
+    "Couldn’t create the category." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para criar a categoria."
+          }
+        }
+      }
+    },
+    "Couldn’t create the channel." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para criar o canal."
+          }
+        }
+      }
+    },
     "Couldn’t delete everything from this device. Papo tries again when it starts." : {
       "comment" : "After signing out or removing a server, which did happen",
       "localizations" : {
@@ -2191,6 +2281,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para apagar tudo deste aparelho. O Papo tenta de novo quando abrir."
+          }
+        }
+      }
+    },
+    "Couldn’t delete it." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para excluir."
           }
         }
       }
@@ -2341,6 +2441,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não deu para marcar como lido."
+          }
+        }
+      }
+    },
+    "Couldn’t move it." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para mover."
           }
         }
       }
@@ -2527,6 +2637,16 @@
         }
       }
     },
+    "Couldn’t remove the role." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para tirar o cargo."
+          }
+        }
+      }
+    },
     "Couldn’t remove the server." : {
       "localizations" : {
         "pt-BR" : {
@@ -2553,6 +2673,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível restaurar a mensagem junto com o que você digitou"
+          }
+        }
+      }
+    },
+    "Couldn’t save the name." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar o nome."
           }
         }
       }
@@ -2607,6 +2737,16 @@
         }
       }
     },
+    "Couldn’t save the topic." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar o tópico."
+          }
+        }
+      }
+    },
     "Couldn’t save this GIF." : {
       "comment" : "It was to become a favorite.",
       "localizations" : {
@@ -2624,6 +2764,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível salvar esta imagem. Tente novamente."
+          }
+        }
+      }
+    },
+    "Couldn’t save this permission." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar esta permissão."
           }
         }
       }
@@ -2788,12 +2938,42 @@
         }
       }
     },
+    "Create" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar"
+          }
+        }
+      }
+    },
     "Create account" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Criar conta"
+          }
+        }
+      }
+    },
+    "Create category" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar categoria"
+          }
+        }
+      }
+    },
+    "Create channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar canal"
           }
         }
       }
@@ -2872,6 +3052,37 @@
         }
       }
     },
+    "Delete %@?" : {
+      "comment" : "A channel or category",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir %@?"
+          }
+        }
+      }
+    },
+    "Delete category" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir categoria"
+          }
+        }
+      }
+    },
+    "Delete channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir canal"
+          }
+        }
+      }
+    },
     "Delete message" : {
       "comment" : "A message's menu",
       "localizations" : {
@@ -2879,6 +3090,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apagar mensagem"
+          }
+        }
+      }
+    },
+    "Delete messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar mensagens"
           }
         }
       }
@@ -2900,6 +3121,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apagando"
+          }
+        }
+      }
+    },
+    "Deleting others’ messages needs a role" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar mensagens de outros precisa de um cargo"
           }
         }
       }
@@ -3225,6 +3456,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos"
+          }
+        }
+      }
+    },
+    "Everyone can read, write and join" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos podem ler, escrever e entrar"
           }
         }
       }
@@ -3696,6 +3937,16 @@
         }
       }
     },
+    "Hold a channel or category and drag it to move it." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure um canal ou uma categoria e arraste para mover."
+          }
+        }
+      }
+    },
     "Hold for more places to pick from." : {
       "comment" : "VoiceOver: a hint for the button that picks photos and videos. Its menu has files and the camera.",
       "localizations" : {
@@ -3821,6 +4072,17 @@
         }
       }
     },
+    "In %@" : {
+      "comment" : "A category, as VoiceOver says it of a channel",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em %@"
+          }
+        }
+      }
+    },
     "In the card" : {
       "comment" : "How a link is drawn whose card shows below it",
       "localizations" : {
@@ -3931,6 +4193,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "está digitando…"
+          }
+        }
+      }
+    },
+    "Its channels stay, outside any category." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os canais dela ficam, fora de qualquer categoria."
           }
         }
       }
@@ -4188,6 +4460,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leve poupa mais a bateria; Máxima fica melhor."
+          }
+        }
+      }
+    },
+    "Limit to roles…" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limitar a cargos…"
           }
         }
       }
@@ -4867,6 +5149,16 @@
         }
       }
     },
+    "Name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome"
+          }
+        }
+      }
+    },
     "Name your server" : {
       "localizations" : {
         "pt-BR" : {
@@ -4904,6 +5196,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Novas contas precisam da senha do servidor"
+          }
+        }
+      }
+    },
+    "New category" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova categoria"
+          }
+        }
+      }
+    },
+    "New channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo canal"
           }
         }
       }
@@ -4976,6 +5288,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este canal ainda não tem descrição."
+          }
+        }
+      }
+    },
+    "No channels yet." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há canais."
           }
         }
       }
@@ -5061,6 +5383,16 @@
         }
       }
     },
+    "No topic" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem tópico"
+          }
+        }
+      }
+    },
     "No trusted domains." : {
       "localizations" : {
         "pt-BR" : {
@@ -5127,6 +5459,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nível de supressão de ruído"
+          }
+        }
+      }
+    },
+    "None" : {
+      "comment" : "No category",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma"
           }
         }
       }
@@ -5420,6 +5763,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Só a imagem, com um nome aleatório"
+          }
+        }
+      }
+    },
+    "Only the roles you list get in" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só os cargos que você listar entram"
           }
         }
       }
@@ -6161,6 +6514,16 @@
         }
       }
     },
+    "Read the channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler o canal"
+          }
+        }
+      }
+    },
     "Read the whole post by %@" : {
       "localizations" : {
         "pt-BR" : {
@@ -6328,6 +6691,28 @@
         }
       }
     },
+    "Remove %@ from %@?" : {
+      "comment" : "A role from a channel",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar %1$@ de %2$@?"
+          }
+        }
+      }
+    },
+    "Remove %@ from this channel" : {
+      "comment" : "A role",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar %@ deste canal"
+          }
+        }
+      }
+    },
     "Remove banner" : {
       "localizations" : {
         "pt-BR" : {
@@ -6344,6 +6729,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remover dos favoritos"
+          }
+        }
+      }
+    },
+    "Remove from this channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar deste canal"
           }
         }
       }
@@ -6821,6 +7216,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviar de novo?"
+          }
+        }
+      }
+    },
+    "Send messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar mensagens"
           }
         }
       }
@@ -7352,6 +7757,16 @@
         }
       }
     },
+    "Something else on this server already has this name." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já existe algo com esse nome neste servidor."
+          }
+        }
+      }
+    },
     "Something went wrong." : {
       "localizations" : {
         "pt-BR" : {
@@ -7641,6 +8056,16 @@
         }
       }
     },
+    "Text channel" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canal de texto"
+          }
+        }
+      }
+    },
     "Text copied" : {
       "comment" : "Said by VoiceOver after a copy.",
       "localizations" : {
@@ -7720,6 +8145,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A câmera só liga enquanto você testa aqui. Os outros veem a sua imagem do jeito certo."
+          }
+        }
+      }
+    },
+    "The channel opens to everyone again." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O canal volta a ser aberto a todos."
           }
         }
       }
@@ -8046,6 +8481,16 @@
         }
       }
     },
+    "This permanently deletes the channel and its messages." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso exclui permanentemente o canal e suas mensagens."
+          }
+        }
+      }
+    },
     "This picture is too large." : {
       "localizations" : {
         "pt-BR" : {
@@ -8072,6 +8517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este servidor"
+          }
+        }
+      }
+    },
+    "This server can’t have more channels." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor não pode ter mais canais."
           }
         }
       }
@@ -8132,6 +8587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muitas tentativas. Espere um pouco."
+          }
+        }
+      }
+    },
+    "Topic" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tópico"
           }
         }
       }
@@ -8213,6 +8678,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ligar o microfone"
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
           }
         }
       }
@@ -8644,6 +9119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enquanto está claro"
+          }
+        }
+      }
+    },
+    "Who has no other role on the list can’t get in any more." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem não tiver outro cargo da lista não entra mais."
           }
         }
       }

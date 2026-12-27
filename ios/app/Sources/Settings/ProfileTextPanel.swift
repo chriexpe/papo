@@ -24,7 +24,7 @@ struct ProfileTextPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     field
-                    count
+                    TextCount(count: entry.count, limit: entry.text.limit)
                     if entry.text == .typingPhrase { sample.padding(.top, 16) }
                 }
                 .padding(.horizontal, 16)
@@ -64,13 +64,7 @@ struct ProfileTextPanel: View {
         .autocorrectionDisabled(entry.text == .displayName)
         .focused($isTyping)
         .accessibilityIdentifier("profile-text")
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(minHeight: 50)
-        .background(Color.papoField, in: .rect(cornerRadius: 24, style: .continuous))
-        .contentShape(.rect(cornerRadius: 24, style: .continuous))
-        // The text itself is lower than a finger needs.
-        .onTapGesture { isTyping = true }
+        .longTextField { isTyping = true }
     }
 
     private func input(axis: Axis) -> some View {
@@ -96,17 +90,6 @@ struct ProfileTextPanel: View {
         case .statusMessage: String(localized: "Leave a status…")
         case .typingPhrase: String(localized: "is typing…")
         }
-    }
-
-    private var count: some View {
-        Text(verbatim: "\(entry.count)/\(entry.text.limit.most)")
-            .font(.footnote)
-            .monospacedDigit()
-            .foregroundStyle(Color.papoMuted)
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityLabel("\(entry.count) of \(entry.text.limit.most) characters")
-            .accessibilityIdentifier("profile-text-count")
     }
 
     private var sample: some View {

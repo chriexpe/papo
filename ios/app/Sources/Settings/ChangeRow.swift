@@ -56,3 +56,16 @@ struct ChangeRowLabel: View {
         .contentShape(.rect)
     }
 }
+
+/// A switch or a menu of such a row, which stands where it was put, with the wait beside it.
+struct AwaitedControl<Control: View>: View {
+    let isChanging: Bool
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(spacing: 12) {
+            control.disabled(isChanging)
+            if isChanging { ProgressView().accessibilityLabel("Saving…") }
+        }
+    }
+}

@@ -43,10 +43,7 @@ private struct RoleRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Circle()
-                .fill(colour.map(Color.init(chosenMark:)) ?? .papoMuted)
-                .frame(width: 10, height: 10)
-                .accessibilityHidden(true)
+            RoleDot(colour: colour)
             Text(verbatim: name)
             Spacer(minLength: 0)
         }

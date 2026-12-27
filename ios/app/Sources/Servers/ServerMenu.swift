@@ -7,7 +7,7 @@ import SwiftUI
 extension UIMenu {
     /// `show` opens what the menu cannot hold itself. `move` is for the server in the list of all.
     static func server(
-        _ face: ServerFace, in model: AppModel, move: ((ServerStep) -> Void)? = nil,
+        _ face: ServerFace, in model: AppModel, move: ((ListStep) -> Void)? = nil,
         show: @escaping (ServerSheet) -> Void
     ) -> UIMenu {
         var everyday: [UIMenuElement] = []
@@ -77,7 +77,7 @@ extension UIMenu {
     }
 }
 
-extension ServerStep {
+extension ListStep {
     var name: String {
         switch self {
         case .up: String(localized: "Move up")

@@ -8,18 +8,25 @@ import Testing
         let sections = [
             channel("rules"), category("cooking"), channel("menu", in: "cooking"),
             channel("late", in: nil), channel("prep", in: "cooking"),
-        ].sections
+        ].sections()
         #expect(sections.map(\.name) == [nil, "cooking", nil])
         #expect(sections.map { $0.channels.map(\.id) } == [["rules"], ["menu", "prep"], ["late"]])
     }
 
     @Test func anEmptyCategoryIsLeftOutAndPartsNothing() {
-        let sections = [channel("one"), category("empty"), channel("two")].sections
+        let sections = [channel("one"), category("empty"), channel("two")].sections()
         #expect(sections.map { $0.channels.map(\.id) } == [["one", "two"]])
     }
 
+    @Test func anEmptyCategoryIsThereForWhoeverAsksForIt() {
+        let sections = [channel("one"), category("empty"), channel("two")]
+            .sections(withEmptyCategories: true)
+        #expect(sections.map(\.name) == [nil, "empty", nil])
+        #expect(sections.map { $0.channels.map(\.id) } == [["one"], [], ["two"]])
+    }
+
     @Test func aChannelWhoseCategoryIsHiddenStaysWhereItIs() {
-        let sections = [channel("one"), channel("orphan", in: "hidden"), channel("two")].sections
+        let sections = [channel("one"), channel("orphan", in: "hidden"), channel("two")].sections()
         #expect(sections.map { $0.channels.map(\.id) } == [["one", "orphan", "two"]])
     }
 

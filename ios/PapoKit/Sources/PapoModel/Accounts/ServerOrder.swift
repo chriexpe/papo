@@ -4,12 +4,6 @@
 public import Observation
 public import PapoFFI
 
-/// One place up or down in the list.
-public enum ServerStep: CaseIterable, Sendable {
-    case up
-    case down
-}
-
 /// The saved servers, in the order that the person asked for last.
 @MainActor
 @Observable
@@ -69,7 +63,7 @@ final class ServerOrder {
 
 extension Accounts {
     /// The servers' IDs with this one a step further, or nil where that leads nowhere.
-    public func order(moving serverId: String, _ step: ServerStep) -> [String]? {
+    public func order(moving serverId: String, _ step: ListStep) -> [String]? {
         var order = servers.map(\.id)
         guard let from = order.firstIndex(of: serverId) else { return nil }
         let to = step == .up ? from - 1 : from + 1

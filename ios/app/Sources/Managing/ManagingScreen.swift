@@ -36,6 +36,7 @@ private struct AllowedPage: View {
             switch page {
             case nil: ManagingOverview(account: account)
             case .general: ServerGeneralPage(account: account)
+            case .channels: ServerChannelsPage(account: account)
             }
         }
         // Somebody may take the right away meanwhile.

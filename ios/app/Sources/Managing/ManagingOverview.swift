@@ -51,18 +51,21 @@ extension ManagingPage {
     var name: String {
         switch self {
         case .general: String(localized: "General")
+        case .channels: String(localized: "Channels")
         }
     }
 
     fileprivate var line: String {
         switch self {
         case .general: String(localized: "Name, picture and server access")
+        case .channels: String(localized: "Channels and categories")
         }
     }
 
     fileprivate var icon: String {
         switch self {
         case .general: "gear"
+        case .channels: "hash"
         }
     }
 }

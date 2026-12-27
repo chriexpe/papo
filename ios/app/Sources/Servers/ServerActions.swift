@@ -42,12 +42,12 @@ extension AppModel {
     }
 
     /// Where a server can be moved from its place in the list.
-    func steps(of server: FfiSavedServer) -> [ServerStep] {
-        ServerStep.allCases.filter { accounts.order(moving: server.id, $0) != nil }
+    func steps(of server: FfiSavedServer) -> [ListStep] {
+        ListStep.allCases.filter { accounts.order(moving: server.id, $0) != nil }
     }
 
     /// VoiceOver says which place it has then.
-    func move(_ server: FfiSavedServer, _ step: ServerStep) {
+    func move(_ server: FfiSavedServer, _ step: ListStep) {
         guard let order = accounts.order(moving: server.id, step) else { return }
         arrangeServers(order)
         if let place = order.firstIndex(of: server.id) {

@@ -16,6 +16,13 @@ protocol SavableChange: Sendable {
 
     /// Throws when it did not go through.
     func carryOut(for account: OpenAccount) async throws
+
+    /// What to say of a refusal that no other try would change. Nil for any other failure.
+    func finalProblem(of reason: any Error) -> LocalizedStringResource?
+}
+
+extension SavableChange {
+    func finalProblem(of reason: any Error) -> LocalizedStringResource? { nil }
 }
 
 /// The changes that one page asks for.
@@ -41,7 +48,9 @@ final class ChangeSaving<Change: SavableChange> {
         failed[change.part] = nil
         // An earlier page may have left it there.
         model.outcomes.withdraw(about: ChangedPart(account: account.id, part: change.part))
-        Task {
+        // Immediately: what shows before the server answers has to show in the same moment, or a row that
+        // was dropped would go back first.
+        Task.immediate {
             guard let failure = await model.carryOut(change, of: account) else { return }
             if isShown {
                 failed[change.part] = failure
@@ -63,6 +72,9 @@ struct FailedChange<Change: SavableChange> {
         self.change = change
         if case FfiOperationError.Image(let refusal) = reason {
             problem = refusal == .TooLarge ? "This picture is too large." : change.problem
+            mayTryAgain = false
+        } else if let final = change.finalProblem(of: reason) {
+            problem = final
             mayTryAgain = false
         } else {
             problem = change.problem

@@ -49,7 +49,7 @@ struct ServerRow: View {
         .padding(.bottom, 2)
     }
 
-    private func move(_ step: ServerStep) {
+    private func move(_ step: ListStep) {
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
             model.move(face.server, step)
         }

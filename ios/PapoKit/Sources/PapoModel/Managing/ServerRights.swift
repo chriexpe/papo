@@ -5,11 +5,12 @@ public import PapoFFI
 
 /// One page of what can be changed about a server.
 public enum ManagingPage: CaseIterable, Sendable {
-    case general
+    case general, channels
 
     func isAllowed(by rights: FfiServerCapabilities) -> Bool {
         switch self {
         case .general: rights.manageServer
+        case .channels: rights.manageChannels
         }
     }
 }

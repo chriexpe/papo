@@ -28,7 +28,7 @@ struct EditorPage<Content: View>: View {
                     }
                 }
         }
-        .preferredColorScheme(.dark)
+        .darkPage()
         .accessibilityAction(.escape) { dismiss() }
     }
 

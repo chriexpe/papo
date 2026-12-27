@@ -33,10 +33,7 @@ import XCTest
         named("server-row-name").tap()
         let field = named("server-name")
         try see("the name of the server", field)
-        field.tap()
-        let old = field.value as? String ?? ""
-        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
-        app.typeText("The Bakery")
+        replaceText(of: field, with: "The Bakery")
         keep("a new name")
         named("save-server-name").tap()
         XCTAssert(

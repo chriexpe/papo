@@ -47,6 +47,14 @@ extension Journey {
         expect("\(control.label) is \(value)") { control.value as? String == value }
     }
 
+    /// Writes something else into a field that has a text.
+    func replaceText(of field: XCUIElement, with text: String) {
+        field.tap()
+        let old = field.value as? String ?? ""
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+        app.typeText(text)
+    }
+
     /// Moves the page until `element` is a little below the middle. The finger stands still before it lets
     /// go, so that the page stays there. `isBelow` is where to look for it while its row is too far away
     /// to exist.

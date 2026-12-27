@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# Builds the iPhone app (ios/app) for the Simulator and runs its UI tests there. Needs macOS, Xcode,
-# XcodeGen and Rust with the target aarch64-apple-ios-sim. Nothing here runs on an iPhone.
+# Builds the iPhone app (ios/app) for the Simulator and runs its UI tests there, or packs it for
+# iPhones. Needs macOS, Xcode, XcodeGen and Rust with the target aarch64-apple-ios-sim, or
+# aarch64-apple-ios for the package.
 #
-# Usage: scripts/papo-ios-app.sh library|bindings|app|texts|test <light|dark> [half]
+# Usage: scripts/papo-ios-app.sh library|bindings|app|texts|package|test <light|dark> [half]
 #   library  build the SDK with its calls, and the program that writes its Swift bindings; needs what
 #            scripts/papo-ios-gstreamer.sh leaves
 #   bindings write those bindings into PapoKit
 #   app      generate the Xcode project, and build the app and its tests
 #   texts    compare the texts of the app that was built with its string catalog
+#   package  build everything anew for iPhones, without the tests' server, and leave
+#            target/ios-app/Papo.ipa. It is not signed: whoever installs it signs it, as the stores for
+#            sideloading do. With PAPO_GIPHY_API_KEY the app can search for GIFs. Leaves PapoKit with
+#            bindings that the tests cannot use
 #   test     run each class of tests in one look; leaves recordings, attachments, crash reports and
 #            what the app spent its time on in target/ios-app/result. With a half, 0 or 1, it runs every
 #            other class; the two halves change places with each GITHUB_RUN_NUMBER
@@ -20,7 +25,7 @@ out=$PWD/target/ios-app
 result=$out/result
 library_dir=$PWD/target/$rust_target/debug
 library=$library_dir/libpapo_sdk_ios.a
-gstreamer=$PWD/target/ios-gstreamer
+gstreamer=$PWD/target/ios-gstreamer/simulator
 bindgen=target/debug/papo-sdk-bindgen
 # The release version, which the settings show.
 version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
@@ -35,9 +40,10 @@ build_library() {
     cargo build --locked -p papo-ffi --features bindgen --bin papo-sdk-bindgen
 }
 
+# The bindings of the library $1.
 write_bindings() {
     local bindings=$out/bindings package=ios/PapoKit/Sources
-    scripts/papo-ios-bindings.sh "$bindgen" "$library" "$bindings"
+    scripts/papo-ios-bindings.sh "$bindgen" "$1" "$bindings"
     # Generated, so a fresh checkout has neither.
     mkdir -p "$package/PapoFFI" "$package/papo_ffiFFI"
     cp "$bindings/papo_ffi.swift" "$package/PapoFFI/"
@@ -90,6 +96,52 @@ build_app() {
     project_arguments "$(find_iphone light)"
     xcodebuild build-for-testing "${project[@]}" -quiet
     find "$out/build/Build/Products" -maxdepth 2 -name Papo.app -exec du -sh {} +
+}
+
+package_app() {
+    local target=aarch64-apple-ios gstreamer=$PWD/target/ios-gstreamer/iphone
+    local library_dir=$PWD/target/$target/release archive=$out/Papo.xcarchive app
+    # Its symbols say what the bindings are. Xcode strips the app.
+    IPHONEOS_DEPLOYMENT_TARGET=$minimum_ios CARGO_PROFILE_RELEASE_STRIP=false \
+        PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_LIBDIR=$gstreamer/pkgconfig \
+        cargo rustc --locked --release -p papo-sdk-ios-native --lib \
+        --target "$target" --crate-type staticlib
+    cargo build --locked -p papo-ffi --features bindgen --bin papo-sdk-bindgen
+    write_bindings "$library_dir/libpapo_sdk_ios.a"
+    if [[ -n ${PAPO_GIPHY_API_KEY:-} ]]; then
+        printf 'PAPO_GIPHY_API_KEY = %s\n' "$PAPO_GIPHY_API_KEY" >ios/app/Private.xcconfig
+    fi
+
+    xcodebuild -version
+    xcodegen generate --spec ios/app/project.yml
+    rm -rf "$archive" "$out/package" "$out/Papo.ipa"
+    xcodebuild archive -project ios/app/Papo.xcodeproj -scheme Papo -configuration Release \
+        -destination generic/platform=iOS -derivedDataPath "$out/iphone-build" \
+        -archivePath "$archive" "PAPO_SDK_LIBRARY_DIR=$library_dir" \
+        "PAPO_GSTREAMER_DIR=$gstreamer" "MARKETING_VERSION=$version" \
+        CODE_SIGNING_ALLOWED=NO -quiet
+    app=$archive/Products/Applications/Papo.app
+    check_package "$app/Papo"
+
+    mkdir -p "$out/package/Payload"
+    cp -R "$app" "$out/package/Payload/"
+    (cd "$out/package" && zip -qry "$out/Papo.ipa" Payload)
+    ls -lh "$out/Papo.ipa"
+}
+
+# What no compiler says and only an iPhone would: that the app $1 starts on the oldest iOS, which has no
+# ScreenCaptureKit.
+check_package() {
+    local commands
+    commands=$(otool -l "$1")
+    if ! grep -q "minos $minimum_ios" <<<"$commands"; then
+        echo "The app does not say that it runs on iOS $minimum_ios" >&2
+        return 1
+    fi
+    if grep -B2 ScreenCaptureKit <<<"$commands" | grep -q 'cmd LC_LOAD_DYLIB'; then
+        echo "The app needs ScreenCaptureKit to start" >&2
+        return 1
+    fi
 }
 
 # Waits for the app for as long as the file $2 is there: a test can fail before it opens the app. Then
@@ -173,12 +225,13 @@ run_tests() {
 
 case "$*" in
 library) build_library ;;
-bindings) write_bindings ;;
+bindings) write_bindings "$library" ;;
 app) build_app ;;
+package) package_app ;;
 texts) python3 scripts/papo-ios-strings.py "$out/build" ios/app/Resources/Localizable.xcstrings ;;
 "test light" | "test dark" | "test light "[01] | "test dark "[01]) run_tests "$2" "${3:-}" ;;
 *)
-    echo "usage: $0 library|bindings|app|texts|test <light|dark> [0|1]" >&2
+    echo "usage: $0 library|bindings|app|texts|package|test <light|dark> [0|1]" >&2
     exit 2
     ;;
 esac

@@ -1,7 +1,7 @@
 name: ios-app
 
-# Builds the iPhone app with the SDK and its calls inside and walks through it in the Simulator. Only on its own
-# branch while the app is young: no other check needs it, and the macOS runners are few.
+# Builds the iPhone app with the SDK and its calls inside, walks through it in the Simulator, and packs it for
+# iPhones. Only on its own branch while the app is young: no other check needs it, and the macOS runners are few.
 on:
   push:
     branches: [feat/ios-app]
@@ -16,7 +16,7 @@ concurrency:
 
 env:
   CARGO_PROFILE_DEV_DEBUG: "0"
-  GSTREAMER: gstreamer-ios-simulator-1.28.10
+  GSTREAMER: gstreamer-ios-1.28.10
 
 jobs:
   # Once for all of the jobs below, and not on a Mac: it is a long download. An artifact, not a cache,
@@ -48,8 +48,8 @@ jobs:
         with:
           name: ${{ env.GSTREAMER }}
           path: |
-            target/ios-gstreamer/glibconfig.h
-            target/ios-gstreamer/libGStreamer.a
+            target/ios-gstreamer/*/glibconfig.h
+            target/ios-gstreamer/*/libGStreamer.a
           retention-days: 7
 
   simulator:
@@ -122,3 +122,36 @@ jobs:
           path: target/ios-app/result/
           if-no-files-found: ignore
           retention-days: 7
+
+  # For those who try the app on their own iPhone. Nothing is signed here.
+  iphone:
+    needs: gstreamer
+    name: iOS app for iPhones
+    # The newest Xcode: the screen can only be shared by an app that was built with it.
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          targets: aarch64-apple-ios
+      - run: command -v xcodegen || brew install --quiet xcodegen
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.GSTREAMER }}
+          path: target/ios-gstreamer
+          run-id: ${{ needs.gstreamer.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: scripts/papo-ios-gstreamer.sh
+      - run: scripts/papo-ios-app.sh package
+        env:
+          PAPO_GIPHY_API_KEY: ${{ secrets.PAPO_GIPHY_API_KEY }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: papo-ipa
+          path: target/ios-app/Papo.ipa
+          if-no-files-found: error
+          retention-days: 30

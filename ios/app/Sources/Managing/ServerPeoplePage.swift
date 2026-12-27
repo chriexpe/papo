@@ -66,15 +66,15 @@ struct ServerPeoplePage: View {
                     .foregroundStyle(Color.papoDangerText)
                     .accessibilityLabel("Ban \(person.shownName)")
                     .accessibilityIdentifier("ban")
-            case .isOwner: tag("Owner")
-            case .isSelf: tag("You")
+            case .isOwner: tag(Text("Owner"))
+            case .isSelf: tag(Text("You"))
             case .unknownOwner: EmptyView()
             }
         }
     }
 
-    private func tag(_ name: LocalizedStringKey) -> some View {
-        Text(name).font(.subheadline).foregroundStyle(Color.papoMuted)
+    private func tag(_ name: Text) -> some View {
+        name.font(.subheadline).foregroundStyle(Color.papoMuted)
     }
 
     private func confirmation(_ person: FfiMemberItem) -> some View {

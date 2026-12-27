@@ -2,12 +2,12 @@
 # Builds the iPhone app (ios/app) for the Simulator and runs its UI tests there. Needs macOS, Xcode,
 # XcodeGen and Rust with the target aarch64-apple-ios-sim. Nothing here runs on an iPhone.
 #
-# Usage: scripts/papo-ios-app.sh library|bindings|app|test <light|dark> [half]
+# Usage: scripts/papo-ios-app.sh library|bindings|app|texts|test <light|dark> [half]
 #   library  build the SDK with its calls, and the program that writes its Swift bindings; needs what
 #            scripts/papo-ios-gstreamer.sh leaves
 #   bindings write those bindings into PapoKit
-#   app      generate the Xcode project, build the app and its tests, and compare the app's texts with
-#            its string catalog
+#   app      generate the Xcode project, and build the app and its tests
+#   texts    compare the texts of the app that was built with its string catalog
 #   test     run each class of tests in one look; leaves recordings, attachments, crash reports and
 #            what the app spent its time on in target/ios-app/result. With a half, 0 or 1, it runs every
 #            other class; the two halves change places with each GITHUB_RUN_NUMBER
@@ -90,7 +90,6 @@ build_app() {
     project_arguments "$(find_iphone light)"
     xcodebuild build-for-testing "${project[@]}" -quiet
     find "$out/build/Build/Products" -maxdepth 2 -name Papo.app -exec du -sh {} +
-    python3 scripts/papo-ios-strings.py "$out/build" ios/app/Resources/Localizable.xcstrings
 }
 
 # Waits for the app for as long as the file $2 is there: a test can fail before it opens the app. Then
@@ -175,9 +174,10 @@ case "$*" in
 library) build_library ;;
 bindings) write_bindings ;;
 app) build_app ;;
+texts) python3 scripts/papo-ios-strings.py "$out/build" ios/app/Resources/Localizable.xcstrings ;;
 "test light" | "test dark" | "test light "[01] | "test dark "[01]) run_tests "$2" "${3:-}" ;;
 *)
-    echo "usage: $0 library|bindings|app|test <light|dark> [0|1]" >&2
+    echo "usage: $0 library|bindings|app|texts|test <light|dark> [0|1]" >&2
     exit 2
     ;;
 esac

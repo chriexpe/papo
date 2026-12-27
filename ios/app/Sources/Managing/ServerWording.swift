@@ -40,9 +40,10 @@ extension ServerChange: SavableChange {
 
     func farewell(for account: OpenAccount) -> LocalizedStringResource? {
         guard account.management.hasEndedSession else { return nil }
+        // In full, because Xcode 26 does not list the second text otherwise.
         return switch self {
-        case .closed: "Server password saved. Sign in again."
-        case .open: "The server is public now. Sign in again."
+        case .closed: LocalizedStringResource("Server password saved. Sign in again.")
+        case .open: LocalizedStringResource("The server is public now. Sign in again.")
         case .name, .picture: nil
         }
     }

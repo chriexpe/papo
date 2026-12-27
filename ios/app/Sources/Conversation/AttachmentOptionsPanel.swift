@@ -138,23 +138,23 @@ struct AttachmentOptionsPanel: View {
                 .foregroundStyle(Color.papoDangerText)
                 .padding(.horizontal, 16)
             HStack(spacing: 12) {
-                failureButton("Use original", "use-original") {
+                failureButton(Text("Use original"), "use-original") {
                     options.kept = nil
                     composer.apply(options, to: file)
                 }
-                failureButton("Try again", "prepare-again") { composer.prepareAgain(file) }
+                failureButton(Text("Try again"), "prepare-again") { composer.prepareAgain(file) }
             }
         }
     }
 
     private func failureButton(
-        _ name: LocalizedStringKey, _ identifier: String, _ act: @escaping () -> Void
+        _ name: Text, _ identifier: String, _ act: @escaping () -> Void
     ) -> some View {
         Button {
             act()
             dismiss()
         } label: {
-            Text(name).frame(maxWidth: .infinity, minHeight: 50)
+            name.frame(maxWidth: .infinity, minHeight: 50)
         }
         .buttonStyle(.plain)
         .background(Color.papoField, in: .capsule)

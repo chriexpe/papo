@@ -109,8 +109,12 @@ jobs:
           path: *sdk
           key: ${{ steps.sdk.outputs.cache-primary-key }}
       - run: scripts/papo-ios-app.sh bindings
-      - run: scripts/papo-ios-app.sh app
+      - id: app
+        run: scripts/papo-ios-app.sh app
       - run: scripts/papo-ios-app.sh test ${{ matrix.look }} ${{ matrix.half }}
+      # After the tests: a text that nobody uses any more says nothing about them.
+      - if: always() && steps.app.outcome == 'success'
+        run: scripts/papo-ios-app.sh texts
       - uses: actions/upload-artifact@v7
         if: always()
         with:

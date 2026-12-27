@@ -1,4 +1,4 @@
-//! The drawing of a sound, whose bars take the tint as far as it was heard.
+//! The drawing of a sound, whose bars take the tint as far as it was heard, or where it is kept.
 
 import PapoFFI
 import PapoModel
@@ -7,8 +7,8 @@ import SwiftUI
 struct WaveformView: View {
     /// Nil draws a flat line.
     let waveform: FfiWaveform?
-    /// How much was heard, from 0 to 1.
-    let share: Double
+    /// The part that takes the tint, from 0 to 1.
+    let tinted: ClosedRange<Double>
 
     var body: some View {
         GeometryReader { room in
@@ -20,7 +20,9 @@ struct WaveformView: View {
             bars.fill(Color.papoMuted.opacity(0.38))
             bars.fill(.tint)
                 .mask(alignment: .leading) {
-                    Rectangle().frame(width: room.size.width * share)
+                    Rectangle()
+                        .frame(width: room.size.width * (tinted.upperBound - tinted.lowerBound))
+                        .offset(x: room.size.width * tinted.lowerBound)
                 }
         }
     }

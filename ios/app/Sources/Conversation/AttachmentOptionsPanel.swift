@@ -15,7 +15,7 @@ struct AttachmentOptionsPanel: View {
     /// Unknown until the SDK looked through the file.
     @State private var canRemoveMetadata = false
     /// Nil for what cannot be edited, and until the SDK looked through the file.
-    @State private var picture: FfiImageInfo?
+    @State private var cutting: AttachmentCutting?
     @State private var isEditing = false
     @FocusState private var isTyping: Bool
 
@@ -32,7 +32,7 @@ struct AttachmentOptionsPanel: View {
                     heading
                     name
                     switches
-                    if picture != nil { editButton }
+                    if let cutting { editButton(cutting) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
@@ -49,13 +49,8 @@ struct AttachmentOptionsPanel: View {
             }
         }
         .task { canRemoveMetadata = await composer.canRemoveMetadata(from: file) }
-        .task { picture = await composer.editablePicture(of: file) }
-        .fullScreenCover(isPresented: $isEditing) {
-            if let picture {
-                AttachmentPictureEditor(
-                    file: file, composer: composer, picture: picture, cut: $options.pictureCut)
-            }
-        }
+        .task { cutting = await composer.cutting(of: file) }
+        .fullScreenCover(isPresented: $isEditing) { editor }
     }
 
     private func apply() {
@@ -117,14 +112,34 @@ struct AttachmentOptionsPanel: View {
         .background(Color.papoField, in: .rect(cornerRadius: 24, style: .continuous))
     }
 
-    private var editButton: some View {
+    @ViewBuilder private var editor: some View {
+        switch cutting {
+        case .picture(let width, let height):
+            AttachmentPictureEditor(
+                file: file, composer: composer, widthPx: width, heightPx: height,
+                cut: $options.pictureCut)
+        case .sound(let grid):
+            AttachmentSoundEditor(
+                file: file, composer: composer, grid: grid, cut: $options.soundCut)
+        case nil:
+            EmptyView()
+        }
+    }
+
+    private func editButton(_ cutting: AttachmentCutting) -> some View {
         Button {
             isTyping = false
             isEditing = true
         } label: {
             HStack(spacing: 12) {
-                Image(decorative: "crop")
-                Text("Edit image")
+                switch cutting {
+                case .picture:
+                    Image(decorative: "crop")
+                    Text("Edit image")
+                case .sound:
+                    Image(decorative: "cut")
+                    Text("Trim audio")
+                }
                 Spacer()
                 Image(decorative: "chevron-right").foregroundStyle(Color.papoMuted)
             }

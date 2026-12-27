@@ -18,13 +18,12 @@ struct AttachmentPictureEditor: View {
     private let whole: PictureCrop
 
     init(
-        file: DraftAttachment, composer: Composer, picture: FfiImageInfo,
+        file: DraftAttachment, composer: Composer, widthPx width: Int, heightPx height: Int,
         cut: Binding<PictureCut?>
     ) {
         self.file = file
         self.composer = composer
         _cut = cut
-        let (width, height) = (Int(picture.width), Int(picture.height))
         whole = PictureCrop(width: width, height: height, cut: nil)
         _crop = State(
             initialValue: PictureCrop(width: width, height: height, cut: cut.wrappedValue))

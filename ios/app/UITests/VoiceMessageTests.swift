@@ -1,5 +1,5 @@
-//! A person records voice messages: with a tap and a second one, with a finger that stays, and one
-//! that they walk away from. Then they turn the microphone beside the field off.
+//! A person records voice messages: with a tap and a second one, whose end they cut off, with a finger
+//! that stays, and one that they walk away from. Then they turn the microphone beside the field off.
 //!
 //! A shared Mac may have no microphone. The journey then sees what Papo says about it, and goes on.
 
@@ -21,6 +21,7 @@ import XCTest
         allowTheMicrophone()
 
         if try recordWithTaps() {
+            try cutItsEndOff()
             try sendIt()
             try recordWhileHolding()
             try walkAway()
@@ -57,6 +58,44 @@ import XCTest
             "the recording is drawn, with its length")
         try see("recording in the message", tile(0))
         return true
+    }
+
+    private func cutItsEndOff() throws {
+        XCTAssert(
+            tile(0).wait(for: \.isEnabled, toEqual: true, timeout: patience), "it can be opened")
+        tile(0).tap()
+        try see("options of the recording", named("edit-attachment"))
+        named("edit-attachment").tap()
+        try see("whole recording", named("trim-end"))
+        XCTAssertFalse(named("trim-note").label.contains("→"), "nothing is cut yet")
+
+        let end = named("trim-end").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        end.press(forDuration: 0.1, thenDragTo: end.withOffset(CGVector(dx: -110, dy: 0)))
+        expect("the end is cut off") { self.named("trim-note").label.contains("→") }
+        keep("end cut off")
+        XCTAssert(
+            named("play-kept").wait(for: \.isEnabled, toEqual: true, timeout: patience),
+            "the kept part can be heard")
+        named("play-kept").tap()
+        keep("kept part plays")
+        XCTAssert(
+            app.buttons["Play the kept part"].waitForExistence(timeout: patience),
+            "it stops at the end")
+
+        let note = named("trim-note").label
+        try see("times of the kept part", named("trim-start-field"))
+        write("0:00.3", in: named("trim-start-field"))
+        keep("start typed")
+        app.typeText("\n")
+        expect("the typed start counts") { self.named("trim-note").label != note }
+        keep("start cut off")
+        named("save-edit").tap()
+        XCTAssert(named("trim-end").waitForNonExistence(timeout: patience), "the editor closes")
+        named("apply-options").tap()
+        XCTAssert(
+            named("apply-options").waitForNonExistence(timeout: patience), "the panel closes")
+        try see("cut recording in the message", tile(0))
+        XCTAssert(tile(0).label.contains("Trimmed"), "the tile says that it is cut")
     }
 
     private func sendIt() throws {

@@ -114,7 +114,7 @@ private struct SoundTrack: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            WaveformView(waveform: waveform, share: shown.share)
+            WaveformView(waveform: waveform, tinted: 0...shown.share)
                 .frame(height: SoundCard.waveformHeight)
                 .overlay {
                     ShareSlider { share, isLast in

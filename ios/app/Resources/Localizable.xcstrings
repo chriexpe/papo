@@ -1162,6 +1162,17 @@
         }
       }
     },
+    "about %@" : {
+      "comment" : "The size of a file, such as 27 KB",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cerca de %@"
+          }
+        }
+      }
+    },
     "About you" : {
       "localizations" : {
         "pt-BR" : {
@@ -4437,6 +4448,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emojis: %lld"
+          }
+        }
+      }
+    },
+    "End" : {
+      "comment" : "Of the kept part of a sound",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fim"
           }
         }
       }
@@ -7783,6 +7805,16 @@
         }
       }
     },
+    "Play the kept part" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvir a parte mantida"
+          }
+        }
+      }
+    },
     "Play video" : {
       "comment" : "VoiceOver: the button on a video's first picture.",
       "localizations" : {
@@ -7817,7 +7849,7 @@
       }
     },
     "Position" : {
-      "comment" : "VoiceOver: where a sound stands",
+      "comment" : "Where a sound stands, for VoiceOver",
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
@@ -9556,6 +9588,17 @@
         }
       }
     },
+    "Start" : {
+      "comment" : "Of the kept part of a sound",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Início"
+          }
+        }
+      }
+    },
     "Start one with “New message”, or from someone’s profile." : {
       "comment" : "Under “No direct messages yet”",
       "localizations" : {
@@ -10424,6 +10467,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Em alta"
+          }
+        }
+      }
+    },
+    "Trim audio" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cortar áudio"
+          }
+        }
+      }
+    },
+    "Trimmed" : {
+      "comment" : "Mark on a sound whose start or end is cut off",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cortado"
           }
         }
       }

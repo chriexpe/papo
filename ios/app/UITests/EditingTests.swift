@@ -85,7 +85,7 @@ import XCTest
 
     private func findTheCutAgain() throws {
         let cut = size
-        named("save-picture").tap()
+        named("save-edit").tap()
         XCTAssert(named("crop-area").waitForNonExistence(timeout: patience), "the editor closes")
         try see("options of the cut photo", named("edit-attachment"))
         named("edit-attachment").tap()

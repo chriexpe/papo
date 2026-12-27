@@ -190,8 +190,10 @@ import Testing
     func aPictureGoesTurnedAndCutAlsoFromAStoredDraft() async throws {
         try await withComposer { proof, session, writer in
             let photo = try await writer.attached("photo.png", .grey(width: 40, height: 20))
-            let info = try #require(await writer.editablePicture(of: photo))
-            var crop = PictureCrop(width: Int(info.width), height: Int(info.height), cut: nil)
+            guard case .picture(let width, let height) = await writer.cutting(of: photo) else {
+                throw NeverHappened(line: #line)
+            }
+            var crop = PictureCrop(width: width, height: height, cut: nil)
             crop.turn()
             crop.take(.wide)
             var options = photo.options
@@ -226,18 +228,18 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func onlyAPictureThatStandsStillCanBeEdited() async throws {
+    func onlyAPictureThatStandsStillCanBeCut() async throws {
         try await withComposer { _, _, composer in
             let text = try await composer.attached("notes.txt", Data("flour".utf8))
-            #expect(await composer.editablePicture(of: text) == nil)
+            #expect(await composer.cutting(of: text) == nil)
             let foreign = try await composer.attached("photo.heic", .heicHead)
-            #expect(await composer.editablePicture(of: foreign) == nil)
+            #expect(await composer.cutting(of: foreign) == nil)
             let moving = try await composer.attached("wave.gif", .movingGif)
-            #expect(await composer.editablePicture(of: moving) == nil)
+            #expect(await composer.cutting(of: moving) == nil)
             #expect(await composer.canRemoveMetadata(from: moving), "the SDK can read it")
             // Whatever it is called.
             let named = try await composer.attached("photo.txt", .png)
-            #expect(await composer.editablePicture(of: named)?.width == 1)
+            #expect(await composer.cutting(of: named) != nil)
         }
     }
 

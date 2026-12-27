@@ -1,8 +1,17 @@
 //! What a file of the message being written can be drawn from, once the SDK has all of it: a picture's
-//! bytes, a film for a player, or a sound as a file. Drawing is the app's.
+//! bytes, a film for a player, or a sound as a file; and which of its parts can be cut out. Drawing is
+//! the app's.
 
 public import Foundation
 public import PapoFFI
+
+/// What can be cut out of a file.
+public enum AttachmentCutting: Sendable {
+    /// Any part of a picture that does not move.
+    case picture(widthPx: Int, heightPx: Int)
+    /// What lies between two places of this grid.
+    case sound(FfiTrimGrid)
+}
 
 extension Composer {
     /// All bytes of a file that the message will show as a picture. Nil for any other, and until
@@ -15,13 +24,17 @@ extension Composer {
         }
     }
 
-    /// A picture that can be cut and turned: one that does not move, in a format that the SDK writes.
-    /// Nil for any other file, and until the SDK has it.
-    public func editablePicture(of file: DraftAttachment) async -> FfiImageInfo? {
-        guard case .ready(let staged) = file.state,
-            let info = try? await session.inspectImage(source: staged), !info.animated
-        else { return nil }
-        return info
+    /// Nil for a file that the SDK cannot cut, and until it has the file.
+    public func cutting(of file: DraftAttachment) async -> AttachmentCutting? {
+        guard case .ready(let staged) = file.state else { return nil }
+        switch try? await session.inspectAttachment(source: staged) {
+        case .image(let info) where !info.animated:
+            return .picture(widthPx: Int(info.width), heightPx: Int(info.height))
+        case .media(let info):
+            return info.trimming.map(AttachmentCutting.sound)
+        case .image, .other, .unrecognized, nil:
+            return nil
+        }
     }
 
     /// A film from its beginning to its end. Nil for any other file, and until the SDK has it.

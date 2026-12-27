@@ -1,5 +1,5 @@
 //! What a person decides about a file before it is sent: its name, whether others see it covered,
-//! whether what it tells besides the picture or the sound goes, and which part of a picture is left. A
+//! whether what it tells besides the picture or the sound goes, and which part of a picture or a sound is left. A
 //! value to try things out on: the file changes only when its composer applies it.
 
 import Foundation
@@ -14,6 +14,8 @@ public struct AttachmentOptions: Equatable, Sendable {
     public var isSpoiler = false
     /// Nil for a picture that goes as it is, and for any other file.
     public var pictureCut: PictureCut?
+    /// Nil for a sound that goes from its beginning to its end, and for any other file.
+    public var soundCut: FfiTrimRange?
     /// Whether the place, the camera and all else that is not the picture or the sound stays here. The
     /// name goes too, since it can tell as much: the SDK sends such a file under a random one.
     public private(set) var removesMetadata = false
@@ -31,11 +33,15 @@ public struct AttachmentOptions: Equatable, Sendable {
         self.init(name: stored.filename)
         isSpoiler = stored.spoiler
         pictureCut = PictureCut(quarterTurns: stored.edit.quarterTurns, area: stored.edit.crop)
+        soundCut = stored.edit.trim
         isUndecided = stored.edit.anonymize == .whereSupported
         removesMetadata = stored.edit.anonymize != .off && !isUndecided
     }
 
     public var name: String { stem + ending }
+
+    /// Whether only a part of the file goes, or a picture gets turned.
+    public var isCut: Bool { pictureCut != nil || soundCut != nil }
 
     /// Whether the file can be called so.
     public var hasName: Bool { stem.contains { !$0.isWhitespace } }
@@ -75,6 +81,7 @@ public struct AttachmentOptions: Equatable, Sendable {
         edit.randomNameChosen = removesMetadata
         edit.quarterTurns = pictureCut?.quarterTurns ?? 0
         edit.crop = pictureCut?.area
+        edit.trim = soundCut
         return edit
     }
 

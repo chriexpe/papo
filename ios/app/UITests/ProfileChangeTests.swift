@@ -100,13 +100,13 @@ import XCTest
     }
 
     private func takePicture(for name: String) throws {
-        takePhoto(until: named("save-picture"))
+        takePhoto(until: named("save-edit"))
         try see("“\(name)” behind its frame", named("crop-area"))
     }
 
     private func savePicture() {
-        named("save-picture").tap()
+        named("save-edit").tap()
         XCTAssert(
-            named("save-picture").waitForNonExistence(timeout: patience), "the page closes")
+            named("save-edit").waitForNonExistence(timeout: patience), "the page closes")
     }
 }

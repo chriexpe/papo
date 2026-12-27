@@ -241,7 +241,7 @@ public final class Composer {
             return .notAdmitted
         } catch {
             if case FfiComposerError.Rejected(_, let reason) = error, reason.isAboutChanges {
-                let isCut = sent.draft.attachments.contains { $0.options.pictureCut != nil }
+                let isCut = sent.draft.attachments.contains { $0.options.isCut }
                 refusal = isCut ? .cutFailed : .metadataStays
             }
             return try? await session.outgoing().reconcileAdmission(localId: sent.localId)

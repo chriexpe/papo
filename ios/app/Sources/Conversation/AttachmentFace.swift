@@ -53,6 +53,15 @@ struct AttachmentFace: View {
 
     private var cut: PictureCut? { (options ?? file.options).pictureCut }
 
+    /// What is left of a sound that is cut. None of one that goes as it is, which nobody heard yet.
+    private func keptShares(_ lengthSeconds: Double) -> ClosedRange<Double> {
+        guard let kept = (options ?? file.options).soundCut, lengthSeconds > 0 else { return 0...0 }
+        let shares = [kept.startUs, kept.endUs].map {
+            min(Double($0) / 1_000_000 / lengthSeconds, 1)
+        }
+        return shares[0]...max(shares[0], shares[1])
+    }
+
     private func film(_ image: UIImage, _ lengthSeconds: Double?) -> some View {
         DrawnPicture(image: image, fit: .fill)
             .overlay(alignment: .bottomLeading) {
@@ -76,7 +85,7 @@ struct AttachmentFace: View {
                 .lineLimit(1)
                 .foregroundStyle(Color.papoMuted)
                 .frame(maxHeight: .infinity)
-            WaveformView(waveform: waveform, share: 0)
+            WaveformView(waveform: waveform, tinted: keptShares(lengthSeconds))
                 .frame(height: 28)
         }
         .padding(8)
@@ -104,10 +113,11 @@ extension DraftAttachment {
         if case .ready = state { true } else { false }
     }
 
-    /// In bytes, or in pixels for a part that is still to be cut out, whose bytes nobody knows yet. Nil
-    /// until the file was fetched.
+    /// In bytes, or in pixels or tenths of a second for a part that is still to be cut out, whose bytes
+    /// nobody knows yet. Nil until the file was fetched.
     func size(with options: AttachmentOptions) -> String? {
         if let area = options.pictureCut?.area { return "\(area.width) × \(area.height)" }
+        if let kept = options.soundCut { return formatTrimTime(us: kept.lengthUs) }
         return sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
     }
 }

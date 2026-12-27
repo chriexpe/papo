@@ -38,9 +38,9 @@ import XCTest
         named("add-emoji").tap()
         try see("where the picture can come from", app.buttons["Photos"])
         app.buttons["Photos"].tap()
-        takePhoto(until: named("save-picture"))
+        takePhoto(until: named("save-edit"))
         try see("the picture behind its square", named("crop-area"))
-        named("save-picture").tap()
+        named("save-edit").tap()
 
         try see("a name for the emoji", named("emoji-name"))
         write("oven", in: named("emoji-name"))

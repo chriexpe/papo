@@ -38,6 +38,6 @@ struct EditorPage<Content: View>: View {
             dismiss()
         }
         .accessibilityLabel("Save")
-        .accessibilityIdentifier("save-picture")
+        .accessibilityIdentifier("save-edit")
     }
 }

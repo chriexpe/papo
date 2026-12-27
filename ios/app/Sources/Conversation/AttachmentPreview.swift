@@ -33,13 +33,13 @@ enum AttachmentPreview {
     private static func picture(
         _ file: DraftAttachment, cut: PictureCut?, in composer: Composer, maxPixels: Int
     ) async -> Self? {
-        guard let cut, let info = await composer.editablePicture(of: file)
+        guard let cut, case .picture(let width, let height) = await composer.cutting(of: file)
         else {
             return await Pictures.decode(composer.pictureData(of: file), maxPixels: maxPixels)
                 .map(Self.picture)
         }
-        let crop = PictureCrop(width: Int(info.width), height: Int(info.height), cut: cut)
-        let longerSide = Double(max(info.width, info.height))
+        let crop = PictureCrop(width: width, height: height, cut: cut)
+        let longerSide = Double(max(width, height))
         let share = Double(max(crop.area.width, crop.area.height)) / longerSide
         let wholePixels = min(Double(maxPixels) / share, longerSide, Double(Pictures.mostPixels))
         return await Pictures.decode(composer.pictureData(of: file), maxPixels: Int(wholePixels))

@@ -54,6 +54,8 @@ pub(crate) struct State {
     pub(crate) notification_search: crate::notification_search::NotificationSearch,
     pub(crate) media: crate::encoded_media::Media,
     pub(crate) operations: crate::operation_requests::Operations,
+    pub(crate) webhooks: crate::webhooks::Webhooks,
+    pub(crate) audit_log: crate::audit_log::AuditLog,
     pub(crate) voice: crate::voice::VoiceState,
     pub(crate) next_client_id: u64,
 }
@@ -122,6 +124,8 @@ impl TestServer {
             notification_search: crate::notification_search::NotificationSearch::default(),
             media: crate::encoded_media::Media::default(),
             operations: crate::operation_requests::Operations::default(),
+            webhooks: crate::webhooks::Webhooks::default(),
+            audit_log: crate::audit_log::AuditLog::default(),
             voice: crate::voice::VoiceState::default(),
             next_client_id: 1,
         }));

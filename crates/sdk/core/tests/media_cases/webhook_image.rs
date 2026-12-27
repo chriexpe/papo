@@ -2,13 +2,21 @@
 //! the held one go, and the next fetch reads what the server serves now.
 
 use super::*;
-use papo_sdk::operations::webhooks::UpdateWebhookIdentityRequest;
+use papo_sdk::operations::webhooks::{UpdateWebhookIdentityRequest, Webhook};
 
 fn image_answer(webhook: Uuid, bytes: &[u8], status: u16) -> EncodedMedia {
     let mut answer = encoded(format!("/webhooks/{webhook}/avatar"), BTreeSet::new());
     answer.bytes = bytes.to_vec();
     answer.status = status;
     answer
+}
+
+async fn keep(f: &Fixture, webhook: Uuid) {
+    let kept = Webhook {
+        id: Some(webhook.to_string()),
+        ..Webhook::default()
+    };
+    f.server().set_webhooks(vec![kept]).await;
 }
 
 fn new_image() -> UpdateWebhookIdentityRequest {
@@ -26,6 +34,7 @@ fn a_webhook_image_this_session_changes_is_read_again() -> Result {
         let (session, _) = accounts(&f).await?;
         let webhook = Uuid::from_u128(0xB00);
         let source = MediaSource::WebhookAvatar { webhook };
+        keep(&f, webhook).await;
         f.server()
             .set_encoded_media(image_answer(webhook, b"old", 200))
             .await?;
@@ -58,6 +67,7 @@ fn a_webhook_image_taken_away_is_gone_for_the_next_fetch() -> Result {
         let (session, _) = accounts(&f).await?;
         let webhook = Uuid::from_u128(0xB01);
         let source = MediaSource::WebhookAvatar { webhook };
+        keep(&f, webhook).await;
         f.server()
             .set_encoded_media(image_answer(webhook, b"old", 200))
             .await?;
@@ -87,6 +97,7 @@ fn a_display_name_change_keeps_the_held_image() -> Result {
         let (session, _) = accounts(&f).await?;
         let webhook = Uuid::from_u128(0xB02);
         let source = MediaSource::WebhookAvatar { webhook };
+        keep(&f, webhook).await;
         f.server()
             .set_encoded_media(image_answer(webhook, b"old", 200))
             .await?;

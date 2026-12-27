@@ -99,10 +99,17 @@ pub(crate) async fn handle(
     Ok(encode(reply))
 }
 
-/// A person's photo and banner come as base64 in JSON, two MiB of picture at most as on the backend.
+/// Pictures come as base64 in JSON, two MiB of picture at most as on the backend.
 fn most_body_bytes(method: &str, path: &str) -> usize {
-    let is_picture = path.ends_with("/avatar") || path.ends_with("/banner");
-    if method == "PUT" && path.starts_with("/users/") && is_picture {
+    let is_picture = match method {
+        "PUT" => {
+            path.starts_with("/users/") && (path.ends_with("/avatar") || path.ends_with("/banner"))
+        }
+        "POST" => path == "/emojis",
+        "PATCH" => path.starts_with("/webhooks/"),
+        _ => false,
+    };
+    if is_picture {
         3 * 1024 * 1024
     } else {
         MAX_BODY_BYTES
@@ -346,6 +353,10 @@ fn route(
     } else if let Some(reply) =
         crate::operation_requests::handle(state, method, path, query, user_id, body)
     {
+        reply
+    } else if let Some(reply) = crate::webhooks::handle(state, method, path, user_id, body) {
+        reply
+    } else if let Some(reply) = crate::audit_log::handle(state, method, path, query, user_id) {
         reply
     } else if let Some(reply) = password_reply(state, config, method, path, user_id, body) {
         reply

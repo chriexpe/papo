@@ -74,9 +74,7 @@ impl Resources {
                 | "/users/user_summary_batch"
         ) || path.starts_with("/channels/")
             || path.starts_with("/emojis/")
-            || path.ends_with("/profile")
-            // A webhook's image stays the encoded media's (`GET /webhooks/{id}/avatar`).
-            || (method == "PATCH" && path.starts_with("/webhooks/"));
+            || path.ends_with("/profile");
         if !known {
             return None;
         }
@@ -94,7 +92,6 @@ impl Resources {
             ("GET", "/emojis") => self.emoji_page(query),
             ("POST", "/emojis") => self.create_emoji(body, user_id),
             ("DELETE", _) if path.starts_with("/emojis/") => self.delete_emoji(path),
-            ("PATCH", _) if path.starts_with("/webhooks/") => Self::update_webhook(path, body),
             ("POST", "/users/profile_batch") => self.profile_batch(body, path),
             ("POST", "/users/user_summary_batch") => self.summary_batch(body, path),
             ("GET", "/users/blocks") => Reply::json(

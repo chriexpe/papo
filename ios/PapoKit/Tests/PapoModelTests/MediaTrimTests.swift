@@ -96,8 +96,10 @@ import Testing
             #expect(MediaTrim(grid: grid, kept: file.options.kept).kept == range(2, 4))
             options.kept = range(2, 5)
             composer.apply(options, to: file)
+            let size = UInt64(Data.wav(seconds: 3).count)
+            try await eventually { file.preparation == .done(sizeBytes: size) }
             let sent = try #require(await composer.sentFiles(in: session).first)
-            #expect(sent.sizeBytes == Int64(Data.wav(seconds: 3).count))
+            #expect(sent.sizeBytes == Int64(size))
         }
     }
 }

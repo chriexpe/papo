@@ -357,6 +357,8 @@ pub struct ImageInfo {
     pub height: u32,
     /// More than one frame; such a file can be anonymized but not cropped or turned.
     pub animated: bool,
+    /// It can be cropped and turned: one frame, within the size that is decoded for that.
+    pub pixels_editable: bool,
 }
 
 /// An automatic size stored before it held a ceiling: the attachment limit.

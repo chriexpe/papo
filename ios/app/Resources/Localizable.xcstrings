@@ -3371,6 +3371,17 @@
         }
       }
     },
+    "Couldn’t prepare" : {
+      "comment" : "In the place of a file’s size when a part could not be cut out of it. Little room",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível preparar"
+          }
+        }
+      }
+    },
     "Couldn’t reach GIPHY." : {
       "localizations" : {
         "pt-BR" : {
@@ -10312,6 +10323,16 @@
         }
       }
     },
+    "This part couldn’t be cut out." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível cortar esta parte."
+          }
+        }
+      }
+    },
     "This permanently deletes the channel and its messages." : {
       "localizations" : {
         "pt-BR" : {
@@ -10797,6 +10818,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use http:// ou https://."
+          }
+        }
+      }
+    },
+    "Use original" : {
+      "comment" : "Sends a video or a sound whole",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar original"
           }
         }
       }

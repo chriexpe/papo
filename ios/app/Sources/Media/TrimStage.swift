@@ -9,7 +9,7 @@ struct TrimStage<Content: View>: View {
     let trim: MediaTrim
     /// Where a film begins that cannot begin at the first handle. A dashed line stands there.
     var earlierStartUs: UInt64?
-    /// A finger came down.
+    /// A finger came down, or VoiceOver moves the playhead.
     let touched: () -> Void
     /// What is cut, drawn from its beginning to its end.
     @ViewBuilder let content: Content
@@ -111,6 +111,7 @@ struct TrimStage<Content: View>: View {
             .accessibilityLabel("Position")
             .accessibilityValue(Text(verbatim: spoken(trim.playheadUs)))
             .accessibilityAdjustableAction { direction in
+                touched()
                 let second = 1_000_000 / Double(max(trim.durationUs, 1))
                 trim.movePlayhead(
                     toShare: trim.playheadShare + (direction == .increment ? second : -second))

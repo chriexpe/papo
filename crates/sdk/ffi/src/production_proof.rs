@@ -225,7 +225,7 @@ impl FfiProductionProof {
 }
 
 impl FfiProductionProof {
-    fn open_with(
+    pub(super) fn open_with(
         directory: String,
         config: FfiProofConfig,
         store: Arc<dyn FfiSecretStore>,

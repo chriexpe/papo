@@ -28,6 +28,9 @@ actor MemorySecretStore: FfiSecretStore {
     }
 }
 
+typealias OpenProof =
+    @Sendable (String, FfiProofConfig, any FfiSecretStore) throws -> FfiProductionProof
+
 /// Starts a fresh server with a little seeded history, runs `body`, and shuts it all down. The SDK
 /// keeps its files in `directory`, which is gone afterwards.
 @MainActor
@@ -37,6 +40,7 @@ func withProof(
     secrets: any FfiSecretStore = MemorySecretStore(),
     directory: URL = FileManager.default.temporaryDirectory
         .appendingPathComponent("papo-kit-\(UUID().uuidString)"),
+    open: @escaping OpenProof = FfiProductionProof.open(directory:config:store:),
     body: @MainActor (FfiProductionProof) async throws -> Void
 ) async throws {
     // The server runs in this process and goes on writing to a connection that was dropped, as a
@@ -47,7 +51,7 @@ func withProof(
 
     let config = FfiProofConfig(messagesPerChannel: messages, members: members, channels: 3)
     let proof = try await runBlocking {
-        try FfiProductionProof.open(directory: directory.path, config: config, store: secrets)
+        try open(directory.path, config, secrets)
     }
     let outcome: Swift.Result<Void, any Error>
     do {

@@ -109,6 +109,7 @@ pub(crate) fn inspect<R: BufRead + Seek>(src: &mut R) -> Result<ImageInfo, Image
         width,
         height,
         animated: facts.animated,
+        pixels_editable: !facts.animated && pixels::decodes(width, height),
     })
 }
 

@@ -52,8 +52,12 @@ struct AttachmentTile: View {
             Text(verbatim: file.name).font(.caption).truncationMode(.middle)
             HStack(spacing: 4) {
                 // Keeps its line while the size is unknown, so that the field does not grow once more.
-                Text(verbatim: size ?? " ")
-                    .accessibilityHidden(true, isEnabled: size == nil)
+                if file.preparation == .failed {
+                    Text("Couldn’t prepare").foregroundStyle(Color.papoDangerText)
+                } else {
+                    Text(verbatim: size ?? " ")
+                        .accessibilityHidden(true, isEnabled: size == nil)
+                }
                 if file.options.pictureCut != nil { mark("crop", "Edited") }
                 if file.options.kept != nil { mark("cut", "Trimmed") }
                 if file.options.isSpoiler { mark("eye-off", "Spoiler") }

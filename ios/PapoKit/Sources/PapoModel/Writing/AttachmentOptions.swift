@@ -1,6 +1,6 @@
 //! What a person decides about a file before it is sent: its name, whether others see it covered,
-//! whether what it tells besides the picture or the sound goes, and which part of a picture, a sound or a film is left. A
-//! value to try things out on: the file changes only when its composer applies it.
+//! whether what it tells besides the picture or the sound goes, and which part of a picture, a sound or a
+//! film is left. A value to try things out on: the file changes only when its composer applies it.
 
 import Foundation
 public import PapoFFI
@@ -106,6 +106,14 @@ extension Composer {
             draft.attachments.contains(where: { $0 === file })
         else { return }
         file.options = options.forSending
+        file.prepare(in: session)
+        edited()
+    }
+
+    /// Tries once more to cut out what is kept of a file.
+    public func prepareAgain(_ file: DraftAttachment) {
+        file.dropPreparation()
+        file.prepare(in: session)
         edited()
     }
 

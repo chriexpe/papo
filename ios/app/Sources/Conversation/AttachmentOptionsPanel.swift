@@ -33,6 +33,7 @@ struct AttachmentOptionsPanel: View {
                     name
                     switches
                     if let cutting { editButton(cutting) }
+                    if file.preparation == .failed { failure }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
@@ -127,6 +128,37 @@ struct AttachmentOptionsPanel: View {
         case nil:
             EmptyView()
         }
+    }
+
+    /// The cut that the file has now, and not one that is only tried out here.
+    private var failure: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("This part couldn’t be cut out.")
+                .font(.footnote)
+                .foregroundStyle(Color.papoDangerText)
+                .padding(.horizontal, 16)
+            HStack(spacing: 12) {
+                failureButton("Use original", "use-original") {
+                    options.kept = nil
+                    composer.apply(options, to: file)
+                }
+                failureButton("Try again", "prepare-again") { composer.prepareAgain(file) }
+            }
+        }
+    }
+
+    private func failureButton(
+        _ name: LocalizedStringKey, _ identifier: String, _ act: @escaping () -> Void
+    ) -> some View {
+        Button {
+            act()
+            dismiss()
+        } label: {
+            Text(name).frame(maxWidth: .infinity, minHeight: 50)
+        }
+        .buttonStyle(.plain)
+        .background(Color.papoField, in: .capsule)
+        .accessibilityIdentifier(identifier)
     }
 
     private func editButton(_ cutting: AttachmentCutting) -> some View {

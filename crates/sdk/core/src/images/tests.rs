@@ -408,6 +408,7 @@ fn inspect_reports_the_displayed_size_and_animation() {
     assert_eq!(rotated.format, ImageFormat::Jpeg);
     let animated = inspect(&mut Cursor::new(gif(2))).unwrap();
     assert!(animated.animated);
+    assert!(rotated.pixels_editable && !animated.pixels_editable);
     assert_eq!(
         inspect(&mut Cursor::new(b"\0\0\0\x18ftypheic".to_vec())).map(|_| ()),
         Err(ImageError::Unsupported(UnsupportedFormat::Heic))
@@ -430,6 +431,9 @@ fn a_picture_past_the_pixel_limit_is_refused_before_decoding() {
         ..AttachmentEdit::default()
     };
     assert_eq!(run(&file, &edit).map(|_| ()), Err(ImageError::TooLarge));
+    // A client learns that before it offers an edit.
+    let info = inspect(&mut Cursor::new(file)).unwrap();
+    assert_eq!((info.width, info.pixels_editable), (10_000, false));
 }
 
 #[test]

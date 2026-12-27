@@ -25,7 +25,7 @@ struct AttachmentFace: View {
                     .accessibilityElement()
                     .accessibilityLabel("Image")
             case .film(let image, let lengthSeconds):
-                film(image, lengthSeconds)
+                film(image, lengthSeconds.map(keptSeconds))
             case .sound(let waveform, let lengthSeconds):
                 sound(waveform, lengthSeconds)
             case nil where isKnown:
@@ -35,7 +35,8 @@ struct AttachmentFace: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: Subject(isThere: file.isThere, options: shown)) {
+        .overlay { if file.preparation == .underWay { ProgressView() } }
+        .task(id: subject) {
             guard file.isThere else { return }
             let preview = await AttachmentPreview(
                 of: file, with: shown, in: composer, maxPixels: Int(pictureSide * scale))
@@ -49,16 +50,22 @@ struct AttachmentFace: View {
     private struct Subject: Equatable {
         let isThere: Bool
         let pictureCut: PictureCut?
+        /// Of a film. A sound looks the same wherever it begins.
         let startUs: UInt64?
+    }
 
-        init(isThere: Bool, options: AttachmentOptions) {
-            self.isThere = isThere
-            pictureCut = options.pictureCut
-            startUs = options.kept?.startUs
-        }
+    private var subject: Subject {
+        Subject(
+            isThere: file.isThere, pictureCut: shown.pictureCut,
+            startUs: file.kindByName == .video ? shown.kept?.startUs : nil)
     }
 
     private var shown: AttachmentOptions { options ?? file.options }
+
+    /// How long it is once it is cut.
+    private func keptSeconds(_ lengthSeconds: Double) -> Double {
+        shown.kept.map { Double($0.lengthUs) / 1_000_000 } ?? lengthSeconds
+    }
 
     /// What is left of a sound that is cut. None of one that goes as it is, which nobody heard yet.
     private func keptShares(_ lengthSeconds: Double) -> ClosedRange<Double> {
@@ -86,7 +93,7 @@ struct AttachmentFace: View {
     /// The length stands beside the tile's button and the waveform below both.
     private func sound(_ waveform: FfiWaveform?, _ lengthSeconds: Double) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: SoundClock.length(ofSeconds: Int(lengthSeconds)))
+            Text(verbatim: SoundClock.length(ofSeconds: Int(keptSeconds(lengthSeconds))))
                 .font(.caption2.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
@@ -97,7 +104,7 @@ struct AttachmentFace: View {
         }
         .padding(8)
         .accessibilityElement()
-        .accessibilityLabel(spoken(String(localized: "Audio"), lengthSeconds))
+        .accessibilityLabel(spoken(String(localized: "Audio"), keptSeconds(lengthSeconds)))
     }
 
     private func spoken(_ kind: String, _ lengthSeconds: Double?) -> Text {
@@ -120,11 +127,17 @@ extension DraftAttachment {
         if case .ready = state { true } else { false }
     }
 
-    /// In bytes, or in pixels or tenths of a second for a part that is still to be cut out, whose bytes
-    /// nobody knows yet. Nil until the file was fetched.
+    /// In bytes, or in pixels or tenths of a second for a part of it, whose bytes stand beside that once
+    /// it is cut out. Nil until the file was fetched.
     func size(with options: AttachmentOptions) -> String? {
         if let area = options.pictureCut?.area { return "\(area.width) × \(area.height)" }
-        if let kept = options.kept { return formatTrimTime(us: kept.lengthUs) }
+        if let kept = options.kept {
+            let length = formatTrimTime(us: kept.lengthUs)
+            guard kept == self.options.kept, case .done(let bytes) = preparation else {
+                return length
+            }
+            return "\(length) · \(Int64(clamping: bytes).formatted(.byteCount(style: .file)))"
+        }
         return sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
     }
 }

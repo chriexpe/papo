@@ -44,6 +44,11 @@ pub(super) fn convert(error: image::ImageError) -> ImageError {
     }
 }
 
+/// Whether a picture of this size, turned either way, is small enough to be decoded here.
+pub(super) fn decodes(width: u32, height: u32) -> bool {
+    u64::from(width) * u64::from(height) <= MAX_PIXELS && width.max(height) <= MAX_DIMENSION
+}
+
 /// Opens a decoder with the route's limits applied before any pixel is read.
 fn decoder<'a, R: 'a + BufRead + Seek>(
     src: R,
@@ -57,7 +62,7 @@ fn decoder<'a, R: 'a + BufRead + Seek>(
         return Ok(decoder);
     }
     let (width, height) = decoder.dimensions();
-    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+    if !decodes(width, height) {
         return Err(ImageError::TooLarge);
     }
     let mut limits = Limits::no_limits();

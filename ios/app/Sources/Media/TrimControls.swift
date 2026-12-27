@@ -54,7 +54,7 @@ struct TrimControls: View {
                     .foregroundStyle(Color.papoMuted)
                     .accessibilityIdentifier("trim-note")
                 Spacer(minLength: 0)
-                Button("Reset") { trim.reset() }
+                Button("Reset", action: reset)
                     .disabled(trim.cut == nil)
                     .accessibilityIdentifier("reset-trim")
             }
@@ -63,12 +63,23 @@ struct TrimControls: View {
                 field("End", $times.end, .end, "trim-end-field")
             }
         }
-        .onChange(of: trim.kept) { times.write(but: typing) }
+        .onChange(of: trim.kept) {
+            // It plays what was kept before.
+            player?.pause()
+            times.write(but: typing)
+        }
         .onChange(of: typing) { before, now in
             if let before { times.read(before) }
             // A new time takes the place of the old one, which stays as the field's hint.
             if let now { times.empty(now) }
         }
+    }
+
+    private func reset() {
+        // What is being typed must not count any more.
+        if let typing { times.empty(typing) }
+        typing = nil
+        trim.reset()
     }
 
     @ViewBuilder private var playButton: some View {

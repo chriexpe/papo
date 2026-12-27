@@ -103,6 +103,8 @@ public final class Composer {
             draft.reply = draft.reply ?? restored.reply
         }
         draft.attachments = restored.attachments + draft.attachments
+        // Its stored files have only what is to be cut.
+        for file in restored.attachments { file.prepare(in: session) }
         let isWhole = !restored.attachments.contains { $0.isFailed || $0.isUndecided }
         if sequence != 0 || !isWhole { checkAttachments() }
     }
@@ -204,6 +206,10 @@ public final class Composer {
     /// written meanwhile. One that it may have taken is held in any case.
     public func send() {
         guard canSend else { return }
+        guard !draft.attachments.contains(where: { $0.preparation == .failed }) else {
+            problem = .cutFailed
+            return
+        }
         autosave?.cancel()
         sequence += 1
         let sent = SentDraft(
@@ -230,6 +236,11 @@ public final class Composer {
     /// now, which never allows sending it again.
     func admit(_ sent: SentDraft) async -> FfiAdmissionOutcome? {
         refusal = .notQueued
+        // The outbox could not give the message back.
+        for file in sent.draft.attachments where !(await file.isCutOut()) {
+            refusal = .cutFailed
+            return .notAdmitted
+        }
         // One of its files will not come, so the outbox never hears of the message.
         guard let message = try? sent.draft.message(in: session) else { return .notAdmitted }
         do {
@@ -355,6 +366,8 @@ public final class Composer {
         // A message that took it meanwhile left it to the SDK.
         guard file.isUndecided, draft.attachments.contains(where: { $0 === file }) else { return }
         file.options.removeMetadata(has)
+        // What was cut before has the metadata.
+        file.prepare(in: session)
         changed()
     }
 

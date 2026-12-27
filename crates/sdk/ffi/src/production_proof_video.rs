@@ -1,19 +1,64 @@
 //! A message with a video on the loopback server, which brings the video. The SDK asks for its bytes by
-//! ranges, as it asks a backend.
+//! ranges, as it asks a backend. The same video serves as a file to send: a proof can be opened with
+//! an exporter that says what is in it, for hosts without media tools.
 
 use papo_sdk_ui::sdk;
 use papo_test_server::{VIDEO_HEIGHT_PX, VIDEO_MP4, VIDEO_WIDTH_PX};
+use std::sync::Arc;
 
 use crate::{
     error::FfiError,
     identity::parse_uuid,
-    production_proof::{FfiProductionProof, FfiProofServer},
+    production_proof::{FfiProductionProof, FfiProofConfig, FfiProofServer},
     production_proof_pictures::{attachment_id, serve},
     production_proof_seed::publish_all,
+    secret::FfiSecretStore,
 };
+
+/// The video's length, in microseconds.
+const VIDEO_DURATION_US: u64 = 15_000_000;
+/// Its keyframes: one in 25 frames, of which it has five a second.
+const VIDEO_KEYFRAMES_US: [u64; 3] = [0, 5_000_000, 10_000_000];
+
+/// The file that [`FfiProductionProof::publish_video`] sends, for one that attaches it.
+#[uniffi::export]
+#[must_use]
+pub fn proof_video() -> Vec<u8> {
+    VIDEO_MP4.to_vec()
+}
 
 #[uniffi::export]
 impl FfiProductionProof {
+    /// As [`Self::open`], with an exporter that can copy and not encode. It takes every file for
+    /// the video that `proof_video` gives, in a container that can be copied or not, and fails every job.
+    ///
+    /// # Errors
+    /// As [`Self::open`].
+    #[uniffi::constructor]
+    pub fn open_with_video_facts(
+        directory: String,
+        config: FfiProofConfig,
+        store: Arc<dyn FfiSecretStore>,
+        copyable: bool,
+    ) -> Result<Arc<Self>, FfiError> {
+        let container = if copyable {
+            sdk::ProbedContainer::Mp4
+        } else {
+            sdk::ProbedContainer::Other
+        };
+        let size_bytes = u64::try_from(VIDEO_MP4.len()).map_err(|_| FfiError::InvalidInput)?;
+        let mut facts = sdk::MediaFacts::new(container, VIDEO_DURATION_US, size_bytes);
+        facts.video = Some(sdk::VideoFacts::new(
+            sdk::VideoCoding::H264,
+            VIDEO_WIDTH_PX,
+            VIDEO_HEIGHT_PX,
+        ));
+        facts.keyframes_us = Arc::from(VIDEO_KEYFRAMES_US);
+        let exporter = sdk::FakeMediaExporter::new(sdk::ExportCapabilities::new(true, false));
+        exporter.probe_as(facts);
+        Self::open_with(directory, config, store, Some(Arc::new(exporter)))
+    }
+
     /// Lets a member send a video in one message without words, and returns the message's ID. As the
     /// pinned backend, the server states the video's size and has no small copy of it.
     ///

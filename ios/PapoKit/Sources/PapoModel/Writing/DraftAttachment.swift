@@ -18,11 +18,22 @@ public final class DraftAttachment: Identifiable {
         case failed(AttachmentProblem?)
     }
 
+    /// How far the SDK is with a part that is to be cut out of a sound or a film. It does that before
+    /// the message is sent, so that a cut that fails is still in the field.
+    public enum Preparation: Equatable, Sendable {
+        case underWay
+        case done(sizeBytes: UInt64)
+        case failed
+    }
+
     /// What the person decided about it. `Composer.apply` changes it.
     public internal(set) var options: AttachmentOptions
     /// Nil until the file was fetched.
     public private(set) var sizeBytes: UInt64?
     public private(set) var state = State.copying
+
+    /// Nil for a file of which nothing is cut out ahead.
+    public private(set) var preparation: Preparation?
 
     public var name: String { options.name }
 
@@ -31,6 +42,8 @@ public final class DraftAttachment: Identifiable {
     @ObservationIgnored private var original: FfiOutgoingAttachment?
     @ObservationIgnored private var input: FfiAttachmentInput?
     @ObservationIgnored private var copying: Task<Void, Never>?
+    @ObservationIgnored private var prepared: FfiPreparedAttachment?
+    @ObservationIgnored private var preparing: Task<Void, Never>?
 
     /// A new file, for which `copy` is called next. `name` must not be empty.
     init(name: String) {
@@ -103,12 +116,14 @@ public final class DraftAttachment: Identifiable {
         copying?.cancel()
         // A message that was refused opened it, and fetching the file may not stop at once.
         input?.cancel()
+        dropPreparation()
     }
 
     /// Leaves the file to the outbox, for one that nothing here shows any more. It goes on being
     /// copied for the messages that have it, and the SDK ends that with the last of them.
     func leaveToOutbox() {
         input?.pending().release()
+        prepared?.release()
     }
 
     /// Opened no earlier than needed: it takes one of the few places the SDK has for copying, and
@@ -139,6 +154,41 @@ public final class DraftAttachment: Identifiable {
         attachmentKind(mime: "", fileName: name, sizeBytes: sizeBytes)
     }
 
+    // MARK: Cutting ahead
+
+    /// Has the SDK cut out what is kept, unless it did or tried already, and forgets what was cut for
+    /// other options.
+    func prepare(in session: FfiSession) {
+        guard options.kept != nil, case .ready(let file) = state else { return dropPreparation() }
+        let edit = edit
+        if let prepared, (try? prepared.isFor(source: file, edit: edit)) == true { return }
+        dropPreparation()
+        // Refused only for what the SDK does when the message is sent.
+        guard let next = try? session.prepareAttachment(source: file, edit: edit) else { return }
+        prepared = next
+        preparation = .underWay
+        preparing = Task {
+            let outcome: Preparation
+            do {
+                outcome = .done(sizeBytes: try await next.wait().sizeBytes())
+            } catch {
+                outcome = .failed
+            }
+            if prepared === next { preparation = outcome }
+        }
+    }
+
+    /// Whether the message can go as far as this file's cut is concerned, once that is known.
+    func isCutOut() async -> Bool {
+        await preparing?.value
+        return preparation != .failed
+    }
+
+    func dropPreparation() {
+        prepared?.release()
+        (prepared, preparing, preparation) = (nil, nil, nil)
+    }
+
     // MARK: Out of the draft
 
     /// What a stored draft holds of it: nothing until the SDK has all of it.
@@ -151,7 +201,9 @@ public final class DraftAttachment: Identifiable {
     /// that will not come: its message would wait for ever.
     func outgoing(in session: FfiSession) throws -> FfiOutgoingAttachment {
         switch state {
-        case .ready(let file): outgoing(original?.payload ?? .staged(file: file))
+        case .ready(let file):
+            outgoing(
+                prepared.map { .prepared(file: $0) } ?? original?.payload ?? .staged(file: file))
         case .copying: outgoing(.pending(file: try opened(in: session).pending()))
         case .failed(let problem): throw problem ?? .unreadable(name: name)
         }
@@ -159,8 +211,10 @@ public final class DraftAttachment: Identifiable {
 
     private func outgoing(_ payload: FfiAttachmentPayload) -> FfiOutgoingAttachment {
         FfiOutgoingAttachment(
-            filename: name, payload: payload,
-            edit: options.applied(to: original?.edit ?? defaultAttachmentEdit()),
-            spoiler: options.isSpoiler)
+            filename: name, payload: payload, edit: edit, spoiler: options.isSpoiler)
+    }
+
+    private var edit: FfiAttachmentEdit {
+        options.applied(to: original?.edit ?? defaultAttachmentEdit())
     }
 }

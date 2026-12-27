@@ -8,7 +8,7 @@ public struct FilmCutting: Sendable {
     public let grid: FfiTrimGrid
     private let choices: FfiVideoChoices
 
-    /// Nil for a film that this device cannot cut. `edit` is what is done to it already.
+    /// Nil for what this device cannot cut, which can also be a sound that is called like a film. `edit` is what is done to it already.
     init?(_ inspection: FfiExportInspection, edit: FfiAttachmentEdit) {
         guard
             let choices = try? FfiVideoChoices(
@@ -18,9 +18,7 @@ public struct FilmCutting: Sendable {
         // Whether its streams can be copied does not depend on the part.
         let middle = FfiTrimRange(
             startUs: grid.durationUs() / 4, endUs: grid.durationUs() / 4 * 3)
-        if case .refused(.CannotCopy) = try? choices.outcome(trim: middle, anonymize: .off) {
-            return nil
-        }
+        guard (try? choices.plannable(trim: middle, anonymize: .off)) == true else { return nil }
         (self.choices, self.grid) = (choices, grid)
     }
 

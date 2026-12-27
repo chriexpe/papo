@@ -13,7 +13,7 @@ enum AttachmentPreview {
     case sound(FfiWaveform?, lengthSeconds: Double)
 
     /// Nil for a file of any other kind, and for one that this iPhone cannot read. `maxPixels` is the
-    /// longer side's. A picture is drawn as `options` cut it, and a film from where it begins then.
+    /// longer side's. A picture is drawn as `options` cut it, and a film from the first picture of what is kept.
     init?(
         of file: DraftAttachment, with options: AttachmentOptions, in composer: Composer,
         maxPixels: Int

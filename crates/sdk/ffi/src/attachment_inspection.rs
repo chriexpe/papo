@@ -72,6 +72,8 @@ pub struct FfiImageInfo {
     pub height: u32,
     /// Whether the header identifies multiple animation frames.
     pub animated: bool,
+    /// Whether it can be cropped and turned, which needs one frame of a size the SDK decodes.
+    pub pixels_editable: bool,
 }
 impl From<sdk::ImageInfo> for FfiImageInfo {
     fn from(v: sdk::ImageInfo) -> Self {
@@ -80,6 +82,7 @@ impl From<sdk::ImageInfo> for FfiImageInfo {
             width: v.width,
             height: v.height,
             animated: v.animated,
+            pixels_editable: v.pixels_editable,
         }
     }
 }

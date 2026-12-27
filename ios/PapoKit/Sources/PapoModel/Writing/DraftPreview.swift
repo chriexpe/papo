@@ -30,7 +30,7 @@ extension Composer {
     public func cutting(of file: DraftAttachment) async -> AttachmentCutting? {
         guard case .ready(let staged) = file.state else { return nil }
         switch try? await session.inspectAttachment(source: staged) {
-        case .image(let info) where !info.animated:
+        case .image(let info) where info.pixelsEditable:
             return .picture(widthPx: Int(info.width), heightPx: Int(info.height))
         case .media(let info):
             if let grid = info.trimming { return .sound(grid) }

@@ -8,7 +8,7 @@ use papo_sdk::ResourceSnapshot;
 const LEAST_ID_CHARS: usize = 8;
 
 /// Everyone on the server whom `query` finds, by name whatever the case and the accents of Latin
-/// letters. It is a part of the nickname or the username, `@` before it leaves the username alone, and
+/// letters. It is a part of the nickname or the username, `@` before it leaves only the username, and
 /// eight or more characters can also be how the ID begins. An empty query finds everyone.
 #[must_use]
 pub fn find_members(snapshot: &ResourceSnapshot, query: &str) -> Vec<MemberItem> {
@@ -61,7 +61,7 @@ impl Query {
                 .is_some_and(|name| fold(name).contains(&self.text))
         };
         if self.is_username {
-            return has(&person.username);
+            return !self.text.is_empty() && has(&person.username);
         }
         self.text.is_empty()
             || has(&person.nickname)
@@ -92,14 +92,15 @@ mod tests {
     #[test]
     fn a_person_is_found_by_either_name_whatever_the_case_and_the_accents() {
         let agata = person(Some("Ágata Souza"), "asouza");
-        for query in ["", "  ", "agata", "ÁGATA", "sou", "asou", "@asou", "@"] {
+        for query in ["", "  ", "agata", "ÁGATA", "sou", "asou", "@asou"] {
             assert!(finds(query, &agata), "{query}");
         }
         assert!(!finds("lia", &agata));
     }
 
     #[test]
-    fn an_at_sign_leaves_only_the_username() {
+    fn an_at_sign_leaves_only_the_username_and_alone_finds_nobody() {
+        assert!(!finds("@", &person(None, "lia")));
         assert!(!finds("@agata", &person(Some("Ágata"), "asouza")));
     }
 

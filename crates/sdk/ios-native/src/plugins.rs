@@ -1,4 +1,4 @@
-//! Registers the native call and recording plugins linked in this final image.
+//! Registers the native call, recording and media export plugins linked in this final image.
 
 /// Elements that calls need, checked after registration. The engine's own start checks the rest.
 #[cfg(target_os = "ios")]
@@ -75,7 +75,9 @@ plugins!(
     gst_plugin_audiotestsrc_register,
     gst_plugin_coreelements_register,
     gst_plugin_dtls_register,
+    gst_plugin_isomp4_register,
     gst_plugin_level_register,
+    gst_plugin_matroska_register,
     gst_plugin_mpg123_register,
     gst_plugin_nice_register,
     gst_plugin_ogg_register,
@@ -86,6 +88,8 @@ plugins!(
     gst_plugin_srtp_register,
     gst_plugin_typefindfunctions_register,
     gst_plugin_videoconvertscale_register,
+    // Reads the frames of the films that are cut.
+    gst_plugin_videoparsersbad_register,
     gst_plugin_videorate_register,
     // The pictures of the other side in the app's tests.
     #[cfg(feature = "integration-proof")]

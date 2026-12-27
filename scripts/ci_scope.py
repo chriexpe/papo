@@ -21,7 +21,9 @@ def select(paths, full=False):
     )
     headless = shared_sdk or touches("crates/sdk/ffi/")
     calls = touches("crates/papo-call/")
-    media_crates = headless or calls or touches("crates/sdk/android-native/")
+    media_crates = headless or calls or touches(
+        "crates/sdk/android-native/", "crates/sdk/media-export/",
+    )
     arch = touches("scripts/deps.sh", ".github/actions/arch/")
     gradle = touches(
         "android/gradle", "android/settings.gradle", "android/build.gradle",

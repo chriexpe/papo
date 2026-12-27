@@ -193,7 +193,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p validation/native
-          cargo fmt --package papo-sdk-android-native -- --check
+          cargo fmt --package papo-sdk-android-native --package papo-media-export -- --check
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           export PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_ALL_STATIC=1 PKG_CONFIG_PATH=
@@ -215,7 +215,7 @@ jobs:
             # their established policy in the independent workspace/Desktop jobs.
             set +e
             cargo ndk -t "$sdk_abi" --platform 31 --link-libcxx-shared \
-              clippy --locked -p papo-sdk-android-native --all-targets --all-features \
+              clippy --locked -p papo-sdk-android-native -p papo-media-export --all-targets --all-features \
               -- --no-deps -D warnings -W clippy::pedantic \
               2>&1 | tee "validation/native/clippy-$sdk_abi.txt"
             sdk_lint_status=${PIPESTATUS[0]}

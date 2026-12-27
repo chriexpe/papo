@@ -20,11 +20,9 @@ integration-proof = ["papo-ffi/integration-proof", "papo-call/test-support"]
 papo-ffi = { path = "../ffi" }
 papo-sdk = { path = "../core" }
 papo-call = { path = "../../papo-call" }
+papo-media-export = { path = "../media-export" }
 gstreamer = "0.24"
-# The exporter reads an HDR transfer from caps colorimetry; already in the build through papo-call.
-gstreamer-video = "0.24"
-# The exporter reports why a check refused an output, and every record goes to logcat
-# (`logcat.rs`); already in the build through papo-call.
+# Every record goes to logcat (`logcat.rs`); already in the build through papo-call.
 log = "0.4"
 # The call camera's live source (`appsrc`, leaky), as papo-call already links it.
 gstreamer-app = { version = "0.24", features = ["v1_20"] }
@@ -40,5 +38,4 @@ libc = "0.2"
 [dev-dependencies]
 papo-sdk = { path = "../core", features = ["test-support"] }
 papo-test-server = { path = "../test-server" }
-tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

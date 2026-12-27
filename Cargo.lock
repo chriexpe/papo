@@ -3551,6 +3551,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "papo-media-export"
+version = "0.1.0"
+dependencies = [
+ "gstreamer",
+ "gstreamer-video",
+ "log",
+ "papo-sdk",
+ "tempfile",
+]
+
+[[package]]
 name = "papo-sdk"
 version = "0.1.0"
 dependencies = [
@@ -3588,16 +3599,15 @@ version = "0.1.0"
 dependencies = [
  "gstreamer",
  "gstreamer-app",
- "gstreamer-video",
  "jni 0.21.1",
  "libc",
  "log",
  "ndk-sys",
  "papo-call",
  "papo-ffi",
+ "papo-media-export",
  "papo-sdk",
  "papo-test-server",
- "tempfile",
  "tokio",
  "uniffi",
 ]
@@ -3612,6 +3622,7 @@ dependencies = [
  "papo-api",
  "papo-call",
  "papo-ffi",
+ "papo-media-export",
  "papo-sdk",
  "papo-test-server",
  "tempfile",

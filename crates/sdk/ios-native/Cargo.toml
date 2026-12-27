@@ -30,6 +30,7 @@ integration-proof = [
 papo-ffi = { path = "../ffi" }
 papo-sdk = { path = "../core" }
 papo-call = { path = "../../papo-call" }
+papo-media-export = { path = "../media-export" }
 gstreamer = "0.24"
 uniffi = "=0.32.2"
 # The other side of the loopback server's calls: a `webrtcbin` and its SDP, as papo-call has them.

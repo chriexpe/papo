@@ -47,7 +47,7 @@ class ScopeTests(TestCase):
             self.assertTrue(select([path])["desktop"])
 
     def test_exporter_changes_skip_headless_jobs(self):
-        jobs = select(["crates/sdk/android-native/src/export/tests.rs"])
+        jobs = select(["crates/sdk/media-export/src/tests.rs"])
         self.assertEqual({k for k, run in jobs.items() if run}, {"workspace", "compose", "native"})
 
     def test_ios_host_runs_the_workspace_checks_only(self):

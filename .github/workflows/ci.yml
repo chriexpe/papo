@@ -93,7 +93,7 @@ jobs:
           # Each playback test runs a live mixer. Keep concurrent pipelines
           # from competing for the runner's cores during sample checks.
           RUST_TEST_THREADS: "1"
-        run: cargo test --locked -p papo-call -p papo-call-proof -p papo-sdk-android-native
+        run: cargo test --locked -p papo-call -p papo-call-proof -p papo-media-export -p papo-sdk-android-native
       - if: matrix.check == 'clippy'
         run: cargo fmt -p papo-call -p papo-call-proof --check
       - if: startsWith(matrix.check, 'clippy')

@@ -1,0 +1,23 @@
+[package]
+name = "papo-media-export"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "The SDK's media exporter over the GStreamer that a phone's native image links"
+
+[dependencies]
+papo-sdk = { path = "../core" }
+gstreamer = "0.24"
+# Reads an HDR transfer from caps colorimetry; already in the build through papo-call.
+gstreamer-video = "0.24"
+# Says why a check refused an output; already in the build through papo-call.
+log = "0.4"
+
+[dev-dependencies]
+papo-sdk = { path = "../core", features = ["test-support"] }
+tempfile = "3"
+
+[lints]
+workspace = true

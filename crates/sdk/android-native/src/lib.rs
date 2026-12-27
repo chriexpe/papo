@@ -6,7 +6,6 @@ mod camera;
 mod camera_proof;
 mod destination;
 mod devices;
-mod export;
 #[cfg(feature = "integration-proof")]
 mod integration_proof;
 mod logcat;
@@ -107,7 +106,7 @@ pub extern "system" fn Java_com_papo_sdk_NativeVideo_nativeServices(
         let config = papo_sdk::ClientConfig {
             media_engine: Some(factory.clone()),
             voice_recorder: Some(factory),
-            media_exporter: Some(Arc::new(export::GstExporter::default())),
+            media_exporter: Some(Arc::new(papo_media_export::GstExporter::default())),
             insecure_loopback: dev_loopback(),
             ..Default::default()
         };

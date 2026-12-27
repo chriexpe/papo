@@ -54,6 +54,7 @@ pub extern "C" fn papo_ios_native_services() -> u64 {
         let services = FfiNativeServices::from_sdk(papo_sdk::ClientConfig {
             media_engine: Some(factory.clone()),
             voice_recorder: Some(factory),
+            media_exporter: Some(Arc::new(papo_media_export::GstExporter::default())),
             ..Default::default()
         });
         <FfiNativeServices as FfiConverterArc<papo_ffi::UniFfiTag>>::lower(services).as_raw()

@@ -42,6 +42,21 @@ public struct MessageDraft: Sendable {
         text.text.contains { !$0.isWhitespace }
     }
 
+    /// Whether there is nothing in it that a person would miss.
+    var isEmpty: Bool { !hasContent && reply == nil }
+
+    /// All of it after `earlier` ones, as one message. Nil when that is more than one can hold.
+    @MainActor
+    func following(_ earlier: [MessageDraft]) -> MessageDraft? {
+        var whole = self
+        for draft in earlier.reversed() { whole.text.prepend(draft.text) }
+        whole.reply = reply ?? earlier.lazy.compactMap(\.reply).first
+        whole.attachments = earlier.flatMap(\.attachments) + attachments
+        whole.cards = earlier.flatMap(\.cards) + cards
+        let fits = whole.attachments.fitOneMessage && whole.cards.count <= [WrittenCard].most
+        return fits ? whole : nil
+    }
+
     /// As it is sent: also with files that are still being copied.
     @MainActor
     func message(in session: FfiSession) throws -> FfiOutgoingMessage {

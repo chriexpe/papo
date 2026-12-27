@@ -37,12 +37,15 @@ public final class OpenAccount: Identifiable {
     public let webhooks: ServerWebhooks
     public let composers: Composers
 
-    init(_ session: FfiSession, settings: DeviceSettings = DeviceSettings()) {
+    init(
+        _ session: FfiSession, settings: DeviceSettings = DeviceSettings(),
+        attendance: AppAttendance = AppAttendance()
+    ) {
         id = session.account()
         self.session = session
         inbox = Inbox(session)
         favoriteGifs = FavoriteGifs(session)
-        composers = Composers(session, settings: settings)
+        composers = Composers(session, settings: settings, attendance: attendance)
         ownProfile = OwnProfile(session)
         management = ServerManagement(session)
         channelManagement = ChannelManagement(session, list: channels)
@@ -106,6 +109,8 @@ public final class OpenAccounts {
     private var byId: [FfiAccountId: OpenAccount] = [:]
     @ObservationIgnored private var following: [FfiAccountId: Task<Void, Never>] = [:]
     @ObservationIgnored private let settings: DeviceSettings
+    /// The app tells it when the person comes and goes.
+    @ObservationIgnored public let attendance = AppAttendance()
 
     public init(settings: DeviceSettings) {
         self.settings = settings
@@ -138,6 +143,9 @@ public final class OpenAccounts {
 
     /// Returns once no message waits any more that could be sent now, or when the task is cancelled.
     public func finishSending() async {
+        // Those that wait for their files come into an outbox only then.
+        let waiting = Observations { self.byId.values.contains(where: \.composers.isSending) }
+        for await isWaiting in waiting where !isWaiting { break }
         for account in byId.values { try? await account.outbox.catchUp(with: account.session) }
         let sending = Observations { self.byId.values.contains(where: \.isSending) }
         for await isSending in sending where !isSending { return }
@@ -149,7 +157,7 @@ public final class OpenAccounts {
             byId[id] = nil
         }
         for (id, session) in sessions where byId[id] == nil {
-            let account = OpenAccount(session, settings: settings)
+            let account = OpenAccount(session, settings: settings, attendance: attendance)
             byId[id] = account
             following[id] = Task { await account.follow() }
         }

@@ -1,6 +1,6 @@
 //! The page on which the start and the end of a film are cut off before it is sent. Without
 //! encoding it again it can begin only at some of its pictures, and the page says where it will. It offers
-//! to begin right where was asked, where this device can do that to the film.
+//! to begin right where was asked, and to make the film smaller, where this device can do that to it.
 
 import AVFoundation
 import PapoFFI
@@ -10,14 +10,13 @@ import SwiftUI
 struct AttachmentFilmEditor: View {
     let file: DraftAttachment
     let composer: Composer
-    /// As the film was found. `cutting` has what is chosen on the page.
-    private let found: FilmCutting
     @Binding var options: AttachmentOptions
 
     @Environment(\.scenePhase) private var phase
     @Environment(\.displayScale) private var scale
     @State private var trim: MediaTrim
-    @State private var isExact: Bool
+    /// With what is chosen on the page.
+    @State private var cutting: FilmCutting
     @State private var times: TypedTimes
     /// Pictures from the beginning of the film to its end.
     @State private var strip: [UIImage] = []
@@ -34,11 +33,9 @@ struct AttachmentFilmEditor: View {
     ) {
         self.file = file
         self.composer = composer
-        found = cutting
         _options = options
+        _cutting = State(initialValue: cutting.with(options.wrappedValue))
         let trim = MediaTrim(grid: cutting.grid, kept: options.wrappedValue.kept)
-        // One that cannot be copied has to be encoded in any case.
-        _isExact = State(initialValue: options.wrappedValue.isCutExact || !cutting.canBeCopied)
         _trim = State(initialValue: trim)
         _times = State(initialValue: TypedTimes(trim))
     }
@@ -75,6 +72,10 @@ struct AttachmentFilmEditor: View {
                         cutLine
                         if cutting.offersExact(trim.cut) { exactSwitch }
                     }
+                    if !cutting.ways.isEmpty {
+                        FilmSizeControls(cutting: $cutting, kept: trim.cut)
+                    }
+                    if hasExtraTracks { metadataSwitch }
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
@@ -111,9 +112,12 @@ struct AttachmentFilmEditor: View {
         let start = formatTrimTime(us: earlierStartUs ?? trim.kept.startUs)
         let end = formatTrimTime(us: trim.kept.endUs)
         return VStack(alignment: .leading, spacing: 2) {
-            if isExact {
+            switch cutting.cutLine(of: trim.kept) {
+            case .exactWithSize:
+                Text("Exact cut, in the same re-encode as the size").font(.footnote)
+            case .exact:
                 Text("Exact cut · re-encoded").font(.footnote)
-            } else {
+            case .lossless, .unrecognized, nil:
                 Text("Lossless cut · \(start) – \(end)").font(.footnote.monospacedDigit())
             }
             Group {
@@ -134,7 +138,7 @@ struct AttachmentFilmEditor: View {
     }
 
     private var exactSwitch: some View {
-        Toggle(isOn: $isExact) {
+        Toggle(isOn: $cutting.isExact) {
             SwitchWords(name: "Cut exactly here", detail: "Re-encodes the video once")
         }
         .padding(.horizontal, 16)
@@ -142,11 +146,20 @@ struct AttachmentFilmEditor: View {
         .accessibilityIdentifier("cut-exactly")
     }
 
-    private var cutting: FilmCutting {
-        var cutting = found
-        cutting.isExact = isExact
-        cutting.removesMetadata = options.removesMetadata
-        return cutting
+    /// Whether the film has tracks that keep it from being encoded, also once they are to go.
+    private var hasExtraTracks: Bool {
+        if cutting.removesMetadata != options.removesMetadata { return true }
+        if case .refused(.ExtraStreams) = cutting.outcome(trim.cut) { return true }
+        return cutting.obstacle(trim.cut) == .tracks
+    }
+
+    private var metadataSwitch: some View {
+        Toggle(isOn: $cutting.removesMetadata) {
+            SwitchWords(name: "Remove metadata", detail: "Only the video, under a random name")
+        }
+        .padding(.horizontal, 16)
+        .background(Color.papoField, in: .rect(cornerRadius: 24, style: .continuous))
+        .accessibilityIdentifier("film-metadata")
     }
 
     private var earlierStartUs: UInt64? { cutting.earlierStartUs(of: trim.kept) }
@@ -181,12 +194,14 @@ struct AttachmentFilmEditor: View {
         typing = nil
     }
 
-    private var canSave: Bool { trim.cut == nil || cutting.isPossible(trim.cut) }
+    private var canSave: Bool { cutting.isPossible(trim.cut) }
 
     private func save() {
         // What is still being typed counts.
         if let typing { times.read(typing) }
         options.kept = trim.cut
-        options.isCutExact = trim.cut != nil && isExact
+        options.isCutExact = trim.cut != nil && cutting.isExact
+        options.size = cutting.askedSize
+        options.removeMetadata(cutting.removesMetadata)
     }
 }

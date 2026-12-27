@@ -19,12 +19,26 @@ struct ComposerNotes: View {
             if let recordingProblem {
                 line(recordingProblem).accessibilityIdentifier("recording-problem")
             }
+            if let share = composer.awaitedShare, composer.edit == nil {
+                waiting(share.formatted(.percent.precision(.fractionLength(0))))
+            }
             if composer.heldCount > 0, composer.edit == nil { held }
         }
         // It stands beside the field, where the focus stays.
         .onChange(of: problem) { if let problem { speak(problem) } }
         .onChange(of: filesProblem) { if let filesProblem { speak(filesProblem) } }
         .onChange(of: recordingProblem) { if let recordingProblem { speak(recordingProblem) } }
+    }
+
+    /// The message left the field and is in no list yet.
+    private func waiting(_ share: String) -> some View {
+        Text("Your message goes once its files are ready · \(share)")
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(Color.papoMuted)
+            .padding(.leading, 18)
+            .padding(.trailing, 14)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("awaited-files")
     }
 
     private func line(_ problem: String) -> some View {
@@ -93,6 +107,13 @@ extension Composer.Problem {
                 localized:
                     "Couldn’t apply your edits to a file. Undo them in its options, or take it out."
             )
+        case .oversized:
+            String(
+                localized:
+                    "A video is too large to be sent as it is. Tap it to trim it or make it smaller."
+            )
+        case .tooLargeTogether:
+            AttachmentProblem.tooLargeTogether.words
         case .cardsBroken:
             String(localized: "Couldn’t send your embeds as they are. Open them to see why.")
         case .unsettled:
@@ -105,12 +126,14 @@ extension Composer.Problem {
 
 extension AttachmentProblem {
     fileprivate var words: String {
-        let limit = Int64(attachmentLimitBytes()).formatted(.byteCount(style: .memory))
+        let limit = attachmentLimit
         return switch self {
         case .tooMany:
             String(localized: "Up to \(Int(messageAttachmentLimit())) files per message.")
         case .tooLarge(let name):
             String(localized: "\(name) is over the \(limit) limit.")
+        case .tooLargeToEdit(let name):
+            String(localized: "\(name) is too large to be sent, even made smaller.")
         case .tooLargeTogether:
             String(localized: "These files are over \(limit) together.")
         case .unreadable(let name):
@@ -121,4 +144,9 @@ extension AttachmentProblem {
             String(localized: "There isn’t enough attachment storage for this file.")
         }
     }
+}
+
+/// The most that one file may be, in the person's language.
+nonisolated var attachmentLimit: String {
+    Int64(attachmentLimitBytes()).formatted(.byteCount(style: .memory))
 }

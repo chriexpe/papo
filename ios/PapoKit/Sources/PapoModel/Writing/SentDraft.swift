@@ -5,8 +5,6 @@ struct SentDraft: Sendable {
     let draft: MessageDraft
     /// The outbox's name for it, chosen here once and never reused.
     let localId: String
-    /// The change that emptied the field.
-    let sequence: UInt64
 
     /// For a message that does not come back into the field.
     @MainActor

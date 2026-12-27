@@ -85,6 +85,7 @@ final class AppModel {
         switch phase {
         // A connection may have died while the app was suspended.
         case .active:
+            open.attendance.returned()
             accounts.reconnectAll()
             if wasAway { Task { await activity.reload() } }
             wasAway = false
@@ -92,6 +93,7 @@ final class AppModel {
             tellOnReturn = nil
         case .background:
             wasAway = true
+            open.attendance.left()
             provider.pause()
             voice.leave()
             BackgroundTime.finish { [open, voice] in

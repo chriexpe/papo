@@ -38,8 +38,10 @@ extension Composer {
             guard file.kindByName == .video,
                 let inspection = try? await session.inspectExport(source: staged)
             else { return nil }
-            return FilmCutting(inspection, edit: file.options.applied(to: defaultAttachmentEdit()))
-                .map(AttachmentCutting.film)
+            return FilmCutting(
+                inspection, size: file.options.size,
+                roomBytes: draft.attachments.roomBytes(for: file)
+            ).map(AttachmentCutting.film)
         case .image, .other, .unrecognized, nil:
             return nil
         }

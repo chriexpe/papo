@@ -18,14 +18,6 @@ public final class DraftAttachment: Identifiable {
         case failed(AttachmentProblem?)
     }
 
-    /// How far the SDK is with a part that is to be cut out of a sound or a film. It does that before
-    /// the message is sent, so that a cut that fails is still in the field.
-    public enum Preparation: Equatable, Sendable {
-        case underWay
-        case done(sizeBytes: UInt64)
-        case failed
-    }
-
     /// Tells it apart for as long as it is in the message, whatever it is called.
     public let key = UUID()
     /// What the person decided about it. `Composer.apply` changes it.
@@ -34,8 +26,8 @@ public final class DraftAttachment: Identifiable {
     public private(set) var sizeBytes: UInt64?
     public private(set) var state = State.copying
 
-    /// Nil for a file of which nothing is cut out ahead.
-    public private(set) var preparation: Preparation?
+    /// Nil for a file that is not changed before its message is sent.
+    public var preparation: AttachmentPreparation? { preparing?.state }
 
     public var name: String { options.name }
 
@@ -44,8 +36,7 @@ public final class DraftAttachment: Identifiable {
     @ObservationIgnored private var original: FfiOutgoingAttachment?
     @ObservationIgnored private var input: FfiAttachmentInput?
     @ObservationIgnored private var copying: Task<Void, Never>?
-    @ObservationIgnored private var prepared: FfiPreparedAttachment?
-    @ObservationIgnored private var preparing: Task<Void, Never>?
+    private var preparing: AttachmentPreparing?
 
     /// A new file, for which `copy` is called next. `name` must not be empty.
     init(name: String) {
@@ -97,9 +88,7 @@ public final class DraftAttachment: Identifiable {
                     if wasUndecided { options.leaveMetadataOpen() }
                 }
                 let size = UInt64(file.bytes.count)
-                guard size <= attachmentLimitBytes() else {
-                    throw AttachmentProblem.tooLarge(name: name)
-                }
+                try checkSize(size)
                 sizeBytes = size
                 changed(self)
                 try Task.checkCancellation()
@@ -125,7 +114,18 @@ public final class DraftAttachment: Identifiable {
     /// copied for the messages that have it, and the SDK ends that with the last of them.
     func leaveToOutbox() {
         input?.pending().release()
-        prepared?.release()
+        preparing?.release()
+    }
+
+    /// A film can still be cut or made smaller, so a larger one is taken than can be sent.
+    private func checkSize(_ size: UInt64) throws {
+        if kindByName == .video {
+            guard size <= editableVideoLimitBytes() else {
+                throw AttachmentProblem.tooLargeToEdit(name: name)
+            }
+        } else if size > attachmentLimitBytes() {
+            throw AttachmentProblem.tooLarge(name: name)
+        }
     }
 
     /// Opened no earlier than needed: it takes one of the few places the SDK has for copying, and
@@ -156,39 +156,75 @@ public final class DraftAttachment: Identifiable {
         attachmentKind(mime: "", fileName: name, sizeBytes: sizeBytes)
     }
 
-    // MARK: Cutting ahead
+    // MARK: Changing it ahead
 
-    /// Has the SDK cut out what is kept, unless it did or tried already, and forgets what was cut for
-    /// other options.
-    func prepare(in session: FfiSession) {
-        guard options.kept != nil, case .ready(let file) = state else { return dropPreparation() }
+    /// Has the SDK cut a sound or a film, or make a film smaller, unless it did or tried already, and
+    /// forgets what came of other options.
+    func prepare(in session: FfiSession, attendance: AppAttendance) {
+        guard options.isPreparedAhead, case .ready(let file) = state else {
+            return dropPreparation()
+        }
         let edit = edit
-        if let prepared, (try? prepared.isFor(source: file, edit: edit)) == true { return }
+        if let preparing, preparing.isFor(file, edit) { return }
         dropPreparation()
         // Refused only for what the SDK does when the message is sent.
-        guard let next = try? session.prepareAttachment(source: file, edit: edit) else { return }
-        prepared = next
-        preparation = .underWay
-        preparing = Task {
-            let outcome: Preparation
-            do {
-                outcome = .done(sizeBytes: try await next.wait().sizeBytes())
-            } catch {
-                outcome = .failed
-            }
-            if prepared === next { preparation = outcome }
-        }
+        preparing = try? AttachmentPreparing(
+            file, edit: edit, in: session, attendance: attendance)
     }
 
-    /// Whether the message can go as far as this file's cut is concerned, once that is known.
-    func isCutOut() async -> Bool {
-        await preparing?.value
-        return preparation != .failed
+    /// What keeps a message with this file from going, once that is known: a change that failed, or a film
+    /// that is too large as it is. A film that is still being fetched is waited for, because the outbox
+    /// could not give the message back.
+    func obstacle(in session: FfiSession, attendance: AppAttendance) async -> Composer.Problem? {
+        if kindByName == .video || options.isPreparedAhead { await copying?.value }
+        // One that will not come is told of when its message is put together.
+        guard !isFailed else { return nil }
+        guard !needsChange else { return .oversized }
+        prepare(in: session, attendance: attendance)
+        return await preparing?.end() == false ? .cutFailed : nil
     }
 
     func dropPreparation() {
-        prepared?.release()
-        (prepared, preparing, preparation) = (nil, nil, nil)
+        preparing?.release()
+        preparing = nil
+    }
+
+    // MARK: How large it is
+
+    /// Whether it cannot be sent as it is, but only cut or made smaller.
+    public var isOversized: Bool { sizeBytes ?? 0 > attachmentLimitBytes() }
+
+    /// Whether the person has to do something about its size first.
+    public var needsChange: Bool { isOversized && !options.isPreparedAhead }
+
+    /// What it takes of its message: what came of its changes, once that is known. Until then a film that
+    /// is to fit a size counts with that, and any other that is too large as it is with nothing.
+    var countedBytes: UInt64 {
+        if let file = preparation?.file { return file.sizeBytes }
+        let size = sizeBytes ?? 0
+        if options.size.way == .fitting { return min(size, options.size.mostBytes ?? size) }
+        return isOversized ? 0 : size
+    }
+
+    /// How far it is from 0 to 1, for a file that a sent message waits for: a film, whose size decides
+    /// whether it can go, and a sound that is changed. Nil for any other.
+    var awaitedShare: Double? {
+        guard options.isPreparedAhead || kindByName == .video else { return nil }
+        if case .copying = state { return 0 }
+        guard options.isPreparedAhead else { return 1 }
+        return switch preparation {
+        case .underWay(let share): min(share, 0.99)
+        case .done, .failed: 1
+        case nil: isFailed ? 1 : 0
+        }
+    }
+
+    /// Gives a new film the size that the person's settings ask for, as far as `roomBytes` allow it.
+    func compact(_ level: FfiCompactVideos, roomBytes: UInt64) {
+        guard kindByName == .video else { return }
+        let choice = compactVideosSize(
+            level: level, sizeBytes: sizeBytes ?? 0, roomBytes: roomBytes)
+        options.size = choice.map { FilmSize($0) } ?? .original
     }
 
     // MARK: Out of the draft
@@ -205,7 +241,8 @@ public final class DraftAttachment: Identifiable {
         switch state {
         case .ready(let file):
             outgoing(
-                prepared.map { .prepared(file: $0) } ?? original?.payload ?? .staged(file: file))
+                preparing.map { .prepared(file: $0.prepared) } ?? original?.payload
+                    ?? .staged(file: file))
         case .copying: outgoing(.pending(file: try opened(in: session).pending()))
         case .failed(let problem): throw problem ?? .unreadable(name: name)
         }

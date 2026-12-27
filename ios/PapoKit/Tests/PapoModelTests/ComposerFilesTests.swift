@@ -274,7 +274,7 @@ import Testing
             try await eventually { other.draft.attachments.isEmpty }
 
             let sent = SentDraft(
-                draft: draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab", sequence: 1)
+                draft: draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab")
             #expect(await composer.admit(sent) == .notAdmitted)
             composer.settle(sent, .notAdmitted)
             await composer.restoreHeld()
@@ -293,8 +293,7 @@ import Testing
             let composer = try proof.composer(session)
             composer.attach(name: "photo") { throw Lost() }
             let sent = SentDraft(
-                draft: composer.draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab",
-                sequence: 1)
+                draft: composer.draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab")
             try await eventually { composer.draft.attachments.isEmpty }
             try await proof.client().shutDown()
             #expect(await composer.admit(sent) == .notAdmitted)
@@ -344,11 +343,11 @@ import Testing
             let gate = Gate()
             earlier.attach("1", "2", "3", "4", "5", "6")
             try await eventually { earlier.hasItsFiles }
+            composer.attach("7", "8", "9", "10", "11", behind: gate)
             composer.settle(
                 SentDraft(
-                    draft: earlier.draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab",
-                    sequence: 1), .notAdmitted)
-            composer.attach("7", "8", "9", "10", "11", behind: gate)
+                    draft: earlier.draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab"),
+                .notAdmitted)
             #expect(composer.heldCount == 1)
 
             // Those still on their way count too, although no stored draft has them.

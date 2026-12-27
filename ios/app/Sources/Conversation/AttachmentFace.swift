@@ -35,7 +35,9 @@ struct AttachmentFace: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { if file.preparation == .underWay { ProgressView() } }
+        .overlay {
+            if case .underWay(let share) = file.preparation { PreparationRing(share: share) }
+        }
         .task(id: subject) {
             guard file.isThere else { return }
             let preview = await AttachmentPreview(
@@ -133,11 +135,43 @@ extension DraftAttachment {
         if let area = options.pictureCut?.area { return "\(area.width) × \(area.height)" }
         if let kept = options.kept {
             let length = formatTrimTime(us: kept.lengthUs)
-            guard kept == self.options.kept, case .done(let bytes) = preparation else {
-                return length
-            }
-            return "\(length) · \(Int64(clamping: bytes).formatted(.byteCount(style: .file)))"
+            return preparedBytes(with: options).map { "\(length) · \($0)" } ?? length
         }
-        return sizeBytes.map { Int64($0).formatted(.byteCount(style: .file)) }
+        if let prepared = preparedBytes(with: options) { return prepared }
+        return sizeBytes.map { Int64(clamping: $0).formatted(.byteCount(style: .file)) }
+    }
+
+    /// Nil until these changes are done.
+    private func preparedBytes(with options: AttachmentOptions) -> String? {
+        guard options.kept == self.options.kept, options.size == self.options.size else {
+            return nil
+        }
+        return preparation?.file.map {
+            Int64(clamping: $0.sizeBytes).formatted(.byteCount(style: .file))
+        }
+    }
+}
+
+/// How far the SDK is with a sound or a film, over its preview.
+private struct PreparationRing: View {
+    let share: Double
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.3), lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: max(share, 0.04))
+                .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.smooth, value: share)
+        }
+        .frame(width: 28, height: 28)
+        .padding(6)
+        // Readable on any picture.
+        .background(.black.opacity(0.65), in: .circle)
+        .accessibilityElement()
+        .accessibilityLabel("Preparing…")
+        .accessibilityValue(Text(share, format: .percent.precision(.fractionLength(0))))
+        .accessibilityIdentifier("preparing")
     }
 }

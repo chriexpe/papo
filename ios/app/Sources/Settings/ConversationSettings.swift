@@ -36,9 +36,22 @@ struct ConversationSettings: View {
             Section("Media") {
                 Toggle(isOn: $settings.animatesPictures) { SettingsLabel(.animatesPictures) }
                     .settingsRow(.animatesPictures)
+                SettingsChoice(setting: .compactsVideos, value: $settings.compactsVideos) {
+                    $0.name
+                }
                 SettingsChoice(setting: .videoSpace, value: $settings.videoSpace) { $0.name }
                 SettingsChoice(setting: .cardLinks, value: $settings.cardLinks) { $0.name }
             }
+        }
+    }
+}
+
+extension CompactVideos {
+    fileprivate var name: String {
+        switch self {
+        case .off: String(localized: "Off")
+        case .keepQuality: String(localized: "Keep quality")
+        case .smallerFile: String(localized: "Smaller file")
         }
     }
 }

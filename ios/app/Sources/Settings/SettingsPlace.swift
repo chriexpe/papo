@@ -34,7 +34,7 @@ enum Setting: Hashable, CaseIterable {
     case theme, accent, background, highlights, messageSpacing, groupsMessages, textSize
     case sendsOnReturn, voiceMessages, separatesGifButton, mentionsWhenReplying
     case opensAtNewest, showsTimes, showsAvatars, showsHourglass, showsDescription
-    case animatesPictures, videoSpace, cardLinks
+    case animatesPictures, compactsVideos, videoSpace, cardLinks
     case testsCamera, cameraBackdrop, blurStrength, cameraQuality
     case inputVolume, microphoneLevel, testsMicrophone, inputMode, automaticSensitivity, sensitivity
     case releaseDelay, talkSide, noiseSuppression, noiseLevel, echoCancellation
@@ -51,7 +51,7 @@ enum Setting: Hashable, CaseIterable {
             .appearance
         case .sendsOnReturn, .voiceMessages, .separatesGifButton, .mentionsWhenReplying,
             .opensAtNewest, .showsTimes, .showsAvatars, .showsHourglass, .showsDescription,
-            .animatesPictures, .videoSpace, .cardLinks:
+            .animatesPictures, .compactsVideos, .videoSpace, .cardLinks:
             .conversations
         case .testsCamera, .cameraBackdrop, .blurStrength, .cameraQuality: .voice
         case .inputVolume, .microphoneLevel, .testsMicrophone, .inputMode, .automaticSensitivity,
@@ -94,6 +94,7 @@ enum Setting: Hashable, CaseIterable {
         case .showsHourglass: String(localized: "Unread hourglass")
         case .showsDescription: String(localized: "Description when opening a channel")
         case .animatesPictures: String(localized: "Animate GIFs and emoji")
+        case .compactsVideos: String(localized: "Compact videos")
         case .videoSpace: String(localized: "Video storage")
         case .cardLinks: String(localized: "Links that have a card")
         case .testsCamera: String(localized: "Test camera")
@@ -142,6 +143,7 @@ enum Setting: Hashable, CaseIterable {
         case .showsHourglass: String(localized: "Blocks of skipped messages")
         case .showsDescription: String(localized: "Shows for six seconds")
         case .animatesPictures: String(localized: "Off, a GIF moves only when you open it")
+        case .compactsVideos: String(localized: "For videos you attach from now on")
         case .videoSpace:
             String(localized: "Space for videos you’ve watched. Bigger videos still play.")
         case .testsCamera:

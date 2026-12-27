@@ -71,10 +71,33 @@ struct AttachmentOptionsPanel: View {
                 if let size = file.size(with: options) {
                     Text(verbatim: size).font(.caption).foregroundStyle(Color.papoMuted)
                 }
+                if let result { Text(result).font(.caption).foregroundStyle(Color.papoMuted) }
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("options-file")
+    }
+
+    /// What making a film smaller did to it, or why nothing came of it.
+    private var result: LocalizedStringResource? {
+        guard options == file.options, let made = file.preparation?.file else { return nil }
+        if let reason = made.whyNotSmaller {
+            return switch reason {
+            case .alreadyLean: "Not compacted: already efficient for its resolution"
+            case .cantKeep: "Not compacted: it can’t be re-encoded without changing it"
+            case .unavailable: "Not compacted: this iPhone can’t read it"
+            case .failed: "Not compacted: that failed"
+            case .tooLittleSaved, .unrecognized: "Not compacted: it wouldn’t get much smaller"
+            }
+        }
+        let lowered = [
+            made.sidePx.map { "\($0)p" },
+            made.framesPerSecond.map {
+                let frames = $0.formatted(.number.precision(.fractionLength(0...2)))
+                return String(localized: "\(frames) fps")
+            },
+        ].compactMap(\.self)
+        return lowered.isEmpty ? nil : "\(lowered.joined(separator: " · "))"
     }
 
     private var name: some View {
@@ -134,20 +157,24 @@ struct AttachmentOptionsPanel: View {
     /// The cut that the file has now, and not one that is only tried out here.
     private var failure: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("This part couldn’t be cut out.")
+            Text(file.options.size == .original ? cutFailed : sizeFailed)
                 .font(.footnote)
                 .foregroundStyle(Color.papoDangerText)
                 .padding(.horizontal, 16)
             HStack(spacing: 12) {
-                failureButton(Text("Use original"), "use-original") {
-                    options.kept = nil
-                    options.isCutExact = false
-                    composer.apply(options, to: file)
+                if !file.isOversized {
+                    failureButton(Text("Use original"), "use-original") {
+                        options.keepWhole()
+                        composer.apply(options, to: file)
+                    }
                 }
                 failureButton(Text("Try again"), "prepare-again") { composer.prepareAgain(file) }
             }
         }
     }
+
+    private var cutFailed: LocalizedStringResource { "This part couldn’t be cut out." }
+    private var sizeFailed: LocalizedStringResource { "The video couldn’t be made smaller." }
 
     private func failureButton(
         _ name: Text, _ identifier: String, _ act: @escaping () -> Void

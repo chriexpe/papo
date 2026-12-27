@@ -1,6 +1,7 @@
 //! What a person decides about a file before it is sent: its name, whether others see it covered,
-//! whether what it tells besides the picture or the sound goes, and which part of a picture, a sound or a
-//! film is left. A value to try things out on: the file changes only when its composer applies it.
+//! whether what it tells besides the picture or the sound goes, which part of a picture, a sound or a film
+//! is left, and how large a film may be. A value to try things out on: the file changes only when its
+//! composer applies it.
 
 import Foundation
 public import PapoFFI
@@ -18,6 +19,8 @@ public struct AttachmentOptions: Equatable, Sendable {
     public var kept: FfiTrimRange?
     /// Whether a film is encoded again so that `kept` begins right where it says.
     public var isCutExact = false
+    /// How large a film goes. As it is for any other file.
+    public var size = FilmSize.original
     /// Whether the place, the camera and all else that is not the picture or the sound stays here. The
     /// name goes too, since it can tell as much: the SDK sends such a file under a random one.
     public private(set) var removesMetadata = false
@@ -37,14 +40,25 @@ public struct AttachmentOptions: Equatable, Sendable {
         pictureCut = PictureCut(quarterTurns: stored.edit.quarterTurns, area: stored.edit.crop)
         kept = stored.edit.trim
         isCutExact = stored.edit.cut == .exact
+        size = FilmSize(of: stored.edit)
         isUndecided = stored.edit.anonymize == .whereSupported
         removesMetadata = stored.edit.anonymize != .off && !isUndecided
     }
 
     public var name: String { stem + ending }
 
-    /// Whether only a part of the file goes, or a picture gets turned.
-    public var isCut: Bool { pictureCut != nil || kept != nil }
+    /// Whether only a part of the file goes, a picture gets turned, or a film smaller.
+    public var isCut: Bool { pictureCut != nil || isPreparedAhead }
+
+    /// Whether a sound or a film is changed in a way that can take long.
+    public var isPreparedAhead: Bool { kept != nil || size != .original }
+
+    /// Leaves a sound or a film as it is.
+    public mutating func keepWhole() {
+        kept = nil
+        isCutExact = false
+        size = .original
+    }
 
     /// Whether the file can be called so.
     public var hasName: Bool { stem.contains { !$0.isWhitespace } }
@@ -86,6 +100,7 @@ public struct AttachmentOptions: Equatable, Sendable {
         edit.crop = pictureCut?.area
         edit.trim = kept
         edit.cut = kept != nil && isCutExact ? .exact : .lossless
+        size.apply(to: &edit)
         return edit
     }
 
@@ -110,14 +125,14 @@ extension Composer {
             draft.attachments.contains(where: { $0 === file })
         else { return }
         file.options = options.forSending
-        file.prepare(in: session)
+        file.prepare(in: session, attendance: attendance)
         edited()
     }
 
-    /// Tries once more to cut out what is kept of a file.
+    /// Tries once more to change a sound or a film as it was asked for.
     public func prepareAgain(_ file: DraftAttachment) {
         file.dropPreparation()
-        file.prepare(in: session)
+        file.prepare(in: session, attendance: attendance)
         edited()
     }
 

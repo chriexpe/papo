@@ -224,6 +224,16 @@
         }
       }
     },
+    "%@ fps" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fps"
+          }
+        }
+      }
+    },
     "%@ gave %@ access to a channel" : {
       "localizations" : {
         "pt-BR" : {
@@ -240,6 +250,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ deu o cargo %@ a %@"
+          }
+        }
+      }
+    },
+    "%@ is not enough for %@ at this length." : {
+      "comment" : "A size, and a resolution like 1080p",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ não basta para %2$@ com essa duração."
           }
         }
       }
@@ -271,6 +292,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ está falando · %lld aqui"
+          }
+        }
+      }
+    },
+    "%@ is too large to be sent, even made smaller." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é grande demais para enviar, mesmo reduzido."
           }
         }
       }
@@ -466,6 +497,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, %lld, incluindo você"
+          }
+        }
+      }
+    },
+    "%@, as it is" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, como está"
           }
         }
       }
@@ -1151,6 +1192,16 @@
         }
       }
     },
+    "A video is too large to be sent as it is. Tap it to trim it or make it smaller." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um vídeo é grande demais para enviar como está. Toque nele para cortar ou reduzir."
+          }
+        }
+      }
+    },
     "A webhook deleted a message in %@" : {
       "localizations" : {
         "pt-BR" : {
@@ -1209,6 +1260,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "cerca de %@"
+          }
+        }
+      }
+    },
+    "About %@, from %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca de %1$@, de %2$@"
+          }
+        }
+      }
+    },
+    "About %@: more than the %@ this message has left. Trim it, or fit it to size." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca de %1$@: mais que os %2$@ que restam nesta mensagem. Corte o vídeo ou ajuste o tamanho."
           }
         }
       }
@@ -1571,6 +1642,16 @@
         }
       }
     },
+    "Already efficient for its resolution: it isn’t compacted." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já está eficiente para a resolução: não é compactado."
+          }
+        }
+      }
+    },
     "Already have an account? Sign in" : {
       "localizations" : {
         "pt-BR" : {
@@ -1766,6 +1847,16 @@
         }
       }
     },
+    "At %@ fps, then quality and resolution as needed, under %@. The size is known once compacted." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A %1$@ fps, depois qualidade e resolução conforme preciso, abaixo de %2$@. O tamanho só se sabe depois de compactar."
+          }
+        }
+      }
+    },
     "At least %lld mentions" : {
       "comment" : "For VoiceOver",
       "localizations" : {
@@ -1844,6 +1935,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "At most %@. The size is known once compacted." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No máximo %@. O tamanho só se sabe depois de compactar."
+          }
+        }
+      }
+    },
+    "At most 30 frames a second, the same motion timing" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No máximo 30 quadros por segundo, o mesmo tempo de movimento"
           }
         }
       }
@@ -2738,6 +2849,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compacto"
+          }
+        }
+      }
+    },
+    "Compact videos" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compactar vídeos"
+          }
+        }
+      }
+    },
+    "Compact, keep quality" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compactar, manter qualidade"
+          }
+        }
+      }
+    },
+    "Compact, smaller file" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compactar, arquivo menor"
+          }
+        }
+      }
+    },
+    "Compacted to fit %@ if it can, at the same resolution and frame rate. The size is known once compacted." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compactado para caber em %@ se der, na mesma resolução e taxa de quadros. O tamanho só se sabe depois de compactar."
           }
         }
       }
@@ -4860,6 +5011,16 @@
         }
       }
     },
+    "Exact cut, in the same re-encode as the size" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corte exato, na mesma recodificação do tamanho"
+          }
+        }
+      }
+    },
     "example.org" : {
       "comment" : "A made-up domain, as an example in an empty field",
       "localizations" : {
@@ -4987,6 +5148,16 @@
         }
       }
     },
+    "Fit to size" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caber em um tamanho"
+          }
+        }
+      }
+    },
     "Flags" : {
       "localizations" : {
         "pt-BR" : {
@@ -5044,6 +5215,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para o volume de uma pessoa, toque nela numa chamada."
+          }
+        }
+      }
+    },
+    "For videos you attach from now on" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para os vídeos que você anexar a partir de agora"
           }
         }
       }
@@ -5702,6 +5883,16 @@
         }
       }
     },
+    "It can be made smaller once “Remove metadata” is on." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ele pode ficar menor com “Remover metadados” ligado."
+          }
+        }
+      }
+    },
     "It can begin right there once “Remove metadata” is on." : {
       "localizations" : {
         "pt-BR" : {
@@ -5738,6 +5929,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "As cores dele (HDR) mudariam se começasse bem ali."
+          }
+        }
+      }
+    },
+    "Its colours (HDR) would change if it were made smaller." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As cores (HDR) mudariam se ele ficasse menor."
           }
         }
       }
@@ -5860,6 +6061,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manter em destaque"
+          }
+        }
+      }
+    },
+    "Keep quality" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter a qualidade"
           }
         }
       }
@@ -6302,6 +6513,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Baixo"
+          }
+        }
+      }
+    },
+    "Lower the frame rate" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixar a taxa de quadros"
+          }
+        }
+      }
+    },
+    "Made smaller" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reduzido"
           }
         }
       }
@@ -7342,6 +7573,56 @@
         }
       }
     },
+    "Not compacted: already efficient for its resolution" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não compactado: já está eficiente para a resolução"
+          }
+        }
+      }
+    },
+    "Not compacted: it can’t be re-encoded without changing it" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não compactado: não dá para recodificar sem alterá-lo"
+          }
+        }
+      }
+    },
+    "Not compacted: it wouldn’t get much smaller" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não compactado: não ficaria muito menor"
+          }
+        }
+      }
+    },
+    "Not compacted: that failed" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não compactado: houve uma falha"
+          }
+        }
+      }
+    },
+    "Not compacted: this iPhone can’t read it" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não compactado: este iPhone não consegue ler o vídeo"
+          }
+        }
+      }
+    },
     "Not connected" : {
       "localizations" : {
         "pt-BR" : {
@@ -7963,6 +8244,16 @@
         }
       }
     },
+    "Over %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa de %@"
+          }
+        }
+      }
+    },
     "Owner" : {
       "localizations" : {
         "pt-BR" : {
@@ -8488,6 +8779,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apertar para falar"
+          }
+        }
+      }
+    },
+    "Quality and resolution as needed, under %@. The size is known once compacted." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualidade e resolução conforme preciso, abaixo de %@. O tamanho só se sabe depois de compactar."
           }
         }
       }
@@ -9332,6 +9633,17 @@
         }
       }
     },
+    "Send at %@" : {
+      "comment" : "A resolution, like 720p",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar em %@"
+          }
+        }
+      }
+    },
     "Send attachments" : {
       "localizations" : {
         "pt-BR" : {
@@ -9918,6 +10230,16 @@
         }
       }
     },
+    "Size" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamanho"
+          }
+        }
+      }
+    },
     "Slate" : {
       "comment" : "A ready-made background colour",
       "localizations" : {
@@ -9925,6 +10247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ardósia"
+          }
+        }
+      }
+    },
+    "Smaller file" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo menor"
           }
         }
       }
@@ -10636,6 +10968,16 @@
         }
       }
     },
+    "The video couldn’t be made smaller." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível reduzir o vídeo."
+          }
+        }
+      }
+    },
     "The wide picture at the top of your profile" : {
       "localizations" : {
         "pt-BR" : {
@@ -10958,6 +11300,16 @@
         }
       }
     },
+    "This video can’t be compacted without changing it, so it isn’t." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este vídeo não pode ser compactado sem alterá-lo, então não é."
+          }
+        }
+      }
+    },
     "This video can’t play here." : {
       "localizations" : {
         "pt-BR" : {
@@ -11014,6 +11366,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muitas tentativas. Espere um pouco."
+          }
+        }
+      }
+    },
+    "Too small a size for this length: trim it, or choose more." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamanho pequeno demais para essa duração: corte o vídeo ou escolha mais."
           }
         }
       }
@@ -11302,6 +11664,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ampulheta de não lidas"
+          }
+        }
+      }
+    },
+    "Up to" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até"
           }
         }
       }
@@ -12016,6 +12388,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seus favoritos estão cheios. Remova um para adicionar outro."
+          }
+        }
+      }
+    },
+    "Your message goes once its files are ready · %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua mensagem vai assim que os arquivos estiverem prontos · %@"
           }
         }
       }

@@ -43,6 +43,11 @@ public final class DeviceSettings {
         didSet { keep(anonymizesAttachments, as: .anonymizesAttachments) }
     }
 
+    /// What becomes of a video when it is attached. Its options can say otherwise.
+    public var compactsVideos: CompactVideos {
+        didSet { keep(compactsVideos.rawValue, as: .compactsVideos) }
+    }
+
     /// Whether a channel says for a moment what it is about when it opens.
     public var showsDescription: Bool { didSet { keep(showsDescription, as: .showsDescription) } }
 
@@ -61,7 +66,7 @@ public final class DeviceSettings {
     public var voice: VoiceSettings { didSet { keep(voice.stored, as: .voice) } }
 
     /// The names under which the choices are stored. They stay as they are once a version is out, as
-    /// do those of the ways to draw a link.
+    /// do those of the ways to draw a link and to make a video smaller.
     private enum Key: String {
         case sendsOnReturn = "settings.sendsOnReturn"
         case offersVoiceMessages = "settings.offersVoiceMessages"
@@ -69,6 +74,7 @@ public final class DeviceSettings {
         case opensAtNewest = "settings.opensAtNewest"
         case showsHourglass = "settings.showsHourglass"
         case anonymizesAttachments = "settings.anonymizesAttachments"
+        case compactsVideos = "settings.compactsVideos"
         case showsDescription = "settings.showsDescription"
         case animatesPictures = "settings.animatesPictures"
         case videoSpace = "settings.videoSpaceMegabytes"
@@ -89,6 +95,8 @@ public final class DeviceSettings {
         opensAtNewest = store.choice(Key.opensAtNewest.rawValue) ?? true
         showsHourglass = store.choice(Key.showsHourglass.rawValue) ?? true
         anonymizesAttachments = store.choice(Key.anonymizesAttachments.rawValue) ?? false
+        compactsVideos =
+            store.choice(Key.compactsVideos.rawValue).flatMap(CompactVideos.init) ?? .off
         showsDescription = store.choice(Key.showsDescription.rawValue) ?? false
         animatesPictures = store.choice(Key.animatesPictures.rawValue) ?? true
         videoSpace =

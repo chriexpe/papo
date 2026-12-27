@@ -75,13 +75,13 @@ import Testing
             earlier.attach("a.jpg")
             earlier.editText { $0.edit(to: "first") }
             try await eventually { earlier.hasItsFiles }
-            composer.settle(
-                SentDraft(
-                    draft: earlier.draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab",
-                    sequence: 1), .notAdmitted)
             composer.attach("b.jpg")
             composer.editText { $0.edit(to: "second") }
             try await eventually { composer.hasItsFiles }
+            composer.settle(
+                SentDraft(
+                    draft: earlier.draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab"),
+                .notAdmitted)
             #expect(composer.heldCount == 1)
             #expect(composer.target == nil)
 

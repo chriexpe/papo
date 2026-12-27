@@ -252,7 +252,7 @@ import Testing
             var draft = MessageDraft()
             draft.text.edit(to: "once")
             let sent = SentDraft(
-                draft: draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab", sequence: 1)
+                draft: draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab")
             #expect(await composer.admit(sent) == .admitted)
             // The outbox refuses the same ID again without saying whether it was taken before.
             #expect(await composer.admit(sent) == .admitted)
@@ -287,7 +287,7 @@ import Testing
             var draft = MessageDraft()
             draft.text.edit(to: "once")
             let sent = SentDraft(
-                draft: draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab", sequence: 1)
+                draft: draft, localId: "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab")
             #expect(await composer.admit(sent) == .admitted)
             composer.settle(sent, nil)
             #expect(composer.heldCount == 1)
@@ -309,7 +309,7 @@ import Testing
             func sent(_ text: String, _ localId: String) -> SentDraft {
                 var draft = MessageDraft()
                 draft.text.edit(to: text)
-                return SentDraft(draft: draft, localId: localId, sequence: 1)
+                return SentDraft(draft: draft, localId: localId)
             }
             let queued = sent("queued already", "0b6f5f8e-2a3c-4d1e-9f00-1234567890ab")
             #expect(await composer.admit(queued) == .admitted)

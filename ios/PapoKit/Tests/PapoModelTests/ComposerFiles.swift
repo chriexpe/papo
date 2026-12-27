@@ -60,11 +60,12 @@ extension FfiProductionProof {
     /// when told to.
     @MainActor
     func composer(
-        _ session: FfiSession, settings: DeviceSettings = DeviceSettings()
+        _ session: FfiSession, settings: DeviceSettings = DeviceSettings(),
+        attendance: AppAttendance = AppAttendance()
     ) throws -> Composer {
         try Composer(
             session: session, channelId: channelIds(server: .primary)[0], settings: settings,
-            saveDelay: .seconds(600))
+            attendance: attendance, saveDelay: .seconds(600))
     }
 }
 

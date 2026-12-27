@@ -6,27 +6,6 @@ import Testing
 
 @MainActor
 @Suite struct FilmCuttingTests {
-    /// Runs `body` with a film of fifteen seconds in the message's field, with a keyframe every five. Every
-    /// try to cut it fails.
-    private func withFilm(
-        copyable: Bool = true, encodes: Bool = false, dataTracks: UInt16 = 0,
-        _ body: @MainActor (FfiProductionProof, Composer, DraftAttachment) async throws -> Void
-    ) async throws {
-        let open: OpenProof = { directory, config, store in
-            try .openWithVideoFacts(
-                directory: directory, config: config, store: store, copyable: copyable,
-                encodes: encodes, dataTracks: dataTracks)
-        }
-        try await withProof(open: open) { proof in
-            let session = try await proof.login(server: .primary)
-            try await session.online()
-            let composer = try proof.composer(session)
-            await composer.load()
-            let film = try await composer.attached("trip.mp4", proofVideo())
-            try await body(proof, composer, film)
-        }
-    }
-
     private func cutting(
         copyable: Bool = true, encodes: Bool = false, dataTracks: UInt16 = 0
     ) async throws -> AttachmentCutting? {
@@ -153,7 +132,7 @@ import Testing
             var options = film.options
             options.kept = range(5, 10)
             composer.apply(options, to: film)
-            #expect(film.preparation == .underWay)
+            #expect(film.preparation?.isUnderWay == true)
             composer.send()
             try await eventually { composer.problem != nil }
             #expect(composer.problem == .cutFailed)

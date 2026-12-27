@@ -30,7 +30,7 @@ extension PhotosPickerItem {
         let photo = supportedContentTypes.first { $0.conforms(to: .image) }
         let type = photo ?? supportedContentTypes.first { $0.conforms(to: .movie) }
         let name = photo == nil ? String(localized: "Video") : String(localized: "Photo")
-        guard let ending = type?.preferredFilenameExtension else { return name }
+        let ending = type?.preferredFilenameExtension ?? (photo == nil ? "mov" : "jpeg")
         return "\(name).\(ending)"
     }
 }

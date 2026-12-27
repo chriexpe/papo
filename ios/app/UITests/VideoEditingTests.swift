@@ -1,11 +1,12 @@
 //! A person cuts the beginning off a video before they send it. Without encoding it again it begins a
-//! little earlier than they asked for, which the page says, so they have it encoded the next time.
+//! little earlier than they asked for, which the page says, so they have it encoded the next time. Then
+//! they send all of it, made smaller.
 
 import XCTest
 
 @MainActor final class VideoEditingTests: Journey {
     /// Needs a device on which the app has saved nothing yet.
-    func testTheBeginningOfAVideoIsCutOff() async throws {
+    func testAVideoIsCutAndMadeSmaller() async throws {
         let server = try LoopbackServer()
         defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
 
@@ -22,6 +23,7 @@ import XCTest
         // As it is copied first, which needs no encoder.
         try sendTheRest(as: 0) {}
         try sendTheRest(as: 1) { try self.beginRightThere() }
+        try sendItSmaller(as: 2)
     }
 
     /// Cuts the beginning off the video and sends what is left, as the message with file number `index`.
@@ -31,19 +33,57 @@ import XCTest
         try cutTheBeginningOff()
         try choose()
         listen()
+        try saveChanges()
+        XCTAssert(tile(0).label.contains("Trimmed"), "the tile says that it is cut")
+        try sendVideo(as: index)
+    }
+
+    /// Makes the video smaller and sends it, as the message with file number `index`.
+    private func sendItSmaller(as index: Int) throws {
+        try writeWithTheVideo()
+        try openEditor()
+        let size = named("film-size")
+        try see("ways to make it smaller", size)
+        XCTAssert(named("film-outcome").label.contains("as it is"), "nothing is done to it yet")
+        try pick("Fit to size", in: size)
+        try see("sizes to fit", named("film-most"))
+        try pick("Compact, smaller file", in: size)
+        XCTAssert(
+            named("film-most").waitForNonExistence(timeout: patience), "that needs no size")
+        keep("smaller file")
+        try saveChanges()
+        // It says so only of what came out smaller: one that did not would go as it is.
+        expect("the tile says that it is smaller", within: patience * 2) {
+            self.tile(0).label.contains("Made smaller")
+        }
+        keep("smaller video in the message")
+        try sendVideo(as: index)
+    }
+
+    private func pick(_ choice: String, in menu: XCUIElement) throws {
+        // The value is at the end of its row, and all of it opens the menu.
+        menu.tap()
+        let button = app.buttons[choice].firstMatch
+        try see("menu with \(choice)", button)
+        button.tap()
+    }
+
+    private func saveChanges() throws {
         named("save-edit").tap()
         XCTAssert(named("trim-start").waitForNonExistence(timeout: patience), "the editor closes")
-        try see("options of the cut video", named("apply-options"))
+        try see("options of the changed video", named("apply-options"))
         named("apply-options").tap()
         XCTAssert(
             named("apply-options").waitForNonExistence(timeout: patience), "the panel closes")
-        try see("cut video in the message", tile(0))
-        XCTAssert(tile(0).label.contains("Trimmed"), "the tile says that it is cut")
+        try see("changed video in the message", tile(0))
+    }
+
+    private func sendVideo(as index: Int) throws {
         named("send").tap()
         // This server does not say what kind of file it was given, so the video shows as a file.
         let arrived = app.descendants(matching: .any).matching(identifier: "message-file")
             .element(boundBy: index)
-        try see("cut video arrived", arrived)
+        try see("changed video arrived", arrived)
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the server has all of it")
     }

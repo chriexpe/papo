@@ -5,18 +5,20 @@ import Foundation
 public import PapoFFI
 
 extension Composer {
-    /// Puts `gif` into the outbox, after what was sent before it, and gives whether it is in there. Nil
+    /// Puts `gif` into the outbox, after what was handed over before it, and gives whether it is in there. Nil
     /// when that cannot be told now: sent again, it could arrive twice. It answers the message that is
     /// being answered, which ends with it. That is back when the outbox refuses.
     public func send(_ gif: LibraryGif) async -> FfiAdmissionOutcome? {
         let answered = draft.reply
         reply(to: nil)
-        let before = sending
+        // A message that waits for its files is not in the outbox for minutes, so this goes ahead of it.
+        let overtakes = awaitsFiles
+        let before = overtakes ? nil : sending
         let handing = Task {
             await before?.value
             return await hand(gif, answering: answered)
         }
-        sending = Task { _ = await handing.value }
+        if !overtakes { sending = Task { _ = await handing.value } }
         let outcome = await handing.value
         // Meanwhile the person can have chosen another message to answer.
         if outcome == .notAdmitted, draft.reply == nil { reply(to: answered) }

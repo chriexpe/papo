@@ -1,7 +1,8 @@
 //! Writing in one conversation: the draft on screen, storing it, and handing it to the outbox.
 //! The SDK owns the stored draft, the outbox and every retry. This owns what the field shows and
-//! the messages the outbox did not take. Editing a message that was sent is in `MessageEdit.swift`,
-//! and sending a GIF, which leaves what is written alone, in `GifSending.swift`.
+//! the messages the outbox did not take. Sending is in `ComposerSending.swift`, the files are in
+//! `ComposerAttachments.swift`, editing a message that was sent is in `MessageEdit.swift`, and
+//! sending a GIF, which leaves what is written alone, in `GifSending.swift`.
 
 import Foundation
 import Observation
@@ -20,8 +21,12 @@ public final class Composer {
         case unsettled
         /// As `notQueued`, because a file cannot be sent without its metadata.
         case metadataStays
-        /// As `notQueued`, because a file cannot be cut as it was asked for.
+        /// As `notQueued`, because a file cannot be changed as it was asked for.
         case cutFailed
+        /// The message was not sent, because a film in it is too large as it is.
+        case oversized
+        /// The message was not sent, because its files are too large together.
+        case tooLargeTogether
         /// The message was not sent, because its cards break a rule of the server.
         case cardsBroken
         /// The held messages could not go back in front of what is written now.
@@ -29,47 +34,52 @@ public final class Composer {
     }
 
     public let channelId: String
-    public private(set) var draft = MessageDraft()
+    public internal(set) var draft = MessageDraft()
     /// What went wrong last, until the message changes.
-    public private(set) var problem: Problem?
+    public internal(set) var problem: Problem?
     /// Why a file was left out last, until the message changes.
-    public private(set) var attachmentProblem: AttachmentProblem?
+    public internal(set) var attachmentProblem: AttachmentProblem?
     /// Why the last voice message is not in it, or ended early, until the message changes.
     public internal(set) var recordingProblem: RecordingProblem?
     /// Whether a message is on its way into the outbox. One goes at a time, so none overtakes.
-    public private(set) var isSending = false
+    public internal(set) var isSending = false
+    /// The message on its way until it is handed to the outbox. It can wait minutes for its files, so it is
+    /// stored in front of what is written meanwhile.
+    var awaited: SentDraft?
     /// The message being edited, which the field shows instead of the draft.
     public internal(set) var edit: MessageEdit?
     /// Messages kept out of the field, oldest first: the outbox did not take them while newer
     /// writing was there, or may have them after all.
-    private(set) var held: [SentDraft] = []
+    var held: [SentDraft] = []
 
     @ObservationIgnored let session: FfiSession
-    @ObservationIgnored private let drafts: FfiComposer
-    @ObservationIgnored private let settings: DeviceSettings
+    @ObservationIgnored let drafts: FfiComposer
+    @ObservationIgnored let settings: DeviceSettings
+    @ObservationIgnored let attendance: AppAttendance
     @ObservationIgnored private let saveDelay: Duration
 
     /// Goes up with every change, for the SDK to order saves and sends by.
-    @ObservationIgnored private var sequence: UInt64 = 0
+    @ObservationIgnored var sequence: UInt64 = 0
     /// Whether the stored draft lacks a change made here.
-    @ObservationIgnored private var hasUnsavedChanges = false
+    @ObservationIgnored var hasUnsavedChanges = false
     /// Whether the stored draft was read. Until then nothing may be stored over it.
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isRestoring = false
     /// Why the outbox did not take the last message. One goes at a time.
-    @ObservationIgnored private var refusal = Problem.notQueued
-    @ObservationIgnored private var autosave: Task<Void, Never>?
+    @ObservationIgnored var refusal = Problem.notQueued
+    @ObservationIgnored var autosave: Task<Void, Never>?
     @ObservationIgnored var sending: Task<Void, Never>?
     @ObservationIgnored var saving: Task<Void, Never>?
     @ObservationIgnored private var typingReported: ContinuousClock.Instant?
 
     init(
         session: FfiSession, channelId: String, settings: DeviceSettings = DeviceSettings(),
-        saveDelay: Duration = .milliseconds(400)
+        attendance: AppAttendance = AppAttendance(), saveDelay: Duration = .milliseconds(400)
     ) throws {
         self.session = session
         self.channelId = channelId
         self.settings = settings
+        self.attendance = attendance
         self.saveDelay = saveDelay
         drafts = try session.composer(channelId: channelId)
     }
@@ -89,7 +99,7 @@ public final class Composer {
     /// Reads the stored draft into a field that has no text, keeping a reply that was chosen
     /// meanwhile. The stored files come back in any case, except for those the SDK lost, which
     /// `attachmentProblem` tells. Does nothing once that succeeded.
-    private func loadOnce() async throws {
+    func loadOnce() async throws {
         guard !isLoaded else { return }
         let stored = try await drafts.load()?.body.message
         let text = try stored.map { try session.decodeComposerMentions(wire: $0.content) }
@@ -108,7 +118,9 @@ public final class Composer {
         draft.attachments = restored.attachments + draft.attachments
         draft.cards = restored.cards + draft.cards
         // Its stored files have only what is to be cut.
-        for file in restored.attachments { file.prepare(in: session) }
+        for file in restored.attachments {
+            file.prepare(in: session, attendance: attendance)
+        }
         let isWhole = !restored.attachments.contains { $0.isFailed || $0.isUndecided }
         if sequence != 0 || !isWhole { checkAttachments() }
     }
@@ -143,158 +155,6 @@ public final class Composer {
         edited()
     }
 
-    // MARK: Files
-
-    /// How many more files the message can take.
-    public var attachmentRoom: Int {
-        max(0, Int(messageAttachmentLimit()) - draft.attachments.count)
-    }
-
-    /// Whether the message can take another file, before the person looks for one. When it cannot,
-    /// `attachmentProblem` says so.
-    public func beginAttaching() -> Bool {
-        guard attachmentRoom > 0 else {
-            attachmentProblem = .tooMany
-            return false
-        }
-        return true
-    }
-
-    /// Puts a file into the message, which can be sent before the file is there. `load` fetches
-    /// it. It is called `name` until then, also in a message that is sent earlier, so `name` must
-    /// not be empty and should have the file's usual ending.
-    public func attach(name: String, load: @escaping @Sendable () async throws -> PickedFile) {
-        guard beginAttaching() else { return }
-        let file = DraftAttachment(name: name)
-        if settings.anonymizesAttachments { file.options.leaveMetadataOpen() }
-        draft.attachments.append(file)
-        attachmentProblem = nil
-        edited()
-        file.copy(in: session, load: load) { file in
-            // One that is sent or held is no part of what is written now.
-            guard self.draft.attachments.contains(where: { $0 === file }) else { return }
-            self.checkAttachments()
-        }
-    }
-
-    /// Puts a voice message into the message, unless that is full, which `attachmentProblem` says then.
-    /// It stays as it was recorded even when new files are to go without their metadata: there is none
-    /// that Papo did not write, and other apps know it by its name for one that can be played.
-    func attach(_ recording: FfiStagedAttachment, recordedAs name: String) -> Bool {
-        guard beginAttaching() else { return false }
-        let file = DraftAttachment(recording, recordedAs: name)
-        draft.attachments.append(file)
-        attachmentProblem = nil
-        edited()
-        checkAttachments()
-        return draft.attachments.contains { $0 === file }
-    }
-
-    /// Takes a file out again.
-    public func remove(_ file: DraftAttachment) {
-        guard let index = draft.attachments.firstIndex(where: { $0 === file }) else { return }
-        draft.attachments.remove(at: index)
-        file.cancel()
-        attachmentProblem = nil
-        edited()
-    }
-
-    /// Leaves out the files that cannot go with the message, which shows only once they are
-    /// fetched, and stores the others.
-    private func checkAttachments() {
-        let (files, problem) = draft.attachments.fitting()
-        for file in draft.attachments where !files.contains(where: { $0 === file }) {
-            file.cancel()
-        }
-        draft.attachments = files
-        attachmentProblem = problem?.added(to: attachmentProblem) ?? attachmentProblem
-        for file in files where file.isUndecided { Task { await decideMetadata(of: file) } }
-        changed()
-    }
-
-    // MARK: Sending
-
-    /// Empties the field and puts the message in the outbox, which sends it once online.
-    ///
-    /// A message the outbox refuses comes back into the field, or is held when something else was
-    /// written meanwhile. One that it may have taken is held in any case.
-    public func send() {
-        guard canSend else { return }
-        guard !draft.attachments.contains(where: { $0.preparation == .failed }) else {
-            problem = .cutFailed
-            return
-        }
-        guard cardIssues.isEmpty else {
-            problem = .cardsBroken
-            return
-        }
-        autosave?.cancel()
-        sequence += 1
-        let sent = SentDraft(
-            draft: draft, localId: UUID().uuidString.lowercased(), sequence: sequence)
-        draft = MessageDraft()
-        // Taking the message empties the stored draft in the same step.
-        hasUnsavedChanges = false
-        problem = nil
-        attachmentProblem = nil
-        recordingProblem = nil
-        isSending = true
-        let before = sending
-        sending = Task {
-            // A GIF that was picked before this was written.
-            await before?.value
-            // Sending empties the stored draft, so this is the last moment to read it.
-            try? await loadOnce()
-            settle(sent, await admit(sent))
-            isSending = false
-        }
-    }
-
-    /// Hands `sent` to the outbox and says whether it is in there. Nil when that cannot be told
-    /// now, which never allows sending it again.
-    func admit(_ sent: SentDraft) async -> FfiAdmissionOutcome? {
-        refusal = .notQueued
-        // The outbox could not give the message back.
-        for file in sent.draft.attachments where !(await file.isCutOut()) {
-            refusal = .cutFailed
-            return .notAdmitted
-        }
-        // One of its files will not come, so the outbox never hears of the message.
-        guard let message = try? sent.draft.message(in: session) else { return .notAdmitted }
-        do {
-            try await drafts.send(
-                sequence: sent.sequence, localId: sent.localId, message: message,
-                atUs: .unixMicrosecondsNow)
-            return .admitted
-        } catch FfiComposerError.Rejected(disposition: .notAdmitted, reason: _) {
-            return .notAdmitted
-        } catch {
-            if case FfiComposerError.Rejected(_, let reason) = error, reason.isAboutChanges {
-                let isCut = sent.draft.attachments.contains { $0.options.isCut }
-                refusal = isCut ? .cutFailed : .metadataStays
-            }
-            return try? await session.outgoing().reconcileAdmission(localId: sent.localId)
-        }
-    }
-
-    /// Acts on what `admit` said of `sent`.
-    func settle(_ sent: SentDraft, _ outcome: FfiAdmissionOutcome?) {
-        switch outcome {
-        case .admitted:
-            sent.leaveToOutbox()
-        case .notAdmitted where sequence == sent.sequence:
-            problem = refusal
-            draft = sent.draft
-            checkAttachments()
-        case .notAdmitted:
-            problem = refusal
-            held.append(sent)
-        case nil:
-            problem = .unsettled
-            held.append(sent)
-        }
-    }
-
     // MARK: Held messages
 
     /// Puts the held messages in front of what is written now, if the SDK can store it all
@@ -313,19 +173,14 @@ public final class Composer {
         // Another send may have gone wrong meanwhile.
         if held.count == returning.count { problem = nil }
         guard !returning.isEmpty else { return }
-        let files = returning.flatMap(\.draft.attachments) + draft.attachments
         // The SDK cannot tell: a stored draft leaves out what is still being copied.
-        let cards = returning.flatMap(\.draft.cards) + draft.cards
-        guard files.fitOneMessage, cards.count <= [WrittenCard].most else {
+        guard let whole = draft.following(returning.map(\.draft)) else {
             problem = .notRestored
             return
         }
 
         let before = draft
-        for sent in returning.reversed() { draft.text.prepend(sent.draft.text) }
-        draft.reply = before.reply ?? returning.lazy.compactMap(\.draft.reply).first
-        draft.attachments = files
-        draft.cards = cards
+        draft = whole
         checkAttachments()
         autosave?.cancel()
         let restored = sequence
@@ -350,6 +205,8 @@ public final class Composer {
         for sent in held { sent.leaveToOutbox() }
         held.removeAll()
         problem = nil
+        // One that waited for its files can still be stored in front of what is written.
+        changed()
     }
 
     /// Drops held messages that are in the outbox after all, which could not be told before, and
@@ -372,23 +229,11 @@ public final class Composer {
     /// Stores what is not stored yet, without waiting for a pause in the writing. Call it when the
     /// screen or the app goes away.
     public func saveNow() async {
-        await sending?.value
+        // Files can take minutes, and longer when the app is left meanwhile.
+        if !awaitsFiles { await sending?.value }
         await saving?.value
         autosave?.cancel()
         if hasUnsavedChanges { try? await store() }
-    }
-
-    /// Has the metadata go out of a new file that has any, once the file is there. A picture or a film
-    /// that the SDK cannot clean is marked as well: it is refused then rather than sent with
-    /// everything, and its options offer to send it as it is.
-    private func decideMetadata(of file: DraftAttachment) async {
-        guard let has = await hasMetadata(file) else { return }
-        // A message that took it meanwhile left it to the SDK.
-        guard file.isUndecided, draft.attachments.contains(where: { $0 === file }) else { return }
-        file.options.removeMetadata(has)
-        // What was cut before has the metadata.
-        file.prepare(in: session)
-        changed()
     }
 
     /// The person changed the message, so what went wrong with sending it is no longer about it.
@@ -400,7 +245,7 @@ public final class Composer {
 
     /// Stores the draft once the writing pauses. A save the SDK refuses is tried again after the
     /// next change, and by `saveNow`.
-    private func changed() {
+    func changed() {
         sequence += 1
         hasUnsavedChanges = true
         autosave?.cancel()
@@ -410,7 +255,7 @@ public final class Composer {
         }
     }
 
-    private func store() async throws {
+    func store() async throws {
         try await loadOnce()
         do {
             try await storeOnce()
@@ -421,10 +266,17 @@ public final class Composer {
         }
     }
 
+    /// What is written, after a message that no outbox has yet. If one draft cannot hold both, it is the
+    /// message.
+    private var draftToStore: MessageDraft {
+        guard let awaited else { return draft }
+        return draft.following([awaited.draft]) ?? awaited.draft
+    }
+
     private func storeOnce() async throws {
         let stored = sequence
         try await drafts.save(
-            sequence: stored, body: draft.stored, atUs: .unixMicrosecondsNow)
+            sequence: stored, body: draftToStore.stored, atUs: .unixMicrosecondsNow)
         if stored == sequence { hasUnsavedChanges = false }
     }
 

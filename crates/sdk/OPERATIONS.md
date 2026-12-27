@@ -47,6 +47,8 @@ retry errors or silently move remaining work into a new connection generation.
 Role creation accepts up to 1000 explicit initial member IDs, refreshed in batches
 of at most 50. Role replacement is full replacement: the backend has no CAS or
 rename-only endpoint. `RoleUpdate::rename` rejects incomplete permission evidence.
+`change_role` reads the role back and replaces one part of it, one change of an
+account at a time; somebody else's save in between is overwritten.
 The pinned backend honors channel parent/access options at creation; it offers
 neither sticker rename nor role reorder.
 

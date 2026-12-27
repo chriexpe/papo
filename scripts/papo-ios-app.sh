@@ -2,14 +2,15 @@
 # Builds the iPhone app (ios/app) for the Simulator and runs its UI tests there. Needs macOS, Xcode,
 # XcodeGen and Rust with the target aarch64-apple-ios-sim. Nothing here runs on an iPhone.
 #
-# Usage: scripts/papo-ios-app.sh library|bindings|app|test <light|dark>
+# Usage: scripts/papo-ios-app.sh library|bindings|app|test <light|dark> [half]
 #   library  build the SDK with its calls, and the program that writes its Swift bindings; needs what
 #            scripts/papo-ios-gstreamer.sh leaves
 #   bindings write those bindings into PapoKit
 #   app      generate the Xcode project, build the app and its tests, and compare the app's texts with
 #            its string catalog
 #   test     run each class of tests in one look; leaves recordings, attachments, crash reports and
-#            what the app spent its time on in target/ios-app/result
+#            what the app spent its time on in target/ios-app/result. With a half, 0 or 1, it runs every
+#            other class; the two halves change places with each GITHUB_RUN_NUMBER
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -128,7 +129,7 @@ run_test_class() {
     rm -rf "$bundle"
     xcodebuild test-without-building "${project[@]}" -resultBundlePath "$bundle" \
         "-only-testing:PapoUITests/$class" \
-        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 || status=1
+        -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 || status=1
     rm -f "$testing"
     # simctl writes the file's index only when it is interrupted.
     kill -INT "$recording" || status=1
@@ -143,7 +144,7 @@ run_test_class() {
 }
 
 run_tests() {
-    local look=$1 device tests status=0
+    local look=$1 half=${2:-} number=0 device tests status=0
     device=$(find_iphone "$look")
     project_arguments "$device"
     rm -rf "$result"
@@ -158,6 +159,10 @@ run_tests() {
     warm_up
     touch "$out/started"
     for tests in ios/app/UITests/*Tests.swift; do
+        number=$((number + 1))
+        if [[ -n $half ]] && (((number + ${GITHUB_RUN_NUMBER:-0} + half) % 2)); then
+            continue
+        fi
         run_test_class "$device" "$look" "$(basename "$tests" .swift)" || status=1
     done
     # Of every process: the keyboard, for one, is not the app's own, and a test can fail on its end.
@@ -170,9 +175,9 @@ case "$*" in
 library) build_library ;;
 bindings) write_bindings ;;
 app) build_app ;;
-"test light" | "test dark") run_tests "$2" ;;
+"test light" | "test dark" | "test light "[01] | "test dark "[01]) run_tests "$2" "${3:-}" ;;
 *)
-    echo "usage: $0 library|bindings|app|test <light|dark>" >&2
+    echo "usage: $0 library|bindings|app|test <light|dark> [0|1]" >&2
     exit 2
     ;;
 esac

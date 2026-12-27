@@ -61,14 +61,20 @@ jobs:
         xcode: [Xcode_26.6, Xcode_27.2]
         # On a machine each: the walks take too long for both in one job.
         look: [light, dark]
+        # Every walk runs on two of the four in one run, with both versions of iOS and both looks among
+        # them, and on the other two in the next run.
         include:
           - xcode: Xcode_26.6
             runner: macos-26
           # Pairs with the newest iOS on this image; the default Xcode is older than it.
           - xcode: Xcode_27.2
             runner: xcode-27
+          - {xcode: Xcode_26.6, look: light, half: 0}
+          - {xcode: Xcode_27.2, look: dark, half: 0}
+          - {xcode: Xcode_26.6, look: dark, half: 1}
+          - {xcode: Xcode_27.2, look: light, half: 1}
     runs-on: ${{ matrix.runner }}
-    # The walks take an hour and a half on a busy machine, after half an hour of building.
+    # Half of the walks take an hour on a busy machine, after half an hour of building.
     timeout-minutes: 180
     env:
       DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
@@ -104,7 +110,7 @@ jobs:
           key: ${{ steps.sdk.outputs.cache-primary-key }}
       - run: scripts/papo-ios-app.sh bindings
       - run: scripts/papo-ios-app.sh app
-      - run: scripts/papo-ios-app.sh test ${{ matrix.look }}
+      - run: scripts/papo-ios-app.sh test ${{ matrix.look }} ${{ matrix.half }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

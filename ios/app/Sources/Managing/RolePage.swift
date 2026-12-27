@@ -56,7 +56,7 @@ struct RolePage: View {
         switch panel {
         case .name:
             NamePanel(
-                "Role name", name: role.label.name ?? "", limit: .roleName,
+                "Role name", field: "Role name", name: role.label.name ?? "", limit: .roleName,
                 identifier: "role-name"
             ) { save(.name(role: id, $0)) }
         case .deletion:

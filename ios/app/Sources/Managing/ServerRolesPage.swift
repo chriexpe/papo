@@ -37,7 +37,10 @@ struct ServerRolesPage: View {
         .onAppear { saving.appear() }
         .onDisappear { saving.disappear() }
         .sheet(isPresented: $isNaming) {
-            NamePanel("Create role", name: "", limit: .roleName, identifier: "role-name") {
+            NamePanel(
+                "Create role", field: "Role name", name: "", limit: .roleName,
+                identifier: "role-name"
+            ) {
                 saving.save(.create(name: $0), of: account, in: model)
             }
         }

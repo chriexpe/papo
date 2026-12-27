@@ -5,6 +5,8 @@ import SwiftUI
 
 struct NamePanel: View {
     let title: LocalizedStringKey
+    /// What the field is called.
+    let field: LocalizedStringKey
     let limit: TextLimit
     /// For the tests. The button that saves adds a word before it.
     let identifier: String
@@ -18,21 +20,22 @@ struct NamePanel: View {
 
     /// `name` is empty for what has none yet.
     init(
-        _ title: LocalizedStringKey, name: String, limit: TextLimit, identifier: String,
+        _ title: LocalizedStringKey, field: LocalizedStringKey, name: String, limit: TextLimit,
+        identifier: String,
         save: @escaping (String) -> Void
     ) {
-        (self.title, old, self.limit, self.identifier, self.save) =
-            (title, name, limit, identifier, save)
+        (self.title, self.field, old, self.limit, self.identifier, self.save) =
+            (title, field, name, limit, identifier, save)
         _typed = State(initialValue: name)
     }
 
     var body: some View {
         Panel(title: title) {
             FormColumn {
-                FormField(name: title) {
+                FormField(name: field) {
                     isTyping = true
                 } input: {
-                    TextField(title, text: $typed, prompt: Text(verbatim: ""))
+                    TextField(field, text: $typed, prompt: Text(verbatim: ""))
                         .textInputAutocapitalization(.words)
                         // A name is no mistake.
                         .autocorrectionDisabled()

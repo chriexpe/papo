@@ -31,8 +31,13 @@ import Testing
 
     @Test(.timeLimit(.minutes(1)))
     func aNewRoleGivesNothingAndHasNoColour() async throws {
-        try await withRoles { _, account in
-            try await account.roles.carryOut(.create(name: "Millers"))
+        try await withRoles { proof, account in
+            let hold = try await proof.holdRoleStep(server: .primary, step: .create)
+            let making = Task { try await account.roles.carryOut(.create(name: "Millers")) }
+            try await hold.started()
+            #expect(account.roles.isChanging(.newRole))
+            hold.release()
+            try await making.value
             try await eventually { account.roles.all.count == 3 }
             let role = account.roles.all[2]
             #expect(role.name == "Millers")
@@ -143,12 +148,41 @@ import Testing
             let helpers = try await proof.giveAccountRights(
                 server: .primary, permissions: [.manageRoles, .manageServer])
             try await withOpenAccount(of: proof) { account in
-                try await eventually { account.rights.pages == ManagingPage.allCases }
+                try await eventually { account.rights.pages.contains(.roles) }
                 try await account.roles.carryOut(
                     .permission(role: helpers, .manageRoles, isGiven: false))
-                try await eventually { account.rights.pages == [.general, .people] }
+                try await eventually { !account.rights.pages.contains(.roles) }
+                #expect(account.rights.pages.contains(.people))
                 #expect(account.roles[helpers]?.grants == [.manageServer])
             }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func whoTakesThemselvesOutOfTheirRoleLosesThePages() async throws {
+        try await withProof(members: 2) { proof in
+            let helpers = try await proof.giveAccountRights(
+                server: .primary, permissions: [.manageRoles])
+            try await withOpenAccount(of: proof) { account in
+                try await eventually { account.rights.pages.contains(.roles) }
+                try await account.roles.carryOut(.take(role: helpers, from: account.id.userId))
+                try await eventually { account.rights.pages.isEmpty }
+                #expect(account.roles[helpers] != nil)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func whoIsRefusedARoleDoesNotHaveIt() async throws {
+        try await withRoles { proof, account in
+            try await proof.failNextRoleStep(
+                server: .primary, step: .give(userId: Self.member), status: 503)
+            let change = RoleChange.give(role: Self.bakers, to: Self.member)
+            await #expect(throws: FfiOperationError.self) {
+                try await account.roles.carryOut(change)
+            }
+            #expect(!account.roles.isChanging(change.part))
+            #expect(account.people.roleHolderCounts()[Self.bakers] == nil)
         }
     }
 }

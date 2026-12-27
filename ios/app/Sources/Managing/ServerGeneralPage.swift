@@ -53,7 +53,8 @@ struct ServerGeneralPage: View {
         switch panel {
         case .name:
             NamePanel(
-                "Server name", name: name, limit: .serverName, identifier: "server-name"
+                "Server name", field: "Server name", name: name, limit: .serverName,
+                identifier: "server-name"
             ) { save(.name($0)) }
         case .password:
             ServerPasswordPanel(server: name) { save(.closed(password: $0)) }

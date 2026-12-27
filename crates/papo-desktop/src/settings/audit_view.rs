@@ -11,7 +11,9 @@
 use rune::{El, Link, LinkPaint, Span, el, icon, rich, row, text};
 
 use super::RowId;
-use super::audit_filter::{AuditChip, AuditFilter, AuditPeriod, family_name, period_name};
+use super::audit_filter::{
+    AuditChip, AuditFilter, AuditPeriod, family_name, is_any_set, is_set, period_name,
+};
 use super::audit_words::Piece;
 use super::rows::server_audit::{AuditChips, AuditLine};
 use crate::design::settings::{CHIP_HEIGHT, ROW_INSET_PT, ROW_PADDING, TILE_OUTER_RADIUS};
@@ -51,11 +53,11 @@ pub(super) fn chips(id: RowId, chips: &AuditChips, look: &Look) -> El {
         line = line.child(filter_chip(
             chip,
             &label(chip, chips),
-            filter.set(chip),
+            is_set(filter, chip),
             look,
         ));
     }
-    if filter.any() || chips.person {
+    if is_any_set(filter) || chips.person {
         line = line.child(filter_chip(
             AuditChip::Clear,
             strings::server_audit_clear(),

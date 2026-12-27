@@ -54,7 +54,11 @@ impl Resources {
             profiles.reverse();
         }
         let has_more = profiles.len() > 100;
-        let users = profiles.into_iter().take(100).map(summary).collect();
+        let users = profiles
+            .into_iter()
+            .take(100)
+            .map(|profile| self.summary(profile))
+            .collect();
         Reply::json(
             200,
             json!(MemberListResponse {
@@ -88,9 +92,25 @@ impl Resources {
         let users: Vec<_> = ids
             .iter()
             .filter_map(|id| self.profiles.get(id))
-            .map(summary)
+            .map(|profile| self.summary(profile))
             .collect();
         Reply::json(200, json!(users))
+    }
+
+    fn summary(&self, profile: &UserProfile) -> UserSummary {
+        let is_banned = profile.id.as_deref().is_some_and(|id| self.is_banned(id));
+        UserSummary {
+            id: profile.id.clone(),
+            username: profile.username.clone(),
+            nickname: profile.nickname.clone(),
+            banned: Some(is_banned),
+            status: profile.status.clone(),
+            status_message: profile.status_message.clone(),
+            typing: profile.typing.clone(),
+            status_updated_at: profile.status_updated_at.clone(),
+            created_at: profile.created_at.clone(),
+            roles: profile.roles.clone(),
+        }
     }
 }
 
@@ -115,21 +135,6 @@ fn batch_ids(body: &[u8], limit: usize, validate_uuid: bool) -> Option<Vec<Strin
         }
     }
     Some(ids)
-}
-
-fn summary(profile: &UserProfile) -> UserSummary {
-    UserSummary {
-        id: profile.id.clone(),
-        username: profile.username.clone(),
-        nickname: profile.nickname.clone(),
-        banned: Some(false),
-        status: profile.status.clone(),
-        status_message: profile.status_message.clone(),
-        typing: profile.typing.clone(),
-        status_updated_at: profile.status_updated_at.clone(),
-        created_at: profile.created_at.clone(),
-        roles: profile.roles.clone(),
-    }
 }
 
 #[cfg(test)]

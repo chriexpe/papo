@@ -29,7 +29,7 @@ private struct ExistingChannel: View {
     let channelId: String
     let account: OpenAccount
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
     /// Stays while the page leaves.
     @State private var last: FfiChannelItem?
 
@@ -54,11 +54,15 @@ private struct ExistingChannel: View {
         }
         // Somebody may delete it or take the right away meanwhile.
         .onChange(of: account.channelManagement.isGone(channelId), initial: true) { _, isGone in
-            if isGone { dismiss() }
+            if isGone { leave() }
         }
         .onChange(of: account.rights.pages.contains(.channels)) { _, isAllowed in
-            if !isAllowed { dismiss() }
+            if !isAllowed { leave() }
         }
+    }
+
+    private func leave() {
+        model.navigation.close(.managedChannel(channelId, account: account.id))
     }
 }
 
@@ -211,26 +215,5 @@ private struct ManagedChannelPage: View {
             .accessibilityIdentifier("delete-channel")
         }
         .settingsRow()
-    }
-}
-
-/// Removes something, after a question.
-struct DangerRow: View {
-    let name: String
-    let isChanging: Bool
-    let act: () -> Void
-
-    var body: some View {
-        Button(action: act) {
-            HStack {
-                Text(verbatim: name).foregroundStyle(Color.papoDangerText)
-                Spacer(minLength: 0)
-                if isChanging { ProgressView().accessibilityLabel("Saving…") }
-            }
-            .frame(minHeight: 44)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(isChanging)
     }
 }

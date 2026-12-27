@@ -2,7 +2,7 @@
 
 /// A length in Unicode scalars, which is what servers count.
 public enum TextLimit: Sendable {
-    case username, password, serverName
+    case username, password, serverName, roleName
     case channelName, channelTopic
     case displayName, statusMessage, about, typingPhrase
 
@@ -11,8 +11,7 @@ public enum TextLimit: Sendable {
         switch self {
         case .username: 16
         case .password: 64
-        case .serverName: 32
-        case .channelName: 32
+        case .serverName, .roleName, .channelName: 32
         case .channelTopic: 512
         case .displayName: 32
         case .statusMessage: 64

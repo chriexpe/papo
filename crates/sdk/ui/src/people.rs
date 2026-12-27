@@ -77,7 +77,7 @@ pub struct ProfileItem {
 /// Observable people resources bound to exactly one account.
 #[derive(Clone)]
 pub struct PeopleService {
-    session: Session,
+    pub(crate) session: Session,
 }
 impl PeopleService {
     /// Shares existing account reconciliation and lifecycle.
@@ -122,7 +122,7 @@ impl PeopleService {
     }
 }
 
-fn role(snapshot: &ResourceSnapshot, id: Uuid) -> RoleLabel {
+pub(crate) fn role(snapshot: &ResourceSnapshot, id: Uuid) -> RoleLabel {
     let record = snapshot.roles.get(id);
     RoleLabel {
         id,

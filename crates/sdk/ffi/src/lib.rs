@@ -185,6 +185,8 @@ mod production_proof_reactions;
 #[cfg(feature = "integration-proof")]
 mod production_proof_reply_default;
 #[cfg(feature = "integration-proof")]
+mod production_proof_roles;
+#[cfg(feature = "integration-proof")]
 mod production_proof_search;
 #[cfg(feature = "integration-proof")]
 mod production_proof_seed;
@@ -216,6 +218,7 @@ pub mod search_results;
 pub mod secret;
 pub mod server_lists;
 pub mod server_metadata;
+pub mod server_roles;
 pub mod session;
 pub mod shutdown;
 pub mod spotlight;

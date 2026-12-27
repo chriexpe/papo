@@ -13,16 +13,16 @@ protocol SavableChange: Sendable {
     var part: Part { get }
     /// What to say when the server did not take it, or did not answer.
     var problem: LocalizedStringResource { get }
+    /// What to say when the server refused it for a reason that stays, so that trying again would not
+    /// help. Nil for any other.
+    func refusal(_ reason: FfiOperationError) -> LocalizedStringResource?
 
     /// Throws when it did not go through.
     func carryOut(for account: OpenAccount) async throws
-
-    /// What to say of a refusal that no other try would change. Nil for any other failure.
-    func finalProblem(of reason: any Error) -> LocalizedStringResource?
 }
 
 extension SavableChange {
-    func finalProblem(of reason: any Error) -> LocalizedStringResource? { nil }
+    func refusal(_ reason: FfiOperationError) -> LocalizedStringResource? { nil }
 }
 
 /// The changes that one page asks for.
@@ -73,8 +73,8 @@ struct FailedChange<Change: SavableChange> {
         if case FfiOperationError.Image(let refusal) = reason {
             problem = refusal == .TooLarge ? "This picture is too large." : change.problem
             mayTryAgain = false
-        } else if let final = change.finalProblem(of: reason) {
-            problem = final
+        } else if let refusal = (reason as? FfiOperationError).flatMap(change.refusal) {
+            problem = refusal
             mayTryAgain = false
         } else {
             problem = change.problem

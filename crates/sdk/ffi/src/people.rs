@@ -226,6 +226,18 @@ impl FfiSession {
     pub fn observe_blocks(&self) -> Arc<FfiMemberSubscription> {
         FfiMemberSubscription::new(ui::PeopleService::new(self.inner.clone()).blocks())
     }
+    /// Everyone on the server whom `query` finds, banned people included, by name. It is a part of a
+    /// nickname or a username, `@` before it leaves only the username, and eight or more characters
+    /// can also be how an ID begins. An empty query finds everyone. Ask again when the members change.
+    #[must_use]
+    pub fn find_members(&self, query: &str) -> Vec<FfiMemberItem> {
+        let source = self.inner.subscribe_resources();
+        let resources = Arc::clone(&source.borrow());
+        ui::find_members(&resources, query)
+            .iter()
+            .map(Into::into)
+            .collect()
+    }
     /// Observes profiles already admitted by explicit shared profile requests.
     #[must_use]
     pub fn observe_profiles(&self) -> Arc<FfiProfileSubscription> {

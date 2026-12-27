@@ -594,6 +594,16 @@
         }
       }
     },
+    "@everyone notifies the whole server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@everyone notifica o servidor inteiro"
+          }
+        }
+      }
+    },
     "@unknown" : {
       "comment" : "A mentioned person whom the server does not know",
       "localizations" : {
@@ -665,6 +675,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "uma pessoa"
+          }
+        }
+      }
+    },
+    "A role with this name already exists." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já existe um cargo com este nome."
           }
         }
       }
@@ -1195,6 +1215,16 @@
         }
       }
     },
+    "Attach files in channels; direct messages don’t need it" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anexar arquivos nos canais; mensagens diretas não precisam"
+          }
+        }
+      }
+    },
     "Attachment options" : {
       "localizations" : {
         "pt-BR" : {
@@ -1358,6 +1388,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qualidade do fundo"
+          }
+        }
+      }
+    },
+    "Ban" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banir"
+          }
+        }
+      }
+    },
+    "Ban %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banir %@"
+          }
+        }
+      }
+    },
+    "Ban %@?" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banir %@?"
+          }
+        }
+      }
+    },
+    "Ban members" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banir membros"
+          }
+        }
+      }
+    },
+    "Banned" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banidos"
           }
         }
       }
@@ -1855,6 +1935,17 @@
         }
       }
     },
+    "Colours, permissions and who has them" : {
+      "comment" : "Under Roles, in the settings of a server",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cores, permissões e quem tem cada um"
+          }
+        }
+      }
+    },
     "Comfortable" : {
       "comment" : "Message spacing",
       "localizations" : {
@@ -2183,6 +2274,16 @@
         }
       }
     },
+    "Couldn’t ban this person." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para banir esta pessoa."
+          }
+        }
+      }
+    },
     "Couldn’t block them." : {
       "localizations" : {
         "pt-BR" : {
@@ -2274,6 +2375,16 @@
         }
       }
     },
+    "Couldn’t create the role." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para criar o cargo."
+          }
+        }
+      }
+    },
     "Couldn’t delete everything from this device. Papo tries again when it starts." : {
       "comment" : "After signing out or removing a server, which did happen",
       "localizations" : {
@@ -2305,6 +2416,16 @@
         }
       }
     },
+    "Couldn’t delete the role." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para excluir o cargo."
+          }
+        }
+      }
+    },
     "Couldn’t end the session." : {
       "localizations" : {
         "pt-BR" : {
@@ -2321,6 +2442,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível obter o arquivo. Tente novamente."
+          }
+        }
+      }
+    },
+    "Couldn’t give the role." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para dar o cargo."
           }
         }
       }
@@ -2707,6 +2838,26 @@
         }
       }
     },
+    "Couldn’t save the role’s colour." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar a cor do cargo."
+          }
+        }
+      }
+    },
+    "Couldn’t save the role’s name." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar o nome do cargo."
+          }
+        }
+      }
+    },
     "Couldn’t save the server password." : {
       "localizations" : {
         "pt-BR" : {
@@ -2908,6 +3059,26 @@
         }
       }
     },
+    "Couldn’t take the role." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para tirar o cargo."
+          }
+        }
+      }
+    },
+    "Couldn’t unban this person." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para desbanir esta pessoa."
+          }
+        }
+      }
+    },
     "Couldn’t unblock them." : {
       "localizations" : {
         "pt-BR" : {
@@ -2958,6 +3129,16 @@
         }
       }
     },
+    "Create and edit roles, and give or take them" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar e editar cargos, e dar ou tirar cargos"
+          }
+        }
+      }
+    },
     "Create category" : {
       "localizations" : {
         "pt-BR" : {
@@ -2978,12 +3159,42 @@
         }
       }
     },
+    "Create role" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar cargo"
+          }
+        }
+      }
+    },
     "Create server" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Criar servidor"
+          }
+        }
+      }
+    },
+    "Create, edit and revoke webhooks" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar, editar e revogar webhooks"
+          }
+        }
+      }
+    },
+    "Create, edit, order and delete channels, and set who gets in" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criar, editar, ordenar e excluir canais, e definir quem entra"
           }
         }
       }
@@ -3037,6 +3248,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Personalizada"
+          }
+        }
+      }
+    },
+    "Custom colour" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cor personalizada"
           }
         }
       }
@@ -3100,6 +3321,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apagar mensagens"
+          }
+        }
+      }
+    },
+    "Delete role" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir cargo"
           }
         }
       }
@@ -3470,6 +3701,17 @@
         }
       }
     },
+    "Everyone else" : {
+      "comment" : "The people who do not have a role",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os outros"
+          }
+        }
+      }
+    },
     "example.org" : {
       "comment" : "A made-up domain, as an example in an empty field",
       "localizations" : {
@@ -3678,6 +3920,17 @@
         }
       }
     },
+    "General, emoji, the audit log, and banning people" : {
+      "comment" : "What Manage server allows. General is the first page of a server’s settings",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geral, emojis, o registro de auditoria e banir pessoas"
+          }
+        }
+      }
+    },
     "Generate a recovery link for @%@?" : {
       "localizations" : {
         "pt-BR" : {
@@ -3770,6 +4023,17 @@
         }
       }
     },
+    "Give %@ to %@" : {
+      "comment" : "A role, and a person",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar %1$@ a %2$@"
+          }
+        }
+      }
+    },
     "Give this link to @%@ only. It works once." : {
       "localizations" : {
         "pt-BR" : {
@@ -3839,6 +4103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verde"
+          }
+        }
+      }
+    },
+    "Grey" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinza"
           }
         }
       }
@@ -4700,6 +4974,46 @@
         }
       }
     },
+    "Manage channels" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerenciar canais"
+          }
+        }
+      }
+    },
+    "Manage roles" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerenciar cargos"
+          }
+        }
+      }
+    },
+    "Manage server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerenciar servidor"
+          }
+        }
+      }
+    },
+    "Manage webhooks" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerenciar webhooks"
+          }
+        }
+      }
+    },
     "Mark all as read" : {
       "localizations" : {
         "pt-BR" : {
@@ -4793,6 +5107,16 @@
         }
       }
     },
+    "Members" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membros"
+          }
+        }
+      }
+    },
     "Mention %@" : {
       "comment" : "VoiceOver, for the @ switch of a reply: whether it notifies this person",
       "localizations" : {
@@ -4800,6 +5124,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mencionar %@"
+          }
+        }
+      }
+    },
+    "Mention everyone" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mencionar todos"
           }
         }
       }
@@ -5169,6 +5503,16 @@
         }
       }
     },
+    "Name, @username or ID" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome, @usuário ou ID"
+          }
+        }
+      }
+    },
     "Name, picture and server access" : {
       "localizations" : {
         "pt-BR" : {
@@ -5302,6 +5646,16 @@
         }
       }
     },
+    "No colour" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem cor"
+          }
+        }
+      }
+    },
     "No direct messages yet" : {
       "localizations" : {
         "pt-BR" : {
@@ -5353,6 +5707,17 @@
         }
       }
     },
+    "No one" : {
+      "comment" : "An empty list of people",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguém"
+          }
+        }
+      }
+    },
     "No one found" : {
       "localizations" : {
         "pt-BR" : {
@@ -5369,6 +5734,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma mensagem fixada ainda"
+          }
+        }
+      }
+    },
+    "No roles yet. Roles control permissions and nickname colours." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há cargos. Os cargos controlam permissões e cores dos apelidos."
           }
         }
       }
@@ -5491,6 +5866,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indisponível neste celular. Desligue para ajustar o nível manualmente."
+          }
+        }
+      }
+    },
+    "Not checked by this server yet: banning needs Manage server" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor ainda não verifica: banir exige Gerenciar servidor"
           }
         }
       }
@@ -6033,6 +6418,16 @@
         }
       }
     },
+    "Owner" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dono"
+          }
+        }
+      }
+    },
     "Papo can’t add to your photos." : {
       "comment" : "The person refused it. A button beside it opens iOS’s Settings",
       "localizations" : {
@@ -6167,12 +6562,32 @@
         }
       }
     },
+    "People with this role" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pessoas com este cargo"
+          }
+        }
+      }
+    },
     "People you block can’t send you direct messages." : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quem você bloqueia não manda mensagens diretas para você."
+          }
+        }
+      }
+    },
+    "Permissions" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permissões"
           }
         }
       }
@@ -6226,6 +6641,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fixar"
+          }
+        }
+      }
+    },
+    "Pin and unpin messages in the channels they read" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixar e desafixar mensagens nos canais que leem"
+          }
+        }
+      }
+    },
+    "Pin messages" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixar mensagens"
           }
         }
       }
@@ -6452,6 +6887,16 @@
         }
       }
     },
+    "Purple" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roxo"
+          }
+        }
+      }
+    },
     "Push to talk" : {
       "localizations" : {
         "pt-BR" : {
@@ -6634,6 +7079,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Link de recuperação para @%@"
+          }
+        }
+      }
+    },
+    "Red" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vermelho"
           }
         }
       }
@@ -6938,6 +7393,16 @@
         }
       }
     },
+    "Role name" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do cargo"
+          }
+        }
+      }
+    },
     "Roles" : {
       "comment" : "In a profile",
       "localizations" : {
@@ -7196,6 +7661,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviar"
+          }
+        }
+      }
+    },
+    "Send attachments" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar anexos"
           }
         }
       }
@@ -7996,6 +8471,17 @@
         }
       }
     },
+    "Take %@ from %@" : {
+      "comment" : "A role, and a person",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirar %1$@ de %2$@"
+          }
+        }
+      }
+    },
     "Tap the star on a GIF to keep it here." : {
       "localizations" : {
         "pt-BR" : {
@@ -8369,6 +8855,16 @@
         }
       }
     },
+    "They’re signed out and can’t come back until unbanned. Everyone who last connected from the same network is signed out too and can’t sign in from it while the ban lasts, you included if you share it." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pessoa sai da conta e só volta se for desbanida. Quem se conectou por último pela mesma rede também sai e não consegue entrar por ela enquanto o banimento durar, inclusive você, se for a mesma."
+          }
+        }
+      }
+    },
     "This account is banned from the server." : {
       "localizations" : {
         "pt-BR" : {
@@ -8507,6 +9003,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A mensagem some para todos. Não dá para desfazer."
+          }
+        }
+      }
+    },
+    "This removes the role from everyone and deletes its channel rules." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso remove o cargo de todos e exclui suas regras de canais."
+          }
+        }
+      }
+    },
+    "This role’s permissions aren’t known yet, so it can’t be changed here." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As permissões deste cargo ainda não são conhecidas, então ele não pode ser alterado aqui."
           }
         }
       }
@@ -8709,6 +9225,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Frase de digitação"
+          }
+        }
+      }
+    },
+    "Unban" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbanir"
+          }
+        }
+      }
+    },
+    "Unban %@" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbanir %@"
           }
         }
       }
@@ -9133,6 +9669,17 @@
         }
       }
     },
+    "Who is on the server and who is banned" : {
+      "comment" : "Under People, in the settings of a server",
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem está no servidor e quem foi banido"
+          }
+        }
+      }
+    },
     "Whoever has the link can set a new password for @%@ on %@." : {
       "localizations" : {
         "pt-BR" : {
@@ -9190,6 +9737,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usuário ou senha incorretos."
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amarelo"
           }
         }
       }

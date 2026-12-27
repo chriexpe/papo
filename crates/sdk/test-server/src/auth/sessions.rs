@@ -256,8 +256,12 @@ impl Sessions {
         revoked
     }
 
-    pub(crate) fn ban(&mut self, user: &str) {
-        self.banned.insert(user.to_owned());
+    pub(crate) fn set_banned(&mut self, user: &str, is_banned: bool) {
+        if is_banned {
+            self.banned.insert(user.to_owned());
+        } else {
+            self.banned.remove(user);
+        }
     }
 
     pub(crate) fn violated(&self, user: &str) -> bool {
@@ -319,7 +323,7 @@ mod tests {
     #[test]
     fn a_banned_user_cannot_refresh_and_loses_every_session() {
         let (mut sessions, token) = sessions_at(1_000);
-        sessions.ban("user");
+        sessions.set_banned("user", true);
         assert!(matches!(
             sessions.refresh(&token, "c2".into(), 100),
             Err(Refusal::Banned)

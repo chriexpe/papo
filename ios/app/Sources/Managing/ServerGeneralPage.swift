@@ -52,7 +52,10 @@ struct ServerGeneralPage: View {
     @ViewBuilder private func view(_ panel: Panel) -> some View {
         switch panel {
         case .name:
-            ServerNamePanel(name: name) { save(.name($0)) }
+            NamePanel(
+                "Server name", field: "Server name", name: name, limit: .serverName,
+                identifier: "server-name"
+            ) { save(.name($0)) }
         case .password:
             ServerPasswordPanel(server: name) { save(.closed(password: $0)) }
         case .opening:

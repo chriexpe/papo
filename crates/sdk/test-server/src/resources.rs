@@ -1,6 +1,6 @@
 //! Owns authoritative non-message fixture snapshots; leaves authentication, permission evaluation and event delivery outside.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use papo_api::wire::{
     BlockListResponse, Channel, ChannelPermissionsResponse, DirectConversation, Role,
@@ -25,6 +25,8 @@ pub(crate) struct Resources {
     pub(crate) emojis_created: u64,
     pub(crate) emoji_pages_served: u64,
     pub(crate) profiles: BTreeMap<String, UserProfile>,
+    /// Whom the list of people marks as banned. `State::set_banned` keeps it with their sessions.
+    banned: BTreeSet<String>,
     pub(crate) dms: BTreeMap<String, Vec<DirectConversation>>,
     pub(crate) blocks: BTreeMap<String, Vec<UserSummary>>,
     pub(crate) read_marks: BTreeMap<(String, String), (String, String)>,
@@ -45,6 +47,31 @@ impl Resources {
                 ..UserProfile::default()
             },
         );
+    }
+
+    /// Whether there was such a role. Nobody has it afterwards.
+    pub(crate) fn delete_role(&mut self, id: &str) -> bool {
+        let before = self.roles.len();
+        self.roles.retain(|role| role.id.as_deref() != Some(id));
+        for profile in self.profiles.values_mut() {
+            profile
+                .roles
+                .get_or_insert_default()
+                .retain(|role| role.id.as_deref() != Some(id));
+        }
+        self.roles.len() < before
+    }
+
+    pub(crate) fn set_banned(&mut self, id: &str, is_banned: bool) {
+        if is_banned {
+            self.banned.insert(id.to_owned());
+        } else {
+            self.banned.remove(id);
+        }
+    }
+
+    pub(crate) fn is_banned(&self, id: &str) -> bool {
+        self.banned.contains(id)
     }
 
     pub(crate) fn handle(

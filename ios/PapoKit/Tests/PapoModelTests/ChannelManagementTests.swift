@@ -43,11 +43,11 @@ import Testing
             try await session.online()
             let account = OpenAccount(session)
             let following = Task { await account.follow() }
-            try await eventually { account.channels.isLoaded && account.roles.roles.count == 2 }
+            try await eventually { account.channels.isLoaded && account.roles.all.count == 2 }
             try await body(
                 Kitchen(
                     proof: proof, account: account, seeded: proof.channelIds(server: .primary),
-                    roles: account.roles.roles.map(\.id)))
+                    roles: account.roles.all.map(\.label.id)))
             following.cancel()
             await following.value
         }

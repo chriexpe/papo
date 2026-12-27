@@ -15,6 +15,7 @@ pub(super) fn relevant(method: &str, path: &str) -> bool {
         || (matches!(method, "PUT" | "DELETE") && path.starts_with("/roles/"))
         || (method == "POST" && path.starts_with("/users/") && path.ends_with("/roles"))
         || (method == "DELETE" && path.starts_with("/users/") && path.contains("/roles/"))
+        || (method == "PUT" && path.starts_with("/users/") && path.ends_with("/ban"))
 }
 
 pub(super) fn handle(
@@ -29,16 +30,7 @@ pub(super) fn handle(
         ("POST", ["roles"]) => Some(create_role(state, path, body)),
         ("PUT", ["roles", id]) => Some(update_role(state, path, id, body)),
         ("DELETE", ["roles", id]) => {
-            state
-                .resources
-                .roles
-                .retain(|role| role.id.as_deref() != Some(*id));
-            for profile in state.resources.profiles.values_mut() {
-                profile
-                    .roles
-                    .get_or_insert_default()
-                    .retain(|role| role.id.as_deref() != Some(*id));
-            }
+            state.resources.delete_role(id);
             Some(Reply::empty())
         }
         ("POST", ["users", user, "roles"]) => Some(assign_role(state, path, user, body)),
@@ -52,6 +44,7 @@ pub(super) fn handle(
                 .retain(|r| r.id.as_deref() != Some(*role));
             Some(Reply::empty())
         }
+        ("PUT", ["users", user, "ban"]) => Some(ban(state, path, user, body)),
         _ => None,
     }
 }
@@ -80,7 +73,31 @@ fn server(state: &mut State, path: &str, body: &Value) -> Reply {
     Reply::json(200, value)
 }
 
+fn ban(state: &mut State, path: &str, user: &str, body: &Value) -> Reply {
+    let Some(is_banned) = body["ban_state"].as_bool() else {
+        return problem(400, "invalid-param", path);
+    };
+    if !state.resources.profiles.contains_key(user) {
+        return problem(404, "not-found", path);
+    }
+    state.set_banned(user, is_banned);
+    Reply::json(200, json!({"response": "User state changed successfully"}))
+}
+
+/// Whether a role other than `id` has the name that `body` asks for.
+fn is_name_taken(state: &State, id: Option<&str>, body: &Value) -> bool {
+    let mut others = state
+        .resources
+        .roles
+        .iter()
+        .filter(|role| role.id.as_deref() != id);
+    others.any(|role| role.name.as_deref() == body["name"].as_str())
+}
+
 fn create_role(state: &mut State, path: &str, body: &Value) -> Reply {
+    if is_name_taken(state, None, body) {
+        return problem(409, "role-name-taken", path);
+    }
     let mut users = Vec::new();
     if let Some(initial) = body["users"].as_array() {
         for value in initial {
@@ -113,6 +130,9 @@ fn create_role(state: &mut State, path: &str, body: &Value) -> Reply {
 }
 
 fn update_role(state: &mut State, path: &str, id: &str, body: &Value) -> Reply {
+    if is_name_taken(state, Some(id), body) {
+        return problem(409, "role-name-taken", path);
+    }
     let Some(role) = state
         .resources
         .roles
@@ -122,9 +142,8 @@ fn update_role(state: &mut State, path: &str, id: &str, body: &Value) -> Reply {
         return problem(404, "not-found", path);
     };
     role.name = body["name"].as_str().map(str::to_owned);
-    if let Some(color) = body.get("color") {
-        role.color = color.as_str().map(str::to_owned);
-    }
+    // The backend replaces the role whole: a colour that is left out is none.
+    role.color = body["color"].as_str().map(str::to_owned);
     if let Some(permissions) = body.get("permissions") {
         let Ok(permissions) = serde_json::from_value(permissions.clone()) else {
             return problem(400, "invalid-param", path);

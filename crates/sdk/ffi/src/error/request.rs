@@ -29,6 +29,8 @@ pub enum FfiProblemKind {
     ServerAlreadyExists,
     /// A channel already uses the requested name.
     ChannelNameTaken,
+    /// Another role already has the requested name.
+    RoleNameTaken,
     /// The server's channel-count limit was reached.
     ChannelLimitReached,
     /// A direct conversation is blocked in at least one direction.
@@ -88,6 +90,7 @@ impl From<sdk::ApiProblemKind> for FfiProblemKind {
             K::ConnectionReused => Self::ConnectionReused,
             K::ServerAlreadyExists => Self::ServerAlreadyExists,
             K::ChannelNameTaken => Self::ChannelNameTaken,
+            K::RoleNameTaken => Self::RoleNameTaken,
             K::ChannelLimitReached => Self::ChannelLimitReached,
             K::DirectMessageBlocked => Self::DirectMessageBlocked,
             K::RateLimited => Self::RateLimited,

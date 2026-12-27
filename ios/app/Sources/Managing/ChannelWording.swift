@@ -53,7 +53,7 @@ extension ChannelChange: SavableChange {
         }
     }
 
-    func finalProblem(of reason: any Error) -> LocalizedStringResource? {
+    func refusal(_ reason: FfiOperationError) -> LocalizedStringResource? {
         switch ChannelRefusal(reason) {
         case .nameTaken: .nameTaken
         case .tooMany: "This server can’t have more channels."

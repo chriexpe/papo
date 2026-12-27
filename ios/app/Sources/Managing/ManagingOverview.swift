@@ -52,6 +52,8 @@ extension ManagingPage {
         switch self {
         case .general: String(localized: "General")
         case .channels: String(localized: "Channels")
+        case .roles: String(localized: "Roles")
+        case .people: String(localized: "People")
         }
     }
 
@@ -59,6 +61,8 @@ extension ManagingPage {
         switch self {
         case .general: String(localized: "Name, picture and server access")
         case .channels: String(localized: "Channels and categories")
+        case .roles: String(localized: "Colours, permissions and who has them")
+        case .people: String(localized: "Who is on the server and who is banned")
         }
     }
 
@@ -66,6 +70,8 @@ extension ManagingPage {
         switch self {
         case .general: "gear"
         case .channels: "hash"
+        case .roles: "shield"
+        case .people: "members"
         }
     }
 }

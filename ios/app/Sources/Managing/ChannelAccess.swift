@@ -35,7 +35,7 @@ struct ChannelAccess: View {
     /// Those on the channel's list, in the order of the server's roles. One that the app does not know
     /// comes last: it limits the channel too, and can be taken off.
     private var listed: [FfiRoleLabel] {
-        let roles = account.roles.roles
+        let roles = account.roles.all.map(\.label)
         let ids = channel.access.map(\.roleId)
         let unknown = ids.filter { id in !roles.contains { $0.id == id } }
         return roles.filter { ids.contains($0.id) }
@@ -46,7 +46,7 @@ struct ChannelAccess: View {
 
     @ViewBuilder private var addition: some View {
         let ids = Set(channel.access.map(\.roleId))
-        let others = account.roles.roles.filter { !ids.contains($0.id) }
+        let others = account.roles.all.map(\.label).filter { !ids.contains($0.id) }
         let part = ChannelChange.Part.newRole(channel: channel.id)
         let isFirst = ids.isEmpty
         if !others.isEmpty {

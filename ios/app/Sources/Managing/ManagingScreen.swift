@@ -29,7 +29,7 @@ private struct AllowedPage: View {
     let page: ManagingPage?
     let account: OpenAccount
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         ZStack {
@@ -37,11 +37,13 @@ private struct AllowedPage: View {
             case nil: ManagingOverview(account: account)
             case .general: ServerGeneralPage(account: account)
             case .channels: ServerChannelsPage(account: account)
+            case .roles: ServerRolesPage(account: account)
+            case .people: ServerPeoplePage(account: account)
             }
         }
         // Somebody may take the right away meanwhile.
         .onChange(of: isAllowed) { _, isAllowed in
-            if !isAllowed { dismiss() }
+            if !isAllowed { model.navigation.close(.managing(page, account: account.id)) }
         }
     }
 

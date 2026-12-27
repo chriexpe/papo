@@ -46,6 +46,9 @@ pub(crate) struct SessionInner {
     /// Held by `change_profile` from its read-back to its save, so two changes of
     /// one account's profile never merge over the same read-back.
     pub profile_serial: tokio::sync::Mutex<()>,
+    /// Held by `change_role` from its read-back to its save, so two changes of one role
+    /// never merge over the same read-back.
+    pub role_serial: tokio::sync::Mutex<()>,
     /// Held by every configuration save, and by `change_notification_switch` from its
     /// read-back to its save, so no save lands between the two.
     pub settings_serial: tokio::sync::Mutex<()>,
@@ -147,6 +150,7 @@ impl SessionInner {
             operations_serial: tokio::sync::Mutex::new(()),
             profile_batches: crate::profiles::ProfileBatches::default(),
             profile_serial: tokio::sync::Mutex::new(()),
+            role_serial: tokio::sync::Mutex::new(()),
             settings_serial: tokio::sync::Mutex::new(()),
             history: crate::history::HistoryStore::default(),
             reading: crate::reading::Reading::new(generation),

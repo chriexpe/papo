@@ -44,6 +44,8 @@ enum Page: Hashable {
     case managing(ManagingPage?, account: FfiAccountId)
     /// One channel or category in the settings of a server.
     case managedChannel(String, account: FfiAccountId)
+    /// One role of a server, at its own page or at the people who have it.
+    case role(String, RolePlace, account: FfiAccountId)
     /// The form for a recovery link. The link is not in here: `AppModel` hands it over.
     case recovery
 
@@ -51,7 +53,8 @@ enum Page: Hashable {
     var account: FfiAccountId? {
         switch self {
         case .conversation(let account, _, _), .settings(_, let account, _),
-            .managing(_, let account), .managedChannel(_, let account):
+            .managing(_, let account), .managedChannel(_, let account),
+            .role(_, _, let account):
             account
         case .recovery: nil
         }
@@ -119,6 +122,15 @@ final class Navigation {
         }
         self[pagesOver: place] = []
         self.place = place
+    }
+
+    /// Takes a page away, and those that were opened from it, because what it shows is gone. Does
+    /// nothing for a page that is not there.
+    func close(_ page: Page) {
+        for (place, pages) in pages {
+            guard let index = pages.firstIndex(of: page) else { continue }
+            self[pagesOver: place] = Array(pages[..<index])
+        }
     }
 
     /// Takes the pages of an account that signs out from over every place. The place stays.

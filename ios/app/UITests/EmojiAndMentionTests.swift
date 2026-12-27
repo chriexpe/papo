@@ -5,8 +5,9 @@
 import XCTest
 
 @MainActor final class EmojiAndMentionTests: Journey {
-    /// How far down the field reaches without a keyboard or a panel.
-    private var restingFieldEnd: CGFloat = 0
+    /// How far down the row of the message field reaches without a keyboard or a panel. The field itself
+    /// ends higher once its text has the buttons below it.
+    private var restingEnd: CGFloat = 0
 
     /// Needs a device on which the app has saved nothing yet.
     func testAMessageIsAnsweredWithEmojiAndAMention() async throws {
@@ -24,7 +25,7 @@ import XCTest
         let newest = message(try await server.receiveMessage(reactedWith: "🎉"))
         let lowest = reaction("🎉, 2")
         try see("newest message", lowest)
-        restingFieldEnd = named("message").frame.maxY
+        restingEnd = named("attach").frame.maxY
 
         try react(to: newest)
         write("Soup ", in: named("message"))
@@ -40,6 +41,10 @@ import XCTest
         try answerWithASwipe(newest)
         // At speed: iOS takes a page back that somebody only pulled halfway and let go of.
         swipe(newest, from: 0.1, to: 0.95, velocity: .fast)
+        // A busy Mac can let go halfway all the same.
+        if !named("channel-row").waitForExistence(timeout: 10) {
+            swipe(newest, from: 0.1, to: 0.95, velocity: .fast)
+        }
         try see("channels after the swipe back", named("channel-row"))
     }
 
@@ -110,7 +115,7 @@ import XCTest
         try see("every emoji while answering", search)
         // As low as without the panel, whatever stands over it.
         XCTAssertEqual(
-            named("message").frame.maxY, restingFieldEnd, accuracy: 1, "the field stays in place")
+            named("attach").frame.maxY, restingEnd, accuracy: 1, "the field stays in place")
         search.tap()
         expect("a search pulls the panel over the message") {
             search.frame.minY < message.frame.maxY

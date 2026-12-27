@@ -19,11 +19,11 @@ import XCTest
         app.launch()
         try signIn(at: server)
         try join()
-        try await seeTheOnlyCamera()
-        try await seeCamerasSideBySide(on: server)
-        try await makeOneLarge(on: server)
-        try await seeAScreen(on: server)
-        try await fillTheScreen()
+        await part("the only camera") { try await seeTheOnlyCamera() }
+        await part("cameras side by side") { try await seeCamerasSideBySide(on: server) }
+        await part("one large") { try await makeOneLarge(on: server) }
+        await part("a screen") { try await seeAScreen(on: server) }
+        await part("the whole screen") { try await fillTheScreen() }
         try await readBesideAScreenAndACamera(on: server)
         try await leaveTheAppAndComeBack()
         try await seeManyPeople(on: server)

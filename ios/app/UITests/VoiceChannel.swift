@@ -13,7 +13,9 @@ extension Journey {
 
     /// Answers iOS's own question about it, which it asks only once on a device.
     private func allow(_ device: String) {
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        // iOS 27 lists the button twice.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            .buttons["Allow"].firstMatch
         guard allow.waitForExistence(timeout: 15) else { return }
         keep("iOS asks for \(device)")
         allow.tap()

@@ -50,8 +50,7 @@ import XCTest
     }
 
     private func trustADomain() throws {
-        try see("you", row("settings-place", saying: "General"))
-        row("settings-place", saying: "General").tap()
+        try openPlace("General", at: "you")
         let confirms = app.switches["Confirm external links, Ask before opening a site"]
         try see("general", confirms)
         XCTAssertEqual(confirms.value as? String, "1", "links ask at first")
@@ -72,8 +71,7 @@ import XCTest
     }
 
     private func reconnectAndClear() throws {
-        try see("you again", row("settings-place", saying: "Diagnostics"))
-        row("settings-place", saying: "Diagnostics").tap()
+        try openPlace("Diagnostics", at: "you again")
         try see("diagnostics", row("connection", saying: "Connected"))
         named("reconnect-now").tap()
         keep("reconnecting")
@@ -92,8 +90,7 @@ import XCTest
     }
 
     private func chooseHowToWriteAndRead() throws {
-        try see("you once more", row("settings-place", saying: "Conversations"))
-        row("settings-place", saying: "Conversations").tap()
+        try openPlace("Conversations", at: "you once more")
         let sends = app.switches["Enter to send, The keyboard’s return key sends"]
         try see("conversations", sends)
         turn(sends, to: "1")
@@ -160,7 +157,8 @@ import XCTest
         let shown = app.descendants(matching: .any).matching(identifier: "message-text")
             .allElementsBoundByIndex.first { $0.frame.minY > 150 }
         let words = try XCTUnwrap(shown?.label, "a message shows")
-        let height = try XCTUnwrap(shown?.frame.minY)
+        // Asked by its words: which one is the first can change from one question to the next.
+        let height = message(words).frame.minY
         named("back").tap()
         try see("channels at last", named("channel-row"))
         named("channel-row").tap()

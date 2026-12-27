@@ -13,23 +13,24 @@ import XCTest
         let server = try LoopbackServer()
         defer { XCTAssertNoThrow(try server.shutDown(), "the server ends") }
         server.answerCalls()
-        try await server.seat(2, isMuted: true)
+        try await server.seat(2)
         try await server.seat(3)
 
         app.launch()
         try signIn(at: server)
-        try see(
-            "people in the voice channel",
-            row("voice-person", saying: Self.quiet, "microphone off"))
+        try see("people in the voice channel", row("voice-person", saying: Self.quiet))
+        // The server says whose microphone is off when that changes, and not to somebody who comes later.
+        try await server.seat(2, isMuted: true)
+        try see("one of them is quiet", row("voice-person", saying: Self.quiet, "microphone off"))
         XCTAssert(
             row("channel-row", saying: LoopbackServer.voiceChannel, "2 in the call").exists,
             "the channel says how many there are")
 
         try join()
         try await server.talk(3)
-        try makeSomebodyQuieter()
-        try turnTheSoundOffAndOn()
-        try readAndWriteMeanwhile()
+        await part("somebody quieter") { try makeSomebodyQuieter() }
+        await part("sound off and on") { try turnTheSoundOffAndOn() }
+        await part("reading meanwhile") { try readAndWriteMeanwhile() }
         try leaveFromChats()
     }
 

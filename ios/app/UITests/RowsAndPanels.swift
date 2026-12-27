@@ -21,6 +21,19 @@ extension Journey {
     /// The one under a message that VoiceOver calls this.
     func reaction(_ name: String) -> XCUIElement { named("reaction", labelled: name) }
 
+    /// Opens a page from the list of the settings, which is longer than a small screen.
+    func openPlace(_ name: String, at stop: String) throws {
+        let place = row("settings-place", saying: name)
+        XCTAssert(
+            row("settings-place", saying: "Appearance").waitForExistence(timeout: patience),
+            "the list of the settings is there")
+        for _ in 1...4 where !place.exists || place.frame.maxY > app.frame.height - 60 {
+            app.swipeUp(velocity: .slow)
+        }
+        try see(stop, place)
+        place.tap()
+    }
+
     /// Touches a place that has no element of its own, in points from the upper left corner of
     /// `element`.
     func tap(_ element: XCUIElement, right: CGFloat, down: CGFloat) {

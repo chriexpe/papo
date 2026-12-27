@@ -75,6 +75,16 @@ import XCTest
         keep(stop)
     }
 
+    /// One part of a journey whose next parts can be walked without it. When it stops early, the rest
+    /// still shows what it has to show.
+    func part(_ name: String, _ walk: () async throws -> Void) async {
+        do {
+            try await walk()
+        } catch {
+            XCTFail("\(name): \(error)")
+        }
+    }
+
     private struct NeverCame: Error {
         let stop: String
     }

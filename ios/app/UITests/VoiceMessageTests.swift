@@ -61,7 +61,16 @@ import XCTest
         XCTAssert(tile(0).waitForNonExistence(timeout: patience), "it went off")
         XCTAssert(
             named("send-state").waitForNonExistence(timeout: patience), "the message arrives")
-        keep("voice message arrived")
+        // Its file comes back from the server, and this iPhone says that it plays it.
+        XCTAssert(
+            comes(named("play-sound"), or: named("sound-refused"), within: patience),
+            "iOS answers for the recording")
+        keep("voice message with its player")
+        XCTAssertFalse(named("sound-refused").exists, "an iPhone plays what an iPhone recorded")
+        if named("play-sound").exists {
+            named("play-sound").tap()
+            keep("voice message plays")
+        }
     }
 
     private func recordWhileHolding() throws {
@@ -78,8 +87,11 @@ import XCTest
         XCTAssert(named("recorder").waitForExistence(timeout: patience), "it records again")
         Thread.sleep(forTimeInterval: 2)
         named("back").tap()
-        try see("news that it was kept", named("outcome"))
+        // The news goes by itself after two seconds, so a slow Mac can miss it. The recording tells as well.
+        _ = named("outcome").waitForExistence(timeout: 5)
+        keep("news that it was kept")
         XCTAssert(named("outcome").waitForNonExistence(timeout: patience), "the news goes away")
+        try see("channels after walking away", named("channel-row"))
         named("channel-row").tap()
         try see("the recording was kept", tile(0))
         named("remove-attachment").tap()

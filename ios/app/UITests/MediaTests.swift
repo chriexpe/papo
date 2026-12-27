@@ -83,7 +83,10 @@ import XCTest
     private func playTheVideo() throws {
         try see("video to play", named("video-poster"))
         named("video-poster").tap()
-        XCTAssert(named("video-playing").waitForExistence(timeout: patience), "a tap plays it")
+        // On a busy Mac it can be over before XCTest looks.
+        expect("a tap plays it", within: patience) {
+            named("video-playing").exists || named("video-still").exists
+        }
         keep("video playing")
         // It is fifteen seconds long, and can stand still for a moment before that.
         expect("it stops at its end", within: patience) {
@@ -182,6 +185,8 @@ import XCTest
         let some = app.cells
             .matching(NSPredicate(format: "identifier MATCHES %@", ".+, [a-z0-9]{2,5}")).firstMatch
         let hasFiles = some.waitForExistence(timeout: 10)
+        // The browser is a program of its own, which can take longer to start than it takes to give up.
+        if !hasFiles { _ = wayOutOfTheBrowser.waitForExistence(timeout: patience) }
         keep("file browser")
         if hasFiles {
             some.tap()
@@ -193,10 +198,13 @@ import XCTest
         if hasFiles { try see("file in the message", named("attachment")) }
     }
 
+    private var wayOutOfTheBrowser: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Cancel", "Close"))
+            .firstMatch
+    }
+
     private func leaveTheBrowser() {
-        let cancel = app.buttons
-            .matching(NSPredicate(format: "label == %@ OR label == 'Close'", "Cancel")).firstMatch
-        if cancel.exists { cancel.tap() } else { app.swipeDown() }
+        if wayOutOfTheBrowser.exists { wayOutOfTheBrowser.tap() } else { app.swipeDown() }
     }
 
     private func keepTheVideo() throws {

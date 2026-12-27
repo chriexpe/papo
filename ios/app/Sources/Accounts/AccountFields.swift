@@ -17,6 +17,7 @@ struct AccountFields: View {
                 focus.wrappedValue = .username
             } input: {
                 TextField("Username", text: $entry.username, prompt: Text(verbatim: ""))
+                    .accessibilityLabel(Text("Username"))
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()

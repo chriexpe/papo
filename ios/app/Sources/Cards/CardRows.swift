@@ -45,6 +45,7 @@ struct CardTextRow: View {
         TextField(
             name, text: $text, prompt: Text(verbatim: ""), axis: lines > 1 ? .vertical : .horizontal
         )
+        .accessibilityLabel(Text(name))
         .lineLimit(1...lines)
         .focused($isWriting)
     }

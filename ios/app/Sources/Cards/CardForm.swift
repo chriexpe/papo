@@ -70,6 +70,7 @@ struct CardForm: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
+            .screenGround(.sidebar)
             .scrollDismissesKeyboard(.interactively)
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: refusals, initial: true) { showWhatIsBroken(on: page) }

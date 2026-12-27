@@ -136,6 +136,8 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
         .glassEffect(.regular, in: shape)
         // Or a tap between two buttons would go to the messages behind it.
         .contentShape(shape)
+        // Glass keeps drags from what is inside it.
+        .overlay(alignment: .top) { edge }
         // Closed, it would still take touches meant for the lowest message.
         .allowsHitTesting(panel.isOpen)
         .accessibilityElement(children: .contain)
@@ -154,16 +156,25 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
 
     private var free: CGFloat { pageHeight - composerHeight }
 
-    /// VoiceOver does without it: everything can be reached at either height, and its own gesture closes
-    /// the panel.
+    private static var edgeHeight: CGFloat { 20 }
+
+    /// Shows where a finger can pull at the panel, which `edge` follows.
     private var grabber: some View {
         Capsule()
             .fill(Color.papoMuted.opacity(0.5))
             .frame(width: 36, height: 4)
             .frame(maxWidth: .infinity)
-            .frame(height: 20)
-            // Higher than it looks, under what comes next.
-            .contentShape(.rect.inset(by: -12))
+            .frame(height: Self.edgeHeight)
+            .accessibilityHidden(true)
+    }
+
+    /// VoiceOver does without it: everything can be reached at either height, and its own gesture closes
+    /// the panel.
+    private var edge: some View {
+        // Higher than the grabber looks, over the gap above the panel.
+        Color.clear
+            .frame(height: Self.edgeHeight + PanelRoom.gap)
+            .contentShape(.rect)
             .gesture(
                 // On the screen: the grabber itself moves along.
                 DragGesture(minimumDistance: 4, coordinateSpace: .global)
@@ -176,6 +187,7 @@ private struct PanelOverComposer<Inside: View>: ViewModifier {
                     }
             )
             .accessibilityHidden(true)
+            .offset(y: -PanelRoom.gap)
     }
 
     /// Notes how high the keyboard is once it rests. On its way out it can be a little lower while the

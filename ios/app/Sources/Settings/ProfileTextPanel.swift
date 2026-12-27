@@ -71,6 +71,7 @@ struct ProfileTextPanel: View {
         TextField(text: $entry.typed, prompt: Text(verbatim: prompt), axis: axis) {
             Text(verbatim: entry.text.setting.name)
         }
+        .accessibilityLabel(Text(verbatim: entry.text.setting.name))
     }
 
     private var capitals: TextInputAutocapitalization {

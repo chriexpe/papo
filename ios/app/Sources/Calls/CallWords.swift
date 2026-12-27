@@ -76,6 +76,10 @@ extension FfiCallPerson {
         return name ?? String(localized: "Someone")
     }
 
+    /// What their picture is drawn from while they have none of their own: also for you, whose picture
+    /// looks as it does everywhere else.
+    var nameOfPicture: String { name ?? shownName }
+
     /// Their name, and what the ring and the marks around their picture say.
     var spoken: String {
         let state: String? =

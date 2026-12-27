@@ -36,6 +36,7 @@ struct NamePanel: View {
                     isTyping = true
                 } input: {
                     TextField(field, text: $typed, prompt: Text(verbatim: ""))
+                        .accessibilityLabel(Text(field))
                         .textInputAutocapitalization(.words)
                         // A name is no mistake.
                         .autocorrectionDisabled()

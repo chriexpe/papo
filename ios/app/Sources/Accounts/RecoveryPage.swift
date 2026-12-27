@@ -64,6 +64,7 @@ private struct RecoveryForm: View {
                 focus = .link
             } input: {
                 TextField("Recovery link", text: $recovery.link, prompt: Text(verbatim: ""))
+                    .accessibilityLabel(Text("Recovery link"))
                     .typesAddress()
                     .focused($focus, equals: .link)
                     .submitLabel(.next)
@@ -188,6 +189,7 @@ private struct RecoveryPlace: View {
             TextField(
                 "Server address", text: $recovery.address, prompt: Text(verbatim: "papo.example")
             )
+            .accessibilityLabel(Text("Server address"))
             .typesAddress()
             .focused(focus, equals: .address)
             .submitLabel(.next)

@@ -105,6 +105,7 @@ struct AttachmentOptionsPanel: View {
             isTyping = !options.removesMetadata
         } input: {
             TextField("File name", text: $options.stem, prompt: Text(verbatim: ""))
+                .accessibilityLabel(Text("File name"))
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .focused($isTyping)

@@ -149,6 +149,7 @@ struct ChannelTopicPanel: View {
                     TextField(text: $typed, prompt: Text(verbatim: ""), axis: .vertical) {
                         Text("Topic")
                     }
+                    .accessibilityLabel(Text("Topic"))
                     .lineLimit(3...)
                     .textInputAutocapitalization(.sentences)
                     .focused($isTyping)
@@ -185,6 +186,7 @@ private struct ChannelNameField: View {
                 isTyping.wrappedValue = true
             } input: {
                 TextField(name, text: $entry.typed, prompt: Text(verbatim: ""))
+                    .accessibilityLabel(Text(name))
                     // A name is no mistake.
                     .autocorrectionDisabled()
                     .focused(isTyping)

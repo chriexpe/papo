@@ -49,6 +49,7 @@ struct NewMessagePanel: View {
         HStack(spacing: 10) {
             Image(decorative: "search").foregroundStyle(Color.papoMuted)
             TextField("Find someone", text: $candidates.search)
+                .accessibilityLabel(Text("Find someone"))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)

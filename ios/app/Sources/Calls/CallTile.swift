@@ -130,7 +130,7 @@ private struct CallTileFace: View {
 
     var body: some View {
         Tile(
-            name: person.shownName, size: max(24, (height * 0.38).rounded()),
+            name: person.nameOfPicture, size: max(24, (height * 0.38).rounded()),
             picture: .userAvatar(user: person.userId), account: account)
     }
 }

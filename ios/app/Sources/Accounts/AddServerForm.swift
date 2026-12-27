@@ -54,6 +54,7 @@ private struct AddServerSteps: View {
                         "Server address", text: $adding.typed,
                         prompt: Text(verbatim: "papo.example")
                     )
+                    .accessibilityLabel(Text("Server address"))
                     .typesAddress()
                     .focused($isTyping)
                     .submitLabel(.go)

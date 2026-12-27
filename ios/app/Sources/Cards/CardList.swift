@@ -49,6 +49,7 @@ struct CardList: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .screenGround(.sidebar)
     }
 }
 

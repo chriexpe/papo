@@ -120,6 +120,7 @@ struct TrimControls: View {
             TextField(
                 name, text: text, prompt: Text(verbatim: formatTrimTime(us: trim.time(of: handle)))
             )
+            .accessibilityLabel(Text(name))
             .keyboardType(.numbersAndPunctuation)
             .autocorrectionDisabled()
             .submitLabel(.done)

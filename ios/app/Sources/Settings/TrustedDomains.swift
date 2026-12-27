@@ -60,6 +60,7 @@ private struct DomainPanel: View {
                         isTyping = true
                     } input: {
                         TextField("Domain", text: $typed, prompt: Text("example.org"))
+                            .accessibilityLabel(Text("Domain"))
                             .typesAddress()
                             .focused($isTyping)
                             .submitLabel(.done)

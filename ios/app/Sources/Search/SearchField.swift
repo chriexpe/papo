@@ -49,7 +49,9 @@ private struct WrittenField: UIViewRepresentable {
         field.show(text) { [account] filter in filter.words(in: account) }
         if context.coordinator.beginnings != beginnings {
             context.coordinator.beginnings = beginnings
-            field.becomeFirstResponder()
+            // SwiftUI looks at its views when the first responder changes. In the middle of an update
+            // of them that never ends.
+            Task { [weak field] in field?.becomeFirstResponder() }
         }
     }
 

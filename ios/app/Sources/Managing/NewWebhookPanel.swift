@@ -24,6 +24,7 @@ struct NewWebhookPanel: View {
                     isTyping = true
                 } input: {
                     TextField("Webhook name", text: $name, prompt: Text(verbatim: ""))
+                        .accessibilityLabel(Text("Webhook name"))
                         .textInputAutocapitalization(.words)
                         // A name is no mistake.
                         .autocorrectionDisabled()

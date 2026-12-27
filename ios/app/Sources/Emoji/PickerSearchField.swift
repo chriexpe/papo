@@ -19,6 +19,7 @@ struct PickerSearchField<Mark: View>: View {
                 .foregroundStyle(Color.papoMuted)
                 .accessibilityHidden(true)
             TextField(prompt, text: $query, prompt: Text(prompt).foregroundStyle(Color.papoMuted))
+                .accessibilityLabel(Text(prompt))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.done)

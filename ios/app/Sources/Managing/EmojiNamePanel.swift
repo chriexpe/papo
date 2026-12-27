@@ -28,6 +28,7 @@ struct EmojiNamePanel: View {
                     // How people write it in a message.
                     Text(verbatim: ":").foregroundStyle(Color.papoMuted).accessibilityHidden(true)
                     TextField("Emoji name", text: $typed, prompt: Text("name_like_this"))
+                        .accessibilityLabel(Text("Emoji name"))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .focused($isTyping)

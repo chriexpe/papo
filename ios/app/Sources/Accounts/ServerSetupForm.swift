@@ -64,6 +64,7 @@ struct ServerSetupForm: View {
             isNaming = true
         } input: {
             TextField("Server name", text: $name, prompt: Text(verbatim: ""))
+                .accessibilityLabel(Text("Server name"))
                 .textInputAutocapitalization(.words)
                 .focused($isNaming)
                 .submitLabel(.go)

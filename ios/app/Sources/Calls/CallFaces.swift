@@ -18,7 +18,7 @@ struct CallFace: View {
     var body: some View {
         let away = Self.gap * 2
         Tile(
-            name: person.shownName, size: size, picture: .userAvatar(user: person.userId),
+            name: person.nameOfPicture, size: size, picture: .userAvatar(user: person.userId),
             account: account
         )
         .overlay {

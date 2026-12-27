@@ -65,6 +65,13 @@ final class LoopbackServer: Sendable {
         try await proof.makeAccountOwner(server: .primary)
     }
 
+    /// Does not take the next change of the second role that `introducePeople` makes.
+    func refuseNextChangeOfBakers() async throws {
+        try await proof.failNextRoleStep(
+            server: .primary, step: .change(roleId: "64000000-0000-4000-8000-000000000001"),
+            status: 503)
+    }
+
     /// Gives the server an emoji of its own, a GIF. The app hears of it when it signs in.
     func addEmoji(_ gif: Data, named name: String) async throws {
         try await proof.setEmojis(

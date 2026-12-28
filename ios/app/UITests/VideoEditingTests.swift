@@ -88,7 +88,11 @@ import XCTest
             named("send-state").waitForNonExistence(timeout: patience), "the server has all of it")
         // The words tell this video from the ones before it.
         let sent = app.cells.containing(NSPredicate(format: "label BEGINSWITH %@", words))
-        try see("changed video arrived", sent.buttons["video-poster"].firstMatch)
+        let video = sent.buttons["video-poster"].firstMatch
+        // Not whether it can be tapped, which iOS denies here although it can be.
+        XCTAssert(video.waitForExistence(timeout: patience), "the changed video arrives")
+        expectAboveTheField(video)
+        keep("changed video arrived")
     }
 
     private func openEditor() throws {

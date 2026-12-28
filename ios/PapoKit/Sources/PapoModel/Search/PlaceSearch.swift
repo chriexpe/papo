@@ -5,7 +5,7 @@
 
 public import Foundation
 public import Observation
-public import PapoFFI
+import PapoFFI
 
 /// Keep one for as long as the app runs, and `follow` meanwhile.
 @MainActor

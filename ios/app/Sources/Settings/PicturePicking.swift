@@ -31,7 +31,7 @@ final class PicturePicking {
 
     func openCamera(for use: PictureUse, outcomes: Outcomes) {
         self.use = use
-        Task {
+        Task { [weak self, camera] in
             await camera.open(outcomes: outcomes) { [weak self] photo in
                 self?.edit { try PickedFile(taken: photo) }
             }

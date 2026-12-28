@@ -2,7 +2,7 @@
 //! its profile says is read by `PersonProfile`, as anybody's is.
 
 public import Observation
-public import PapoFFI
+import PapoFFI
 
 /// The changes of one exact session. Another session gets fresh ones.
 @MainActor

@@ -4,7 +4,7 @@
 public import Foundation
 
 #if canImport(CoreGraphics)
-    public import CoreGraphics
+    import CoreGraphics
 #endif
 
 public struct RecordingBars: Equatable, Sendable {

@@ -2,7 +2,7 @@
 //! it. The cells of an album are the SDK's, the same on every device. Drawing them is the app's.
 
 public import Foundation
-public import PapoFFI
+import PapoFFI
 
 #if canImport(CoreGraphics)
     // Sizes can be compared only with this. On Linux, Foundation has it.

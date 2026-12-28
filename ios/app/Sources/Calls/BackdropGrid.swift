@@ -18,20 +18,13 @@ struct BackdropGrid: View {
                 ForEach(backdrops.all, id: \.self) { backdrop in
                     BackdropTile(backdrops: backdrops, backdrop: backdrop)
                 }
-                PhotosPicker(selection: $picked, matching: .images) {
-                    ZStack {
-                        if isAdding {
-                            ProgressView()
-                        } else {
-                            Text("Add image…").font(.caption.weight(.medium))
-                        }
-                    }
-                    .backdropShape()
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.tint)
-                .disabled(isAdding)
-                .accessibilityIdentifier("backdrop-add")
+                // Made here, as the picker asks for its label outside the main actor.
+                let tile = AddingTile(isAdding: isAdding)
+                PhotosPicker(selection: $picked, matching: .images) { tile }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .disabled(isAdding)
+                    .accessibilityIdentifier("backdrop-add")
             }
             if let line { FeedbackLineView(line: line) }
             if backdrops.status == .loading {
@@ -137,6 +130,21 @@ private struct BackdropTile: View {
         case .image(let id):
             String(localized: "Image \(number(of: id))")
         }
+    }
+}
+
+private struct AddingTile: View {
+    let isAdding: Bool
+
+    var body: some View {
+        ZStack {
+            if isAdding {
+                ProgressView()
+            } else {
+                Text("Add image…").font(.caption.weight(.medium))
+            }
+        }
+        .backdropShape()
     }
 }
 

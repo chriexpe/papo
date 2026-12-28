@@ -1,7 +1,7 @@
 //! Which pages of the server's settings an account may open. The server decides again on every change.
 
 public import Observation
-public import PapoFFI
+import PapoFFI
 
 /// One page of what can be changed about a server.
 public enum ManagingPage: CaseIterable, Sendable {

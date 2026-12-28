@@ -1,6 +1,6 @@
 //! One thing that somebody changes about a server as a whole.
 
-public import PapoFFI
+import PapoFFI
 
 public enum ServerChange: Sendable {
     case name(String)

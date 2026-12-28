@@ -4,7 +4,7 @@ public import Foundation
 
 #if canImport(CoreGraphics)
     // On Linux, Foundation has it.
-    public import CoreGraphics
+    import CoreGraphics
 #endif
 
 extension CGRect {

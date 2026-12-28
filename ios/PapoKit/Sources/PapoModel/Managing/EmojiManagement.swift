@@ -2,7 +2,7 @@
 //! say.
 
 public import Observation
-public import PapoFFI
+import PapoFFI
 
 /// The changes of one exact session. Another session gets fresh ones.
 @MainActor

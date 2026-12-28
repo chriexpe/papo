@@ -1,8 +1,8 @@
 //! Moving a saved server to another place among the others. The SDK stores the order; the new one
 //! shows from the moment it was asked for.
 
-public import Observation
-public import PapoFFI
+import Observation
+import PapoFFI
 
 /// The saved servers, in the order that the person asked for last.
 @MainActor

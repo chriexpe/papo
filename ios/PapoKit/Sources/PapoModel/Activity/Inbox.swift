@@ -3,7 +3,7 @@
 //! and for every new connection. `ActivityContent` puts those of all accounts together.
 
 public import Observation
-public import PapoFFI
+import PapoFFI
 
 /// The notifications of one exact session. Another session gets fresh ones.
 @MainActor

@@ -1,7 +1,7 @@
 //! Editing a message that was sent. Its text takes the field in place of the draft, which stays as
 //! it was, is stored as ever, and is back in the field when the edit ends.
 
-public import PapoFFI
+import PapoFFI
 
 public struct MessageEdit: Sendable {
     public let messageId: String

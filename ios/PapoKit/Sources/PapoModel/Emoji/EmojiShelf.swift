@@ -4,7 +4,7 @@
 
 import Foundation
 public import Observation
-public import PapoFFI
+import PapoFFI
 
 /// Lives as long as its panel is open.
 @MainActor

@@ -2,7 +2,7 @@
 //! will be once they are sent, with the signs for it still there. What the signs mean is the SDK's to
 //! say. All positions count UTF-16 units, as text views do.
 
-public import PapoFFI
+import PapoFFI
 
 public struct WrittenLook: Equatable, Sendable {
     /// In text order, without gaps in between. Words that nothing is said of have a plain one.

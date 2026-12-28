@@ -3,7 +3,7 @@
 //! here, and only believed when the SDK finds the same ones.
 
 import Foundation
-public import PapoFFI
+import PapoFFI
 
 /// An emoji in a text that is being written, where it stands by its name.
 public struct NamedEmoji: Hashable, Sendable {

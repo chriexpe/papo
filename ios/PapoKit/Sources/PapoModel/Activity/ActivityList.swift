@@ -2,7 +2,7 @@
 //! list. Each `Inbox` reads and marks its own; nothing is kept here.
 
 public import Foundation
-public import PapoFFI
+import PapoFFI
 
 /// Which notifications the person wants to see.
 public enum ActivityFilter: CaseIterable, Sendable {

@@ -71,7 +71,7 @@ final class ProviderPlayer: NSObject {
         listening?.cancel()
         leaving?.cancel()
         // Its own whole screen would stay without it.
-        webView?.closeAllMediaPresentations()
+        webView?.closeAllMediaPresentations(completionHandler: nil)
         webView?.stopLoading()
         webView?.removeFromSuperview()
         (webView, page, hasBegun) = (nil, nil, false)

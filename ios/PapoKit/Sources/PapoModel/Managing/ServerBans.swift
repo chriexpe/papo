@@ -1,7 +1,7 @@
 //! Banning people from a server and letting them back.
 
 public import Observation
-public import PapoFFI
+import PapoFFI
 
 /// Somebody is banned, or may come back.
 public struct BanChange: Sendable {

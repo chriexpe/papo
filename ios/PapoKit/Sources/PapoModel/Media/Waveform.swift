@@ -5,7 +5,7 @@ public import Foundation
 public import PapoFFI
 
 #if canImport(CoreGraphics)
-    public import CoreGraphics
+    import CoreGraphics
 #endif
 
 /// Takes the samples of one sound in order and keeps only what is drawn of them.

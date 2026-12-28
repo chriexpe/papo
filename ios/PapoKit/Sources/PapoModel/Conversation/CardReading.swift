@@ -1,7 +1,7 @@
 //! All that the server has of a page, for the panel behind a card's "Read more".
 
 public import Foundation
-public import PapoFFI
+import PapoFFI
 
 extension LinkCard {
     /// Which of its pictures go side by side: up to four, and none is left out.

@@ -1,6 +1,6 @@
 //! One session's composers, one per conversation, kept for as long as the session.
 
-public import PapoFFI
+import PapoFFI
 
 @MainActor
 public final class Composers {

@@ -2,7 +2,7 @@
 //! them, and by the button that they hold to talk.
 
 import Observation
-public import PapoFFI
+import PapoFFI
 
 extension RunningCall {
     /// Has every call follow the settings, one that is joined later as well as the one that runs. Whether

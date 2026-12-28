@@ -29,12 +29,13 @@ settings:
     PAPO_GSTREAMER_DIR: ""
     LIBRARY_SEARCH_PATHS: $(PAPO_SDK_LIBRARY_DIR) $(PAPO_GSTREAMER_DIR)
     # What the two need of iOS. AssetsLibrary is retired, but GStreamer's applemedia plugin still
-    # refers to it.
+    # refers to it. Linked weakly, so that the app still starts on an iOS that no longer has it.
     OTHER_LDFLAGS: >-
       -lpapo_sdk_ios -lGStreamer
-      -framework AVFAudio -framework AVFoundation -framework AssetsLibrary -framework AudioToolbox
+      -framework AVFAudio -framework AVFoundation -framework AudioToolbox
       -framework CoreAudio -framework CoreGraphics -framework CoreMedia -framework CoreVideo
       -framework IOSurface -framework Metal -framework OpenGLES -framework QuartzCore
+      -weak_framework AssetsLibrary
       -framework Security -framework SystemConfiguration -framework VideoToolbox
       -lbz2 -lc++ -liconv -lresolv -lz
     # The SDK's own C declarations.
